@@ -34,6 +34,7 @@
 .tp-mission-item{color:var(--text2);font-size:17px;line-height:1.72;margin:0 0 12px}
 .tp-mission-item:last-child{margin-bottom:0}
 .tp-highlight{color:var(--accent);font-weight:800}
+#tpInstructions a:not(.tp-link){color:var(--accent);font-weight:600;text-underline-offset:2px}
 .tp-symbol{color:var(--data-t);font-weight:800}
 .tp-notation{display:grid;gap:6px;margin-top:8px}
 .tp-notation div{color:var(--text2);line-height:1.55}

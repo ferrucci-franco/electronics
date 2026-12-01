@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -42,6 +42,24 @@
     outline-offset:2px;
   }
   
+  /* ——— Header buttons, as in the other ferrucci-lab apps: EN · FR · ES, theme, full screen ——— */
+  .topbar-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .topbar .language-selector{display:flex;gap:4px;background:var(--grid);padding:4px;border-radius:8px}
+  .topbar .language-selector .lang-btn{height:30px;padding:0 12px;border:none;border-radius:6px;background:transparent;color:var(--muted);
+    font:600 13px system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;cursor:pointer;transition:background .18s,color .18s,box-shadow .18s}
+  .topbar .language-selector .lang-btn:hover{background:var(--card);color:var(--fg)}
+  .topbar .language-selector .lang-btn.active{background:var(--accent);color:#fff;box-shadow:0 2px 4px rgba(0,0,0,.22)}
+  .topbar .language-selector .lang-btn:focus-visible,.topbar .topbar-actions .icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .topbar .topbar-actions .icon-btn{width:36px;height:36px;padding:0;border:1px solid var(--grid);background:var(--card);border-radius:8px;
+    color:var(--fg);font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color .18s}
+  .topbar .topbar-actions .icon-btn:hover{border-color:var(--axis)}
+  .topbar .topbar-actions .icon-btn.fs-btn[hidden]{display:none}
+  @media (max-width:560px){
+    .topbar{flex-wrap:wrap}
+    .title{flex-basis:100%}
+    .topbar .language-selector .lang-btn{padding:0 9px}
+  }
+
   .iconbtn{border:1px solid var(--grid);background:var(--card);border-radius:14px;padding:8px 10px;cursor:pointer;font-weight:700}
   /* Botón media (play/pause) con SVG */
   .iconbtn--media{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px}
@@ -129,16 +147,19 @@
 <!-- Contador de visitas (GoatCounter, sin cookies ni datos personales). No cuenta en localhost ni desde file://. -->
 <script data-goatcounter="https://ferrucci-franco.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
-<body data-theme="dark">
+<body>
 <div class="wrap">
   <div class="topbar">
     <div class="title" id="t_title">Incremental Encoder – Interactive</div>
-    <div class="seg" id="langSeg">
-      <button data-lang="en" class="active">EN</button>
-      <button data-lang="fr">FR</button>
-      <button data-lang="es">ES</button>
+    <div class="topbar-actions">
+      <div class="language-selector" id="langSeg" aria-label="Language">
+        <button class="lang-btn" type="button" data-lang="en">EN</button>
+        <button class="lang-btn active" type="button" data-lang="fr">FR</button>
+        <button class="lang-btn" type="button" data-lang="es">ES</button>
+      </div>
+      <button class="icon-btn" id="themeBtn" type="button" title="Theme">☀️</button>
+      <button class="icon-btn fs-btn" id="fsBtn" type="button"></button>
     </div>
-    <button id="themeBtn" class="iconbtn" title="Theme">🌓</button>
   </div>
 
   <div class="grid">
@@ -242,15 +263,20 @@
 </div>
 
 <script src="encoder_svg.js"></script>
+<script src="fullscreen.js"></script>
 <script>
-/* ==== Theme ==== */
+/* ==== Theme (on <html>, as in the other apps; fullscreen.js styles its pill from html[data-theme]) ==== */
 const themeBtn=document.getElementById('themeBtn');
-const savedTheme=localStorage.getItem('enc_theme');
-if(savedTheme) document.body.setAttribute('data-theme', savedTheme);
-themeBtn.textContent=document.body.getAttribute('data-theme')==='light'?'🌞':'🌓';
-themeBtn.onclick=()=>{ const cur=document.body.getAttribute('data-theme');
-  const next=(cur==='light')?'dark':'light'; document.body.setAttribute('data-theme',next);
-  localStorage.setItem('enc_theme',next); themeBtn.textContent=next==='light'?'🌞':'🌓'; };
+const rootEl=document.documentElement;
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(_){} }
+function setTheme(th){
+  rootEl.setAttribute('data-theme',th);
+  themeBtn.textContent = th==='dark' ? '☀️' : '🌓';
+  lsSet('enc_theme',th);
+}
+setTheme(lsGet('enc_theme')==='light' ? 'light' : 'dark');
+themeBtn.onclick=()=>setTheme(rootEl.getAttribute('data-theme')==='dark' ? 'light' : 'dark');
 
 /* ==== I18N ==== */
 const I18N={
@@ -259,22 +285,39 @@ const I18N={
     mode:"Mode",manual:"Manual",const:"Constant speed",rpm:"RPM",count:"Counting",
     reset:"Reset",abs:"Counter (abs)",tangle:"True angle (deg)",mangle:"Measured angle",
     ppr:"PPR",
-    x4:"All edges (×4)",x2:"A edges (rise & fall) (×2)", x1:"Rising edge of A (×1)"},
+    x4:"All edges (×4)",x2:"A edges (rise & fall) (×2)", x1:"Rising edge of A (×1)",
+    resolution:(deg,cpr)=>`Resolution: ${deg}°/count  (${cpr} counts/rev)`,
+    theme:"Toggle theme",language:"Language",play:"Play",pause:"Pause",
+    fullscreen:"Full screen",exitFullscreen:"Exit full screen",exitPill:"Exit full screen (Esc)"},
   es:{title:"Encoder incremental – Interactivo",wheel:"Rueda (arrastra para girar)",
     hint:"Tip: arrastra con mouse/touch. Shift: 5°. También ←/→.",
     mode:"Modo",manual:"Manual",const:"Velocidad constante",rpm:"RPM",count:"Conteo",
     reset:"Reset",abs:"Contador (absoluto)",tangle:"Ángulo real (deg)",mangle:"Ángulo medido",
     ppr:"PPR",
-    x4:"Todos los flancos (×4)",x2:"Flancos de A (±) (×2)", x1:"Flancos de subida de A (×1)"},
+    x4:"Todos los flancos (×4)",x2:"Flancos de A (±) (×2)", x1:"Flancos de subida de A (×1)",
+    resolution:(deg,cpr)=>`Resolución: ${deg}°/cuenta  (${cpr} cuentas/vuelta)`,
+    theme:"Cambiar tema",language:"Idioma",play:"Iniciar",pause:"Pausa",
+    fullscreen:"Pantalla completa",exitFullscreen:"Salir de pantalla completa",exitPill:"Salir de pantalla completa (Esc)"},
   fr:{title:"Codeur incrémental – Interactif",wheel:"Roue (faire glisser pour tourner)",
     hint:"Astuce : Maj = 5°. Aussi ←/→.",
     mode:"Mode",manual:"Manuel",const:"Vitesse constante",rpm:"RPM",count:"Comptage",
     reset:"Reset",abs:"Compteur (absolu)",tangle:"Angle réel (deg)",mangle:"Angle mesuré",
     ppr:"PPR",
-    x4:"Tous les fronts (×4)",x2:"Fronts de A (montants & descendants) (×2)", x1:"Fronts montants de A (×1)"}
+    x4:"Tous les fronts (×4)",x2:"Fronts de A (montants & descendants) (×2)", x1:"Fronts montants de A (×1)",
+    resolution:(deg,cpr)=>`Résolution : ${deg}°/incrément  (${cpr} incréments/tour)`,
+    theme:"Changer de thème",language:"Langue",play:"Lancer",pause:"Pause",
+    fullscreen:"Plein écran",exitFullscreen:"Quitter le plein écran",exitPill:"Quitter le plein écran (Échap)"}
 };
+let LANG='fr';
+function T(){ return I18N[LANG]||I18N.fr; }
 function setLang(code){
-  const t=I18N[code]||I18N.en;
+  LANG=I18N[code]?code:'fr';
+  const t=T();
+  rootEl.lang=LANG;
+  document.title=t.title;
+  [...langSegEl.children].forEach(b=>b.classList.toggle('active', b.dataset.lang===LANG));
+  langSegEl.setAttribute('aria-label',t.language);
+  themeBtn.title=t.theme; themeBtn.setAttribute('aria-label',t.theme);
   document.getElementById('t_title').textContent=t.title;
   document.getElementById('t_wheel').textContent=t.wheel;
   document.getElementById('t_hintDrag').textContent=t.hint;
@@ -296,15 +339,17 @@ function setLang(code){
   tip.textContent = t.hint;
   tip.style.fontWeight = '700';
   tip.style.setProperty('font-size', '18px', 'important');
+  updateResInfo();
+  setPlayVisual(running);
+  if(appFs) appFs.refresh();
+  lsSet('enc_lang',LANG);
 }
 const langSegEl=document.getElementById('langSeg');
 langSegEl.addEventListener('click',e=>{
-  if(e.target.tagName!=='BUTTON') return;
-  [...langSegEl.children].forEach(b=>b.classList.remove('active'));
-  e.target.classList.add('active');
-  setLang(e.target.dataset.lang);
+  const b=e.target.closest('button[data-lang]');
+  if(b) setLang(b.dataset.lang);
 });
-setLang('en');
+const appFs = window.AppFullscreen ? AppFullscreen.install({button:document.getElementById('fsBtn'), texts:()=>T()}) : null;
 
 /* ==== Config ==== */
 const RPM_POS_COLOR = '#5fbfad';
@@ -416,7 +461,7 @@ modeSeg.addEventListener('click',e=>{
 
 function setPlayVisual(isRunning){
   playBtn.setAttribute('aria-pressed', String(isRunning));
-  playBtn.title = isRunning ? 'Pause' : 'Play';
+  playBtn.title = isRunning ? T().pause : T().play;
   const p = playBtn.querySelector('.icon-play');
   const q = playBtn.querySelector('.icon-pause');
   if(p && q){ p.hidden = isRunning; q.hidden = !isRunning; }
@@ -471,7 +516,7 @@ function updateResInfo(){
   const el = document.getElementById('resInfo');
   if(!el) return;
   const resDeg = 360/Math.max(1, cpr);
-  el.textContent = `Resolution: ${resDeg.toFixed(4)}°/count  (${cpr} counts/rev)`;
+  el.textContent = T().resolution(resDeg.toFixed(4), cpr);
 }
 
 if(pprInput){
@@ -687,6 +732,10 @@ function updateMetrics(){
   mTrue.textContent = `${(TRUE_ANGLE_DIR * thetaDeg).toFixed(2)}°`;
   mAngAbs.textContent=`${angMeasuredAbs.toFixed(2)}°`;
 }
+
+// Language: ?lang=fr|en|es (link from the pendulum lab guide), else the last choice, else French.
+const urlLang=(new URLSearchParams(location.search).get('lang')||'').toLowerCase();
+setLang(I18N[urlLang] ? urlLang : (I18N[lsGet('enc_lang')] ? lsGet('enc_lang') : 'fr'));
 
 /* ==== Loop ==== */
 const rotorEl=document.getElementById('rotor');

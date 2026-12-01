@@ -122,6 +122,30 @@ end PeriodMeter;`;
         done:'OK',
         locked:'LOCK'
       },
+      // TP Découverte only: first step, before the real measurement (see discoverySteps).
+      discoveryEncoder:{
+        id:'encoder-intro',
+        requiresValidation:true,
+        title:'Incremental encoder',
+        kicker:'',
+        subtitle:'Understand how the pendulum measures its angle before measuring anything.',
+        instructions:[
+          {html:'Open the <a href="https://ferrucci-lab.com/quadrature-encoder-animation/?lang=en" target="_blank" rel="noopener">incremental encoder animation</a> (new tab).'},
+          'The pendulum measures its angle θ with an incremental encoder like this one: a slotted wheel and two optical sensors that deliver two square signals, A and B.',
+          'In Manual mode, turn the wheel slowly (mouse, finger or ←/→ keys) and watch signals A and B.',
+          'Turn it first in one direction, then in the other: compare which signal changes first, A or B.'
+        ],
+        questions:[
+          {type:'qcm',id:'encoder_two_signals',label:'Why two signals, A and B?',options:[
+              ['redundancy','For redundancy: if sensor A fails, B takes over.'],
+              ['direction','To know the direction of rotation.'],
+              ['speed','To double the maximum speed that can be measured.'],
+              ['absolute','To know the absolute angle as soon as the system is powered on.']
+          ],answer:'direction'}
+        ],
+        success:'Correct! A and B are shifted by a quarter period (they are “in quadrature”): depending on the direction of rotation, A changes before B or B before A. That is how the counter knows whether to count up or down.',
+        resources:[{label:'Open the encoder animation',href:'https://ferrucci-lab.com/quadrature-encoder-animation/?lang=en'}]
+      },
       steps:[
         {
           id:'real-first',
@@ -608,6 +632,30 @@ end PeriodMeter;`;
         resetOk:'Réinitialiser',
         done:'OK',
         locked:'LOCK'
+      },
+      // TP Découverte only: first step, before the real measurement (see discoverySteps).
+      discoveryEncoder:{
+        id:'encoder-intro',
+        requiresValidation:true,
+        title:'Codeur incrémental',
+        kicker:'',
+        subtitle:'Comprendre comment le pendule mesure son angle, avant de mesurer quoi que ce soit.',
+        instructions:[
+          {html:'Ouvrez l’<a href="https://ferrucci-lab.com/quadrature-encoder-animation/?lang=fr" target="_blank" rel="noopener">animation du codeur incrémental</a> (nouvel onglet).'},
+          'Le pendule mesure son angle θ avec un codeur incrémental de ce type : une roue ajourée et deux capteurs optiques qui délivrent deux signaux carrés, A et B.',
+          'En mode Manuel, faites tourner la roue lentement (souris, doigt ou flèches ←/→) et observez les signaux A et B.',
+          'Tournez d’abord dans un sens, puis dans l’autre : comparez quel signal change en premier, A ou B.'
+        ],
+        questions:[
+          {type:'qcm',id:'encoder_two_signals',label:'Pourquoi deux signaux A et B ?',options:[
+              ['redundancy','Pour la redondance : si le capteur A tombe en panne, B prend le relais.'],
+              ['direction','Pour connaître le sens de rotation.'],
+              ['speed','Pour doubler la vitesse maximale mesurable.'],
+              ['absolute','Pour connaître l’angle absolu dès la mise sous tension.']
+          ],answer:'direction'}
+        ],
+        success:'Correct ! A et B sont décalés d’un quart de période (ils sont « en quadrature ») : selon le sens de rotation, A change avant B ou B avant A. C’est ainsi que le compteur sait s’il doit compter ou décompter.',
+        resources:[{label:'Ouvrir l’animation du codeur',href:'https://ferrucci-lab.com/quadrature-encoder-animation/?lang=fr'}]
       },
       steps:[
         {
@@ -1099,6 +1147,30 @@ end PeriodMeter;`;
         done:'OK',
         locked:'LOCK'
       },
+      // TP Découverte only: first step, before the real measurement (see discoverySteps).
+      discoveryEncoder:{
+        id:'encoder-intro',
+        requiresValidation:true,
+        title:'Encoder incremental',
+        kicker:'',
+        subtitle:'Entender cómo el péndulo mide su ángulo, antes de medir cualquier cosa.',
+        instructions:[
+          {html:'Abrí la <a href="https://ferrucci-lab.com/quadrature-encoder-animation/?lang=es" target="_blank" rel="noopener">animación del encoder incremental</a> (pestaña nueva).'},
+          'El péndulo mide su ángulo θ con un encoder incremental de este tipo: una rueda ranurada y dos sensores ópticos que entregan dos señales cuadradas, A y B.',
+          'En modo Manual, girá la rueda lentamente (mouse, dedo o flechas ←/→) y observá las señales A y B.',
+          'Girala primero en un sentido y después en el otro: compará qué señal cambia primero, A o B.'
+        ],
+        questions:[
+          {type:'qcm',id:'encoder_two_signals',label:'¿Por qué dos señales A y B?',options:[
+              ['redundancy','Por redundancia: si el sensor A falla, B toma el relevo.'],
+              ['direction','Para conocer el sentido de rotación.'],
+              ['speed','Para duplicar la velocidad máxima medible.'],
+              ['absolute','Para conocer el ángulo absoluto apenas se enciende el sistema.']
+          ],answer:'direction'}
+        ],
+        success:'¡Correcto! A y B están desfasadas un cuarto de período (están “en cuadratura”): según el sentido de giro, A cambia antes que B o B antes que A. Así el contador sabe si tiene que contar hacia arriba o hacia abajo.',
+        resources:[{label:'Abrir la animación del encoder',href:'https://ferrucci-lab.com/quadrature-encoder-animation/?lang=es'}]
+      },
       steps:[
         {
           id:'real-first',
@@ -1562,14 +1634,15 @@ end PeriodMeter;`;
     const list=activeGuide==='discovery'?discoverySteps(t):activeGuide==='part2'&&t.part2Steps?t.part2Steps:t.steps;
     return list.filter(s=>s.hidden!==true);
   }
-  // TP Découverte: a short, experiment-only path made of steps of the two long guides
-  // (real measurement, period vs. time, paper air brake), renumbered.
+  // TP Découverte: a short, experiment-only path: the incremental encoder (its own step, discoveryEncoder),
+  // then steps of the two long guides (real measurement, period vs. time, paper air brake), renumbered.
   function discoverySteps(t){
     if(t._discoverySteps)return t._discoverySteps;
     const find=(list,id)=>(list||[]).find(st=>st.id===id);
     const word=String((t.steps[0]&&t.steps[0].kicker)||'').replace(/\s*\d+\s*$/,'');
     const real=find(t.steps,'real-first'),period=find(t.steps,'period-real'),paper=find(t.part2Steps,'p2-paper-damper');
     const picked=[
+      t.discoveryEncoder&&{...t.discoveryEncoder},
       real&&{...real,checklist:(real.checklist||[]).filter(c=>c.id!=='real_csv_emailed')},
       period&&{...period},
       paper&&{...paper,questions:(paper.questions||[]).filter(q=>q.id==='p2_paper_decay')}
