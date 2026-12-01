@@ -51,6 +51,9 @@ jobs:
       - name: Offline copy of pendulum (zip named after its last commit, Chart.js and KaTeX inside)
         run: .github/scripts/offline-pendulum.sh site
 
+      - name: Offline copy of quadrature-encoder-animation (zip named after its last commit)
+        run: .github/scripts/offline-quadrature-encoder.sh site
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
