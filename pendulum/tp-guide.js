@@ -1635,17 +1635,20 @@ end PeriodMeter;`;
     return list.filter(s=>s.hidden!==true);
   }
   // TP Découverte: a short, experiment-only path: the incremental encoder (its own step, discoveryEncoder),
-  // then steps of the two long guides (real measurement, period vs. time, paper air brake), renumbered.
+  // then steps of the two long guides (real measurement, period vs. time, sinusoidal fit), renumbered.
+  // The paper air brake (p2-paper-damper) is left out for now: to bring it back, add
+  //   paper&&{...paper,questions:(paper.questions||[]).filter(q=>q.id==='p2_paper_decay')}
+  // to `picked`, with paper=find(t.part2Steps,'p2-paper-damper').
   function discoverySteps(t){
     if(t._discoverySteps)return t._discoverySteps;
     const find=(list,id)=>(list||[]).find(st=>st.id===id);
     const word=String((t.steps[0]&&t.steps[0].kicker)||'').replace(/\s*\d+\s*$/,'');
-    const real=find(t.steps,'real-first'),period=find(t.steps,'period-real'),paper=find(t.part2Steps,'p2-paper-damper');
+    const real=find(t.steps,'real-first'),period=find(t.steps,'period-real'),fit=find(t.part2Steps,'p2-sinusoidal-fit');
     const picked=[
       t.discoveryEncoder&&{...t.discoveryEncoder},
       real&&{...real,checklist:(real.checklist||[]).filter(c=>c.id!=='real_csv_emailed')},
       period&&{...period},
-      paper&&{...paper,questions:(paper.questions||[]).filter(q=>q.id==='p2_paper_decay')}
+      fit&&{...fit}
     ].filter(Boolean);
     picked.forEach((st,i)=>{st.kicker=`${word} ${i+1}`;});
     t._discoverySteps=picked;
@@ -1683,8 +1686,9 @@ end PeriodMeter;`;
     if(TP_ALLOW_STEP_SKIP)return -1;
     return stepList.findIndex(s=>isGateStep(s)&&!isStepComplete(s));
   }
+  // Teacher shortcut: Ctrl+Shift+Alt+click (⌘+Shift+Alt+click on a Mac) opens a locked step.
   function isStepNavOverride(event){
-    return !!(event&&event.ctrlKey&&event.shiftKey&&event.altKey);
+    return !!(event&&(event.ctrlKey||event.metaKey)&&event.shiftKey&&event.altKey);
   }
 
   function loadTpState(){
@@ -2112,8 +2116,9 @@ end PeriodMeter;`;
     if(initialized)renderTp();
   };
 
-  window.setTpGuide=function setTpGuide(guideId){
-    if(!TP_GUIDE_IDS.includes(guideId)||!TP_ENABLED_GUIDES.includes(guideId))return;
+  // force: open a guide that is not offered this year (teacher shortcut Ctrl+Shift+click in the « Guides TP » menu).
+  window.setTpGuide=function setTpGuide(guideId,force){
+    if(!TP_GUIDE_IDS.includes(guideId)||(!force&&!TP_ENABLED_GUIDES.includes(guideId)))return;
     if(activeGuide===guideId){
       if(initialized)renderTp();
       return;
