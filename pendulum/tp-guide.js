@@ -133,7 +133,7 @@ end PeriodMeter;`;
           {html:'Open the <a href="https://ferrucci-lab.com/quadrature-encoder-animation/?lang=en" target="_blank" rel="noopener">incremental encoder animation</a> (new tab).'},
           'The pendulum measures its angle θ with an incremental encoder like this one: a slotted wheel and two optical sensors that deliver two square signals, A and B.',
           'In Manual mode, turn the wheel slowly (mouse, finger or ←/→ keys) and watch signals A and B.',
-          'Turn it first in one direction, then in the other: compare which signal changes first, A or B.'
+          'Turn it first in one direction, then in the other: when A goes from low to high (rising edge), is B high or low?'
         ],
         questions:[
           {type:'qcm',id:'encoder_two_signals',label:'Why two signals, A and B?',options:[
@@ -681,7 +681,7 @@ end PeriodMeter;`;
           {html:'Ouvrez l’<a href="https://ferrucci-lab.com/quadrature-encoder-animation/?lang=fr" target="_blank" rel="noopener">animation du codeur incrémental</a> (nouvel onglet).'},
           'Le pendule mesure son angle θ avec un codeur incrémental de ce type : une roue ajourée et deux capteurs optiques qui délivrent deux signaux carrés, A et B.',
           'En mode Manuel, faites tourner la roue lentement (souris, doigt ou flèches ←/→) et observez les signaux A et B.',
-          'Tournez d’abord dans un sens, puis dans l’autre : comparez quel signal change en premier, A ou B.'
+          'Tournez d’abord dans un sens, puis dans l’autre : quand A passe de bas à haut (front montant), B est-il à l’état haut ou à l’état bas ?'
         ],
         questions:[
           {type:'qcm',id:'encoder_two_signals',label:'Pourquoi deux signaux A et B ?',options:[
@@ -1232,7 +1232,7 @@ end PeriodMeter;`;
           {html:'Abrí la <a href="https://ferrucci-lab.com/quadrature-encoder-animation/?lang=es" target="_blank" rel="noopener">animación del encoder incremental</a> (pestaña nueva).'},
           'El péndulo mide su ángulo θ con un encoder incremental de este tipo: una rueda ranurada y dos sensores ópticos que entregan dos señales cuadradas, A y B.',
           'En modo Manual, girá la rueda lentamente (mouse, dedo o flechas ←/→) y observá las señales A y B.',
-          'Girala primero en un sentido y después en el otro: compará qué señal cambia primero, A o B.'
+          'Girala primero en un sentido y después en el otro: cuando A pasa de bajo a alto (flanco de subida), ¿B está en alto o en bajo?'
         ],
         questions:[
           {type:'qcm',id:'encoder_two_signals',label:'¿Por qué dos señales A y B?',options:[
