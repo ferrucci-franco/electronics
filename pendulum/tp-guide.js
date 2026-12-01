@@ -146,6 +146,43 @@ end PeriodMeter;`;
         success:'Correct! A and B are shifted by a quarter period (they are “in quadrature”): depending on the direction of rotation, A changes before B or B before A. That is how the counter knows whether to count up or down.',
         resources:[{label:'Open the encoder animation',href:'https://ferrucci-lab.com/quadrature-encoder-animation/?lang=en'}]
       },
+      // TP Découverte only: oscilloscope steps (sections 2 and 6 of the TP_GALILEE lab report).
+      discoveryOscEncoder:{
+        id:'osc-encoder',
+        title:'Encoder signals on the oscilloscope',
+        kicker:'',
+        subtitle:'Observe the real A and B signals of the bench encoder.',
+        instructions:[
+          'This step is done on the oscilloscope: follow section 2 of the lab report (connections, observation in both directions of rotation).',
+          'A single ground: only channel 1 is connected to the bench GND; on channel 2, the black plug of the adapter stays disconnected.'
+        ],
+        questions:[],
+        checklist:[
+          {id:'osc_enc_wiring',label:'I wired the oscilloscope as shown (ground on channel 1 only).'},
+          {id:'osc_enc_done',label:'I completed section 2 of the lab report and showed the signals to the teacher.'}
+        ],
+        resources:[]
+      },
+      discoveryOscSerial:{
+        id:'osc-serial',
+        title:'Serial transmission',
+        kicker:'',
+        subtitle:'Measure on the oscilloscope how the bench sends its measurements to the computer.',
+        instructions:[
+          'Read the introduction of section 6 of the lab report (serial port, frame, binary digits, ASCII table) and do the exercise.',
+          'Start an acquisition again (Connect button): without an acquisition, the bench sends nothing.',
+          'Measure on the oscilloscope the time between two measurements (5 ms/div) and the duration of one binary digit (10 µs/div), as shown in section 6.'
+        ],
+        questions:[],
+        checklist:[
+          {id:'osc_serial_exercise',label:'I did the frame exercise (Figure 1).'},
+          {id:'osc_serial_measures',label:'I measured Tₑ, Fₑ and the baud rate, and completed the table in section 6.'}
+        ],
+        resources:[]
+      },
+      // TP Découverte only: changes to steps shared with Partie 1 (see discoverySteps).
+      discoveryRealExtra:{instruction:'Trial no. 2: move the mass closer to the rotation axis, repeat the same acquisition and save a second CSV.',checklist:{id:'real_second_near_axis',label:'I did the second trial (mass close to the axis) and wrote down both file names in the lab report.'}},
+      discoveryPeriodFirst:'Open the Period vs. time analysis and launch it on the two CSV files recorded in the previous step (trial no. 1, then trial no. 2).',
       steps:[
         {
           id:'real-first',
@@ -657,6 +694,43 @@ end PeriodMeter;`;
         success:'Correct ! A et B sont décalés d’un quart de période (ils sont « en quadrature ») : selon le sens de rotation, A change avant B ou B avant A. C’est ainsi que le compteur sait s’il doit compter ou décompter.',
         resources:[{label:'Ouvrir l’animation du codeur',href:'https://ferrucci-lab.com/quadrature-encoder-animation/?lang=fr'}]
       },
+      // TP Découverte only: oscilloscope steps (sections 2 and 6 of the TP_GALILEE lab report).
+      discoveryOscEncoder:{
+        id:'osc-encoder',
+        title:'Signaux du codeur à l’oscilloscope',
+        kicker:'',
+        subtitle:'Observer les vrais signaux A et B du codeur du banc.',
+        instructions:[
+          'Cette étape se fait à l’oscilloscope : suivez la section 2 du compte rendu (connexions, observation dans les deux sens de rotation).',
+          'Une seule masse : seul le canal 1 est relié au GND du banc ; sur le canal 2, la fiche noire de l’adaptateur reste déconnectée.'
+        ],
+        questions:[],
+        checklist:[
+          {id:'osc_enc_wiring',label:'J’ai câblé l’oscilloscope comme indiqué (masse sur le canal 1 uniquement).'},
+          {id:'osc_enc_done',label:'J’ai complété la section 2 du compte rendu et montré les signaux à l’enseignant.'}
+        ],
+        resources:[]
+      },
+      discoveryOscSerial:{
+        id:'osc-serial',
+        title:'Transmission série',
+        kicker:'',
+        subtitle:'Mesurer à l’oscilloscope comment le banc envoie ses mesures à l’ordinateur.',
+        instructions:[
+          'Lisez l’introduction de la section 6 du compte rendu (port série, trame, chiffres binaires, table ASCII) et faites l’exercice.',
+          'Relancez une acquisition (bouton Connecter) : sans acquisition, le banc n’envoie rien.',
+          'Mesurez à l’oscilloscope le temps entre deux mesures (5 ms/div) et la durée d’un chiffre binaire (10 µs/div), comme indiqué dans la section 6.'
+        ],
+        questions:[],
+        checklist:[
+          {id:'osc_serial_exercise',label:'J’ai fait l’exercice de la trame (Figure 1).'},
+          {id:'osc_serial_measures',label:'J’ai mesuré Tₑ, Fₑ et le baud rate, et complété le tableau de la section 6.'}
+        ],
+        resources:[]
+      },
+      // TP Découverte only: changes to steps shared with Partie 1 (see discoverySteps).
+      discoveryRealExtra:{instruction:'Essai nº2 : rapprochez la masse de l’axe de rotation, refaites la même acquisition et sauvegardez un second CSV.',checklist:{id:'real_second_near_axis',label:'J’ai fait le second essai (masse proche de l’axe) et noté les deux noms de fichiers dans le compte rendu.'}},
+      discoveryPeriodFirst:'Ouvrez l’analyse Période vs temps et lancez-la sur les deux CSV enregistrés à l’étape précédente (essai nº1 puis essai nº2).',
       steps:[
         {
           id:'real-first',
@@ -1027,7 +1101,7 @@ end PeriodMeter;`;
             ],answer:'cancel'},
             {type:'qcm',id:'p2_fit_negative_r2',label:'Que signifie un R² négatif ?',options:[
               ['perfect','L’ajustement est parfait mais la phase est négative.'],
-              ['worse_lazy','Le modelo ajusté est pire que le modèle paresseux qui prédit toujours l’angle moyen.'],
+              ['worse_lazy','Le modèle ajusté est pire que le modèle paresseux qui prédit toujours l’angle moyen.'],
               ['no_units','R² n’a pas d’unité, donc les valeurs négatives n’ont pas de sens.']
             ],answer:'worse_lazy'}
           ],
@@ -1171,6 +1245,43 @@ end PeriodMeter;`;
         success:'¡Correcto! A y B están desfasadas un cuarto de período (están “en cuadratura”): según el sentido de giro, A cambia antes que B o B antes que A. Así el contador sabe si tiene que contar hacia arriba o hacia abajo.',
         resources:[{label:'Abrir la animación del encoder',href:'https://ferrucci-lab.com/quadrature-encoder-animation/?lang=es'}]
       },
+      // TP Découverte only: oscilloscope steps (sections 2 and 6 of the TP_GALILEE lab report).
+      discoveryOscEncoder:{
+        id:'osc-encoder',
+        title:'Señales del encoder en el osciloscopio',
+        kicker:'',
+        subtitle:'Observar las señales A y B reales del encoder del banco.',
+        instructions:[
+          'Este paso se hace con el osciloscopio: seguí la sección 2 del informe (conexiones, observación en los dos sentidos de giro).',
+          'Una sola masa: solo el canal 1 se conecta al GND del banco; en el canal 2, la ficha negra del adaptador queda desconectada.'
+        ],
+        questions:[],
+        checklist:[
+          {id:'osc_enc_wiring',label:'Cableé el osciloscopio como se indica (masa solo en el canal 1).'},
+          {id:'osc_enc_done',label:'Completé la sección 2 del informe y le mostré las señales al docente.'}
+        ],
+        resources:[]
+      },
+      discoveryOscSerial:{
+        id:'osc-serial',
+        title:'Transmisión serie',
+        kicker:'',
+        subtitle:'Medir con el osciloscopio cómo el banco envía sus medidas a la computadora.',
+        instructions:[
+          'Leé la introducción de la sección 6 del informe (puerto serie, trama, dígitos binarios, tabla ASCII) y hacé el ejercicio.',
+          'Volvé a lanzar una adquisición (botón Conectar): sin adquisición, el banco no envía nada.',
+          'Medí con el osciloscopio el tiempo entre dos medidas (5 ms/div) y la duración de un dígito binario (10 µs/div), como se indica en la sección 6.'
+        ],
+        questions:[],
+        checklist:[
+          {id:'osc_serial_exercise',label:'Hice el ejercicio de la trama (Figura 1).'},
+          {id:'osc_serial_measures',label:'Medí Tₑ, Fₑ y el baud rate, y completé la tabla de la sección 6.'}
+        ],
+        resources:[]
+      },
+      // TP Découverte only: changes to steps shared with Partie 1 (see discoverySteps).
+      discoveryRealExtra:{instruction:'Ensayo nº2: acercá la masa al eje de rotación, repetí la misma adquisición y guardá un segundo CSV.',checklist:{id:'real_second_near_axis',label:'Hice el segundo ensayo (masa cerca del eje) y anoté los dos nombres de archivo en el informe.'}},
+      discoveryPeriodFirst:'Abrí el análisis Período vs tiempo y lanzalo sobre los dos CSV registrados en el paso anterior (ensayo nº1 y después ensayo nº2).',
       steps:[
         {
           id:'real-first',
@@ -1634,8 +1745,10 @@ end PeriodMeter;`;
     const list=activeGuide==='discovery'?discoverySteps(t):activeGuide==='part2'&&t.part2Steps?t.part2Steps:t.steps;
     return list.filter(s=>s.hidden!==true);
   }
-  // TP Découverte: a short, experiment-only path: the incremental encoder (its own step, discoveryEncoder),
-  // then steps of the two long guides (real measurement, period vs. time, sinusoidal fit), renumbered.
+  // TP Découverte: follows the lab report TP_GALILEE section by section: 1 encoder (discoveryEncoder),
+  // 2 encoder signals on the oscilloscope (discoveryOscEncoder), 3 real measurements and 4 period (steps of
+  // Partie 1, adapted here only: second trial near the axis, both CSV files), 5 sinusoidal fit (Partie 2),
+  // 6 serial transmission (discoveryOscSerial). Renumbered; Partie 1 and Partie 2 are not changed.
   // The paper air brake (p2-paper-damper) is left out for now: to bring it back, add
   //   paper&&{...paper,questions:(paper.questions||[]).filter(q=>q.id==='p2_paper_decay')}
   // to `picked`, with paper=find(t.part2Steps,'p2-paper-damper').
@@ -1644,11 +1757,17 @@ end PeriodMeter;`;
     const find=(list,id)=>(list||[]).find(st=>st.id===id);
     const word=String((t.steps[0]&&t.steps[0].kicker)||'').replace(/\s*\d+\s*$/,'');
     const real=find(t.steps,'real-first'),period=find(t.steps,'period-real'),fit=find(t.part2Steps,'p2-sinusoidal-fit');
+    const extra=t.discoveryRealExtra||{};
     const picked=[
       t.discoveryEncoder&&{...t.discoveryEncoder},
-      real&&{...real,checklist:(real.checklist||[]).filter(c=>c.id!=='real_csv_emailed')},
-      period&&{...period},
-      fit&&{...fit}
+      t.discoveryOscEncoder&&{...t.discoveryOscEncoder},
+      real&&{...real,
+        instructions:[...(real.instructions||[]),...(extra.instruction?[extra.instruction]:[])],
+        checklist:[...(real.checklist||[]).filter(c=>c.id!=='real_csv_emailed'),...(extra.checklist?[extra.checklist]:[])]},
+      period&&{...period,
+        instructions:t.discoveryPeriodFirst?[t.discoveryPeriodFirst,...(period.instructions||[]).slice(1)]:period.instructions},
+      fit&&{...fit},
+      t.discoveryOscSerial&&{...t.discoveryOscSerial}
     ].filter(Boolean);
     picked.forEach((st,i)=>{st.kicker=`${word} ${i+1}`;});
     t._discoverySteps=picked;
