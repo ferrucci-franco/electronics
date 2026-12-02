@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pendule + IMU — De Galilée à Arduino</title>
+<script>
+  document.documentElement.setAttribute('data-theme',new Date().getHours()>=7&&new Date().getHours()<18?'light':'dark');
+</script>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a62d6' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 3.5v17' stroke-width='1.2' stroke-dasharray='1.6 2.4' opacity='.6'/%3E%3Cpath d='M4 3.5h10M9 3.5l7.2 12.6'/%3E%3Ccircle cx='17.6' cy='18.5' r='3.7' fill='%231a62d6' stroke='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --font-ui:'Outfit',system-ui,sans-serif; --font-mono:'JetBrains Mono',ui-monospace,monospace;
+  --r-sm:6px; --r-md:10px; --r-lg:14px; --tab-h:54px; --sidebar-w:340px; --tr:.18s ease;
+}
+[data-theme="light"]{
+  --bg:#e4eaf3; --surface:#ffffff; --card:#ffffff; --border:#bfcde3; --border2:#9fb3d1;
+  --text:#0f1e36; --text2:#3d5372; --text3:#647b9c; --accent:#1a62d6; --accent-bg:rgba(26,98,214,.15);
+  --data-r:#dc2626; --data-t:#0d9488; --data-o:#ea580c; --data-p:#7c3aed; --data-g:#059669; --data-b:#1a62d6;
+  --grid:#e2e8f2; --success:#15803d; --warn:#b45309; --danger:#dc2626;
+}
+[data-theme="dark"]{
+  --bg:#080e1a; --surface:#0d1627; --card:#111e33; --border:#1a2d48; --border2:#223659;
+  --text:#cdd8ed; --text2:#6681a5; --text3:#4a6488; --accent:#3b8eff; --accent-bg:rgba(59,142,255,.12);
+  --data-r:#f84c4c; --data-t:#14d4b0; --data-o:#f97316; --data-p:#a78bfa; --data-g:#34d399; --data-b:#3b8eff;
+  --grid:#16243b; --success:#22c55e; --warn:#fbbf24; --danger:#ef4444;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;caret-color:transparent;
+  font-family:var(--font-ui);font-size:15px;background:var(--bg);color:var(--text);line-height:1.45;transition:background var(--tr),color var(--tr)}
+input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=range]),textarea{-webkit-user-select:text;user-select:text;caret-color:auto}
+.app{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:center;height:var(--tab-h);padding:0 18px;background:var(--surface);border-bottom:1px solid var(--border);gap:12px;flex-shrink:0;position:sticky;top:0;z-index:20}
+.logo{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;color:var(--text2);white-space:nowrap;flex:1;min-width:0}
+.logo span{color:var(--accent)}
+.logo small{font-size:13px;font-weight:500;color:var(--text3);overflow:hidden;text-overflow:ellipsis}
+.logo-icon{width:26px;height:26px;flex:0 0 auto;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
+.logo-icon .li-bob{fill:var(--accent);stroke:none}
+.logo-icon .li-ref{stroke-width:1.2;stroke-dasharray:1.6 2.4;opacity:.6}
+.topbar-actions{display:flex;gap:9px;align-items:center}
+.icon-btn{width:36px;height:36px;border:1px solid var(--border);background:var(--card);border-radius:var(--r-sm);cursor:pointer;font-size:15px;color:var(--text);display:flex;align-items:center;justify-content:center;transition:all var(--tr)}
+.icon-btn:hover{border-color:var(--border2)}
+.icon-btn svg{width:18px;height:18px}
+.language-selector{display:flex;gap:4px;background:var(--border);padding:4px;border-radius:8px}
+.lang-btn{height:30px;padding:0 12px;border:none;background:transparent;color:var(--text2);cursor:pointer;font:600 13px var(--font-ui);border-radius:6px}
+.lang-btn:hover{background:var(--card);color:var(--text)}
+.lang-btn.active{background:var(--accent);color:#fff;box-shadow:0 2px 4px rgba(0,0,0,.22)}
+
+/* LAYOUT */
+.main{flex:1;display:grid;grid-template-columns:var(--sidebar-w) 1fr;gap:14px;padding:14px;min-height:0}
+.sidebar{display:flex;flex-direction:column;gap:12px;min-width:0}
+.plots{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px}
+.card h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card h3 .badge{margin-left:auto}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row+.row{margin-top:8px}
+.lbl{font-size:13px;color:var(--text2);min-width:84px}
+.btn{height:36px;padding:0 14px;border:1px solid var(--border2);background:var(--surface);color:var(--text);border-radius:var(--r-sm);font:600 14px var(--font-ui);cursor:pointer;transition:all var(--tr);white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover:not(:disabled){filter:brightness(1.08);color:#fff}
+.btn.danger{border-color:var(--danger);color:var(--danger)}
+.btn.rec{border-color:var(--danger);color:var(--danger)}
+.btn.rec.on{background:var(--danger);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.grow{flex:1}
+.seg{display:inline-flex;gap:2px;background:var(--border);padding:3px;border-radius:8px;flex-wrap:wrap}
+.seg button{height:28px;min-width:38px;padding:0 8px;border:none;background:transparent;color:var(--text2);cursor:pointer;font:600 12.5px var(--font-ui);border-radius:6px}
+.seg button:hover:not(:disabled){background:var(--card);color:var(--text)}
+.seg button.active{background:var(--accent);color:#fff}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:12px;font:600 12px var(--font-ui);border:1px solid var(--border2);color:var(--text2);background:var(--surface);white-space:nowrap}
+.badge.ok{color:var(--success);border-color:var(--success)}
+.badge.warn{color:var(--warn);border-color:var(--warn)}
+.badge.err{color:var(--danger);border-color:var(--danger)}
+.badge.imu{color:#fff;background:var(--accent);border-color:var(--accent)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.note{font-size:13px;color:var(--text2);line-height:1.5}
+.note.warn{color:var(--warn)}
+.note b{color:var(--text)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px}
+.kv dt{color:var(--text2)}
+.kv dd{font-family:var(--font-mono);font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
+.values{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;font-size:12.5px}
+.values .h{color:var(--text3);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+.values .v{font-family:var(--font-mono);font-variant-numeric:tabular-nums;text-align:right}
+.checkbox{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:8px;font-size:14px;color:var(--text2);cursor:pointer}
+.checkbox input{flex:0 0 auto;margin-top:3px}
+.checkbox span{min-width:0}
+input[type=range]{flex:1;accent-color:var(--accent)}
+.console{height:150px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:6px 8px;font:12px/1.45 var(--font-mono);scrollbar-width:thin}
+.console div{white-space:pre-wrap;word-break:break-all}
+.console .tx{color:var(--accent)}
+.console .rx{color:var(--text)}
+.console .err{color:var(--danger)}
+.console .info{color:var(--text2)}
+.cmd-row{display:flex;gap:6px;margin-top:6px}
+.cmd-row input{flex:1;min-width:0;height:32px;border:1px solid var(--border2);border-radius:var(--r-sm);background:var(--surface);color:var(--text);padding:0 8px;font:13px var(--font-mono)}
+.plot-card{padding:10px 12px 8px}
+.plot-head{display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap}
+.plot-head h4{font-size:14px;font-weight:600;color:var(--text)}
+.plot-head .note{font-size:12.5px}
+.chart-box{position:relative;height:clamp(200px,27vh,340px)}
+.chart-box canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+.plot-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.plot-toolbar .spacer{flex:1}
+.hidden{display:none!important}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+::-webkit-scrollbar-track{background:transparent}
+footer{padding:8px 16px 14px;font-size:12.5px;color:var(--text3);text-align:center}
+footer a{color:var(--text2)}
+@media (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=color]),select,textarea{font-size:16px!important}
+}
+@media(min-width:981px){
+  /* the plots stay in view while the side panel scrolls */
+  .plots{position:sticky;top:calc(var(--tab-h) + 14px);align-self:start}
+  .chart-box{height:max(170px,calc((100dvh - var(--tab-h) - 28px - 64px - 3 * 62px) / 3))}
+}
+@media(max-width:980px){
+  .main{grid-template-columns:1fr}
+  .chart-box{height:clamp(300px,46vh,420px)}
+  .logo small{display:none}
+}
+@media(max-width:640px){
+  .topbar{height:auto;flex-wrap:wrap;padding:6px 10px;row-gap:4px}
+  .lang-btn{padding:0 9px}
+  .main{padding:8px;gap:10px}
+}
+</style>
+<!-- Contador de visitas (GoatCounter, sin cookies ni datos personales). No cuenta en localhost ni desde file://. -->
+<script data-goatcounter="https://ferrucci-franco.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="li-ref" d="M9 3.5v17"/><path d="M4 3.5h10"/><path d="M9 3.5l7.2 12.6"/><circle class="li-bob" cx="17.6" cy="18.5" r="3.7"/></svg><span data-i18n="app_name">Pendule + IMU</span><small data-i18n="app_sub">codeur + AltIMU-10 v6, données brutes</small></div>
+    <div class="topbar-actions">
+      <div class="language-selector" aria-label="Language selector">
+        <button class="lang-btn" data-lang="EN">EN</button>
+        <button class="lang-btn active" data-lang="FR">FR</button>
+        <button class="lang-btn" data-lang="ES">ES</button>
+      </div>
+      <button class="icon-btn" id="themeBtn" type="button">🌓</button>
+      <button class="icon-btn fs-btn" id="fsBtn" type="button"></button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="sidebar">
+      <!-- Source and connection -->
+      <section class="card">
+        <h3><span data-i18n="h_source">Source</span><span class="badge" id="connBadge"><span class="dot"></span><span id="connText">—</span></span></h3>
+        <div class="row">
+          <div class="seg" id="srcSeg">
+            <button data-src="serial" class="active" data-i18n="src_board">Carte Arduino</button>
+            <button data-src="sim" data-i18n="src_sim">Simulation</button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn primary grow" id="connectBtn" data-i18n="connect">Connecter</button>
+          <button class="btn grow" id="disconnectBtn" data-i18n="disconnect" disabled>Déconnecter</button>
+        </div>
+        <p class="note" id="fwNote" style="margin-top:8px"></p>
+        <dl class="kv" style="margin-top:6px">
+          <dt data-i18n="k_fw">Programme</dt><dd id="kvFw">—</dd>
+          <dt data-i18n="k_imu">Capteurs</dt><dd id="kvImu">—</dd>
+        </dl>
+        <div class="row hidden" id="simRow" style="margin-top:10px">
+          <button class="btn grow" id="simRelease" data-i18n="sim_release">Lâcher à 90°</button>
+          <label class="checkbox"><input type="checkbox" id="simHand"><span data-i18n="sim_hand">Main (mouvement aléatoire)</span></label>
+        </div>
+      </section>
+
+      <!-- Mode -->
+      <section class="card">
+        <h3><span data-i18n="h_mode">Mode</span><span class="badge" id="modeBadge">—</span></h3>
+        <p class="note" data-i18n-html="mode_help">Le mode <b>TP</b> (ASCII, 50 Hz) est celui du TP. Le mode <b>IMU</b> envoie les données brutes du codeur et de l'AltIMU-10 v6 en binaire.</p>
+        <div class="row" style="margin-top:8px">
+          <button class="btn primary grow" id="imuBtn" data-i18n="start_imu" disabled>Démarrer le mode IMU</button>
+          <button class="btn grow" id="stopBtn" data-i18n="stop_imu" disabled>Revenir au mode TP</button>
+        </div>
+        <div class="row">
+          <button class="btn grow" id="zeroBtn" data-i18n="zero" disabled>Angle à zéro</button>
+        </div>
+      </section>
+
+      <!-- Configuration -->
+      <section class="card">
+        <h3 data-i18n="h_cfg">Configuration (mode IMU)</h3>
+        <div class="row"><span class="lbl" data-i18n="c_rate">Fréquence</span><div class="seg" id="segRATE" data-cfg="RATE"><button data-v="50">50 Hz</button><button data-v="100">100 Hz</button><button data-v="200" class="active">200 Hz</button></div></div>
+        <div class="row"><span class="lbl" data-i18n="c_gyro">Gyroscope</span><div class="seg" id="segGYRO" data-cfg="GYRO"><button data-v="125">125</button><button data-v="250">250</button><button data-v="500">500</button><button data-v="1000" class="active">1000</button><button data-v="2000">2000</button></div><span class="note">°/s</span></div>
+        <div class="row"><span class="lbl" data-i18n="c_acc">Accéléromètre</span><div class="seg" id="segACC" data-cfg="ACC"><button data-v="2">2</button><button data-v="4">4</button><button data-v="8" class="active">8</button><button data-v="16">16</button></div><span class="note">g</span></div>
+        <div class="row"><span class="lbl" data-i18n="c_mag">Magnétomètre</span><div class="seg" id="segMAG" data-cfg="MAG"><button data-v="4" class="active">4</button><button data-v="8">8</button><button data-v="12">12</button><button data-v="16">16</button></div><span class="note">gauss</span></div>
+        <p class="note" id="cfgNote" style="margin-top:8px"></p>
+      </section>
+
+      <!-- Recording -->
+      <section class="card">
+        <h3><span data-i18n="h_rec">Enregistrement</span><span class="badge" id="recBadge">0 s</span></h3>
+        <p class="note" data-i18n-html="rec_help">Protocole conseillé : <b>3–5 s au repos</b>, puis mouvement <b>à la main</b> 20–30 s (sans choc, sans tour complet), amener vers 90°, puis <b>lâcher</b> et laisser osciller.</p>
+        <div class="row" style="margin-top:8px">
+          <button class="btn rec grow" id="recBtn" data-i18n="rec_start" disabled>● Enregistrer</button>
+          <button class="btn grow" id="markBtn" data-i18n="mark_release" disabled>Marquer le lâcher</button>
+        </div>
+        <div class="row">
+          <button class="btn grow" id="csvBtn" data-i18n="save_csv" disabled>Enregistrer le CSV</button>
+          <button class="btn" id="clearBtn" data-i18n="clear">Effacer</button>
+        </div>
+        <dl class="kv" style="margin-top:8px">
+          <dt data-i18n="k_samples">Échantillons</dt><dd id="kvSamples">0</dd>
+          <dt data-i18n="k_lost">Perdus</dt><dd id="kvLost">0</dd>
+          <dt data-i18n="k_crc">Erreurs CRC</dt><dd id="kvCrc">0</dd>
+          <dt data-i18n="k_flow">Débit</dt><dd id="kvFlow">—</dd>
+          <dt data-i18n="k_release">Lâcher</dt><dd id="kvRelease">—</dd>
+        </dl>
+      </section>
+
+      <!-- Live estimation -->
+      <section class="card">
+        <h3 data-i18n="h_est">Estimation en direct</h3>
+        <div class="row"><span class="lbl" data-i18n="c_axis">Axe du gyro</span><div class="seg" id="axisSeg"><button data-ax="auto" class="active">auto</button><button data-ax="0">x</button><button data-ax="1">y</button><button data-ax="2">z</button></div></div>
+        <div class="row"><span class="lbl" data-i18n="c_tau">Filtre τ</span><input type="range" id="tauRange" min="0.1" max="5" step="0.1" value="1"><span class="note" id="tauVal" style="min-width:44px;text-align:right">1.0 s</span></div>
+        <div class="row">
+          <button class="btn grow" id="calBtn" data-i18n="calibrate" disabled>Calibrer au repos</button>
+          <button class="btn grow" id="realignBtn" data-i18n="realign" disabled>Recaler sur le codeur</button>
+        </div>
+        <p class="note" id="calNote" style="margin-top:8px"></p>
+      </section>
+
+      <!-- Live values -->
+      <section class="card">
+        <h3 data-i18n="h_values">Valeurs</h3>
+        <div class="values" id="valuesGrid"></div>
+      </section>
+
+      <!-- Console -->
+      <section class="card">
+        <h3 data-i18n="h_console">Console série</h3>
+        <div class="console" id="console"></div>
+        <div class="cmd-row"><input type="text" id="cmdInput" placeholder="#GET" spellcheck="false" autocomplete="off"><button class="btn" id="cmdSend" data-i18n="send" disabled>Envoyer</button></div>
+      </section>
+    </aside>
+
+    <section class="plots">
+      <div class="card plot-card">
+        <div class="plot-toolbar">
+          <span class="note" data-i18n="window">Fenêtre</span>
+          <div class="seg" id="winSeg"><button data-w="10">10 s</button><button data-w="20" class="active">20 s</button><button data-w="60">60 s</button></div>
+          <button class="btn" id="followBtn" data-i18n="follow_pause">Pause</button>
+          <span class="spacer"></span>
+          <span class="note" id="plotNote"></span>
+        </div>
+      </div>
+      <div class="card plot-card">
+        <div class="plot-head"><h4 data-i18n="p_theta">Angle θ</h4><span class="note" data-i18n="p_theta_note">codeur (référence) et estimations avec l'IMU seule</span></div>
+        <div class="chart-box"><canvas id="thetaChart"></canvas></div>
+      </div>
+      <div class="card plot-card">
+        <div class="plot-head"><h4 data-i18n="p_omega">Vitesse angulaire θ'</h4><span class="note" data-i18n="p_omega_note">dérivée du codeur et gyroscope (axe du pendule, biais retiré)</span></div>
+        <div class="chart-box"><canvas id="omegaChart"></canvas></div>
+      </div>
+      <div class="card plot-card">
+        <div class="plot-head"><h4 data-i18n="p_acc">Accéléromètre (brut)</h4><span class="note" data-i18n="p_acc_note">force spécifique dans les axes du capteur</span></div>
+        <div class="chart-box"><canvas id="accChart"></canvas></div>
+      </div>
+    </section>
+  </div>
+  <footer><span data-i18n-html="footer">Banc « De Galilée à Arduino » — programme Arduino, protocole et scripts Python d'analyse :</span> <a href="https://github.com/ferrucci-franco/from_galileo_to_arduino" target="_blank" rel="noopener">github.com/ferrucci-franco/from_galileo_to_arduino</a> · Franco FERRUCCI · <a href="https://ferrucci-lab.com/pendulum/" target="_blank" rel="noopener" data-i18n="tp_app">App du TP</a></footer>
+</div>
+
+<script src="lib/chart.min.js"></script>
+<script src="chart-interactions.js"></script>
+<script src="fullscreen.js"></script>
+<script src="share-export.js"></script>
+<script>
+'use strict';
+// =====================================================================================================
+// Texts
+// =====================================================================================================
+const TXT = {
+  FR:{app_name:'Pendule + IMU',app_sub:'codeur + AltIMU-10 v6, données brutes',h_source:'Source',src_board:'Carte Arduino',src_sim:'Simulation',
+    connect:'Connecter',disconnect:'Déconnecter',k_fw:'Programme',k_imu:'Capteurs',sim_release:'Lâcher à 90°',sim_hand:'Main (mouvement aléatoire)',
+    h_mode:'Mode',mode_help:'Le mode <b>TP</b> (ASCII, 50 Hz) est celui du TP. Le mode <b>IMU</b> envoie les données brutes du codeur et de l\'AltIMU-10 v6 en binaire.',
+    start_imu:'Démarrer le mode IMU',stop_imu:'Revenir au mode TP',zero:'Angle à zéro',h_cfg:'Configuration (mode IMU)',c_rate:'Fréquence',c_gyro:'Gyroscope',c_acc:'Accéléromètre',c_mag:'Magnétomètre',
+    h_rec:'Enregistrement',rec_help:'Protocole conseillé : <b>3–5 s au repos</b>, puis mouvement <b>à la main</b> 20–30 s (sans choc, sans tour complet), amener vers 90°, puis <b>lâcher</b> et laisser osciller.',
+    rec_start:'● Enregistrer',rec_stop:'■ Arrêter',mark_release:'Marquer le lâcher',save_csv:'Enregistrer le CSV',share_csv:'Partager le CSV',clear:'Effacer',
+    k_samples:'Échantillons',k_lost:'Perdus',k_crc:'Erreurs CRC',k_flow:'Débit',k_release:'Lâcher',
+    h_est:'Estimation en direct',c_axis:'Axe du gyro',c_tau:'Filtre τ',calibrate:'Calibrer au repos',realign:'Recaler sur le codeur',
+    h_values:'Valeurs',h_console:'Console série',send:'Envoyer',window:'Fenêtre',follow_pause:'Pause',follow_resume:'Reprendre le suivi',
+    p_theta:'Angle θ',p_theta_note:'codeur (référence) et estimations avec l\'IMU seule',p_omega:'Vitesse angulaire θ\'',p_omega_note:'dérivée du codeur et gyroscope (axe du pendule, biais retiré)',
+    p_acc:'Accéléromètre (brut)',p_acc_note:'force spécifique dans les axes du capteur',
+    footer:'Banc « De Galilée à Arduino » — programme Arduino, protocole et scripts Python d\'analyse :',tp_app:'App du TP',
+    st_disconnected:'Déconnecté',st_connected:'Connecté',st_sim:'Simulation',st_waiting:'Redémarrage de la carte…',st_lost:'Connexion perdue',
+    mode_tp:'TP · ASCII 50 Hz',mode_imu:'IMU · binaire',
+    fw_v2:'Programme v2 : modes TP et IMU disponibles.',fw_v1:'Pas de réponse aux commandes : programme v1 (mode TP seulement). Téléversez Arduino/galileo_to_arduino_imu pour le mode IMU.',
+    no_serial:'Ce navigateur n\'a pas l\'interface Web Serial : utilisez Chrome ou Edge sur ordinateur.',no_serial_mobile:'Un téléphone ou une tablette ne peut pas se connecter à la carte par USB : utilisez un ordinateur (Chrome ou Edge). La simulation fonctionne ici.',
+    no_device:'Aucune carte choisie.',port_opened:'Port ouvert',port_closed:'Port fermé',unplugged:'Câble USB débranché.',err_connect:'Erreur de connexion',
+    no_imu:'AltIMU-10 v6 introuvable : vérifiez SDA/SCL (à côté d\'AREF), 5V et GND.',
+    cfg_note:'Charge du port série : ',cfg_wait:'Réglages envoyés au démarrage du mode IMU ou immédiatement s\'il est actif.',
+    cal_rest:'Calibration : gardez le pendule immobile…',cal_done:'Biais du gyroscope : ',cal_moved:'Le pendule a bougé pendant la calibration : recommencez au repos.',
+    cal_axis:'Axe du pendule : ',cal_scale:'échelle',cal_sat:'Saturation détectée : augmentez la plage du gyroscope ou de l\'accéléromètre.',cal_need_motion:'Bougez le pendule pour détecter l\'axe du gyroscope.',
+    l_enc:'codeur',l_gint:'gyro intégré',l_acc:'accéléromètre (compensé)',l_comp:'filtre complémentaire',l_wenc:'dérivée du codeur',l_gyro:'gyroscope',
+    v_theta:'θ codeur',v_gyro:'gyro °/s',v_acc:'acc g',v_mag:'mag gauss',v_baro:'pression / T',
+    csv_empty:'Rien à enregistrer.',release_marked:'Lâcher marqué à ',fit_x:'Ajuster X',fit_y:'Ajuster Y',fit_all:'Tout ajuster',
+    zoom_hint:'Glissez sur le côté pour zoomer en X, vers le haut ou le bas pour zoomer en Y, en diagonale pour une fenêtre',
+    fullscreen:'Plein écran',exit_fullscreen:'Quitter le plein écran',exit_pill:'Quitter le plein écran (Échap)',theme:'Thème clair / sombre',
+    rec_only_imu:'En mode TP, seul l\'angle du codeur est enregistré.',rec_restart:'Mode IMU : l\'enregistrement recommence avec les données de l\'IMU.'},
+  EN:{app_name:'Pendulum + IMU',app_sub:'encoder + AltIMU-10 v6, raw data',h_source:'Source',src_board:'Arduino board',src_sim:'Simulation',
+    connect:'Connect',disconnect:'Disconnect',k_fw:'Firmware',k_imu:'Sensors',sim_release:'Release at 90°',sim_hand:'Hand (random motion)',
+    h_mode:'Mode',mode_help:'<b>TP</b> mode (ASCII, 50 Hz) is the lab-session mode. <b>IMU</b> mode sends the raw data of the encoder and of the AltIMU-10 v6 in binary.',
+    start_imu:'Start IMU mode',stop_imu:'Back to TP mode',zero:'Set angle to zero',h_cfg:'Settings (IMU mode)',c_rate:'Rate',c_gyro:'Gyroscope',c_acc:'Accelerometer',c_mag:'Magnetometer',
+    h_rec:'Recording',rec_help:'Suggested protocol: <b>3–5 s at rest</b>, then move it <b>by hand</b> for 20–30 s (no knocks, no full turns), bring it to about 90°, then <b>release</b> it and let it swing.',
+    rec_start:'● Record',rec_stop:'■ Stop',mark_release:'Mark the release',save_csv:'Save CSV',share_csv:'Share CSV',clear:'Clear',
+    k_samples:'Samples',k_lost:'Lost',k_crc:'CRC errors',k_flow:'Data rate',k_release:'Release',
+    h_est:'Live estimation',c_axis:'Gyro axis',c_tau:'Filter τ',calibrate:'Calibrate at rest',realign:'Realign on the encoder',
+    h_values:'Values',h_console:'Serial console',send:'Send',window:'Window',follow_pause:'Pause',follow_resume:'Follow again',
+    p_theta:'Angle θ',p_theta_note:'encoder (reference) and estimates from the IMU only',p_omega:'Angular velocity θ\'',p_omega_note:'derivative of the encoder and gyroscope (pendulum axis, bias removed)',
+    p_acc:'Accelerometer (raw)',p_acc_note:'specific force in the sensor axes',
+    footer:'Bench "From Galileo to Arduino" — Arduino code, protocol and Python analysis scripts:',tp_app:'Lab-session app',
+    st_disconnected:'Disconnected',st_connected:'Connected',st_sim:'Simulation',st_waiting:'Board restarting…',st_lost:'Connection lost',
+    mode_tp:'TP · ASCII 50 Hz',mode_imu:'IMU · binary',
+    fw_v2:'Firmware v2: TP and IMU modes available.',fw_v1:'No reply to commands: firmware v1 (TP mode only). Upload Arduino/galileo_to_arduino_imu for the IMU mode.',
+    no_serial:'This browser has no Web Serial interface: use Chrome or Edge on a computer.',no_serial_mobile:'A phone or a tablet cannot connect to the board over USB: use a computer (Chrome or Edge). The simulation works here.',
+    no_device:'No board chosen.',port_opened:'Port opened',port_closed:'Port closed',unplugged:'USB cable unplugged.',err_connect:'Connection error',
+    no_imu:'AltIMU-10 v6 not found: check SDA/SCL (next to AREF), 5V and GND.',
+    cfg_note:'Serial port load: ',cfg_wait:'Settings are sent when the IMU mode starts, or at once if it is running.',
+    cal_rest:'Calibration: keep the pendulum still…',cal_done:'Gyroscope bias: ',cal_moved:'The pendulum moved during the calibration: start again at rest.',
+    cal_axis:'Pendulum axis: ',cal_scale:'scale',cal_sat:'Saturation detected: increase the range of the gyroscope or of the accelerometer.',cal_need_motion:'Move the pendulum to detect the gyroscope axis.',
+    l_enc:'encoder',l_gint:'integrated gyro',l_acc:'accelerometer (compensated)',l_comp:'complementary filter',l_wenc:'encoder derivative',l_gyro:'gyroscope',
+    v_theta:'θ encoder',v_gyro:'gyro °/s',v_acc:'acc g',v_mag:'mag gauss',v_baro:'pressure / T',
+    csv_empty:'Nothing to save.',release_marked:'Release marked at ',fit_x:'Fit X',fit_y:'Fit Y',fit_all:'Fit all',
+    zoom_hint:'Drag sideways to zoom on X, up or down to zoom on Y, diagonally for a window',
+    fullscreen:'Full screen',exit_fullscreen:'Exit full screen',exit_pill:'Exit full screen (Esc)',theme:'Light / dark theme',
+    rec_only_imu:'In TP mode only the encoder angle is recorded.',rec_restart:'IMU mode: the recording starts again with the IMU data.'},
+  ES:{app_name:'Péndulo + IMU',app_sub:'encoder + AltIMU-10 v6, datos crudos',h_source:'Fuente',src_board:'Placa Arduino',src_sim:'Simulación',
+    connect:'Conectar',disconnect:'Desconectar',k_fw:'Programa',k_imu:'Sensores',sim_release:'Soltar a 90°',sim_hand:'Mano (movimiento aleatorio)',
+    h_mode:'Modo',mode_help:'El modo <b>TP</b> (ASCII, 50 Hz) es el del TP. El modo <b>IMU</b> envía los datos crudos del encoder y del AltIMU-10 v6 en binario.',
+    start_imu:'Iniciar el modo IMU',stop_imu:'Volver al modo TP',zero:'Ángulo a cero',h_cfg:'Configuración (modo IMU)',c_rate:'Frecuencia',c_gyro:'Giróscopo',c_acc:'Acelerómetro',c_mag:'Magnetómetro',
+    h_rec:'Grabación',rec_help:'Protocolo sugerido: <b>3–5 s en reposo</b>, luego moverlo <b>a mano</b> 20–30 s (sin golpes, sin vueltas completas), llevarlo a unos 90°, y <b>soltarlo</b> para que oscile.',
+    rec_start:'● Grabar',rec_stop:'■ Detener',mark_release:'Marcar la suelta',save_csv:'Guardar CSV',share_csv:'Compartir CSV',clear:'Borrar',
+    k_samples:'Muestras',k_lost:'Perdidas',k_crc:'Errores CRC',k_flow:'Caudal',k_release:'Suelta',
+    h_est:'Estimación en vivo',c_axis:'Eje del giróscopo',c_tau:'Filtro τ',calibrate:'Calibrar en reposo',realign:'Realinear con el encoder',
+    h_values:'Valores',h_console:'Consola serie',send:'Enviar',window:'Ventana',follow_pause:'Pausa',follow_resume:'Volver a seguir',
+    p_theta:'Ángulo θ',p_theta_note:'encoder (referencia) y estimaciones con el IMU solo',p_omega:'Velocidad angular θ\'',p_omega_note:'derivada del encoder y giróscopo (eje del péndulo, sin sesgo)',
+    p_acc:'Acelerómetro (crudo)',p_acc_note:'fuerza específica en los ejes del sensor',
+    footer:'Banco «De Galileo a Arduino» — programa Arduino, protocolo y scripts Python de análisis:',tp_app:'App del TP',
+    st_disconnected:'Desconectado',st_connected:'Conectado',st_sim:'Simulación',st_waiting:'Reinicio de la placa…',st_lost:'Conexión perdida',
+    mode_tp:'TP · ASCII 50 Hz',mode_imu:'IMU · binario',
+    fw_v2:'Programa v2: modos TP e IMU disponibles.',fw_v1:'Sin respuesta a los comandos: programa v1 (solo modo TP). Cargue Arduino/galileo_to_arduino_imu para el modo IMU.',
+    no_serial:'Este navegador no tiene la interfaz Web Serial: use Chrome o Edge en una computadora.',no_serial_mobile:'Un teléfono o una tableta no puede conectarse a la placa por USB: use una computadora (Chrome o Edge). La simulación funciona aquí.',
+    no_device:'No se eligió ninguna placa.',port_opened:'Puerto abierto',port_closed:'Puerto cerrado',unplugged:'Cable USB desconectado.',err_connect:'Error de conexión',
+    no_imu:'No se encuentra el AltIMU-10 v6: verifique SDA/SCL (junto a AREF), 5V y GND.',
+    cfg_note:'Carga del puerto serie: ',cfg_wait:'La configuración se envía al iniciar el modo IMU, o enseguida si está activo.',
+    cal_rest:'Calibración: mantenga el péndulo quieto…',cal_done:'Sesgo del giróscopo: ',cal_moved:'El péndulo se movió durante la calibración: repita en reposo.',
+    cal_axis:'Eje del péndulo: ',cal_scale:'escala',cal_sat:'Saturación detectada: aumente el rango del giróscopo o del acelerómetro.',cal_need_motion:'Mueva el péndulo para detectar el eje del giróscopo.',
+    l_enc:'encoder',l_gint:'giróscopo integrado',l_acc:'acelerómetro (compensado)',l_comp:'filtro complementario',l_wenc:'derivada del encoder',l_gyro:'giróscopo',
+    v_theta:'θ encoder',v_gyro:'giro °/s',v_acc:'acel g',v_mag:'mag gauss',v_baro:'presión / T',
+    csv_empty:'Nada para guardar.',release_marked:'Suelta marcada en ',fit_x:'Ajustar X',fit_y:'Ajustar Y',fit_all:'Ajustar todo',
+    zoom_hint:'Arrastra de lado para ampliar en X, arriba o abajo para ampliar en Y, en diagonal para una ventana',
+    fullscreen:'Pantalla completa',exit_fullscreen:'Salir de pantalla completa',exit_pill:'Salir de pantalla completa (Esc)',theme:'Tema claro / oscuro',
+    rec_only_imu:'En modo TP solo se graba el ángulo del encoder.',rec_restart:'Modo IMU: la grabación vuelve a empezar con los datos del IMU.'}
+};
+let LANG = 'FR';
+try { const s = localStorage.getItem('pendulumImuLang'); if (TXT[s]) LANG = s; } catch (e) {}
+const t = k => (TXT[LANG] && TXT[LANG][k]) || TXT.EN[k] || k;
+
+// =====================================================================================================
+// Protocol (doc/serial_protocol.md in github.com/ferrucci-franco/from_galileo_to_arduino)
+// =====================================================================================================
+const T_FAST = 0x01, T_SLOW = 0x02, T_CONFIG = 0x03, T_TEXT = 0x10;
+const PAYLOAD_LEN = {1: 22, 2: 18, 3: 16};
+const GYRO_DPS_PER_LSB = {125: 4.375e-3, 250: 8.75e-3, 500: 17.5e-3, 1000: 35e-3, 2000: 70e-3};
+const ACC_G_PER_LSB = {2: 0.061e-3, 4: 0.122e-3, 8: 0.244e-3, 16: 0.488e-3};
+const MAG_LSB_PER_GAUSS = {4: 6842, 8: 3421, 12: 2281, 16: 1711};
+
+function crc16(bytes, start, end) {          // CRC-16/CCITT-FALSE
+  let crc = 0xFFFF;
+  for (let i = start; i < end; i++) {
+    crc ^= bytes[i] << 8;
+    for (let b = 0; b < 8; b++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+  }
+  return crc;
+}
+
+class StreamParser {
+  constructor() { this.reset(); }
+  reset() {
+    this.mode = 0; this.buf = new Uint8Array(0); this.lastSeq = null;
+    this.stats = {frames: 0, crc: 0, badLen: 0, skipped: 0, lost: 0, bytes: 0};
+  }
+  feed(chunk) {
+    this.stats.bytes += chunk.length;
+    const nb = new Uint8Array(this.buf.length + chunk.length);
+    nb.set(this.buf); nb.set(chunk, this.buf.length);
+    let b = nb, p = 0;
+    const out = [];
+    for (;;) {
+      if (this.mode === 0) {
+        let i = b.indexOf(10, p);
+        if (i < 0) break;
+        let line = '';
+        for (let k = p; k < i; k++) if (b[k] !== 13) line += String.fromCharCode(b[k]);
+        p = i + 1;
+        out.push({kind: 'line', text: line});
+        if (line.startsWith('#OK IMU')) { this.mode = 1; this.lastSeq = null; }
+        continue;
+      }
+      let j = -1;
+      for (let k = p; k + 1 < b.length; k++) if (b[k] === 0xA5 && b[k + 1] === 0x5A) { j = k; break; }
+      if (j < 0) {
+        const keep = b.length > p && b[b.length - 1] === 0xA5 ? 1 : 0;
+        this.stats.skipped += b.length - p - keep; p = b.length - keep; break;
+      }
+      this.stats.skipped += j - p; p = j;
+      if (b.length - p < 4) break;
+      const type = b[p + 2], len = b[p + 3], exp = PAYLOAD_LEN[type];
+      if ((exp !== undefined && len !== exp) || (type === T_TEXT && (len < 1 || len > 60)) || (exp === undefined && type !== T_TEXT)) {
+        this.stats.badLen++; p += 2; continue;
+      }
+      if (b.length - p < 6 + len) break;
+      const crc = b[p + 4 + len] | (b[p + 5 + len] << 8);
+      if (crc16(b, p + 2, p + 4 + len) !== crc) { this.stats.crc++; p += 2; continue; }
+      const dv = new DataView(b.buffer, b.byteOffset + p + 4, len);
+      p += 6 + len;
+      this.stats.frames++;
+      if (type === T_FAST) {
+        const s = {seq: dv.getUint8(0), flags: dv.getUint8(1), t_us: dv.getUint32(2, true), enc: dv.getInt32(6, true),
+          g: [dv.getInt16(10, true), dv.getInt16(12, true), dv.getInt16(14, true)],
+          a: [dv.getInt16(16, true), dv.getInt16(18, true), dv.getInt16(20, true)]};
+        if (this.lastSeq !== null) this.stats.lost += (s.seq - this.lastSeq - 1) & 0xFF;
+        this.lastSeq = s.seq;
+        out.push({kind: 'fast', s});
+      } else if (type === T_SLOW) {
+        out.push({kind: 'slow', s: {seq: dv.getUint8(0), flags: dv.getUint8(1), t_us: dv.getUint32(2, true),
+          m: [dv.getInt16(6, true), dv.getInt16(8, true), dv.getInt16(10, true)], p: dv.getInt32(12, true), temp: dv.getInt16(16, true)}});
+      } else if (type === T_CONFIG) {
+        out.push({kind: 'config', c: {cfg_id: dv.getUint8(0), fw: dv.getUint8(1) + '.' + dv.getUint8(2), imu: dv.getUint8(3),
+          rate: dv.getUint16(4, true), odr: dv.getUint16(6, true), gyro: dv.getUint16(8, true), acc: dv.getUint8(10),
+          mag: dv.getUint8(11), cpr: dv.getUint16(12, true), slowDiv: dv.getUint8(14)}});
+      } else {
+        let text = '';
+        for (let k = 0; k < len; k++) text += String.fromCharCode(dv.getUint8(k));
+        out.push({kind: 'text', text});
+        if (text.startsWith('#OK STOP')) this.mode = 0;
+      }
+    }
+    this.buf = b.slice(p);
+    return out;
+  }
+}
+
+function buildFrame(type, payload) {           // used by the simulated board (same bytes as the firmware)
+  const f = new Uint8Array(payload.length + 6);
+  f[0] = 0xA5; f[1] = 0x5A; f[2] = type; f[3] = payload.length; f.set(payload, 4);
+  const c = crc16(f, 2, 4 + payload.length);
+  f[4 + payload.length] = c & 0xFF; f[5 + payload.length] = c >> 8;
+  return f;
+}
+
+// =====================================================================================================
+// Simulated board: same commands and frames as the firmware, pendulum + AltIMU-10 v6 model
+// =====================================================================================================
+class SimBoard {
+  constructor(onData) {
+    this.onData = onData; this.mode = 0;
+    this.cfg = {rate: 200, gyro: 1000, acc: 8, mag: 4, id: 0};
+    this.th = 0; this.om = 0; this.u = 0; this.hand = false; this.enc0 = 0;
+    this.tSim = 0; this.tick0 = 0; this.tickBase = 0; this.seq = 0; this.sent = 0; this.ms = 0;
+    this.bias = [0.6, -0.4, 0.9]; this.r = 0.05;
+    this.timer = null;
+  }
+  start() {
+    this.last = performance.now();
+    this.timer = setInterval(() => this.step(), 20);
+    setTimeout(() => this.emitText('#OK VER galileo_to_arduino_imu 2.0 board=SIMULATION cpr=1000'), 0);
+  }
+  stop() { clearInterval(this.timer); this.timer = null; }
+  release(deg) { this.target = deg * Math.PI / 180; this.holdUntil = this.tSim + 2.5; this.hand = false; }   // the hand brings it there, holds it, releases it
+  bytes(s) { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  emitText(text) {
+    if (this.mode === 0) this.onData(this.bytes(text + '\r\n'));
+    else this.onData(buildFrame(T_TEXT, this.bytes(text)));
+  }
+  cfgLine() { const c = this.cfg; return `#OK CFG rate=${c.rate} gyro=${c.gyro} acc=${c.acc} mag=${c.mag} cpr=1000 imu=7 mode=${this.mode}`; }
+  configFrame() {
+    const c = this.cfg, p = new Uint8Array(16), dv = new DataView(p.buffer);
+    p[0] = c.id; p[1] = 2; p[2] = 0; p[3] = 7; dv.setUint16(4, c.rate, true);
+    dv.setUint16(6, c.rate <= 50 ? 104 : c.rate <= 100 ? 208 : 416, true); dv.setUint16(8, c.gyro, true);
+    p[10] = c.acc; p[11] = c.mag; dv.setUint16(12, 1000, true); p[14] = 10;
+    return buildFrame(T_CONFIG, p);
+  }
+  write(line) {
+    setTimeout(() => this.command(line.trim().toUpperCase()), 3);
+  }
+  command(line) {
+    if (!line.startsWith('#')) return;
+    const [cmd, a1, a2] = line.slice(1).split(/\s+/);
+    const lists = {RATE: [50, 100, 200], GYRO: [125, 250, 500, 1000, 2000], ACC: [2, 4, 8, 16], MAG: [4, 8, 12, 16]};
+    if (cmd === 'VER') this.emitText('#OK VER galileo_to_arduino_imu 2.0 board=SIMULATION cpr=1000');
+    else if (cmd === 'GET') this.emitText(this.cfgLine());
+    else if (cmd === 'ZERO') { this.enc0 = this.count(); this.emitText('#OK ZERO'); }
+    else if (cmd === 'CFG') {
+      const v = parseInt(a2, 10), key = {RATE: 'rate', GYRO: 'gyro', ACC: 'acc', MAG: 'mag'}[a1];
+      if (!key || !lists[a1].includes(v)) { this.emitText('#ERR VALUE'); return; }
+      this.cfg[key] = v; this.cfg.id = (this.cfg.id + 1) & 15;
+      if (key === 'rate') { this.tick0 = this.tSim; this.tickBase = this.seq; }
+      this.emitText(this.cfgLine());
+      if (this.mode === 1) this.onData(this.configFrame());
+    } else if (cmd === 'IMU') {
+      if (this.mode === 1) { this.emitText('#OK IMU'); return; }
+      this.emitText('#OK IMU'); this.mode = 1; this.seq = 0; this.tickBase = 0; this.sent = 0; this.tick0 = this.tSim;
+      this.onData(this.configFrame());
+    } else if (cmd === 'STOP') {
+      this.emitText('#OK STOP'); this.mode = 0;
+    } else this.emitText('#ERR UNKNOWN');
+  }
+  count() { return Math.floor(this.th * 180 / Math.PI * 4000 / 360); }
+  physics(dt) {
+    const w0 = 4.62, beta = 0.04, c = 0.08;
+    if (this.hand) {
+      const a = Math.exp(-2 * Math.PI * 2.5 * dt);
+      this.u = a * this.u + (1 - a) * gauss() * 67;     // filtered noise, ~6 rad/s² rms
+    } else this.u *= 0.9;
+    let u = this.u;
+    if (this.hand && Math.abs(this.th) > 2.6) u -= 300 * (this.th - Math.sign(this.th) * 2.6);
+    if (this.holdUntil && this.tSim < this.holdUntil) u = w0 * w0 * Math.sin(this.th) - 30 * (this.th - this.target) - 10 * this.om;
+    const f = (th, om) => -w0 * w0 * Math.sin(th) - beta * om - c * Math.tanh(om / 0.02) + u;
+    const k1 = [this.om, f(this.th, this.om)];
+    const k2 = [this.om + .5 * dt * k1[1], f(this.th + .5 * dt * k1[0], this.om + .5 * dt * k1[1])];
+    const k3 = [this.om + .5 * dt * k2[1], f(this.th + .5 * dt * k2[0], this.om + .5 * dt * k2[1])];
+    const k4 = [this.om + dt * k3[1], f(this.th + dt * k3[0], this.om + dt * k3[1])];
+    this.th += dt / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+    this.om += dt / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+    this.al = k1[1];
+  }
+  step() {
+    const now = performance.now();
+    let el = Math.min((now - this.last) / 1000, 0.2); this.last = now;
+    const chunks = [];
+    const dtp = 1e-3;
+    const nPh = Math.round(el / dtp);
+    const period = this.mode === 1 ? 1 / this.cfg.rate : 0.02;
+    for (let i = 0; i < nPh; i++) {
+      this.physics(dtp);
+      this.tSim += dtp;
+      const due = this.mode === 1 ? this.tickBase + Math.floor((this.tSim - this.tick0) / period + 1e-9) : Math.floor(this.tSim / 0.02 + 1e-9);
+      if (this.mode === 1) {
+        while (this.seq < due) { this.seq++; chunks.push(this.sample()); }
+      } else {
+        if (due - this.ms > 3) this.ms = due - 1;          // back from IMU mode: no burst of old lines
+        while (this.ms < due) { this.ms++; const ang = (this.count() - this.enc0) / (4000 / 360);
+          chunks.push(this.bytes(`Time: ${this.ms * 20} ms, Angle: ${ang.toFixed(1)}\r\n`)); }
+      }
+    }
+    if (chunks.length) {
+      const n = chunks.reduce((s, c) => s + c.length, 0), all = new Uint8Array(n);
+      let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+      this.onData(all);
+    }
+  }
+  sample() {
+    const c = this.cfg, G = 9.80665, gs = GYRO_DPS_PER_LSB[c.gyro], as = ACC_G_PER_LSB[c.acc];
+    const th = this.th, om = this.om, al = this.al || 0;
+    const w = [0, 0, om * 180 / Math.PI * 1.012].map((v, i) => v + this.bias[i] + gauss() * 0.06);
+    const f = [(-this.r * om * om - G * Math.cos(th)) / G, (this.r * al + G * Math.sin(th)) / G, 0].map(v => v + gauss() * 0.0012);
+    const clip = v => Math.max(-32768, Math.min(32767, Math.round(v)));
+    const p = new Uint8Array(22), dv = new DataView(p.buffer);
+    p[0] = this.seq & 255; p[1] = (c.id << 4);
+    dv.setUint32(2, Math.round(1e6 * this.tSim) >>> 0, true);
+    dv.setInt32(6, this.count() - this.enc0, true);
+    for (let i = 0; i < 3; i++) { dv.setInt16(10 + 2 * i, clip(w[i] / gs), true); dv.setInt16(16 + 2 * i, clip(f[i] / as), true); }
+    let frame = buildFrame(T_FAST, p);
+    this.sent++;
+    if (this.sent % 10 === 0) {
+      const q = new Uint8Array(18), dq = new DataView(q.buffer), ms = MAG_LSB_PER_GAUSS[c.mag];
+      q[0] = this.seq & 255; q[1] = (c.id << 4); dq.setUint32(2, Math.round(1e6 * this.tSim + 900) >>> 0, true);
+      const b = [0.45 * Math.cos(th + 0.3) + 0.05, 0.45 * Math.sin(th + 0.3) - 0.02, -0.19];
+      for (let i = 0; i < 3; i++) dq.setInt16(6 + 2 * i, Math.round((b[i] + gauss() * 0.002) * ms), true);
+      dq.setInt32(12, Math.round((1013.25 + 1.2 * G * this.r * Math.cos(th) / 100 + gauss() * 0.005) * 4096), true);
+      dq.setInt16(16, Math.round(2450 + gauss() * 2), true);
+      const s = buildFrame(T_SLOW, q), both = new Uint8Array(frame.length + s.length);
+      both.set(frame); both.set(s, frame.length); frame = both;
+    }
+    return frame;
+  }
+}
+function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+// =====================================================================================================
+// Links: Web Serial or simulation
+// =====================================================================================================
+const USB_FILTERS = [{usbVendorId: 0x2341}, {usbVendorId: 0x2A03}, {usbVendorId: 0x1A86}, {usbVendorId: 0x0403}, {usbVendorId: 0x10C4}];
+const isMobile = () => (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+  (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
+
+const link = {kind: null, port: null, reader: null, sim: null, connected: false};
+const parser = new StreamParser();
+
+async function connect() {
+  if (src === 'sim') {
+    link.kind = 'sim'; link.connected = true;
+    link.sim = new SimBoard(bytes => onBytes(bytes));
+    resetSession();
+    link.sim.start();
+    log(t('st_sim'), 'info');
+    setConn('sim');
+    fw.version = '2.0'; fw.board = 'SIMULATION'; fw.v2 = true; fw.imu = 7;
+    updateFwUi(); updateButtons();
+    return;
+  }
+  if (!('serial' in navigator)) { const m = t(isMobile() ? 'no_serial_mobile' : 'no_serial'); log(m, 'err'); el('fwNote').textContent = m; return; }
+  try {
+    const granted = await navigator.serial.getPorts();
+    let port = granted.length === 1 ? granted[0] : null;
+    if (port) { try { await port.open({baudRate: 115200}); } catch (e) { port = null; } }
+    if (!port) { port = await navigator.serial.requestPort({filters: USB_FILTERS}); await port.open({baudRate: 115200}); }
+    link.kind = 'serial'; link.port = port; link.connected = true;
+    resetSession();
+    log(`${t('port_opened')} @ 115200 baud`, 'info');
+    setConn('waiting'); updateButtons();
+    readLoop();
+    // the board restarts when the port opens (DTR): wait, then identify the firmware
+    setTimeout(identify, 2200);
+  } catch (err) {
+    if (err && err.name === 'NotFoundError') log(t('no_device'), 'err');
+    else log(`${t('err_connect')}: ${err.message}`, 'err');
+  }
+}
+
+async function identify() {
+  if (!link.connected) return;
+  fw.v2 = false; fw.waitVer = true;
+  await send('#VER');
+  setTimeout(() => {
+    if (fw.waitVer) { fw.waitVer = false; fw.v2 = false; fw.version = '1.x'; updateFwUi(); updateButtons(); }
+  }, 1500);
+  setConn('connected');
+}
+
+async function readLoop() {
+  while (link.port && link.port.readable && link.connected) {
+    link.reader = link.port.readable.getReader();
+    try {
+      for (;;) { const {value, done} = await link.reader.read(); if (done) break; if (value) onBytes(value); }
+    } catch (e) { if (link.connected) log(e.message, 'err'); }
+    finally { try { link.reader.releaseLock(); } catch (e) {} }
+    break;
+  }
+}
+
+async function disconnect() {
+  if (link.kind === 'sim') { link.sim.stop(); link.sim = null; }
+  else {
+    try { if (mode === 1) await send('#STOP'); } catch (e) {}
+    link.connected = false;
+    try { if (link.reader) { await link.reader.cancel(); link.reader.releaseLock(); } } catch (e) {}
+    try { if (link.port) await link.port.close(); } catch (e) {}
+    log(t('port_closed'), 'info');
+  }
+  link.connected = false; link.port = null; link.reader = null; link.kind = null;
+  mode = 0; setConn('off'); updateModeUi(); updateButtons();
+}
+
+if ('serial' in navigator) {
+  navigator.serial.addEventListener('disconnect', e => {
+    if (link.port && e.target === link.port) {
+      link.connected = false; link.port = null; link.reader = null; link.kind = null; mode = 0;
+      log(t('unplugged'), 'err'); setConn('lost'); updateModeUi(); updateButtons();
+    }
+  });
+}
+
+async function send(text) {
+  if (!link.connected) return false;
+  log('TX: ' + text, 'tx');
+  if (link.kind === 'sim') { link.sim.write(text); return true; }
+  try {
+    const w = link.port.writable.getWriter();
+    await w.write(new TextEncoder().encode(text + '\n'));
+    w.releaseLock(); return true;
+  } catch (e) { log(e.message, 'err'); return false; }
+}
+
+// =====================================================================================================
+// Session state, recording, live estimation
+// =====================================================================================================
+let src = 'serial', mode = 0;
+const fw = {version: null, board: null, v2: false, imu: null, waitVer: false};
+const configs = {};                 // cfg_id -> config frame
+let cfgCurrent = {rate: 200, gyro: 1000, acc: 8, mag: 4, odr: 416, cpr: 1000, imu: 0};
+const COLS = ['t_s', 'seq', 'enc', 'theta_enc_deg', 'gx_dps', 'gy_dps', 'gz_dps', 'ax_g', 'ay_g', 'az_g', 'button', 'i2c_err', 'cfg_id',
+  'mx_gauss', 'my_gauss', 'mz_gauss', 'p_hPa', 'T_C'];
+const rec = {on: false, rows: [], tStart: null, release: null, rowBySeq: new Map(), meta: null, src: 'serial', kind: 'tp'};
+const time = {t0: null, prevUs: null, wrap: 0, last: 0};
+const live = {th: NaN, g: [NaN, NaN, NaN], a: [NaN, NaN, NaN], m: [NaN, NaN, NaN], p: NaN, T: NaN};
+const est = {};
+let flow = {bytes: 0, t: performance.now(), rate: 0};
+
+function resetSession() {
+  parser.reset(); mode = 0; Object.keys(configs).forEach(k => delete configs[k]);
+  time.t0 = null; time.prevUs = null; time.wrap = 0; time.last = 0;
+  resetEstimator(); clearPlots();
+  fw.version = null; fw.board = null; fw.v2 = false; fw.imu = null;
+  updateFwUi(); updateModeUi();
+}
+
+function resetEstimator() {
+  Object.assign(est, {cal: 'none', n: 0, sumG: [0, 0, 0], sumA: [0, 0, 0], enc0: null, t0: 0, bias: [0, 0, 0], aRest: null, thRest: 0,
+    sxx: [0, 0, 0], sxy: [0, 0, 0], syy: 0, sts: [0, 0, 0], axis: null, sign: 1, scale: 1, rad: null, radSign: 1, tan: null, tanSign: 1, off: 0,
+    rNum: 0, rDen: 0, r: 0, alF: 0, sat: 0, thG: NaN, thC: NaN, prevW: null, prevT: null, prevTh: null, wEnc: NaN});
+}
+
+function startCalibration() {
+  resetEstimator(); est.cal = 'rest'; updateCalNote();
+}
+
+function onBytes(bytes) {
+  flow.bytes += bytes.length;
+  for (const ev of parser.feed(bytes)) {
+    if (ev.kind === 'line') onLine(ev.text);
+    else if (ev.kind === 'text') onReply(ev.text);
+    else if (ev.kind === 'config') onConfig(ev.c);
+    else if (ev.kind === 'fast') onFast(ev.s);
+    else if (ev.kind === 'slow') onSlow(ev.s);
+  }
+}
+
+function onLine(text) {
+  if (text.startsWith('#')) { onReply(text); return; }
+  const m = /^Time:\s*(\d+)\s*ms,\s*Angle:\s*(-?[\d.]+)/.exec(text);
+  if (!m) { if (text.trim()) log('RX: ' + text, 'rx'); return; }
+  if (mode !== 0) return;
+  const ts = +m[1] / 1000, th = +m[2];
+  live.th = th;
+  pushPoint('theta', 0, ts, th);
+  if (rec.on) {
+    if (rec.tStart === null) rec.tStart = ts;
+    const row = new Array(COLS.length).fill('');
+    row[0] = +(ts - rec.tStart).toFixed(6); row[3] = th;
+    rec.rows.push(row);
+  }
+  time.last = ts;
+}
+
+function onReply(text) {
+  log('RX: ' + text, 'rx');
+  if (text.startsWith('#OK VER')) {
+    fw.waitVer = false; fw.v2 = true;
+    const p = text.split(/\s+/); fw.version = p[3] || '?';
+    const b = /board=(\S+)/.exec(text); fw.board = b ? b[1] : '?';
+    updateFwUi(); updateButtons(); send('#GET');
+  } else if (text.startsWith('#OK CFG')) {
+    const kv = Object.fromEntries([...text.matchAll(/(\w+)=(\d+)/g)].map(m => [m[1], +m[2]]));
+    Object.assign(cfgCurrent, {rate: kv.rate, gyro: kv.gyro, acc: kv.acc, mag: kv.mag, cpr: kv.cpr});
+    if (kv.imu !== undefined) fw.imu = kv.imu;
+    updateCfgUi(); updateFwUi();
+  } else if (text.startsWith('#OK IMU')) {
+    // parser already switched to binary; the configuration frame follows
+  } else if (text.startsWith('#OK STOP')) {
+    mode = 0;
+    if (rec.on && rec.kind === 'imu') toggleRec();      // the IMU recording ends with the IMU mode
+    updateModeUi(); updateButtons();
+  } else if (text.startsWith('#ERR NO_IMU')) {
+    log(t('no_imu'), 'err'); el('fwNote').textContent = t('no_imu'); el('fwNote').className = 'note warn';
+  }
+}
+
+function onConfig(c) {
+  configs[c.cfg_id] = c;
+  cfgCurrent = Object.assign(cfgCurrent, {rate: c.rate, gyro: c.gyro, acc: c.acc, mag: c.mag, odr: c.odr, cpr: c.cpr, imu: c.imu});
+  fw.imu = c.imu;
+  if (mode !== 1) {
+    mode = 1; time.t0 = null; startCalibration();
+    clearPlots(); updateModeUi(); updateButtons();
+    if (rec.on) {                       // a recording is never mixed: it restarts in IMU mode
+      rec.rows = []; rec.tStart = null; rec.release = null; rec.rowBySeq.clear(); rec.meta = null; rec.kind = 'imu';
+      log(t('rec_restart'), 'info');
+    }
+  }
+  if (!rec.meta) rec.meta = Object.assign({fw: c.fw}, cfgCurrent);
+  updateCfgUi(); updateFwUi();
+}
+
+function sampleTime(us) {
+  if (time.prevUs !== null && us < time.prevUs && time.prevUs - us > 2 ** 31) time.wrap += 2 ** 32;
+  time.prevUs = us;
+  const tt = us + time.wrap;
+  if (time.t0 === null) time.t0 = tt;
+  return (tt - time.t0) * 1e-6;
+}
+
+function onFast(s) {
+  const c = configs[s.flags >> 4];
+  if (!c) return;
+  const ts = sampleTime(s.t_us);
+  const th = s.enc * 360 / (4 * c.cpr);
+  const g = s.g.map(v => v * GYRO_DPS_PER_LSB[c.gyro]);
+  const a = s.a.map(v => v * ACC_G_PER_LSB[c.acc]);
+  live.th = th; live.g = g; live.a = a;
+  if (s.g.some(v => v >= 32760 || v <= -32760) || s.a.some(v => v >= 32760 || v <= -32760)) { est.sat++; if (est.sat === 1) updateCalNote(); }
+  estimate(ts, th, g, a);
+  pushPoint('theta', 0, ts, th);
+  if (!isNaN(est.thG)) pushPoint('theta', 1, ts, est.thG);
+  if (!isNaN(est.thA)) pushPoint('theta', 2, ts, est.thA);
+  if (!isNaN(est.thC)) pushPoint('theta', 3, ts, est.thC);
+  if (!isNaN(est.wEnc)) pushPoint('omega', 0, ts, est.wEnc);
+  if (!isNaN(est.wG)) pushPoint('omega', 1, ts, est.wG);
+  for (let i = 0; i < 3; i++) pushPoint('acc', i, ts, a[i]);
+  time.last = ts;
+  if (rec.on) {
+    if (rec.tStart === null) rec.tStart = ts;
+    const row = [+(ts - rec.tStart).toFixed(6), s.seq, s.enc, +th.toPrecision(7), ...g.map(v => +v.toPrecision(6)), ...a.map(v => +v.toPrecision(6)),
+      s.flags & 1, (s.flags >> 1) & 1, s.flags >> 4, '', '', '', '', ''];
+    rec.rowBySeq.set(s.seq, rec.rows.length);
+    rec.rows.push(row);
+  }
+}
+
+function onSlow(s) {
+  const c = configs[s.flags >> 4];
+  if (!c) return;
+  const m = s.m.map(v => v / MAG_LSB_PER_GAUSS[c.mag]);
+  if (!(s.flags & 4)) live.m = m;
+  if (!(s.flags & 8)) { live.p = s.p / 4096; live.T = s.temp / 100; }
+  if (rec.on) {
+    const i = rec.rowBySeq.get(s.seq);
+    if (i !== undefined) {
+      const row = rec.rows[i];
+      if (!(s.flags & 4)) { row[13] = +m[0].toPrecision(6); row[14] = +m[1].toPrecision(6); row[15] = +m[2].toPrecision(6); }
+      if (!(s.flags & 8)) { row[16] = +(s.p / 4096).toFixed(4); row[17] = +(s.temp / 100).toFixed(2); }
+    }
+  }
+}
+
+// Live estimators (simple versions; python/analyze_imu.py does the complete calibration offline)
+function estimate(ts, th, g, a) {
+  const dt = est.prevT === null ? 0 : ts - est.prevT;
+  est.wEnc = (est.prevTh !== null && dt > 0) ? (th - est.prevTh) / dt : NaN;
+  est.prevT = ts; est.prevTh = th;
+  if (est.cal === 'rest') {
+    if (est.enc0 === null) { est.enc0 = th; est.t0 = ts; }
+    if (Math.abs(th - est.enc0) > 0.2) { est.cal = 'moved'; updateCalNote(); return; }
+    est.n++; for (let i = 0; i < 3; i++) { est.sumG[i] += g[i]; est.sumA[i] += a[i]; }
+    if (ts - est.t0 >= 2.0) {
+      est.bias = est.sumG.map(v => v / est.n); est.aRest = est.sumA.map(v => v / est.n); est.thRest = th;
+      est.rad = [0, 1, 2].reduce((b, i) => Math.abs(est.aRest[i]) > Math.abs(est.aRest[b]) ? i : b, 0);
+      est.radSign = est.aRest[est.rad] * -Math.cos(th * Math.PI / 180) > 0 ? 1 : -1;
+      est.cal = 'done'; updateCalNote();
+    }
+    return;
+  }
+  const gc = g.map((v, i) => v - est.bias[i]);
+  if (est.cal === 'done' && !isNaN(est.wEnc)) {
+    for (let i = 0; i < 3; i++) { est.sxx[i] += gc[i] * gc[i] * dt; est.sxy[i] += gc[i] * est.wEnc * dt; }
+    est.syy += est.wEnc * est.wEnc * dt;
+  }
+  // gyroscope axis of the pendulum: chosen by the user, or the axis with most rotation (sign: against the encoder)
+  let ax = axisChoice === 'auto' ? null : +axisChoice;
+  if (ax === null && Math.max(...est.sxx) > 2000) ax = [0, 1, 2].reduce((b, i) => est.sxx[i] > est.sxx[b] ? i : b, 0);
+  if (ax !== null && ax !== est.axis) { est.axis = ax; updateCalNote(); }
+  if (est.axis === null) { est.wG = NaN; est.thA = NaN; est.thC = NaN; est.thG = NaN; return; }
+  est.sign = est.sxy[est.axis] < 0 ? -1 : 1;
+  // scale factor of the gyroscope against the encoder (least squares), once there has been enough motion
+  // (reverse regression: the noise of the differentiated encoder would bias the direct one towards 0)
+  if (est.syy > 5000) est.scale = Math.min(1.2, Math.max(0.8, est.sxx[est.axis] / Math.abs(est.sxy[est.axis])));
+  const w = est.sign * gc[est.axis] / est.scale;
+  est.wG = w;
+  if (isNaN(est.thG)) est.thG = th;
+  if (est.prevW !== null && dt > 0) est.thG += 0.5 * (w + est.prevW) * dt;
+  // angular acceleration from the gyroscope (difference, low-pass 15 ms)
+  if (est.prevW !== null && dt > 0) { const k = dt / (0.015 + dt); est.alF += k * ((w - est.prevW) / dt - est.alF); }
+  est.prevW = w;
+  // accelerometer: radial axis from gravity at rest, tangential = the third axis (sign against sin θ)
+  if (est.aRest && est.rad !== est.axis) {
+    const tan = [0, 1, 2].find(i => i !== est.axis && i !== est.rad);
+    est.tan = tan;
+    est.sts[tan] += a[tan] * Math.sin(th * Math.PI / 180);
+    est.tanSign = est.sts[tan] < 0 ? -1 : 1;
+    // distance r from the axis to the sensor, from the centripetal acceleration: f_r + cos θ = -r ω² / g
+    const G = 9.80665, om = w * Math.PI / 180, fr = est.radSign * a[est.rad], ft = est.tanSign * a[tan];
+    if (Math.abs(w) > 30) { const x = -om * om / G; est.rNum += x * (fr + Math.cos(th * Math.PI / 180)); est.rDen += x * x; }
+    if (est.rDen > 50) est.r = Math.min(0.5, Math.max(-0.5, est.rNum / est.rDen));
+    const al = est.alF * Math.PI / 180;
+    const rawTilt = Math.atan2(ft - est.r * al / G, -(fr + est.r * om * om / G)) * 180 / Math.PI;
+    const off = Math.atan2(est.tanSign * est.aRest[tan], -est.radSign * est.aRest[est.rad]) * 180 / Math.PI - est.thRest;
+    let tilt = rawTilt - off;
+    const ref = isNaN(est.thC) ? th : est.thC;
+    tilt += 360 * Math.round((ref - tilt) / 360);
+    est.thA = tilt;
+    const alpha = tau / (tau + Math.max(dt, 1e-4));
+    est.thC = isNaN(est.thC) ? tilt : alpha * (est.thC + w * dt) + (1 - alpha) * tilt;
+  } else { est.thA = NaN; est.thC = NaN; }
+}
+
+// =====================================================================================================
+// Charts
+// =====================================================================================================
+const charts = {}, chartUi = {};
+const SERIES = {
+  theta: [['l_enc', '--text', 2.2], ['l_gint', '--data-b', 1.3], ['l_acc', '--data-o', 1.1], ['l_comp', '--data-p', 1.4]],
+  omega: [['l_wenc', '--text', 1.2], ['l_gyro', '--data-t', 1.5]],
+  acc: [['ax', '--data-r', 1.2], ['ay', '--data-g', 1.2], ['az', '--data-b', 1.2]]
+};
+const CANVAS = {theta: 'thetaChart', omega: 'omegaChart', acc: 'accChart'};
+const Y_TITLE = {theta: 'θ (°)', omega: "θ' (°/s)", acc: 'a (g)'};
+let winS = 20, follow = true, tau = 1.0, axisChoice = 'auto';
+const KEEP_S = 120;
+
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+function buildCharts() {
+  for (const key of Object.keys(SERIES)) {
+    const old = charts[key];
+    const keepData = old ? old.data.datasets.map(d => d.data) : null;
+    if (old) old.destroy();
+    const ctx = document.getElementById(CANVAS[key]);
+    charts[key] = new Chart(ctx, {
+      type: 'line',
+      data: {datasets: SERIES[key].map(([lab, col, w], i) => ({
+        label: lab.length > 2 ? t(lab) : lab, data: keepData ? keepData[i] : [], borderColor: cssVar(col), backgroundColor: cssVar(col),
+        borderWidth: w, pointRadius: 0, tension: 0, spanGaps: false, parsing: false, normalized: true}))},
+      options: {
+        animation: false, responsive: true, maintainAspectRatio: false,
+        interaction: {mode: 'nearest', axis: 'x', intersect: false},
+        scales: {
+          x: {type: 'linear', title: {display: key === 'acc', text: 't (s)', color: cssVar('--text2')},
+            ticks: {color: cssVar('--text2'), includeBounds: false, maxTicksLimit: 9}, grid: {color: cssVar('--grid')}},
+          y: {title: {display: true, text: Y_TITLE[key], color: cssVar('--text2')},
+            ticks: {color: cssVar('--text2'), includeBounds: false}, grid: {color: cssVar('--grid')}}
+        },
+        plugins: {
+          legend: {position: 'top', align: 'start', labels: {color: cssVar('--text'), boxWidth: 18, boxHeight: 2, font: {family: 'Outfit', size: 12}}},
+          tooltip: {animation: false, callbacks: {label: c => `${c.dataset.label}: ${c.parsed.y.toFixed(2)}`}},
+          decimation: {enabled: true, algorithm: 'min-max'}
+        }
+      }
+    });
+    if (!chartUi[key]) {
+      chartUi[key] = ChartInteractions.attach(ctx, {
+        getChart: () => charts[key],
+        texts: () => ({fitX: t('fit_x'), fitY: t('fit_y'), fitAll: t('fit_all'), zoomHint: t('zoom_hint')}),
+        onViewChange: ch => onViewChange(ch),
+        all: () => Object.values(charts)
+      });
+    }
+    chartUi[key].sync();
+  }
+  applyFollowView();
+}
+
+let syncing = false;
+function onViewChange(ch) {
+  if (syncing) return;
+  syncing = true;
+  const x = ch.options.scales.x;
+  if (follow && (x.min !== undefined || x.max !== undefined)) setFollow(false);
+  for (const c of Object.values(charts)) {
+    if (c === ch) continue;
+    c.options.scales.x.min = x.min; c.options.scales.x.max = x.max; c.update('none');
+  }
+  syncing = false;
+}
+
+function setFollow(on) {
+  follow = on;
+  el('followBtn').textContent = t(on ? 'follow_pause' : 'follow_resume');
+  if (on) applyFollowView();
+}
+
+function applyFollowView() {
+  if (!follow) return;
+  const tEnd = Math.max(time.last, winS);
+  for (const c of Object.values(charts)) {
+    c.options.scales.x.min = Math.max(0, tEnd - winS); c.options.scales.x.max = tEnd;
+    c.options.scales.y.min = undefined; c.options.scales.y.max = undefined;
+  }
+}
+
+function pushPoint(key, i, x, y) {
+  const d = charts[key].data.datasets[i].data;
+  if (d.length && x < d[d.length - 1].x) d.length = 0;     // time went back (new session)
+  d.push({x, y});
+}
+
+function clearPlots() {
+  for (const c of Object.values(charts)) c.data.datasets.forEach(d => { d.data.length = 0; });
+  time.last = 0;
+}
+
+function trimPlots() {
+  const tMin = time.last - KEEP_S;
+  for (const c of Object.values(charts)) for (const d of c.data.datasets) {
+    if (d.data.length && d.data[0].x < tMin) {
+      let k = 0; while (k < d.data.length && d.data[k].x < tMin) k++;
+      d.data.splice(0, k);
+    }
+  }
+}
+
+let lastNote = 0;
+function frame() {
+  trimPlots();
+  if (performance.now() - lastNote > 500) { lastNote = performance.now(); if (mode === 1 && est.cal === 'done') updateCalNote(); }
+  applyFollowView();
+  if (follow) for (const c of Object.values(charts)) if (c.canvas.offsetParent !== null) c.update('none');
+  updateLiveUi();
+  requestAnimationFrame(frame);
+}
+
+// =====================================================================================================
+// UI
+// =====================================================================================================
+const el = id => document.getElementById(id);
+function log(msg, type = 'info') {
+  const c = el('console'), d = document.createElement('div');
+  d.className = type; d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  c.appendChild(d);
+  while (c.childNodes.length > 300) c.removeChild(c.firstChild);
+  c.scrollTop = c.scrollHeight;
+}
+let connState = 'off';
+function setConn(s) {
+  connState = s;
+  const b = el('connBadge'), map = {off: ['', 'st_disconnected'], waiting: ['warn', 'st_waiting'], connected: ['ok', 'st_connected'], sim: ['ok', 'st_sim'], lost: ['err', 'st_lost']};
+  b.className = 'badge ' + map[s][0]; el('connText').textContent = t(map[s][1]);
+  updateButtons();
+}
+function updateFwUi() {
+  el('kvFw').textContent = fw.version ? `v${fw.version}${fw.board ? ' · ' + fw.board : ''}` : '—';
+  const names = ['LSM6DSO', 'LIS3MDL', 'LPS22DF'];
+  el('kvImu').textContent = fw.imu === null ? '—' : (fw.imu ? names.filter((n, i) => fw.imu & (1 << i)).join(', ') : '—');
+  const n = el('fwNote');
+  if (!link.connected || !fw.version) { n.textContent = ''; n.className = 'note'; return; }
+  n.textContent = fw.v2 ? t('fw_v2') : t('fw_v1'); n.className = fw.v2 ? 'note' : 'note warn';
+}
+function updateModeUi() {
+  const b = el('modeBadge');
+  if (!link.connected) { b.textContent = '—'; b.className = 'badge'; }
+  else if (mode === 1) { b.textContent = t('mode_imu') + ' ' + cfgCurrent.rate + ' Hz'; b.className = 'badge imu'; }
+  else { b.textContent = t('mode_tp'); b.className = 'badge'; }
+}
+function updateCfgUi() {
+  for (const [k, v] of [['RATE', cfgCurrent.rate], ['GYRO', cfgCurrent.gyro], ['ACC', cfgCurrent.acc], ['MAG', cfgCurrent.mag]]) {
+    el('seg' + k).querySelectorAll('button').forEach(b => b.classList.toggle('active', +b.dataset.v === v));
+  }
+  const load = (28 * cfgCurrent.rate + 24 * cfgCurrent.rate / 10) / 11520 * 100;
+  el('cfgNote').textContent = `${t('cfg_note')}${load.toFixed(0)} % · ODR ${cfgCurrent.odr} Hz. ${mode === 1 ? '' : t('cfg_wait')}`;
+  updateModeUi();
+}
+function updateCalNote() {
+  const n = el('calNote');
+  if (mode !== 1) { n.textContent = ''; return; }
+  if (est.cal === 'rest') { n.textContent = t('cal_rest'); n.className = 'note warn'; return; }
+  if (est.cal === 'moved') { n.textContent = t('cal_moved'); n.className = 'note warn'; return; }
+  if (est.cal !== 'done') { n.textContent = ''; return; }
+  let s = t('cal_done') + '(' + est.bias.map(v => v.toFixed(2)).join(', ') + ') °/s. ';
+  s += est.axis === null ? t('cal_need_motion') : t('cal_axis') + (est.sign < 0 ? '−' : '+') + 'xyz'[est.axis] +
+    `, ${t('cal_scale')} ${est.scale.toFixed(3)}, r = ${(est.r * 1000).toFixed(0)} mm.`;
+  if (est.sat) s += ' ' + t('cal_sat');
+  n.textContent = s; n.className = est.sat ? 'note warn' : 'note';
+}
+function updateButtons() {
+  const c = link.connected, imuOk = c && fw.v2;
+  el('connectBtn').disabled = c; el('disconnectBtn').disabled = !c;
+  el('srcSeg').querySelectorAll('button').forEach(b => { b.disabled = c; });
+  el('imuBtn').disabled = !(imuOk && mode === 0);
+  el('stopBtn').disabled = !(imuOk && mode === 1);
+  el('zeroBtn').disabled = !imuOk;
+  el('recBtn').disabled = !c;
+  el('markBtn').disabled = !(rec.on);
+  el('csvBtn').disabled = rec.rows.length === 0;
+  el('calBtn').disabled = !(mode === 1); el('realignBtn').disabled = !(mode === 1);
+  el('cmdSend').disabled = !c;
+  document.querySelectorAll('.seg[data-cfg] button').forEach(b => { b.disabled = !imuOk; });
+  el('simRow').classList.toggle('hidden', !(c && link.kind === 'sim'));
+  el('csvBtn').textContent = t(ShareExport.wantsShare('text/csv') ? 'share_csv' : 'save_csv');
+}
+function fmt(v, d = 2) { return isNaN(v) ? '—' : v.toFixed(d); }
+function updateLiveUi() {
+  const g = el('valuesGrid');
+  g.innerHTML = `<span class="h">${t('v_theta')}</span><span class="v">${fmt(live.th, 2)}°</span><span class="h"></span><span></span>` +
+    `<span class="h">${t('v_gyro')}</span>${live.g.map(v => `<span class="v">${fmt(v, 1)}</span>`).join('')}` +
+    `<span class="h">${t('v_acc')}</span>${live.a.map(v => `<span class="v">${fmt(v, 3)}</span>`).join('')}` +
+    `<span class="h">${t('v_mag')}</span>${live.m.map(v => `<span class="v">${fmt(v, 3)}</span>`).join('')}` +
+    `<span class="h">${t('v_baro')}</span><span class="v">${fmt(live.p, 2)}</span><span class="v">${fmt(live.T, 1)}°C</span><span></span>`;
+  const now = performance.now();
+  if (now - flow.t > 1000) { flow.rate = flow.bytes / ((now - flow.t) / 1000); flow.bytes = 0; flow.t = now; }
+  el('kvSamples').textContent = rec.rows.length;
+  el('kvLost').textContent = parser.stats.lost;
+  el('kvCrc').textContent = parser.stats.crc;
+  el('kvFlow').textContent = link.connected ? `${(flow.rate / 1000).toFixed(2)} kB/s (${(flow.rate / 11520 * 100).toFixed(0)} %)` : '—';
+  el('kvRelease').textContent = rec.release === null ? '—' : rec.release.toFixed(2) + ' s';
+  el('recBadge').textContent = rec.rows.length ? (+(rec.rows[rec.rows.length - 1][0])).toFixed(1) + ' s' : '0 s';
+  el('recBadge').className = rec.on ? 'badge err' : 'badge';
+  if (el('csvBtn').disabled !== (rec.rows.length === 0)) updateButtons();
+}
+
+function csvText() {
+  const m = rec.meta || cfgCurrent;
+  let s = '# galileo_to_arduino_imu CSV v1\n';
+  s += `# fw=${m.fw || fw.version || '?'} rate=${m.rate} odr=${m.odr} gyro_fs=${m.gyro} acc_fs=${m.acc} mag_fs=${m.mag} cpr=${m.cpr} imu_mask=${m.imu}` +
+    ` source=${rec.src}${rec.release !== null ? ' release_s=' + rec.release.toFixed(3) : ''} mode=${rec.kind === 'imu' ? 1 : 0}\n`;
+  s += COLS.join(',') + '\n';
+  for (const r of rec.rows) s += r.join(',') + '\n';
+  return s;
+}
+function saveCsv() {
+  if (!rec.rows.length) { log(t('csv_empty'), 'err'); return; }
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const name = `pendulum_imu_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.csv`;
+  ShareExport.deliver(new File(['﻿' + csvText()], name, {type: 'text/csv'}), {title: name});
+}
+
+function applyLang() {
+  document.documentElement.lang = LANG.toLowerCase();
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(e => { e.innerHTML = t(e.dataset.i18nHtml); });
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === LANG));
+  el('themeBtn').title = t('theme');
+  el('recBtn').textContent = t(rec.on ? 'rec_stop' : 'rec_start');
+  el('followBtn').textContent = t(follow ? 'follow_pause' : 'follow_resume');
+  setConn(connState); updateFwUi(); updateModeUi(); updateCfgUi(); updateCalNote(); updateButtons();
+  for (const key of Object.keys(SERIES)) {
+    charts[key].data.datasets.forEach((d, i) => { const lab = SERIES[key][i][0]; d.label = lab.length > 2 ? t(lab) : lab; });
+    charts[key].update('none');
+  }
+  Object.values(chartUi).forEach(u => u.refresh());
+  if (appFs) appFs.refresh();
+}
+
+let curTheme = document.documentElement.getAttribute('data-theme');
+function setTheme(th) {
+  curTheme = th; document.documentElement.setAttribute('data-theme', th);
+  el('themeBtn').textContent = th === 'dark' ? '☀️' : '🌓';
+  buildCharts();
+}
+
+// events
+document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => {
+  LANG = b.dataset.lang; try { localStorage.setItem('pendulumImuLang', LANG); } catch (e) {} applyLang();
+}));
+el('themeBtn').addEventListener('click', () => setTheme(curTheme === 'dark' ? 'light' : 'dark'));
+el('srcSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  src = b.dataset.src; el('srcSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+}));
+el('connectBtn').addEventListener('click', connect);
+el('disconnectBtn').addEventListener('click', disconnect);
+el('imuBtn').addEventListener('click', () => send('#IMU'));
+el('stopBtn').addEventListener('click', () => send('#STOP'));
+el('zeroBtn').addEventListener('click', () => send('#ZERO'));
+document.querySelectorAll('.seg[data-cfg]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  send(`#CFG ${seg.dataset.cfg} ${b.dataset.v}`);
+})));
+function toggleRec() {
+  rec.on = !rec.on;
+  if (rec.on) {
+    rec.rows = []; rec.tStart = null; rec.release = null; rec.rowBySeq.clear(); rec.src = link.kind || src;
+    rec.meta = mode === 1 ? Object.assign({fw: fw.version}, cfgCurrent) : null;
+    rec.kind = mode === 1 ? 'imu' : 'tp';
+    if (mode === 0) log(t('rec_only_imu'), 'info');
+  }
+  el('recBtn').textContent = t(rec.on ? 'rec_stop' : 'rec_start');
+  el('recBtn').classList.toggle('on', rec.on);
+  updateButtons();
+}
+el('recBtn').addEventListener('click', toggleRec);
+el('markBtn').addEventListener('click', () => {
+  if (!rec.rows.length) return;
+  rec.release = +rec.rows[rec.rows.length - 1][0];
+  log(t('release_marked') + rec.release.toFixed(2) + ' s', 'info');
+});
+el('csvBtn').addEventListener('click', saveCsv);
+el('clearBtn').addEventListener('click', () => {
+  rec.rows = []; rec.release = null; rec.rowBySeq.clear(); rec.tStart = null; clearPlots(); updateButtons();
+});
+el('axisSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  axisChoice = b.dataset.ax; el('axisSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+  est.axis = null; est.thG = NaN; est.thC = NaN; est.prevW = null; updateCalNote();
+}));
+el('tauRange').addEventListener('input', e => { tau = +e.target.value; el('tauVal').textContent = tau.toFixed(1) + ' s'; });
+el('calBtn').addEventListener('click', startCalibration);
+el('realignBtn').addEventListener('click', () => { est.thG = live.th; est.thC = live.th; });
+el('winSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  winS = +b.dataset.w; el('winSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); setFollow(true);
+}));
+el('followBtn').addEventListener('click', () => setFollow(!follow));
+el('simRelease').addEventListener('click', () => { if (link.sim) { link.sim.release(90); el('simHand').checked = false; } });
+el('simHand').addEventListener('change', e => { if (link.sim) link.sim.hand = e.target.checked; });
+el('cmdSend').addEventListener('click', () => { const v = el('cmdInput').value.trim(); if (v) { send(v); el('cmdInput').value = ''; } });
+el('cmdInput').addEventListener('keydown', e => { if (e.key === 'Enter') el('cmdSend').click(); });
+
+const appFs = AppFullscreen.install({button: el('fsBtn'), texts: () => ({fullscreen: t('fullscreen'), exitFullscreen: t('exit_fullscreen'), exitPill: t('exit_pill')})});
+buildCharts();
+el('themeBtn').textContent = curTheme === 'dark' ? '☀️' : '🌓';
+applyLang();
+if (!('serial' in navigator)) { src = 'sim'; el('srcSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.src === 'sim')); el('fwNote').textContent = t(isMobile() ? 'no_serial_mobile' : 'no_serial'); }
+requestAnimationFrame(frame);
+// for tests: window.__imu = {StreamParser, crc16, buildFrame, SimBoard}
+window.__imu = {StreamParser, crc16, buildFrame, SimBoard, state: () => ({mode, rows: rec.rows.length, stats: parser.stats, est: {...est}, cfg: cfgCurrent})};
+</script>
+</body>
+</html>
