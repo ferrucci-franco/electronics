@@ -238,6 +238,8 @@ html.embed .app{min-height:0}
           <button class="btn grow" id="realignBtn" data-i18n="realign" disabled>Recaler sur le codeur</button>
         </div>
         <p class="note" id="calNote" style="margin-top:8px"></p>
+        <div class="row" style="margin-top:8px"><button class="btn primary grow" id="tuneBtn" data-i18n="autotune">Auto-réglage avec le codeur</button></div>
+        <p class="note" id="tuneNote" style="margin-top:8px"></p>
       </section>
 
       <!-- Live values -->
@@ -298,6 +300,7 @@ const TXT = {
     h_rec:'Enregistrement',rec_help:'Protocole conseillé : <b>3–5 s au repos</b>, puis mouvement <b>à la main</b> 20–30 s (sans choc, sans tour complet), amener vers 90°, puis <b>lâcher</b> et laisser osciller.',
     rec_start:'● Enregistrer',rec_stop:'■ Arrêter',mark_release:'Marquer le lâcher',save_csv:'Enregistrer le CSV',share_csv:'Partager le CSV',clear:'Effacer',
     k_samples:'Échantillons',k_lost:'Perdus',k_crc:'Erreurs CRC',k_flow:'Débit',k_release:'Lâcher',
+    autotune:'Auto-réglage avec le codeur',tune_need:'Pas assez de mouvement : en mode IMU, bougez le pendule au moins 5 s avec plus de 30° d\'amplitude, puis relancez.',tune_fail:'Réglage impossible avec ces données : bougez le pendule plus largement et relancez.',tune_done:'Estimateur réglé sur le codeur avec les dernières',tune_bias:'biais',tune_rms:'Erreur RMS contre le codeur :',
     h_est:'Estimation en direct',c_axis:'Axe du gyro',c_tau:'Filtre τ',calibrate:'Calibrer au repos',realign:'Recaler sur le codeur',
     h_values:'Valeurs',h_console:'Console série',send:'Envoyer',window:'Fenêtre',follow_pause:'Pause',follow_resume:'Reprendre le suivi',
     p_theta:'Angle θ',p_theta_note:'codeur (référence) et estimations avec l\'IMU seule',p_omega:'Vitesse angulaire θ\'',p_omega_note:'dérivée du codeur et gyroscope (axe du pendule, biais retiré)',
@@ -325,6 +328,7 @@ const TXT = {
     h_rec:'Recording',rec_help:'Suggested protocol: <b>3–5 s at rest</b>, then move it <b>by hand</b> for 20–30 s (no knocks, no full turns), bring it to about 90°, then <b>release</b> it and let it swing.',
     rec_start:'● Record',rec_stop:'■ Stop',mark_release:'Mark the release',save_csv:'Save CSV',share_csv:'Share CSV',clear:'Clear',
     k_samples:'Samples',k_lost:'Lost',k_crc:'CRC errors',k_flow:'Data rate',k_release:'Release',
+    autotune:'Auto-tune with the encoder',tune_need:'Not enough motion: in IMU mode, move the pendulum for at least 5 s over more than 30°, then try again.',tune_fail:'Tuning not possible with these data: move the pendulum more widely and try again.',tune_done:'Estimator tuned on the encoder with the last',tune_bias:'bias',tune_rms:'RMS error against the encoder:',
     h_est:'Live estimation',c_axis:'Gyro axis',c_tau:'Filter τ',calibrate:'Calibrate at rest',realign:'Realign on the encoder',
     h_values:'Values',h_console:'Serial console',send:'Send',window:'Window',follow_pause:'Pause',follow_resume:'Follow again',
     p_theta:'Angle θ',p_theta_note:'encoder (reference) and estimates from the IMU only',p_omega:'Angular velocity θ\'',p_omega_note:'derivative of the encoder and gyroscope (pendulum axis, bias removed)',
@@ -352,6 +356,7 @@ const TXT = {
     h_rec:'Grabación',rec_help:'Protocolo sugerido: <b>3–5 s en reposo</b>, luego moverlo <b>a mano</b> 20–30 s (sin golpes, sin vueltas completas), llevarlo a unos 90°, y <b>soltarlo</b> para que oscile.',
     rec_start:'● Grabar',rec_stop:'■ Detener',mark_release:'Marcar la suelta',save_csv:'Guardar CSV',share_csv:'Compartir CSV',clear:'Borrar',
     k_samples:'Muestras',k_lost:'Perdidas',k_crc:'Errores CRC',k_flow:'Caudal',k_release:'Suelta',
+    autotune:'Autoajuste con el encoder',tune_need:'Movimiento insuficiente: en modo IMU, mueva el péndulo al menos 5 s con más de 30° de amplitud y vuelva a intentar.',tune_fail:'Ajuste imposible con estos datos: mueva el péndulo con más amplitud y vuelva a intentar.',tune_done:'Estimador ajustado con el encoder usando los últimos',tune_bias:'sesgo',tune_rms:'Error RMS frente al encoder:',
     h_est:'Estimación en vivo',c_axis:'Eje del giróscopo',c_tau:'Filtro τ',calibrate:'Calibrar en reposo',realign:'Realinear con el encoder',
     h_values:'Valores',h_console:'Consola serie',send:'Enviar',window:'Ventana',follow_pause:'Pausa',follow_resume:'Volver a seguir',
     p_theta:'Ángulo θ',p_theta_note:'encoder (referencia) y estimaciones con el IMU solo',p_omega:'Velocidad angular θ\'',p_omega_note:'derivada del encoder y giróscopo (eje del péndulo, sin sesgo)',
@@ -712,7 +717,7 @@ let flow = {bytes: 0, t: performance.now(), rate: 0};
 function resetSession() {
   parser.reset(); mode = 0; Object.keys(configs).forEach(k => delete configs[k]);
   time.t0 = null; time.prevUs = null; time.wrap = 0; time.last = 0;
-  resetEstimator(); clearPlots();
+  resetEstimator(); clearPlots(); tune.buf.length = 0;
   fw.version = null; fw.board = null; fw.v2 = false; fw.imu = null;
   updateFwUi(); updateModeUi();
 }
@@ -720,7 +725,8 @@ function resetSession() {
 function resetEstimator() {
   Object.assign(est, {cal: 'none', n: 0, sumG: [0, 0, 0], sumA: [0, 0, 0], enc0: null, t0: 0, bias: [0, 0, 0], aRest: null, thRest: 0,
     sxx: [0, 0, 0], sxy: [0, 0, 0], syy: 0, sts: [0, 0, 0], axis: null, sign: 1, scale: 1, rad: null, radSign: 1, tan: null, tanSign: 1, off: 0,
-    rNum: 0, rDen: 0, r: 0, alF: 0, sat: 0, thG: NaN, thC: NaN, prevW: null, prevT: null, prevTh: null, wEnc: NaN});
+    rNum: 0, rDen: 0, r: 0, alF: 0, sat: 0, thG: NaN, thC: NaN, prevW: null, prevT: null, prevTh: null, wEnc: NaN, tuned: null, tst: null});
+  tune.msg = null; if (el('tuneNote')) renderTune();
 }
 
 function startCalibration() {
@@ -812,6 +818,8 @@ function onFast(s) {
   live.th = th; live.g = g; live.a = a;
   if (s.g.some(v => v >= 32760 || v <= -32760) || s.a.some(v => v >= 32760 || v <= -32760)) { est.sat++; if (est.sat === 1) updateCalNote(); }
   estimate(ts, th, g, a);
+  tune.buf.push({t: ts, th, g, a});
+  if (ts - tune.buf[0].t > TUNE_KEEP_S + 10) tune.buf.splice(0, tune.buf.findIndex(x => ts - x.t <= TUNE_KEEP_S));
   pushPoint('theta', 0, ts, th);
   if (!isNaN(est.thG)) pushPoint('theta', 1, ts, est.thG);
   if (!isNaN(est.thA)) pushPoint('theta', 2, ts, est.thA);
@@ -845,11 +853,145 @@ function onSlow(s) {
   }
 }
 
+// Auto-tuning (the encoder is the true angle): see below; the simple live estimators follow.
+// Auto-tuning of the estimator, with the encoder as the true angle
+// =====================================================================================================
+// The last 60 s of samples are kept. autoTune() fits on them, by linear least squares:
+//   1. gyroscope: axis, scale k and bias b, from  θ_enc(t) ≈ k·∫g dt − k·b·t + c   (the axis with the smallest residual)
+//   2. accelerometer, each axis: a ≈ p0·sin θ + p1·cos θ + p2·α + p3·ω² + p4  with θ from the encoder and ω, α from the
+//      tuned gyroscope: it holds the orientation of the board (p0, p1), its distance to the axis (p2, p3) and the offset (p4)
+//   3. τ of the complementary filter: the value of a grid that gives the smallest RMS error against the encoder
+// The live estimator then uses these parameters (tunedStep), with the encoder no longer needed except to start the integrator.
+const tune = {buf: [], msg: null};
+const TUNE_KEEP_S = 60, DEG = Math.PI / 180, G_STD = 9.80665;
+
+function solveLS(rows, y) {                       // least squares by the normal equations (a few unknowns)
+  const m = rows[0].length, A = Array.from({length: m}, () => new Array(m + 1).fill(0));
+  for (let n = 0; n < rows.length; n++) {
+    const r = rows[n];
+    for (let i = 0; i < m; i++) { for (let j = 0; j < m; j++) A[i][j] += r[i] * r[j]; A[i][m] += r[i] * y[n]; }
+  }
+  for (let i = 0; i < m; i++) A[i][i] *= 1 + 1e-9;   // tiny ridge: sin θ, cos θ and the constant are nearly dependent at small angles
+  for (let i = 0; i < m; i++) {
+    let piv = i;
+    for (let k = i + 1; k < m; k++) if (Math.abs(A[k][i]) > Math.abs(A[piv][i])) piv = k;
+    if (Math.abs(A[piv][i]) < 1e-12) return null;
+    [A[i], A[piv]] = [A[piv], A[i]];
+    for (let k = 0; k < m; k++) {
+      if (k === i) continue;
+      const f = A[k][i] / A[i][i];
+      for (let j = i; j <= m; j++) A[k][j] -= f * A[i][j];
+    }
+  }
+  return A.map((r, i) => r[m] / r[i]);
+}
+
+// one sample of the tuned estimator; s keeps its state between samples
+function tunedStep(q, s, dt, g, a, thEnc, tauS) {
+  const w = q.k * (g[q.axis] - q.b);
+  if (s.w === undefined) { s.w = w; s.al = 0; s.thG = thEnc; s.thC = NaN; }
+  if (dt > 0) { s.al += dt / (0.015 + dt) * ((w - s.w) / dt - s.al); s.thG += 0.5 * (w + s.w) * dt; }
+  const wr = w * DEG, ar = s.al * DEG;
+  const y = a.map((v, i) => v - q.p[i][2] * ar - q.p[i][3] * wr * wr - q.p[i][4]);
+  const sn = q.pinv[0][0] * y[0] + q.pinv[0][1] * y[1] + q.pinv[0][2] * y[2];
+  const cs = q.pinv[1][0] * y[0] + q.pinv[1][1] * y[1] + q.pinv[1][2] * y[2];
+  let thA = Math.atan2(sn, cs) / DEG;
+  thA += 360 * Math.round(((isNaN(s.thC) ? thEnc : s.thC) - thA) / 360);
+  const al = tauS / (tauS + Math.max(dt, 1e-4));
+  s.thC = isNaN(s.thC) ? thA : al * (s.thC + w * dt) + (1 - al) * thA;
+  s.w = w;
+  return {w, thG: s.thG, thA, thC: s.thC};
+}
+
+// RMS errors of the tuned estimator over the buffer, against the encoder
+function tuneReplay(q, B, tauS) {
+  const s = {}, sq = [0, 0, 0];
+  for (let n = 0; n < B.length; n++) {
+    const o = tunedStep(q, s, n ? B[n].t - B[n - 1].t : 0, B[n].g, B[n].a, B[n].th, tauS);
+    sq[0] += (o.thG - B[n].th) ** 2; sq[1] += (o.thA - B[n].th) ** 2; sq[2] += (o.thC - B[n].th) ** 2;
+  }
+  return sq.map(v => Math.sqrt(v / B.length));
+}
+
+function autoTune() {
+  const B = tune.buf, N = B.length;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of B) { if (s.th < lo) lo = s.th; if (s.th > hi) hi = s.th; }
+  if (N < 200 || B[N - 1].t - B[0].t < 5 || hi - lo < 30) { tune.msg = {key: 'tune_need'}; renderTune(); return; }
+  // 1. gyroscope
+  let best = null;
+  for (let ax = 0; ax < 3; ax++) {
+    const rows = [], y = [];
+    let I = 0;
+    for (let n = 0; n < N; n++) {
+      if (n) I += 0.5 * (B[n].g[ax] + B[n - 1].g[ax]) * (B[n].t - B[n - 1].t);
+      rows.push([I, B[n].t - B[0].t, 1]); y.push(B[n].th);
+    }
+    const c = solveLS(rows, y);
+    if (!c) continue;
+    let res = 0;
+    for (let n = 0; n < N; n++) res += (y[n] - c[0] * rows[n][0] - c[1] * rows[n][1] - c[2]) ** 2;
+    if (!best || res < best.res) best = {ax, c, res};
+  }
+  if (!best || Math.abs(best.c[0]) < 0.3) { tune.msg = {key: 'tune_fail'}; renderTune(); return; }
+  const q = {axis: best.ax, k: best.c[0], b: -best.c[1] / best.c[0]};
+  // 2. accelerometer: ω and α computed exactly as the live estimator does
+  const rows = [], ys = [[], [], []];
+  let wPrev = 0, al = 0;
+  for (let n = 0; n < N; n++) {
+    const w = q.k * (B[n].g[q.axis] - q.b), dt = n ? B[n].t - B[n - 1].t : 0;
+    if (dt > 0) al += dt / (0.015 + dt) * ((w - wPrev) / dt - al);
+    wPrev = w;
+    const th = B[n].th * DEG, wr = w * DEG;
+    rows.push([Math.sin(th), Math.cos(th), al * DEG, wr * wr, 1]);
+    for (let i = 0; i < 3; i++) ys[i].push(B[n].a[i]);
+  }
+  q.p = ys.map(y => solveLS(rows, y));
+  if (q.p.some(p => !p)) { tune.msg = {key: 'tune_fail'}; renderTune(); return; }
+  // pseudo-inverse of the 3×2 matrix [p0 p1]: (sin θ, cos θ) from the three corrected accelerations
+  const M = q.p.map(p => [p[0], p[1]]);
+  const n00 = M.reduce((s, r) => s + r[0] * r[0], 0), n01 = M.reduce((s, r) => s + r[0] * r[1], 0), n11 = M.reduce((s, r) => s + r[1] * r[1], 0);
+  const det = n00 * n11 - n01 * n01;
+  if (!(det > 1e-4)) { tune.msg = {key: 'tune_fail'}; renderTune(); return; }
+  q.pinv = [M.map(r => (n11 * r[0] - n01 * r[1]) / det), M.map(r => (n00 * r[1] - n01 * r[0]) / det)];
+  q.r = G_STD * Math.sqrt(q.p.reduce((s, p) => s + p[2] * p[2], 0));
+  // 3. τ of the complementary filter
+  let bestTau = 1, bestRms = null;
+  for (let e = -1.7; e <= 1.31; e += 0.1) {
+    const tauS = Math.pow(10, e), rms = tuneReplay(q, B, tauS);
+    if (!bestRms || rms[2] < bestRms[2]) { bestTau = tauS; bestRms = rms; }
+  }
+  q.tau = +bestTau.toPrecision(2);
+  est.tuned = q; est.tst = null;
+  tau = q.tau;
+  el('tauRange').value = Math.min(5, Math.max(0.1, tau));
+  el('tauVal').textContent = (tau < 0.1 ? tau.toFixed(2) : tau.toFixed(1)) + ' s';
+  tune.msg = {key: 'tune_done', q, rms: tuneReplay(q, B, q.tau), span: B[N - 1].t - B[0].t};
+  renderTune();
+}
+
+function renderTune() {
+  const n = el('tuneNote'), m = tune.msg;
+  if (!m) { n.textContent = ''; return; }
+  if (m.key !== 'tune_done') { n.textContent = t(m.key); n.className = 'note warn'; return; }
+  const q = m.q;
+  n.className = 'note';
+  n.innerHTML = `${t('tune_done')} ${m.span.toFixed(0)} s. ${t('cal_axis')}${q.k < 0 ? '−' : '+'}${'xyz'[q.axis]}, ${t('cal_scale')} ${Math.abs(q.k).toFixed(3)}, ` +
+    `${t('tune_bias')} ${q.b.toFixed(2)} °/s, r ≈ ${(q.r * 1000).toFixed(0)} mm, τ = ${q.tau} s.<br>` +
+    `<b>${t('tune_rms')}</b> ${t('l_gint')} ${m.rms[0].toFixed(2)}°, ${t('l_acc')} ${m.rms[1].toFixed(2)}°, ${t('l_comp')} <b>${m.rms[2].toFixed(2)}°</b>.`;
+}
+
 // Live estimators (simple versions; python/analyze_imu.py does the complete calibration offline)
 function estimate(ts, th, g, a) {
   const dt = est.prevT === null ? 0 : ts - est.prevT;
   est.wEnc = (est.prevTh !== null && dt > 0) ? (th - est.prevTh) / dt : NaN;
   est.prevT = ts; est.prevTh = th;
+  if (est.tuned) {                                  // after an auto-tuning: the tuned estimator replaces the simple one
+    if (!est.tst) est.tst = {};
+    const o = tunedStep(est.tuned, est.tst, dt, g, a, th, tau);
+    est.wG = o.w; est.thG = o.thG; est.thA = o.thA; est.thC = o.thC;
+    return;
+  }
   if (est.cal === 'rest') {
     if (est.enc0 === null) { est.enc0 = th; est.t0 = ts; }
     if (Math.abs(th - est.enc0) > 0.2) { est.cal = 'moved'; updateCalNote(); return; }
@@ -1132,7 +1274,7 @@ function applyLang() {
   el('themeBtn').title = t('theme');
   el('recBtn').textContent = t(rec.on ? 'rec_stop' : 'rec_start');
   el('followBtn').textContent = t(follow ? 'follow_pause' : 'follow_resume');
-  setConn(connState); updateFwUi(); updateModeUi(); updateCfgUi(); updateCalNote(); updateButtons();
+  setConn(connState); updateFwUi(); updateModeUi(); updateCfgUi(); updateCalNote(); renderTune(); updateButtons();
   for (const key of Object.keys(SERIES)) {
     charts[key].data.datasets.forEach((d, i) => { const lab = SERIES[key][i][0]; d.label = lab.length > 2 ? t(lab) : lab; });
     charts[key].update('none');
@@ -1190,6 +1332,7 @@ el('axisSeg').querySelectorAll('button').forEach(b => b.addEventListener('click'
   axisChoice = b.dataset.ax; el('axisSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
   est.axis = null; est.thG = NaN; est.thC = NaN; est.prevW = null; updateCalNote();
 }));
+el('tuneBtn').addEventListener('click', autoTune);
 el('tauRange').addEventListener('input', e => { tau = +e.target.value; el('tauVal').textContent = tau.toFixed(1) + ' s'; });
 el('calBtn').addEventListener('click', startCalibration);
 el('realignBtn').addEventListener('click', () => { est.thG = live.th; est.thC = live.th; });

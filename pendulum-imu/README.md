@@ -10,6 +10,9 @@ Published at https://ferrucci-lab.com/pendulum-imu/ (a mode can be opened direct
 3. **Sensor fusion** — the estimators of θ and ω as they would run on the Arduino, every Ts, in float: integrated
    gyroscope, accelerometer tilt (raw and compensated), complementary filter; errors against the true values.
 4. **Real board** — the acquisition app (Web Serial, firmware `galileo_to_arduino_imu`), shown in a frame.
+   "Auto-tune with the encoder" fits the estimator on the last 60 s of data, the encoder being the true angle
+   (least squares: gyroscope axis, scale and bias; orientation, distance and offset of the accelerometer; then the τ
+   of the complementary filter with the smallest RMS error), and the live estimator uses the result.
 
 Files (no build step):
 
