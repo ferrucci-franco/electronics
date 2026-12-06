@@ -222,7 +222,13 @@ function changed(startPose) {
     return;
   }
   clearTimeout(recomputeTimer);
-  recomputeTimer = setTimeout(() => {
+  recomputeTimer = setTimeout(recompute, 120);
+  drawScene();
+}
+function recompute() {
+  clearTimeout(recomputeTimer);
+  recomputeTimer = 0;
+  {
     if (phase === 'idle') return;
     const d = sim.d;
     if (!compute()) return toIdle();
@@ -230,8 +236,7 @@ function changed(startPose) {
     now = Math.min(now, sim.d);
     buildPlots();
     syncUI();
-  }, 120);
-  drawScene();
+  }
 }
 function reEstimate() {
   save();
@@ -677,6 +682,15 @@ function renderSide() {
     el.innerHTML = h;
   }
 }
+// colours of the Arduino code: comments, types and keywords, numbers, functions
+function highlight(src) {
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return src.replace(
+    /(\/\/.*)|\b(const|float|double|int16_t|int|if|else|for|while|return|void)\b|\b(\d+\.?\d*(?:e-?\d+)?f?)\b|\b([A-Za-z_]\w*)(?=\()|([^\/\w]+|\/|\w+)/g,
+    (m, com, kw, numb, fn) =>
+      com ? `<span class="c-com">${esc(com)}</span>` : kw ? `<span class="c-kw">${kw}</span>` : numb ? `<span class="c-num">${numb}</span>` : fn ? `<span class="c-fn">${fn}</span>` : esc(m),
+  );
+}
 function renderCode() {
   applyParams();
   const c = config(p);
@@ -702,7 +716,7 @@ float thAcc = atan2(ax - R * alpha * DEG / G,        // remove the tangential ac
                     ay - R * wr * wr / G) / DEG;     // and the centripetal one
 theta = A * (theta + w * TS) + (1.0f - A) * thAcc;   // complementary filter
 wPrev = w;`;
-  $('codeBox').textContent = s;
+  $('codeBox').innerHTML = highlight(s);
 }
 
 // ----------------------------------------------------------------------------------------------- plots
@@ -983,6 +997,7 @@ function onViewChange(ch) {
 // Dotted names, as Modelica writes them: a viewer such as unditas.com folds them into a tree
 // (pendulum, imu > acc / gyro > physical / register / arduino, estimator > theta / omega / error).
 function exportCSV() {
+  if (recomputeTimer) recompute(); // a setting was just changed: export the run now on screen
   if (!sim) return;
   const cols = [['time', (h) => h[0]], ['pendulum.theta_deg', (h) => h[1]], ['pendulum.omega_dps', (h) => h[2]], ['pendulum.alpha_dps2', (h) => h[3]], ['pendulum.encoder_deg', (h) => h[4]]]; // prettier-ignore
   [
@@ -1007,8 +1022,11 @@ function exportCSV() {
     const v = c[1](h, k);
     return Number.isFinite(v) ? String(+v.toPrecision(9)) : '';
   }).join(','))); // prettier-ignore
-  ShareExport.deliver(new File([lines.join('\n') + '\n'], 'pendulum_imu.csv', { type: 'text/csv' }), { title: 'pendulum_imu.csv' });
-  setStatus(T('csvSaved'));
+  // a new name for each export, so that a viewer or the downloads folder never shows an older file in its place
+  const n = new Date(),
+    two = (v) => String(v).padStart(2, '0'),
+    name = `pendulum_imu_${two(n.getHours())}${two(n.getMinutes())}${two(n.getSeconds())}.csv`;
+  ShareExport.deliver(new File([lines.join('\n') + '\n'], name, { type: 'text/csv' }), { title: name });
 }
 
 // ----------------------------------------------------------------------------------------------- page
