@@ -15,7 +15,7 @@
 <style>
 :root{
   --font-ui:'Outfit',system-ui,sans-serif; --font-mono:'JetBrains Mono',ui-monospace,monospace;
-  --r-sm:6px; --r-md:10px; --r-lg:14px; --tab-h:54px; --stage-w:430px; --tr:.18s ease;
+  --r-sm:6px; --r-md:10px; --r-lg:14px; --tab-h:54px; --stage-w:390px; --tr:.18s ease;
 }
 [data-theme="light"]{
   --bg:#e4eaf3; --surface:#ffffff; --card:#ffffff; --border:#bfcde3; --border2:#9fb3d1;
@@ -41,7 +41,7 @@ a{color:var(--accent)}
 
 /* top bar */
 .topbar{display:flex;align-items:center;height:var(--tab-h);padding:0 18px;background:var(--surface);border-bottom:1px solid var(--border);gap:12px;position:sticky;top:0;z-index:20}
-.logo{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;white-space:nowrap;flex:1;min-width:0}
+.logo{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;white-space:nowrap;min-width:0}
 .logo span{color:var(--accent)}
 .logo small{font-size:13px;font-weight:500;color:var(--text3);overflow:hidden;text-overflow:ellipsis}
 .logo-icon{width:26px;height:26px;flex:0 0 auto;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
@@ -57,17 +57,16 @@ a{color:var(--accent)}
 .lang-btn.active{background:var(--accent);color:#fff}
 
 /* modes */
-.modes{display:flex;gap:4px;margin:12px 14px 0;padding:4px;background:var(--border);border-radius:10px}
-.modes button{flex:1 1 0;min-width:0;border:0;background:transparent;color:var(--text2);font-weight:600;font-size:14px;padding:9px 8px;border-radius:7px;line-height:1.2}
+.modes{display:flex;gap:3px;flex:1 1 auto;min-width:0;padding:3px;background:var(--border);border-radius:9px}
+.modes button{flex:1 1 0;min-width:0;border:0;background:transparent;color:var(--text2);font-weight:600;font-size:13.5px;padding:7px 6px;border-radius:7px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .modes button:hover{background:var(--card);color:var(--text)}
 .modes button.active{background:var(--accent);color:#fff}
 .modes .num{opacity:.75;margin-right:5px}
-.mode-desc{margin:8px 18px 0;color:var(--text2);font-size:13.5px;line-height:1.45;max-width:1100px}
 #benchWrap{margin:8px 6px 0}
 #benchFrame{display:block;width:100%;height:80vh;border:0;border-radius:10px;background:var(--bg)}
 
 /* layout: the pendulum and its few controls on the left, the plots on the right */
-.main{display:grid;grid-template-columns:var(--stage-w) minmax(0,1fr);gap:14px;padding:12px 14px 14px;align-items:start}
+.main{display:grid;grid-template-columns:var(--stage-w) 250px minmax(0,1fr);gap:12px;padding:12px 14px 14px;align-items:start}
 .stage,.plots{display:flex;flex-direction:column;gap:12px;min-width:0}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px}
 .card h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin-bottom:10px}
@@ -130,7 +129,7 @@ details.adv .row .lbl{min-width:170px}
 .plot-head{display:flex;align-items:center;gap:10px;min-height:30px;padding-right:104px;flex-wrap:wrap}
 .plot-head h4{font-size:14px;font-weight:600;color:var(--text)}
 .plot-head .note{font-size:12.5px}
-.chart-box{position:relative;height:clamp(190px,calc((100dvh - var(--tab-h) - 300px) / 3),300px)}
+.chart-box{position:relative;height:clamp(170px,calc((100dvh - var(--tab-h) - 246px) / 3),320px)}
 .chart-box canvas{display:block}
 .plot-card .ci-fit-btns{top:-32px;right:0}
 .readout{min-height:16px;font:11.5px var(--font-mono);color:var(--text2);overflow-wrap:anywhere;margin-top:2px}
@@ -159,23 +158,29 @@ dialog p{margin:8px 0;font-size:14px;color:var(--text2)}
   .plot-card .ci-fit-btns{top:-40px}
 }
 @media(min-width:1001px){
-  /* the pendulum stays in view while the plots scroll */
-  .stage{position:sticky;top:calc(var(--tab-h) + 12px);max-height:calc(100dvh - var(--tab-h) - 24px);overflow-y:auto;scrollbar-width:thin}
+  /* the page itself does not scroll: the pendulum stays put, each column scrolls on its own */
+  html,body{height:100%;overflow:hidden}
+  .main{height:calc(100dvh - var(--tab-h));align-items:stretch}
+  .stage,.ctlcol,#plotsCol{overflow-y:auto;scrollbar-width:thin;min-height:0}
+  .ctlcol{align-self:start;max-height:100%}
+  #plotsCol{padding-right:4px}
+  .logo small{display:none}
 }
 @media(max-width:1000px){
+  .topbar{height:auto;flex-wrap:wrap;padding:6px 10px;row-gap:6px}
+  .logo{flex:1}
+  .modes{order:3;flex:1 1 100%;flex-wrap:wrap}
+  .modes button{flex:1 1 45%}
   .main{grid-template-columns:1fr}
   .chart-box{height:240px}
 }
 @media(max-width:700px){
-  .topbar{height:auto;flex-wrap:wrap;padding:6px 10px;row-gap:4px}
   .logo{font-size:17px}
   .logo small{display:none}
   .topbar-actions{gap:5px}
   .icon-btn{width:32px;height:32px}
   .lang-btn{height:26px;padding:0 8px;font-size:12px}
-  .modes{margin:9px 9px 0;flex-wrap:wrap}
-  .modes button{flex:1 1 45%;font-size:13px}
-  .mode-desc{margin:8px 12px 0}
+  .modes button{font-size:13px}
   .main{padding:9px;gap:10px}
   .card{padding:11px}
   #pendulum{height:310px}
@@ -188,6 +193,12 @@ dialog p{margin:8px 0;font-size:14px;color:var(--text2)}
 <body>
 <header class="topbar" id="topbar">
   <div class="logo"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="li-ref" d="M9 3.5v17"/><path d="M4 3.5h10"/><path d="M9 3.5l7.2 12.6"/><circle class="li-bob" cx="17.6" cy="18.5" r="3.7"/></svg><span data-i="title">Pendule + IMU</span><small data-i="subtitle">codeur + AltIMU-10 v6</small></div>
+  <nav class="modes" id="modeBar" role="group" aria-label="Mode">
+    <button type="button" data-mode="feel"><span class="num">1</span><span data-i="m_feel">Ce que ressent la carte</span></button>
+    <button type="button" data-mode="data"><span class="num">2</span><span data-i="m_data">Données de la carte</span></button>
+    <button type="button" data-mode="fusion"><span class="num">3</span><span data-i="m_fusion">Fusion de capteurs</span></button>
+    <button type="button" data-mode="real"><span class="num">4</span><span data-i="m_real">Carte réelle</span></button>
+  </nav>
   <div class="topbar-actions">
     <button id="helpBtn" class="icon-btn" type="button">?</button>
     <div class="language-selector" role="group" aria-label="Language">
@@ -200,13 +211,7 @@ dialog p{margin:8px 0;font-size:14px;color:var(--text2)}
   </div>
 </header>
 
-<nav class="modes" id="modeBar" role="group" aria-label="Mode">
-  <button type="button" data-mode="feel"><span class="num">1</span><span data-i="m_feel">Ce que ressent la carte</span></button>
-  <button type="button" data-mode="data"><span class="num">2</span><span data-i="m_data">Données de la carte</span></button>
-  <button type="button" data-mode="fusion"><span class="num">3</span><span data-i="m_fusion">Fusion de capteurs</span></button>
-  <button type="button" data-mode="real"><span class="num">4</span><span data-i="m_real">Carte réelle</span></button>
-</nav>
-<p class="mode-desc" id="modeDesc"></p>
+
 
 <!-- mode 4: the real bench (bench.html) -->
 <div id="benchWrap" data-modes="real" hidden><iframe id="benchFrame" title="Banc réel" allow="serial; fullscreen"></iframe></div>
@@ -219,7 +224,7 @@ dialog p{margin:8px 0;font-size:14px;color:var(--text2)}
       <div class="transport">
         <button id="runBtn" class="btn primary" type="button"></button>
         <button id="skipBtn" class="btn" type="button">⏭</button>
-        <select id="duration" aria-label="Duration"><option value="5">5 s</option><option value="10">10 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option></select>
+        <select id="duration" aria-label="Duration"><option value="5">5 s</option><option value="10">10 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option><option value="90">90 s</option><option value="120">120 s</option></select>
         <span class="time" id="timeValue">0.00 s</span>
       </div>
       <div class="transport">
@@ -228,17 +233,18 @@ dialog p{margin:8px 0;font-size:14px;color:var(--text2)}
       </div>
       <p class="note" id="status" role="status"></p>
     </section>
-    <section class="card" id="controls"></section>
     <section class="card" id="sideInfo" data-modes="data fusion"></section>
   </div>
-  <div class="plots">
+  <aside class="card ctlcol" id="controls"></aside>
+  <div class="plots" id="plotsCol">
     <div id="plotGrid" class="plots"></div>
     <details class="card" id="codeCard" data-modes="data fusion"><summary data-i="h_code">Code Arduino</summary><pre id="codeBox" class="code"></pre></details>
     <div class="plots-foot"><span class="note" data-i="plotHint"></span></div>
+    <footer>Franco FERRUCCI · <a href="https://ferrucci-lab.com/">ferrucci-lab.com</a> · <a href="https://github.com/ferrucci-franco/from_galileo_to_arduino" target="_blank" rel="noopener">github.com/ferrucci-franco/from_galileo_to_arduino</a></footer>
   </div>
 </main>
 
-<footer>Franco FERRUCCI · <a href="https://ferrucci-lab.com/">ferrucci-lab.com</a> · <a href="https://github.com/ferrucci-franco/from_galileo_to_arduino" target="_blank" rel="noopener">github.com/ferrucci-franco/from_galileo_to_arduino</a></footer>
+
 
 <dialog id="help">
   <div class="dlg-head"><h2 data-i="help">Modèle et aide</h2><button id="closeHelp" class="icon-btn" type="button" aria-label="Close">×</button></div>

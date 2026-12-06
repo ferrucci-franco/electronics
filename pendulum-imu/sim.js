@@ -107,7 +107,7 @@ function validate(P, d) {
     P.seed < 1 ||
     P.seed > 2147300000 ||
     d < 0.1 ||
-    d > 60 ||
+    d > 120 ||
     !Number.isFinite(d)
   )
     throw Error('L, m, g, b, rIMU, Ts, Tair_K, Rair, pPivot_hPa, encoderPPR, seed, duration');

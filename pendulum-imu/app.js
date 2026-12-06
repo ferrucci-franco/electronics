@@ -1036,9 +1036,9 @@ function applyMode() {
   document.querySelectorAll('[data-mode]').forEach((b) => {
     b.classList.toggle('active', b.dataset.mode === mode);
     b.setAttribute('aria-pressed', b.dataset.mode === mode);
+    b.title = T('d_' + b.dataset.mode);
   });
   document.querySelectorAll('[data-modes]').forEach((e) => (e.hidden = !e.dataset.modes.split(' ').includes(mode)));
-  $('modeDesc').textContent = T('d_' + mode);
   store('mode', mode);
   if (mode === 'real') {
     if (phase === 'running') playing = false;
