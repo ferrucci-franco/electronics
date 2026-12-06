@@ -14,20 +14,23 @@ Published at https://ferrucci-lab.com/pendulum-imu/ (a mode can be opened direct
    (least squares: gyroscope axis, scale and bias; orientation, distance and offset of the accelerometer; then the τ
    of the complementary filter with the smallest RMS error), and the live estimator uses the result.
 
+Modes 1 to 3 share one simulated pendulum sized like the bench (50 cm rod, 0.26 kg sliding weight). The weight
+and the board are dragged on the drawing (length 0.10-0.50 m, start angle, board between the axis and the weight).
+Nothing is plotted before "Launch": the run is then played in real time and the plots fill up; afterwards a click on
+a plot moves the time cursor, and a change of setting recomputes the run in place.
+
 Files (no build step):
 
-- `index.html`, `app.js` — the page, modes 1 to 3 (simulation, plots, estimators, CSV and Modelica export) and the mode bar.
+- `index.html`, `app.js` — the page: modes 1 to 3 (drawing, controls, plots, CSV export) and the mode bar.
+- `sim.js` — the simulation engine, without any page element: pendulum, sensor chain, Arduino conversion, estimators.
+- `params.js` — the parameters of the engine and their defaults; the page sets the few it exposes.
 - `bench.html` — mode 4. It also works alone; with `?embed=1` it has no header and takes the language, the theme and
   the available height from `index.html` (messages between the two pages).
-- `params.js` — the 60 parameters of `modelica/PendulumAltIMU/ExamplePendulumAltIMU10.mo` (name, type, default,
-  description, dialog tab). If a parameter changes in the `.mo`, change it here too: the export checks that all 60 match.
-- `modelica/PendulumAltIMU/` — the Modelica package (MSL 4.0, Clocked), fetched only for "Export Modelica";
-  `modelica/files.json` lists the files of the zip.
 - `chart-interactions.js`, `fullscreen.js`, `share-export.js`, `lib/chart.min.js` — shared modules of the site.
 
-The Modelica export and mode 4 need the page served over http(s) (GitHub Pages, or `python3 -m http.server` locally).
+The CSV has one row per Arduino sample and dotted column names (`imu.acc.register.x_lsb`,
+`estimator.theta.complementary_deg`, ...), so that a viewer such as unditas.com folds them into a tree.
 
-Limits: the simulation is a numerical equivalent of the Modelica equations, not an FMU, and is not bit-exact with
-OpenModelica; the Modelica package has not been compiled with OpenModelica yet. Sensor filter responses and noise are
-approximations of the documented nominal characteristics. The estimators of mode 3 suppose the mounting rotation
-known; the integrated gyroscope starts from the encoder angle.
+Limits: sensor filter responses and noise are approximations of the documented nominal characteristics. The
+estimators of mode 3 suppose the mounting rotation known, and start from the encoder angle (pendulum held still
+before the release). Mode 4 needs the page served over http(s).

@@ -1,5 +1,5 @@
-// The 60 parameters of modelica/PendulumAltIMU/ExamplePendulumAltIMU10.mo (name, type, default, description, dialog tab).
-// Keep in step with that file: the Modelica export rewrites these same parameters in it.
+// The parameters of the simulation engine (sim.js): name, type, default value, description, group.
+// The page (app.js) sets the few it exposes; the others keep these defaults.
 const META = [
   {"type": "Real", "name": "L", "value": 1, "desc": "Pendulum length", "group": "Mechanics"},
   {"type": "Real", "name": "b", "value": 0, "desc": "Viscous damping (0=ideal)", "group": "Mechanics"},
