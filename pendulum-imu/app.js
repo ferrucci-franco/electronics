@@ -62,7 +62,7 @@ const words = {
     d_real: 'Le vrai banc par USB : codeur + AltIMU-10 v6, estimation en direct et réglage automatique avec le codeur comme référence.',
     run: '▶ Lancer', pause: '⏸ Pause', resume: '▶ Reprendre', rerun: '▶ Relancer', skip: 'Aller à la fin', reset: '↺ Réinitialiser',
     hintRun: '▶ Lancer pour voir les mesures', fLegend: 'f : ce que mesure l’accéléromètre (accélération − gravité)', dragHint: 'Glissez la masse (longueur, angle) ou la carte (position)',
-    L: 'Longueur L', r: 'Position carte r', th0: 'Angle de départ', beta: 'Frottement',
+    L: 'Longueur L', r: 'Position r', th0: 'Angle de départ', beta: 'Frottement',
     orient: 'Orientation de la carte', roll: 'Carte : roulis X', pitch: 'Carte : tangage Y', yaw: 'Carte : lacet Z', flat: 'Carte à plat',
     rate: 'Cadence Arduino', accR: 'Accéléromètre ±', gyroR: 'Gyroscope ± (°/s)', noise: 'Bruit des capteurs', quant: 'Registres entiers (16 bits)',
     filt: 'Filtre interne des capteurs', show: 'Afficher', stPhys: 'grandeur physique', stReg: 'registre du capteur', stArd: 'lecture de l’Arduino',
@@ -92,7 +92,7 @@ const words = {
     d_real: 'The real bench over USB: encoder + AltIMU-10 v6, live estimation and automatic tuning with the encoder as the reference.',
     run: '▶ Launch', pause: '⏸ Pause', resume: '▶ Resume', rerun: '▶ Launch again', skip: 'Go to the end', reset: '↺ Reset',
     hintRun: '▶ Launch to see the measurements', fLegend: 'f: what the accelerometer measures (acceleration − gravity)', dragHint: 'Drag the weight (length, angle) or the board (position)',
-    L: 'Length L', r: 'Board position r', th0: 'Start angle', beta: 'Friction',
+    L: 'Length L', r: 'Position r', th0: 'Start angle', beta: 'Friction',
     orient: 'Board orientation', roll: 'Board: roll X', pitch: 'Board: pitch Y', yaw: 'Board: yaw Z', flat: 'Board flat',
     rate: 'Arduino rate', accR: 'Accelerometer ±', gyroR: 'Gyroscope ± (°/s)', noise: 'Sensor noise', quant: 'Integer registers (16 bits)',
     filt: 'Internal filter of the sensors', show: 'Show', stPhys: 'physical quantity', stReg: 'sensor register', stArd: 'Arduino reading',
@@ -122,7 +122,7 @@ const words = {
     d_real: 'El banco real por USB: encoder + AltIMU-10 v6, estimación en vivo y ajuste automático con el encoder como referencia.',
     run: '▶ Lanzar', pause: '⏸ Pausa', resume: '▶ Seguir', rerun: '▶ Relanzar', skip: 'Ir al final', reset: '↺ Reiniciar',
     hintRun: '▶ Lanzar para ver las mediciones', fLegend: 'f: lo que mide el acelerómetro (aceleración − gravedad)', dragHint: 'Arrastra la masa (largo, ángulo) o la placa (posición)',
-    L: 'Largo L', r: 'Posición placa r', th0: 'Ángulo inicial', beta: 'Rozamiento',
+    L: 'Largo L', r: 'Posición r', th0: 'Ángulo inicial', beta: 'Rozamiento',
     orient: 'Orientación de la placa', roll: 'Placa: alabeo X', pitch: 'Placa: cabeceo Y', yaw: 'Placa: guiñada Z', flat: 'Placa a plano',
     rate: 'Cadencia Arduino', accR: 'Acelerómetro ±', gyroR: 'Giroscopio ± (°/s)', noise: 'Ruido de los sensores', quant: 'Registros enteros (16 bits)',
     filt: 'Filtro interno de los sensores', show: 'Mostrar', stPhys: 'magnitud física', stReg: 'registro del sensor', stArd: 'lectura del Arduino',
@@ -316,7 +316,7 @@ function arrow(x0, y0, x1, y1, col, w = 2) {
   ctx.closePath();
   ctx.fill();
 }
-function label(s, x, y, col, align = 'left', font = '500 12px "JetBrains Mono", monospace') {
+function label(s, x, y, col, align = 'left', font = '500 13px "JetBrains Mono", monospace') {
   ctx.font = font;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
@@ -329,6 +329,7 @@ function label(s, x, y, col, align = 'left', font = '500 12px "JetBrains Mono", 
 function drawScene() {
   const g = geo(),
     dpr = window.devicePixelRatio || 1;
+  if (g.W < 80 || g.H < 80) return;
   if (cv.width !== Math.round(g.W * dpr) || cv.height !== Math.round(g.H * dpr)) {
     cv.width = Math.round(g.W * dpr);
     cv.height = Math.round(g.H * dpr);
@@ -363,7 +364,7 @@ function drawScene() {
   }
   // gravity, in its own corner
   arrow(48, 14, 48, 50, pal.text3, 2);
-  label('g', 57, 32, pal.text3, 'left', 'italic 600 15px Georgia, serif');
+  label('g', 57, 32, pal.text3, 'left', 'italic 600 16px Georgia, serif');
   label(`t = ${dec(now, 2)} s`, g.W - 6, 14, pal.text2, 'right');
   label(`θ = ${dec(th / D2R, 1)}°`, g.W - 6, 32, pal.text2, 'right');
   // the estimate of the Arduino (mode 3)
@@ -379,7 +380,7 @@ function drawScene() {
       ctx.lineTo(g.cx + L * g.S * Math.sin(te), g.cy + L * g.S * Math.cos(te));
       ctx.stroke();
       ctx.setLineDash([]);
-      label('θ̂', g.cx + (L * g.S + 14) * Math.sin(te), g.cy + (L * g.S + 14) * Math.cos(te), pal['data-t'], 'center', '600 14px Georgia, serif');
+      label('θ̂', g.cx + (L * g.S + 14) * Math.sin(te), g.cy + (L * g.S + 14) * Math.cos(te), pal['data-t'], 'center', '600 15px Georgia, serif');
     }
   }
   // rod, axis, weight
@@ -469,10 +470,10 @@ function drawScene() {
         ctx.lineTo(ox - 4, oy + 4);
       }
       F.R[2][j] > 0 ? ctx.fill() : ctx.stroke();
-      label('XYZ'[j], ox - 14 * dy, oy + 14 * dx, pal[c], 'center', '600 12px Outfit, sans-serif');
+      label('XYZ'[j], ox - 14 * dy, oy + 14 * dx, pal[c], 'center', '600 13px Outfit, sans-serif');
     } else {
       arrow(ix, iy, ix + len * ex, iy + len * ey, pal[c], 2);
-      label('XYZ'[j], ix + (len + 9) * ex, iy + (len + 9) * ey, pal[c], 'center', '600 12px Outfit, sans-serif');
+      label('XYZ'[j], ix + (len + 9) * ex, iy + (len + 9) * ey, pal[c], 'center', '600 13px Outfit, sans-serif');
     }
   });
   // what the accelerometer feels: the specific force, 1 g = 46 px
@@ -481,7 +482,7 @@ function drawScene() {
       fx = ix + F.fW[0] * k,
       fy = iy - F.fW[1] * k;
     arrow(ix, iy, fx, fy, pal['data-o'], 2.5);
-    label('f', fx + 9 * Math.sign(F.fW[0] || 1), fy - 8, pal['data-o'], 'center', 'italic 600 15px Georgia, serif');
+    label('f', fx + 9 * Math.sign(F.fW[0] || 1), fy - 8, pal['data-o'], 'center', 'italic 600 16px Georgia, serif');
   }
   // handles
   const idle = phase === 'idle';
@@ -497,7 +498,7 @@ function drawScene() {
     ctx.arc(ix, iy, 30, 0, TAU);
     ctx.stroke();
     ctx.setLineDash([]);
-    label(T('dragHint'), g.cx, g.H - 9, pal.text3, 'center', '12px Outfit, sans-serif');
+    label(T('dragHint'), g.cx, g.H - 9, pal.text3, 'center', '13px Outfit, sans-serif');
   }
   label(`L = ${dec(L, 2)} m`, g.W - 6, 50, pal.accent, 'right');
   label(`r = ${dec(r, 2)} m`, g.W - 6, 68, pal['data-g'], 'right');
@@ -828,7 +829,7 @@ const overlay = {
       x = chart.scales.x;
     c.save();
     if (phase === 'idle') {
-      c.font = '500 14px ' + FONT;
+      c.font = '500 15px ' + FONT;
       c.fillStyle = pal.text3;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
@@ -918,7 +919,7 @@ function buildPlots() {
     o.card.querySelector('.infobtn').dataset.help = def.key + '@';
     o.cv.setAttribute('aria-label', T(def.key));
     o.series = def.series;
-    const tick = { color: pal.text2, includeBounds: false, font: { family: FONT, size: 11 } },
+    const tick = { color: pal.text2, includeBounds: false, font: { family: FONT, size: 12 } },
       [y0, y1] = yRange(o.series);
     o.chart = new Chart(o.cv, {
       type: 'line',
@@ -956,7 +957,7 @@ function buildPlots() {
             display: def.legend !== false && o.series.length > 0,
             position: 'top',
             align: 'start',
-            labels: { color: pal.text, boxWidth: 16, boxHeight: 2, padding: 8, font: { family: FONT, size: 12 }, filter: (it, data) => data.datasets[it.datasetIndex].inLegend },
+            labels: { color: pal.text, boxWidth: 16, boxHeight: 2, padding: 8, font: { family: FONT, size: 13 }, filter: (it, data) => data.datasets[it.datasetIndex].inLegend },
           },
           tooltip: {
             enabled: phase !== 'running',
