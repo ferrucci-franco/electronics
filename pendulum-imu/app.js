@@ -362,8 +362,8 @@ function drawScene() {
     ctx.stroke();
   }
   // gravity, in its own corner
-  arrow(18, 14, 18, 50, pal.text3, 2);
-  label('g', 27, 32, pal.text3, 'left', 'italic 600 15px Georgia, serif');
+  arrow(48, 14, 48, 50, pal.text3, 2);
+  label('g', 57, 32, pal.text3, 'left', 'italic 600 15px Georgia, serif');
   label(`t = ${dec(now, 2)} s`, g.W - 6, 14, pal.text2, 'right');
   label(`θ = ${dec(th / D2R, 1)}°`, g.W - 6, 32, pal.text2, 'right');
   // the estimate of the Arduino (mode 3)
@@ -482,7 +482,6 @@ function drawScene() {
       fy = iy - F.fW[1] * k;
     arrow(ix, iy, fx, fy, pal['data-o'], 2.5);
     label('f', fx + 9 * Math.sign(F.fW[0] || 1), fy - 8, pal['data-o'], 'center', 'italic 600 15px Georgia, serif');
-    label(T('fLegend'), 10, 72, pal['data-o'], 'left', '12px Outfit, sans-serif');
   }
   // handles
   const idle = phase === 'idle';
@@ -608,7 +607,7 @@ function renderControls() {
     h = `<h3 class="wide">${T('h_est')}</h3>` + slider('tau') + slider('gBias') + (u.rKnown ? '' : slider('rEst')) + check('rKnown') + check('noise');
   }
   h = `<div class="ctlgrid${mode === 'fusion' ? ' two' : ''}">${h}</div>`;
-  $('controls').innerHTML = h;
+  $('controls').innerHTML = h + '<button type="button" class="infobtn corner br" data-help="ctl@">i</button>';
 }
 let advOpen = false;
 $('controls').addEventListener('toggle', (e) => (advOpen = e.target.open), true);
@@ -654,6 +653,7 @@ function syncControls() {
 
 // ----------------------------------------------------------------------------------------------- side card and code
 const num = (v) => String(Number(Math.fround(v).toPrecision(7)));
+const INFO = (k) => `<button type="button" class="infobtn" data-help="${k}">i</button>`;
 function renderSide() {
   const el = $('sideInfo');
   if (mode === 'data') {
@@ -661,7 +661,7 @@ function renderSide() {
     const c = config(p),
       k = sim ? Math.max(0, floorIndex(sim.hostRows, Math.min(now, sim.d))) : -1,
       row = k >= 0 ? sim.hostRows[k] : null;
-    let h = `<h3>${T('h_conv')}</h3><div class="table-scroll"><table class="tbl"><tr><th>${row ? T('at') + ' ' + dec(row[0], 2) + ' s' : ''}</th><th>${T('reg')}</th><th>× ${T('perLsb')}</th><th>= float</th></tr>`;
+    let h = `<h3>${T('h_conv')}${INFO('side@')}</h3><div class="table-scroll"><table class="tbl"><tr><th>${row ? T('at') + ' ' + dec(row[0], 2) + ' s' : ''}</th><th>${T('reg')}</th><th>× ${T('perLsb')}</th><th>= float</th></tr>`;
     [
       ['p_acc', 0, 14, 'g', 5],
       ['p_gyro', 1, 28, '°/s', 2],
@@ -674,7 +674,7 @@ function renderSide() {
     });
     el.innerHTML = h + '</table></div>';
   } else if (mode === 'fusion') {
-    let h = `<h3>${T('h_rms')}</h3>`;
+    let h = `<h3>${T('h_rms')}${INFO('side@')}</h3>`;
     if (!E) h += `<p class="note">${T('rmsHint')}</p>`;
     else {
       const rows = [['e_gyro', 1, '°'], ['e_tilt', 2, '°'], ['e_acc', 3, '°'], ['e_comp', 4, '°'], ['e_wg', 5, '°/s'], ['e_we', 6, '°/s']]; // prettier-ignore
@@ -851,7 +851,7 @@ function ensureCards(n) {
   while (plots.length < n) {
     const card = document.createElement('section');
     card.className = 'card plot-card';
-    card.innerHTML = '<div class="plot-head"><h4></h4><span class="note"></span></div><div class="chart-box"><canvas tabindex="0"></canvas></div>';
+    card.innerHTML = '<div class="plot-head"><h4></h4><span class="note"></span><button type="button" class="infobtn">i</button></div><div class="chart-box"><canvas tabindex="0"></canvas></div>';
     grid.append(card);
     const o = { card, h: card.querySelector('h4'), unit: card.querySelector('.note'), cv: card.querySelector('canvas'), chart: null, series: [], down: null };
     o.cv.id = 'plot' + plots.length;
@@ -915,6 +915,7 @@ function buildPlots() {
     if (!def) return o.ui.sync();
     o.h.textContent = T(def.key);
     o.unit.textContent = def.unit;
+    o.card.querySelector('.infobtn').dataset.help = def.key + '@';
     o.cv.setAttribute('aria-label', T(def.key));
     o.series = def.series;
     const tick = { color: pal.text2, includeBounds: false, font: { family: FONT, size: 11 } },
@@ -1031,6 +1032,43 @@ function exportCSV() {
   ShareExport.deliver(new File([lines.join('\n') + '\n'], name, { type: 'text/csv' }), { title: name });
 }
 
+// ----------------------------------------------------------------------------------------------- help pop-ups
+// The "i" button of a box opens its explanation (help.js). A key that ends with @ takes the current mode.
+const pop = document.createElement('div');
+pop.className = 'pop';
+pop.hidden = true;
+function closePop() {
+  pop.hidden = true;
+  document.querySelectorAll('.infobtn[aria-expanded=true]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.infobtn');
+  if (!b) {
+    if (!e.target.closest('.pop')) closePop();
+    return;
+  }
+  e.preventDefault(); // inside a <summary>, the button must not fold the box
+  const key = b.dataset.help.replace('@', '_' + mode),
+    open = !pop.hidden && pop.dataset.key === key;
+  closePop();
+  if (open) return;
+  const text = (HELP[lang] || HELP.en)[key] || HELP.en[key];
+  if (!text) return;
+  if (!pop.parentNode) document.body.append(pop);
+  pop.dataset.key = key;
+  pop.innerHTML = text();
+  pop.hidden = false;
+  b.setAttribute('aria-expanded', 'true');
+  const r = b.getBoundingClientRect(),
+    w = pop.offsetWidth,
+    hh = pop.offsetHeight,
+    left = Math.max(8, Math.min(r.left, innerWidth - w - 8)),
+    top = r.bottom + 6 + hh > innerHeight ? Math.max(8, Math.min(r.top - 6 - hh, innerHeight - hh - 8)) : r.bottom + 6;
+  pop.style.left = left + scrollX + 'px';
+  pop.style.top = (r.bottom + 6 + hh > innerHeight && r.top - 6 - hh < 8 ? Math.max(8, innerHeight - hh - 8) : top) + scrollY + 'px';
+});
+document.addEventListener('keydown', (e) => e.key === 'Escape' && closePop());
+
 // ----------------------------------------------------------------------------------------------- page
 function syncUI() {
   const b = $('runBtn');
@@ -1065,6 +1103,7 @@ window.addEventListener('message', (e) => {
   benchPost();
 });
 function applyMode() {
+  closePop();
   document.querySelectorAll('[data-mode]').forEach((b) => {
     b.classList.toggle('active', b.dataset.mode === mode);
     b.setAttribute('aria-pressed', b.dataset.mode === mode);
