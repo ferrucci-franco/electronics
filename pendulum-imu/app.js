@@ -60,7 +60,7 @@ const words = {
     d_data: 'Ce que la carte donne vraiment : cadence, étendue de mesure, bruit, registres entiers, puis la conversion en unités sur l’Arduino UNO (float 32 bits).',
     d_fusion: 'L’Arduino estime l’angle θ et la vitesse ω avec l’accéléromètre et le gyroscope, sans le codeur. Le codeur sert de référence.',
     d_real: 'Le vrai banc par USB : codeur + AltIMU-10 v6, estimation en direct et réglage automatique avec le codeur comme référence.',
-    run: '▶ Lancer', pause: '⏸ Pause', resume: '▶ Reprendre', rerun: '↺ Relancer', skip: 'Aller à la fin', reset: 'Remettre au départ',
+    run: '▶ Lancer', pause: '⏸ Pause', resume: '▶ Reprendre', rerun: '▶ Relancer', skip: 'Aller à la fin', reset: '↺ Réinitialiser',
     hintRun: '▶ Lancer pour voir les mesures', dragHint: 'Glissez la masse (longueur, angle) ou la carte (position)',
     L: 'Longueur L', r: 'Position de la carte r', th0: 'Angle de départ', beta: 'Frottement',
     orient: 'Orientation de la carte', roll: 'Roulis (autour de X)', pitch: 'Tangage (autour de Y)', yaw: 'Lacet (autour de Z)', flat: 'Remettre à plat',
@@ -77,7 +77,7 @@ const words = {
     csvSaved: 'CSV exporté.', error: 'Erreur', satAcc: 'L’accéléromètre sature : augmentez son étendue.', satGyro: 'Le gyroscope sature : augmentez son étendue.',
     theme: 'Thème clair / sombre',
     helpBody: `<p>Un pendule (tige de 50 cm, masse coulissante de 0,26 kg) porte une carte <b>AltIMU-10 v6</b> : accéléromètre et gyroscope LSM6DSO. Le codeur de l’axe donne l’angle vrai.</p>
-<h3>1 · Ce que ressent la carte</h3><p>L’accéléromètre mesure la <b>force spécifique</b> f = a − g (en g), dans les axes de la carte : X tangent, Y vers l’axe, Z le long de l’axe. Le gyroscope mesure ω. Glissez la carte le long de la tige ou tournez-la : les courbes changent.</p>
+<h3>1 · Ce que ressent la carte</h3><p>L’accéléromètre mesure la <b>force spécifique</b> f = a − g (en g), dans les axes de la carte : X tangent, Y vers l’axe, Z le long de l’axe. Le gyroscope mesure ω. Les deux sont dans la même puce (LSM6DSO) : r est la distance de l’axe à cette puce, le petit carré sombre sur la carte. Glissez la carte le long de la tige ou tournez-la : les courbes changent.</p>
 <h3>2 · Données de la carte</h3><p>Le capteur échantillonne, filtre, ajoute du bruit, sature à son étendue et range un entier de 16 bits dans un registre. L’Arduino lit ce registre à sa cadence et le multiplie par un facteur (float 32 bits) pour retrouver des g et des °/s.</p>
 <h3>3 · Fusion de capteurs</h3><p>Le gyroscope intégré est précis à court terme mais dérive ; l’accéléromètre ne dérive pas mais est perturbé par le mouvement. Le <b>filtre complémentaire</b> θ = A·(θ + ω·Ts) + (1 − A)·θ<sub>acc</sub>, A = τ/(τ + Ts), garde le meilleur des deux.</p>
 <h3>4 · Carte réelle</h3><p>Le banc par USB (Chrome ou Edge), avec le firmware <code>galileo_to_arduino_imu</code>.</p>
@@ -90,7 +90,7 @@ const words = {
     d_data: 'What the board really gives: rate, range, noise, integer registers, then the conversion to units on the Arduino UNO (32-bit float).',
     d_fusion: 'The Arduino estimates the angle θ and the velocity ω from the accelerometer and the gyroscope, without the encoder. The encoder is the reference.',
     d_real: 'The real bench over USB: encoder + AltIMU-10 v6, live estimation and automatic tuning with the encoder as the reference.',
-    run: '▶ Launch', pause: '⏸ Pause', resume: '▶ Resume', rerun: '↺ Launch again', skip: 'Go to the end', reset: 'Back to the start',
+    run: '▶ Launch', pause: '⏸ Pause', resume: '▶ Resume', rerun: '▶ Launch again', skip: 'Go to the end', reset: '↺ Reset',
     hintRun: '▶ Launch to see the measurements', dragHint: 'Drag the weight (length, angle) or the board (position)',
     L: 'Length L', r: 'Board position r', th0: 'Start angle', beta: 'Friction',
     orient: 'Board orientation', roll: 'Roll (about X)', pitch: 'Pitch (about Y)', yaw: 'Yaw (about Z)', flat: 'Back to flat',
@@ -107,7 +107,7 @@ const words = {
     csvSaved: 'CSV exported.', error: 'Error', satAcc: 'The accelerometer saturates: increase its range.', satGyro: 'The gyroscope saturates: increase its range.',
     theme: 'Light / dark theme',
     helpBody: `<p>A pendulum (50 cm rod, 0.26 kg sliding weight) carries an <b>AltIMU-10 v6</b> board: LSM6DSO accelerometer and gyroscope. The encoder on the axis gives the true angle.</p>
-<h3>1 · What the board feels</h3><p>The accelerometer measures the <b>specific force</b> f = a − g (in g), in the board axes: X tangent, Y towards the axis, Z along the axis. The gyroscope measures ω. Slide the board along the rod or turn it: the curves change.</p>
+<h3>1 · What the board feels</h3><p>The accelerometer measures the <b>specific force</b> f = a − g (in g), in the board axes: X tangent, Y towards the axis, Z along the axis. The gyroscope measures ω. Both are in the same chip (LSM6DSO): r is the distance from the axis to that chip, the small dark square on the board. Slide the board along the rod or turn it: the curves change.</p>
 <h3>2 · Board data</h3><p>The sensor samples, filters, adds noise, saturates at its range and stores a 16-bit integer in a register. The Arduino reads that register at its own rate and multiplies it by a factor (32-bit float) to get g and °/s back.</p>
 <h3>3 · Sensor fusion</h3><p>The integrated gyroscope is accurate in the short term but drifts; the accelerometer does not drift but is disturbed by the motion. The <b>complementary filter</b> θ = A·(θ + ω·Ts) + (1 − A)·θ<sub>acc</sub>, A = τ/(τ + Ts), keeps the best of both.</p>
 <h3>4 · Real board</h3><p>The bench over USB (Chrome or Edge), with the <code>galileo_to_arduino_imu</code> firmware.</p>
@@ -120,7 +120,7 @@ const words = {
     d_data: 'Lo que la placa da realmente: cadencia, rango, ruido, registros enteros y luego la conversión a unidades en el Arduino UNO (float de 32 bits).',
     d_fusion: 'El Arduino estima el ángulo θ y la velocidad ω con el acelerómetro y el giroscopio, sin el encoder. El encoder sirve de referencia.',
     d_real: 'El banco real por USB: encoder + AltIMU-10 v6, estimación en vivo y ajuste automático con el encoder como referencia.',
-    run: '▶ Lanzar', pause: '⏸ Pausa', resume: '▶ Seguir', rerun: '↺ Relanzar', skip: 'Ir al final', reset: 'Volver al inicio',
+    run: '▶ Lanzar', pause: '⏸ Pausa', resume: '▶ Seguir', rerun: '▶ Relanzar', skip: 'Ir al final', reset: '↺ Reiniciar',
     hintRun: '▶ Lanzar para ver las mediciones', dragHint: 'Arrastra la masa (largo, ángulo) o la placa (posición)',
     L: 'Largo L', r: 'Posición de la placa r', th0: 'Ángulo inicial', beta: 'Rozamiento',
     orient: 'Orientación de la placa', roll: 'Alabeo (alrededor de X)', pitch: 'Cabeceo (alrededor de Y)', yaw: 'Guiñada (alrededor de Z)', flat: 'Volver a plano',
@@ -137,7 +137,7 @@ const words = {
     csvSaved: 'CSV exportado.', error: 'Error', satAcc: 'El acelerómetro satura: aumenta su rango.', satGyro: 'El giroscopio satura: aumenta su rango.',
     theme: 'Tema claro / oscuro',
     helpBody: `<p>Un péndulo (varilla de 50 cm, masa deslizante de 0,26 kg) lleva una placa <b>AltIMU-10 v6</b>: acelerómetro y giroscopio LSM6DSO. El encoder del eje da el ángulo real.</p>
-<h3>1 · Lo que siente la placa</h3><p>El acelerómetro mide la <b>fuerza específica</b> f = a − g (en g), en los ejes de la placa: X tangente, Y hacia el eje, Z a lo largo del eje. El giroscopio mide ω. Desliza la placa por la varilla o gírala: las curvas cambian.</p>
+<h3>1 · Lo que siente la placa</h3><p>El acelerómetro mide la <b>fuerza específica</b> f = a − g (en g), en los ejes de la placa: X tangente, Y hacia el eje, Z a lo largo del eje. El giroscopio mide ω. Los dos están en el mismo chip (LSM6DSO): r es la distancia del eje a ese chip, el cuadradito oscuro de la placa. Desliza la placa por la varilla o gírala: las curvas cambian.</p>
 <h3>2 · Datos de la placa</h3><p>El sensor muestrea, filtra, agrega ruido, satura en su rango y guarda un entero de 16 bits en un registro. El Arduino lee ese registro a su cadencia y lo multiplica por un factor (float de 32 bits) para volver a g y °/s.</p>
 <h3>3 · Fusión de sensores</h3><p>El giroscopio integrado es preciso a corto plazo pero deriva; el acelerómetro no deriva pero el movimiento lo perturba. El <b>filtro complementario</b> θ = A·(θ + ω·Ts) + (1 − A)·θ<sub>acc</sub>, A = τ/(τ + Ts), se queda con lo mejor de ambos.</p>
 <h3>4 · Placa real</h3><p>El banco por USB (Chrome o Edge), con el firmware <code>galileo_to_arduino_imu</code>.</p>
@@ -405,6 +405,8 @@ function drawScene() {
   ctx.strokeStyle = pal.card;
   ctx.lineWidth = 1.5;
   ctx.strokeRect(-13, -8, 26, 16);
+  ctx.fillStyle = pal.text; // the LSM6DSO chip: accelerometer and gyroscope share this point, r is measured to it
+  ctx.fillRect(-3.5, -3.5, 7, 7);
   ctx.restore();
   ['data-r', 'data-g', 'data-b'].forEach((c, j) => {
     const ex = F.R[0][j],
@@ -985,6 +987,8 @@ function syncUI() {
   $('duration').value = String(u.dur);
   $('timeValue').textContent = dec(now, 2) + ' s';
   $('exportCSV').disabled = !sim;
+  $('resetBtn').disabled = phase === 'idle';
+  $('resetBtn').textContent = T('reset');
   showStatus();
   drawScene();
   renderSide();
@@ -1048,6 +1052,7 @@ $('runBtn').onclick = () => {
   syncUI();
 };
 $('skipBtn').onclick = toEnd;
+$('resetBtn').onclick = toIdle;
 $('duration').onchange = (e) => {
   u.dur = +e.target.value;
   save();

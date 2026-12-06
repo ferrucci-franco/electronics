@@ -222,6 +222,10 @@ dialog p{margin:8px 0;font-size:14px;color:var(--text2)}
         <select id="duration" aria-label="Duration"><option value="5">5 s</option><option value="10">10 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option></select>
         <span class="time" id="timeValue">0.00 s</span>
       </div>
+      <div class="transport">
+        <button id="resetBtn" class="btn" type="button"></button>
+        <button id="exportCSV" class="btn" type="button"></button>
+      </div>
       <p class="note" id="status" role="status"></p>
     </section>
     <section class="card" id="controls"></section>
@@ -230,7 +234,7 @@ dialog p{margin:8px 0;font-size:14px;color:var(--text2)}
   <div class="plots">
     <div id="plotGrid" class="plots"></div>
     <details class="card" id="codeCard" data-modes="data fusion"><summary data-i="h_code">Code Arduino</summary><pre id="codeBox" class="code"></pre></details>
-    <div class="plots-foot"><span class="note" data-i="plotHint"></span><button id="exportCSV" class="btn small" type="button">CSV</button></div>
+    <div class="plots-foot"><span class="note" data-i="plotHint"></span></div>
   </div>
 </main>
 
