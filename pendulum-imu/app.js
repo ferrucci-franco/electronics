@@ -61,7 +61,7 @@ const words = {
     d_fusion: 'L’Arduino estime l’angle θ et la vitesse ω avec l’accéléromètre et le gyroscope, sans le codeur. Le codeur sert de référence.',
     d_real: 'Le vrai banc par USB : codeur + AltIMU-10 v6, estimation en direct et réglage automatique avec le codeur comme référence.',
     run: '▶ Lancer', pause: '⏸ Pause', resume: '▶ Reprendre', rerun: '▶ Relancer', skip: 'Aller à la fin', reset: '↺ Réinitialiser',
-    hintRun: '▶ Lancer pour voir les mesures', dragHint: 'Glissez la masse (longueur, angle) ou la carte (position)',
+    hintRun: '▶ Lancer pour voir les mesures', fLegend: 'f : ce que mesure l’accéléromètre (accélération − gravité)', dragHint: 'Glissez la masse (longueur, angle) ou la carte (position)',
     L: 'Longueur L', r: 'Position carte r', th0: 'Angle de départ', beta: 'Frottement',
     orient: 'Orientation de la carte', roll: 'Carte : roulis X', pitch: 'Carte : tangage Y', yaw: 'Carte : lacet Z', flat: 'Carte à plat',
     rate: 'Cadence Arduino', accR: 'Accéléromètre ±', gyroR: 'Gyroscope ± (°/s)', noise: 'Bruit des capteurs', quant: 'Registres entiers (16 bits)',
@@ -91,7 +91,7 @@ const words = {
     d_fusion: 'The Arduino estimates the angle θ and the velocity ω from the accelerometer and the gyroscope, without the encoder. The encoder is the reference.',
     d_real: 'The real bench over USB: encoder + AltIMU-10 v6, live estimation and automatic tuning with the encoder as the reference.',
     run: '▶ Launch', pause: '⏸ Pause', resume: '▶ Resume', rerun: '▶ Launch again', skip: 'Go to the end', reset: '↺ Reset',
-    hintRun: '▶ Launch to see the measurements', dragHint: 'Drag the weight (length, angle) or the board (position)',
+    hintRun: '▶ Launch to see the measurements', fLegend: 'f: what the accelerometer measures (acceleration − gravity)', dragHint: 'Drag the weight (length, angle) or the board (position)',
     L: 'Length L', r: 'Board position r', th0: 'Start angle', beta: 'Friction',
     orient: 'Board orientation', roll: 'Board: roll X', pitch: 'Board: pitch Y', yaw: 'Board: yaw Z', flat: 'Board flat',
     rate: 'Arduino rate', accR: 'Accelerometer ±', gyroR: 'Gyroscope ± (°/s)', noise: 'Sensor noise', quant: 'Integer registers (16 bits)',
@@ -121,7 +121,7 @@ const words = {
     d_fusion: 'El Arduino estima el ángulo θ y la velocidad ω con el acelerómetro y el giroscopio, sin el encoder. El encoder sirve de referencia.',
     d_real: 'El banco real por USB: encoder + AltIMU-10 v6, estimación en vivo y ajuste automático con el encoder como referencia.',
     run: '▶ Lanzar', pause: '⏸ Pausa', resume: '▶ Seguir', rerun: '▶ Relanzar', skip: 'Ir al final', reset: '↺ Reiniciar',
-    hintRun: '▶ Lanzar para ver las mediciones', dragHint: 'Arrastra la masa (largo, ángulo) o la placa (posición)',
+    hintRun: '▶ Lanzar para ver las mediciones', fLegend: 'f: lo que mide el acelerómetro (aceleración − gravedad)', dragHint: 'Arrastra la masa (largo, ángulo) o la placa (posición)',
     L: 'Largo L', r: 'Posición placa r', th0: 'Ángulo inicial', beta: 'Rozamiento',
     orient: 'Orientación de la placa', roll: 'Placa: alabeo X', pitch: 'Placa: cabeceo Y', yaw: 'Placa: guiñada Z', flat: 'Placa a plano',
     rate: 'Cadencia Arduino', accR: 'Acelerómetro ±', gyroR: 'Giroscopio ± (°/s)', noise: 'Ruido de los sensores', quant: 'Registros enteros (16 bits)',
@@ -482,6 +482,7 @@ function drawScene() {
       fy = iy - F.fW[1] * k;
     arrow(ix, iy, fx, fy, pal['data-o'], 2.5);
     label('f', fx + 9 * Math.sign(F.fW[0] || 1), fy - 8, pal['data-o'], 'center', 'italic 600 15px Georgia, serif');
+    label(T('fLegend'), 10, 72, pal['data-o'], 'left', '12px Outfit, sans-serif');
   }
   // handles
   const idle = phase === 'idle';
@@ -568,17 +569,18 @@ cv.addEventListener('touchcancel', () => (drag = null));
 const SLIDERS = {
   L: [L_MIN, L_MAX, 0.01, (v) => dec(v, 2) + ' m'],
   r: [R_MIN, L_MAX - R_GAP, 0.005, (v) => dec(v, 3) + ' m'],
-  th0: [-180, 180, 1, (v) => v + '°'],
+  th0: [-180, 180, 0.5, (v) => deg(v)],
   beta: [0, 0.3, 0.01, (v) => dec(v, 2) + ' s⁻¹'],
-  roll: [-180, 180, 5, (v) => v + '°'],
-  pitch: [-180, 180, 5, (v) => v + '°'],
-  yaw: [-180, 180, 5, (v) => v + '°'],
+  roll: [-180, 180, 0.5, (v) => deg(v)],
+  pitch: [-180, 180, 0.5, (v) => deg(v)],
+  yaw: [-180, 180, 0.5, (v) => deg(v)],
   gBias: [0, 2, 0.05, (v) => dec(v, 2) + ' °/s'],
   aOff: [0, 50, 1, (v) => v + ' mg'],
   fcHost: [0, 20, 0.5, (v) => (v ? dec(v, 1) + ' Hz' : T('off'))],
   tau: [0.02, 3, 0.02, (v) => dec(v, 2) + ' s'],
   rEst: [0, L_MAX, 0.01, (v) => dec(v, 2) + ' m'],
 };
+const deg = (v) => (Number.isInteger(v) ? v : dec(v, 1)) + '°';
 const START_POSE = ['L', 'th0'],
   EST_ONLY = ['tau', 'rKnown', 'rEst'],
   VIEW_ONLY = ['stPhys', 'stReg', 'stArd', 'axX', 'axY', 'axZ'];
@@ -603,9 +605,9 @@ function renderControls() {
         `<div class="row"><div class="seg" id="axisSeg">${['X', 'Y', 'Z'].map((a) => `<button type="button" data-ax="ax${a}" class="${u['ax' + a] ? 'active' : ''}">${a}</button>`).join('')}</div></div>`,
         `<details class="adv" ${advOpen ? 'open' : ''}><summary>${T('adv')}</summary>` + slider('gBias') + slider('aOff') + slider('fcHost') + '</details>'); // prettier-ignore
   } else if (mode === 'fusion') {
-    h = col(`<h3>${T('h_est')}</h3>`, slider('tau'), check('rKnown'), u.rKnown ? '' : slider('rEst')) + col(slider('gBias'), check('noise'));
+    h = `<h3 class="wide">${T('h_est')}</h3>` + slider('tau') + slider('gBias') + (u.rKnown ? '' : slider('rEst')) + check('rKnown') + check('noise');
   }
-  h = `<div class="ctlgrid">${h}</div>`;
+  h = `<div class="ctlgrid${mode === 'fusion' ? ' two' : ''}">${h}</div>`;
   $('controls').innerHTML = h;
 }
 let advOpen = false;

@@ -13,7 +13,7 @@
 <style>
 :root{
   --font-ui:'Outfit',system-ui,sans-serif; --font-mono:'JetBrains Mono',ui-monospace,monospace;
-  --r-sm:6px; --r-md:10px; --r-lg:14px; --tab-h:54px; --sidebar-w:340px; --tr:.18s ease;
+  --r-sm:6px; --r-md:10px; --r-lg:14px; --tab-h:54px; --sidebar-w:440px; --tr:.18s ease;
 }
 [data-theme="light"]{
   --bg:#e4eaf3; --surface:#ffffff; --card:#ffffff; --border:#bfcde3; --border2:#9fb3d1;
@@ -60,8 +60,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=range]
 .card h3 .badge{margin-left:auto}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row+.row{margin-top:8px}
-.lbl{font-size:13px;color:var(--text2);min-width:84px}
-.btn{height:36px;padding:0 14px;border:1px solid var(--border2);background:var(--surface);color:var(--text);border-radius:var(--r-sm);font:600 14px var(--font-ui);cursor:pointer;transition:all var(--tr);white-space:nowrap}
+.lbl{font-size:13px;color:var(--text2);width:118px;flex:0 0 auto}
+.btn{height:36px;min-height:36px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border:1px solid var(--border2);background:var(--surface);color:var(--text);border-radius:var(--r-sm);font:600 14px var(--font-ui);cursor:pointer;transition:all var(--tr);white-space:nowrap}
 .btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover:not(:disabled){filter:brightness(1.08);color:#fff}
@@ -111,6 +111,14 @@ input[type=range]{flex:1;accent-color:var(--accent)}
 .plot-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .plot-toolbar .spacer{flex:1}
 .hidden{display:none!important}
+.infobtn{width:20px;height:20px;flex:0 0 auto;padding:0;border-radius:50%;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font:italic 600 12px Georgia,serif;line-height:1;cursor:pointer;text-transform:none;letter-spacing:0}
+.infobtn:hover,.infobtn[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
+.pop{position:absolute;z-index:60;width:min(380px,calc(100vw - 16px));padding:12px 14px;border:1px solid var(--border2);border-radius:10px;background:var(--card);color:var(--text2);font-size:13.5px;line-height:1.5;box-shadow:0 8px 28px rgba(0,0,0,.28)}
+.pop b{color:var(--text)}
+.pop p+p,.pop ul{margin-top:6px}
+.pop ul{padding-left:18px}
+.steps{margin:0 0 0 18px;font-size:13px;color:var(--text2);line-height:1.5}
+.steps b{color:var(--text)}
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -162,8 +170,8 @@ html.embed .app{min-height:0}
     <aside class="sidebar">
       <!-- Source and connection -->
       <section class="card">
-        <h3><span data-i18n="h_source">Source</span><span class="badge" id="connBadge"><span class="dot"></span><span id="connText">—</span></span></h3>
-        <div class="row">
+        <h3><span data-i18n="h_source">Source</span><button type="button" class="infobtn" data-help="src">i</button><span class="badge" id="connBadge"><span class="dot"></span><span id="connText">—</span></span></h3>
+        <div class="row hidden" id="srcRow">
           <div class="seg" id="srcSeg">
             <button data-src="serial" class="active" data-i18n="src_board">Carte Arduino</button>
             <button data-src="sim" data-i18n="src_sim">Simulation</button>
@@ -186,7 +194,7 @@ html.embed .app{min-height:0}
 
       <!-- Mode -->
       <section class="card">
-        <h3><span data-i18n="h_mode">Mode</span><span class="badge" id="modeBadge">—</span></h3>
+        <h3><span data-i18n="h_mode">Mode</span><button type="button" class="infobtn" data-help="mode">i</button><span class="badge" id="modeBadge">—</span></h3>
         <p class="note" data-i18n-html="mode_help">Le mode <b>TP</b> (ASCII, 50 Hz) est celui du TP. Le mode <b>IMU</b> envoie les données brutes du codeur et de l'AltIMU-10 v6 en binaire.</p>
         <div class="row" style="margin-top:8px">
           <button class="btn primary grow" id="imuBtn" data-i18n="start_imu" disabled>Démarrer le mode IMU</button>
@@ -199,7 +207,7 @@ html.embed .app{min-height:0}
 
       <!-- Configuration -->
       <section class="card">
-        <h3 data-i18n="h_cfg">Configuration (mode IMU)</h3>
+        <h3><span data-i18n="h_cfg">Configuration (mode IMU)</span><button type="button" class="infobtn" data-help="cfg">i</button></h3>
         <div class="row"><span class="lbl" data-i18n="c_rate">Fréquence</span><div class="seg" id="segRATE" data-cfg="RATE"><button data-v="50">50 Hz</button><button data-v="100">100 Hz</button><button data-v="200" class="active">200 Hz</button></div></div>
         <div class="row"><span class="lbl" data-i18n="c_gyro">Gyroscope</span><div class="seg" id="segGYRO" data-cfg="GYRO"><button data-v="125">125</button><button data-v="250">250</button><button data-v="500">500</button><button data-v="1000" class="active">1000</button><button data-v="2000">2000</button></div><span class="note">°/s</span></div>
         <div class="row"><span class="lbl" data-i18n="c_acc">Accéléromètre</span><div class="seg" id="segACC" data-cfg="ACC"><button data-v="2">2</button><button data-v="4">4</button><button data-v="8" class="active">8</button><button data-v="16">16</button></div><span class="note">g</span></div>
@@ -209,8 +217,8 @@ html.embed .app{min-height:0}
 
       <!-- Recording -->
       <section class="card">
-        <h3><span data-i18n="h_rec">Enregistrement</span><span class="badge" id="recBadge">0 s</span></h3>
-        <p class="note" data-i18n-html="rec_help">Protocole conseillé : <b>3–5 s au repos</b>, puis mouvement <b>à la main</b> 20–30 s (sans choc, sans tour complet), amener vers 90°, puis <b>lâcher</b> et laisser osciller.</p>
+        <h3><span data-i18n="h_rec">Enregistrement</span><button type="button" class="infobtn" data-help="rec">i</button><span class="badge" id="recBadge">0 s</span></h3>
+        <ol class="steps" data-i18n-html="rec_steps"></ol>
         <div class="row" style="margin-top:8px">
           <button class="btn rec grow" id="recBtn" data-i18n="rec_start" disabled>● Enregistrer</button>
           <button class="btn grow" id="markBtn" data-i18n="mark_release" disabled>Marquer le lâcher</button>
@@ -230,7 +238,8 @@ html.embed .app{min-height:0}
 
       <!-- Live estimation -->
       <section class="card">
-        <h3 data-i18n="h_est">Estimation en direct</h3>
+        <h3><span data-i18n="h_est">Estimation en direct</span><button type="button" class="infobtn" data-help="est">i</button></h3>
+        <p class="note" data-i18n="est_intro" style="margin-bottom:10px"></p>
         <div class="row"><span class="lbl" data-i18n="c_axis">Axe du gyro</span><div class="seg" id="axisSeg"><button data-ax="auto" class="active">auto</button><button data-ax="0">x</button><button data-ax="1">y</button><button data-ax="2">z</button></div></div>
         <div class="row"><span class="lbl" data-i18n="c_tau">Filtre τ</span><input type="range" id="tauRange" min="0.1" max="5" step="0.1" value="1"><span class="note" id="tauVal" style="min-width:44px;text-align:right">1.0 s</span></div>
         <div class="row">
@@ -244,13 +253,13 @@ html.embed .app{min-height:0}
 
       <!-- Live values -->
       <section class="card">
-        <h3 data-i18n="h_values">Valeurs</h3>
+        <h3><span data-i18n="h_values">Valeurs</span><button type="button" class="infobtn" data-help="values">i</button></h3>
         <div class="values" id="valuesGrid"></div>
       </section>
 
       <!-- Console -->
       <section class="card">
-        <h3 data-i18n="h_console">Console série</h3>
+        <h3><span data-i18n="h_console">Console série</span><button type="button" class="infobtn" data-help="console">i</button></h3>
         <div class="console" id="console"></div>
         <div class="cmd-row"><input type="text" id="cmdInput" placeholder="#GET" spellcheck="false" autocomplete="off"><button class="btn" id="cmdSend" data-i18n="send" disabled>Envoyer</button></div>
       </section>
@@ -267,15 +276,15 @@ html.embed .app{min-height:0}
         </div>
       </div>
       <div class="card plot-card">
-        <div class="plot-head"><h4 data-i18n="p_theta">Angle θ</h4><span class="note" data-i18n="p_theta_note">codeur (référence) et estimations avec l'IMU seule</span></div>
+        <div class="plot-head"><h4 data-i18n="p_theta">Angle θ</h4><button type="button" class="infobtn" data-help="p_theta">i</button><span class="note" data-i18n="p_theta_note">codeur (référence) et estimations avec l'IMU seule</span></div>
         <div class="chart-box"><canvas id="thetaChart"></canvas></div>
       </div>
       <div class="card plot-card">
-        <div class="plot-head"><h4 data-i18n="p_omega">Vitesse angulaire θ'</h4><span class="note" data-i18n="p_omega_note">dérivée du codeur et gyroscope (axe du pendule, biais retiré)</span></div>
+        <div class="plot-head"><h4 data-i18n="p_omega">Vitesse angulaire θ'</h4><button type="button" class="infobtn" data-help="p_omega">i</button><span class="note" data-i18n="p_omega_note">dérivée du codeur et gyroscope (axe du pendule, biais retiré)</span></div>
         <div class="chart-box"><canvas id="omegaChart"></canvas></div>
       </div>
       <div class="card plot-card">
-        <div class="plot-head"><h4 data-i18n="p_acc">Accéléromètre (brut)</h4><span class="note" data-i18n="p_acc_note">force spécifique dans les axes du capteur</span></div>
+        <div class="plot-head"><h4 data-i18n="p_acc">Accéléromètre (brut)</h4><button type="button" class="infobtn" data-help="p_acc">i</button><span class="note" data-i18n="p_acc_note">force spécifique dans les axes du capteur</span></div>
         <div class="chart-box"><canvas id="accChart"></canvas></div>
       </div>
     </section>
@@ -309,7 +318,7 @@ const TXT = {
     st_disconnected:'Déconnecté',st_connected:'Connecté',st_sim:'Simulation',st_waiting:'Redémarrage de la carte…',st_lost:'Connexion perdue',
     mode_tp:'TP · ASCII 50 Hz',mode_imu:'IMU · binaire',
     fw_v2:'Programme v2 : modes TP et IMU disponibles.',fw_v1:'Pas de réponse aux commandes : programme v1 (mode TP seulement). Téléversez Arduino/galileo_to_arduino_imu pour le mode IMU.',
-    no_serial:'Ce navigateur n\'a pas l\'interface Web Serial : utilisez Chrome ou Edge sur ordinateur.',no_serial_mobile:'Un téléphone ou une tablette ne peut pas se connecter à la carte par USB : utilisez un ordinateur (Chrome ou Edge). La simulation fonctionne ici.',
+    no_serial:'Ce navigateur n\'a pas l\'interface Web Serial : utilisez Chrome ou Edge sur ordinateur.',no_serial_mobile:'Un téléphone ou une tablette ne peut pas se connecter à la carte par USB : utilisez un ordinateur (Chrome ou Edge).',
     no_device:'Aucune carte choisie.',port_opened:'Port ouvert',port_closed:'Port fermé',unplugged:'Câble USB débranché.',err_connect:'Erreur de connexion',
     no_imu:'AltIMU-10 v6 introuvable : vérifiez SDA/SCL (à côté d\'AREF), 5V et GND.',
     cfg_note:'Charge du port série : ',cfg_wait:'Réglages envoyés au démarrage du mode IMU ou immédiatement s\'il est actif.',
@@ -337,7 +346,7 @@ const TXT = {
     st_disconnected:'Disconnected',st_connected:'Connected',st_sim:'Simulation',st_waiting:'Board restarting…',st_lost:'Connection lost',
     mode_tp:'TP · ASCII 50 Hz',mode_imu:'IMU · binary',
     fw_v2:'Firmware v2: TP and IMU modes available.',fw_v1:'No reply to commands: firmware v1 (TP mode only). Upload Arduino/galileo_to_arduino_imu for the IMU mode.',
-    no_serial:'This browser has no Web Serial interface: use Chrome or Edge on a computer.',no_serial_mobile:'A phone or a tablet cannot connect to the board over USB: use a computer (Chrome or Edge). The simulation works here.',
+    no_serial:'This browser has no Web Serial interface: use Chrome or Edge on a computer.',no_serial_mobile:'A phone or a tablet cannot connect to the board over USB: use a computer (Chrome or Edge).',
     no_device:'No board chosen.',port_opened:'Port opened',port_closed:'Port closed',unplugged:'USB cable unplugged.',err_connect:'Connection error',
     no_imu:'AltIMU-10 v6 not found: check SDA/SCL (next to AREF), 5V and GND.',
     cfg_note:'Serial port load: ',cfg_wait:'Settings are sent when the IMU mode starts, or at once if it is running.',
@@ -365,7 +374,7 @@ const TXT = {
     st_disconnected:'Desconectado',st_connected:'Conectado',st_sim:'Simulación',st_waiting:'Reinicio de la placa…',st_lost:'Conexión perdida',
     mode_tp:'TP · ASCII 50 Hz',mode_imu:'IMU · binario',
     fw_v2:'Programa v2: modos TP e IMU disponibles.',fw_v1:'Sin respuesta a los comandos: programa v1 (solo modo TP). Cargue Arduino/galileo_to_arduino_imu para el modo IMU.',
-    no_serial:'Este navegador no tiene la interfaz Web Serial: use Chrome o Edge en una computadora.',no_serial_mobile:'Un teléfono o una tableta no puede conectarse a la placa por USB: use una computadora (Chrome o Edge). La simulación funciona aquí.',
+    no_serial:'Este navegador no tiene la interfaz Web Serial: use Chrome o Edge en una computadora.',no_serial_mobile:'Un teléfono o una tableta no puede conectarse a la placa por USB: use una computadora (Chrome o Edge).',
     no_device:'No se eligió ninguna placa.',port_opened:'Puerto abierto',port_closed:'Puerto cerrado',unplugged:'Cable USB desconectado.',err_connect:'Error de conexión',
     no_imu:'No se encuentra el AltIMU-10 v6: verifique SDA/SCL (junto a AREF), 5V y GND.',
     cfg_note:'Carga del puerto serie: ',cfg_wait:'La configuración se envía al iniciar el modo IMU, o enseguida si está activo.',
@@ -381,6 +390,29 @@ const TXT = {
 let LANG = 'FR';
 try { const s = localStorage.getItem('pendulumImuLang'); if (TXT[s]) LANG = s; } catch (e) {}
 const t = k => (TXT[LANG] && TXT[LANG][k]) || TXT.EN[k] || k;
+// Texts added with the help pop-ups (they replace the shorter labels above)
+Object.assign(TXT.FR, {"c_axis": "Axe du gyroscope", "c_tau": "Filtre : τ", "calibrate": "Mesurer le biais (au repos)", "realign": "Recaler l’angle sur le codeur", "k_samples": "Échantillons enregistrés", "k_lost": "Trames perdues", "k_crc": "Trames rejetées (CRC)", "k_flow": "Débit du port série", "k_release": "Instant du lâcher", "mark_release": "Marquer le lâcher", "save_csv": "Télécharger le CSV", "clear": "Effacer", "est_intro": "L’angle est estimé avec l’IMU seule, puis comparé au codeur sur le graphique « Angle θ ».", "rec_steps": "<li><b>● Enregistrer</b>, pendule immobile 3 à 5 s.</li><li>Bougez-le <b>à la main</b> 20 à 30 s, sans choc ni tour complet.</li><li>Amenez-le vers 90°, appuyez sur <b>Marquer le lâcher</b> et lâchez-le.</li><li><b>■ Arrêter</b>, puis <b>Télécharger le CSV</b>.</li>", "help_src": "<p>Branchez l’Arduino en USB, puis <b>Connecter</b> et choisissez son port série (Chrome ou Edge, sur ordinateur).</p><p><b>Programme</b> : version du programme de la carte. <b>Capteurs</b> : puces de l’AltIMU-10 v6 détectées.</p>", "help_mode": "<p><b>Mode TP</b> : la carte envoie seulement l’angle du codeur, en texte, 50 fois par seconde.</p><p><b>Mode IMU</b> : elle envoie aussi les registres bruts de l’accéléromètre, du gyroscope, du magnétomètre et du baromètre. Les estimations et l’auto-réglage ont besoin de ce mode.</p><p><b>Angle à zéro</b> : l’angle du codeur vaut 0 à la position actuelle (pendule immobile, vertical).</p>", "help_cfg": "<p><b>Fréquence</b> : nombre de mesures envoyées par seconde.</p><p><b>Étendues</b> : valeur maximale mesurable par chaque capteur. Une étendue petite donne une meilleure résolution, mais le capteur sature si le mouvement est trop fort.</p><p><b>Charge du port série</b> : part du débit du port utilisée ; au-delà de 100 % des mesures seraient perdues.</p>", "help_rec": "<p>Garde les mesures brutes dans un fichier CSV, pour les analyser ensuite (scripts Python du dépôt, tableur, unditas.com).</p><p>Le repos du début sert à mesurer le biais du gyroscope ; le mouvement à la main, à trouver l’axe et l’échelle ; le lâcher donne l’oscillation libre. <b>Marquer le lâcher</b> note cet instant dans le fichier.</p><ul><li><b>Trames perdues / rejetées</b> : mesures qui ne sont pas arrivées, ou arrivées abîmées. Elles doivent rester à 0.</li><li><b>Effacer</b> : vide l’enregistrement et les graphiques.</li></ul>", "help_est": "<ul><li><b>Axe du gyroscope</b> : l’axe de la puce qui est parallèle à l’axe du pendule. « auto » le trouve dès que le pendule bouge.</li><li><b>Filtre τ</b> : constante de temps du filtre complémentaire. Petite : il suit l’accéléromètre (pas de dérive, plus de bruit). Grande : il suit le gyroscope (lisse, mais corrige lentement).</li><li><b>Mesurer le biais</b> : pendule immobile, mesure ce que le gyroscope indique à l’arrêt et le retire ensuite.</li><li><b>Recaler l’angle</b> : remet les angles estimés à la valeur du codeur, pour annuler la dérive accumulée.</li><li><b>Auto-réglage</b> : avec les 60 dernières secondes, le codeur servant de valeur vraie, calcule l’axe, l’échelle et le biais du gyroscope, l’orientation et la position de la carte, et le τ qui donne la plus petite erreur. Bougez d’abord le pendule au moins 5 s sur plus de 30°.</li></ul>", "help_values": "<p>Dernières valeurs reçues : angle du codeur, gyroscope (°/s), accéléromètre (g), magnétomètre, pression et température.</p>", "help_console": "<p>Messages échangés avec la carte. Vous pouvez envoyer une commande du protocole, par exemple <b>#GET</b> (réglages actuels) ou <b>#ZERO</b>.</p>", "help_p_theta": "<ul><li><b>codeur</b> : l’angle vrai, la référence.</li><li><b>gyro intégré</b> : somme de la vitesse du gyroscope ; précis à court terme, dérive avec le temps.</li><li><b>accéléromètre (compensé)</b> : angle déduit de la direction de la gravité, après avoir retiré les accélérations dues au mouvement ; bruité, mais sans dérive.</li><li><b>filtre complémentaire</b> : combine les deux ; c’est l’estimation à comparer au codeur.</li></ul>", "help_p_omega": "<ul><li><b>dérivée du codeur</b> : variation de l’angle du codeur entre deux mesures ; en escalier, car le codeur avance par pas.</li><li><b>gyroscope</b> : vitesse mesurée autour de l’axe du pendule, biais retiré.</li></ul>", "help_p_acc": "<p>Les trois axes de l’accéléromètre, en g, tels que la puce les donne. Au repos on lit la gravité (1 g au total) répartie selon l’orientation de la carte ; en mouvement s’ajoutent les accélérations tangentielle et centripète.</p>"});
+Object.assign(TXT.EN, {"c_axis": "Gyroscope axis", "c_tau": "Filter: τ", "calibrate": "Measure the bias (at rest)", "realign": "Realign the angle on the encoder", "k_samples": "Recorded samples", "k_lost": "Lost frames", "k_crc": "Rejected frames (CRC)", "k_flow": "Serial port load", "k_release": "Release time", "mark_release": "Mark the release", "save_csv": "Download CSV", "clear": "Clear", "est_intro": "The angle is estimated from the IMU alone, then compared with the encoder on the \"Angle θ\" plot.", "rec_steps": "<li><b>● Record</b>, pendulum still for 3 to 5 s.</li><li>Move it <b>by hand</b> for 20 to 30 s, no knocks, no full turn.</li><li>Bring it to about 90°, press <b>Mark the release</b> and let go.</li><li><b>■ Stop</b>, then <b>Download CSV</b>.</li>", "help_src": "<p>Plug the Arduino over USB, then <b>Connect</b> and choose its serial port (Chrome or Edge, on a computer).</p><p><b>Firmware</b>: version of the program on the board. <b>Sensors</b>: chips of the AltIMU-10 v6 that were detected.</p>", "help_mode": "<p><b>TP mode</b>: the board sends only the encoder angle, as text, 50 times a second.</p><p><b>IMU mode</b>: it also sends the raw registers of the accelerometer, gyroscope, magnetometer and barometer. The estimates and the auto-tuning need this mode.</p><p><b>Zero the angle</b>: the encoder angle becomes 0 at the present position (pendulum still, vertical).</p>", "help_cfg": "<p><b>Rate</b>: number of measurements sent per second.</p><p><b>Ranges</b>: largest value each sensor can measure. A small range gives a finer resolution, but the sensor saturates if the motion is too strong.</p><p><b>Serial port load</b>: share of the port capacity in use; above 100 % measurements would be lost.</p>", "help_rec": "<p>Keeps the raw measurements in a CSV file, to analyse them later (Python scripts of the repository, spreadsheet, unditas.com).</p><p>The rest at the start is used to measure the gyroscope bias; the motion by hand, to find the axis and the scale; the release gives the free oscillation. <b>Mark the release</b> writes that instant in the file.</p><ul><li><b>Lost / rejected frames</b>: measurements that did not arrive, or arrived damaged. They should stay at 0.</li><li><b>Clear</b>: empties the recording and the plots.</li></ul>", "help_est": "<ul><li><b>Gyroscope axis</b>: the axis of the chip that is parallel to the pendulum axis. \"auto\" finds it as soon as the pendulum moves.</li><li><b>Filter τ</b>: time constant of the complementary filter. Small: it follows the accelerometer (no drift, more noise). Large: it follows the gyroscope (smooth, but slow to correct).</li><li><b>Measure the bias</b>: pendulum still, measures what the gyroscope reads at rest and removes it afterwards.</li><li><b>Realign the angle</b>: sets the estimated angles to the encoder value, to cancel the drift accumulated so far.</li><li><b>Auto-tune</b>: from the last 60 seconds, with the encoder as the true value, computes the axis, scale and bias of the gyroscope, the orientation and position of the board, and the τ with the smallest error. First move the pendulum for at least 5 s over more than 30°.</li></ul>", "help_values": "<p>Latest values received: encoder angle, gyroscope (°/s), accelerometer (g), magnetometer, pressure and temperature.</p>", "help_console": "<p>Messages exchanged with the board. You can send a protocol command, for example <b>#GET</b> (current settings) or <b>#ZERO</b>.</p>", "help_p_theta": "<ul><li><b>encoder</b>: the true angle, the reference.</li><li><b>integrated gyro</b>: sum of the gyroscope velocity; accurate in the short term, drifts with time.</li><li><b>accelerometer (compensated)</b>: angle from the direction of gravity, after removing the accelerations due to the motion; noisy, but no drift.</li><li><b>complementary filter</b>: combines both; this is the estimate to compare with the encoder.</li></ul>", "help_p_omega": "<ul><li><b>encoder derivative</b>: change of the encoder angle between two measurements; in steps, because the encoder moves by counts.</li><li><b>gyroscope</b>: velocity measured about the pendulum axis, bias removed.</li></ul>", "help_p_acc": "<p>The three axes of the accelerometer, in g, as the chip gives them. At rest they show gravity (1 g in total) shared according to the orientation of the board; in motion the tangential and centripetal accelerations are added.</p>"});
+Object.assign(TXT.ES, {"c_axis": "Eje del giroscopio", "c_tau": "Filtro: τ", "calibrate": "Medir el sesgo (en reposo)", "realign": "Realinear el ángulo con el encoder", "k_samples": "Muestras grabadas", "k_lost": "Tramas perdidas", "k_crc": "Tramas rechazadas (CRC)", "k_flow": "Carga del puerto serie", "k_release": "Instante de la suelta", "mark_release": "Marcar la suelta", "save_csv": "Descargar CSV", "clear": "Borrar", "est_intro": "El ángulo se estima solo con el IMU y se compara con el encoder en el gráfico «Ángulo θ».", "rec_steps": "<li><b>● Grabar</b>, péndulo quieto 3 a 5 s.</li><li>Muévelo <b>a mano</b> 20 a 30 s, sin golpes ni vuelta completa.</li><li>Llévalo a unos 90°, pulsa <b>Marcar la suelta</b> y suéltalo.</li><li><b>■ Detener</b> y luego <b>Descargar CSV</b>.</li>", "help_src": "<p>Conecta el Arduino por USB, pulsa <b>Conectar</b> y elige su puerto serie (Chrome o Edge, en computadora).</p><p><b>Programa</b>: versión del programa de la placa. <b>Sensores</b>: chips del AltIMU-10 v6 detectados.</p>", "help_mode": "<p><b>Modo TP</b>: la placa envía solo el ángulo del encoder, en texto, 50 veces por segundo.</p><p><b>Modo IMU</b>: envía además los registros crudos del acelerómetro, giroscopio, magnetómetro y barómetro. Las estimaciones y el autoajuste necesitan este modo.</p><p><b>Ángulo a cero</b>: el ángulo del encoder pasa a valer 0 en la posición actual (péndulo quieto, vertical).</p>", "help_cfg": "<p><b>Frecuencia</b>: cantidad de mediciones enviadas por segundo.</p><p><b>Rangos</b>: valor máximo que puede medir cada sensor. Un rango chico da mejor resolución, pero el sensor satura si el movimiento es muy fuerte.</p><p><b>Carga del puerto serie</b>: parte de la capacidad del puerto en uso; por encima del 100 % se perderían mediciones.</p>", "help_rec": "<p>Guarda las mediciones crudas en un archivo CSV para analizarlas después (scripts Python del repositorio, planilla, unditas.com).</p><p>El reposo inicial sirve para medir el sesgo del giroscopio; el movimiento a mano, para encontrar el eje y la escala; la suelta da la oscilación libre. <b>Marcar la suelta</b> anota ese instante en el archivo.</p><ul><li><b>Tramas perdidas / rechazadas</b>: mediciones que no llegaron, o llegaron dañadas. Deben quedar en 0.</li><li><b>Borrar</b>: vacía la grabación y los gráficos.</li></ul>", "help_est": "<ul><li><b>Eje del giroscopio</b>: el eje del chip paralelo al eje del péndulo. «auto» lo encuentra en cuanto el péndulo se mueve.</li><li><b>Filtro τ</b>: constante de tiempo del filtro complementario. Chica: sigue al acelerómetro (sin deriva, más ruido). Grande: sigue al giroscopio (suave, pero corrige lento).</li><li><b>Medir el sesgo</b>: con el péndulo quieto, mide lo que indica el giroscopio en reposo y luego lo resta.</li><li><b>Realinear el ángulo</b>: pone los ángulos estimados en el valor del encoder, para anular la deriva acumulada.</li><li><b>Autoajuste</b>: con los últimos 60 segundos, usando el encoder como valor verdadero, calcula el eje, la escala y el sesgo del giroscopio, la orientación y la posición de la placa, y el τ que da el menor error. Antes mueve el péndulo al menos 5 s con más de 30°.</li></ul>", "help_values": "<p>Últimos valores recibidos: ángulo del encoder, giroscopio (°/s), acelerómetro (g), magnetómetro, presión y temperatura.</p>", "help_console": "<p>Mensajes intercambiados con la placa. Puedes enviar un comando del protocolo, por ejemplo <b>#GET</b> (ajustes actuales) o <b>#ZERO</b>.</p>", "help_p_theta": "<ul><li><b>encoder</b>: el ángulo verdadero, la referencia.</li><li><b>giróscopo integrado</b>: suma de la velocidad del giroscopio; preciso a corto plazo, deriva con el tiempo.</li><li><b>acelerómetro (compensado)</b>: ángulo deducido de la dirección de la gravedad, tras quitar las aceleraciones del movimiento; ruidoso, pero sin deriva.</li><li><b>filtro complementario</b>: combina los dos; es la estimación que hay que comparar con el encoder.</li></ul>", "help_p_omega": "<ul><li><b>derivada del encoder</b>: variación del ángulo del encoder entre dos mediciones; escalonada, porque el encoder avanza por pasos.</li><li><b>giróscopo</b>: velocidad medida alrededor del eje del péndulo, sin sesgo.</li></ul>", "help_p_acc": "<p>Los tres ejes del acelerómetro, en g, tal como los da el chip. En reposo se lee la gravedad (1 g en total) repartida según la orientación de la placa; en movimiento se suman las aceleraciones tangencial y centrípeta.</p>"});
+// Help pop-ups: an "i" button next to a title opens the explanation of that block
+const pop = document.createElement('div');
+pop.className = 'pop'; pop.hidden = true;
+function closePop() { pop.hidden = true; document.querySelectorAll('.infobtn[aria-expanded=true]').forEach(b => b.setAttribute('aria-expanded', 'false')); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('.infobtn');
+  if (!b) { if (!e.target.closest('.pop')) closePop(); return; }
+  const open = !pop.hidden && pop.dataset.key === b.dataset.help;
+  closePop();
+  if (open) return;
+  if (!pop.parentNode) document.body.append(pop);
+  pop.dataset.key = b.dataset.help; pop.innerHTML = t('help_' + b.dataset.help); pop.hidden = false;
+  b.setAttribute('aria-expanded', 'true');
+  const r = b.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight;
+  const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+  const top = r.bottom + 6 + hh > innerHeight && r.top - 6 - hh > 0 ? r.top - 6 - hh : r.bottom + 6;
+  pop.style.left = left + scrollX + 'px'; pop.style.top = top + scrollY + 'px';
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 
 // =====================================================================================================
 // Protocol (doc/serial_protocol.md in github.com/ferrucci-franco/from_galileo_to_arduino)
@@ -1272,6 +1304,7 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-html]').forEach(e => { e.innerHTML = t(e.dataset.i18nHtml); });
   document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === LANG));
   el('themeBtn').title = t('theme');
+  closePop(); document.querySelectorAll('.infobtn').forEach(b => { b.title = b.closest('h3, .plot-head').querySelector('span, h4').textContent; });
   el('recBtn').textContent = t(rec.on ? 'rec_stop' : 'rec_start');
   el('followBtn').textContent = t(follow ? 'follow_pause' : 'follow_resume');
   setConn(connState); updateFwUi(); updateModeUi(); updateCfgUi(); updateCalNote(); renderTune(); updateButtons();
@@ -1349,7 +1382,9 @@ const appFs = AppFullscreen.install({button: el('fsBtn'), texts: () => ({fullscr
 buildCharts();
 el('themeBtn').textContent = curTheme === 'dark' ? '☀️' : '🌓';
 applyLang();
-if (!('serial' in navigator)) { src = 'sim'; el('srcSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.src === 'sim')); el('fwNote').textContent = t(isMobile() ? 'no_serial_mobile' : 'no_serial'); }
+if (new URLSearchParams(location.search).has('sim')) el('srcRow').classList.remove('hidden');
+if (!('serial' in navigator) && el('srcRow').classList.contains('hidden')) { el('connectBtn').disabled = true; el('fwNote').textContent = t(isMobile() ? 'no_serial_mobile' : 'no_serial'); }
+else if (!('serial' in navigator)) { src = 'sim'; el('srcSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.src === 'sim')); }
 requestAnimationFrame(frame);
 // Shown as mode 4 of index.html: the language, the theme and the height available come from that page
 if (new URLSearchParams(location.search).has('embed') && window.parent !== window) {
