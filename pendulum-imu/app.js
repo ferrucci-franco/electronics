@@ -18,7 +18,7 @@ let p = clone(P0),
 const words = {
   settings: ['Parameters', 'Paramètres', 'Parámetros'],
   title: ['Pendulum + IMU', 'Pendule + IMU', 'Péndulo + IMU'],
-  subtitle: ['Simulation · AltIMU-10 v6', 'Simulation · AltIMU-10 v6', 'Simulación · AltIMU-10 v6'],
+  subtitle: ['encoder + AltIMU-10 v6', 'codeur + AltIMU-10 v6', 'encoder + AltIMU-10 v6'],
   experiment: ['Experiment', 'Expérience', 'Experimento'],
   run: ['Simulate', 'Simuler', 'Simular'],
   reset: ['Reset', 'Réinitialiser', 'Restablecer'],
@@ -120,6 +120,282 @@ const words = {
   encoder: ['Encoder', 'Codeur', 'Encoder'],
 };
 const T = (k) => words[k]?.[['en', 'fr', 'es'].indexOf(lang)] ?? k;
+// ---------- modes ----------
+// feel:   what the board feels (ideal physical quantities along its axes)
+// data:   what the sensors deliver (clocks, filters, registers) and the Arduino conversion to units, in float
+// fusion: the estimators of θ and ω, computed as on the Arduino (every Ts, single-precision float)
+// real:   the real bench (bench.html in a frame: Web Serial acquisition)
+const MODES = ['feel', 'data', 'fusion', 'real'];
+const MODE_GROUPS = {
+  feel: ['Mechanics', 'Mounting', 'Environment and encoder'],
+  data: ['Acquisition', 'Internal filters', 'Arduino filters', 'Ranges and quantization', 'Calibration and noise'],
+  fusion: ['Arduino filters'],
+  real: [],
+};
+let mode = 'feel';
+const est = { tau: 0.5, rKnown: true, r: 0.2 };
+Object.assign(words, {
+  m_feel: ['1 · What the board feels', '1 · Ce que ressent la carte', '1 · Lo que siente la placa'],
+  m_data: ['2 · Board data', '2 · Données de la carte', '2 · Datos de la placa'],
+  m_fusion: ['3 · Sensor fusion', '3 · Fusion de capteurs', '3 · Fusión de sensores'],
+  m_real: ['4 · Real board', '4 · Carte réelle', '4 · Placa real'],
+  d_feel: [
+    'Place the board on the pendulum (distance to the axis, orientation) and see the ideal physical quantities along its axes: specific force, angular velocity, magnetic field, pressure. No noise, no sampling, no quantization.',
+    'Placez la carte sur le pendule (distance à l’axe, orientation) et observez les grandeurs physiques idéales selon ses axes : force spécifique, vitesse angulaire, champ magnétique, pression. Sans bruit, sans échantillonnage, sans quantification.',
+    'Coloque la placa en el péndulo (distancia al eje, orientación) y observe las magnitudes físicas ideales en sus ejes: fuerza específica, velocidad angular, campo magnético, presión. Sin ruido, sin muestreo, sin cuantificación.',
+  ],
+  d_data: [
+    'What the sensors really deliver: output rates, internal filters, integer registers. The Arduino reads them every Ts and multiplies by the scale factors, in single-precision float as on an UNO, to get back to the units of mode 1.',
+    'Ce que les capteurs délivrent réellement : cadences de sortie, filtres internes, registres entiers. L’Arduino les lit tous les Ts et les multiplie par les facteurs d’échelle, en flottant simple précision comme sur un UNO, pour retrouver les unités du mode 1.',
+    'Lo que los sensores entregan realmente: frecuencias de salida, filtros internos, registros enteros. El Arduino los lee cada Ts y los multiplica por los factores de escala, en punto flotante de simple precisión como en un UNO, para volver a las unidades del modo 1.',
+  ],
+  d_fusion: [
+    'As if we were on the Arduino: at every sample, with the accelerometer and gyroscope readings only, estimate the angle θ and the angular velocity ω. The simulation knows the true values, so each estimator can be judged.',
+    'Comme si nous étions sur l’Arduino : à chaque échantillon, avec les seules lectures de l’accéléromètre et du gyroscope, estimer l’angle θ et la vitesse angulaire ω. La simulation connaît les vraies valeurs : on peut juger chaque estimateur.',
+    'Como si estuviéramos en el Arduino: en cada muestra, solo con las lecturas del acelerómetro y del giróscopo, estimar el ángulo θ y la velocidad angular ω. La simulación conoce los valores verdaderos, así se puede juzgar cada estimador.',
+  ],
+  d_real: [
+    'The real bench over USB (Chrome or Edge on a computer): raw data of the encoder and the AltIMU-10 v6, live estimation against the encoder, CSV recording.',
+    'Le banc réel par USB (Chrome ou Edge sur ordinateur) : données brutes du codeur et de l’AltIMU-10 v6, estimation en direct comparée au codeur, enregistrement CSV.',
+    'El banco real por USB (Chrome o Edge en una computadora): datos crudos del encoder y del AltIMU-10 v6, estimación en vivo comparada con el encoder, grabación CSV.',
+  ],
+  h_est: ['Estimator (on the Arduino)', 'Estimateur (sur l’Arduino)', 'Estimador (en el Arduino)'],
+  tau: ['Complementary filter τ', 'Filtre complémentaire τ', 'Filtro complementario τ'],
+  rKnown: ['Distance r known (the real one)', 'Distance r connue (la vraie)', 'Distancia r conocida (la real)'],
+  rEst: ['Distance r used by the algorithm', 'Distance r utilisée par l’algorithme', 'Distancia r usada por el algoritmo'],
+  estHint: [
+    'Readings turned back to the pendulum axes (mounting known): X tangent, Y towards the axis, Z along the axis. Raw tilt: θ = atan2(fX, fY). Compensated: θ = atan2(fX − r·α/g, fY − r·ω²/g), with ω and α from the gyroscope. Integrated gyroscope: starts at the encoder angle, then the gyroscope alone. Complementary filter: gyroscope at short term, accelerometer at long term.',
+    'Lectures ramenées aux axes du pendule (montage connu) : X tangent, Y vers l’axe, Z selon l’axe. Inclinaison brute : θ = atan2(fX, fY). Compensée : θ = atan2(fX − r·α/g, fY − r·ω²/g), avec ω et α issus du gyroscope. Gyroscope intégré : part de l’angle du codeur, puis le gyroscope seul. Filtre complémentaire : gyroscope à court terme, accéléromètre à long terme.',
+    'Lecturas llevadas a los ejes del péndulo (montaje conocido): X tangente, Y hacia el eje, Z según el eje. Inclinación bruta: θ = atan2(fX, fY). Compensada: θ = atan2(fX − r·α/g, fY − r·ω²/g), con ω y α del giróscopo. Giróscopo integrado: parte del ángulo del encoder, luego solo el giróscopo. Filtro complementario: giróscopo a corto plazo, acelerómetro a largo plazo.',
+  ],
+  thTrue: ['θ true', 'θ vrai', 'θ verdadero'],
+  thGyro: ['integrated gyroscope', 'gyroscope intégré', 'giróscopo integrado'],
+  thAccN: ['accelerometer (raw tilt)', 'accéléromètre (inclinaison brute)', 'acelerómetro (inclinación bruta)'],
+  thAccC: ['accelerometer (compensated)', 'accéléromètre (compensé)', 'acelerómetro (compensado)'],
+  thComp: ['complementary filter', 'filtre complémentaire', 'filtro complementario'],
+  wTrue: ['ω true', 'ω vrai', 'ω verdadero'],
+  wGyro: ['gyroscope', 'gyroscope', 'giróscopo'],
+  wEnc: ['encoder derivative', 'dérivée du codeur', 'derivada del encoder'],
+  p_theta: ['Angle θ: estimates', 'Angle θ : estimations', 'Ángulo θ: estimaciones'],
+  p_thErr: ['Angle error (estimate − true)', 'Erreur d’angle (estimation − vrai)', 'Error de ángulo (estimación − verdadero)'],
+  p_omega: ['Angular velocity ω', 'Vitesse angulaire ω', 'Velocidad angular ω'],
+  p_wErr: ['ω error (estimate − true)', 'Erreur sur ω (estimation − vrai)', 'Error de ω (estimación − verdadero)'],
+  rms: ['RMS error', 'Erreur RMS', 'Error RMS'],
+  estimator: ['Estimator', 'Estimateur', 'Estimador'],
+  h_code: ['Arduino code (UNO, float = 32 bits)', 'Code Arduino (UNO, float = 32 bits)', 'Código Arduino (UNO, float = 32 bits)'],
+  raw: ['raw (LSB)', 'brut (LSB)', 'crudo (LSB)'],
+  scale: ['× scale', '× échelle', '× escala'],
+  floatVal: ['= float', '= float', '= float'],
+  ideal: ['ideal (mode 1)', 'idéal (mode 1)', 'ideal (modo 1)'],
+  benchTitle: ['Real bench', 'Banc réel', 'Banco real'],
+});
+
+// ---------- mode 3: the estimators, as they would run on the Arduino ----------
+// One pass over the Arduino samples (every Ts), every operation rounded to single precision (float on an UNO).
+// Inputs: accelerometer [g] and gyroscope [°/s] after the Arduino conversion (and Arduino low-pass, if any).
+// The mounting rotation Q is supposed known: the readings are turned back to the pendulum axes
+// (X tangent, Y towards the axis, Z along the axis). Row: [t, θ true, encoder, θ gyro, θ acc raw, θ acc compensated,
+// θ complementary, ω true, ω gyro, ω encoder, then the errors of columns 2-6, 8, 9 against the true values].
+function estimate(s) {
+  const f = Math.fround,
+    P = s.P,
+    Ts = f(P.Ts),
+    A = s.chans[0].out,
+    Gy = s.chans[1].out,
+    r = f(est.rKnown ? P.rIMU : est.r),
+    a = f(est.tau / (est.tau + P.Ts)),
+    kAl = f(P.Ts / (0.015 + P.Ts)),
+    DEG = f(D2R),
+    G = f(G0),
+    rows = [],
+    sq = Array(7).fill(0),
+    cnt = Array(7).fill(0);
+  let thG = NaN,
+    thC = NaN,
+    wPrev = NaN,
+    alF = f(0),
+    encPrev = NaN;
+  const near = (x, ref) => x + 360 * Math.round((ref - x) / 360);
+  for (let k = 0; k < s.hostRows.length; k++) {
+    const h = s.hostRows[k],
+      thT = h[1],
+      wT = h[2],
+      enc = h[4];
+    const row = [h[0], thT, enc, NaN, NaN, NaN, NaN, wT, NaN, k > 0 ? (enc - encPrev) / P.Ts : NaN];
+    encPrev = enc;
+    const ar = A[k].slice(1),
+      gr = Gy[k].slice(1);
+    if (ar.every(Number.isFinite) && gr.every(Number.isFinite)) {
+      const an = mv(s.Q, ar).map(f),
+        w = f(mv(s.Q, gr)[2]);
+      if (Number.isFinite(wPrev)) alF = f(alF + kAl * f(f(w - wPrev) / Ts - alF)); // angular acceleration, low-pass 15 ms
+      const wr = f(w * DEG),
+        ref = Number.isFinite(thC) ? thC : 0,
+        thN = near(f(Math.atan2(an[0], an[1]) / DEG), ref),
+        thA = near(f(Math.atan2(f(an[0] - f(r * alF * DEG) / G), f(an[1] - f(r * wr * wr) / G)) / DEG), ref);
+      thG = Number.isFinite(thG) ? f(thG + f(0.5) * f(w + wPrev) * Ts) : f(enc); // trapezoid; an integrator needs a starting value: the encoder angle at the first sample
+      thC = Number.isFinite(thC) ? f(a * f(thC + w * Ts) + f(1 - a) * thA) : thA;
+      wPrev = w;
+      row[3] = thG;
+      row[4] = thN;
+      row[5] = thA;
+      row[6] = thC;
+      row[8] = w;
+    }
+    [2, 3, 4, 5, 6, 8, 9].forEach((col, j) => {
+      const e = row[col] - (col < 7 ? thT : wT);
+      row.push(e);
+      if (Number.isFinite(e)) {
+        sq[j] += e * e;
+        cnt[j]++;
+      }
+    });
+    rows.push(row);
+  }
+  return { rows, rms: sq.map((v, j) => (cnt[j] ? Math.sqrt(v / cnt[j]) : NaN)), r, a };
+}
+const EST_SERIES = [
+  ['encoder', 2, 'data-o'],
+  ['thGyro', 3, 'data-p'],
+  ['thAccN', 4, 'data-r'],
+  ['thAccC', 5, 'data-g'],
+  ['thComp', 6, 'data-t'],
+];
+const fusionDefs = [
+  { key: 'p_theta', unit: '°', custom: [['thTrue', 'kin', 1, 'data-b'], ...EST_SERIES.map(([k, i, c]) => [k, 'est', i, c])] },
+  { key: 'p_thErr', unit: '°', custom: EST_SERIES.map(([k, i, c], j) => [k, 'est', 10 + j, c]) },
+  {
+    key: 'p_omega',
+    unit: '°/s',
+    custom: [
+      ['wTrue', 'kin', 2, 'data-b'],
+      ['wGyro', 'est', 8, 'data-t'],
+      ['wEnc', 'est', 9, 'data-o'],
+    ],
+  },
+  {
+    key: 'p_wErr',
+    unit: '°/s',
+    custom: [
+      ['wGyro', 'est', 15, 'data-t'],
+      ['wEnc', 'est', 16, 'data-o'],
+    ],
+  },
+];
+const feelDefs = () => [
+  { key: 'angle', unit: '°', series: [['θ', 1, 'data-b']] },
+  ...names.map((key, i) => ({ key, unit: units[i], sensor: i, only: 'truth' })),
+  kinDefs[4],
+];
+function renderRms() {
+  if (!sim || !sim.est) return;
+  const rms = sim.est.rms,
+    row = (k, v, u) => `<tr><td>${T(k)}</td><td class="mono">${fmt(v, 2)} ${u}</td></tr>`;
+  $('rmsTable').innerHTML =
+    `<table class="clock-table"><thead><tr><th>θ · ${T('estimator')}</th><th>${T('rms')}</th></tr></thead><tbody>` +
+    EST_SERIES.map(([k], j) => row(k, rms[j], '°')).join('') +
+    `</tbody><thead><tr><th>ω · ${T('estimator')}</th><th>${T('rms')}</th></tr></thead><tbody>` +
+    row('wGyro', rms[5], '°/s') +
+    row('wEnc', rms[6], '°/s') +
+    '</tbody></table>';
+}
+// The lines an Arduino program would hold for the current settings (shown, not run: the app computes the same in float).
+function renderCode() {
+  if (!sim) return;
+  const P = sim.P,
+    c = sim.c,
+    num = (v) => String(Number(Math.fround(v).toPrecision(7)));
+  let s;
+  if (mode === 'fusion') {
+    const e = sim.est;
+    s = `// every Ts = ${num(P.Ts)} s. ax, ay [g] and gz [°/s]: readings in the pendulum axes
+// (X tangent, Y towards the axis, Z along the axis), already converted to units (mode 2)
+const float Ts = ${num(P.Ts)}f, R = ${num(e.r)}f;        // R: distance from the axis to the board [m]
+const float A  = ${num(e.a)}f;                     // tau / (tau + Ts), tau = ${num(est.tau)} s
+const float K  = ${num(Math.fround(P.Ts / (0.015 + P.Ts)))}f;                     // low-pass of the angular acceleration (15 ms)
+const float DEG = 0.01745329f, G = 9.80665f;
+
+float w  = gz;                                  // angular velocity [deg/s]: the gyroscope, directly
+al += K * ((w - w_prev) / Ts - al);             // angular acceleration [deg/s2]
+float wr = w * DEG;
+float th_acc = atan2f(ax - R * al * DEG / G,    // tilt from the accelerometer, without the
+                      ay - R * wr * wr / G) / DEG;  // tangential and centripetal accelerations
+th_gyro += 0.5f * (w + w_prev) * Ts;            // integrated gyroscope (starts at the encoder angle): drifts
+th = A * (th + w * Ts) + (1.0f - A) * th_acc;   // complementary filter
+w_prev = w;`;
+  } else {
+    const mag = { 4: 6842, 8: 3421, 12: 2281, 16: 1711 }[P.magRange_G];
+    s = `// AltIMU-10 v6: LSM6DSO ±${P.accRange_g} g, ±${P.gyroRange_dps} °/s; LIS3MDL ±${P.magRange_G} gauss; LPS22DF
+// On an UNO, float is 32 bits (about 7 digits) and double is the same type.
+const float S_A = ${num(c.q[0])}f;        // g per LSB
+const float S_G = ${num(c.q[1])}f;        // deg/s per LSB
+const float S_M = 100.0f / ${mag}.0f;     // microtesla per LSB (${mag} LSB per gauss)
+const float S_P = 1.0f / 4096.0f;       // hPa per LSB
+
+int16_t raw_ax, raw_gz, raw_mx;  int32_t raw_p;   // registers read over I2C
+float ax = raw_ax * S_A;         // [g]
+float gz = raw_gz * S_G;         // [deg/s]
+float mx = raw_mx * S_M;         // [microtesla]
+float p  = raw_p  * S_P;         // [hPa]`;
+  }
+  $('codeBox').textContent = s;
+}
+function refreshEstimate() {
+  if (!sim) return;
+  sim.est = estimate(sim);
+  renderRms();
+  renderCode();
+  if (mode === 'fusion') {
+    buildPlots();
+    renderGeom();
+  }
+}
+function syncEstControls() {
+  $('tau').value = $('tauSlider').value = est.tau;
+  $('rKnown').checked = est.rKnown;
+  $('rEst').value = est.rKnown && sim ? sim.P.rIMU : est.r;
+  $('rEst').disabled = est.rKnown;
+}
+// the real bench (bench.html) in its frame: it follows the language and the theme, and reports its height
+function benchPost() {
+  const fr = $('benchFrame');
+  if (!fr.contentWindow || !fr.src) return;
+  const top = $('benchWrap').getBoundingClientRect().top + window.scrollY;
+  const avail = Math.max(420, window.innerHeight - top - 8);
+  fr.contentWindow.postMessage({ pendulumImu: 1, lang: lang.toUpperCase(), theme, vh: avail }, location.origin);
+  if (window.innerWidth > 980) fr.style.height = avail + 'px';
+  else if (benchHeight) fr.style.height = benchHeight + 'px';
+}
+let benchHeight = 0;
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data || !e.data.pendulumImuBench) return;
+  if (e.data.height) benchHeight = e.data.height;
+  benchPost();
+});
+function applyMode() {
+  document.body.dataset.mode = mode;
+  document.querySelectorAll('[data-mode]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+    b.setAttribute('aria-pressed', b.dataset.mode === mode);
+  });
+  document.querySelectorAll('[data-modes]').forEach((e) => (e.hidden = !e.dataset.modes.split(' ').includes(mode)));
+  $('modeDesc').textContent = T('d_' + mode);
+  store('mode', mode);
+  if (mode === 'real') {
+    playing = false;
+    syncDependent();
+    const fr = $('benchFrame');
+    if (!fr.src) fr.src = 'bench.html?embed=1';
+    benchPost();
+    return;
+  }
+  renderParams();
+  syncEstControls();
+  renderRms();
+  renderCode();
+  buildPlots();
+  renderAll();
+}
 const groups = {
   Mechanics: 'mechanics',
   Mounting: 'mount',
@@ -223,6 +499,7 @@ function renderParams() {
   const open = new Set([...host.querySelectorAll('details[open]')].map((x) => x.dataset.group));
   host.replaceChildren();
   for (const [g, key] of Object.entries(groups)) {
+    if (!MODE_GROUPS[mode].includes(g)) continue;
     const card = document.createElement('section');
     card.className = 'card';
     card.style.marginBottom = '12px';
@@ -378,6 +655,12 @@ function translate() {
   buildPlots();
   plotEls.forEach((o) => o.ui.refresh());
   buildHelp();
+  $('modeDesc').textContent = T('d_' + mode);
+  $('benchFrame').title = T('benchTitle');
+  syncEstControls();
+  renderRms();
+  renderCode();
+  benchPost();
   setStatus(dirty ? T('changed') : T('ready'));
   renderAll();
 }
@@ -632,10 +915,11 @@ function simulate(P, d, c) {
       ch.hostStamp = ch.stamp;
       ch.hostAge = valid ? t - ch.stamp : -1;
       if (valid) {
-        ch.hostReg = ch.reg.slice();
         ch.hostRaw = ch.rawReg.slice();
-        let a = pole(c.host[i], P.Ts);
-        ch.hostOut = ch.hostOut ? ch.hostOut.map((x, j) => a * x + (1 - a) * ch.reg[j]) : ch.reg.slice();
+        // the Arduino turns the integer registers into units: one product in single-precision float, as on an UNO
+        ch.hostReg = P.quantize ? ch.rawReg.map((v) => Math.fround(v * Math.fround(c.q[i]))) : ch.reg.slice();
+        let a = Math.fround(pole(c.host[i], P.Ts));
+        ch.hostOut = ch.hostOut ? ch.hostOut.map((x, j) => Math.fround(a * x + Math.fround(1 - a) * ch.hostReg[j])) : ch.hostReg.slice();
       }
       let bad = Array(c.gain[i].length).fill(NaN);
       ch.host.push([t, ...(ch.hostReg ?? bad)]);
@@ -858,6 +1142,15 @@ function renderGeom() {
     arrow(ctx, 27, 32, 27, 32 + P.g * k, c.text3, 'g');
     arrow(ctx, bx, by, bx + F.fW[0] * k, by - F.fW[1] * k, c['data-t'], 'f');
   }
+  if (mode === 'fusion' && sim.est) {
+    // the pendulum as the Arduino sees it: the angle of the complementary filter
+    const e = sim.est.rows[Math.max(0, floorIndex(sim.est.rows, now))],
+      thE = e[6] * D2R;
+    if (Number.isFinite(thE)) {
+      line(ctx, x0, y0, x0 + P.L * s * Math.sin(thE), y0 + P.L * s * Math.cos(thE), c['data-t'], 2.5, [7, 5]);
+      text(ctx, 'θ̂', x0 + (P.L * s + 14) * Math.sin(thE), y0 + (P.L * s + 14) * Math.cos(thE) + 4, c['data-t'], 13, 'center');
+    }
+  }
   text(ctx, `L = ${fmt(P.L, 2)} m`, W - 12, H - 10, c.text2, 11, 'right');
   $('timeValue').textContent = fmt(now, 3) + ' s';
   $('timeSlider').value = now;
@@ -872,22 +1165,23 @@ function renderGeom() {
   $('metrics').innerHTML = metrics
     .map(([n, v, u]) => `<div class="metric"><small>${n}</small><strong>${fmt(v, 2)}</strong> <span>${u}</span></div>`)
     .join('');
-  let rows = names.map((n, i) => {
-    let ch = sim.chans[i],
-      j = floorIndex(ch.host, now),
-      r = ch.host[Math.max(0, j)],
-      a = ch.age[Math.max(0, j)];
-    return `<tr><td>${T(n)}</td><td class="mono">${
-      r
-        ? r
-            .slice(1)
-            .map((v) => fmt(v, i === 3 ? 3 : 2))
-            .join(' / ')
-        : '—'
-    }</td><td>${a ? fmt(a[1], 2) : '—'}</td></tr>`;
+  // the last Arduino read: integer registers, scale factor, float result, and the ideal value of mode 1 at that instant
+  const hr = sim.hostRows[clip(floorIndex(sim.hostRows, now), 0, sim.hostRows.length - 1)];
+  let off = 14;
+  const rows = names.map((n, i) => {
+    const m = i === 3 ? 1 : 3,
+      d = i === 3 ? 3 : i === 2 ? 2 : 3,
+      col = (o, dig) =>
+        hr
+          .slice(off + o, off + o + m)
+          .map((v) => fmt(v, dig))
+          .join('<br>'),
+      html = `<tr><td>${T(n)}<br><span class="mini">${units[i]}</span></td><td class="mono">${col(3 * m, 0)}</td><td class="mono">${Number(sim.c.q[i].toPrecision(4))}</td><td class="mono">${col(m, d)}</td><td class="mono">${col(0, d)}</td><td>${fmt(hr[off + 4 * m + 1] * 1000, 2)}</td></tr>`;
+    off += 4 * m + 2;
+    return html;
   });
   $('registers').innerHTML =
-    `<table class="clock-table"><thead><tr><th>${T('sensor')}</th><th>XYZ / P</th><th>ms</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    `<div class="table-scroll"><table class="clock-table"><thead><tr><th>${T('sensor')}</th><th>${T('raw')}</th><th>${T('scale')}</th><th>${T('floatVal')}</th><th>${T('ideal')}</th><th>ms</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 function renderClock() {
   if (!sim) return;
@@ -955,14 +1249,18 @@ const kinDefs = [
 ];
 const units = ['g', '°/s', 'µT', 'hPa'],
   defs = () =>
-    tab === 'kin'
-      ? kinDefs
-      : tab === 'all'
-        ? [kinDefs[0], ...names.map((key, i) => ({ key, unit: units[i], sensor: i })), kinDefs[4]]
-        : [
-            { key: tab, unit: units[names.indexOf(tab)], sensor: names.indexOf(tab) },
-            { key: 'age', unit: 'ms', sensor: names.indexOf(tab), isAge: true },
-          ];
+    mode === 'feel'
+      ? feelDefs()
+      : mode === 'fusion'
+        ? fusionDefs
+        : tab === 'kin'
+          ? kinDefs
+          : tab === 'all'
+            ? [kinDefs[0], ...names.map((key, i) => ({ key, unit: units[i], sensor: i })), kinDefs[4]]
+            : [
+                { key: tab, unit: units[names.indexOf(tab)], sensor: names.indexOf(tab) },
+                { key: 'age', unit: 'ms', sensor: names.indexOf(tab), isAge: true },
+              ];
 // ---------- plots: Chart.js + chart-interactions.js (mouse, trackpad and touch behaviour of the ferrucci-lab.com apps) ----------
 // A fixed pool of plot cards: ChartInteractions is attached once per canvas, the charts are destroyed and rebuilt on them.
 const MAX_PLOTS = 6,
@@ -1126,7 +1424,7 @@ function buildPlots() {
   ensureCards();
   const list = sim ? defs() : [];
   palette = colors();
-  $('plotGrid').classList.toggle('single', tab !== 'all' && tab !== 'kin');
+  $('plotGrid').classList.toggle('single', mode === 'data' && tab !== 'all' && tab !== 'kin');
   plotEls.forEach((o, i) => {
     if (o.chart) {
       o.chart.destroy();
@@ -1165,7 +1463,7 @@ function buildPlots() {
         },
         plugins: {
           legend: {
-            display: o.series.length > 0 && (!!def.series || !!def.isAge),
+            display: o.series.length > 0 && (!!def.series || !!def.isAge || !!def.custom || !!def.only),
             position: 'top',
             align: 'start',
             labels: { color: palette.text, boxWidth: 18, boxHeight: 2, padding: 8, font: { family: 'Outfit, system-ui, sans-serif', size: 12 } },
@@ -1272,6 +1570,14 @@ function renderToggles() {
 }
 function seriesFor(def) {
   if (!sim) return [];
+  if (def.custom)
+    return def.custom.map(([key, src, index, color]) => ({
+      label: T(key),
+      data: src === 'kin' ? sim.kin : sim.est.rows,
+      index,
+      color,
+      style: src === 'kin' ? 'truth' : 'host',
+    }));
   if (def.series)
     return def.series.map(([label, i, color]) => ({
       label: label === 'encoder' ? T('encoder') : label,
@@ -1284,11 +1590,11 @@ function seriesFor(def) {
   if (def.isAge) return [{ label: T('age'), data: ch.age, index: 1, color: 'data-o', style: 'host' }];
   let res = [];
   for (let i = 0; i < (def.sensor === 3 ? 1 : 3); i++) {
-    if (def.sensor !== 3 && !axes[i]) continue;
+    if (!def.only && def.sensor !== 3 && !axes[i]) continue;
     for (let k of Object.keys(stages))
-      if (stages[k])
+      if (def.only ? k === def.only : stages[k])
         res.push({
-          label: `${def.sensor === 3 ? 'P' : ['X', 'Y', 'Z'][i]} · ${T(k)}`,
+          label: (def.sensor === 3 ? 'P' : ['X', 'Y', 'Z'][i]) + (def.only ? '' : ` · ${T(k)}`),
           data: ch[k],
           index: i + 1,
           color: ['data-r', 'data-g', 'data-b'][i],
@@ -1314,6 +1620,7 @@ function run() {
     syncDependent();
     let s = simulate(P, d, c);
     sim = s;
+    sim.est = estimate(sim);
     now = clip(now, 0, d);
     view = [0, d];
     $('timeSlider').max = d;
@@ -1324,6 +1631,9 @@ function run() {
     buildPlots();
     renderGeom();
     renderClock();
+    syncEstControls();
+    renderRms();
+    renderCode();
   } catch (e) {
     dirty = true;
     playing = false;
@@ -1542,6 +1852,7 @@ function setTheme(v) {
   document.documentElement.dataset.theme = v;
   $('themeBtn').textContent = v === 'dark' ? '☀️' : '🌓';
   store('theme', v);
+  benchPost();
   if (sim) {
     buildPlots();
     renderGeom();
@@ -1620,8 +1931,42 @@ const appFs = AppFullscreen.install({
 });
 document.addEventListener('fullscreenchange', () => renderAll());
 window.addEventListener('resize', () => renderAll());
+document.querySelectorAll('[data-mode]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      mode = b.dataset.mode;
+      history.replaceState(null, '', '#' + mode);
+      applyMode();
+    }),
+);
+$('tauSlider').oninput = () => {
+  est.tau = Number($('tauSlider').value);
+  $('tau').value = est.tau;
+  refreshEstimate();
+};
+$('tau').onchange = () => {
+  const v = $('tau').valueAsNumber;
+  if (v > 0) est.tau = v;
+  syncEstControls();
+  refreshEstimate();
+};
+$('rKnown').onchange = () => {
+  est.rKnown = $('rKnown').checked;
+  if (!est.rKnown && sim) est.r = sim.P.rIMU;
+  syncEstControls();
+  refreshEstimate();
+};
+$('rEst').onchange = () => {
+  const v = $('rEst').valueAsNumber;
+  if (v >= 0) est.r = v;
+  refreshEstimate();
+};
+window.addEventListener('resize', benchPost);
+mode = location.hash.slice(1) || load('mode', 'feel');
+if (!MODES.includes(mode)) mode = 'feel';
 lang = (new URLSearchParams(location.search).get('lang') || load('lang', 'fr')).toLowerCase();
 if (!['en', 'fr', 'es'].includes(lang)) lang = 'fr';
 setTheme(load('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 translate();
 run();
+applyMode();
