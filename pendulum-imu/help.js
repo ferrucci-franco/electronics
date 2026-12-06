@@ -2,40 +2,128 @@
 // Texts of the help pop-ups of modes 1 to 3 (the "i" button of each box), in the three languages.
 // A key is the name of the box followed by the mode: scene_feel, ctl_data, p_theta_fusion...
 
-// What the accelerometer measures: the specific force f = a − g, at rest and in motion.
-function fDiagram(rest, moving) {
-  const arrow = (x0, y0, x1, y1, col, dash) => {
-    const a = Math.atan2(y1 - y0, x1 - x0),
-      h = 8,
-      p = (d) => `${(x1 - h * Math.cos(a + d)).toFixed(1)},${(y1 - h * Math.sin(a + d)).toFixed(1)}`;
-    return `<path d="M${x0},${y0}L${x1},${y1}" stroke="${col}" stroke-width="2.4" fill="none" ${dash ? 'stroke-dasharray="4 4"' : ''}/><polygon points="${x1},${y1} ${p(0.42)} ${p(-0.42)}" fill="${col}"/>`;
-  };
-  const board = (x, y) => `<rect x="${x - 16}" y="${y - 8}" width="32" height="16" rx="2" fill="#17875a"/><rect x="${x - 4}" y="${y - 4}" width="8" height="8" fill="#10151c" stroke="#fff"/>`;
-  const txt = (s, x, y, col, extra = '') => `<text x="${x}" y="${y}" fill="${col}" ${extra}>${s}</text>`;
+// Drawing helpers of the two figures that explain what the accelerometer measures.
+const FIG = (() => {
   const G = 'var(--text3)',
     A = 'var(--data-b)',
     F = 'var(--data-o)',
-    it = 'font-style="italic" font-family="Georgia,serif" font-size="15" font-weight="600"';
-  return `<svg class="pop-fig" viewBox="0 0 360 200" role="img">
-<g font-family="Outfit,sans-serif" font-size="13">
-${txt(rest, 80, 18, 'var(--text)', 'text-anchor="middle" font-weight="600"')}
-${board(80, 120)}${arrow(80, 120, 80, 178, G)}${txt('g', 90, 170, G, it)}
-${arrow(80, 120, 80, 62, F)}${txt('f = −g', 90, 70, F, it)}
-<path d="M176,10V190" stroke="var(--border2)"/>
-${txt(moving, 270, 18, 'var(--text)', 'text-anchor="middle" font-weight="600"')}
-${board(240, 120)}${arrow(240, 120, 240, 178, G)}${txt('g', 224, 170, G, it)}
-${arrow(240, 120, 240, 62, G, true)}${txt('−g', 212, 70, G, it)}
-${arrow(240, 120, 300, 138, A)}${txt('a', 306, 148, A, it)}
-<path d="M240,62L300,80M300,138L300,80" stroke="var(--text3)" stroke-dasharray="2 4" fill="none"/>
-${arrow(240, 120, 300, 80, F)}${txt('f = a − g', 286, 66, F, it)}
-</g></svg>`;
+    it = 'font-style="italic" font-family="Georgia,serif" font-size="16" font-weight="600"';
+  const arrow = (x0, y0, x1, y1, col, o = {}) => {
+    const a = Math.atan2(y1 - y0, x1 - x0),
+      h = o.thin ? 7 : 9,
+      q = (d) => `${(x1 - h * Math.cos(a + d)).toFixed(1)},${(y1 - h * Math.sin(a + d)).toFixed(1)}`;
+    return `<path d="M${x0.toFixed(1)},${y0.toFixed(1)}L${x1.toFixed(1)},${y1.toFixed(1)}" stroke="${col}" stroke-width="${o.thin ? 1.8 : 2.6}" fill="none" ${o.dash ? 'stroke-dasharray="5 4"' : ''}/><polygon points="${x1.toFixed(1)},${y1.toFixed(1)} ${q(0.42)} ${q(-0.42)}" fill="${col}"/>`;
+  };
+  const board = (x, y, deg = 0) =>
+    `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${deg})"><rect x="-18" y="-9" width="36" height="18" rx="2" fill="#17875a"/><rect x="-4.5" y="-4.5" width="9" height="9" fill="#10151c" stroke="#fff"/></g>`;
+  const txt = (s, x, y, col, extra = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${col}" ${extra}>${s}</text>`;
+  const sub = (a, b) => `${a}<tspan dy="4" font-size="11">${b}</tspan><tspan dy="-4"> </tspan>`;
+  const title = (s, x) => txt(s, x, 20, 'var(--text)', 'text-anchor="middle" font-weight="600" font-size="14"');
+  const note = (s, x, y) => txt(s, x, y, 'var(--text2)', 'text-anchor="middle" font-size="13"');
+  const dots = (d) => `<path d="${d}" stroke="var(--text3)" stroke-dasharray="2 4" fill="none"/>`;
+  const svg = (w, h, body) => `<div class="pop-figwrap"><svg class="pop-fig" viewBox="0 0 ${w} ${h}" role="img"><g font-family="Outfit,sans-serif" font-size="13">${body}</g></svg></div>`;
+  return { G, A, F, it, arrow, board, txt, sub, title, note, dots, svg };
+})();
+
+// Figure 1: f = a − g in three simple situations. t = [rest, free fall, pushed, table].
+function figCases(t) {
+  const { G, A, F, it, arrow, board, txt, title, note, dots, svg } = FIG,
+    y = 120,
+    g = 56;
+  const x1 = 100,
+    x2 = 300,
+    x3 = 490;
+  return svg(
+    600,
+    230,
+    `${title(t[0], x1)}
+<path d="M${x1 - 50},${y + 10}H${x1 + 50}" stroke="var(--text3)" stroke-width="3"/>${txt(t[3], x1 + 54, y + 14, G, 'font-size="12"')}
+${board(x1, y)}${arrow(x1, y, x1, y + g, G)}${txt('g', x1 + 9, y + g - 4, G, it)}
+${arrow(x1, y, x1, y - g, F)}${txt('f = −g', x1 + 10, y - g + 12, F, it)}
+${note('a = 0', x1, 215)}
+<path d="M200,10V220" stroke="var(--border2)"/>
+${title(t[1], x2)}
+${board(x2, y)}${arrow(x2 - 9, y, x2 - 9, y + g, G)}${txt('g', x2 - 26, y + g - 4, G, it)}
+${arrow(x2 + 9, y, x2 + 9, y + g, A)}${txt('a = g', x2 + 18, y + g - 4, A, it)}
+${txt('f = 0', x2, y - 26, F, it + ' text-anchor="middle"')}
+${note('a = g', x2, 215)}
+<path d="M400,10V220" stroke="var(--border2)"/>
+${title(t[2], x3)}
+${board(x3 - 30, y)}${arrow(x3 - 30, y, x3 - 30, y + g, G)}${txt('g', x3 - 48, y + g - 4, G, it)}
+${arrow(x3 - 30, y, x3 - 30, y - g, G, { dash: 1 })}${txt('−g', x3 - 58, y - g + 12, G, it)}
+${arrow(x3 - 30, y, x3 + 30, y, A)}${txt('a', x3 + 36, y + 16, A, it)}
+${dots(`M${x3 - 30},${y - g}H${x3 + 30}V${y}`)}
+${arrow(x3 - 30, y, x3 + 30, y - g, F)}${txt('f = a − g', x3 + 14, y - g - 8, F, it + ' text-anchor="middle"')}
+${note('a ≠ 0', x3, 215)}`
+  );
+}
+
+// Figure 2: on the pendulum, a = tangential + centripetal (left), then f = a − g (right). t = [title left, title right, axis].
+function figPendulum(t) {
+  const { G, A, F, it, arrow, board, txt, sub, title, dots, svg } = FIG;
+  const th = (40 * Math.PI) / 180,
+    th0 = (75 * Math.PI) / 180,
+    R = 125, // px from the axis to the chip
+    Lp = 262, // px from the axis to the weight
+    S = 84, // px for 1 g
+    d = [Math.sin(th), Math.cos(th)], // along the rod, away from the axis (y down)
+    tg = [Math.cos(th), -Math.sin(th)], // tangent, towards increasing angle
+    k = R / Lp,
+    at = -k * Math.sin(th) * S, // r·α with α = −(g/L)·sin θ
+    ac = k * 2 * (Math.cos(th) - Math.cos(th0)) * S; // r·ω² from the energy
+  const panel = (x0, second) => {
+    const px = x0 + 95,
+      py = 58,
+      cx = px + R * d[0],
+      cy = py + R * d[1],
+      bx = px + Lp * d[0],
+      by = py + Lp * d[1],
+      vt = [at * tg[0], at * tg[1]],
+      vc = [-ac * d[0], -ac * d[1]],
+      va = [vt[0] + vc[0], vt[1] + vc[1]];
+    const arc = (a0, a1) => {
+      const P = (a) => `${(px + R * Math.sin(a)).toFixed(1)},${(py + R * Math.cos(a)).toFixed(1)}`;
+      return `<path d="M${P(a0)}A${R},${R} 0 0 0 ${P(a1)}" stroke="var(--text3)" stroke-dasharray="3 5" fill="none"/>`;
+    };
+    let o = `${arc(-0.35, 1.25)}<path d="M${px},${py}V${py + 60}" stroke="var(--text3)" stroke-dasharray="2 4"/>
+<path d="M${px},${py}L${bx.toFixed(1)},${by.toFixed(1)}" stroke="var(--text3)" stroke-width="3"/>
+<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="11" fill="var(--accent)"/>
+<circle cx="${px}" cy="${py}" r="5" fill="var(--text)"/>${txt(t[2], px - 10, py - 10, 'var(--text2)', 'font-size="12" text-anchor="middle"')}
+${second ? '' : txt('r', px + (R / 2) * d[0] + 12, py + (R / 2) * d[1] + 2, 'var(--data-g)', it)}
+${board(cx, cy, 90 - 40)}`;
+    if (!second) {
+      o += `${dots(`M${(cx + vt[0]).toFixed(1)},${(cy + vt[1]).toFixed(1)}L${(cx + va[0]).toFixed(1)},${(cy + va[1]).toFixed(1)}L${(cx + vc[0]).toFixed(1)},${(cy + vc[1]).toFixed(1)}`)}
+${arrow(cx, cy, cx + vt[0], cy + vt[1], A, { thin: 1 })}${txt(sub('a', 't') + '= r·α', cx + vt[0] - 4, cy + vt[1] + 22, A, it + ' text-anchor="middle"')}
+${arrow(cx, cy, cx + vc[0], cy + vc[1], A, { thin: 1 })}${txt(sub('a', 'c') + '= r·ω²', cx + vc[0] + 12, cy + vc[1] - 6, A, it)}
+${arrow(cx, cy, cx + va[0], cy + va[1], A)}${txt('a', cx + va[0] - 16, cy + va[1] + 4, A, it)}`;
+    } else {
+      o += `${arrow(cx, cy, cx, cy + S, G)}${txt('g', cx + 9, cy + S - 4, G, it)}
+${arrow(cx, cy, cx, cy - S, G, { dash: 1 })}${txt('−g', cx + 10, cy - S + 30, G, it)}
+${dots(`M${cx.toFixed(1)},${(cy - S).toFixed(1)}L${(cx + va[0]).toFixed(1)},${(cy + va[1] - S).toFixed(1)}L${(cx + va[0]).toFixed(1)},${(cy + va[1]).toFixed(1)}`)}
+${arrow(cx, cy, cx + va[0], cy + va[1], A)}${txt('a', cx + va[0] - 16, cy + va[1] + 6, A, it)}
+${arrow(cx, cy, cx + va[0], cy + va[1] - S, F)}${txt('f = a − g', cx + va[0] + 4, cy + va[1] - S - 10, F, it)}`;
+    }
+    return o;
+  };
+  return svg(600, 290, `${title(t[0], 150)}${panel(10, false)}<path d="M300,10V280" stroke="var(--border2)"/>${title(t[1], 450)}${panel(310, true)}`);
 }
 
 const HELP = {
   fr: {
-    scene_feel: () => `<p><b>Le dessin</b> : le pendule vu de face, avec la carte AltIMU-10 v6 (agrandie) et ses axes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Glissez la masse pour changer la longueur et l’angle de départ, la carte pour changer sa position r.</p>
-<p><b>Le vecteur <i style="color:var(--data-o)">f</i></b> est ce que mesure l’accéléromètre. Ce n’est pas l’accélération a de la carte, mais la <b>force spécifique</b> f = a − g :</p>${fDiagram('au repos', 'en mouvement')}
-<p>Au repos, a = 0 : il indique 1 g <b>vers le haut</b> (il « sent » le support qui le retient). En chute libre il indiquerait 0. Sur le pendule, a est la somme de l’accélération tangentielle r·α et de la centripète r·ω² : plus la carte est loin de l’axe, plus f s’écarte de −g.</p>
+    scene_feel: () => `<p><b>Le dessin</b> : le pendule vu de face, avec la carte AltIMU-10 v6 (agrandie) et ses axes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Glissez la masse pour changer la longueur et l’angle de départ, la carte pour changer sa position r. La flèche orange <i style="color:var(--data-o)"><b>f</b></i> est ce que mesure l’accéléromètre ; voici d’où elle vient.</p>
+<h4>1. Ce que mesure un accéléromètre</h4>
+<p>Dans la puce, une minuscule masse est tenue par des ressorts. La puce mesure la <b>force que les ressorts exercent pour tenir cette masse</b>, divisée par la masse : c’est le vecteur <i style="color:var(--data-o)"><b>f</b></i>, appelé <b>force spécifique</b> (en m/s² ou en g).</p>
+<p>La gravité tire de la même façon sur la masse et sur le boîtier : elle ne déforme pas les ressorts, donc la puce ne la mesure pas directement. La loi de Newton pour la petite masse, m·a = (force des ressorts) + m·g, donne :</p>
+<p class="eq"><i style="color:var(--data-o)"><b>f</b></i> = <i style="color:var(--data-b)"><b>a</b></i> − <i><b>g</b></i></p>
+<ul><li><i style="color:var(--data-b)"><b>a</b></i> : l’<b>accélération de la puce</b>, c’est-à-dire la façon dont sa vitesse change (en valeur ou en direction), vue depuis la salle ;</li><li><i><b>g</b></i> : la <b>gravité</b>, 9,81 m/s² vers le bas.</li></ul>
+${figCases(['posée, immobile', 'en chute libre', 'poussée vers la droite', 'table'])}
+<ul><li><b>Immobile</b> : a = 0, donc f = −g. La puce indique 1 g <b>vers le haut</b> : les ressorts retiennent la masse contre son poids.</li><li><b>En chute libre</b> : a = g, donc f = 0. Rien ne retient la masse : la puce indique zéro.</li><li><b>Poussée</b> : a n’est pas nulle, et f n’est plus vertical.</li></ul>
+<h4>2. Qui est a sur le pendule ?</h4>
+<p>La puce est à la distance r de l’axe : elle parcourt un arc de cercle de rayon r. Son accélération <i style="color:var(--data-b)"><b>a</b></i> a deux parties.</p>
+<ul><li><b>Tangentielle</b>, a<sub>t</sub> = r·α, le long de l’arc : la puce va plus vite ou moins vite. α est l’accélération angulaire du pendule (la variation de ω par seconde).</li><li><b>Centripète</b>, a<sub>c</sub> = r·ω², vers l’axe : la trajectoire se courbe. ω est la vitesse angulaire du pendule.</li></ul>
+${figPendulum(['l’accélération a de la puce', 'ce que mesure la puce', 'axe'])}
+<h4>3. À retenir</h4>
+<ul><li>a<sub>t</sub> et a<sub>c</sub> sont proportionnelles à r. Avec la puce <b>sur l’axe</b> (r = 0), a = 0 et f = −g à tout instant : la direction de f donne exactement l’inclinaison.</li><li>Plus la puce est <b>loin de l’axe</b> et plus le mouvement est vif, plus f s’écarte de −g. Un angle calculé avec l’accéléromètre seul est alors faux : c’est le problème traité dans le mode 3.</li><li>Le graphique « Accéléromètre » montre f projeté sur les axes X, Y, Z de la carte.</li></ul>
 <p><b>Lancer</b> joue la simulation ; <b>⏭</b> va directement à la fin ; <b>Réinitialiser</b> efface tout ; <b>Exporter CSV</b> enregistre les courbes.</p>`,
     scene_data: () => `<p>Le pendule vu de face, avec la carte AltIMU-10 v6 (agrandie) et ses axes X, Y, Z. Le carré noir cerclé de blanc est la puce LSM6DSO : accéléromètre et gyroscope y sont au même point, à la distance r de l’axe.</p><p>Glissez la masse (longueur, angle de départ) ou la carte (position r). <b>Lancer</b> joue la simulation ; <b>⏭</b> va à la fin ; <b>Réinitialiser</b> efface tout ; <b>Exporter CSV</b> enregistre les courbes.</p>`,
     scene_fusion: () => `<p>Le pendule vu de face. Le trait pointillé <b style="color:var(--data-t)">θ̂</b> est l’angle estimé par l’Arduino (filtre complémentaire) : il doit rester sur la tige.</p><p>Glissez la masse (longueur, angle de départ) ou la carte (position r). <b>Lancer</b> joue la simulation ; <b>⏭</b> va à la fin ; <b>Réinitialiser</b> efface tout ; <b>Exporter CSV</b> enregistre les courbes.</p>`,
@@ -58,9 +146,20 @@ const HELP = {
     p_omega_fusion: () => `<p>La vitesse angulaire vraie, celle du gyroscope (axe du pendule) et la dérivée du codeur, en escalier parce que le codeur avance par pas.</p>`,
   },
   en: {
-    scene_feel: () => `<p><b>The drawing</b>: the pendulum seen from the front, with the AltIMU-10 v6 board (enlarged) and its axes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Drag the weight to change the length and the start angle, the board to change its position r.</p>
-<p><b>The vector <i style="color:var(--data-o)">f</i></b> is what the accelerometer measures. It is not the acceleration a of the board, but the <b>specific force</b> f = a − g:</p>${fDiagram('at rest', 'in motion')}
-<p>At rest, a = 0: it reads 1 g <b>upwards</b> (it "feels" the support holding it). In free fall it would read 0. On the pendulum, a is the sum of the tangential acceleration r·α and the centripetal one r·ω²: the farther the board is from the axis, the more f departs from −g.</p>
+    scene_feel: () => `<p><b>The drawing</b>: the pendulum seen from the front, with the AltIMU-10 v6 board (enlarged) and its axes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Drag the weight to change the length and the start angle, the board to change its position r. The orange arrow <i style="color:var(--data-o)"><b>f</b></i> is what the accelerometer measures; here is where it comes from.</p>
+<h4>1. What an accelerometer measures</h4>
+<p>Inside the chip, a tiny mass is held by springs. The chip measures the <b>force the springs exert to hold that mass</b>, divided by the mass: this is the vector <i style="color:var(--data-o)"><b>f</b></i>, called the <b>specific force</b> (in m/s² or in g).</p>
+<p>Gravity pulls on the mass and on the package in the same way: it does not deform the springs, so the chip does not measure it directly. Newton's law for the small mass, m·a = (spring force) + m·g, gives:</p>
+<p class="eq"><i style="color:var(--data-o)"><b>f</b></i> = <i style="color:var(--data-b)"><b>a</b></i> − <i><b>g</b></i></p>
+<ul><li><i style="color:var(--data-b)"><b>a</b></i>: the <b>acceleration of the chip</b>, that is, how its velocity changes (in size or in direction), seen from the room;</li><li><i><b>g</b></i>: <b>gravity</b>, 9.81 m/s² downwards.</li></ul>
+${figCases(['lying still', 'in free fall', 'pushed to the right', 'table'])}
+<ul><li><b>Still</b>: a = 0, so f = −g. The chip reads 1 g <b>upwards</b>: the springs hold the mass against its weight.</li><li><b>In free fall</b>: a = g, so f = 0. Nothing holds the mass: the chip reads zero.</li><li><b>Pushed</b>: a is not zero, and f is no longer vertical.</li></ul>
+<h4>2. What is a on the pendulum?</h4>
+<p>The chip is at the distance r from the axis: it moves along an arc of radius r. Its acceleration <i style="color:var(--data-b)"><b>a</b></i> has two parts.</p>
+<ul><li><b>Tangential</b>, a<sub>t</sub> = r·α, along the arc: the chip speeds up or slows down. α is the angular acceleration of the pendulum (the change of ω per second).</li><li><b>Centripetal</b>, a<sub>c</sub> = r·ω², towards the axis: the path bends. ω is the angular velocity of the pendulum.</li></ul>
+${figPendulum(['the acceleration a of the chip', 'what the chip measures', 'axis'])}
+<h4>3. To remember</h4>
+<ul><li>a<sub>t</sub> and a<sub>c</sub> are proportional to r. With the chip <b>on the axis</b> (r = 0), a = 0 and f = −g at every instant: the direction of f gives the tilt exactly.</li><li>The <b>farther from the axis</b> the chip is and the livelier the motion, the more f departs from −g. An angle computed from the accelerometer alone is then wrong: this is the problem treated in mode 3.</li><li>The "Accelerometer" plot shows f projected on the X, Y, Z axes of the board.</li></ul>
 <p><b>Launch</b> plays the simulation; <b>⏭</b> goes straight to the end; <b>Reset</b> clears everything; <b>Export CSV</b> saves the curves.</p>`,
     scene_data: () => `<p>The pendulum seen from the front, with the AltIMU-10 v6 board (enlarged) and its axes X, Y, Z. The black square outlined in white is the LSM6DSO chip: accelerometer and gyroscope are at the same point in it, at the distance r from the axis.</p><p>Drag the weight (length, start angle) or the board (position r). <b>Launch</b> plays the simulation; <b>⏭</b> goes to the end; <b>Reset</b> clears everything; <b>Export CSV</b> saves the curves.</p>`,
     scene_fusion: () => `<p>The pendulum seen from the front. The dashed line <b style="color:var(--data-t)">θ̂</b> is the angle estimated by the Arduino (complementary filter): it should stay on the rod.</p><p>Drag the weight (length, start angle) or the board (position r). <b>Launch</b> plays the simulation; <b>⏭</b> goes to the end; <b>Reset</b> clears everything; <b>Export CSV</b> saves the curves.</p>`,
@@ -83,9 +182,20 @@ const HELP = {
     p_omega_fusion: () => `<p>The true angular velocity, that of the gyroscope (pendulum axis) and the derivative of the encoder, in steps because the encoder moves by counts.</p>`,
   },
   es: {
-    scene_feel: () => `<p><b>El dibujo</b>: el péndulo visto de frente, con la placa AltIMU-10 v6 (ampliada) y sus ejes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Arrastra la masa para cambiar el largo y el ángulo inicial, y la placa para cambiar su posición r.</p>
-<p><b>El vector <i style="color:var(--data-o)">f</i></b> es lo que mide el acelerómetro. No es la aceleración a de la placa, sino la <b>fuerza específica</b> f = a − g:</p>${fDiagram('en reposo', 'en movimiento')}
-<p>En reposo, a = 0: indica 1 g <b>hacia arriba</b> («siente» el soporte que lo sostiene). En caída libre indicaría 0. En el péndulo, a es la suma de la aceleración tangencial r·α y la centrípeta r·ω²: cuanto más lejos del eje está la placa, más se aparta f de −g.</p>
+    scene_feel: () => `<p><b>El dibujo</b>: el péndulo visto de frente, con la placa AltIMU-10 v6 (ampliada) y sus ejes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Arrastra la masa para cambiar el largo y el ángulo inicial, y la placa para cambiar su posición r. La flecha naranja <i style="color:var(--data-o)"><b>f</b></i> es lo que mide el acelerómetro; aquí se explica de dónde sale.</p>
+<h4>1. Qué mide un acelerómetro</h4>
+<p>Dentro del chip, una masa minúscula está sostenida por resortes. El chip mide la <b>fuerza que hacen los resortes para sostener esa masa</b>, dividida por la masa: es el vector <i style="color:var(--data-o)"><b>f</b></i>, llamado <b>fuerza específica</b> (en m/s² o en g).</p>
+<p>La gravedad tira igual de la masa y del encapsulado: no deforma los resortes, así que el chip no la mide directamente. La ley de Newton para la masa pequeña, m·a = (fuerza de los resortes) + m·g, da:</p>
+<p class="eq"><i style="color:var(--data-o)"><b>f</b></i> = <i style="color:var(--data-b)"><b>a</b></i> − <i><b>g</b></i></p>
+<ul><li><i style="color:var(--data-b)"><b>a</b></i>: la <b>aceleración del chip</b>, es decir, cómo cambia su velocidad (en valor o en dirección), vista desde la sala;</li><li><i><b>g</b></i>: la <b>gravedad</b>, 9,81 m/s² hacia abajo.</li></ul>
+${figCases(['apoyada, quieta', 'en caída libre', 'empujada hacia la derecha', 'mesa'])}
+<ul><li><b>Quieta</b>: a = 0, entonces f = −g. El chip indica 1 g <b>hacia arriba</b>: los resortes sostienen la masa contra su peso.</li><li><b>En caída libre</b>: a = g, entonces f = 0. Nada sostiene la masa: el chip indica cero.</li><li><b>Empujada</b>: a no es nula, y f deja de ser vertical.</li></ul>
+<h4>2. ¿Quién es a en el péndulo?</h4>
+<p>El chip está a la distancia r del eje: recorre un arco de círculo de radio r. Su aceleración <i style="color:var(--data-b)"><b>a</b></i> tiene dos partes.</p>
+<ul><li><b>Tangencial</b>, a<sub>t</sub> = r·α, a lo largo del arco: el chip va más rápido o más lento. α es la aceleración angular del péndulo (cuánto cambia ω por segundo).</li><li><b>Centrípeta</b>, a<sub>c</sub> = r·ω², hacia el eje: la trayectoria se curva. ω es la velocidad angular del péndulo.</li></ul>
+${figPendulum(['la aceleración a del chip', 'lo que mide el chip', 'eje'])}
+<h4>3. Para recordar</h4>
+<ul><li>a<sub>t</sub> y a<sub>c</sub> son proporcionales a r. Con el chip <b>en el eje</b> (r = 0), a = 0 y f = −g en todo instante: la dirección de f da exactamente la inclinación.</li><li>Cuanto más <b>lejos del eje</b> está el chip y más vivo es el movimiento, más se aparta f de −g. Un ángulo calculado solo con el acelerómetro sale entonces mal: es el problema que trata el modo 3.</li><li>El gráfico «Acelerómetro» muestra f proyectado sobre los ejes X, Y, Z de la placa.</li></ul>
 <p><b>Lanzar</b> reproduce la simulación; <b>⏭</b> va directo al final; <b>Reiniciar</b> borra todo; <b>Exportar CSV</b> guarda las curvas.</p>`,
     scene_data: () => `<p>El péndulo visto de frente, con la placa AltIMU-10 v6 (ampliada) y sus ejes X, Y, Z. El cuadrado negro con borde blanco es el chip LSM6DSO: acelerómetro y giroscopio están en el mismo punto, a la distancia r del eje.</p><p>Arrastra la masa (largo, ángulo inicial) o la placa (posición r). <b>Lanzar</b> reproduce la simulación; <b>⏭</b> va al final; <b>Reiniciar</b> borra todo; <b>Exportar CSV</b> guarda las curvas.</p>`,
     scene_fusion: () => `<p>El péndulo visto de frente. La línea punteada <b style="color:var(--data-t)">θ̂</b> es el ángulo estimado por el Arduino (filtro complementario): debe quedar sobre la varilla.</p><p>Arrastra la masa (largo, ángulo inicial) o la placa (posición r). <b>Lanzar</b> reproduce la simulación; <b>⏭</b> va al final; <b>Reiniciar</b> borra todo; <b>Exportar CSV</b> guarda las curvas.</p>`,

@@ -1058,6 +1058,8 @@ document.addEventListener('click', (e) => {
   if (!pop.parentNode) document.body.append(pop);
   pop.dataset.key = key;
   pop.innerHTML = text();
+  pop.classList.toggle('wide', !!pop.querySelector('.pop-fig'));
+  pop.scrollTop = 0;
   pop.hidden = false;
   b.setAttribute('aria-expanded', 'true');
   const r = b.getBoundingClientRect(),
