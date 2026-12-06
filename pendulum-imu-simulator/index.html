@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pendule + IMU · Simulateur — De Galilée à Arduino</title>
+<meta name="description" content="Interactive simulation of a nonlinear pendulum carrying a Pololu AltIMU-10 v6: independent sensor clocks, filters, quantization, CSV and Modelica export.">
+<script>
+  // theme before the first paint: the stored choice, else the system's
+  try{var th=localStorage.getItem('pendulum-sim-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',th==='dark'?'dark':'light');}catch(e){}
+</script>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a62d6' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 3.5v17' stroke-width='1.2' stroke-dasharray='1.6 2.4' opacity='.6'/%3E%3Cpath d='M4 3.5h10M9 3.5l7.2 12.6'/%3E%3Ccircle cx='17.6' cy='18.5' r='3.7' fill='%231a62d6' stroke='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--font-ui:'Outfit',system-ui,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,monospace;--r-sm:6px;--r-md:10px;--r-lg:14px;--tr:.18s ease}
+[data-theme=light]{--bg:#e4eaf3;--surface:#fff;--card:#fff;--border:#bfcde3;--border2:#9fb3d1;--text:#0f1e36;--text2:#3d5372;--text3:#647b9c;--accent:#1a62d6;--accent-bg:rgba(26,98,214,.12);--grid:#e2e8f2;--data-r:#dc2626;--data-t:#0d9488;--data-o:#ea580c;--data-p:#7c3aed;--data-g:#059669;--data-b:#1a62d6;--warn:#b45309}
+[data-theme=dark]{--bg:#080e1a;--surface:#0d1627;--card:#111e33;--border:#1a2d48;--border2:#314c70;--text:#e0e9f9;--text2:#a1b5d0;--text3:#829ab9;--accent:#3b8eff;--accent-bg:rgba(59,142,255,.15);--grid:#20334e;--data-r:#f84c4c;--data-t:#14d4b0;--data-o:#f97316;--data-p:#a78bfa;--data-g:#34d399;--data-b:#3b8eff;--warn:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 var(--font-ui);background:var(--bg);color:var(--text)}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.5;cursor:not-allowed}
+a{color:var(--accent)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:8px 18px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+.logo{display:flex;align-items:center;gap:8px;min-width:0}
+.logo svg{width:28px;height:28px;stroke:var(--accent);flex-shrink:0}
+.logo h1{margin:0;font-size:19px;line-height:1.2}
+.logo small{font-size:12px;color:var(--text3);font-weight:500}
+.topbar-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.icon-btn{width:36px;height:36px;border:1px solid var(--border);background:var(--card);border-radius:6px;color:var(--text);display:grid;place-items:center;font-size:17px}
+.icon-btn svg{width:18px;height:18px}
+.language-selector,.seg{display:flex;gap:3px;background:var(--border);padding:4px;border-radius:8px;flex-wrap:wrap}
+.lang-btn,.seg button{border:0;background:transparent;color:var(--text2);font-weight:600;padding:5px 10px;border-radius:6px}
+.lang-btn.active,.seg button.active{background:var(--accent);color:#fff}
+.main{max-width:1800px;margin:auto;display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:14px;padding:14px;align-items:start}
+.sidebar,.plots{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;min-width:0}
+.card h2,.card h3{font-size:13px;font-weight:650;text-transform:uppercase;letter-spacing:.07em;color:var(--accent);margin:0 0 10px}
+.card h2{font-size:14px}
+.note{font-size:12px;color:var(--text2);margin:6px 0;line-height:1.5}
+.mono,output,.value{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.btn{min-height:36px;padding:6px 12px;border:1px solid var(--border2);background:var(--surface);color:var(--text);border-radius:6px;font-weight:600;white-space:normal}
+.btn:hover,.icon-btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:white}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{min-width:0}
+.spread{justify-content:space-between}
+.row+.row{margin-top:8px}
+.grow{flex:1}
+.parameter{margin:9px 0}
+.parameter label{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:12px;color:var(--text2);font-weight:550}
+.parameter .units{font-size:11px;color:var(--text3)}
+.control{display:flex;align-items:center;gap:8px;margin-top:4px}
+.control input[type=range]{flex:1;min-width:0;accent-color:var(--accent);margin:0;height:26px}
+.control input[type=number]{width:86px;min-width:0}
+.control select{width:100%}
+input[type=number],select{background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:6px;padding:5px 7px;min-height:32px}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.check{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--text2);margin:8px 0}
+.vectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.vectors input{width:100%!important}
+details{border-top:1px solid var(--border);margin-top:12px;padding-top:8px}
+summary{cursor:pointer;color:var(--text2);font-weight:600;font-size:13px}
+summary:hover{color:var(--accent)}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px}
+.geom{display:flex;flex-direction:column;min-width:0}
+.geom canvas{height:260px}
+.plotbox{position:relative;height:285px}
+.plotbox canvas{display:block}
+.timeline{width:100%;height:135px;display:block}
+.geom canvas{display:block;width:100%}
+.plotbox canvas:focus-visible{outline:2px solid var(--accent)}
+.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.metric{padding:7px;border-radius:8px;background:var(--bg);border:1px solid var(--border);min-width:0}
+.metric small{color:var(--text2);display:block;font-size:11px}
+.metric strong{font:600 18px var(--font-mono);color:var(--text)}
+.metric span{font-size:11px;color:var(--text3)}
+.clock-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:auto}
+.clock-table th,.clock-table td{text-align:right;padding:4px 4px;border-bottom:1px solid var(--grid)}
+.clock-table th:first-child,.clock-table td:first-child{text-align:left}
+.clock-table th{font-size:11px;color:var(--text3);font-weight:600}
+.clock-table td{font-variant-numeric:tabular-nums}
+.clock-table tr:last-child td{border:0}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.legend{display:flex;gap:6px 12px;flex-wrap:wrap;font-size:12px;color:var(--text2);margin:8px 0}
+.legend label{display:flex;align-items:center;gap:4px;cursor:pointer}
+.swatch{display:inline-block;width:16px;border-top:3px solid currentColor}
+.mini{font-size:11px;color:var(--text3)}
+.plot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.plot-grid.single{grid-template-columns:1fr}
+.plotcard{padding:12px}
+.plotcard h3{margin-bottom:4px}
+.readout{min-height:18px;font:11px var(--font-mono);color:var(--text2);overflow-wrap:anywhere}
+.status{font-size:12px;color:var(--text2);margin-top:7px;min-height:18px}
+.status.error{color:var(--warn)}
+.sliderbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.sliderbar input{min-width:100px;flex:1;accent-color:var(--accent)}
+.footer{text-align:center;color:var(--text3);font-size:12px;padding:14px 12px 24px}
+.footer a{text-decoration:none;font-weight:600}
+[hidden]{display:none!important}
+dialog{width:min(740px,94vw);max-height:85vh;overflow:auto;background:var(--card);color:var(--text);border:1px solid var(--border2);border-radius:14px;padding:20px}
+dialog::backdrop{background:#0007}
+dialog h2{margin:0 0 10px;color:var(--accent)}
+dialog p{margin:10px 0}
+.chain{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:8px 0}
+.chain span{padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:11px;background:var(--bg)}
+.warning{color:var(--warn)}
+.plot-tabs{margin-bottom:8px}
+.plot-tabs button{font-size:12px}
+.formula{font-family:Georgia,serif;font-size:15px;color:var(--text2);margin:4px 0}
+.help-images img{width:100%;height:auto;border-radius:8px;margin:8px 0}
+.axis-label{font-size:11px;color:var(--text3)}
+.mobile-nav{display:none}
+@media(max-width:700px){
+.mobile-nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mobile-nav a{display:inline-flex;text-decoration:none;align-items:center}}
+#params,#signalPanel{scroll-margin-top:72px}
+@media(min-width:1050px){
+.sidebar{position:sticky;top:68px;max-height:calc(100dvh - 82px);overflow-y:auto;scrollbar-width:thin;padding-right:3px}
+.main{grid-template-columns:minmax(300px,340px) minmax(0,1fr)}}
+@media(max-width:1049px){
+.main{grid-template-columns:minmax(250px,300px) minmax(0,1fr)}
+.hero,.plot-grid{grid-template-columns:1fr}
+.geom canvas{height:280px}}
+@media(max-width:700px){
+.topbar{padding:7px 10px;flex-wrap:wrap;gap:6px}
+.logo{flex:1}
+.logo h1{font-size:16px}
+.logo small{display:none}
+.topbar-actions{gap:5px}
+.icon-btn{width:32px;height:32px}
+.lang-btn{padding:4px 7px;font-size:11px}
+.main{grid-template-columns:1fr;padding:9px;gap:10px}
+.sidebar{display:contents}
+.sidebar>.card{order:1}
+.sidebar>#params{order:2}
+.plots{display:contents}
+.hero{order:0;gap:10px}
+.hero>section:nth-child(2){display:none}
+.mobile-values .hero>section:nth-child(2){display:block}
+.plots>.card{order:3}
+.plots>.plot-grid{order:4}
+.card{padding:11px;border-radius:10px}
+.geom canvas{height:250px}
+.plotbox{height:275px}
+.plot-tabs{gap:2px}
+.plot-tabs button{padding:6px 8px}
+.metric strong{font-size:16px}
+.parameter label{font-size:13px}
+.control input[type=range]{height:32px}
+.topbar .logo svg{width:23px;height:23px}
+.language-selector{padding:2px}
+.footer{padding-bottom:18px}}
+@media(max-width:360px){
+.logo h1{font-size:14px}
+.logo svg{display:none}
+.topbar-actions{gap:3px}
+.icon-btn{width:29px;height:29px}
+.lang-btn{padding:4px 5px}}
+/* ferrucci-lab.com conventions (skill plot-interactions) */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;caret-color:transparent}
+input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=range]),textarea{-webkit-user-select:text;user-select:text;caret-color:auto}
+.mono{font-family:var(--font-mono)}
+.stage-line{width:26px;height:6px;flex:0 0 auto;stroke:currentColor;fill:none}
+/* the Fit buttons sit in the title row of each plot card, clear of the legend */
+.plotcard h3{min-height:28px;padding-right:104px;display:flex;align-items:center}
+.plotcard .ci-fit-btns{top:-32px;right:0}
+@media (pointer:coarse){
+.plotcard h3{min-height:36px;padding-right:128px}
+.plotcard .ci-fit-btns{top:-40px}
+}
+.icon-btn.fs-btn{font-size:0}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+::-webkit-scrollbar-track{background:transparent}
+@media (pointer:coarse){
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=color]),select,textarea{font-size:16px!important}
+}
+</style>
+<!-- Contador de visitas (GoatCounter, sin cookies ni datos personales). No cuenta en localhost ni desde file://. -->
+<script data-goatcounter="https://ferrucci-franco.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="topbar"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M9 3.5v17" stroke-width="1.2" stroke-dasharray="1.6 2.4" opacity=".6"/><path d="M4 3.5h10M9 3.5l7.2 12.6"/><circle cx="17.6" cy="18.5" r="3.7" fill="var(--accent)" stroke="none"/></svg><div><h1 data-i="title">Péndulo + IMU</h1><small data-i="subtitle">Simulación · AltIMU-10 v6</small></div></div><div class="topbar-actions"><button id="helpBtn" class="icon-btn" type="button" aria-label="Help">?</button><div class="language-selector" role="group" aria-label="Language"><button class="lang-btn" data-lang="en">EN</button><button class="lang-btn active" data-lang="fr">FR</button><button class="lang-btn" data-lang="es">ES</button></div><button id="themeBtn" class="icon-btn" type="button">🌓</button><button id="fsBtn" class="icon-btn fs-btn" type="button"></button></div></header>
+<main class="main"><aside class="sidebar">
+<section class="card"><h2 data-i="experiment">Experimento</h2><div class="row"><button id="runBtn" class="btn primary grow" data-i="run">Simular</button><button id="resetBtn" class="btn" data-i="reset">Restablecer</button></div><div class="parameter"><label for="duration" data-i="duration">Duración (s)</label><div class="control"><input id="durationSlider" type="range" min="1" max="30" step="1" value="8"><input id="duration" type="number" min=".1" max="60" step=".1" value="8"></div></div><div id="status" class="status" role="status"></div><div class="row"><button id="exportModel" class="btn grow" data-i="exportModel">Exportar Modelica (.zip)</button><button id="exportCSV" class="btn" data-i="csv">CSV</button></div><p class="note" data-i="exportHint"></p></section>
+<div id="params"></div>
+</aside>
+<div class="plots">
+<div class="hero"><section class="card geom"><div class="toolbar"><h2 data-i="geometry">Geometría</h2><label class="check"><input id="vectorsOn" type="checkbox" checked><span data-i="vectors">Vectores</span></label></div><canvas id="pendulum" aria-label="Pendulum animation"></canvas><div class="sliderbar"><button class="btn primary" id="playBtn">▶</button><button class="btn" id="rewindBtn" aria-label="Rewind">↺</button><input id="timeSlider" type="range" min="0" max="8" step=".001" value="0"><output id="timeValue">0.000 s</output><select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div><p class="mini" data-i="geoHint"></p><div class="mobile-nav"><a href="#params" class="btn grow" data-i="settings">Parámetros</a><a href="#signalPanel" class="btn grow" data-i="signals">Señales</a><button id="showValues" class="btn" data-i="values">Valores instantáneos</button></div></section>
+<section class="card"><h2 data-i="values">Valores instantáneos</h2><div id="metrics" class="metric-grid"></div><h3 style="margin-top:14px" data-i="registers">Registros leídos</h3><div id="registers"></div><p class="mini" data-i="invalidHint"></p></section>
+</div>
+<section class="card"><div class="toolbar"><h2 data-i="clocks">Relojes independientes</h2><span class="mini" id="clockSummary"></span></div><canvas id="clockCanvas" class="timeline" aria-label="Independent sampling clocks"></canvas><p class="note" data-i="clockHint"></p></section>
+<section class="card" id="signalPanel"><div class="toolbar"><h2 data-i="signals">Señales</h2></div><div class="seg plot-tabs" id="plotTabs"><button data-tab="all" class="active" data-i="all">Todos</button><button data-tab="kin" data-i="kin">Cinemática</button><button data-tab="acc" data-i="acc">Acelerómetro</button><button data-tab="gyro" data-i="gyro">Giroscopio</button><button data-tab="mag" data-i="mag">Magnetómetro</button><button data-tab="pressure" data-i="pressure">Presión</button></div><div class="legend" id="stageToggles"></div><div class="legend" id="axisToggles"></div><p class="mini" data-i="plotHint"></p></section>
+<div id="plotGrid" class="plot-grid"></div>
+</div></main>
+<footer class="footer">Franco FERRUCCI · <a href="https://ferrucci-lab.com/">ferrucci-lab.com</a> · <a href="../pendulum-imu/" data-i="acqApp">App d'acquisition (banc réel)</a> · <span data-i="local">Simulation locale, sans serveur</span></footer>
+<dialog id="help"><div class="toolbar"><h2 data-i="help">Modelo y ayuda</h2><button id="closeHelp" class="icon-btn" aria-label="Close">×</button></div><div id="helpBody"></div></dialog>
+<!-- params.js: the 60 model parameters; app.js: simulation, plots, exports. The Modelica package is in modelica/ and is fetched only when exported. -->
+<script src="lib/chart.min.js"></script>
+<script src="chart-interactions.js"></script>
+<script src="fullscreen.js"></script>
+<script src="share-export.js"></script>
+<script src="params.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

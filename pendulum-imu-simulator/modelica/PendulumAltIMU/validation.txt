@@ -1,0 +1,4 @@
+PASS: 3000 vector projection cases, 5 digital filter cutoff cases, 500 independent exact-rational clock-age cases (left-limit semantics).
+Modelica compilation and ClockSmokeTest: not run (requires OpenModelica).
+PASS: package manifest, balanced delimiters, class endings, five native clock sources and five common-host connections.
+Not verified: OMEdit diagram rendering, Modelica compilation, clock inference and simulation. ClockSmokeTest is supplied for execution in OMC.
