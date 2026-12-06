@@ -62,8 +62,8 @@ const words = {
     d_real: 'Le vrai banc par USB : codeur + AltIMU-10 v6, estimation en direct et réglage automatique avec le codeur comme référence.',
     run: '▶ Lancer', pause: '⏸ Pause', resume: '▶ Reprendre', rerun: '▶ Relancer', skip: 'Aller à la fin', reset: '↺ Réinitialiser',
     hintRun: '▶ Lancer pour voir les mesures', dragHint: 'Glissez la masse (longueur, angle) ou la carte (position)',
-    L: 'Longueur L', r: 'Position de la carte r', th0: 'Angle de départ', beta: 'Frottement',
-    orient: 'Orientation de la carte', roll: 'Roulis (autour de X)', pitch: 'Tangage (autour de Y)', yaw: 'Lacet (autour de Z)', flat: 'Remettre à plat',
+    L: 'Longueur L', r: 'Position carte r', th0: 'Angle de départ', beta: 'Frottement',
+    orient: 'Orientation de la carte', roll: 'Carte : roulis X', pitch: 'Carte : tangage Y', yaw: 'Carte : lacet Z', flat: 'Carte à plat',
     rate: 'Cadence Arduino', accR: 'Accéléromètre ±', gyroR: 'Gyroscope ± (°/s)', noise: 'Bruit des capteurs', quant: 'Registres entiers (16 bits)',
     filt: 'Filtre interne des capteurs', show: 'Afficher', stPhys: 'grandeur physique', stReg: 'registre du capteur', stArd: 'lecture de l’Arduino',
     adv: 'Défauts des capteurs', gBias: 'Biais du gyroscope', aOff: 'Décalage de l’accéléromètre', fcHost: 'Passe-bas sur l’Arduino', off: 'sans',
@@ -93,7 +93,7 @@ const words = {
     run: '▶ Launch', pause: '⏸ Pause', resume: '▶ Resume', rerun: '▶ Launch again', skip: 'Go to the end', reset: '↺ Reset',
     hintRun: '▶ Launch to see the measurements', dragHint: 'Drag the weight (length, angle) or the board (position)',
     L: 'Length L', r: 'Board position r', th0: 'Start angle', beta: 'Friction',
-    orient: 'Board orientation', roll: 'Roll (about X)', pitch: 'Pitch (about Y)', yaw: 'Yaw (about Z)', flat: 'Back to flat',
+    orient: 'Board orientation', roll: 'Board: roll X', pitch: 'Board: pitch Y', yaw: 'Board: yaw Z', flat: 'Board flat',
     rate: 'Arduino rate', accR: 'Accelerometer ±', gyroR: 'Gyroscope ± (°/s)', noise: 'Sensor noise', quant: 'Integer registers (16 bits)',
     filt: 'Internal filter of the sensors', show: 'Show', stPhys: 'physical quantity', stReg: 'sensor register', stArd: 'Arduino reading',
     adv: 'Sensor defects', gBias: 'Gyroscope bias', aOff: 'Accelerometer offset', fcHost: 'Low-pass on the Arduino', off: 'none',
@@ -122,8 +122,8 @@ const words = {
     d_real: 'El banco real por USB: encoder + AltIMU-10 v6, estimación en vivo y ajuste automático con el encoder como referencia.',
     run: '▶ Lanzar', pause: '⏸ Pausa', resume: '▶ Seguir', rerun: '▶ Relanzar', skip: 'Ir al final', reset: '↺ Reiniciar',
     hintRun: '▶ Lanzar para ver las mediciones', dragHint: 'Arrastra la masa (largo, ángulo) o la placa (posición)',
-    L: 'Largo L', r: 'Posición de la placa r', th0: 'Ángulo inicial', beta: 'Rozamiento',
-    orient: 'Orientación de la placa', roll: 'Alabeo (alrededor de X)', pitch: 'Cabeceo (alrededor de Y)', yaw: 'Guiñada (alrededor de Z)', flat: 'Volver a plano',
+    L: 'Largo L', r: 'Posición placa r', th0: 'Ángulo inicial', beta: 'Rozamiento',
+    orient: 'Orientación de la placa', roll: 'Placa: alabeo X', pitch: 'Placa: cabeceo Y', yaw: 'Placa: guiñada Z', flat: 'Placa a plano',
     rate: 'Cadencia Arduino', accR: 'Acelerómetro ±', gyroR: 'Giroscopio ± (°/s)', noise: 'Ruido de los sensores', quant: 'Registros enteros (16 bits)',
     filt: 'Filtro interno de los sensores', show: 'Mostrar', stPhys: 'magnitud física', stReg: 'registro del sensor', stArd: 'lectura del Arduino',
     adv: 'Defectos de los sensores', gBias: 'Sesgo del giroscopio', aOff: 'Offset del acelerómetro', fcHost: 'Pasa-bajos en el Arduino', off: 'sin',
@@ -359,7 +359,8 @@ function drawScene() {
   // gravity, in its own corner
   arrow(18, 14, 18, 50, pal.text3, 2);
   label('g', 27, 32, pal.text3, 'left', 'italic 600 15px Georgia, serif');
-  label(`θ = ${dec(th / D2R, 1)}°`, g.W - 6, 14, pal.text2, 'right');
+  label(`t = ${dec(now, 2)} s`, g.W - 6, 14, pal.text2, 'right');
+  label(`θ = ${dec(th / D2R, 1)}°`, g.W - 6, 32, pal.text2, 'right');
   // the estimate of the Arduino (mode 3)
   if (mode === 'fusion' && E) {
     const row = E.rows[Math.max(0, floorIndex(E.rows, now))],
@@ -398,7 +399,7 @@ function drawScene() {
   // the real board (25.4 x 12.7 mm, drawn 3 px per mm so that it can be read), seen through its mounting rotation.
   // Millimetres from the LSM6DSO, which is the point at the distance r: X along the board away from the pins,
   // Y towards the SCL edge, Z out of the component side (Pololu drawing and pinout picture of item 2863).
-  const K = 3,
+  const K = Math.max(3, g.S / 100),
     front = F.R[2][2] > 0,
     bp = (x, y) => [ix + K * (F.R[0][0] * x + F.R[0][1] * y), iy - K * (F.R[1][0] * x + F.R[1][1] * y)],
     quad = (x0, y0, x1, y1, fill, stroke) => {
@@ -493,8 +494,8 @@ function drawScene() {
     ctx.setLineDash([]);
     label(T('dragHint'), g.cx, g.H - 9, pal.text3, 'center', '12px Outfit, sans-serif');
   }
-  label(`L = ${dec(L, 2)} m`, g.W - 6, 32, pal.accent, 'right');
-  label(`r = ${dec(r, 2)} m`, g.W - 6, 50, pal['data-g'], 'right');
+  label(`L = ${dec(L, 2)} m`, g.W - 6, 50, pal.accent, 'right');
+  label(`r = ${dec(r, 2)} m`, g.W - 6, 68, pal['data-g'], 'right');
 }
 // direct manipulation: the weight sets the length and the start angle, the board slides along the rod
 let drag = null;
@@ -587,18 +588,19 @@ const check = (k, extra = '') =>
 const swatch = (dash, w) => `<svg class="stage-line" viewBox="0 0 26 6"><path d="M1 3h24" stroke-width="${w}" stroke-dasharray="${dash}"/></svg>`;
 function renderControls() {
   let h = '';
+  const col = (...parts) => `<div>${parts.join('')}</div>`;
   if (mode === 'feel') {
-    h = slider('L') + slider('r') + slider('th0') + slider('beta') + `<h3>${T('orient')}</h3>` + slider('roll') + slider('pitch') + slider('yaw') +
+    h = slider('L') + slider('r') + slider('th0') + slider('beta') + slider('roll') + slider('pitch') + slider('yaw') +
       `<div class="row"><button type="button" class="btn small" id="flatBtn">${T('flat')}</button></div>`; // prettier-ignore
   } else if (mode === 'data') {
-    h = seg('rate', [50, 100, 200], ' Hz') + seg('accR', [2, 4, 8, 16], ' g') + seg('gyroR', [125, 250, 500, 1000, 2000], '') +
-      check('noise') + check('quant') + check('filt') +
-      `<h3>${T('show')}</h3>` + check('stPhys', swatch('', 1.2)) + check('stReg', swatch('2 3', 1.6)) + check('stArd', swatch('', 2.4)) +
-      `<div class="row"><div class="seg" id="axisSeg">${['X', 'Y', 'Z'].map((a) => `<button type="button" data-ax="ax${a}" class="${u['ax' + a] ? 'active' : ''}">${a}</button>`).join('')}</div></div>` +
-      `<details class="adv" ${advOpen ? 'open' : ''}><summary>${T('adv')}</summary>` + slider('gBias') + slider('aOff') + slider('fcHost') + '</details>'; // prettier-ignore
+    h = col(seg('rate', [50, 100, 200], ' Hz'), seg('accR', [2, 4, 8, 16], ' g'), seg('gyroR', [125, 250, 500, 1000, 2000], ''), check('noise'), check('quant'), check('filt')) +
+      col(`<h3>${T('show')}</h3>`, check('stPhys', swatch('', 1.2)), check('stReg', swatch('2 3', 1.6)), check('stArd', swatch('', 2.4)),
+        `<div class="row"><div class="seg" id="axisSeg">${['X', 'Y', 'Z'].map((a) => `<button type="button" data-ax="ax${a}" class="${u['ax' + a] ? 'active' : ''}">${a}</button>`).join('')}</div></div>`,
+        `<details class="adv" ${advOpen ? 'open' : ''}><summary>${T('adv')}</summary>` + slider('gBias') + slider('aOff') + slider('fcHost') + '</details>'); // prettier-ignore
   } else if (mode === 'fusion') {
-    h = `<h3>${T('h_est')}</h3>` + slider('tau') + check('rKnown') + (u.rKnown ? '' : slider('rEst')) + slider('gBias') + check('noise');
+    h = col(`<h3>${T('h_est')}</h3>`, slider('tau'), check('rKnown'), u.rKnown ? '' : slider('rEst')) + col(slider('gBias'), check('noise'));
   }
+  h = `<div class="ctlgrid">${h}</div>`;
   $('controls').innerHTML = h;
 }
 let advOpen = false;
@@ -1125,6 +1127,7 @@ const appFs = AppFullscreen.install({
   button: $('fsBtn'),
   texts: () => ({ fullscreen: T('full'), exitFullscreen: T('exitFs'), exitPill: T('exit') }),
 });
+new ResizeObserver(() => drawScene()).observe(cv);
 window.addEventListener('resize', () => {
   drawScene();
   benchPost();
