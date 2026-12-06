@@ -430,6 +430,16 @@ function drawScene() {
     quad(4.4, -5.9, 6.4, -3.9, '#10151c'); // LIS3MDL
     quad(10.3, -2.7, 12.3, -0.7, '#aeb6c2'); // LPS22DF
   }
+  if (r * g.S < 40) {
+    // the axis of rotation stays visible through the board
+    ctx.strokeStyle = pal.card;
+    ctx.lineWidth = 2;
+    ctx.fillStyle = pal.text;
+    ctx.beginPath();
+    ctx.arc(g.cx, g.cy, 4, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+  }
   ['data-r', 'data-g', 'data-b'].forEach((c, j) => {
     const ex = F.R[0][j],
       ey = -F.R[1][j],
