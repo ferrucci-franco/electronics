@@ -25,6 +25,29 @@ const FIG = (() => {
   return { G, A, F, it, arrow, board, txt, sub, title, note, dots, svg };
 })();
 
+// Figure 0: photo of the real board (Pololu AltIMU-10 v6) with the axes of the LSM6DSO drawn on it. t = [chip label, credit].
+function figBoard(t) {
+  const c = [520, 530], // centre of the LSM6DSO in the photo (1200 × 945)
+    ax = [
+      ['X', 'var(--data-r)', -0.79, -0.62, 300],
+      ['Y', 'var(--data-g)', -0.77, 0.63, 230],
+      ['Z', 'var(--data-b)', 0, -1, 280],
+    ];
+  const arrow = ([n, col, ux, uy, len]) => {
+    const x = c[0] + ux * len,
+      y = c[1] + uy * len,
+      a = Math.atan2(uy, ux),
+      q = (d) => `${(x - 34 * Math.cos(a + d)).toFixed(0)},${(y - 34 * Math.sin(a + d)).toFixed(0)}`,
+      line = `M${c[0]},${c[1]}L${(x - 20 * ux).toFixed(0)},${(y - 20 * uy).toFixed(0)}`;
+    return `<path d="${line}" stroke="#fff" stroke-width="16" stroke-linecap="round"/><polygon points="${x.toFixed(0)},${y.toFixed(0)} ${q(0.42)} ${q(-0.42)}" fill="${col}" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d="${line}" stroke="${col}" stroke-width="9" stroke-linecap="round"/>
+<text x="${(x + ux * 38).toFixed(0)}" y="${(y + uy * 38 + 16).toFixed(0)}" text-anchor="middle" font-size="50" font-weight="700" fill="${col}" stroke="#fff" stroke-width="8" paint-order="stroke">${n}</text>`;
+  };
+  return `<div class="pop-figwrap"><svg class="pop-fig photo" viewBox="0 0 1200 945" role="img"><image href="img/altimu10v6.jpg" width="1200" height="945"/>
+<g font-family="Outfit,sans-serif">${ax.map(arrow).join('')}<circle cx="${c[0]}" cy="${c[1]}" r="11" fill="#fff" stroke="#10151c" stroke-width="4"/>
+<path d="M475,612L330,850" stroke="#10151c" stroke-width="3"/><text x="150" y="895" font-size="34" font-weight="600" fill="#10151c" stroke="#fff" stroke-width="7" paint-order="stroke">${t[0]}</text>
+<text x="1185" y="930" text-anchor="end" font-size="26" fill="#5b6675">${t[1]}</text></g></svg></div>`;
+}
+
 // Figure 1: f = a − g in three simple situations. t = [rest, free fall, pushed, table].
 function figCases(t) {
   const { G, A, F, it, arrow, board, txt, title, note, dots, svg } = FIG,
@@ -110,7 +133,7 @@ ${arrow(cx, cy, cx + va[0], cy + va[1] - S, F)}${txt('f = a − g', cx + va[0] +
 
 const HELP = {
   fr: {
-    scene_feel: () => `<p><b>Le dessin</b> : le pendule vu de face, avec la carte AltIMU-10 v6 (agrandie) et ses axes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Glissez la masse pour changer la longueur et l’angle de départ, la carte pour changer sa position r. La flèche orange <i style="color:var(--data-o)"><b>f</b></i> est ce que mesure l’accéléromètre ; voici d’où elle vient.</p>
+    scene_feel: () => `<p><b>Le dessin</b> : le pendule vu de face, avec la carte AltIMU-10 v6 (agrandie) et ses axes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Glissez la masse pour changer la longueur et l’angle de départ, la carte pour changer sa position r.</p><p>Sur la carte réelle, les axes sont ceux de la puce LSM6DSO (accéléromètre et gyroscope dans le même boîtier) : X le long de la carte, en s’éloignant des broches ; Y vers le bord SCL ; Z sortant de la face des composants.</p>${figBoard(['LSM6DSO', 'Photo : Pololu'])}<p>La flèche orange <i style="color:var(--data-o)"><b>f</b></i> est ce que mesure l’accéléromètre ; voici d’où elle vient.</p>
 <h4>1. Ce que mesure un accéléromètre</h4>
 <p>Dans la puce, une minuscule masse est tenue par des ressorts. La puce mesure la <b>force que les ressorts exercent pour tenir cette masse</b>, divisée par la masse : c’est le vecteur <i style="color:var(--data-o)"><b>f</b></i>, appelé <b>force spécifique</b> (en m/s² ou en g).</p>
 <p><b>La gravité seule ne déforme pas les ressorts.</b> Elle tire de la même façon sur la masse et sur le boîtier : si rien d’autre n’agit (chute libre), les deux tombent ensemble et les ressorts restent détendus.</p><p><b>Ce qui déforme les ressorts, c’est toute autre force appliquée au boîtier</b> : la table qui le soutient, la tige qui l’entraîne. Cette force ne touche pas la masse ; ce sont les ressorts qui doivent la lui transmettre pour qu’elle suive le boîtier. Posée sur une table, la puce mesure donc bien quelque chose : pas la gravité, mais la table qui l’empêche de tomber.</p><p>La loi de Newton pour la petite masse, m·a = (force des ressorts) + m·g, donne :</p>
@@ -146,7 +169,7 @@ ${figPendulum(['l’accélération a de la puce', 'ce que mesure la puce', 'axe'
     p_omega_fusion: () => `<p>La vitesse angulaire vraie, celle du gyroscope (axe du pendule) et la dérivée du codeur, en escalier parce que le codeur avance par pas.</p>`,
   },
   en: {
-    scene_feel: () => `<p><b>The drawing</b>: the pendulum seen from the front, with the AltIMU-10 v6 board (enlarged) and its axes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Drag the weight to change the length and the start angle, the board to change its position r. The orange arrow <i style="color:var(--data-o)"><b>f</b></i> is what the accelerometer measures; here is where it comes from.</p>
+    scene_feel: () => `<p><b>The drawing</b>: the pendulum seen from the front, with the AltIMU-10 v6 board (enlarged) and its axes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Drag the weight to change the length and the start angle, the board to change its position r.</p><p>On the real board, the axes are those of the LSM6DSO chip (accelerometer and gyroscope in the same package): X along the board, away from the pins; Y towards the SCL edge; Z out of the component side.</p>${figBoard(['LSM6DSO', 'Photo: Pololu'])}<p>The orange arrow <i style="color:var(--data-o)"><b>f</b></i> is what the accelerometer measures; here is where it comes from.</p>
 <h4>1. What an accelerometer measures</h4>
 <p>Inside the chip, a tiny mass is held by springs. The chip measures the <b>force the springs exert to hold that mass</b>, divided by the mass: this is the vector <i style="color:var(--data-o)"><b>f</b></i>, called the <b>specific force</b> (in m/s² or in g).</p>
 <p><b>Gravity alone does not deform the springs.</b> It pulls on the mass and on the package in the same way: if nothing else acts (free fall), both fall together and the springs stay relaxed.</p><p><b>What deforms the springs is any other force applied to the package</b>: the table holding it, the rod dragging it along. That force does not touch the mass; the springs have to pass it on so that the mass follows the package. Lying on a table, the chip does measure something: not gravity, but the table that keeps it from falling.</p><p>Newton's law for the small mass, m·a = (spring force) + m·g, gives:</p>
@@ -182,7 +205,7 @@ ${figPendulum(['the acceleration a of the chip', 'what the chip measures', 'axis
     p_omega_fusion: () => `<p>The true angular velocity, that of the gyroscope (pendulum axis) and the derivative of the encoder, in steps because the encoder moves by counts.</p>`,
   },
   es: {
-    scene_feel: () => `<p><b>El dibujo</b>: el péndulo visto de frente, con la placa AltIMU-10 v6 (ampliada) y sus ejes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Arrastra la masa para cambiar el largo y el ángulo inicial, y la placa para cambiar su posición r. La flecha naranja <i style="color:var(--data-o)"><b>f</b></i> es lo que mide el acelerómetro; aquí se explica de dónde sale.</p>
+    scene_feel: () => `<p><b>El dibujo</b>: el péndulo visto de frente, con la placa AltIMU-10 v6 (ampliada) y sus ejes <b style="color:var(--data-r)">X</b>, <b style="color:var(--data-g)">Y</b>, <b style="color:var(--data-b)">Z</b>. Arrastra la masa para cambiar el largo y el ángulo inicial, y la placa para cambiar su posición r.</p><p>En la placa real, los ejes son los del chip LSM6DSO (acelerómetro y giroscopio en el mismo encapsulado): X a lo largo de la placa, alejándose de los pines; Y hacia el borde SCL; Z saliendo de la cara de los componentes.</p>${figBoard(['LSM6DSO', 'Foto: Pololu'])}<p>La flecha naranja <i style="color:var(--data-o)"><b>f</b></i> es lo que mide el acelerómetro; aquí se explica de dónde sale.</p>
 <h4>1. Qué mide un acelerómetro</h4>
 <p>Dentro del chip, una masa minúscula está sostenida por resortes. El chip mide la <b>fuerza que hacen los resortes para sostener esa masa</b>, dividida por la masa: es el vector <i style="color:var(--data-o)"><b>f</b></i>, llamado <b>fuerza específica</b> (en m/s² o en g).</p>
 <p><b>La gravedad sola no deforma los resortes.</b> Tira igual de la masa y del encapsulado: si nada más actúa (caída libre), los dos caen juntos y los resortes quedan relajados.</p><p><b>Lo que deforma los resortes es cualquier otra fuerza aplicada al encapsulado</b>: la mesa que lo sostiene, la varilla que lo arrastra. Esa fuerza no toca la masa; son los resortes los que tienen que transmitírsela para que la masa siga al encapsulado. Apoyado en una mesa, el chip sí mide algo: no la gravedad, sino la mesa que le impide caer.</p><p>La ley de Newton para la masa pequeña, m·a = (fuerza de los resortes) + m·g, da:</p>
