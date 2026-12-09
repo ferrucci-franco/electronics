@@ -106,7 +106,11 @@
   [data-theme="light"] input[type="number"]{background:#fff}
   #rpmRow{flex-wrap:nowrap}
   @media (pointer:coarse){ input:not([type=checkbox]):not([type=radio]):not([type=range]), select{font-size:16px!important} }
-  .rpmval{min-width:56px;display:inline-block;text-align:right}
+  .rpmval{min-width:64px;display:inline-block;text-align:right}
+  .rpmwrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .rpmwrap input[type="range"]{flex:0 0 auto;width:100%}
+  .rpmends{display:flex;justify-content:space-between;font-size:12px;font-weight:600;line-height:1.2}
+  #t_rpmCcw{color:var(--rpm-pos)} #t_rpmCw{color:var(--rpm-neg)}
   .disabled{opacity:.45;filter:saturate(.2)}
   button{cursor:pointer}
 
@@ -152,12 +156,12 @@
   /* Pista bicolor con corte al centro */
   #rpm::-webkit-slider-runnable-track{
     height:10px; border-radius:999px;
-    background:linear-gradient(90deg,var(--rpm-neg) 0 50%, #0000 50% 50%, var(--rpm-pos) 50% 100%);
+    background:linear-gradient(90deg,var(--rpm-pos) 0 50%, #0000 50% 50%, var(--rpm-neg) 50% 100%);
     outline:1px solid var(--grid);
   }
   #rpm::-moz-range-track{
     height:10px; border-radius:999px;
-    background:linear-gradient(90deg,var(--rpm-neg) 0 50%, #0000 50% 50%, var(--rpm-pos) 50% 100%);
+    background:linear-gradient(90deg,var(--rpm-pos) 0 50%, #0000 50% 50%, var(--rpm-neg) 50% 100%);
     outline:1px solid var(--grid);
   }
   
@@ -250,7 +254,10 @@
 
       <div class="row" id="rpmRow">
         <label for="rpm"><span id="t_rpm">RPM</span></label>
-        <input id="rpm" type="range" min="-10" max="10" step="0.1" value="0">
+        <div class="rpmwrap">
+          <input id="rpm" type="range" min="-10" max="10" step="0.1" value="0">
+          <div class="rpmends"><span id="t_rpmCcw">↺ Anti-horaire (+)</span><span id="t_rpmCw">Horaire (−) ↻</span></div>
+        </div>
         <span class="rpmval mono" id="rpmVal">0.0</span>
       </div>
 
@@ -325,7 +332,7 @@ themeBtn.onclick=()=>setTheme(rootEl.getAttribute('data-theme')==='dark' ? 'ligh
 const I18N={
   en:{title:"Incremental Encoder – Interactive",wheel:"Wheel (drag to rotate)",
     hint:"Tip: drag with mouse/touch. Shift snaps to 5°. Use ←/→ too.",
-    mode:"Mode",manual:"Manual",const:"Constant speed",rpm:"RPM",count:"Counting",
+    mode:"Mode",manual:"Manual",const:"Constant speed",rpm:"RPM",ccw:"↺ Counter-clockwise (+)",cw:"Clockwise (−) ↻",count:"Counting",
     reset:"Reset",abs:"Counter (abs)",tangle:"True angle (deg)",mangle:"Measured angle",
     ppr:"PPR",
     x4:"All edges (×4)",x2:"A edges (rise & fall) (×2)", x1:"Rising edge of A (×1)",
@@ -335,7 +342,7 @@ const I18N={
     offlineZip:"Offline version (.zip)",offlineTip:"Unzip it, then open index.html: works without Internet."},
   es:{title:"Encoder incremental – Interactivo",wheel:"Rueda (arrastra para girar)",
     hint:"Tip: arrastra con mouse/touch. Shift: 5°. También ←/→.",
-    mode:"Modo",manual:"Manual",const:"Velocidad constante",rpm:"RPM",count:"Conteo",
+    mode:"Modo",manual:"Manual",const:"Velocidad constante",rpm:"RPM",ccw:"↺ Antihorario (+)",cw:"Horario (−) ↻",count:"Conteo",
     reset:"Reset",abs:"Contador (absoluto)",tangle:"Ángulo real (deg)",mangle:"Ángulo medido",
     ppr:"PPR",
     x4:"Todos los flancos (×4)",x2:"Flancos de A (±) (×2)", x1:"Flancos de subida de A (×1)",
@@ -345,7 +352,7 @@ const I18N={
     offlineZip:"Versión sin conexión (.zip)",offlineTip:"Descomprimir y abrir index.html: funciona sin Internet."},
   fr:{title:"Codeur incrémental – Interactif",wheel:"Roue (faire glisser pour tourner)",
     hint:"Astuce : Maj = 5°. Aussi ←/→.",
-    mode:"Mode",manual:"Manuel",const:"Vitesse constante",rpm:"RPM",count:"Comptage",
+    mode:"Mode",manual:"Manuel",const:"Vitesse constante",rpm:"RPM",ccw:"↺ Anti-horaire (+)",cw:"Horaire (−) ↻",count:"Comptage",
     reset:"Reset",abs:"Compteur (absolu)",tangle:"Angle réel (deg)",mangle:"Angle mesuré",
     ppr:"PPR",
     x4:"Tous les fronts (×4)",x2:"Fronts de A (montants & descendants) (×2)", x1:"Fronts montants de A (×1)",
@@ -371,6 +378,8 @@ function setLang(code){
   document.getElementById('btnManual').textContent=t.manual;
   document.getElementById('btnConst').textContent=t.const;
   document.getElementById('t_rpm').textContent=t.rpm;
+  document.getElementById('t_rpmCcw').textContent=t.ccw;
+  document.getElementById('t_rpmCw').textContent=t.cw;
   document.getElementById('t_countMode').textContent=t.count;
   document.getElementById('t_ppr').textContent=t.ppr;
   document.getElementById('t_reset').textContent=t.reset;
@@ -410,8 +419,8 @@ const VIEW_FACTOR = 0.8;
 function oddParityDeg(){ return (PPR % 2) ? (180/PPR) : 0; }
 const SNAP_DEG=5;
 const KEY_STEP_DEG=1;
-// Same convention as the pendulum bench (measured on the bench, firmware galileo_to_arduino):
-// turning clockwise, B is high at a rising edge of A, and the count goes up.
+// Same convention as the pendulum bench (measured on the bench with the oscilloscope):
+// turning clockwise, B is high at a rising edge of A, and the angle goes down (counter-clockwise = positive).
 // B's track (inner one) is therefore drawn half a slot period further (TRACK_B_OFFSET_PERIODS),
 // and its electrical phase is 0 instead of -0.5: signal 1 = sensor over a slot, for A and for B.
 const PHASE_A_ELEC=-0.25;
@@ -474,6 +483,8 @@ const labA=document.getElementById('labA'), labB=document.getElementById('labB')
 })();
 
 /* ==== Estado & controles ==== */
+// Sign convention (as on the pendulum bench): thetaDeg > 0 is counter-clockwise on screen.
+// The wheel is drawn with rotate(-thetaDeg) and the signals are read at the mirrored disc position.
 let thetaDeg=0, lastThetaDeg=0;         // ángulo real acumulativo (CCW positivo)
 let mode='manual', running=false;
 let rpm=0;
@@ -490,8 +501,8 @@ const rpmSlider=document.getElementById('rpm');
 const rpmVal=document.getElementById('rpmVal');
 const countModeEl=document.getElementById('countMode');
 rpmSlider.oninput = ()=>{
-  rpm = +rpmSlider.value;
-  rpmVal.textContent = rpm.toFixed(1);
+  rpm = -(+rpmSlider.value);   // slider to the right = clockwise = negative speed (counter-clockwise is positive)
+  rpmVal.textContent = (rpm > 0 ? '↺ ' : rpm < 0 ? '↻ ' : '') + Math.abs(rpm).toFixed(1);
   rpmVal.style.color = (rpm > 0) ? RPM_POS_COLOR
                      : (rpm < 0) ? RPM_NEG_COLOR
                      : getComputedStyle(document.body).getPropertyValue('--fg').trim();
@@ -500,7 +511,7 @@ rpmSlider.oninput = ()=>{
 // Estado inicial: Manual -> slider deshabilitado
 (function initManual(){
   rpmSlider.disabled=true; rpmRow.classList.add('disabled'); playBtn.disabled=true;
-  rpmVal.textContent=(+rpmSlider.value).toFixed(1);
+  rpmVal.textContent=Math.abs(+rpmSlider.value).toFixed(1);
 })();
 
 modeSeg.addEventListener('click',e=>{
@@ -562,7 +573,7 @@ function resetAll(){
   tSeriesA.length=0; tSeriesB.length=0;
   drawPlots(true);
   updateMetrics();
-  const phi=(((thetaDeg + INIT_OFFSET_DEG + oddParityDeg())%360)+360)%360;
+  const phi=(((-thetaDeg + INIT_OFFSET_DEG + oddParityDeg())%360)+360)%360;   // SVG rotate() is clockwise: minus sign
   rotorEl.setAttribute('transform',`rotate(${phi} ${CX} ${CY})`);
   onCountingParamsChanged();
 }
@@ -606,7 +617,7 @@ window.addEventListener('pointermove',e=>{
   if(!dragging || mode!=='manual') return;
   const a=angleAt(e);
   let d=a-prevAng; d=((d+540)%360)-180;
-  thetaDeg += d;
+  thetaDeg -= d;   // screen angle (atan2, y down) grows clockwise
   prevAng=a;
   if(e.shiftKey){ thetaDeg=Math.round(thetaDeg/SNAP_DEG)*SNAP_DEG; }
 });
@@ -617,13 +628,14 @@ window.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft' || e.key==='ArrowRight'){
     e.preventDefault();
     const mul=e.shiftKey?5:1;
-    const step = mul*KEY_STEP_DEG*(e.key==='ArrowRight'? +1 : -1);
+    const step = mul*KEY_STEP_DEG*(e.key==='ArrowRight'? -1 : +1);   // → turns the wheel clockwise (negative angle)
     thetaDeg += step; keyMovePending=true;
   }
 });
 
 /* ==== Señales y conteo en paralelo (CCW = +1) ==== */
 function ABfromTheta(th){
+  th = -th;   // disc position under the sensors (the disc is drawn clockwise-positive)
   th += INIT_OFFSET_DEG + oddParityDeg();
   th += SENSOR_AZIMUTH_DEG;
   let eA=th/360*PPR + PHASE_A_ELEC;
@@ -824,7 +836,7 @@ function tick(){
   // Conteo robusto por cuantización alineada (sin pérdidas)
   tickAlignedCount(deltaDeg);
 
-  const phi=(((thetaDeg + INIT_OFFSET_DEG + oddParityDeg())%360)+360)%360;
+  const phi=(((-thetaDeg + INIT_OFFSET_DEG + oddParityDeg())%360)+360)%360;   // SVG rotate() is clockwise: minus sign
   rotorEl.setAttribute('transform',`rotate(${phi} ${CX} ${CY})`);
 
   updateMetrics();
