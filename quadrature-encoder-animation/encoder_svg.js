@@ -8,6 +8,7 @@ function buildEncoderSVG(options = {}) {
     Rcore = 18,
     A_in = 50, A_out = 70,
     B_in = 80, B_out = 100,
+    offsetAPeriods = 0,   // angular offset of track A, in slot periods (0.5 inverts the direction sense of the pair)
     notchAngleDeg = 0,
     notchWidthDeg = 12,
     notchDepth = 7,
@@ -24,6 +25,7 @@ function buildEncoderSVG(options = {}) {
   const d = Math.min(1 - eps, Math.max(eps, duty));
   const thetaP = TAU / n;
   const offsetB = thetaP / 4; // 90° eléctricos
+  const offsetA = offsetAPeriods * thetaP;
 
   const RextSafe = Math.max(Rext, A_out + 2, B_out + 2);
   const Rmax = Math.max(RextSafe, A_out, B_out);
@@ -47,7 +49,7 @@ function buildEncoderSVG(options = {}) {
     deg2rad(notchAngleDeg) + deg2rad(notchWidthDeg)/2
   ));
   for (let k = 0; k < n; k++) {
-    const t0 = k * thetaP, t1 = t0 + d * thetaP;
+    const t0 = k * thetaP + offsetA, t1 = t0 + d * thetaP;
     parts.push(annularSectorSubpath(A_in, A_out, t0, t1));
   }
   for (let k = 0; k < n; k++) {

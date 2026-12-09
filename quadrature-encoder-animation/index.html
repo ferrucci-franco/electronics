@@ -410,8 +410,13 @@ const VIEW_FACTOR = 0.8;
 function oddParityDeg(){ return (PPR % 2) ? (180/PPR) : 0; }
 const SNAP_DEG=5;
 const KEY_STEP_DEG=1;
+// Same convention as the pendulum bench (measured on the bench, firmware galileo_to_arduino):
+// turning clockwise, B is high at a rising edge of A, and the count goes up.
+// B's track (inner one) is therefore drawn half a slot period further (TRACK_B_OFFSET_PERIODS),
+// and its electrical phase is 0 instead of -0.5: signal 1 = sensor over a slot, for A and for B.
 const PHASE_A_ELEC=-0.25;
-const PHASE_B_ELEC=-0.5;
+const PHASE_B_ELEC=0;
+const TRACK_B_OFFSET_PERIODS=0.5;
 const SENSOR_AZIMUTH_DEG = -90;
 const TRUE_ANGLE_DIR = 1;
 const COUNT_DIR = 1;
@@ -438,7 +443,7 @@ document.documentElement.style.setProperty('--rpm-neg', RPM_NEG_COLOR);
       duty: 0.5,
       Rext: R_EXT,
       Rcore: R_CORE,
-      A_in: R_A_IN,  A_out: R_A_OUT,
+      A_in: R_A_IN,  A_out: R_A_OUT, offsetAPeriods: TRACK_B_OFFSET_PERIODS,
       B_in: R_B_IN, B_out: R_B_OUT,
       notchAngleDeg: NOTCH_angle,
       notchWidthDeg: NOTCH_deg,
@@ -539,7 +544,7 @@ function rebuildRotor(){
     var diskSVG = buildEncoderSVG({
       n: PPR, duty: 0.5,
       Rext: R_EXT, Rcore: R_CORE,
-      A_in: R_A_IN, A_out: R_A_OUT,
+      A_in: R_A_IN, A_out: R_A_OUT, offsetAPeriods: TRACK_B_OFFSET_PERIODS,
       B_in: R_B_IN, B_out: R_B_OUT,
       notchAngleDeg: NOTCH_angle, notchWidthDeg: NOTCH_deg, notchDepth: NOTCH_depth,
       viewMarginRatio: viewMarginRATIO, width: 360, height: 360,
