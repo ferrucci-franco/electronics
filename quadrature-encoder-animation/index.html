@@ -469,8 +469,6 @@ const labA=document.getElementById('labA'), labB=document.getElementById('labB')
 })();
 
 /* ==== Estado & controles ==== */
-// Sign convention: thetaDeg > 0 is counter-clockwise on screen, as on the pendulum bench, whose firmware
-// counts up when B is high at a rising edge of A (the wheel is drawn with rotate(-thetaDeg)).
 let thetaDeg=0, lastThetaDeg=0;         // ángulo real acumulativo (CCW positivo)
 let mode='manual', running=false;
 let rpm=0;
@@ -559,7 +557,7 @@ function resetAll(){
   tSeriesA.length=0; tSeriesB.length=0;
   drawPlots(true);
   updateMetrics();
-  const phi=(((-thetaDeg + INIT_OFFSET_DEG + oddParityDeg())%360)+360)%360;   // SVG rotate() is clockwise: minus sign
+  const phi=(((thetaDeg + INIT_OFFSET_DEG + oddParityDeg())%360)+360)%360;
   rotorEl.setAttribute('transform',`rotate(${phi} ${CX} ${CY})`);
   onCountingParamsChanged();
 }
@@ -603,7 +601,7 @@ window.addEventListener('pointermove',e=>{
   if(!dragging || mode!=='manual') return;
   const a=angleAt(e);
   let d=a-prevAng; d=((d+540)%360)-180;
-  thetaDeg -= d;   // screen angle (atan2, y down) grows clockwise
+  thetaDeg += d;
   prevAng=a;
   if(e.shiftKey){ thetaDeg=Math.round(thetaDeg/SNAP_DEG)*SNAP_DEG; }
 });
@@ -614,14 +612,13 @@ window.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft' || e.key==='ArrowRight'){
     e.preventDefault();
     const mul=e.shiftKey?5:1;
-    const step = mul*KEY_STEP_DEG*(e.key==='ArrowRight'? -1 : +1);   // → turns the wheel clockwise (negative)
+    const step = mul*KEY_STEP_DEG*(e.key==='ArrowRight'? +1 : -1);
     thetaDeg += step; keyMovePending=true;
   }
 });
 
 /* ==== Señales y conteo en paralelo (CCW = +1) ==== */
 function ABfromTheta(th){
-  th = -th;   // disc position under the sensors (drawn clockwise-positive)
   th += INIT_OFFSET_DEG + oddParityDeg();
   th += SENSOR_AZIMUTH_DEG;
   let eA=th/360*PPR + PHASE_A_ELEC;
@@ -822,7 +819,7 @@ function tick(){
   // Conteo robusto por cuantización alineada (sin pérdidas)
   tickAlignedCount(deltaDeg);
 
-  const phi=(((-thetaDeg + INIT_OFFSET_DEG + oddParityDeg())%360)+360)%360;   // SVG rotate() is clockwise: minus sign
+  const phi=(((thetaDeg + INIT_OFFSET_DEG + oddParityDeg())%360)+360)%360;
   rotorEl.setAttribute('transform',`rotate(${phi} ${CX} ${CY})`);
 
   updateMetrics();
