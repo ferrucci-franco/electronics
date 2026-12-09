@@ -18,6 +18,9 @@ Published at https://ferrucci-lab.com/pendulum-imu/ (a mode can be opened direct
    (least squares: gyroscope axis, scale and bias; orientation, gain and offset of each accelerometer axis and one
    distance r shared by the three axes; then the τ of the complementary filter with the smallest RMS error), and
    the live estimator uses the result. It needs motion over more than ±30°.
+   "Correct the bias (PI)" turns the complementary filter into a PI (Mahony) filter: K<sub>p</sub> = 1/τ and
+   K<sub>i</sub> = K<sub>p</sub>²/4 (ζ = 1); the integral of the error estimates the remaining gyroscope bias, shown in
+   the calibration note, and removes it. Without it a bias b leaves a constant error b·τ.
 
 Modes 1 to 3 share one simulated pendulum sized like the bench (50 cm rod, 0.26 kg sliding weight). The weight
 and the board are dragged on the drawing (length 0.10-0.50 m, start angle, board between the axis and the weight).
