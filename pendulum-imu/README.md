@@ -10,9 +10,14 @@ Published at https://ferrucci-lab.com/pendulum-imu/ (a mode can be opened direct
 3. **Sensor fusion** — the estimators of θ and ω as they would run on the Arduino, every Ts, in float: integrated
    gyroscope, accelerometer tilt (raw and compensated), complementary filter; errors against the true values.
 4. **Real board** — the acquisition app (Web Serial, firmware `galileo_to_arduino_imu`), shown in a frame.
+   Before any tuning, the live estimator calibrates itself as the data come: gyroscope bias at rest, axis and scale
+   against the encoder, and the distance r from the axis to the sensor together with the gain and the offset of the
+   radial and tangential axes of the accelerometer (running least squares; without the gain and the offset, an
+   offset of a few tens of mg is taken by r·ω² and r comes out too large).
    "Auto-tune with the encoder" fits the estimator on the last 60 s of data, the encoder being the true angle
-   (least squares: gyroscope axis, scale and bias; orientation, distance and offset of the accelerometer; then the τ
-   of the complementary filter with the smallest RMS error), and the live estimator uses the result.
+   (least squares: gyroscope axis, scale and bias; orientation, gain and offset of each accelerometer axis and one
+   distance r shared by the three axes; then the τ of the complementary filter with the smallest RMS error), and
+   the live estimator uses the result. It needs motion over more than ±30°.
 
 Modes 1 to 3 share one simulated pendulum sized like the bench (50 cm rod, 0.26 kg sliding weight). The weight
 and the board are dragged on the drawing (length 0.10-0.50 m, start angle, board between the axis and the weight).
