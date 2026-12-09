@@ -20,6 +20,12 @@ for f in "$SITE/$APP"/img/*; do
   if grep -q "img/$(basename "$f")" "$OFF/index.html" "$OFF"/*.js; then cp "$f" "$OFF/img/"; fi
 done
 test -f "$OFF/lib/chart.min.js"
+# « Codeur » tab: the encoder animation goes inside the folder, and the app points to that copy
+ENC=quadrature-encoder-animation
+mkdir -p "$OFF/$ENC"
+cp "$SITE/$ENC"/index.html "$SITE/$ENC"/*.js "$OFF/$ENC/"
+sed -i "s#const ENCODER_URL='../$ENC/index.html';#const ENCODER_URL='$ENC/index.html';#" "$OFF/index.html"
+grep -q "const ENCODER_URL='$ENC/index.html';" "$OFF/index.html"
 test -f "$OFF/lib/katex/katex.min.js"
 cat > "$OFF/LISEZMOI-README-LEAME.txt" <<TXT
 Analyseur de pendule — version hors ligne ($SHA)

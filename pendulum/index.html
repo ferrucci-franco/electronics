@@ -459,8 +459,9 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
     <div class="logo"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="li-ref" d="M9 3.5v17"/><path d="M4 3.5h10"/><path d="M9 3.5l7.2 12.6"/><circle class="li-bob" cx="17.6" cy="18.5" r="3.7"/></svg><span id="t_appname">Analyseur de Pendule</span></div>
     <nav class="tabs">
       <button class="tab-btn active" data-tab="intro"><span class="tab-num">1</span><span id="t_tab1">Introduction</span></button>
-      <button class="tab-btn" data-tab="acq"><span class="tab-num">2</span><span id="t_tab2">Acquisition et simulation</span></button>
-      <button class="tab-btn" data-tab="post"><span class="tab-num">3</span><span id="t_tab3">Post-traitement</span></button>
+      <button class="tab-btn" data-tab="enc"><span class="tab-num">2</span><span id="t_tab_enc">Codeur</span></button>
+      <button class="tab-btn" data-tab="acq"><span class="tab-num">3</span><span id="t_tab2">Acquisition et simulation</span></button>
+      <button class="tab-btn" data-tab="post"><span class="tab-num">4</span><span id="t_tab3">Post-traitement</span></button>
       <div class="tp-guides-menu" id="tpGuidesMenu">
         <button class="tab-btn tp-guides-trigger" data-guide-trigger type="button" aria-haspopup="menu" aria-expanded="false">
           <span class="tab-num">TP</span><span id="t_tab_tp">Guides TP</span><span class="tp-guides-caret">▼</span>
@@ -565,6 +566,12 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
         </div>
 
       </div>
+    </div>
+
+    <!-- ============================== TAB: CODEUR (incremental encoder animation) ==============================
+         The stand-alone app ../quadrature-encoder-animation/ in embedded mode: one code base for both. -->
+    <div id="tab-enc" class="tab-panel">
+      <iframe id="encFrame" title="Codeur incrémental" style="flex:1 1 auto;min-height:0;width:100%;border:0;display:block"></iframe>
     </div>
 
     <!-- ============================== TAB TP: INTERACTIVE LAB GUIDE ============================== -->
@@ -1246,7 +1253,7 @@ function initApp(){
 // ============================================================
 const LANG={
 EN:{
-  appname:'Pendulum Analyser',tab1:'Introduction',tab2:'Acquisition & Simulation',tab3:'Post-processing',tab4:'Education',
+  appname:'Pendulum Analyser',tab_enc:'Encoder',tab1:'Introduction',tab2:'Acquisition & Simulation',tab3:'Post-processing',tab4:'Education',
   tab_tp:'Lab guides',tp_discovery:'TP Découverte',tp_part1:'Pendulum TP - Part 1',tp_part2:'Pendulum TP - Part 2',
   src_lbl:'Data source',hw:'Hardware',sim_s:'Simulation',
   serial_lbl:'Serial port (Arduino)',connect:'Connect',disconnect:'Stop & Disconnect',
@@ -1303,7 +1310,7 @@ EN:{
   phase_intro_btn:'💡 What is the phase portrait?'
 },
 FR:{
-  appname:'Analyseur de Pendule',tab1:'Introduction',tab2:'Acquisition & Simulation',tab3:'Post-traitement',tab4:'Éducation',
+  appname:'Analyseur de Pendule',tab_enc:'Codeur',tab1:'Introduction',tab2:'Acquisition & Simulation',tab3:'Post-traitement',tab4:'Éducation',
   tab_tp:'Guides TP',tp_discovery:'TP Découverte',tp_part1:'TP pendule - Partie 1',tp_part2:'TP pendule - Partie 2',
   src_lbl:'Source de données',hw:'Matériel',sim_s:'Simulation',
   serial_lbl:'Port série (Arduino)',connect:'Connecter',disconnect:'Arrêter et déconnecter',
@@ -1360,7 +1367,7 @@ FR:{
   phase_intro_btn:'💡 Qu\'est-ce que le portrait de phase ?'
 },
 ES:{
-  appname:'Analizador de Péndulo',tab1:'Introducción',tab2:'Adquisición & Simulación',tab3:'Post-procesamiento',tab4:'Educativo',
+  appname:'Analizador de Péndulo',tab_enc:'Encoder',tab1:'Introducción',tab2:'Adquisición & Simulación',tab3:'Post-procesamiento',tab4:'Educativo',
   tab_tp:'Guías TP',tp_discovery:'TP Découverte',tp_part1:'TP péndulo - Parte 1',tp_part2:'TP péndulo - Parte 2',
   src_lbl:'Fuente de datos',hw:'Hardware',sim_s:'Simulación',
   serial_lbl:'Puerto serie (Arduino)',connect:'Conectar',disconnect:'Detener y desconectar',
@@ -1901,17 +1908,32 @@ function setTheme(th){
   curTheme=th;
   document.documentElement.setAttribute('data-theme',th);
   document.getElementById('themeBtn').textContent=th==='dark'?'☀️':'🌓';
+  syncEncoderFrame();
   updateAllChartsTheme();
   if(showPendulum)drawPendulum(currentAngle);
 }
 document.getElementById('themeBtn').onclick=()=>setTheme(curTheme==='dark'?'light':'dark');
 document.querySelectorAll('.lang-btn').forEach(btn=>{
-  btn.addEventListener('click',()=>{setLang(btn.dataset.lang);updateChartLabels();});
+  btn.addEventListener('click',()=>{setLang(btn.dataset.lang);updateChartLabels();syncEncoderFrame();});
 });
 
 // ============================================================
 // TAB NAVIGATION
 // ============================================================
+// « Codeur » tab: the incremental encoder animation (stand-alone app, embedded mode), loaded on first opening.
+// The offline zip carries its own copy: .github/scripts/offline-pendulum.sh rewrites this address.
+const ENCODER_URL='../quadrature-encoder-animation/index.html';
+let encFrameLoaded=false;
+function loadEncoderFrame(){
+  if(encFrameLoaded)return;
+  encFrameLoaded=true;
+  document.getElementById('encFrame').src=ENCODER_URL+'?embed=1&lang='+curLang.toLowerCase()+'&theme='+curTheme;
+}
+function syncEncoderFrame(){
+  if(!encFrameLoaded)return;
+  const w=document.getElementById('encFrame').contentWindow;
+  if(w)w.postMessage({type:'ferrucci-embed',lang:curLang.toLowerCase(),theme:curTheme},'*');
+}
 function openTab(tab){
   const btn=tab==='tp'
     ? document.querySelector('[data-guide-trigger]')
@@ -1923,6 +1945,7 @@ function openTab(tab){
   btn.classList.add('active');
   panel.classList.add('active');
   if(tab==='edu')setTimeout(updateAllEduCharts,50);
+  if(tab==='enc')loadEncoderFrame();
   refreshStaleCharts();
 }
 document.querySelectorAll('.tab-btn').forEach(btn=>{
