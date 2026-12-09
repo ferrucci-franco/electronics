@@ -1945,6 +1945,8 @@ if(tpGuidesMenu&&tpGuidesBtn){
     btn.classList.toggle('is-disabled',off);
     btn.setAttribute('aria-disabled',off?'true':'false');
   });
+  // No guide offered at all: hide the whole menu (see TP_ENABLED_GUIDES in tp-guide.js).
+  if(!(window.TP_ENABLED_GUIDES||[]).length)tpGuidesMenu.style.display='none';
   document.querySelectorAll('[data-guide-tab]').forEach(btn=>{
     btn.addEventListener('click',e=>{
       const force=(e.ctrlKey||e.metaKey)&&e.shiftKey;

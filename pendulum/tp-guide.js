@@ -4,7 +4,8 @@
   const TP_GUIDE_IDS=['discovery','part1','part2'];
   // Guides offered in the « Guides TP » menu this year; the others stay listed but greyed out.
   // To bring one back, add its id here (e.g. ['discovery','part1','part2']).
-  const TP_ENABLED_GUIDES=['discovery'];
+  // Empty list: the whole « Guides TP » menu is hidden (the lab then follows the printed/Word document only).
+  const TP_ENABLED_GUIDES=[];
   window.TP_ENABLED_GUIDES=TP_ENABLED_GUIDES;
   const TP_ALLOW_STEP_SKIP=false;
 
