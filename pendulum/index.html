@@ -1354,7 +1354,7 @@ EN:{
   hist_sys4:'To study <strong>aerodynamic damping</strong>, the device includes an interchangeable accessory: two plastic pieces that hold a sheet of paper forming a <strong>sail</strong>. You decide the size by cutting the sheet. A larger surface area increases air resistance and makes the pendulum stop faster — without adding significant mass to the system. The effect is directly visible in the decay curve of the recorded data.',
   st_connected:'Connected',st_disconnected:'Disconnected',st_lost:'Connection lost',fit_x:'Fit X',fit_y:'Fit Y',fit_all:'Fit all',zoom_hint:'Drag sideways to zoom on X, up or down to zoom on Y, diagonally for a window',fullscreen:'Full screen',exit_fullscreen:'Exit full screen',exit_pill:'Exit full screen (Esc)',offline_zip:'Offline version (.zip)',offline_tip:'Unzip it, then open index.html: works without Internet.',
   autoscale:'Auto Scale XY ✓',showraw:'Show raw data in console (F12)',showpendulum:'Show pendulum animation',no_data:'No data for the selected source.<br>→ Check that the data source (above) matches where your data came from: <em>Acquisition</em> for Arduino, <em>Simulation</em> for the simulator.<br>→ If you have no data yet, go to Tab 2 to connect the Arduino or run the simulator.',
-  ax_time:'Time (s)',ax_angle:'Angle (°)',ax_anglet:'Angle θ(t) (°)',ax_period:'Period (s)',ax_theta:'θ (°)',ax_dtheta:'dθ/dt (°/s)',ax_omega:'ω(t) (°/s)',
+  lg_data:'Data',lg_fit:'Fit',lg_meas:'Measurement',lg_ode:'ODE (identified)',lg_sin:'Sinusoidal fit',ax_time:'Time (s)',ax_angle:'Angle (°)',ax_anglet:'Angle θ(t) (°)',ax_period:'Period (s)',ax_theta:'θ (°)',ax_dtheta:'dθ/dt (°/s)',ax_omega:'ω(t) (°/s)',
   enc_pro:'⚙ Encoder simulation',enc_ppr:'Pulses/rev',enc_disp_lbl:'Display:',enc_cont:'Continuous',enc_disc:'Discrete',enc_both:'Cont+Disc',enc_step:'°/step',enc_note:'💡 You can also enable/disable the encoder simulation, or change its parameters, after the simulation ends.',
   phase_intro:'To fully describe the state of the pendulum at any given instant, knowing its position θ is not enough — we also need to know <em>how fast</em> it is moving. <em style="color:var(--text2)">(Why? Think about it: if I only give you the position, the pendulum could be swinging up or down, at any speed… see? Position alone is not enough!)</em> That "how fast" is the angular velocity ω = dθ/dt. From the discrete samples of θ(t), we can estimate it numerically using central differences.<span style="display:block;height:7px"></span>We now have, at each instant, a pair of values (θ, ω). If we plot them as points in a 2D plane — θ on the X axis, ω on the Y axis — we get the <strong>phase portrait</strong>. For an <em>undamped</em> pendulum, the trajectory would be a closed ellipse: energy is conserved and the system returns to the same state after each cycle. For a <em>damped</em> pendulum (the real case), the trajectory is a spiral converging toward the origin (0,&nbsp;0): the system loses energy and the oscillation dies out. The shape of the spiral reveals the damping regime and, for large angles, the non-linearity of sin(θ) distorts the ellipse.',
   phase_view_full:'Complete',phase_view_time:'Temporal evolutions',phase_view_portrait:'Phase portrait only',
@@ -1380,7 +1380,7 @@ FR:{
   per_flanco:'↑ 0°  (front montant)',
   a2:'Période vs temps (passages par zéro)',per_thr:'Seuil angle (°)',per_ti:'T<sub>départ</sub> (s)',per_intro:'Chaque fois que le pendule passe par l\'équilibre (θ = 0°) en direction montante — venant du côté négatif vers le positif — nous appelons cet instant un <strong>front montant</strong>. Le temps entre deux fronts montants consécutifs est exactement une <strong>période d\'oscillation</strong>.<span style="display:block;height:7px"></span>À mesure que le pendule perd de l\'énergie par frottement, son amplitude diminue. Mais que se passe-t-il avec la période ? Reste-t-elle constante ? Augmente-t-elle ? Diminue-t-elle ? La réponse n\'est pas évidente… <strong>Lancez l\'analyse pour le découvrir !</strong><span style="display:block;height:7px"></span>Le graphique montre deux courbes superposées : en <strong style="color:var(--text2)">gris</strong>, le signal θ(t) du pendule (axe droit), comme référence visuelle. En <strong style="color:var(--data-t)">vert</strong>, la période mesurée cycle par cycle (axe gauche) — chaque point correspond à un front montant détecté. Les cercles gris sur la ligne zéro marquent exactement les instants de détection.',
   a3:'Portrait de phase  θ vs. dθ/dt',play:'Lecture',pause:'Pause',run_phase:'Lancer l\'analyse',run_fit:'Lancer l\'analyse',run_period:'Lancer l\'analyse',run_sysid:'Lancer l\'analyse',run_cmp:'Lancer l\'analyse',a5:'Comparaison : ajustement sinusoïdal vs EDO',a5_short:'Sinus vs EDO',cmp_ts:'T<sub>départ</sub> (s)',cmp_span:'T<sub>durée</sub> (s)',cmp_showall:'Afficher signal complet',r_cmp_sin:'RMSE ajustement sinusoïdal (°)',r_cmp_ode:'RMSE EDO (°)',auto_rerun:'Relance auto',auto_rerun_tip:'Après un premier lancement, relancer l\'analyse à chaque changement de paramètre',
-  a4:'Identification de système (EDP vs. mesure)',sid_ts:'T<sub>départ</sub> (s)',sid_span:'T<sub>durée</sub> (s)',sid_mass:'Masse supposée m (kg)',sysid_intro_btn:'💡 Qu’identifie-t-on ?',
+  a4:'Identification de système (EDO vs. mesure)',sid_ts:'T<sub>départ</sub> (s)',sid_span:'T<sub>durée</sub> (s)',sid_mass:'Masse supposée m (kg)',sysid_intro_btn:'💡 Qu’identifie-t-on ?',
   sysid_ident_note:'<strong>Paramètres non séparables :</strong> à partir de θ(t), on identifie b/(mL²), pas b et m séparément. Plusieurs couples (b, m) peuvent produire le même mouvement si ce rapport reste identique.',
   rT:'Période T',rf:'Fréquence',rA:'A (amplitude)',rth:'\u03b4 (décroissance)',rphi:'\u03c6 (phase)',rB:'B (offset)',rb:'Amortissement b équiv.',rm:'b/(mL²)',rLid:'L identifié (m)',rTfft:'Période (FFT)',rMaxA:'Angle max',rMaxO:'\u03c9 max',
   edu1_h:'Linéarisation : sin(θ) ≈ θ',lin_theta:'Amplitude θ₀',
@@ -1394,7 +1394,7 @@ FR:{
   edu3_p2:'On utilise l\'algorithme simplex de Nelder-Mead, sans gradient.',
   edu3_p3:'Conseil : utilisez 10–30 s de données propres et une hypothèse initiale physiquement raisonnable.',
   edu4_h:'Comparaison de modèles : linéaire vs non-linéaire vs mesure',
-  edu4_p1:'À mêmes conditions initiales, le modèle linéaire oscille légèrement plus vite que l\'EDP exacte.',
+  edu4_p1:'À mêmes conditions initiales, le modèle linéaire oscille légèrement plus vite que l\'EDO exacte.',
   edu4_p2:'Si des données sont chargées (onglet 2), elles apparaissent en rouge.',
   cmp_L:'L (m)',cmp_th:'θ₀ (°)',
   intro_h1:'De Galilée à Arduino',intro_sub:'Une boîte à outils complète pour la dynamique du pendule.',
@@ -1411,7 +1411,7 @@ FR:{
   hist_sys4:'Pour étudier l\'<strong>amortissement aérodynamique</strong>, le dispositif comprend un accessoire interchangeable : deux pièces plastiques qui maintiennent une feuille de papier formant une <strong>voile</strong>. Vous décidez de la taille en découpant la feuille. Une surface plus grande augmente la résistance de l\'air et fait s\'arrêter le pendule plus rapidement — sans ajouter de masse significative au système. L\'effet est directement observable dans la courbe de décroissance des données enregistrées.',
   st_connected:'Connecté',st_disconnected:'Déconnecté',st_lost:'Connexion perdue',fit_x:'Ajuster X',fit_y:'Ajuster Y',fit_all:'Tout ajuster',zoom_hint:'Glissez sur le côté pour zoomer en X, vers le haut ou le bas pour zoomer en Y, en diagonale pour une fenêtre',fullscreen:'Plein écran',exit_fullscreen:'Quitter le plein écran',exit_pill:'Quitter le plein écran (Échap)',offline_zip:'Version hors ligne (.zip)',offline_tip:'À décompresser, puis ouvrir index.html : fonctionne sans Internet.',
   autoscale:'Échelle Auto XY ✓',showraw:'Données brutes en console (F12)',showpendulum:'Afficher animation du pendule',no_data:'Aucune donnée pour la source sélectionnée.<br>→ Vérifiez que la source de données (ci-dessus) correspond à l\'origine : <em>Acquisition</em> pour l\'Arduino, <em>Simulation</em> pour le simulateur.<br>→ Si vous n\'avez pas encore de données, allez à l\'onglet 2 pour acquérir ou simuler.',
-  ax_time:'Temps (s)',ax_angle:'Angle (°)',ax_anglet:'Angle θ(t) (°)',ax_period:'Période (s)',ax_theta:'θ (°)',ax_dtheta:'dθ/dt (°/s)',ax_omega:'ω(t) (°/s)',
+  lg_data:'Données',lg_fit:'Ajustement',lg_meas:'Mesure',lg_ode:'EDO (identifiée)',lg_sin:'Ajustement sinusoïdal',ax_time:'Temps (s)',ax_angle:'Angle (°)',ax_anglet:'Angle θ(t) (°)',ax_period:'Période (s)',ax_theta:'θ (°)',ax_dtheta:'dθ/dt (°/s)',ax_omega:'ω(t) (°/s)',
   enc_pro:'⚙ Simulation encodeur',enc_ppr:'Impuls./tour',enc_disp_lbl:'Affichage :',enc_cont:'Continu',enc_disc:'Discret',enc_both:'Cont+Disc',enc_step:'°/pas',enc_note:'💡 Vous pouvez aussi activer/désactiver la simulation d\'encodeur, ou modifier ses paramètres, après la fin de la simulation.',
   phase_intro:'Pour décrire complètement l\'état du pendule à un instant donné, connaître sa position θ ne suffit pas — il faut aussi savoir <em>à quelle vitesse</em> il se déplace. <em style="color:var(--text2)">(Pourquoi ? Réfléchis : si je te donne seulement la position, le pendule peut monter ou descendre, à n\'importe quelle vitesse… tu vois ? La position seule ne suffit pas !)</em> Ce "à quelle vitesse" est la vitesse angulaire ω = dθ/dt. À partir des échantillons discrets de θ(t), on peut l\'estimer numériquement par différences centrées.<span style="display:block;height:7px"></span>On dispose maintenant, à chaque instant, d\'une paire de valeurs (θ, ω). Si on les trace comme des points dans un plan 2D — θ en abscisse, ω en ordonnée — on obtient le <strong>portrait de phase</strong>. Pour un pendule <em>non amorti</em>, la trajectoire serait une ellipse fermée : l\'énergie est conservée et le système revient au même état à chaque cycle. Pour un pendule <em>amorti</em> (le cas réel), la trajectoire est une spirale qui converge vers l\'origine (0,&nbsp;0) : le système perd de l\'énergie et l\'oscillation s\'éteint. La forme de la spirale révèle le régime d\'amortissement et, pour de grands angles, la non-linéarité du sin(θ) déforme l\'ellipse.',
   phase_view_full:'Complet',phase_view_time:'Évol. temporelles',phase_view_portrait:'Portrait seul',
@@ -1436,7 +1436,7 @@ ES:{
   fit_conc_btn:'💡 ¿Qué nos dice este ajuste?',
   per_flanco:'↑ 0°  (flanco positivo)',
   a2:'Período vs tiempo (cruces por cero)',per_thr:'Umbral ángulo (°)',per_ti:'T<sub>inicio</sub> (s)',per_intro:'Cada vez que el péndulo pasa por el equilibrio (θ = 0°) en dirección ascendente — viniendo del lado negativo hacia el positivo — llamamos a ese instante un <strong>flanco positivo</strong>. El tiempo entre dos flancos positivos consecutivos es exactamente un <strong>período de oscilación</strong>.<span style="display:block;height:7px"></span>A medida que el péndulo pierde energía por rozamiento, su amplitud disminuye. ¿Pero qué pasa con el período? ¿Se mantiene constante? ¿Aumenta? ¿Disminuye? La respuesta no es obvia… <strong>¡Ejecutá el análisis para descubrirlo!</strong><span style="display:block;height:7px"></span>El gráfico muestra dos curvas superpuestas: en <strong style="color:var(--text2)">gris</strong>, la señal θ(t) del péndulo (eje derecho), como referencia visual. En <strong style="color:var(--data-t)">verde</strong>, el período medido ciclo a ciclo (eje izquierdo) — cada punto corresponde a un flanco positivo detectado. Los círculos grises sobre el eje cero marcan exactamente los instantes de detección.',
-  a3:'Diagrama de fase  θ vs. dθ/dt',play:'Reproducir',pause:'Pausar',run_phase:'Lanzar el análisis',run_fit:'Lanzar el análisis',run_period:'Lanzar el análisis',run_sysid:'Lanzar el análisis',run_cmp:'Lanzar el análisis',a5:'Comparación: ajuste senoidal vs EDO',a5_short:'Seno vs EDO',cmp_ts:'T<sub>inicio</sub> (s)',cmp_span:'T<sub>duración</sub> (s)',cmp_showall:'Mostrar señal completa',r_cmp_sin:'RMSE ajuste senoidal (°)',r_cmp_ode:'RMSE EDO (°)',auto_rerun:'Relanzar auto',auto_rerun_tip:'Tras un primer lanzamiento, relanzar el análisis cada vez que cambia un parámetro',
+  a3:'Diagrama de fase  θ vs. dθ/dt',play:'Reproducir',pause:'Pausar',run_phase:'Lanzar el análisis',run_fit:'Lanzar el análisis',run_period:'Lanzar el análisis',run_sysid:'Lanzar el análisis',run_cmp:'Lanzar el análisis',a5:'Comparación: ajuste sinusoidal vs ODE',a5_short:'Seno vs ODE',cmp_ts:'T<sub>inicio</sub> (s)',cmp_span:'T<sub>duración</sub> (s)',cmp_showall:'Mostrar señal completa',r_cmp_sin:'RMSE ajuste sinusoidal (°)',r_cmp_ode:'RMSE ODE (°)',auto_rerun:'Relanzar auto',auto_rerun_tip:'Tras un primer lanzamiento, relanzar el análisis cada vez que cambia un parámetro',
   a4:'Identificación de sistema (ODE vs. medición)',sid_ts:'T<sub>inicio</sub> (s)',sid_span:'T<sub>duración</sub> (s)',sid_mass:'Masa supuesta m (kg)',sysid_intro_btn:'💡 ¿Qué estamos identificando?',
   sysid_ident_note:'<strong>Parámetros no separables:</strong> a partir de θ(t), identificamos b/(mL²), no b y m por separado. Distintos pares (b, m) pueden producir el mismo movimiento si este cociente se mantiene igual.',
   rT:'Período T',rf:'Frecuencia',rA:'A (amplitud)',rth:'\u03b4 (decaimiento)',rphi:'\u03c6 (fase)',rB:'B (offset)',rb:'Amortiguamiento b equiv.',rm:'b/(mL²)',rLid:'L identificada (m)',rTfft:'Período (FFT)',rMaxA:'Ángulo máx',rMaxO:'\u03c9 máx',
@@ -1468,7 +1468,7 @@ ES:{
   hist_sys4:'Para estudiar el <strong>amortiguamiento aerodinámico</strong>, el dispositivo incluye un accesorio intercambiable: dos piezas de plástico que sujetan una hoja de papel formando una <strong>vela</strong>. Tú decides el tamaño recortando la hoja. Una superficie mayor aumenta la resistencia del aire y hace que el péndulo se detenga más rápidamente — sin añadir masa significativa al sistema. El efecto es directamente observable en la curva de decaimiento de los datos registrados.',
   st_connected:'Conectado',st_disconnected:'Desconectado',st_lost:'Conexión perdida',fit_x:'Ajustar X',fit_y:'Ajustar Y',fit_all:'Ajustar todo',zoom_hint:'Arrastra de lado para ampliar en X, arriba o abajo para ampliar en Y, en diagonal para una ventana',fullscreen:'Pantalla completa',exit_fullscreen:'Salir de pantalla completa',exit_pill:'Salir de pantalla completa (Esc)',offline_zip:'Versión sin conexión (.zip)',offline_tip:'Descomprimir y abrir index.html: funciona sin Internet.',
   autoscale:'Auto Escala XY ✓',showraw:'Datos brutos en consola (F12)',showpendulum:'Mostrar animación del péndulo',no_data:'Sin datos para la fuente seleccionada.<br>→ Verificá que la fuente de datos (arriba) coincida con el origen: <em>Adquisición</em> si usaste el Arduino, <em>Simulación</em> si corriste el simulador.<br>→ Si aún no tenés datos, andá a la pestaña 2 y adquirí o simulá primero.',
-  ax_time:'Tiempo (s)',ax_angle:'Ángulo (°)',ax_anglet:'Ángulo θ(t) (°)',ax_period:'Período (s)',ax_theta:'θ (°)',ax_dtheta:'dθ/dt (°/s)',ax_omega:'ω(t) (°/s)',
+  lg_data:'Datos',lg_fit:'Ajuste',lg_meas:'Medición',lg_ode:'ODE (identificada)',lg_sin:'Ajuste sinusoidal',ax_time:'Tiempo (s)',ax_angle:'Ángulo (°)',ax_anglet:'Ángulo θ(t) (°)',ax_period:'Período (s)',ax_theta:'θ (°)',ax_dtheta:'dθ/dt (°/s)',ax_omega:'ω(t) (°/s)',
   enc_pro:'⚙ Simulación encoder',enc_ppr:'Pulsos/rev',enc_disp_lbl:'Visualización:',enc_cont:'Continuo',enc_disc:'Discreto',enc_both:'Cont+Disc',enc_step:'°/paso',enc_note:'💡 También podés habilitar/deshabilitar la simulación del encoder, o cambiar sus parámetros, luego de finalizada la simulación.',
   phase_intro:'Para describir completamente el estado del péndulo en un instante dado, no basta con saber su posición θ — también necesitamos saber <em>con qué velocidad</em> se mueve. <em style="color:var(--text2)">(¿Por qué? Mirá: si te doy solo la posición, el péndulo puede estar subiendo o bajando, y a cualquier velocidad… ¿ves? ¡la posición sola no alcanza!)</em> Ese "cuán rápido" es la velocidad angular ω = dθ/dt. A partir de las muestras discretas de θ(t), podemos estimarla numéricamente con diferencias centradas.<span style="display:block;height:7px"></span>Ahora tenemos, en cada instante, un par de valores (θ, ω). Si los graficamos como puntos en un plano 2D — θ en el eje X, ω en el eje Y — obtenemos el <strong>retrato de fase</strong>. Para un péndulo <em>no amortiguado</em>, la trayectoria sería una elipse cerrada: la energía se conserva y el sistema regresa al mismo estado tras cada ciclo. Para un péndulo <em>amortiguado</em> (el caso real), la trayectoria es una espiral que converge hacia el origen (0,&nbsp;0): el sistema pierde energía y la oscilación se extingue. La forma de la espiral revela el régimen de amortiguamiento y, para ángulos grandes, la no-linealidad del sin(θ) distorsiona la elipse.',
   phase_view_full:'Completo',phase_view_time:'Evol. temporales',phase_view_portrait:'Solo retrato de fase',
@@ -2332,13 +2332,10 @@ function updateChartLabels(){
     ch.options.scales.y.title.text=L.ax_dtheta||'dθ/dt (°/s)';
     ch.update('none');
   }
-  // SysID and comparison charts: update axis titles in-place
-  for(const ch of [charts.sysidChart,charts.cmpChart]){
-    if(!ch)continue;
-    ch.options.scales.x.title.text=L.ax_time||'Time (s)';
-    ch.options.scales.y.title.text=L.ax_angle||'Angle (°)';
-    ch.update('none');
-  }
+  // Sinusoidal fit, SysID and comparison: drawn again from their stored result (axis titles and legend)
+  renderFitChart();
+  renderSysIdChart();
+  renderCmpChart();
 }
 
 // ============================================================
@@ -3304,7 +3301,7 @@ function renderFitChart(){
   const envLabel='\xb1A\u00b7exp(\u2212\u03b4t)'+String.fromCharCode(43)+'B'; // ±A·exp(−δt)+B
   if(showAll){
     datasets.push({
-      label:'Data',
+      label:gL('lg_data'),
       data:tFull.map((t,i)=>({x:t,y:aFull[i]})),
       borderColor:colorData,backgroundColor:colorData,
       borderWidth:1.5,pointRadius:0,pointHitRadius:15,tension:0,...(postUsesEncoderSimulation()?{stepped:true}:{}),
@@ -3316,7 +3313,7 @@ function renderFitChart(){
       }
     });
     datasets.push({
-      label:'Fit',
+      label:gL('lg_fit'),
       data:time.map((t,i)=>({x:t+tFitStart,y:fit[i]})),
       borderColor:colorFit,backgroundColor:colorFit,
       borderWidth:2.5,pointRadius:0,pointHitRadius:15,tension:0
@@ -3335,13 +3332,13 @@ function renderFitChart(){
     });
   }else{
     datasets.push({
-      label:'Data',
+      label:gL('lg_data'),
       data:time.map((t,i)=>({x:t,y:angle[i]})),
       borderColor:colorData,backgroundColor:colorData,
       borderWidth:1.5,pointRadius:0,pointHitRadius:15,tension:0,...(postUsesEncoderSimulation()?{stepped:true}:{})
     });
     datasets.push({
-      label:'Fit',
+      label:gL('lg_fit'),
       data:time.map((t,i)=>({x:t,y:fit[i]})),
       borderColor:colorFit,backgroundColor:colorFit,
       borderWidth:2.5,pointRadius:0,pointHitRadius:15,tension:0
@@ -4293,21 +4290,21 @@ function renderSysIdChart(){
   const tWinEnd=tStart+tObs[tObs.length-1];
   const shift=showAll?tStart:0;
   const meas=showAll
-    ?{label:'Measurement',data:tFull.map((t,i)=>({x:t,y:aFull[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0,
+    ?{label:gL('lg_meas'),data:tFull.map((t,i)=>({x:t,y:aFull[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0,
       segment:{borderColor:ctx=>{const x=ctx.p0.parsed.x;return(x>=tStart&&x<tWinEnd)?c.dr:colorGray;}}}
-    :{label:'Measurement',data:tObs.map((t,i)=>({x:t,y:angObs[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0};
+    :{label:gL('lg_meas'),data:tObs.map((t,i)=>({x:t,y:angObs[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0};
   mkChart('sysidChart',{
     type:'line',
     data:{datasets:[
       meas,
-      {label:'ODE (identified)',data:odeT.map((t,i)=>({x:t+shift,y:odeA[i]})),borderColor:c.dt,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
+      {label:gL('lg_ode'),data:odeT.map((t,i)=>({x:t+shift,y:odeA[i]})),borderColor:c.dt,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
     ]},
     options:{
       interaction:{mode:'nearest',intersect:true},
       hover:{mode:'nearest',intersect:true},
       scales:baseScaleOpts(gL('ax_time'),gL('ax_angle')),
       plugins:{
-        legend:baseLegend(['Measurement','ODE (identified)'],[c.dr,c.dt]),
+        legend:baseLegend([gL('lg_meas'),gL('lg_ode')],[c.dr,c.dt]),
         tooltip:{mode:'nearest',intersect:true}
       }
     }
@@ -4401,22 +4398,22 @@ function renderCmpChart(){
   const tWinEnd=tStart+tObs[tObs.length-1];
   const shift=showAll?tStart:0;
   const meas=showAll
-    ?{label:'Measurement',data:tFull.map((t,i)=>({x:t,y:aFull[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0,
+    ?{label:gL('lg_meas'),data:tFull.map((t,i)=>({x:t,y:aFull[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0,
       segment:{borderColor:ctx=>{const x=ctx.p0.parsed.x;return(x>=tStart&&x<tWinEnd)?c.dr:colorGray;}}}
-    :{label:'Measurement',data:tObs.map((t,i)=>({x:t,y:angObs[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0};
+    :{label:gL('lg_meas'),data:tObs.map((t,i)=>({x:t,y:angObs[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0};
   mkChart('cmpChart',{
     type:'line',
     data:{datasets:[
       meas,
-      {label:'Sinusoidal fit',data:tObs.map((t,i)=>({x:t+shift,y:sinFit[i]})),borderColor:colorSin,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
-      {label:'ODE (identified)',data:odeT.map((t,i)=>({x:t+shift,y:odeA[i]})),borderColor:c.dt,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
+      {label:gL('lg_sin'),data:tObs.map((t,i)=>({x:t+shift,y:sinFit[i]})),borderColor:colorSin,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
+      {label:gL('lg_ode'),data:odeT.map((t,i)=>({x:t+shift,y:odeA[i]})),borderColor:c.dt,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
     ]},
     options:{
       interaction:{mode:'nearest',intersect:true},
       hover:{mode:'nearest',intersect:true},
       scales:baseScaleOpts(gL('ax_time'),gL('ax_angle')),
       plugins:{
-        legend:baseLegend(['Measurement','Sinusoidal fit','ODE (identified)'],[c.dr,colorSin,c.dt]),
+        legend:baseLegend([gL('lg_meas'),gL('lg_sin'),gL('lg_ode')],[c.dr,colorSin,c.dt]),
         tooltip:{mode:'nearest',intersect:true}
       }
     }
