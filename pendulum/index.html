@@ -2602,7 +2602,7 @@ function integratePendulum(theta0_deg,omega0_deg,params,tspan,dt_s){
 // SIMULATOR (real-time)
 // ============================================================
 let simRAF=null,simRunning=false,simPaused=false;
-let simState={t:0,y:[0,0],params:{},speed:1,lastTS:null,sampleN:0};
+let simState={t:0,y:[0,0],params:{},speed:1,lastTS:null,sampleN:0,stepN:0};
 
 function getSimParams(){
   return{
@@ -2673,7 +2673,6 @@ document.getElementById('startSimBtn').onclick=()=>{
   if(store.postSource==='sim')renderPostDataChart();
   if(charts.acqChart){charts.acqChart.data.datasets[0].data=[];charts.acqChart.data.datasets[1].data=[];charts.acqChart.data.datasets[1].hidden=true;charts.acqChart.resetZoom();charts.acqChart.update('none');}
   document.getElementById('liveCount').textContent='0';
-  _sampleAcc=0;
   simPaused=false;
   simState={
     t:0,
@@ -2682,7 +2681,9 @@ document.getElementById('startSimBtn').onclick=()=>{
     speed:simSpeed,
     lastTS:null,
     sampleN:0,
+    stepN:0,
   };
+  simRestartSampling(); // first sample: the initial conditions, at t = 0
   simRunning=true;
   setSimBtnState('running');
   const sb=document.getElementById('serialStatus');sb.textContent='Running';sb.className='status-badge running';
@@ -2701,7 +2702,19 @@ function stopSim(){
 
 const SIM_DT=0.005;// ODE step 5 ms
 const SIM_SAMPLE=0.020;// push sample every 20 ms (matches Arduino)
-let _sampleAcc=0;
+const SIM_STEPS_PER_SAMPLE=Math.round(SIM_SAMPLE/SIM_DT);
+let _simAcc=0;// simulated time still to integrate, carried from one screen frame to the next
+
+// Sample n is the state after exactly n*SIM_STEPS_PER_SAMPLE steps of SIM_DT, so it is the state at
+// t = n*SIM_SAMPLE. (Before, the last step of each frame was shortened and a sample could be the state
+// up to SIM_DT later than its time stamp: a time jitter that became noise in the estimated velocity.)
+function simRestartSampling(){
+  _simAcc=0;
+  simState.t=0;
+  simState.stepN=0;
+  simState.sampleN=1;
+  pushAcqPoint(0,rad2deg(simState.y[0]),'sim',rad2deg(simState.y[1]));
+}
 
 function simLoop(ts){
   if(!simRunning)return;
@@ -2714,18 +2727,15 @@ function simLoop(ts){
   let wallDt=(now-simState.lastTS)/1000;
   simState.lastTS=now;
   wallDt=Math.min(wallDt,0.05); // cap at 50ms to avoid large jumps
-  const physDt=wallDt*simState.speed;
-  let elapsed=0;
-  while(elapsed<physDt){
-    const step=Math.min(SIM_DT,physDt-elapsed);
-    simState.t+=step;
-    simState.y=rk4Step(simState.y,step,pendulumDeriv,simState.params);
-    elapsed+=step;
-    _sampleAcc+=step;
-    if(_sampleAcc>=SIM_SAMPLE){
+  _simAcc+=wallDt*simState.speed;
+  while(_simAcc>=SIM_DT){
+    _simAcc-=SIM_DT;
+    simState.y=rk4Step(simState.y,SIM_DT,pendulumDeriv,simState.params);
+    simState.stepN++;
+    simState.t=simState.stepN*SIM_DT;
+    if(simState.stepN%SIM_STEPS_PER_SAMPLE===0){
       const exactT=simState.sampleN*SIM_SAMPLE;
       simState.sampleN++;
-      _sampleAcc-=SIM_SAMPLE;
       pushAcqPoint(exactT,rad2deg(simState.y[0]),'sim',rad2deg(simState.y[1]));
     }
   }
@@ -2834,13 +2844,6 @@ document.getElementById('clearBtn').onclick=()=>{
     serialStartTime=0;
   } else {
     store.sim={time:[],angle:[],omega:[]};
-    // If sim running: reset time so next sample starts from 0
-    if(simRunning){
-      simState.t=0;
-      simState.sampleN=0;
-      simState.lastTS=null; // force re-init of wall clock on next frame
-      _sampleAcc=0;
-    }
   }
   if(charts.acqChart){
     charts.acqChart.data.datasets[0].data=[];
@@ -2854,6 +2857,8 @@ document.getElementById('clearBtn').onclick=()=>{
   document.getElementById('saveBtn').disabled=true;
   updatePostInfo();
   if(store.postSource===(src==='hw'?'acq':'sim'))renderPostDataChart();
+  // Simulation still running: the record restarts at t = 0 with the present state
+  if(src!=='hw'&&simRunning){simState.lastTS=null;simRestartSampling();}
 };
 
 document.getElementById('saveBtn').onclick=()=>{
@@ -3665,13 +3670,79 @@ function numDeriv(time,signal){
   for(let i=1;i<signal.length-1;i++)d[i]=(signal[i+1]-signal[i-1])/(time[i+1]-time[i-1]);
   return d;
 }
-// Smoothed derivative — wider window to reduce quantization noise (used for phase portrait)
+// Difference over ±hw samples (the window is shortened at both ends of the record)
+function numDerivSpan(time,signal,hw,from,to){
+  const i0=from===undefined?0:from,i1=to===undefined?signal.length-1:to;
+  const d=new Array(i1-i0+1);
+  for(let i=i0;i<=i1;i++){
+    const lo=Math.max(i0,i-hw),hi=Math.min(i1,i+hw);
+    d[i-i0]=hi>lo?(signal[hi]-signal[lo])/(time[hi]-time[lo]):0;
+  }
+  return d;
+}
+// Slope at time[i] of the cubic fitted by least squares to the samples lo..hi
+function cubicFitSlope(time,signal,lo,hi,i){
+  const ti=time[i],h=Math.max(time[hi]-ti,ti-time[lo]);
+  const S=[0,0,0,0,0,0,0],B=[0,0,0,0];
+  for(let j=lo;j<=hi;j++){
+    const u=(time[j]-ti)/h,y=signal[j];
+    let p=1;
+    for(let k=0;k<7;k++){S[k]+=p;if(k<4)B[k]+=p*y;p*=u;}
+  }
+  // Normal equations M·a = B with M[r][c] = S[r+c]; Gauss elimination with partial pivoting
+  const M=[0,1,2,3].map(r=>[S[r],S[r+1],S[r+2],S[r+3],B[r]]);
+  for(let c=0;c<4;c++){
+    let piv=c;
+    for(let r=c+1;r<4;r++)if(Math.abs(M[r][c])>Math.abs(M[piv][c]))piv=r;
+    if(Math.abs(M[piv][c])<1e-12)return NaN;
+    if(piv!==c){const tmp=M[c];M[c]=M[piv];M[piv]=tmp;}
+    for(let r=c+1;r<4;r++){
+      const f=M[r][c]/M[c][c];
+      for(let k=c;k<5;k++)M[r][k]-=f*M[c][k];
+    }
+  }
+  const a=[0,0,0,0];
+  for(let r=3;r>=0;r--){
+    let v=M[r][4];
+    for(let k=r+1;k<4;k++)v-=M[r][k]*a[k];
+    a[r]=v/M[r][r];
+  }
+  return a[1]/h;
+}
+// Angular velocity from the measured angle. The record is processed afterwards, so the estimate at
+// one instant may use the samples that follow it: centred Savitzky–Golay derivative, i.e. the slope
+// of a cubic fitted to the samples within ±SG_HALF_WINDOW_S (±7 samples at 50 Hz). Near both ends of
+// the record the same cubic (first or last full window) is evaluated at the sample.
+// Chosen on bench recordings (encoder at 50 Hz, 0.1°): about half the error of the former difference
+// over ±2 samples; a parabola or a longer window flattens the velocity peaks of large oscillations.
+const SG_HALF_WINDOW_S=0.14;
 function numDerivSmooth(time,signal){
-  const hw=postUsesEncoderSimulation()?5:2; // half-window: 5 samples (100ms) for encoder, 2 (40ms) for continuous
-  const d=new Array(signal.length);
-  for(let i=0;i<signal.length;i++){
-    const lo=Math.max(0,i-hw),hi=Math.min(signal.length-1,i+hw);
-    d[i]=(signal[hi]-signal[lo])/(time[hi]-time[lo]);
+  const n=signal.length;
+  // Simulated coarse encoder (steps of several degrees): keep the wide difference
+  if(postUsesEncoderSimulation()||n<5)return numDerivSpan(time,signal,postUsesEncoderSimulation()?5:2);
+  const steps=[];
+  for(let i=1;i<n;i++){const s=time[i]-time[i-1];if(s>0)steps.push(s);}
+  if(!steps.length)return numDerivSpan(time,signal,2);
+  steps.sort((x,y)=>x-y);
+  const dt=steps[steps.length>>1];
+  const m=Math.min(200,Math.max(2,Math.round(SG_HALF_WINDOW_S/dt)));
+  const d=new Array(n);
+  // A gap in the time stamps (pause, lost samples) starts a new stretch: no fit across it
+  let a=0;
+  for(let i=1;i<=n;i++){
+    if(i<n){const s=time[i]-time[i-1];if(s>0&&s<=1.5*dt)continue;}
+    const b=i-1,len=b-a+1;
+    if(len<2*m+1){
+      const part=numDerivSpan(time,signal,2,a,b);
+      for(let k=0;k<len;k++)d[a+k]=part[k];
+    }else{
+      for(let k=a;k<=b;k++){
+        const lo=Math.min(Math.max(a,k-m),b-2*m);
+        const v=cubicFitSlope(time,signal,lo,lo+2*m,k);
+        d[k]=Number.isFinite(v)?v:(signal[Math.min(b,k+1)]-signal[Math.max(a,k-1)])/(time[Math.min(b,k+1)]-time[Math.max(a,k-1)]);
+      }
+    }
+    a=i;
   }
   return d;
 }
