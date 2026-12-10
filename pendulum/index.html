@@ -808,6 +808,9 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
             <button class="pan-btn" data-panel="sysid">
               <span id="t_a4_short">System ID</span>
             </button>
+            <button class="pan-btn" data-panel="cmp">
+              <span id="t_a5_short">Sine vs ODE</span>
+            </button>
           </div>
 
           <div class="footer-sb" style="margin-top:auto">
@@ -1065,6 +1068,45 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
             </div>
           </div>
 
+          <!-- Comparison: damped sinusoid and ODE fitted on the same window -->
+          <div class="post-panel analysis-panel" id="panel-cmp">
+            <div class="an-header">
+              <div class="an-title"><span id="t_a5">Comparison: sinusoidal fit vs. ODE</span><span id="encBadge_cmp" class="enc-badge" style="display:none"></span></div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <div id="cmpSpinner" style="display:none"><div class="spinner" style="width:18px;height:18px;border-width:2px"></div></div>
+                <label class="auto-rerun"><input type="checkbox" class="auto-rerun-chk" checked><span class="t-auto-rerun">Auto-rerun</span></label>
+                <button class="btn btn-sm analysis-run-btn" id="runCmpBtn">▶ <span id="t_run_cmp">Launch analysis</span></button>
+              </div>
+            </div>
+            <div class="post-scroll">
+              <div class="an-params">
+                <div class="form-group">
+                  <label class="form-label" for="cmp_ts">
+                    <span id="t_cmp_ts">T<sub>start</sub> (s)</span>
+                    <span class="val-badge" id="v_cmp_ts">0.0 s</span>
+                  </label>
+                  <input type="range" id="cmp_ts" value="0" min="0" max="60" step="0.1">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cmp_span">
+                    <span id="t_cmp_span">T<sub>span</sub> (s)</span>
+                    <span class="val-badge" id="v_cmp_span">20.0 s</span>
+                  </label>
+                  <input type="range" id="cmp_span" value="20" min="1" max="60" step="0.1">
+                </div>
+              </div>
+              <label style="display:flex;align-items:center;gap:6px;margin:8px 0 4px;font-size:13px;color:var(--text2);cursor:pointer;white-space:nowrap;width:max-content">
+                <input type="checkbox" id="cmpShowAll" checked style="width:14px;height:14px;cursor:pointer">
+                <span id="t_cmp_showall">Show full signal</span>
+              </label>
+              <div class="an-chart-wrap" style="height:340px"><canvas id="cmpChart"></canvas></div>
+              <div class="results-grid" style="grid-template-columns:repeat(2,minmax(0,280px))">
+                <div class="result-item"><div class="r-lbl" id="t_r_cmp_sin">RMSE sinusoidal fit (°)</div><div class="r-val" id="rCmpSin">—</div></div>
+                <div class="result-item"><div class="r-lbl" id="t_r_cmp_ode">RMSE ODE (°)</div><div class="r-val" id="rCmpOde">—</div></div>
+              </div>
+            </div>
+          </div>
+
         </div><!-- post-main -->
       </div>
     </div>
@@ -1280,7 +1322,7 @@ EN:{
   fit_conc_btn:'💡 What does this fit tell us?',
   per_flanco:'↑ 0°  (positive flank)',
   a2:'Period vs. time (zero crossings)',per_thr:'Angle threshold (°)',per_ti:'T<sub>start</sub> (s)',per_intro:'Every time the pendulum passes through equilibrium (θ = 0°) in the upward direction — coming from the negative side towards the positive — we call that instant a <strong>positive flank</strong>. The time between two consecutive positive flanks is exactly one <strong>oscillation period</strong>.<span style="display:block;height:7px"></span>As the pendulum loses energy through friction, its amplitude decreases. But what happens to the period? Does it stay constant? Does it increase? Decrease? The answer is not obvious… <strong>Run the analysis to find out!</strong><span style="display:block;height:7px"></span>The chart shows two overlapping curves: in <strong style="color:var(--text2)">grey</strong>, the pendulum signal θ(t) (right axis) as a visual reference. In <strong style="color:var(--data-t)">teal</strong>, the period measured cycle by cycle (left axis) — each point corresponds to a detected positive flank. The grey circles on the zero line mark the exact detection instants.',
-  a3:'Phase portrait  θ vs. dθ/dt',play:'Play',pause:'Pause',run_phase:'Launch analysis',run_fit:'Launch analysis',run_period:'Launch analysis',run_sysid:'Launch analysis',auto_rerun:'Auto-rerun',auto_rerun_tip:'Once the analysis has been launched, launch it again whenever a parameter changes',
+  a3:'Phase portrait  θ vs. dθ/dt',play:'Play',pause:'Pause',run_phase:'Launch analysis',run_fit:'Launch analysis',run_period:'Launch analysis',run_sysid:'Launch analysis',run_cmp:'Launch analysis',a5:'Comparison: sinusoidal fit vs. ODE',a5_short:'Sine vs ODE',cmp_ts:'T<sub>start</sub> (s)',cmp_span:'T<sub>span</sub> (s)',cmp_showall:'Show full signal',r_cmp_sin:'RMSE sinusoidal fit (°)',r_cmp_ode:'RMSE ODE (°)',auto_rerun:'Auto-rerun',auto_rerun_tip:'Once the analysis has been launched, launch it again whenever a parameter changes',
   a4:'System identification (ODE vs. measurement)',sid_ts:'T<sub>start</sub> (s)',sid_span:'T<sub>span</sub> (s)',sid_mass:'Assumed mass m (kg)',sysid_intro_btn:'💡 What are we identifying?',
   sysid_ident_note:'<strong>Non-separable parameters:</strong> from θ(t), we identify b/(mL²), not b and m separately. Different pairs (b, m) can give the same motion if this ratio stays the same.',
   rT:'Period T',rf:'Frequency',rA:'A (amplitude)',rth:'\u03b4 (decay)',rphi:'\u03c6 (phase)',rB:'B (offset)',rb:'Equivalent damping b',rm:'b/(mL²)',rLid:'Identified L (m)',rTfft:'Period (FFT)',rMaxA:'Max angle',rMaxO:'Max \u03c9',
@@ -1337,7 +1379,7 @@ FR:{
   fit_conc_btn:'💡 Que nous dit cet ajustement ?',
   per_flanco:'↑ 0°  (front montant)',
   a2:'Période vs temps (passages par zéro)',per_thr:'Seuil angle (°)',per_ti:'T<sub>départ</sub> (s)',per_intro:'Chaque fois que le pendule passe par l\'équilibre (θ = 0°) en direction montante — venant du côté négatif vers le positif — nous appelons cet instant un <strong>front montant</strong>. Le temps entre deux fronts montants consécutifs est exactement une <strong>période d\'oscillation</strong>.<span style="display:block;height:7px"></span>À mesure que le pendule perd de l\'énergie par frottement, son amplitude diminue. Mais que se passe-t-il avec la période ? Reste-t-elle constante ? Augmente-t-elle ? Diminue-t-elle ? La réponse n\'est pas évidente… <strong>Lancez l\'analyse pour le découvrir !</strong><span style="display:block;height:7px"></span>Le graphique montre deux courbes superposées : en <strong style="color:var(--text2)">gris</strong>, le signal θ(t) du pendule (axe droit), comme référence visuelle. En <strong style="color:var(--data-t)">vert</strong>, la période mesurée cycle par cycle (axe gauche) — chaque point correspond à un front montant détecté. Les cercles gris sur la ligne zéro marquent exactement les instants de détection.',
-  a3:'Portrait de phase  θ vs. dθ/dt',play:'Lecture',pause:'Pause',run_phase:'Lancer l\'analyse',run_fit:'Lancer l\'analyse',run_period:'Lancer l\'analyse',run_sysid:'Lancer l\'analyse',auto_rerun:'Relance auto',auto_rerun_tip:'Après un premier lancement, relancer l\'analyse à chaque changement de paramètre',
+  a3:'Portrait de phase  θ vs. dθ/dt',play:'Lecture',pause:'Pause',run_phase:'Lancer l\'analyse',run_fit:'Lancer l\'analyse',run_period:'Lancer l\'analyse',run_sysid:'Lancer l\'analyse',run_cmp:'Lancer l\'analyse',a5:'Comparaison : ajustement sinusoïdal vs EDO',a5_short:'Sinus vs EDO',cmp_ts:'T<sub>départ</sub> (s)',cmp_span:'T<sub>durée</sub> (s)',cmp_showall:'Afficher signal complet',r_cmp_sin:'RMSE ajustement sinusoïdal (°)',r_cmp_ode:'RMSE EDO (°)',auto_rerun:'Relance auto',auto_rerun_tip:'Après un premier lancement, relancer l\'analyse à chaque changement de paramètre',
   a4:'Identification de système (EDP vs. mesure)',sid_ts:'T<sub>départ</sub> (s)',sid_span:'T<sub>durée</sub> (s)',sid_mass:'Masse supposée m (kg)',sysid_intro_btn:'💡 Qu’identifie-t-on ?',
   sysid_ident_note:'<strong>Paramètres non séparables :</strong> à partir de θ(t), on identifie b/(mL²), pas b et m séparément. Plusieurs couples (b, m) peuvent produire le même mouvement si ce rapport reste identique.',
   rT:'Période T',rf:'Fréquence',rA:'A (amplitude)',rth:'\u03b4 (décroissance)',rphi:'\u03c6 (phase)',rB:'B (offset)',rb:'Amortissement b équiv.',rm:'b/(mL²)',rLid:'L identifié (m)',rTfft:'Période (FFT)',rMaxA:'Angle max',rMaxO:'\u03c9 max',
@@ -1394,7 +1436,7 @@ ES:{
   fit_conc_btn:'💡 ¿Qué nos dice este ajuste?',
   per_flanco:'↑ 0°  (flanco positivo)',
   a2:'Período vs tiempo (cruces por cero)',per_thr:'Umbral ángulo (°)',per_ti:'T<sub>inicio</sub> (s)',per_intro:'Cada vez que el péndulo pasa por el equilibrio (θ = 0°) en dirección ascendente — viniendo del lado negativo hacia el positivo — llamamos a ese instante un <strong>flanco positivo</strong>. El tiempo entre dos flancos positivos consecutivos es exactamente un <strong>período de oscilación</strong>.<span style="display:block;height:7px"></span>A medida que el péndulo pierde energía por rozamiento, su amplitud disminuye. ¿Pero qué pasa con el período? ¿Se mantiene constante? ¿Aumenta? ¿Disminuye? La respuesta no es obvia… <strong>¡Ejecutá el análisis para descubrirlo!</strong><span style="display:block;height:7px"></span>El gráfico muestra dos curvas superpuestas: en <strong style="color:var(--text2)">gris</strong>, la señal θ(t) del péndulo (eje derecho), como referencia visual. En <strong style="color:var(--data-t)">verde</strong>, el período medido ciclo a ciclo (eje izquierdo) — cada punto corresponde a un flanco positivo detectado. Los círculos grises sobre el eje cero marcan exactamente los instantes de detección.',
-  a3:'Diagrama de fase  θ vs. dθ/dt',play:'Reproducir',pause:'Pausar',run_phase:'Lanzar el análisis',run_fit:'Lanzar el análisis',run_period:'Lanzar el análisis',run_sysid:'Lanzar el análisis',auto_rerun:'Relanzar auto',auto_rerun_tip:'Tras un primer lanzamiento, relanzar el análisis cada vez que cambia un parámetro',
+  a3:'Diagrama de fase  θ vs. dθ/dt',play:'Reproducir',pause:'Pausar',run_phase:'Lanzar el análisis',run_fit:'Lanzar el análisis',run_period:'Lanzar el análisis',run_sysid:'Lanzar el análisis',run_cmp:'Lanzar el análisis',a5:'Comparación: ajuste senoidal vs EDO',a5_short:'Seno vs EDO',cmp_ts:'T<sub>inicio</sub> (s)',cmp_span:'T<sub>duración</sub> (s)',cmp_showall:'Mostrar señal completa',r_cmp_sin:'RMSE ajuste senoidal (°)',r_cmp_ode:'RMSE EDO (°)',auto_rerun:'Relanzar auto',auto_rerun_tip:'Tras un primer lanzamiento, relanzar el análisis cada vez que cambia un parámetro',
   a4:'Identificación de sistema (ODE vs. medición)',sid_ts:'T<sub>inicio</sub> (s)',sid_span:'T<sub>duración</sub> (s)',sid_mass:'Masa supuesta m (kg)',sysid_intro_btn:'💡 ¿Qué estamos identificando?',
   sysid_ident_note:'<strong>Parámetros no separables:</strong> a partir de θ(t), identificamos b/(mL²), no b y m por separado. Distintos pares (b, m) pueden producir el mismo movimiento si este cociente se mantiene igual.',
   rT:'Período T',rf:'Frecuencia',rA:'A (amplitud)',rth:'\u03b4 (decaimiento)',rphi:'\u03c6 (fase)',rB:'B (offset)',rb:'Amortiguamiento b equiv.',rm:'b/(mL²)',rLid:'L identificada (m)',rTfft:'Período (FFT)',rMaxA:'Ángulo máx',rMaxO:'\u03c9 máx',
@@ -1442,7 +1484,7 @@ function setLang(l){
     btn.classList.toggle('active',btn.dataset.lang===l);
   });
   const t=LANG[l]||LANG.EN;
-  const HTML_KEYS=/^hist_p|^hist_sys|^fit_eq_desc|^fit_r2_note|^fit_ts|^per_intro|^per_ti|^sid_|^sysid_/;
+  const HTML_KEYS=/^hist_p|^hist_sys|^fit_eq_desc|^fit_r2_note|^fit_ts|^per_intro|^per_ti|^sid_|^sysid_|^cmp_/;
   for(const[k,v]of Object.entries(t)){
     const el=document.getElementById('t_'+k);
     if(!el)continue;
@@ -2034,7 +2076,7 @@ function updateEncoderBadges(){
   const res=encRes().toFixed(2);
   const step=gL('enc_step')||'°/step';
   const txt=`⚙ ${proModePPR} PPR · ${res}${step}`;
-  ['data','fit','period','phase','sysid'].forEach(k=>{
+  ['data','fit','period','phase','sysid','cmp'].forEach(k=>{
     const el=document.getElementById('encBadge_'+k);
     if(!el)return;
     el.style.display=show?'inline':'none';
@@ -2147,7 +2189,7 @@ const g=9.81;
 // ============================================================
 const charts={};
 // Zoom, pan and Fit buttons: chart-interactions.js (same behaviour as the Plotly apps).
-const INTERACTIVE_CHARTS=['acqChart','postDataChart','fitChart','periodChart','thetaTimeChart','omegaTimeChart','phaseChart','sysidChart'];
+const INTERACTIVE_CHARTS=['acqChart','postDataChart','fitChart','periodChart','thetaTimeChart','omegaTimeChart','phaseChart','sysidChart','cmpChart'];
 const chartUi={};
 function fitTexts(){const L=LANG[curLang]||LANG.EN;return{fitX:L.fit_x,fitY:L.fit_y,fitAll:L.fit_all,zoomHint:L.zoom_hint};}
 function onChartViewChange(chart){
@@ -2238,6 +2280,7 @@ function updateAllChartsTheme(){
   // Re-render fitChart with new theme colors
   renderFitChart();
   renderSysIdChart();
+  renderCmpChart();
   if(document.getElementById('tab-edu').classList.contains('active'))updateAllEduCharts();
 }
 function updateChartLabels(){
@@ -2289,9 +2332,9 @@ function updateChartLabels(){
     ch.options.scales.y.title.text=L.ax_dtheta||'dθ/dt (°/s)';
     ch.update('none');
   }
-  // SysID chart: update axis titles in-place
-  if(charts.sysidChart){
-    const ch=charts.sysidChart;
+  // SysID and comparison charts: update axis titles in-place
+  for(const ch of [charts.sysidChart,charts.cmpChart]){
+    if(!ch)continue;
     ch.options.scales.x.title.text=L.ax_time||'Time (s)';
     ch.options.scales.y.title.text=L.ax_angle||'Angle (°)';
     ch.update('none');
@@ -3226,7 +3269,7 @@ function sinDecay(t,A,omega,theta,phi,B){return A*Math.exp(-theta*t)*Math.sin(om
 // Auto-rerun: once an analysis has been launched, changing one of its parameters launches it again
 // (a short delay after the last change, so that dragging a slider does not queue a run per step).
 let autoRerun=true;
-const analysisLaunched={fit:false,period:false,sysid:false};
+const analysisLaunched={fit:false,period:false,sysid:false,cmp:false};
 const autoRerunTimers={};
 function scheduleRerun(name,run){
   if(!autoRerun||!analysisLaunched[name])return;
@@ -4038,40 +4081,51 @@ function updateSysIdMassConversion(){
   const b=sysIdState.alpha*m*sysIdState.L*sysIdState.L;
   document.getElementById('rb_id').textContent=b.toFixed(4)+' N·m·s/rad';
 }
-function _runSysId(data){
-  const tstart=parseFloat(document.getElementById('sid_ts').value)||0;
-  const tspan=parseFloat(document.getElementById('sid_span').value)||20;
-  let{time,angle,omega}=data;
-  // Trim to [tstart, tstart+tspan]
-  let i0=time.findIndex(t=>t>=tstart);
-  if(i0<0){showToast('The System ID start time is after the end of the data. Choose an earlier start.');return;}
-  time=time.slice(i0);angle=angle.slice(i0);
-  if(Array.isArray(omega)&&omega.length===data.time.length)omega=omega.slice(i0);
-  const t0=time[0]; // start of the window, in the time of the record
-  time=time.map(t=>t-t0);
-  const tEnd=time.findIndex(t=>t>tspan);
-  if(tEnd>0){time=time.slice(0,tEnd);angle=angle.slice(0,tEnd);if(Array.isArray(omega))omega=omega.slice(0,tEnd);}
-  if(time.length<20){showToast('Not enough data in the System ID window. Try a longer duration or an earlier start.');return;}
-  // Use the actual start of the selected window as initial condition.
-  // Older versions jumped to the first maximum and hid the beginning of the signal.
-  const theta0=angle[0];
-  let om0=0;
-  if(Array.isArray(omega)&&Number.isFinite(omega[0])){
-    om0=omega[0];
-  }else{
-    // Centred estimate at the start of the window, computed on the whole record (the window alone
-    // would give a one-sided estimate there, noticeably worse as an initial condition)
-    const omegaFull=numDerivSmooth(data.time,data.angle);
-    om0=Number.isFinite(omegaFull[i0])?omegaFull[i0]:0;
+// Damped sinusoid A·exp(−δ·t)·sin(ω·t − φ) + B fitted by least squares on a whole window (time
+// starts at 0). Used by the comparison with the ODE; the "Sinusoidal fit" panel keeps its own
+// procedure (N periods, trim at a zero crossing).
+function fitDampedSine(time,angle){
+  const n=angle.length;
+  let mx=-Infinity,mn=Infinity,sum=0;
+  for(let i=0;i<n;i++){const v=angle[i];if(v>mx)mx=v;if(v<mn)mn=v;sum+=v;}
+  const Ag=(mx-mn)/2,Bg=sum/n;
+  const dt=time[1]-time[0];
+  const{freqs,amps}=computeFFT(angle.map(v=>v-Bg),dt);
+  let{period}=peakFreq(freqs,amps);
+  if(!Number.isFinite(period)||period<=0)period=1;
+  const omg=2*Math.PI/period;
+  const cost=([A,omega,delta,phi,B])=>{
+    if(A<0.01||delta<0||omega<0.01||A>360)return 1e12;
+    let s=0;
+    for(let i=0;i<n;i++){const r=sinDecay(time[i],A,omega,delta,phi,B)-angle[i];s+=r*r;}
+    return s;
+  };
+  let best=null;
+  for(const d of [0.01,0.05])for(const ph of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+    const r=nelderMead(cost,[Ag,omg,d,ph,Bg],{maxIter:3000});
+    if(!best||r.cost<best.cost)best=r;
   }
-  const tObs=time;
-  const angObs=angle;
-  const simulateAtObs=(params)=>{
+  const[A,omega,delta,phi,B]=best.x;
+  return{A,omega,delta,phi,B,fit:time.map(t=>sinDecay(t,A,omega,delta,phi,B)),rmse:Math.sqrt(best.cost/n)};
+}
+// Period of a pendulum of amplitude A, relative to its small-oscillation period: 1/AGM(1, cos(A/2))
+function periodFactor(amplDeg){
+  let a=1,b=Math.cos(deg2rad(Math.min(Math.abs(amplDeg),179))/2);
+  for(let i=0;i<8;i++){const an=(a+b)/2;b=Math.sqrt(a*b);a=an;}
+  return 1/a;
+}
+// Identification of θ'' = −(g/L)·sin θ − α·θ' on one window: tObs starts at 0, the initial conditions
+// (theta0, om0, in degrees) are taken from the measurement, [α, L] are fitted. Returns the mean square
+// error (deg²) and the ODE sampled at tObs.
+function identifyPendulum(tObs,angObs,theta0,om0){
+  const N=angObs.length;
+  const simulate=(params,n)=>{
     const simA=[];
     let y=[deg2rad(theta0),deg2rad(om0)];
     let t=0;
     const h=0.005;
-    for(const target of tObs){
+    for(let k=0;k<n;k++){
+      const target=tObs[k];
       while(t+h<target){
         y=rk4Step(y,h,pendulumDeriv,params);
         t+=h;
@@ -4085,25 +4139,33 @@ function _runSysId(data){
     }
     return simA;
   };
-  const cost=([alpha,L])=>{
-    if(alpha<0||alpha>200||L<=0||L>3)return 1e12;
-    const params={b:alpha*L*L,M:1,L};
-    const simA=simulateAtObs(params);
-    let s=0;const n=Math.min(angObs.length,simA.length);
+  const inside=(alpha,L)=>!(alpha<0||alpha>200||L<=0||L>3);
+  const costOn=n=>([alpha,L])=>{
+    if(!inside(alpha,L))return 1e12;
+    const simA=simulate({b:alpha*L*L,M:1,L},n);
+    let s=0;
     for(let i=0;i<n;i++){const r=simA[i]-angObs[i];s+=r*r;}
     return s/n;
   };
-  const residuals=([alpha,L])=>{
-    if(alpha<0||alpha>200||L<=0||L>3)return null;
-    const params={b:alpha*L*L,M:1,L};
-    const simA=simulateAtObs(params);
-    const r=new Array(angObs.length);
-    for(let i=0;i<r.length;i++)r[i]=simA[i]-angObs[i];
+  const residualsOn=n=>([alpha,L])=>{
+    if(!inside(alpha,L))return null;
+    const simA=simulate({b:alpha*L*L,M:1,L},n);
+    const r=new Array(n);
+    for(let i=0;i<n;i++)r[i]=simA[i]-angObs[i];
     return r;
   };
-  // ── Smart seed from data: L from observed period, alpha from log-decrement ──
+  // Both optimisers from the same start on the first n samples; the lower error wins
+  const race=(x0,n,nmIter)=>{
+    const cost=costOn(n);
+    const nmRes=nelderMead(cost,x0,{maxIter:nmIter,tol:1e-8});
+    const lmRes=levenbergMarquardt(residualsOn(n),x0,{maxIter:60,tol:1e-9});
+    const nmCost=Number.isFinite(nmRes.cost)?nmRes.cost:cost(nmRes.x);
+    const lmCost=Number.isFinite(lmRes.cost)?cost(lmRes.x):Infinity;
+    return lmCost<nmCost?{x:lmRes.x,cost:lmCost}:{x:nmRes.x,cost:nmCost};
+  };
+  // ── Seed from the data: L from the observed period, alpha from the log-decrement ──
   const Lg_slider=parseFloat(document.getElementById('sl_L').value)||0.5;
-  const meanA=angObs.reduce((a,b)=>a+b,0)/angObs.length;
+  const meanA=angObs.reduce((a,b)=>a+b,0)/N;
   const det=angObs.map(a=>a-meanA);
   const cross=[];
   for(let i=1;i<det.length;i++){
@@ -4137,17 +4199,75 @@ function _runSysId(data){
       }
     }
   }
-  const x0=[alpha0,L0];
-  // Race two optimizers from the same seed; keep the lower-MSE result.
-  const nmRes=nelderMead(cost,x0,{maxIter:3000,tol:1e-8});
-  const lmRes=levenbergMarquardt(residuals,x0,{maxIter:60,tol:1e-9});
-  const nmCost=Number.isFinite(nmRes.cost)?nmRes.cost:cost(nmRes.x);
-  const lmCost=Number.isFinite(lmRes.cost)?cost(lmRes.x):Infinity;
-  const[alpha_id,L_id]=lmCost<nmCost?lmRes.x:nmRes.x;
+  // Start 1 (the former one): median period of the window, taken as a small-oscillation period
+  let best=race([alpha0,L0],N,3000);
+  // Start 2: with large oscillations the period is longer than the small-oscillation one and changes
+  // along the window, and the error has several minima in L (the ODE slips by whole periods).
+  // So: L from the first period, corrected for its amplitude, and a few values around it, tried on a
+  // short beginning of the window (where a wrong L cannot slip by a period yet); then the window is
+  // extended step by step, each fit starting from the previous one.
+  if(cross.length>=2){
+    const T1=cross[1]-cross[0];
+    let A1=0;
+    for(let i=0;i<N&&tObs[i]<=cross[1];i++)if(tObs[i]>=cross[0])A1=Math.max(A1,Math.abs(det[i]));
+    const T0=T1/periodFactor(A1);
+    if(T0>0.05&&T0<10){
+      const Ls=g*T0*T0/(4*Math.PI*Math.PI);
+      let n=0;
+      while(n<N&&tObs[n]<1.5*T1)n++;
+      n=Math.min(N,Math.max(n,20));
+      let x=null,c=Infinity;
+      for(const k of [0.7,1,1.4]){
+        const r=race([alpha0,Math.min(Math.max(Ls*k,0.05),3)],n,300);
+        if(r.cost<c){c=r.cost;x=r.x;}
+      }
+      if(x){
+        for(n=Math.round(n*1.8);n<N;n=Math.round(n*1.8)){
+          const r=race(x,n,400);
+          if(Number.isFinite(r.cost)&&r.cost<1e11)x=r.x;
+        }
+        const r=race(x,N,3000);
+        if(r.cost<best.cost)best=r;
+      }
+    }
+  }
+  const[alpha,L]=best.x;
+  return{alpha,L,mse:best.cost,simAtObs:simulate({b:alpha*L*L,M:1,L},N)};
+}
+function _runSysId(data){
+  const tstart=parseFloat(document.getElementById('sid_ts').value)||0;
+  const tspan=parseFloat(document.getElementById('sid_span').value)||20;
+  let{time,angle,omega}=data;
+  // Trim to [tstart, tstart+tspan]
+  let i0=time.findIndex(t=>t>=tstart);
+  if(i0<0){showToast('The System ID start time is after the end of the data. Choose an earlier start.');return;}
+  time=time.slice(i0);angle=angle.slice(i0);
+  if(Array.isArray(omega)&&omega.length===data.time.length)omega=omega.slice(i0);
+  const t0=time[0]; // start of the window, in the time of the record
+  time=time.map(t=>t-t0);
+  const tEnd=time.findIndex(t=>t>tspan);
+  if(tEnd>0){time=time.slice(0,tEnd);angle=angle.slice(0,tEnd);if(Array.isArray(omega))omega=omega.slice(0,tEnd);}
+  if(time.length<20){showToast('Not enough data in the System ID window. Try a longer duration or an earlier start.');return;}
+  // Use the actual start of the selected window as initial condition.
+  // Older versions jumped to the first maximum and hid the beginning of the signal.
+  const theta0=angle[0];
+  let om0=0;
+  if(Array.isArray(omega)&&Number.isFinite(omega[0])){
+    om0=omega[0];
+  }else{
+    // Centred estimate at the start of the window, computed on the whole record (the window alone
+    // would give a one-sided estimate there, noticeably worse as an initial condition)
+    const omegaFull=numDerivSmooth(data.time,data.angle);
+    om0=Number.isFinite(omegaFull[i0])?omegaFull[i0]:0;
+  }
+  const tObs=time;
+  const angObs=angle;
+  const id=identifyPendulum(tObs,angObs,theta0,om0);
+  const alpha_id=id.alpha,L_id=id.L;
   // Final simulation with identified params
   const idParams={b:alpha_id*L_id*L_id,M:1,L:L_id};
   const res=integratePendulum(theta0,om0,idParams,tObs[tObs.length-1],0.005);
-  const resAtObs=simulateAtObs(idParams);
+  const resAtObs=id.simAtObs;
   // RMSE
   let rmse2=0;
   const n=Math.min(tObs.length,resAtObs.length);
@@ -4207,6 +4327,107 @@ bindAutoRerun('sysid',runSysId,['sid_ts','sid_span']);// the mass only rescales 
   ms.oninput=()=>updateSysIdSliders();
   updateSysIdSliders();
 })();
+
+// ============================================================
+// ANALYSIS ⑤: SINUSOIDAL FIT vs ODE, ON THE SAME WINDOW
+// ============================================================
+// Its own window (start and duration), independent of the other analyses. On that window: a damped
+// sinusoid (5 parameters) and the pendulum ODE (2 parameters, initial conditions from the
+// measurement) are fitted, and their RMS errors are shown side by side.
+let cmpState=null;
+function updateCmpSliders(data=null){
+  const ts=document.getElementById('cmp_ts');
+  const sp=document.getElementById('cmp_span');
+  if(data&&data.time&&data.time.length>1){
+    const maxT=data.time[data.time.length-1];
+    const step=Math.max(0.05,(maxT/200)).toFixed(2);
+    ts.max=Math.max(0,maxT).toFixed(1);
+    ts.step=step;
+    if(parseFloat(ts.value)>parseFloat(ts.max))ts.value=ts.max;
+    const remaining=Math.max(1,maxT-(parseFloat(ts.value)||0));
+    sp.max=remaining.toFixed(1);
+    sp.step=step;
+    if(parseFloat(sp.value)>remaining)sp.value=remaining.toFixed(1);
+  }
+  document.getElementById('v_cmp_ts').textContent=(parseFloat(ts.value)||0).toFixed(1)+' s';
+  document.getElementById('v_cmp_span').textContent=(parseFloat(sp.value)||0).toFixed(1)+' s';
+}
+function runCmp(){
+  const data=getPostData();
+  if(!data){showToast((LANG[curLang]||LANG.EN).no_data);return;}
+  analysisLaunched.cmp=true;
+  updateCmpSliders(data);
+  document.getElementById('cmpSpinner').style.display='flex';
+  setTimeout(()=>{
+    try{_runCmp(data);}finally{document.getElementById('cmpSpinner').style.display='none';}
+  },30);
+}
+function _runCmp(data){
+  const tstart=parseFloat(document.getElementById('cmp_ts').value)||0;
+  const tspan=parseFloat(document.getElementById('cmp_span').value)||20;
+  let{time,angle}=data;
+  const i0=time.findIndex(t=>t>=tstart);
+  if(i0<0){showToast('The start time is after the end of the data. Choose an earlier start.');return;}
+  time=time.slice(i0);angle=angle.slice(i0);
+  const t0=time[0]; // start of the window, in the time of the record
+  time=time.map(t=>t-t0);
+  const tEnd=time.findIndex(t=>t>tspan);
+  if(tEnd>0){time=time.slice(0,tEnd);angle=angle.slice(0,tEnd);}
+  if(time.length<20){showToast('Not enough data in the window. Try a longer duration or an earlier start.');return;}
+  // Initial conditions of the ODE: the measurement at the start of the window
+  const theta0=angle[0];
+  let om0=0;
+  if(Array.isArray(data.omega)&&data.omega.length===data.time.length&&Number.isFinite(data.omega[i0])){
+    om0=data.omega[i0];
+  }else{
+    const omegaFull=numDerivSmooth(data.time,data.angle);
+    om0=Number.isFinite(omegaFull[i0])?omegaFull[i0]:0;
+  }
+  const id=identifyPendulum(time,angle,theta0,om0);
+  const sine=fitDampedSine(time,angle);
+  const ode=integratePendulum(theta0,om0,{b:id.alpha*id.L*id.L,M:1,L:id.L},time[time.length-1],0.005);
+  cmpState={tFull:data.time,aFull:data.angle,tStart:t0,tObs:time,angObs:angle,sinFit:sine.fit,odeT:ode.time,odeA:ode.angle};
+  document.getElementById('rCmpSin').textContent=sine.rmse.toFixed(3)+'°';
+  document.getElementById('rCmpOde').textContent=Math.sqrt(id.mse).toFixed(3)+'°';
+  renderCmpChart();
+}
+function renderCmpChart(){
+  if(!cmpState)return;
+  const{tFull,aFull,tStart,tObs,angObs,sinFit,odeT,odeA}=cmpState;
+  const showAll=document.getElementById('cmpShowAll').checked;
+  const c=chartColors();
+  const colorSin=curTheme==='dark'?'#5088be':'#1d6fe8';
+  const colorGray=curTheme==='dark'?'#384858':'#b0bec5';
+  const tWinEnd=tStart+tObs[tObs.length-1];
+  const shift=showAll?tStart:0;
+  const meas=showAll
+    ?{label:'Measurement',data:tFull.map((t,i)=>({x:t,y:aFull[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0,
+      segment:{borderColor:ctx=>{const x=ctx.p0.parsed.x;return(x>=tStart&&x<tWinEnd)?c.dr:colorGray;}}}
+    :{label:'Measurement',data:tObs.map((t,i)=>({x:t,y:angObs[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0};
+  mkChart('cmpChart',{
+    type:'line',
+    data:{datasets:[
+      meas,
+      {label:'Sinusoidal fit',data:tObs.map((t,i)=>({x:t+shift,y:sinFit[i]})),borderColor:colorSin,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
+      {label:'ODE (identified)',data:odeT.map((t,i)=>({x:t+shift,y:odeA[i]})),borderColor:c.dt,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
+    ]},
+    options:{
+      interaction:{mode:'nearest',intersect:true},
+      hover:{mode:'nearest',intersect:true},
+      scales:baseScaleOpts(gL('ax_time'),gL('ax_angle')),
+      plugins:{
+        legend:baseLegend(['Measurement','Sinusoidal fit','ODE (identified)'],[c.dr,colorSin,c.dt]),
+        tooltip:{mode:'nearest',intersect:true}
+      }
+    }
+  });
+}
+document.getElementById('runCmpBtn').onclick=runCmp;
+bindAutoRerun('cmp',runCmp,['cmp_ts','cmp_span']);
+document.getElementById('cmp_ts').addEventListener('input',()=>updateCmpSliders());
+document.getElementById('cmp_span').addEventListener('input',()=>updateCmpSliders());
+document.getElementById('cmpShowAll').addEventListener('change',renderCmpChart);
+updateCmpSliders();
 
 // ============================================================
 // EDUCATIONAL DEMOS
