@@ -238,6 +238,8 @@ button,label,.btn,.tab-btn,.icon-btn,.lang-btn,.src-btn,.spd-btn,.psrc-tab,.pan-
 .an-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
 .analysis-panel .an-header{background:#eaf7f2;border-bottom-color:rgba(8,122,86,.28)}
 [data-theme="dark"] .analysis-panel .an-header{background:#0d2a2c;border-bottom-color:rgba(20,212,176,.26)}
+.auto-rerun{display:flex;align-items:center;gap:5px;margin-right:4px;font-size:12.5px;color:var(--text2);cursor:pointer;white-space:nowrap}
+.auto-rerun input{width:14px;height:14px;cursor:pointer;accent-color:#087a56}
 .an-title{font-size:14.5px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px}
 .analysis-panel .an-title{color:#064c37}
 [data-theme="dark"] .analysis-panel .an-title{color:#c8f4eb}
@@ -836,6 +838,7 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
               <div class="an-title"><span id="t_a1">Sinusoidal fit with exponential decay</span><span id="encBadge_fit" class="enc-badge" style="display:none"></span></div>
               <div style="display:flex;gap:6px;align-items:center">
                 <div id="fitSpinner" style="display:none"><div class="spinner" style="width:18px;height:18px;border-width:2px"></div></div>
+                <label class="auto-rerun"><input type="checkbox" class="auto-rerun-chk" checked><span class="t-auto-rerun">Auto-rerun</span></label>
                 <button class="btn btn-sm analysis-run-btn" id="runFitBtn">▶ <span id="t_run_fit">Launch analysis</span></button>
               </div>
             </div>
@@ -919,6 +922,7 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
               <div class="an-title"><span id="t_a2">Period vs. time (zero crossings)</span><span id="encBadge_period" class="enc-badge" style="display:none"></span></div>
               <div style="display:flex;gap:6px;align-items:center">
                 <div id="perSpinner" style="display:none"><div class="spinner" style="width:18px;height:18px;border-width:2px"></div></div>
+                <label class="auto-rerun"><input type="checkbox" class="auto-rerun-chk" checked><span class="t-auto-rerun">Auto-rerun</span></label>
                 <button class="btn btn-sm analysis-run-btn" id="runPeriodBtn">▶ <span id="t_run_period">Launch analysis</span></button>
               </div>
             </div>
@@ -995,6 +999,7 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
               <div class="an-title"><span id="t_a4">System identification (ODE vs. measurement)</span><span id="encBadge_sysid" class="enc-badge" style="display:none"></span></div>
               <div style="display:flex;gap:6px;align-items:center">
                 <div id="sidSpinner" style="display:none"><div class="spinner" style="width:18px;height:18px;border-width:2px"></div></div>
+                <label class="auto-rerun"><input type="checkbox" class="auto-rerun-chk" checked><span class="t-auto-rerun">Auto-rerun</span></label>
                 <button class="btn btn-sm analysis-run-btn" id="runSysIdBtn">▶ <span id="t_run_sysid">Launch analysis</span></button>
               </div>
             </div>
@@ -1271,7 +1276,7 @@ EN:{
   fit_conc_btn:'💡 What does this fit tell us?',
   per_flanco:'↑ 0°  (positive flank)',
   a2:'Period vs. time (zero crossings)',per_thr:'Angle threshold (°)',per_ti:'T<sub>start</sub> (s)',per_intro:'Every time the pendulum passes through equilibrium (θ = 0°) in the upward direction — coming from the negative side towards the positive — we call that instant a <strong>positive flank</strong>. The time between two consecutive positive flanks is exactly one <strong>oscillation period</strong>.<span style="display:block;height:7px"></span>As the pendulum loses energy through friction, its amplitude decreases. But what happens to the period? Does it stay constant? Does it increase? Decrease? The answer is not obvious… <strong>Run the analysis to find out!</strong><span style="display:block;height:7px"></span>The chart shows two overlapping curves: in <strong style="color:var(--text2)">grey</strong>, the pendulum signal θ(t) (right axis) as a visual reference. In <strong style="color:var(--data-t)">teal</strong>, the period measured cycle by cycle (left axis) — each point corresponds to a detected positive flank. The grey circles on the zero line mark the exact detection instants.',
-  a3:'Phase portrait  θ vs. dθ/dt',play:'Play',pause:'Pause',run_phase:'Launch analysis',run_fit:'Launch analysis',run_period:'Launch analysis',run_sysid:'Launch analysis',
+  a3:'Phase portrait  θ vs. dθ/dt',play:'Play',pause:'Pause',run_phase:'Launch analysis',run_fit:'Launch analysis',run_period:'Launch analysis',run_sysid:'Launch analysis',auto_rerun:'Auto-rerun',auto_rerun_tip:'Once the analysis has been launched, launch it again whenever a parameter changes',
   a4:'System identification (ODE vs. measurement)',sid_ts:'T<sub>start</sub> (s)',sid_span:'T<sub>span</sub> (s)',sid_mass:'Assumed mass m (kg)',sysid_intro_btn:'💡 What are we identifying?',
   sysid_ident_note:'<strong>Non-separable parameters:</strong> from θ(t), we identify b/(mL²), not b and m separately. Different pairs (b, m) can give the same motion if this ratio stays the same.',
   rT:'Period T',rf:'Frequency',rA:'A (amplitude)',rth:'\u03b4 (decay)',rphi:'\u03c6 (phase)',rB:'B (offset)',rb:'Equivalent damping b',rm:'b/(mL²)',rLid:'Identified L (m)',rTfft:'Period (FFT)',rMaxA:'Max angle',rMaxO:'Max \u03c9',
@@ -1328,7 +1333,7 @@ FR:{
   fit_conc_btn:'💡 Que nous dit cet ajustement ?',
   per_flanco:'↑ 0°  (front montant)',
   a2:'Période vs temps (passages par zéro)',per_thr:'Seuil angle (°)',per_ti:'T<sub>départ</sub> (s)',per_intro:'Chaque fois que le pendule passe par l\'équilibre (θ = 0°) en direction montante — venant du côté négatif vers le positif — nous appelons cet instant un <strong>front montant</strong>. Le temps entre deux fronts montants consécutifs est exactement une <strong>période d\'oscillation</strong>.<span style="display:block;height:7px"></span>À mesure que le pendule perd de l\'énergie par frottement, son amplitude diminue. Mais que se passe-t-il avec la période ? Reste-t-elle constante ? Augmente-t-elle ? Diminue-t-elle ? La réponse n\'est pas évidente… <strong>Lancez l\'analyse pour le découvrir !</strong><span style="display:block;height:7px"></span>Le graphique montre deux courbes superposées : en <strong style="color:var(--text2)">gris</strong>, le signal θ(t) du pendule (axe droit), comme référence visuelle. En <strong style="color:var(--data-t)">vert</strong>, la période mesurée cycle par cycle (axe gauche) — chaque point correspond à un front montant détecté. Les cercles gris sur la ligne zéro marquent exactement les instants de détection.',
-  a3:'Portrait de phase  θ vs. dθ/dt',play:'Lecture',pause:'Pause',run_phase:'Lancer l\'analyse',run_fit:'Lancer l\'analyse',run_period:'Lancer l\'analyse',run_sysid:'Lancer l\'analyse',
+  a3:'Portrait de phase  θ vs. dθ/dt',play:'Lecture',pause:'Pause',run_phase:'Lancer l\'analyse',run_fit:'Lancer l\'analyse',run_period:'Lancer l\'analyse',run_sysid:'Lancer l\'analyse',auto_rerun:'Relance auto',auto_rerun_tip:'Après un premier lancement, relancer l\'analyse à chaque changement de paramètre',
   a4:'Identification de système (EDP vs. mesure)',sid_ts:'T<sub>départ</sub> (s)',sid_span:'T<sub>durée</sub> (s)',sid_mass:'Masse supposée m (kg)',sysid_intro_btn:'💡 Qu’identifie-t-on ?',
   sysid_ident_note:'<strong>Paramètres non séparables :</strong> à partir de θ(t), on identifie b/(mL²), pas b et m séparément. Plusieurs couples (b, m) peuvent produire le même mouvement si ce rapport reste identique.',
   rT:'Période T',rf:'Fréquence',rA:'A (amplitude)',rth:'\u03b4 (décroissance)',rphi:'\u03c6 (phase)',rB:'B (offset)',rb:'Amortissement b équiv.',rm:'b/(mL²)',rLid:'L identifié (m)',rTfft:'Période (FFT)',rMaxA:'Angle max',rMaxO:'\u03c9 max',
@@ -1385,7 +1390,7 @@ ES:{
   fit_conc_btn:'💡 ¿Qué nos dice este ajuste?',
   per_flanco:'↑ 0°  (flanco positivo)',
   a2:'Período vs tiempo (cruces por cero)',per_thr:'Umbral ángulo (°)',per_ti:'T<sub>inicio</sub> (s)',per_intro:'Cada vez que el péndulo pasa por el equilibrio (θ = 0°) en dirección ascendente — viniendo del lado negativo hacia el positivo — llamamos a ese instante un <strong>flanco positivo</strong>. El tiempo entre dos flancos positivos consecutivos es exactamente un <strong>período de oscilación</strong>.<span style="display:block;height:7px"></span>A medida que el péndulo pierde energía por rozamiento, su amplitud disminuye. ¿Pero qué pasa con el período? ¿Se mantiene constante? ¿Aumenta? ¿Disminuye? La respuesta no es obvia… <strong>¡Ejecutá el análisis para descubrirlo!</strong><span style="display:block;height:7px"></span>El gráfico muestra dos curvas superpuestas: en <strong style="color:var(--text2)">gris</strong>, la señal θ(t) del péndulo (eje derecho), como referencia visual. En <strong style="color:var(--data-t)">verde</strong>, el período medido ciclo a ciclo (eje izquierdo) — cada punto corresponde a un flanco positivo detectado. Los círculos grises sobre el eje cero marcan exactamente los instantes de detección.',
-  a3:'Diagrama de fase  θ vs. dθ/dt',play:'Reproducir',pause:'Pausar',run_phase:'Lanzar el análisis',run_fit:'Lanzar el análisis',run_period:'Lanzar el análisis',run_sysid:'Lanzar el análisis',
+  a3:'Diagrama de fase  θ vs. dθ/dt',play:'Reproducir',pause:'Pausar',run_phase:'Lanzar el análisis',run_fit:'Lanzar el análisis',run_period:'Lanzar el análisis',run_sysid:'Lanzar el análisis',auto_rerun:'Relanzar auto',auto_rerun_tip:'Tras un primer lanzamiento, relanzar el análisis cada vez que cambia un parámetro',
   a4:'Identificación de sistema (ODE vs. medición)',sid_ts:'T<sub>inicio</sub> (s)',sid_span:'T<sub>duración</sub> (s)',sid_mass:'Masa supuesta m (kg)',sysid_intro_btn:'💡 ¿Qué estamos identificando?',
   sysid_ident_note:'<strong>Parámetros no separables:</strong> a partir de θ(t), identificamos b/(mL²), no b y m por separado. Distintos pares (b, m) pueden producir el mismo movimiento si este cociente se mantiene igual.',
   rT:'Período T',rf:'Frecuencia',rA:'A (amplitud)',rth:'\u03b4 (decaimiento)',rphi:'\u03c6 (fase)',rB:'B (offset)',rb:'Amortiguamiento b equiv.',rm:'b/(mL²)',rLid:'L identificada (m)',rTfft:'Período (FFT)',rMaxA:'Ángulo máx',rMaxO:'\u03c9 máx',
@@ -1440,6 +1445,10 @@ function setLang(l){
     if(HTML_KEYS.test(k))el.innerHTML=v;
     else el.textContent=v;
   }
+  document.querySelectorAll('.t-auto-rerun').forEach(el=>{
+    el.textContent=t.auto_rerun||LANG.EN.auto_rerun;
+    el.parentElement.title=t.auto_rerun_tip||LANG.EN.auto_rerun_tip;
+  });
   // sync autoscale button text
   const asb=document.getElementById('autoscaleBtn');
   if(asb&&t.autoscale){const sp=document.getElementById('t_autoscale');if(sp)sp.textContent=t.autoscale;}
@@ -3209,6 +3218,27 @@ function solveLinear(A,b){
 // ============================================================
 function sinDecay(t,A,omega,theta,phi,B){return A*Math.exp(-theta*t)*Math.sin(omega*t-phi)+B;}
 
+// Auto-rerun: once an analysis has been launched, changing one of its parameters launches it again
+// (a short delay after the last change, so that dragging a slider does not queue a run per step).
+let autoRerun=true;
+const analysisLaunched={fit:false,period:false,sysid:false};
+const autoRerunTimers={};
+function scheduleRerun(name,run){
+  if(!autoRerun||!analysisLaunched[name])return;
+  clearTimeout(autoRerunTimers[name]);
+  autoRerunTimers[name]=setTimeout(run,250);
+}
+function bindAutoRerun(name,run,inputIds,changeIds){
+  inputIds.forEach(id=>document.getElementById(id).addEventListener('input',()=>scheduleRerun(name,run)));
+  (changeIds||[]).forEach(id=>document.getElementById(id).addEventListener('change',()=>scheduleRerun(name,run)));
+}
+document.querySelectorAll('.auto-rerun-chk').forEach(chk=>{
+  chk.addEventListener('change',()=>{
+    autoRerun=chk.checked;
+    document.querySelectorAll('.auto-rerun-chk').forEach(x=>{x.checked=autoRerun;});
+  });
+});
+
 let fitState=null; // stored for theme re-render
 
 function renderFitChart(){
@@ -3321,6 +3351,7 @@ function renderFitChart(){
 function runFit(){
   const data=getPostData();
   if(!data){showToast((LANG[curLang]||LANG.EN).no_data);return;}
+  analysisLaunched.fit=true;
   // Update slider max to match data duration
   const maxT=data.time[data.time.length-1];
   const sl=document.getElementById('fit_ts');
@@ -3433,6 +3464,7 @@ function _runFit(data){
   renderFitChart();
 }
 document.getElementById('runFitBtn').onclick=runFit;
+bindAutoRerun('fit',runFit,['fit_ts','fit_np'],['fitZeroCross']);
 
 // T_start slider binding
 (function(){
@@ -3473,6 +3505,7 @@ document.getElementById('rmseModal').addEventListener('click',e=>{
 function runPeriod(){
   const data=getPostData();
   if(!data){showToast((LANG[curLang]||LANG.EN).no_data);return;}
+  analysisLaunched.period=true;
   // Update T_start slider range to match data duration
   const maxT=data.time[data.time.length-1];
   const sl=document.getElementById('per_ts');
@@ -3658,6 +3691,7 @@ function _runPeriod(data){
   });
 }
 document.getElementById('runPeriodBtn').onclick=runPeriod;
+bindAutoRerun('period',runPeriod,['per_ts','per_thresh']);
 
 // ============================================================
 // ANALYSIS ③: PHASE PORTRAIT
@@ -3961,6 +3995,7 @@ let sysIdState=null;
 function runSysId(){
   const data=getPostData();
   if(!data){showToast((LANG[curLang]||LANG.EN).no_data);return;}
+  analysisLaunched.sysid=true;
   updateSysIdSliders(data);
   document.getElementById('sidSpinner').style.display='flex';
   setTimeout(()=>{
@@ -4137,6 +4172,7 @@ function _runSysId(data){
   });
 }
 document.getElementById('runSysIdBtn').onclick=runSysId;
+bindAutoRerun('sysid',runSysId,['sid_ts','sid_span']);// the mass only rescales b: already updated live
 
 // System ID window sliders
 (function(){
