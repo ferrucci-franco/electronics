@@ -1028,6 +1028,10 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
                   </button>
                 </div>
               </div>
+              <label style="display:flex;align-items:center;gap:6px;margin:8px 0 4px;font-size:13px;color:var(--text2);cursor:pointer;white-space:nowrap;width:max-content">
+                <input type="checkbox" id="sidShowAll" checked style="width:14px;height:14px;cursor:pointer">
+                <span id="t_sid_showall">Show full signal</span>
+              </label>
               <div class="an-chart-wrap" style="height:340px"><canvas id="sysidChart"></canvas></div>
               <div class="results-grid">
                 <div class="result-item"><div class="r-lbl" id="t_rLid">Length L (m)</div><div class="r-val accent" id="rL_id">—</div></div>
@@ -1270,7 +1274,7 @@ EN:{
   start_sim:'Start',pause_sim:'Pause',resume_sim:'Resume',stop_sim:'Stop',
   post_src:'Data source',post_analysis:'Analysis',data_short:'Data',data_title:'Selected data',a1_short:'Sinusoidal fit',a2_short:'Period vs. time',a3_short:'Phase portrait',a4_short:'System ID',ps_acq:'Acquisition',ps_sim:'Simulation',ps_csv:'Load CSV',
   a1:'Sinusoidal fit with exponential decay',fit_ts:'T<sub>start</sub> (s)',fit_np:'N periods',
-  fit_zc:'Trim to first zero crossing',fit_showall:'Show full signal',
+  fit_zc:'Trim to first zero crossing',fit_showall:'Show full signal',sid_showall:'Show full signal',
   fit_eq_desc:'<strong>θ(t)</strong> is the pendulum angle [°] as a function of time. We fit this damped sinusoidal model over the selected window: <strong>A</strong> = initial amplitude [°], <strong>δ</strong> = exponential decay rate [s⁻¹], <strong>ω = 2π/T</strong> = angular frequency [rad/s], <strong>f = 1/T</strong> = oscillation frequency [Hz], <strong>φ</strong> = phase offset [rad], <strong>B</strong> = DC offset [°]. Dashed lines = decay envelope ±A·e<sup>−δt</sup>.',
   fit_r2_note:'<strong>R²</strong> (coefficient of determination) measures how well the model explains data variance: R² = 1 − SS<sub>res</sub>/SS<sub>tot</sub>, where SS<sub>res</sub> = Σ(θ<sub>data</sub> − θ<sub>fit</sub>)² and SS<sub>tot</sub> = Σ(θ<sub>data</sub> − θ̄)². R² = 1 means perfect fit; R² &gt; 0.99 is excellent; R² &lt; 0.95 suggests poor fit.',
   fit_conc_btn:'💡 What does this fit tell us?',
@@ -1327,7 +1331,7 @@ FR:{
   start_sim:'Démarrer',pause_sim:'Pause',resume_sim:'Reprendre',stop_sim:'Arrêter',
   post_src:'Source',post_analysis:'Analyse',data_short:'Données',data_title:'Données sélectionnées',a1_short:'Ajustement sinus.',a2_short:'Période vs temps',a3_short:'Portrait de phase',a4_short:'Identif. système',ps_acq:'Acquisition',ps_sim:'Simulation',ps_csv:'Charger CSV',
   a1:'Ajustement sinusoïdal à décroissance exponentielle',fit_ts:'T<sub>départ</sub> (s)',fit_np:'N périodes',
-  fit_zc:'Recouper au 1er passage par zéro',fit_showall:'Afficher signal complet',
+  fit_zc:'Recouper au 1er passage par zéro',fit_showall:'Afficher signal complet',sid_showall:'Afficher signal complet',
   fit_eq_desc:'<strong>θ(t)</strong> est l\'angle du pendule [°] en fonction du temps. Nous ajustons ce modèle sur la fenêtre sélectionnée : <strong>A</strong> = amplitude initiale [°], <strong>δ</strong> = taux de décroissance exponentielle [s⁻¹], <strong>ω = 2π/T</strong> = fréquence angulaire [rad/s], <strong>f = 1/T</strong> = fréquence d\'oscillation [Hz], <strong>φ</strong> = déphasage [rad], <strong>B</strong> = offset continu [°]. Pointillés = enveloppe ±A·e<sup>−δt</sup>.',
   fit_r2_note:'<strong>R²</strong> (coefficient de détermination) mesure la qualité de l\'ajustement : R² = 1 − SS<sub>rés</sub>/SS<sub>tot</sub>. R² = 1 = ajustement parfait ; R² &gt; 0,99 = excellent ; R² &lt; 0,95 = ajustement insuffisant.',
   fit_conc_btn:'💡 Que nous dit cet ajustement ?',
@@ -1384,7 +1388,7 @@ ES:{
   start_sim:'Iniciar',pause_sim:'Pausar',resume_sim:'Reanudar',stop_sim:'Detener',
   post_src:'Fuente de datos',post_analysis:'Análisis',data_short:'Datos',data_title:'Datos seleccionados',a1_short:'Ajuste sinusoidal',a2_short:'Período vs tiempo',a3_short:'Diagrama de fase',a4_short:'Identif. sistema',ps_acq:'Adquisición',ps_sim:'Simulación',ps_csv:'Cargar CSV',
   a1:'Ajuste sinusoidal con decaimiento exponencial',fit_ts:'T<sub>inicio</sub> (s)',fit_np:'N períodos',
-  fit_zc:'Recortar al primer cruce por cero',fit_showall:'Mostrar señal completa',
+  fit_zc:'Recortar al primer cruce por cero',fit_showall:'Mostrar señal completa',sid_showall:'Mostrar señal completa',
   fit_eq_desc:'<strong>θ(t)</strong> es el ángulo del péndulo [°] en función del tiempo. Ajustamos este modelo sinusoidal amortiguado en la ventana seleccionada: <strong>A</strong> = amplitud inicial [°], <strong>δ</strong> = tasa de decaimiento exponencial [s⁻¹], <strong>ω = 2π/T</strong> = frecuencia angular [rad/s], <strong>f = 1/T</strong> = frecuencia de oscilación [Hz], <strong>φ</strong> = desfase [rad], <strong>B</strong> = offset DC [°]. Líneas de puntos = envolvente ±A·e<sup>−δt</sup>.',
   fit_r2_note:'<strong>R²</strong> (coeficiente de determinación) mide la calidad del ajuste: R² = 1 − SS<sub>res</sub>/SS<sub>tot</sub>. R² = 1 = ajuste perfecto; R² &gt; 0,99 = excelente; R² &lt; 0,95 = ajuste insuficiente.',
   fit_conc_btn:'💡 ¿Qué nos dice este ajuste?',
@@ -2233,6 +2237,7 @@ function updateAllChartsTheme(){
   renderPostDataChart();
   // Re-render fitChart with new theme colors
   renderFitChart();
+  renderSysIdChart();
   if(document.getElementById('tab-edu').classList.contains('active'))updateAllEduCharts();
 }
 function updateChartLabels(){
@@ -4042,7 +4047,7 @@ function _runSysId(data){
   if(i0<0){showToast('The System ID start time is after the end of the data. Choose an earlier start.');return;}
   time=time.slice(i0);angle=angle.slice(i0);
   if(Array.isArray(omega)&&omega.length===data.time.length)omega=omega.slice(i0);
-  const t0=time[0];
+  const t0=time[0]; // start of the window, in the time of the record
   time=time.map(t=>t-t0);
   const tEnd=time.findIndex(t=>t>tspan);
   if(tEnd>0){time=time.slice(0,tEnd);angle=angle.slice(0,tEnd);if(Array.isArray(omega))omega=omega.slice(0,tEnd);}
@@ -4054,8 +4059,10 @@ function _runSysId(data){
   if(Array.isArray(omega)&&Number.isFinite(omega[0])){
     om0=omega[0];
   }else{
-    const omega_=numDerivSmooth(time,angle);
-    om0=Number.isFinite(omega_[0])?omega_[0]:0;
+    // Centred estimate at the start of the window, computed on the whole record (the window alone
+    // would give a one-sided estimate there, noticeably worse as an initial condition)
+    const omegaFull=numDerivSmooth(data.time,data.angle);
+    om0=Number.isFinite(omegaFull[i0])?omegaFull[i0]:0;
   }
   const tObs=time;
   const angObs=angle;
@@ -4147,18 +4154,33 @@ function _runSysId(data){
   for(let i=0;i<n;i++){const d=resAtObs[i]-angObs[i];rmse2+=d*d;}
   const rmse=Math.sqrt(rmse2/n);
   // Update results
-  sysIdState={alpha:alpha_id,L:L_id};
+  sysIdState={alpha:alpha_id,L:L_id,tFull:data.time,aFull:data.angle,tStart:t0,tObs,angObs,odeT:res.time,odeA:res.angle};
   updateSysIdMassConversion();
   document.getElementById('rm_id').textContent=alpha_id.toFixed(4)+' s⁻¹';
   document.getElementById('rL_id').textContent=L_id.toFixed(4);
   document.getElementById('rRMSE').textContent=rmse.toFixed(3)+'°';
-  // Chart
+  renderSysIdChart();
+}
+// Chart of the identification. With "show full signal": the whole record on its own time axis, grey
+// outside the identified window, and the ODE drawn over the window. Without it: the window alone,
+// with the time counted from its start.
+function renderSysIdChart(){
+  if(!sysIdState||!sysIdState.tObs)return;
+  const{tFull,aFull,tStart,tObs,angObs,odeT,odeA}=sysIdState;
+  const showAll=document.getElementById('sidShowAll').checked;
   const c=chartColors();
+  const colorGray=curTheme==='dark'?'#384858':'#b0bec5';
+  const tWinEnd=tStart+tObs[tObs.length-1];
+  const shift=showAll?tStart:0;
+  const meas=showAll
+    ?{label:'Measurement',data:tFull.map((t,i)=>({x:t,y:aFull[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0,
+      segment:{borderColor:ctx=>{const x=ctx.p0.parsed.x;return(x>=tStart&&x<tWinEnd)?c.dr:colorGray;}}}
+    :{label:'Measurement',data:tObs.map((t,i)=>({x:t,y:angObs[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0};
   mkChart('sysidChart',{
     type:'line',
     data:{datasets:[
-      {label:'Measurement',data:tObs.map((t,i)=>({x:t,y:angObs[i]})),borderColor:c.dr,borderWidth:1.5,pointRadius:0,pointHitRadius:12,tension:0},
-      {label:'ODE (identified)',data:res.time.map((t,i)=>({x:t,y:res.angle[i]})),borderColor:c.dt,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
+      meas,
+      {label:'ODE (identified)',data:odeT.map((t,i)=>({x:t+shift,y:odeA[i]})),borderColor:c.dt,borderWidth:2,pointRadius:0,pointHitRadius:12,tension:0},
     ]},
     options:{
       interaction:{mode:'nearest',intersect:true},
@@ -4171,6 +4193,7 @@ function _runSysId(data){
     }
   });
 }
+document.getElementById('sidShowAll').addEventListener('change',renderSysIdChart);
 document.getElementById('runSysIdBtn').onclick=runSysId;
 bindAutoRerun('sysid',runSysId,['sid_ts','sid_span']);// the mass only rescales b: already updated live
 
