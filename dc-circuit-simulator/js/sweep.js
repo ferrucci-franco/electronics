@@ -409,6 +409,7 @@
       const same = s.ys.find(o => (y.n && o.n && app.nodeAt(o.n) === app.nodeAt(y.n)) || (y.id && o.id === y.id && o.q === y.q));
       if (same) {
         if (time && !s.t) { app.checkpoint(); s.t = 1; stopPick(); app.commit(); return; }
+        if (!time && !s.x) { startPick('x'); return; }
         app.toast(t('sw_already')); return;
       }
       app.checkpoint();
@@ -429,7 +430,7 @@
       const cv = curve(y, app.circuit, app.net);
       if (cv) axisU = cv.u;
       if (time) { s.t = 1; stopPick(); app.sel.clear(); }
-      if (!s.x && !s.t) startPick('x'); else if (!fresh) app.toast(t('sw_added'));
+      if (!s.x && (!s.t || !time)) startPick('x'); else if (!fresh) app.toast(t('sw_added'));
       app.commit();
     }
     // the selection toolbar: a wire gives its node voltage; a component, the quantity chosen in a small menu
@@ -593,10 +594,7 @@
       const csv = () => { csvB.title = tp('sw_csv'); K(csvB, 'csv'); const sp = el('span', 'sw-grow'); return [sp, csvB]; };
       if (!c || picking === 'x') {
         if (s.t) {
-          // against time only: a transfer plot can be added
-          const ab = K(btn('+ ' + esc(t('sw_add_x')), () => startPick('x'), 'sw-fam'), 'addx');
-          ab.title = tp('sw_pick');
-          xrow.appendChild(ab);
+          // (the oscilloscope shows time only: a transfer plot is opened from its own button, «Plot against a value»)
           zonesSel(xrow);
           for (const e of csv()) xrow.appendChild(e);
           return;
