@@ -706,6 +706,7 @@
     // (drawn into a box aside and put in place only when it changed: a live refresh, 30 times a second while a
     // source varies, must not replace the item under the pointer between press and release; the handlers read
     // the sweep as it is when clicked)
+    const UORD = ['V', 'A', 'W'], UNAME = { V: 'sw_u_v', A: 'sw_u_a', W: 'sw_u_w' };
     function renderLegend(cvs) {
       const out = legend;
       const legendBox = document.createElement('div');
@@ -714,15 +715,28 @@
     }
     function fillLegend(legend, cvs) {
       const s = sw(), fam = data && data.runs.length > 1 ? data.runs : null;
+      // voltages and currents (and powers) are not on the same axis: with several units, a selector says which
+      // the plot shows, and the legend lists only those curves
+      const units = [];
+      for (const q of cvs) if (q && !units.includes(q.u)) units.push(q.u);
+      units.sort((a, b) => UORD.indexOf(a) - UORD.indexOf(b));
+      if (units.length > 1) {
+        const seg = el('span', 'seg sw-units');
+        for (const u of units) {
+          const n = cvs.filter(q => q && q.u === u).length;
+          const b = btn((UNAME[u] ? t(UNAME[u]) : u) + ' (' + n + ')', () => { if (axisU === u) return; axisU = u; update(false); }, u === axisU ? 'active' : '');
+          b.title = tp('sw_axis');
+          seg.appendChild(b);
+        }
+        legend.appendChild(seg);
+      }
       s.ys.forEach((y, j) => {
         const cvv = cvs[j];
-        if (!cvv) return;
-        const off = cvv.u !== axisU;
-        const it = el('span', 'sw-item' + (off ? ' off' : ''));
+        if (!cvv || cvv.u !== axisU) return;
+        const it = el('span', 'sw-item');
         // with a family the colours are the values of the family, the curves differ by their line
         const swatch = fam ? `<i class="sw ln${dashIdx(s, y)}" style="border-color:var(--fg)"></i>` : `<i class="sw" style="background:${DCS.iv.slot(y.c)}"></i>`;
         const nm = el('span', 'sw-name', swatch + sub(cvv.name));
-        if (off) { nm.title = tp('sw_axis'); nm.addEventListener('click', () => { axisU = cvv.u; update(false); }); }
         it.appendChild(nm);
         const x = btn('✕', () => { const s2 = sw(); if (!s2 || !s2.ys[j]) return; app.checkpoint(); s2.ys.splice(j, 1); if (!s2.ys.length) delete app.circuit.sweep; app.commit(); }, 'sw-del');
         x.title = tp('sw_remove');

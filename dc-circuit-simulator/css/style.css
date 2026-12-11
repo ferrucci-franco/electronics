@@ -550,7 +550,8 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .sw-legend{display:flex; flex-wrap:wrap; gap:2px 10px; font-size:12.5px; color:var(--fg)}
 .sw-legend:empty{display:none}
 .sw-item{display:inline-flex; align-items:center}
-.sw-item.off .sw-name{opacity:.5; cursor:pointer; text-decoration:underline dotted}
+.sw-legend .seg.sw-units{margin-right:4px; border-radius:8px}
+.sw-legend .seg.sw-units button{padding:1px 9px; min-height:22px; font-size:12px}
 .sw-legend i.sw{display:inline-block; width:14px; height:3px; border-radius:2px; margin-right:5px; vertical-align:middle}
 .sw-legend .sw-del{padding:0 5px; min-height:20px; font-size:11px; border:none; background:none; color:var(--muted); cursor:pointer}
 /* the plots of the window: the transfer characteristic or the evolution in time; with ∿ t, the construction
