@@ -356,7 +356,27 @@ html.layout-mobile .field input[type=text], html.layout-mobile .field select{fon
 /* rubber band toggle: the slash shows when the wires do not follow */
 .selbar [data-act=rubber] .cut{display:none}
 .selbar [data-act=rubber].off .cut{display:inline}
-.selbar [data-act=rubber].off{color:var(--muted)}
+.selbar [data-act=rubber].off{color:rgba(255,255,255,.55)}
+/* the selection toolbar: a solid accent bar with white icons, so that it is not missed over the circuit; groups
+   (rotate / flip · edit / slider · Thévenin / sweep · wires / duplicate · delete) apart by thin separators */
+.selbar{background:var(--selbar-bg); border-color:var(--selbar-border); color:#fff; box-shadow:var(--selbar-shadow)}
+.selbar button{color:inherit}
+.selbar button:hover{background:rgba(255,255,255,.18)}
+.selbar button.on{color:#fff; background:rgba(255,255,255,.26); box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.selbar button.danger{color:#fff; background:var(--selbar-del)}
+.selbar button.danger:hover{background:var(--selbar-del-h)}
+.sel-sep{flex:none; align-self:center; width:1px; height:22px; margin:0 3px; background:rgba(255,255,255,.32)}
+.sel-sep[hidden]{display:none}
+:root{--selbar-bg:#2f6fde; --selbar-border:#2559b8; --selbar-shadow:0 8px 24px rgba(47,111,222,.35); --selbar-del:#e5484d; --selbar-del-h:#d33c41}
+html.dark{--selbar-bg:#3d6fe0; --selbar-border:#5b88f0; --selbar-shadow:0 8px 26px rgba(61,111,224,.45), 0 2px 8px rgba(0,0,0,.4); --selbar-del:#e5484d; --selbar-del-h:#f05a5f}
+/* when it appears: it rises a few pixels and its edge lights up for an instant */
+@keyframes selbarIn{
+  0%{opacity:0; translate:0 10px; scale:.96; box-shadow:0 0 0 0 rgba(109,156,255,0), var(--selbar-shadow)}
+  45%{opacity:1; translate:0 0; scale:1; box-shadow:0 0 0 6px rgba(109,156,255,.45), var(--selbar-shadow)}
+  100%{box-shadow:0 0 0 0 rgba(109,156,255,0), var(--selbar-shadow)}
+}
+.selbar.enter{animation:selbarIn .55s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion: reduce){ .selbar.enter{animation:none} }
 
 /* potentiometer slider */
 .slider-row{display:flex; align-items:center; gap:8px}

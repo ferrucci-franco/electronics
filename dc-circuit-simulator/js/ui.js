@@ -516,7 +516,21 @@
       if (widest && widest[1] >= 120) Object.assign(bar.style, { left: Math.round(widest[0]) + 'px', right: 'auto', marginLeft: '0', marginRight: '0', maxWidth: Math.round(widest[1]) + 'px' });
     };
     function syncSelbar0() {
-      const bar = $('selbar');
+      const bar = $('selbar'), was = bar.hidden;
+      syncSelbar1(bar);
+      // separators only between groups that have a button shown
+      let seen = false, pend = null;
+      for (const e of bar.children) {
+        if (e.classList.contains('sel-sep')) { e.hidden = true; if (seen) pend = e; continue; }
+        if (e.hidden) continue;
+        if (pend) { pend.hidden = false; pend = null; }
+        seen = true;
+      }
+      // it appears: a short entrance (rises, its edge lights up)
+      if (was && !bar.hidden) { bar.classList.remove('enter'); void bar.offsetWidth; bar.classList.add('enter'); }
+    }
+    $('selbar').addEventListener('animationend', () => $('selbar').classList.remove('enter'));
+    function syncSelbar1(bar) {
       const cs = app.selectedComps();
       const placing = app.tool === 'place';
       // (not while the component that varies in a DC sweep is being chosen: a tap there is not a selection)
