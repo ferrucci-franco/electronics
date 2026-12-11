@@ -694,7 +694,29 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
   html.layout-mobile .side .copyright{padding:6px 12px}
   html.layout-mobile .dock-tab{display:grid}
   html.layout-mobile .app:has(.side.open) #dockShow{display:none}
+  /* the plot window of the DC sweep docked on the right edge: a column of its own (the circuit area is narrower,
+     the circuit never under the plot), taking turns with the panel (the panel open: the plot behind a tab) */
+  html.layout-mobile .app.plot-pinned{grid-template-areas:"head head" "stage plot" "pal pal"}
+  html.layout-mobile .app.plot-pinned .plot-dock{display:flex}
+  html.layout-mobile .sw-pin{display:inline-flex}
 }
+.plot-dock{grid-area:plot; display:none; position:relative; flex-direction:column; width:var(--plot-w, min(440px, 34vw)); min-height:0; border-radius:14px; box-shadow:var(--shadow); overflow:visible}
+.plot-dock > .monitor.swmon{position:relative; left:auto !important; right:auto !important; top:auto !important; bottom:auto !important; width:auto !important;
+  flex:0 1 auto; max-height:100%; overflow-y:auto; border:0; box-shadow:none; background:transparent; border-radius:14px; z-index:auto}
+.plot-dock > .monitor.swmon > .rs-h, .plot-dock > .monitor.swmon > .mon-grip{display:none}
+.plot-dock .mon-head{cursor:default}
+.plot-dock.dragging .dock-handle span{opacity:.85; background:var(--accent)}
+.dock-tab[hidden]{display:none !important}
+/* the tab that shows the docked plot again (the panel in its place): blue, the colour of the plot buttons */
+#plotShow{background:var(--accent); border-color:var(--accent); color:#fff; width:44px}
+#plotShow svg .fill{opacity:.4}
+/* the button that docks the plot window: large screens only (a phone already gives it a fixed place) */
+.sw-pin{display:none}
+.sw-pin svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.sw-pin svg .fill{fill:currentColor; stroke:none; opacity:.3}
+/* dragging the plot window to the right edge: where it will dock */
+.dock-hint{position:absolute; top:6px; right:6px; bottom:6px; width:min(440px, 34vw); border-radius:12px; border:2px dashed var(--accent);
+  background:color-mix(in srgb, var(--accent) 12%, transparent); pointer-events:none; z-index:5}
 /* the tab that shows / hides the docked panel: a tab against the right edge, the same in both places */
 .dock-tab{display:none; place-items:center; position:absolute; top:10px; right:0; z-index:6; width:40px; height:38px; padding:0 0 0 2px;
   border:1px solid var(--border); border-right:0; border-radius:10px 0 0 10px; background:var(--btn); color:var(--fg); box-shadow:var(--shadow); cursor:pointer}

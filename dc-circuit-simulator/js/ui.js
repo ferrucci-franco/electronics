@@ -739,6 +739,86 @@
       };
       h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
     }
+    /* the plot window of the DC sweep docked on the right edge (large screens, the button of its title bar, or
+     * dragged to that edge): a column of its own, the circuit area narrower, so the circuit is never under it.
+     * It takes turns with the panel: the panel open, the plot is behind a tab in the same place (the tab that
+     * shows the panel when the plot is there). The choice and the width are kept. */
+    {
+      const pdock = $('plotDock'), side = $('side'), appEl = $('app'), MINW = 300;
+      const maxW = () => Math.round(window.innerWidth * 0.62);
+      let w = parseFloat(app.LS.get('dcs.plotW')) || 0;
+      const setW = (x) => { if (x) pdock.style.setProperty('--plot-w', Math.round(x) + 'px'); else pdock.style.removeProperty('--plot-w'); };
+      setW(w ? Math.min(maxW(), w) : 0);
+      ui.sweepPinned = () => app.LS.get('dcs.swPin') === '1';
+      let shownBefore = false;
+      ui.placeSweep = function () {
+        const swin = ui.sweep && ui.sweep.win;
+        if (!swin) return;
+        const want = ui.isDocked() && ui.sweepPinned() && !swin.hidden && !swin.classList.contains('max');
+        const open = side.classList.contains('open');
+        if (want && swin.parentNode !== pdock) pdock.appendChild(swin);
+        if (!want && swin.parentNode !== $('stage')) {
+          $('stage').appendChild(swin);
+          delete swin.dataset.placed;
+          for (const k of ['left', 'top', 'right', 'bottom', 'width']) swin.style[k] = '';
+        }
+        swin.classList.toggle('pinned', want);
+        const shown = want && !open;
+        appEl.classList.toggle('plot-pinned', shown);
+        $('plotShow').hidden = !(want && open);
+        // (the column comes or goes: the circuit is fitted in the room it has now)
+        if (shown !== shownBefore) {
+          shownBefore = shown;
+          requestAnimationFrame(() => { app.renderer.resize(); app.fit(); ui.clampFloats(); if (ui.sweep) ui.sweep.update(false); });
+        }
+      };
+      ui.setSweepPin = function (on) {
+        app.LS.set('dcs.swPin', on ? '1' : '0');
+        // (docked: the panel gives it the place)
+        if (on && side.classList.contains('open')) ui.closeSheet();
+        ui.placeSweep();
+        if (ui.sweep) ui.sweep.update(false);
+      };
+      // the panel shown or hidden, the screen turned: the plot goes into its column, or behind its tab
+      new MutationObserver(() => ui.placeSweep()).observe(side, { attributes: true, attributeFilter: ['class'] });
+      (DOCK.addEventListener ? DOCK.addEventListener('change', () => ui.placeSweep()) : DOCK.addListener(() => ui.placeSweep()));
+      $('plotShow').addEventListener('click', () => ui.closeSheet());
+      // the height of the plots in the column: as tall as a plot needs (about square), the equations under them
+      ui.sizePinned = function () {
+        const swin = ui.sweep && ui.sweep.win;
+        if (!swin || !swin.classList.contains('pinned') || !appEl.classList.contains('plot-pinned')) return false;
+        const pc = swin.querySelector('.mon-cv'), eq = swin.querySelector('.sw-eq');
+        const ww = pdock.clientWidth, p = swin._pref(ww), before = pc.style.height;
+        pc.style.height = p.minH + 'px';
+        const chrome = swin.scrollHeight - p.minH - (eq && !eq.hidden ? eq.offsetHeight : 0);
+        const rowsN = swin._nplots() === 3 ? (ww >= 520 ? 2 : 3) : 1;
+        const want = (rowsN === 2 ? 0.75 : rowsN === 3 ? 2.4 : 0.95) * ww;
+        pc.style.height = Math.round(Math.max(p.minH, Math.min(pdock.clientHeight - chrome - 8, want))) + 'px';
+        return pc.style.height !== before;
+      };
+      // its left edge changes its width (kept)
+      let d = null;
+      const h = $('plotHandle');
+      h.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        d = { id: e.pointerId, x0: e.clientX, w0: pdock.offsetWidth };
+        pdock.classList.add('dragging');
+        try { h.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      h.addEventListener('pointermove', (e) => {
+        if (!d || d.id !== e.pointerId) return;
+        setW(Math.max(MINW, Math.min(maxW(), d.w0 - (e.clientX - d.x0))));
+      });
+      const end = (e) => {
+        if (!d || d.id !== e.pointerId) return;
+        w = Math.max(MINW, Math.min(maxW(), d.w0 - (e.clientX - d.x0)));
+        d = null;
+        pdock.classList.remove('dragging');
+        app.LS.set('dcs.plotW', String(w));
+        requestAnimationFrame(() => { app.renderer.resize(); app.fit(); });
+      };
+      h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+    }
     $('sheetClose').addEventListener('click', (e) => { e.stopPropagation(); ui.closeSheet(); });
     {
       // the height of the sheet: dragging its grip or its tab bar up or down resizes it (kept, as a fraction of
@@ -1952,9 +2032,9 @@
     function dragByHead(win, head) {
       let d = null;
       head.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('button') || win.classList.contains('max')) return;
+        if (e.target.closest('button') || win.classList.contains('max') || win.classList.contains('pinned')) return;
         const r = win.getBoundingClientRect(), s = $('stage').getBoundingClientRect();
-        d = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, s };
+        d = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, s, snap: false };
         try { head.setPointerCapture(e.pointerId); } catch (_) { /* (a pointer of the guide's demo) */ }
       });
       head.addEventListener('pointermove', (e) => {
@@ -1963,8 +2043,23 @@
         const y = Math.max(0, Math.min(d.s.height - win.offsetHeight, e.clientY - d.s.top - d.dy));
         Object.assign(win.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
         win.dataset.placed = '1';   // (put somewhere by hand: the arrangement leaves it alone)
+        // (the sweep, on a large screen: the pointer at the right edge docks it there when released)
+        if (ui.sweep && win === ui.sweep.win && ui.isDocked()) {
+          d.snap = e.clientX > d.s.right - 36;
+          const hint = $('dockHint');
+          if (d.snap) hint.style.width = Math.min(d.s.width - 60, parseFloat($('plotDock').style.getPropertyValue('--plot-w')) || Math.min(440, 0.34 * window.innerWidth)) + 'px';
+          hint.hidden = !d.snap;
+        }
       });
-      head.addEventListener('pointerup', () => { if (d) ui.placeSelbar(); d = null; });
+      const up = () => {
+        if (!d) return;
+        const snap = d.snap;
+        d = null;
+        $('dockHint').hidden = true;
+        if (snap) ui.setSweepPin(true);
+        ui.placeSelbar();
+      };
+      head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
     }
     for (let k = 0; k < MAXMON; k++) monWins.push(makeMonWin(k));
     ui.dragByHead = dragByHead;
@@ -1984,6 +2079,8 @@
       let all;
       try { all = [ui.sweep.win].concat(monWins.map(m => m.mon)); } catch (e) { return; }   // (not all built yet)
       if (!W || !H) return;
+      // (the sweep docked in its column: not over the circuit)
+      if (ui.sweep.win.classList.contains('pinned')) { all = all.slice(1); if (ui.sizePinned()) requestAnimationFrame(() => ui.sweep.update(false)); }
       for (const w of all) if (w.hidden) delete w.dataset.placed;
       const wins = all.filter(w => !w.hidden && !w.classList.contains('max') && !w.dataset.placed);
       const GAP = 8, BOT = 54, TOP = 46;
@@ -2110,7 +2207,7 @@
       try { wins = [qs, tmon].concat(monWins.map(m => m.mon), ui.floats); } catch (e) { return; }   // (not all built yet)
       let resized = false;
       for (const w of wins) {
-        if (!w || w.hidden || w.classList.contains('max')) continue;
+        if (!w || w.hidden || w.classList.contains('max') || w.classList.contains('pinned')) continue;
         // a window larger than the room there is (a size kept from a bigger screen, the panels shown again)
         // shrinks to fit: narrower, and a shorter plot
         if (w.offsetWidth > W - 8) { Object.assign(w.style, { width: (W - 8) + 'px', right: 'auto' }); resized = true; }

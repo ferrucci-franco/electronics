@@ -303,16 +303,19 @@
       win.classList.toggle('max', on);
       maxB.textContent = on ? '⤡' : '⤢';
       maxB.title = tp(on ? 'sw_restore' : 'iv_expand');
+      ui.placeSweep();
       requestAnimationFrame(() => { layoutPlots(); draw(); if (!on) rearrange(); });
     }
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && win.classList.contains('max') && !win.hidden) { e.stopPropagation(); setMax(false); } }, true);
+    // dock the window on the right edge, in a column of its own (large screens; the button is hidden on a phone)
+    const pinB = btn('<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M14 4.5v15"/><path class="fill" d="M14 5.5h4.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H14z"/><path d="M6 15.5c1-2.6 2-2.6 3-.5s2 1.6 3-2"/></svg>', () => ui.setSweepPin(!ui.sweepPinned()), 'sw-pin');
     const ghostB = btn('◐', () => { const on = win.classList.toggle('ghost'); ghostB.classList.toggle('on', on); });
     // the equation of each curve in terms of the inputs (shown / hidden, kept; by default shown, not in a
     // compact window)
     const eqOn = () => { const v = app.LS.get('dcs.swEq'); return v === '1' || v === '0' ? v === '1' : !compactOn(); };
     const eqB = btn('<i>y</i>=', () => { app.LS.set('dcs.swEq', eqOn() ? '0' : '1'); eqKey = ''; equations(false); rearrange(); }, 'sw-eqb');
     ghostB.title = tp('mon_ghost');
-    head.appendChild(title); head.appendChild(timeB); head.appendChild(eqB); head.appendChild(setB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
+    head.appendChild(title); head.appendChild(timeB); head.appendChild(eqB); head.appendChild(setB); head.appendChild(pinB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
     const xrow = el('div', 'sw-x');
     const orow = el('div', 'sw-x sw-opt');
     const legend = el('div', 'sw-legend');
@@ -777,6 +780,8 @@
       // vary is being picked on the circuit: the panel does not come and go meanwhile)
       if (!win.hidden) ui.sweepDock(true);
       else if (!(picking && sw())) ui.sweepDock(false);
+      ui.placeSweep();
+      pinB.classList.toggle('on', ui.sweepPinned()); pinB.title = tp('sw_pin');
       if (shown && win.hidden) rearrange();   // (gone: the other windows and the circuit take the room)
     }
     function update0(live) {
