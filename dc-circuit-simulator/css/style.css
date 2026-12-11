@@ -692,7 +692,20 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
 .dock-tab svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
 .dock-tab svg .fill{fill:currentColor; stroke:none; opacity:.3}
 .dock-tab:hover{color:var(--accent); background:var(--btn-hover)}
-#dockShow svg .fill{opacity:.12}
+/* the tab that shows the hidden panel: solid green, white icon (it must be seen); it slides in when it appears */
+#dockShow{--dock-g:#1f9d55; --dock-gh:#178347; background:var(--dock-g); border-color:var(--dock-gh); color:#fff; width:44px;
+  box-shadow:0 2px 8px rgba(23,131,71,.35); animation:dockIn .45s cubic-bezier(.2,.9,.3,1.2)}
+html.dark #dockShow{--dock-g:#22a35a; --dock-gh:#3bbf74; box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#dockShow:hover{background:var(--dock-gh); color:#fff; width:48px}
+#dockShow svg .fill{opacity:.35}
+#dockShow{transition:width .15s, background .15s}
+@keyframes dockIn{from{transform:translateX(100%)} to{transform:none}}
+@media (prefers-reduced-motion:reduce){ #dockShow{animation:none} }
+/* the tab that hides it, inside the panel: the same green, lighter */
+#dockHide{color:#1f9d55}
+html.dark #dockHide{color:#3bbf74}
+#dockHide:hover{color:#178347}
+html.dark #dockHide:hover{color:#5fd393}
 .sheet-max .i-wide, .sheet-max .i-narrow{display:none}
 /* wide screen: the header actions are in the header itself (no ⋯ menu), with their names; the tools of the
    strip get their names too */
