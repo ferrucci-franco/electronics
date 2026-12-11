@@ -403,7 +403,7 @@
       for (let k = 0; k < 26; k++) { const L = String.fromCharCode(65 + k); if (!used.has(L)) return L; }
       return 'P' + Date.now() % 100;
     };
-    // time: against time directly (the ∿ t buttons), no value to choose
+    // time: against time directly (the oscilloscope button), no value to choose
     function addY(y, time) {
       const s = sw() || { x: null, ys: [] };
       const same = s.ys.find(o => (y.n && o.n && app.nodeAt(o.n) === app.nodeAt(y.n)) || (y.id && o.id === y.id && o.q === y.q));
@@ -1316,15 +1316,7 @@
       return out;
     }
 
-    // the ∿ t chip with nothing selected: the varying source itself against time (its voltage, or its current)
-    function timeOfSource() {
-      const c = app.circuit.comps.find(C.waving);
-      if (!c) return;
-      const s = sw();
-      if (s && s.t) { app.toast(t('sw_already')); return; }
-      addY({ id: c.id, q: c.type === 'isource' ? 'i' : 'v' }, true);
-    }
-    return { update, fromSelection, timeOfSource, canMeasure, pick, probes, stopPick, win };
+    return { update, fromSelection, canMeasure, pick, probes, stopPick, win };
   }
 
   DCS.sweep = { init, params, quantities, run, runAll, runTime, timeSpan, defRange, defFamily, paramName, measureOf, stateName };

@@ -113,9 +113,6 @@ canvas:focus{outline:none}
 :root{--wave-run:#2b8a3e; --wave-run-bg:#e6f6ea; --wave-stop:#b35c00; --wave-stop-bg:#fff1dc}
 html.dark{--wave-run:#69db7c; --wave-run-bg:#13301d; --wave-stop:#ffb347; --wave-stop-bg:#3a2a12}
 .wave-chip[hidden]{display:none}
-.tplot-chip[hidden]{display:none}
-.tplot-chip svg{width:15px; height:15px; stroke-width:2.2; fill:none; stroke:currentColor}
-.tplot-chip.on{color:var(--accent); border-color:var(--accent)}
 .wave-chip{color:var(--wave-run); border-color:var(--wave-run); background:var(--wave-run-bg); transition:background .15s, color .15s, border-color .15s}
 .wave-chip span{font-size:16px; line-height:1}
 .wave-chip svg{width:14px; height:14px; stroke-width:2.6}
