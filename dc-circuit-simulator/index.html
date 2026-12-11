@@ -19,6 +19,11 @@
       h.classList.add(q.get('theme') === 'dark' ? 'dark' : 'light', 'demo');
       return;
     }
+    // service worker (sw.js): a new version reaches phones at once (each file is checked with the server at
+    // every load instead of being kept up to 10 minutes) and the app opens offline; not from file://
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
     var hour = new Date().getHours();
     h.classList.add((hour >= 7 && hour < 18) ? 'light' : 'dark');
     try { localStorage.removeItem('dcs.layout'); localStorage.removeItem('dcs.hidePal'); localStorage.removeItem('dcs.hideSide'); } catch (e) {}
