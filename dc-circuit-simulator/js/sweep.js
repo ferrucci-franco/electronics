@@ -1051,13 +1051,6 @@
       for (const w of words) { const k = lines.length - 1, tr = lines[k] ? lines[k] + ' ' + w : w; if (ctx.measureText(tr).width > W - 24 && lines[k]) lines.push(w); else lines[k] = tr; }
       lines.forEach((ln, k) => ctx.fillText(ln, W / 2, H / 2 + (k - (lines.length - 1) / 2) * 17));
     }
-    // the input (the source that varies in the transfer plot) is drawn with the curves against time when it
-    // has their unit and is not one of them already
-    function inputShown(s) {
-      if (!ipane.hidden) return false;   // (the construction: the input has its own plot, under the transfer one)
-      const ic = inputComp(s);
-      return !!(ic && tdata && tdata.xv && (ic.type === 'vsource' ? 'V' : 'A') === axisU && !s.ys.some(y => y.id === ic.id && (y.q === 'v' || y.q === 'i')));
-    }
     // a single curve on the axis: a line at its present value, across both plots (the point of the transfer
     // curve and the point of the wave are at the same height)
     function guide(s, cvs, vals) {
@@ -1121,7 +1114,6 @@
       if (!tpane.hidden && tdata) {
         const ext = (ys) => { for (let k = 0; k < ys.length; k++) { const v = ys[k]; if (isFinite(v)) allv.push(v); } };
         s.ys.forEach((y, j) => { if (cvs[j] && cvs[j].u === axisU && tdata.ys[j]) ext(tdata.ys[j]); });
-        if (inputShown(s)) ext(tdata.xv);
       }
       const pr = periodRange(s, cvs), cur = robustRange(allv);
       // another source varies: the range of the whole period (an instant beyond the sampled ones, a peak
@@ -1203,12 +1195,7 @@
         }
         flush();
       };
-      // the input first (under the curves): dashed, with its name at its end
-      const xc = xcomp(), ic = inputComp(s);
-      if (inputShown(s)) {
-        add(tdata.xv, { name: ic.name, color: 'muted', dash: [4, 3], width: 1.2, inline: true });
-        points.push({ v: tnow, i: C.srcValue(ic), small: true, color: col.muted });
-      }
+      const xc = xcomp();
       s.ys.forEach((y, j) => {
         if (!cvs[j] || cvs[j].u !== axisU || !tdata.ys[j]) return;
         const color = fam ? (act >= 0 ? DCS.iv.slot(act) : col.fg) : DCS.iv.slot(y.c);
