@@ -831,7 +831,8 @@
       // limits of a saturating dependent source: v_max / v_min, i_max / i_min
       if (d.key === 'smax' || d.key === 'smin') return t('p_' + d.key) + ' ' + (c.type === 'depv' ? 'v' : 'i') + '<sub>' + d.key.slice(1) + '</sub>';
       // a varying source: its main value is the offset (the middle of the sine)
-      if ((d.key === 'V' || d.key === 'I') && C.waving(c)) return t('p_' + d.key + '0');
+      if ((d.key === 'V' || d.key === 'I') && C.waving(c)) return t('p_' + d.key + (c.props.wave === 'square' ? 'max' : '0'));
+      if (d.key === 'lo') return t('p_' + (c.type === 'vsource' ? 'V' : 'I') + 'min');
       if (d.key === 'amp') return t('p_amp') + ' ' + (c.type === 'vsource' ? 'V' : 'I') + '<sub>p</sub>';
       return t('p_' + d.key);
     }
@@ -1079,7 +1080,7 @@
     /* a slider under the main value of a component: dragging it solves the circuit at every step (the pinned
      * plot and the drawing follow); a logarithmic range ×1/10 … ×10 for positive values, linear ±2× for the
      * signed ones (sources). The range is centred again on the value each time the panel is drawn. */
-    const LIVE_KEYS = new Set(['R', 'V', 'I', 'amp', 'beta', 'Vf', 'k']);
+    const LIVE_KEYS = new Set(['R', 'V', 'I', 'amp', 'lo', 'duty', 'beta', 'Vf', 'k']);
     // Spring slider (0…1000, centre 500 = the value v0 when the drag starts): logarithmic ×1/10…×10 for positive
     // values, linear v0 ± |v0| when the value may be negative. On release the thumb springs back to the centre and
     // the scale is taken again around the new value, so repeated drags reach any value. The potentiometer
@@ -1088,6 +1089,7 @@
       // three significant digits, exactly (no 205.00000000001 from multiplying by powers of ten)
       const nice = (v) => (v === 0 || !isFinite(v) ? 0 : Number(v.toPrecision(3)));
       if (d.key === 'alpha') return { toV: (s) => s / 1000, toS: (v) => Math.round(v * 1000), nice: (v) => Math.round(v * 100) / 100 };
+      if (d.key === 'duty') return { toV: (s) => s / 10, toS: (v) => Math.round(v * 10), nice: (v) => Math.round(v) };
       if (d.min < 0) {
         const span = Math.abs(v0) > 0 ? Math.abs(v0) : ({ I: 1e-3, V: 1 }[d.key] || 1);
         return { toV: (s) => v0 + (s - 500) / 500 * span, toS: (v) => Math.round(500 + (v - v0) / span * 500), nice };
@@ -1101,7 +1103,7 @@
     // c: the component, or a function giving it (it is found again by id after an undo)
     function springSlider(c, d, onValue) {
       const comp = typeof c === 'function' ? c : () => c;
-      const spring = d.key !== 'alpha';
+      const spring = d.key !== 'alpha' && d.key !== 'duty';   // (0 … 100 %: a plain slider)
       let map = sliderMap(d, comp().props[d.key]), anim = 0, cp = false;
       const lo = d.min != null ? d.min : -Infinity, hi = d.max != null ? d.max : Infinity;
       const setS = (s) => {
@@ -1738,7 +1740,7 @@
         const d = C.TYPES[c.type].props.find(q => q.key === k);
         const head = el('div', { class: 'qs-head' });
         const unitOf = () => (typeof d.unit === 'function' ? d.unit(cur(), app.circuit) : (d.unit || ''));
-        const fmtV = () => { const unit = unitOf(), ratio = unit === 'V/V' || unit === 'A/A'; const p = cur().props; return k === 'alpha' ? Math.round(p.alpha * 100) + ' %' : k === 'beta' ? String(p.beta) : U.format(p[k], ratio ? '' : unit, { digits: 4, trim: true }).trim() + (ratio ? ' ' + unit : ''); };
+        const fmtV = () => { const unit = unitOf(), ratio = unit === 'V/V' || unit === 'A/A'; const p = cur().props; return k === 'alpha' ? Math.round(p.alpha * 100) + ' %' : k === 'duty' ? Math.round(p.duty) + ' %' : k === 'beta' ? String(p.beta) : U.format(p[k], ratio ? '' : unit, { digits: 4, trim: true }).trim() + (ratio ? ' ' + unit : ''); };
         const name = el('span', { class: 'qs-name' });
         const val = el('button', { type: 'button', class: 'qs-val', title: plainText(t('qs_type')) }, fmtV());
         // the value shown, and the one being typed if any (it follows the slider)
@@ -1769,23 +1771,28 @@
         if (key === 'k') return C.depKind(c, app.circuit).sym;
         if (key === 'alpha') return 'α';
         if (key === 'beta') return 'β';
-        // a varying source: its offset (the middle of the sine)
-        return esc(key) + (C.waving(c) ? '<sub>0</sub>' : '');
+        // a varying source: its offset (the middle of the sine), or its high value (square wave)
+        return esc(key) + (C.waving(c) ? (c.props.wave === 'square' ? '<sub>max</sub>' : '<sub>0</sub>') : '');
       });
-      const r = { c, row, refresh: () => { r.c = cur(); for (const L of lines) L.refresh(); if (amp) amp.wrap.hidden = !C.waving(r.c); } };
+      const r = { c, row, refresh: () => { r.c = cur(); for (const L of lines) L.refresh(); for (const L of subs) L.wrap.hidden = !L.when(r.c); } };
       const x = button('✕', () => removeRow(r));
       main.head.appendChild(x);
       row.appendChild(main.head); row.appendChild(main.slider);
-      // a source: its amplitude too, shown while the source varies (sine)
-      let amp = null;
+      // a source: its other values too, shown while the source varies: the amplitude of a sine; the low value
+      // and the duty cycle of a square wave
+      const subs = [];
       if (c.type === 'vsource' || c.type === 'isource') {
-        amp = line('amp', () => (c.type === 'vsource' ? 'V' : 'I') + '<sub>p</sub>');
-        // (an invisible ✕: the two values line up)
-        const pad = button('✕', () => {}); pad.style.visibility = 'hidden'; pad.tabIndex = -1; pad.setAttribute('aria-hidden', 'true');
-        amp.head.appendChild(pad);
-        amp.wrap = el('div', { class: 'qs-sub' });
-        amp.wrap.appendChild(amp.head); amp.wrap.appendChild(amp.slider);
-        row.appendChild(amp.wrap);
+        const q = c.type === 'vsource' ? 'V' : 'I';
+        for (const [k, sym, when] of [['amp', q + '<sub>p</sub>', (x) => x.props.wave === 'sine'], ['lo', q + '<sub>min</sub>', (x) => x.props.wave === 'square'], ['duty', 'D', (x) => x.props.wave === 'square']]) {
+          const L = line(k, () => sym);
+          // (an invisible ✕: the values line up)
+          const pad = button('✕', () => {}); pad.style.visibility = 'hidden'; pad.tabIndex = -1; pad.setAttribute('aria-hidden', 'true');
+          L.head.appendChild(pad);
+          L.wrap = el('div', { class: 'qs-sub' }); L.when = when;
+          L.wrap.appendChild(L.head); L.wrap.appendChild(L.slider);
+          row.appendChild(L.wrap);
+          subs.push(L);
+        }
       }
       r.refresh();
       qs.appendChild(row);

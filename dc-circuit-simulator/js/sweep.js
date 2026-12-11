@@ -59,8 +59,13 @@
     if (p.key === 'V' || p.key === 'I') {
       const m = 2 * Math.abs(v) || (p.key === 'V' ? 10 : 0.01); a = -m; b = m;
       // a varying source: its swing, with a margin (what the circuit goes through)
-      const A = C.waving(c) ? Math.abs(+c.props.amp || 0) : 0;
+      const A = C.waving(c) && c.props.wave !== 'square' ? Math.abs(+c.props.amp || 0) : 0;
       if (A > 0) { a = Number((v - 1.25 * A).toPrecision(3)); b = Number((v + 1.25 * A).toPrecision(3)); }
+      // a square wave: from its low to its high value, with a margin
+      if (C.waving(c) && c.props.wave === 'square') {
+        const lo = Math.min(v, +c.props.lo || 0), hi = Math.max(v, +c.props.lo || 0), m = 0.25 * (hi - lo) || 1;
+        a = Number((lo - m).toPrecision(3)); b = Number((hi + m).toPrecision(3));
+      }
     }
     else if (v > 0) { a = 0; b = 2 * v; }
     else if (v < 0) { a = 2 * v; b = 0; }

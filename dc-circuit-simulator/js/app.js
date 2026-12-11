@@ -941,7 +941,7 @@
   function compact() {
     // short form: comps as arrays, wires as flat arrays
     // (a constant source leaves out the settings of the sine: shorter links)
-    const props = (c) => { if (!(c.type === 'vsource' || c.type === 'isource') || C.waving(c)) return c.props; const p = Object.assign({}, c.props); delete p.wave; delete p.amp; delete p.speed; return p; };
+    const props = (c) => { if (!(c.type === 'vsource' || c.type === 'isource') || C.waving(c)) return c.props; const p = Object.assign({}, c.props); delete p.wave; delete p.amp; delete p.speed; delete p.lo; delete p.duty; return p; };
     const o = { v: 1, c: app.circuit.comps.map(c => [c.type, c.name, c.x, c.y, c.rot, c.flip ? 1 : 0, props(c), c.refV, c.refI]), w: app.circuit.wires.map(w => [w.x1, w.y1, w.x2, w.y2]), n: (app.circuit.nodeNames || []).map(nn => (nn.tag ? [nn.x, nn.y, nn.name, 1] : [nn.x, nn.y, nn.name])) };
     // the DC sweep, with the components by their place in the list
     const sw = app.circuit.sweep;

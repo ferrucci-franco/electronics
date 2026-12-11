@@ -43,23 +43,36 @@
    * move. The time is shared by the whole app (wave.t, seconds); three speeds (period T). */
   const WAVE_T = { slow: 20, normal: 8, fast: 3 };
   const wave = { t: 0, paused: false, scrub: false };   // scrub: the time is held by a finger on the time plot
-  const waving = (c) => (c.type === 'vsource' || c.type === 'isource') && c.props.wave === 'sine';
+  const waving = (c) => (c.type === 'vsource' || c.type === 'isource') && (c.props.wave === 'sine' || c.props.wave === 'square');
   const srcKey = (c) => (c.type === 'vsource' ? 'V' : 'I');
-  // the value of a source now (its constant value, or its offset plus the sine)
+  // the value of a source now (its constant value, its offset plus the sine, or for a square wave its high
+  // value V (I) during the first duty·T of each period and its low value lo for the rest)
   // (t: at another instant than now, for the plot against time)
   const wavePeriod = (c) => WAVE_T[c.props.speed] || WAVE_T.normal;
   const srcValue = (c, t) => {
     const v = +c.props[srcKey(c)] || 0;
     if (!waving(c)) return v;
-    return v + (+c.props.amp || 0) * Math.sin(2 * Math.PI * (t === undefined ? wave.t : t) / wavePeriod(c));
+    const ph = (t === undefined ? wave.t : t) / wavePeriod(c);
+    if (c.props.wave === 'square') {
+      const d = Math.max(0, Math.min(100, c.props.duty != null ? +c.props.duty : 50)) / 100;
+      return ph - Math.floor(ph) < d ? v : (+c.props.lo || 0);
+    }
+    return v + (+c.props.amp || 0) * Math.sin(2 * Math.PI * ph);
   };
   const sine = (c) => c.props.wave === 'sine';
+  const square = (c) => c.props.wave === 'square';
   const waveProps = (unit, amp) => [
-    { key: 'wave', type: 'select', options: ['wave_dc', 'wave_sine'], vals: ['dc', 'sine'], def: 'dc', help: 'wave_help' },
+    { key: 'wave', type: 'select', options: ['wave_dc', 'wave_sine', 'wave_square'], vals: ['dc', 'sine', 'square'], def: 'dc', help: 'wave_help' },
     { key: 'amp', unit, def: amp, min: 0, max: unit === 'V' ? 1e6 : 1e3, show: sine },
-    { key: 'speed', type: 'select', options: ['speed_slow', 'speed_normal', 'speed_fast'], vals: ['slow', 'normal', 'fast'], def: 'normal', show: sine }
+    // square wave: the main value (V, I) is the high value; lo the low value, duty the % of the period high
+    { key: 'lo', unit, def: 0, min: unit === 'V' ? -1e6 : -1e3, max: unit === 'V' ? 1e6 : 1e3, show: square },
+    { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: square },
+    { key: 'speed', type: 'select', options: ['speed_slow', 'speed_normal', 'speed_fast'], vals: ['slow', 'normal', 'fast'], def: 'normal', show: waving }
   ];
   const waveText = (c, f, u) => (sine(c) ? ' ± ' + f(c.props.amp, u) + ' ∿' : '');
+  // the value written on a source: V (± amplitude ∿), or for a square wave low / high ⎍ duty
+  const srcText = (c, f, u) => (square(c) ? f(+c.props.lo || 0, u) + ' / ' + f(c.props[u === 'V' ? 'V' : 'I'], u) + ' ⎍ ' + Math.round(+c.props.duty) + ' %'
+    : f(c.props[u === 'V' ? 'V' : 'I'], u) + waveText(c, f, u));
 
   // output saturation of the dependent sources: a check box and the two limits (V or A)
   const satProps = (unit, m) => [
@@ -82,12 +95,12 @@
     vsource: {
       prefix: 'V', terms: [[-2, 0], [2, 0]], box: [-2, -1, 2, 1], defRot: 1,
       props: [{ key: 'V', unit: 'V', def: 5, min: -1e6, max: 1e6 }].concat(waveProps('V', 1)),
-      valueText: (c, f) => f(c.props.V, 'V') + waveText(c, f, 'V')
+      valueText: (c, f) => srcText(c, f, 'V')
     },
     isource: {
       prefix: 'I', terms: [[-2, 0], [2, 0]], box: [-2, -1, 2, 1], defRot: 3,
       props: [{ key: 'I', unit: 'A', def: 1e-3, min: -1e3, max: 1e3 }].concat(waveProps('A', 5e-4)),
-      valueText: (c, f) => f(c.props.I, 'A') + waveText(c, f, 'A')
+      valueText: (c, f) => srcText(c, f, 'A')
     },
     lamp: {
       prefix: 'LP', terms: [[-2, 0], [2, 0]], box: [-2, -2.1, 2, 1.0],
@@ -343,11 +356,12 @@
     },
     vsource(P, c, us) {
       P.circle(0, 0, 0.9, false);
-      if (c && c.props && sine(c)) {
-        // a varying source: a sine inside the circle (level on screen), the + terminal marked outside
+      if (c && c.props && (sine(c) || square(c))) {
+        // a varying source: a sine (or a square wave) inside the circle (level on screen), the + terminal marked outside
         P.line([[-2, 0], [-0.9, 0]]); P.line([[0.9, 0], [2, 0]]);
         const across = (c.rot || 0) % 2 === 1, pts = [];
-        for (let k = 0; k <= 16; k++) { const u = -0.55 + 1.1 * k / 16, w = -0.3 * Math.sin(Math.PI * 2 * k / 16); pts.push(across ? [w, u] : [u, w]); }
+        if (square(c)) for (const [u, w] of [[-0.6, 0.28], [-0.3, 0.28], [-0.3, -0.28], [0.3, -0.28], [0.3, 0.28], [0.6, 0.28]]) pts.push(across ? [w, u] : [u, w]);
+        else for (let k = 0; k <= 16; k++) { const u = -0.55 + 1.1 * k / 16, w = -0.3 * Math.sin(Math.PI * 2 * k / 16); pts.push(across ? [w, u] : [u, w]); }
         P.line(pts);
         P.plus(-1.45, -0.7, 0.36);
         return;

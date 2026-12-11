@@ -312,6 +312,9 @@ html.layout-mobile .sheet-grip span{width:44px; height:5px; border-radius:3px; b
 html.layout-mobile .tabs button{padding:9px 4px}
 html.layout-mobile .field{grid-template-columns:minmax(0,1fr) 150px}
 html.layout-mobile .field input[type=text], html.layout-mobile .field select{font-size:16px; min-height:40px}
+/* a list (waveform, model…): as wide as its longest choice when there is room, the label takes the rest */
+.field:has(> select), html.layout-mobile .field:has(> select){grid-template-columns:minmax(0,1fr) minmax(150px, max-content)}
+.field > select{width:auto; min-width:100%; max-width:100%}
 @media (max-width:420px){
   html.layout-mobile .app-header h1{display:none}
   html.layout-mobile .status{max-width:calc(100% - 250px)}
