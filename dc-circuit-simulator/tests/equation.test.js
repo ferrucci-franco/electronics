@@ -75,6 +75,27 @@ const term = (r, n) => r.terms.find(t => t.name === n);
   const g = r.ranges ? r.ranges[byName(c, 'Vin').id] : null;
   ok('schmitt: valid while Vin < 7.5 V', g && g.lo == null && near(g.hi, 7.5, 1e-5), g);
 }
+// two stages: non-inverting ×11, then inverting ×(−10). The first output is limited by U1 only (±15/11 V): U2
+// saturating later does not change it (an ideal output). The second output and the current into U2's input
+// resistor (no virtual ground once U2 saturates) are limited by U2 (±15/110 V)
+{
+  const a = ex('noninverting'), b = ex('inverting');
+  const vin2 = byName(b, 'Vin');
+  const keep = b.comps.filter(c => c !== vin2 && !(c.type === 'ground' && c.x === 0));
+  for (const c of keep) { c.x += 20; if (c.name) c.name += 'b'; c.id += 'b'; }
+  const ws = b.wires.map(w => Object.assign({}, w, { id: w.id + 'b', x1: w.x1 + 20, x2: w.x2 + 20 }));
+  const c = Object.assign({}, a, { comps: a.comps.concat(keep), wires: a.wires.concat(ws, [{ id: 'wx1', x1: 16, y1: 4, x2: 18, y2: 4 }, { id: 'wx2', x1: 18, y1: 4, x2: 18, y2: 3 }, { id: 'wx3', x1: 18, y1: 3, x2: 20, y2: 3 }]) });
+  byName(c, 'Vin').props.V = 0.01;
+  const vin = byName(c, 'Vin').id;
+  const r1 = E.compute(c, q(c, 'U1', 'vout'), { unit: 'V' }), g1 = r1.ranges && r1.ranges[vin];
+  ok('2 stages: first output ±15/11 (U2 passed by)', g1 && near(g1.hi, 15 / 11, 1e-5) && near(g1.lo, -15 / 11, 1e-5) && g1.hiWho.id === byName(c, 'U1').id, g1);
+  const r2 = E.compute(c, q(c, 'U1b', 'vout'), { unit: 'V' }), g2 = r2.ranges && r2.ranges[vin];
+  ok('2 stages: second output ±15/110 (U2)', near(term(r2, 'Vin').k, -110, 1e-6) && g2 && near(g2.hi, 15 / 110, 1e-5) && g2.hiWho.id === byName(c, 'U1b').id, g2);
+  const r3 = E.compute(c, q(c, 'R1b', 'i'), { unit: 'A' }), g3 = r3.ranges && r3.ranges[vin];
+  ok('2 stages: current into U2 limited by U2', g3 && near(g3.hi, 15 / 110, 1e-5), g3);
+  const r4 = E.compute(c, q(c, 'Vin', 'v'), { unit: 'V', self: vin });
+  ok('source itself: y = u, no ranges', r4.self && r4.terms.length === 1 && r4.terms[0].k === 1 && !r4.ranges, r4);
+}
 // power: not linear
 {
   const c = ex('inverting');

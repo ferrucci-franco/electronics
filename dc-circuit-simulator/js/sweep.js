@@ -865,20 +865,26 @@
       // again when the circuit changes, and on pause (the instant reached)
       const playing = app.waving() && !C.wave.paused;
       const key = JSON.stringify([playing ? app.circuit.comps : app.circuit.comps.map(c => (C.waving(c) ? withVal(c, C.srcKey(c), C.srcValue(c)) : c)), app.circuit.wires, app.circuit.nodeNames,
-        s.ys.map(y => [y.n, y.id, y.q, y.c]), playing ? 'play' : res && res.states, app.settings.tempC, Array.from(C.pressed), DCS.i18n.getLang()]);
+        s.ys.map(y => [y.n, y.id, y.q, y.c]), playing ? 'play' : res && res.states, app.settings.tempC, Array.from(C.pressed), DCS.i18n.getLang(), axisU]);
       if (key === eqKey && !eqrow.hidden) return;
       if (live) { if (!eqTimer) eqTimer = setTimeout(() => { eqTimer = 0; equations(false); }, 200); return; }
       eqKey = key;
       const h0 = eqrow.hidden ? 0 : eqrow.offsetHeight;
       eqrow.hidden = false;
+      // (the curves on the axis only: those the plot shows, voltages or currents)
+      const rs = [];
       eqrow.innerHTML = s.ys.map((y) => {
         const cv = curve(y, app.circuit, app.net);
-        if (!cv) return '';
+        if (!cv || cv.u !== axisU) return '';
+        // (the voltage of a voltage source, the current of a current source: its own value)
+        const c = y.id ? app.circuit.comps.find(q => q.id === y.id) : null;
+        const self = c && ((c.type === 'vsource' && y.q === 'v') || (c.type === 'isource' && y.q === 'i')) ? c.id : null;
         let r;
-        try { r = DCS.equation.compute(app.circuit, measureOf(y), { unit: cv.u, tempC: app.settings.tempC, prevStates: res && res.states, prevV: res && res.v }); }
+        try { r = DCS.equation.compute(app.circuit, measureOf(y), { unit: cv.u, tempC: app.settings.tempC, prevStates: res && res.states, prevV: res && res.v, self }); }
         catch (e) { console.error(e); r = { error: 'nosol' }; }
+        rs.push(r);
         return '<div class="eqn">' + DCS.equation.html(r, `<span style="color:${DCS.iv.slot(y.c)}">${sub(cv.name)}</span>`, t, (id, st) => stateName(app.circuit, id, st)) + '</div>';
-      }).join('');
+      }).join('') + DCS.equation.othersNote(rs, t);
       // (taller or shorter: the windows are arranged again)
       if (Math.abs(eqrow.offsetHeight - h0) > 2) rearrange();
     }

@@ -1153,12 +1153,14 @@
       det.open = app.LS.get('dcs.eqOpen') !== '0';
       det.addEventListener('toggle', () => app.LS.set('dcs.eqOpen', det.open ? '1' : '0'));
       det.appendChild(el('summary', null, `<h3>${t('eq_title')}</h3>`));
+      const rs = [];
       const body = items.map((it) => {
         let r;
         try { r = DCS.equation.compute(app.circuit, DCS.sweep.measureOf(it.y), { unit: it.u, tempC: app.settings.tempC, prevStates: res.states, prevV: res.v }); }
         catch (e) { console.error(e); r = { error: 'nosol' }; }
+        rs.push(r);
         return '<div class="eqn">' + DCS.equation.html(r, DCS.iv.subHtml(it.name), t, (id, st) => DCS.sweep.stateName(app.circuit, id, st)) + '</div>';
-      }).join('');
+      }).join('') + DCS.equation.othersNote(rs, t);
       det.appendChild(el('div', null, body));
       pane.appendChild(det);
       eqLast = { key, node: det };

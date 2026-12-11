@@ -13,8 +13,13 @@
  * end. With exponential models (Shockley diode, Ebers-Moll transistor, square-law MOSFET, real lamp) there is no
  * such equation: the slopes at the operating point are given instead (the tangent, a local linearization).
  *
+ * Only the changes that matter are limits: a device changing state where the equation of the quantity stays the
+ * same (an op-amp saturating after the point measured) is passed by, the search going on to the next change.
+ *
  * compute(circuit, measure, opts) → { y0, c, terms: [{ id, name, unit, k, u }], approx, pwl, ranges, unit }
- *   measure(res, net, circuit) → the quantity in a solution;  opts: { tempC, unit ('V' | 'A'), ranges: bool }
+ *   measure(res, net, circuit) → the quantity in a solution;  opts: { tempC, unit ('V' | 'A'), ranges: bool,
+ *   self: the id of the source when the quantity is its own value (V of a voltage source, I of a current
+ *   source): y = u, always, nothing more to say }
  *   or { error: 'nosol' | 'nomeas' | 'power' | 'noinput' } */
 (function (root) {
   'use strict';
@@ -49,6 +54,9 @@
     const frozen = (vals) => { const r = S.solveStates(withInputs(vals), states, sopts); return r.ok ? measure(r, net, circuit) : NaN; };
     const full = (vals, st, v) => S.solve(withInputs(vals), Object.assign({ prevStates: st, prevV: v, budget: 400 }, sopts));
     const out = { y0, unit: opts.unit || 'V', pwl, approx: false, ranges: null };
+    // (the value of a source itself)
+    const me = opts.self ? inputs.find(i => i.id === opts.self) : null;
+    if (me) return Object.assign(out, { self: true, pwl: false, c: 0, terms: [Object.assign({}, me, { k: 1 })], zeroInputs: [], inputs: [me] });
 
     let c = NaN, ks = null;
     if (!ckt.elements.some(smooth)) {
@@ -78,38 +86,56 @@
     out.zeroInputs = inputs.filter(i => !out.terms.some(tm => tm.id === i.id)).map(i => i.name);
     // (the inputs it does not depend on also decide the region: theirs too, after those of the terms)
     out.inputs = out.terms.concat(inputs.filter(i => !out.terms.some(tm => tm.id === i.id)));
-    if (pwl && !out.approx && opts.ranges !== false) out.ranges = ranges(out.inputs, states, res0, full);
+    if (pwl && !out.approx && opts.ranges !== false) {
+      // the equation in other states of the devices: the same as this one (c and every k)?
+      const tol = 1e-6 * size;
+      const sameEq = (st) => {
+        const fz = (vals) => { const r = S.solveStates(withInputs(vals), st, sopts); return r.ok ? measure(r, net, circuit) : NaN; };
+        const zero = new Map(inputs.map(i => [i.id, 0]));
+        const c2 = fz(zero);
+        if (!isFinite(c2) || Math.abs(c2 - c) > tol) return false;
+        return inputs.every((i, j) => { const k2 = fz(new Map(zero).set(i.id, 1)) - c2; return isFinite(k2) && Math.abs(k2 - ks[j]) * typ(i.u, i.unit) <= tol; });
+      };
+      out.ranges = ranges(out.inputs, states, res0, full, sameEq);
+    }
     return out;
   }
 
   /* For each input (the others at their present value): the interval of its values in which every device keeps
    * its present state. Outwards by doubling steps, then bisection at the first change; the device that changes
    * (and its new state) is given for each end. */
-  function ranges(terms, states, res0, full) {
+  function ranges(terms, states, res0, full, sameEq) {
     const ids = Object.keys(states);
-    const changed = (r) => {
+    // (a solution in other states than ref: the first device that changed, and the states it has)
+    const changed = (r, ref) => {
       if (!r.ok) return { id: null, st: null };
-      for (const id of ids) if (r.states[id] !== states[id]) return { id, st: r.states[id] || null };
+      for (const id of ids) if (r.states[id] !== ref[id]) return { id, st: r.states[id] || null, states: r.states, v: r.v };
       return null;
     };
     const out = {};
     for (const tm of terms.slice(0, 6)) {
       const u0 = tm.u, T = typ(u0, tm.unit);
       const side = (dir) => {
-        let good = u0, d = 0.05 * T, bad = null, who = null;
-        for (let n = 0; n < 24; n++) {
-          const u = u0 + dir * d;
-          const w = changed(full(new Map([[tm.id, u]]), states, res0.v));
-          if (w) { bad = u; who = w; break; }
-          good = u; d *= 2;
+        let ref = states, refV = res0.v, from = u0;
+        // (a change that leaves the equation as it is: from there on, the next one; a few at most)
+        for (let hop = 0; hop < 8; hop++) {
+          let good = from, d = 0.05 * T, bad = null, who = null;
+          for (let n = 0; n < 24; n++) {
+            const u = from + dir * d;
+            const w = changed(full(new Map([[tm.id, u]]), ref, refV), ref);
+            if (w) { bad = u; who = w; break; }
+            good = u; d *= 2;
+          }
+          if (bad === null) return { at: null };
+          for (let n = 0; n < 40 && Math.abs(bad - good) > 1e-7 * T; n++) {
+            const m = (good + bad) / 2;
+            const w = changed(full(new Map([[tm.id, m]]), ref, refV), ref);
+            if (w) { bad = m; who = w; } else good = m;
+          }
+          if (!who.id || !sameEq || !sameEq(who.states)) return { at: (good + bad) / 2, who: { id: who.id, st: who.st } };
+          ref = who.states; refV = who.v; from = bad;
         }
-        if (bad === null) return { at: null };
-        for (let n = 0; n < 40 && Math.abs(bad - good) > 1e-7 * T; n++) {
-          const m = (good + bad) / 2;
-          const w = changed(full(new Map([[tm.id, m]]), states, res0.v));
-          if (w) { bad = m; who = w; } else good = m;
-        }
-        return { at: (good + bad) / 2, who };
+        return { at: null };
       };
       const lo = side(-1), hi = side(1);
       out[tm.id] = { lo: lo.at, hi: hi.at, loWho: lo.who, hiWho: hi.who };
@@ -136,7 +162,8 @@
   }
   function html(r, yHtml, t, stateName) {
     const U = DCS.units;
-    if (r.error) return `<div class="eq-note">${t(r.error === 'nosol' ? 'eq_nosol_c' : 'eq_' + r.error)}</div>`;
+    // (no equation: said with the name of the quantity, the notes of several quantities being one under the other)
+    if (r.error) return `<div class="eq-note">${yHtml}: ${t(r.error === 'nosol' ? 'eq_nosol_c' : 'eq_' + r.error)}</div>`;
     const yu = r.unit;
     let f = '';
     r.terms.forEach((tm, j) => {
@@ -150,13 +177,16 @@
       f += r.terms.length ? (r.c < 0 ? ' − ' : ' + ') + esc(cs) : (r.c < 0 ? '−' : '') + esc(cs);
     }
     let out = `<div class="eq-f">${yHtml} ${r.approx ? '≈' : '='} ${f}</div>`;
+    // (the value of a source itself: nothing to add)
+    if (r.self) return out;
     const notes = [];
     if (r.approx) notes.push(t('eq_approx'));
     else if (!r.pwl) notes.push(t('eq_linear'));
     else if (r.ranges) {
       const ids = Object.keys(r.ranges);
       const who = (w) => (!w ? '' : w.id ? stateName(w.id, w.st) : t('eq_nosol'));
-      const lines = ids.map((id) => {
+      // (an input with no limit on either side: no line, nothing to say)
+      const lines = ids.filter(id => r.ranges[id].lo != null || r.ranges[id].hi != null).map((id) => {
         const g = r.ranges[id], tm = r.inputs.find(q => q.id === id), x = '<i>' + nameHtml(tm.name) + '</i>';
         const v = (u) => esc(U.format(u, tm.unit, { digits: 3 }));
         let s;
@@ -171,14 +201,21 @@
       });
       if (lines.length === 1) notes.push(t('eq_valid') + ' ' + lines[0]);
       else if (lines.length) notes.push(t('eq_valid_each') + '<br>' + lines.join('<br>'));
-      else notes.push(t('eq_region'));
+      else notes.push(t('eq_anyval'));
     }
     if (r.zeroInputs && r.zeroInputs.length) notes.push(t('eq_nodep') + ' ' + r.zeroInputs.map(n => '<i>' + nameHtml(n) + '</i>').join(', '));
     if (notes.length) out += `<div class="eq-note">${notes.join('<br>')}</div>`;
     return out;
   }
 
-  const api = { compute, isInput, html };
+  /* the note said once under the equations of several quantities: the range of an input holds with the other
+   * inputs at their present value (only when some equation has a range and the circuit more than one input) */
+  function othersNote(rs, t) {
+    const need = rs.some(r => r && !r.error && !r.self && r.ranges && (r.inputs || []).length > 1 && Object.keys(r.ranges).some(id => r.ranges[id].lo != null || r.ranges[id].hi != null));
+    return need ? `<div class="eq-note eq-others">${t('eq_others')}</div>` : '';
+  }
+
+  const api = { compute, isInput, html, othersNote };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else DCS.equation = api;
 })(typeof window !== 'undefined' ? window : globalThis);

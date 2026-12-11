@@ -612,6 +612,7 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .eq-note{color:var(--muted); font-size:12px}
 .eq-note i{font-style:normal; color:var(--fg)}
 .eq-who{opacity:.85}
+.eq-others{margin-top:6px; font-style:italic}
 .btn.sw-eqb{font-family:Georgia, 'Times New Roman', serif; font-weight:600}
 .btn.sw-eqb i{font-style:italic}
 .btn.sw-eqb.on{background:var(--accent); border-color:var(--accent); color:#fff}
