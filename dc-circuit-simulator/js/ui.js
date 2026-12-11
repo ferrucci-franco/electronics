@@ -389,16 +389,28 @@
 
     /* ---------- typing a value: in place with a keyboard, on the keypad of the app on a touch screen ----------
      * o = { title, value, unit, min, max, apply(v) → false if refused } */
+    // a value being typed (box in place or keypad) follows a change made elsewhere, e.g. by its slider
+    ui.syncEdit = function (anchor, v) {
+      if (anchor._editSync) anchor._editSync(v);
+      if (DCS.keypad && DCS.keypad.sync) DCS.keypad.sync(anchor, v);
+    };
     ui.editValue = function (anchor, o) {
       if (TOUCH.matches) { DCS.keypad.open(Object.assign({ anchor }, o)); return; }
       const inp = el('input', { type: 'text', class: 'qs-edit', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false' });
-      inp.value = U.format(o.value, '', { digits: 6, trim: true, zero: 1e-30 }).replace(/\s+/g, '');
+      const txt = (v) => U.format(v, '', { digits: 6, trim: true, zero: 1e-30 }).replace(/\s+/g, '');
+      inp.value = txt(o.value);
       inp.title = o.unit || '';
       anchor.hidden = true;
       anchor.after(inp);
       inp.focus(); inp.select();
-      let done = false;
-      const end = () => { done = true; inp.remove(); anchor.hidden = false; };
+      let done = false, last = o.value;
+      // the value changed elsewhere meanwhile (its slider moved): the box shows it, selected (typing replaces it)
+      anchor._editSync = (v) => {
+        if (done || !isFinite(v) || v === last) return;
+        last = v; inp.value = txt(v); inp.classList.remove('bad');
+        if (document.activeElement === inp) inp.select();
+      };
+      const end = () => { done = true; inp.remove(); anchor.hidden = false; delete anchor._editSync; };
       const accept = () => {
         if (done) return;
         const v = U.parse(inp.value.replace(/%$/, ''));
@@ -1152,7 +1164,7 @@
     }
     function liveSlider(c, d, inp) {
       const r = el('div', { class: 'field live-row' });
-      r.appendChild(springSlider(c, d, (v) => { inp.value = U.format(v, '', { digits: 6, trim: true, zero: 1e-30 }).trim(); }));
+      r.appendChild(springSlider(c, d, (v) => { inp.value = U.format(v, '', { digits: 6, trim: true, zero: 1e-30 }).trim(); ui.syncEdit(inp, v); }));
       inp.closest('.field').after(r);
     }
     function ivCard(pane) {
@@ -1725,7 +1737,9 @@
         const fmtV = () => { const unit = unitOf(), ratio = unit === 'V/V' || unit === 'A/A'; const p = cur().props; return k === 'alpha' ? Math.round(p.alpha * 100) + ' %' : k === 'beta' ? String(p.beta) : U.format(p[k], ratio ? '' : unit, { digits: 4, trim: true }).trim() + (ratio ? ' ' + unit : ''); };
         const name = el('span', { class: 'qs-name' });
         const val = el('button', { type: 'button', class: 'qs-val', title: plainText(t('qs_type')) }, fmtV());
-        const L = { head, k, refresh: () => { const c = cur(); name.innerHTML = esc(c.name || '') + ' · ' + sym(c); val.innerHTML = fmtV(); } };
+        // the value shown, and the one being typed if any (it follows the slider)
+        const show = () => { val.innerHTML = fmtV(); const p = cur().props; ui.syncEdit(val, k === 'alpha' ? p.alpha * 100 : p[k]); };
+        const L = { head, k, refresh: () => { const c = cur(); name.innerHTML = esc(c.name || '') + ' · ' + sym(c); show(); } };
         // a click on the value: typed (keyboard, or the keypad of the app on a touch screen)
         val.addEventListener('click', () => {
           const c0 = cur(), pct = k === 'alpha', unit = pct ? '%' : unitOf();
@@ -1743,7 +1757,7 @@
           });
         });
         head.appendChild(name); head.appendChild(val);
-        L.slider = springSlider(cur, d, () => { val.innerHTML = fmtV(); });
+        L.slider = springSlider(cur, d, show);
         lines.push(L);
         return L;
       };

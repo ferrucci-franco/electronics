@@ -137,7 +137,7 @@
     const v = +o.value || 0;
     const prefix = prefixFor(v, set);
     st = { unit: o.unit || '', set, prefix, txt: num(Math.abs(v) / MULT[prefix]), neg: v < 0, fresh: true,
-      min: o.min != null ? o.min : -Infinity, max: o.max != null ? o.max : Infinity, apply: o.apply };
+      min: o.min != null ? o.min : -Infinity, max: o.max != null ? o.max : Infinity, apply: o.apply, anchor: o.anchor, v };
     box.querySelector('.kp-title').innerHTML = o.title || '';
     const f = (x) => U.format(x, st.unit, { digits: 4, trim: true });
     box.querySelector('.kp-info').textContent = isFinite(st.min) && isFinite(st.max) ? f(st.min) + ' … ' + f(st.max) : isFinite(st.min) ? '≥ ' + f(st.min) : '';
@@ -171,11 +171,18 @@
     else { const r = o.anchor.getBoundingClientRect(); place(r.left, r.bottom + 8); }
     document.addEventListener('keydown', onKey, true);
   }
+  // the value changed elsewhere while the keypad is open for it (a slider moved): it shows the new value
+  function sync(anchor, v) {
+    if (!st || !anchor || st.anchor !== anchor || !isFinite(v) || v === st.v) return;
+    st.v = v; st.prefix = prefixFor(v, st.set);
+    st.txt = num(Math.abs(v) / MULT[st.prefix]); st.neg = v < 0; st.fresh = true;
+    render();
+  }
   function close() {
     if (!box || box.hidden) return;
     box.hidden = true; st = null;
     document.removeEventListener('keydown', onKey, true);
   }
 
-  DCS.keypad = { open, close, isOpen: () => !!(box && !box.hidden) };
+  DCS.keypad = { open, close, sync, isOpen: () => !!(box && !box.hidden) };
 })(window);
