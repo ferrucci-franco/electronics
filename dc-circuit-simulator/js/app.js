@@ -158,6 +158,8 @@
   app.toggleWave = function () {
     C.wave.paused = !C.wave.paused;
     app.syncWave();
+    // on pause the panel shows the instant reached in full (the equation, kept still while Play runs)
+    if (C.wave.paused && app.ui) app.ui.update();
   };
   app.commit = function () {
     splitWires();

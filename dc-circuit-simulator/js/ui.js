@@ -446,10 +446,12 @@
     window.addEventListener('pointercancel', () => { sideHeld = false; }, true);
     // (a field being typed in or a drop-down open: a button that keeps the focus after a click does not count)
     const paneBusy = () => { const a = document.activeElement; return sideHeld || !!(a && $('side').contains(a) && a.matches('input, select, textarea')); };
+    let waveRefresh = false;   // the panel drawn again for the varying sources only (see eqCard)
     ui.refreshPane = function () {
       if (paneBusy() || (tab !== 'props' && tab !== 'results')) return;
       const pane = $('pane-' + tab), y = pane.scrollTop;
-      if (tab === 'props') renderProps(); else renderResults();
+      waveRefresh = true;
+      try { if (tab === 'props') renderProps(); else renderResults(); } finally { waveRefresh = false; }
       pane.scrollTop = y;
     };
 
@@ -1056,9 +1058,14 @@
       const pick = { bjt: ['ic', 'vce'], mosfet: ['id', 'vds'], opamp: ['vout'], vsource: ['i'], isource: ['v'] }[c.type];
       return qs.filter(q => !pick || pick.includes(q.q)).map(q => ({ y: { id: c.id, q: q.q }, name: q.name, u: q.u }));
     }
+    // While Play runs the panel is drawn again a few times a second, but the equation stays as it is (its numbers
+    // would change all the time): it is taken again when the circuit or the selection changes, or on pause.
+    let eqLast = { key: null, node: null };
     function eqCard(pane, items) {
       const res = app.result && app.result.ok ? app.result : null;
       if (!res || !items.length || !DCS.equation) return;
+      const key = JSON.stringify([items, app.circuit.comps, app.circuit.wires]);
+      if (waveRefresh && eqLast.key === key) { pane.appendChild(eqLast.node); return; }
       const det = el('details', { class: 'card eq-card' });
       det.open = app.LS.get('dcs.eqOpen') !== '0';
       det.addEventListener('toggle', () => app.LS.set('dcs.eqOpen', det.open ? '1' : '0'));
@@ -1070,11 +1077,8 @@
         return '<div class="eqn">' + DCS.equation.html(r, DCS.iv.subHtml(it.name), t, (id, st) => DCS.sweep.stateName(app.circuit, id, st)) + '</div>';
       }).join('');
       det.appendChild(el('div', null, body));
-      const how = el('details', { class: 'eq-how' });
-      how.appendChild(el('summary', null, t('eq_how')));
-      how.appendChild(el('div', { class: 'hint' }, t('eq_tip')));
-      det.appendChild(how);
       pane.appendChild(det);
+      eqLast = { key, node: det };
     }
     // I–V characteristic of the selection, with its operating point and load line
     /* a slider under the main value of a component: dragging it solves the circuit at every step (the pinned
