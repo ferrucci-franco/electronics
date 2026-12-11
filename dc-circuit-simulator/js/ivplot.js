@@ -641,21 +641,26 @@
       }
       container.appendChild(lg);
     }
+    // opts.hov: { p } kept by the caller, so that the read-out under the pointer survives a plot built anew
+    const hov = opts.hov || { p: null };
     const redraw = (h) => {
-      const r = draw(cv, spec, h);
+      if (h !== undefined) hov.p = h;
+      const r = draw(cv, spec, hov.p);
       if (r) { tip.hidden = false; tip.innerHTML = subHtml(r.text); tip.style.left = Math.min(cv.clientWidth - tip.offsetWidth - 4, r.x + 10) + 'px'; tip.style.top = Math.max(0, r.y - 30) + 'px'; }
       else tip.hidden = true;
     };
     // drawn again whenever the canvas gets its size (panel shown again, resized): drawn hidden it would stay blank
     let raf = 0;
-    const later = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (cv.isConnected && cv.clientWidth) redraw(null); }); };
+    const later = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (cv.isConnected && cv.clientWidth) redraw(); }); };
     later();
     if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { if (!cv.isConnected) { ro.disconnect(); return; } later(); }); ro.observe(cv); }
     const pos = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
     cv.addEventListener('pointermove', (e) => redraw(pos(e)));
     cv.addEventListener('pointerdown', (e) => redraw(pos(e)));
     cv.addEventListener('pointerleave', () => redraw(null));
-    return { redraw };
+    // drawn at once when it is already in the page: a plot built anew (the panel follows a varying source a few
+    // times a second) would otherwise show one blank frame each time, and the whole plot would flicker
+    return { redraw, now: () => { if (cv.isConnected && cv.clientWidth) redraw(); } };
   }
 
   /* A source that varies (Play): the axes must not follow every instant. The circuit is solved beforehand over

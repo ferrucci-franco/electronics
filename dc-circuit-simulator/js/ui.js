@@ -1180,8 +1180,10 @@
       if (!specs) return;
       (Array.isArray(specs) ? specs : [specs]).forEach((spec, k) => ivCardOne(pane, spec, k));
     }
+    const ivHov = [];   // the pointer over each I–V plot of the panel, kept while the panel is built again
     function ivCardOne(pane, spec, k) {
       const card = el('div', { class: 'card' });
+      let plot = null;
       const head = el('div', { class: 'ivhead' });
       const title = spec.titleHtml || DCS.iv.subHtml(spec.title);
       head.appendChild(el('h3', null, `<span>${title}</span>`));   // one flex item: the subscripts stay in the text
@@ -1204,11 +1206,12 @@
           head.insertBefore(pin, big);
           requestAnimationFrame(syncPins);
         }
-        DCS.iv.mount(card, spec);
+        plot = DCS.iv.mount(card, spec, { hov: ivHov[k || 0] || (ivHov[k || 0] = { p: null }) });
       }
       if (spec.note) card.appendChild(el('div', { class: 'hint' }, spec.note));
       if (spec.conv) card.appendChild(el('div', { class: 'hint' }, spec.conv));
       pane.appendChild(card);
+      if (plot) plot.now();
     }
     const arrowOf = (dx, dy) => (Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? '→' : '←') : (dy > 0 ? '↓' : '↑'));
     function step125(v, up) {
