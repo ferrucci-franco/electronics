@@ -132,7 +132,10 @@
             const w = changed(full(new Map([[tm.id, m]]), ref, refV), ref);
             if (w) { bad = m; who = w; } else good = m;
           }
-          if (!who.id || !sameEq || !sameEq(who.states)) return { at: (good + bad) / 2, who: { id: who.id, st: who.st } };
+          // (a limit at zero within the precision of the search is zero: not "−191 nV")
+          let at = (good + bad) / 2;
+          if (Math.abs(at) < 1e-6 * T) at = 0;
+          if (!who.id || !sameEq || !sameEq(who.states)) return { at, who: { id: who.id, st: who.st } };
           ref = who.states; refV = who.v; from = bad;
         }
         return { at: null };

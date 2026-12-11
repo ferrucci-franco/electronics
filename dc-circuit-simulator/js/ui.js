@@ -1147,14 +1147,16 @@
     function eqCard(pane, items) {
       const res = app.result && app.result.ok ? app.result : null;
       if (!res || !items.length || !DCS.equation) return;
-      const key = JSON.stringify([items, app.circuit.comps, app.circuit.wires]);
-      if (waveRefresh && eqLast.key === key) { pane.appendChild(eqLast.node); return; }
+      // (while Play runs: no equation, the devices change region as the sources vary; they come on pause)
+      const playing = app.waving() && !C.wave.paused;
+      const key = JSON.stringify([items, app.circuit.comps, app.circuit.wires, playing]);
+      if ((waveRefresh || playing) && eqLast.key === key) { pane.appendChild(eqLast.node); return; }
       const det = el('details', { class: 'card eq-card' });
       det.open = app.LS.get('dcs.eqOpen') !== '0';
       det.addEventListener('toggle', () => app.LS.set('dcs.eqOpen', det.open ? '1' : '0'));
       det.appendChild(el('summary', null, `<h3>${t('eq_title')}</h3>`));
       const rs = [];
-      const body = items.map((it) => {
+      const body = playing ? `<div class="eq-note">${t('eq_play')}</div>` : items.map((it) => {
         let r;
         try { r = DCS.equation.compute(app.circuit, DCS.sweep.measureOf(it.y), { unit: it.u, tempC: app.settings.tempC, prevStates: res.states, prevV: res.v }); }
         catch (e) { console.error(e); r = { error: 'nosol' }; }

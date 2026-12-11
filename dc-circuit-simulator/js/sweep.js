@@ -861,12 +861,20 @@
       eqB.title = tp('sw_eq');
       if (!s || !eqOn() || win.hidden) { eqrow.hidden = true; return; }
       const res = app.result && app.result.ok ? app.result : null;
-      // while Play runs the equations stay as they are (their numbers would change all the time): worked out
-      // again when the circuit changes, and on pause (the instant reached)
+      // while Play runs there are no equations (the devices change region as the sources vary): a line says
+      // they come on pause, and they are worked out for the instant reached
       const playing = app.waving() && !C.wave.paused;
       const key = JSON.stringify([playing ? app.circuit.comps : app.circuit.comps.map(c => (C.waving(c) ? withVal(c, C.srcKey(c), C.srcValue(c)) : c)), app.circuit.wires, app.circuit.nodeNames,
         s.ys.map(y => [y.n, y.id, y.q, y.c]), playing ? 'play' : res && res.states, app.settings.tempC, Array.from(C.pressed), DCS.i18n.getLang(), axisU]);
       if (key === eqKey && !eqrow.hidden) return;
+      if (playing) {
+        eqKey = key;
+        const h1 = eqrow.hidden ? 0 : eqrow.offsetHeight;
+        eqrow.hidden = false;
+        eqrow.innerHTML = `<div class="eq-note">${t('eq_play')}</div>`;
+        if (Math.abs(eqrow.offsetHeight - h1) > 2) rearrange();
+        return;
+      }
       if (live) { if (!eqTimer) eqTimer = setTimeout(() => { eqTimer = 0; equations(false); }, 200); return; }
       eqKey = key;
       const h0 = eqrow.hidden ? 0 : eqrow.offsetHeight;
