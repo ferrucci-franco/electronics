@@ -1175,7 +1175,8 @@
     }
     function ivCard(pane) {
       let specs;
-      try { specs = DCS.iv.build(app); } catch (e) { console.error(e); return; }
+      // while a source varies, fixed axes that hold the whole period (otherwise they would follow every instant)
+      try { specs = DCS.iv.build(app, null, { wins: DCS.iv.waveWins(app) }); } catch (e) { console.error(e); return; }
       if (!specs) return;
       (Array.isArray(specs) ? specs : [specs]).forEach((spec, k) => ivCardOne(pane, spec, k));
     }
@@ -1846,7 +1847,7 @@
       const mtitle = el('span', { class: 'mon-title' });
       const cur = () => app.monitors[slot];
       const mswap = button('⇄', () => { const m = cur(); if (m) { m.idx = m.idx ? 0 : 1; ui.updateMonitor(); } });
-      const mreset = button('⟲', () => { const m = cur(); if (m) { m.win = []; m.levels = null; ui.updateMonitor(); } });
+      const mreset = button('⟲', () => { const m = cur(); if (m) { m.win = []; m.wave = null; m.levels = null; ui.updateMonitor(); } });
       const mclose = button('✕', () => { app.monitors[slot] = null; ui.updateMonitor(); });
       // see-through: the circuit behind the window shows (the window comes back while the pointer is over it)
       const mghost = button('◐', () => { const on = mon.classList.toggle('ghost'); mghost.classList.toggle('on', on); });
@@ -2199,6 +2200,10 @@
       const rq = qc && qc.type === 'bjt' && app.result && app.result.ok ? app.result.el[qc.id] : null;
       if (m.levels && rq && rq.state === 'act' && rq.ib > 0 && (rq.ib < m.levels[0] * 0.5 || rq.ib > m.levels[3] * 1.5)) m.levels = null;
       // traced over the window shown: if Q left it, the window grows and the curves are traced again
+      // a varying source: the windows of the whole period, taken again when the circuit changes
+      const ww = DCS.iv.waveWins(app, m.ids);
+      if (ww && m.wave !== ww) { m.wave = ww; m.win = ww.map(w => Object.assign({}, w)); }
+      else if (!ww && m.wave) { m.wave = null; m.win = []; }
       const make = () => { try { return DCS.iv.build(app, m.ids, { levels: m.levels, wins: m.win }); } catch (e) { console.error(e); return null; } };
       let specs = make();
       if (!specs) return;   // no solution right now: keep the last drawing

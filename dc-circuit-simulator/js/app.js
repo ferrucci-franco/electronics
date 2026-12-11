@@ -95,6 +95,23 @@
   }
 
   /* ---------- solving ---------- */
+  /* The circuit solved at the instant t of the varying sources, touching nothing of the app's state (for the
+   * axes of the I–V plots while Play runs). prev: { states, v } of the previous instant, updated in place. */
+  app.solveAt = function (t, prev) {
+    const t0 = C.wave.t;
+    C.wave.t = t;
+    try {
+      const net = N.build(app.circuit);
+      const res = S.solve(net.ckt, { prevStates: prev.states, tempC: app.settings.tempC, prevV: prev.v && prev.v.length === net.ckt.nodeCount ? prev.v : null });
+      if (res.ok) {
+        prev.states = Object.assign({}, prev.states, res.states); prev.v = res.v;
+        mergeRGB(res);
+        const wc = N.wireCurrents(net, res, S);
+        for (const [id, s] of wc.sw) res.el[id] = { v: 0, i: s.i, tc: [s.i, -s.i], p: 0, state: null, loop: s.loop };
+      }
+      return { net, res };
+    } finally { C.wave.t = t0; }
+  };
   app.circuitChanged = function (live) {
     const net = N.build(app.circuit);
     app.net = net;

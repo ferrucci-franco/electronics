@@ -658,5 +658,57 @@
     return { redraw };
   }
 
-  DCS.iv = { build, mount, analyse, trace, portSpec, nlNames, subHtml, draw, xInv, slot, PAD, TIGHT_T };
+  /* A source that varies (Play): the axes must not follow every instant. The circuit is solved beforehand over
+   * a whole period (all the sources together) and the window of each plot is the union of the windows of all the
+   * instants, so that the curves and Q move inside fixed axes that show the whole motion. Kept per circuit and
+   * selection: computed again only when something else than the time changes. */
+  const waveMemo = new Map();
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  function waveTimes(app) {
+    const ws = app.circuit.comps.filter(C.waving);
+    const Ts = Array.from(new Set(ws.map(c => Math.round(C.wavePeriod(c) * 1000))));
+    const span = Ts.reduce((a, b) => a / gcd(a, b) * b) / 1000, Tmin = Math.min(...Ts) / 1000;
+    const n = Math.min(240, Math.max(48, Math.round(48 * span / Tmin)));
+    const ts = [];
+    for (let k = 0; k < n; k++) ts.push(span * k / n);
+    // a square wave: the middle of each high and each low stretch, even when it is short
+    for (const c of ws) {
+      if (c.props.wave !== 'square') continue;
+      const T = C.wavePeriod(c), d = Math.max(0, Math.min(100, +c.props.duty || 0)) / 100;
+      for (let m = 0; m * T < span - 1e-9; m++) ts.push((m + d / 2) * T, (m + (1 + d) / 2) * T);
+    }
+    return ts.sort((a, b) => a - b);
+  }
+  function waveWins(app, ids) {
+    if (!app.waving() || !app.solveAt) return null;
+    const sel = ids || app.selectedComps().map(c => c.id);
+    const key = JSON.stringify([app.circuit.comps, app.circuit.wires, sel, ids ? 0 : app.sel.size, app.settings.tempC, !!app.settings.ivLoad]);
+    if (waveMemo.has(key)) return waveMemo.get(key);
+    const save = { net: app.net, result: app.result, prev: app.prevStates };
+    const wins = [];
+    try {
+      const ts = waveTimes(app);
+      const prev = { states: Object.assign({}, app.prevStates), v: null };
+      ts.forEach(t => app.solveAt(t, prev));   // once round first: a circuit with memory (Schmitt) settles
+      for (const t of ts) {
+        const { net, res } = app.solveAt(t, prev);
+        if (!res.ok) continue;
+        app.net = net; app.result = res; app.prevStates = prev.states;
+        let specs = build(app, ids);
+        if (!specs) continue;
+        (Array.isArray(specs) ? specs : [specs]).forEach((sp, k) => {
+          const w = sp.win;
+          if (!w || ![w.v0, w.v1, w.i0, w.i1].every(isFinite)) return;
+          const u = wins[k];
+          wins[k] = u ? { v0: Math.min(u.v0, w.v0), v1: Math.max(u.v1, w.v1), i0: Math.min(u.i0, w.i0), i1: Math.max(u.i1, w.i1) } : Object.assign({}, w);
+        });
+      }
+    } catch (e) { console.error(e); } finally { app.net = save.net; app.result = save.result; app.prevStates = save.prev; }
+    const out = wins.length ? wins : null;
+    waveMemo.set(key, out);
+    if (waveMemo.size > 8) waveMemo.delete(waveMemo.keys().next().value);
+    return out;
+  }
+
+  DCS.iv = { waveWins, build, mount, analyse, trace, portSpec, nlNames, subHtml, draw, xInv, slot, PAD, TIGHT_T };
 })(window);
