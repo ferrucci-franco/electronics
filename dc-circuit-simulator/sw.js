@@ -8,7 +8,7 @@
  * Only the files of the app (same origin) go through here: the visit counter and anything else are left alone.
  * To retire it one day: replace this file by one that calls self.registration.unregister(). */
 'use strict';
-const CACHE = 'dcs-offline-v1';
+const CACHE = 'dcs-offline-v1';   // (a new name drops the old copies)
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
@@ -36,7 +36,8 @@ self.addEventListener('fetch', (e) => {
       }
       return res;
     } catch (err) {
-      const hit = await caches.match(req);
+      // (offline, a page with other parameters, e.g. a shared circuit: the same page, kept under another address)
+      const hit = (await caches.match(req)) || (req.mode === 'navigate' ? await caches.match(req, { ignoreSearch: true }) : null);
       if (hit) return hit;
       throw err;
     }
