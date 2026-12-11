@@ -539,6 +539,26 @@
       ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
     }
+    // spec.offMarks: where a curve leaves the plot above or below (an axis cut short), a small arrow on the edge
+    if (spec.offMarks) {
+      for (const s of spec.series) {
+        if (!s.pts || s.pts.length < 2) continue;
+        ctx.fillStyle = s.color === 'fg' ? col.fg : s.color === 'muted' ? col.muted : s.color;
+        let was = 0, lastX = -1e9;
+        for (const [v, i] of s.pts) {
+          const o = i > w.i1 ? 1 : i < w.i0 ? -1 : 0;
+          if (o && o !== was) {
+            const x = Math.max(L + 6, Math.min(W - R - 6, X(v)));
+            if (Math.abs(x - lastX) > 14) {
+              const y = o > 0 ? T + 1 : H - B - 1, d = o > 0 ? 9 : -9;
+              ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5.5, y + d); ctx.lineTo(x + 5.5, y + d); ctx.closePath(); ctx.fill();
+              lastX = x;
+            }
+          }
+          was = o;
+        }
+      }
+    }
     // curves named on the line itself (transistor output: I_B = …), at their right end, just above the curve
     let lastY = -1e9;
     const taken = [];   // boxes of the curve labels, kept clear by the Q label

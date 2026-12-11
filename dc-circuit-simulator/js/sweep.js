@@ -67,6 +67,8 @@
         a = Number((lo - m).toPrecision(3)); b = Number((hi + m).toPrecision(3));
       }
     }
+    // a resistance: not from 0 (a short circuit, seldom what is asked, and often a current without limit)
+    else if (v > 0 && p.unit === 'Ω') { a = Number((v / 10).toPrecision(3)); b = 2 * v; }
     else if (v > 0) { a = 0; b = 2 * v; }
     else if (v < 0) { a = 2 * v; b = 0; }
     else { a = 0; b = 1; }
@@ -899,7 +901,7 @@
       if (!app.circuit.comps.some(c => C.waving(c) && c.id !== s.x.id)) return null;
       const key = JSON.stringify([app.circuit.comps, app.circuit.wires, app.circuit.nodeNames, s.x, s.ys.map(y => [y.n, y.id, y.q]), s.f || null, axisU, app.settings.tempC, Array.from(C.pressed)]);
       if (key === prKey) return prVal;
-      let lo = Infinity, hi = -Infinity;
+      const vs = [];
       const t0 = C.wave.t;
       try {
         const all = DCS.iv.waveTimes(app), step = Math.max(1, Math.ceil(all.length / 48));
@@ -909,12 +911,23 @@
           if (!d) continue;
           for (const r of d.runs) s.ys.forEach((y, j) => {
             if (!cvs[j] || cvs[j].u !== axisU) return;
-            for (const arr of [r.ys[j], r.back && r.back[j]]) if (arr) for (const v of arr) if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+            for (const arr of [r.ys[j], r.back && r.back[j]]) if (arr) for (const v of arr) if (isFinite(v)) vs.push(v);
           });
         }
       } finally { C.wave.t = t0; }
-      prKey = key; prVal = isFinite(lo) ? { lo, hi } : null;
+      prKey = key; prVal = vs.length ? { win: robustRange(vs) } : null;
       return prVal;
+    }
+    /* The range of the vertical axis: all the values, unless a few of them shoot far away (a curve that goes off
+     * near one end of the sweep, as a current with nothing to limit it): then that side is cut a little beyond
+     * the bulk of the curve (5 % to 95 % of the points), and the curve leaves the plot with a mark (offMarks). */
+    function robustRange(v) {
+      const a = v.filter(isFinite).sort((p, q) => p - q), n = a.length;
+      if (!n) return null;
+      const lo = a[0], hi = a[n - 1];
+      const qa = a[Math.floor(0.05 * (n - 1))], qb = a[Math.ceil(0.95 * (n - 1))], core = qb - qa;
+      if (!(core > 0)) return { lo, hi };
+      return { lo: qa - lo > 1.5 * core ? qa - 0.5 * core : lo, hi: hi - qb > 1.5 * core ? qb + 0.5 * core : hi };
     }
     function safeRun(s, n) {
       const z = zcomp();
@@ -1055,6 +1068,7 @@
       const fc = fam ? fcomp() : null, fp = fam ? fparam() : null;
       const series = [], points = [], jumps = [];
       let lo = Infinity, hi = -Infinity;
+      const allv = [];   // every value on the axis, for its range
       const xs = data.runs[0].xs;
       const xv = valNow(c, s.x.key);
       const inRange = xv >= Math.min(s.x.from, s.x.to) && xv <= Math.max(s.x.from, s.x.to);
@@ -1066,7 +1080,7 @@
           const v = ys[k];
           if (!isFinite(v)) { flush(); continue; }
           pts.push([xs[k], v]);
-          if (v < lo) lo = v; if (v > hi) hi = v;
+          allv.push(v);
         }
         flush();
       };
@@ -1093,13 +1107,18 @@
       if (fam && inRange) s.ys.forEach((y, j) => { if (cvs[j] && cvs[j].u === axisU && isFinite(vals[j])) points.push({ v: xv, i: vals[j], small: true, color: act >= 0 ? DCS.iv.slot(act) : col.fg }); });
       // the curves against time are on the same vertical axis
       if (!tpane.hidden && tdata) {
-        const ext = (ys) => { for (let k = 0; k < ys.length; k++) { const v = ys[k]; if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } } };
+        const ext = (ys) => { for (let k = 0; k < ys.length; k++) { const v = ys[k]; if (isFinite(v)) allv.push(v); } };
         s.ys.forEach((y, j) => { if (cvs[j] && cvs[j].u === axisU && tdata.ys[j]) ext(tdata.ys[j]); });
         if (inputShown(s)) ext(tdata.xv);
       }
-      const pr = periodRange(s, cvs);
-      // (an instant beyond the sampled ones, a peak between two samples: the range grows once and stays)
-      if (pr) { pr.lo = Math.min(lo, pr.lo); pr.hi = Math.max(hi, pr.hi); lo = pr.lo; hi = pr.hi; }
+      const pr = periodRange(s, cvs), cur = robustRange(allv);
+      // another source varies: the range of the whole period (an instant beyond the sampled ones, a peak
+      // between two samples: it grows once and stays)
+      const rng = pr && pr.win ? pr.win : cur;
+      if (pr && pr.win && cur) { rng.lo = Math.min(rng.lo, cur.lo); rng.hi = Math.max(rng.hi, cur.hi); }
+      if (rng) { lo = rng.lo; hi = rng.hi; }
+      // the operating point is always in view
+      s.ys.forEach((y, j) => { if (cvs[j] && cvs[j].u === axisU && isFinite(vals[j])) { lo = Math.min(lo, vals[j]); hi = Math.max(hi, vals[j]); } });
       if (!isFinite(lo)) { lo = -1; hi = 1; }
       let span = hi - lo;
       if (span < 1e-12 * Math.max(1, Math.abs(hi))) { const m = Math.abs(hi) * 0.1 || 1; lo -= m; hi += m; span = hi - lo; }
@@ -1128,7 +1147,7 @@
       const yn = cvs.filter(q => q && q.u === axisU);
       spec = {
         win: pw, xlab: paramName(c, s.x.key), ylab: yn.length === 1 ? yn[0].name : axisU, xu: p.unit, yu: axisU, xlog: lg,
-        series, points, lines: gv == null ? [{ vt: xv, thin: 1 }] : [{ vt: xv, thin: 1 }, { hz: gv, thin: 1 }], regions, tight: tight()
+        series, points, lines: gv == null ? [{ vt: xv, thin: 1 }] : [{ vt: xv, thin: 1 }, { hz: gv, thin: 1 }], regions, tight: tight(), offMarks: true
       };
       DCS.iv.draw(cv, spec, null);
       // hysteresis: an arrow on the jump of each way (up on the way there, down on the way back)
@@ -1205,7 +1224,7 @@
       const gv = xc ? guide(s, cvs, vals) : null;
       tspec = {
         win: { v0: 0, v1: tdata.span, i0: yw.i0, i1: yw.i1 }, xlab: 't', ylab: yn.length === 1 ? yn[0].name : axisU, xu: 's', yu: axisU,
-        series, points, lines: gv == null ? [{ vt: tnow, thin: 1 }] : [{ vt: tnow, thin: 1 }, { hz: gv, thin: 1 }], regions, tight: tight()
+        series, points, lines: gv == null ? [{ vt: tnow, thin: 1 }] : [{ vt: tnow, thin: 1 }, { hz: gv, thin: 1 }], regions, tight: tight(), offMarks: true
       };
       DCS.iv.draw(tcv, tspec, null);
     }
