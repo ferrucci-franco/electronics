@@ -863,3 +863,15 @@ html.dark .qs-head .qs-val{background:var(--bg); box-shadow:inset 0 1px 2px rgba
 .qs-edit{width:110px; font:inherit; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-weight:700; font-size:14px; text-align:right; padding:3px 6px; border:1px solid var(--accent);
   border-radius:8px; background:var(--bg); color:var(--fg); -webkit-user-select:text; user-select:text; caret-color:auto; outline:none; box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent)}
 .qs-edit.bad{border-color:var(--c-err); box-shadow:0 0 0 2px color-mix(in srgb, var(--c-err) 30%, transparent)}
+
+/* a new version was published while the page was open (js/update.js): a notice at the top, Reload / ✕ */
+.upd{position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:80; display:flex; align-items:center; gap:10px;
+  padding:7px 8px 7px 14px; border-radius:12px; background:var(--selbar-bg); color:#fff; border:1px solid var(--selbar-border, transparent); width:max-content;
+  box-shadow:0 6px 22px rgba(0,0,0,.28); font-size:14px; font-weight:600; max-width:calc(100vw - 20px); animation:updIn .4s cubic-bezier(.2,.9,.3,1.2)}
+.upd[hidden]{display:none}
+.upd .upd-go{background:#fff; color:var(--selbar-bg); border:0; border-radius:8px; padding:6px 12px; font:inherit; font-weight:700; cursor:pointer; white-space:nowrap}
+.upd .upd-go:hover{filter:brightness(.93)}
+.upd .upd-x{background:transparent; color:#fff; border:0; border-radius:8px; width:30px; height:30px; font-size:15px; cursor:pointer; opacity:.85}
+.upd .upd-x:hover{background:rgba(255,255,255,.18); opacity:1}
+@keyframes updIn{from{transform:translate(-50%, -16px); opacity:0} to{transform:translateX(-50%); opacity:1}}
+@media (prefers-reduced-motion:reduce){ .upd{animation:none} }
