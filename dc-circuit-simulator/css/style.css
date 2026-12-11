@@ -553,10 +553,15 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .sw-item.off .sw-name{opacity:.5; cursor:pointer; text-decoration:underline dotted}
 .sw-legend i.sw{display:inline-block; width:14px; height:3px; border-radius:2px; margin-right:5px; vertical-align:middle}
 .sw-legend .sw-del{padding:0 5px; min-height:20px; font-size:11px; border:none; background:none; color:var(--muted); cursor:pointer}
-/* the plots of the window: the transfer characteristic and the evolution in time, side by side (.row, a wide
-   window) or one over the other; each canvas fills its pane */
+/* the plots of the window: the transfer characteristic or the evolution in time; with ∿ t, the construction
+   (transfer, input under it, output beside it: .g3 in a wide window, one over the other otherwise); each canvas
+   fills its pane */
 .mon-cv.sw-plots{display:flex; flex-direction:column; gap:6px; height:200px; min-height:0; border-radius:0}
-.sw-plots.row{flex-direction:row}
+.sw-plots .sw-i{order:1}
+.sw-plots .sw-t{order:2}
+/* the graphical construction in a wide window: transfer | output, and the input under the transfer plot */
+.sw-plots.g3{display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; grid-template-areas:"c t" "i ."}
+.sw-plots.g3 .sw-c{grid-area:c} .sw-plots.g3 .sw-t{grid-area:t} .sw-plots.g3 .sw-i{grid-area:i}
 .sw-pane{position:relative; flex:1 1 0; min-width:0; min-height:0; border-radius:8px; overflow:hidden}
 .sw-pane[hidden]{display:none}
 .sw-cv{position:absolute; left:0; top:0; width:100%; height:100%; display:block; cursor:ew-resize; touch-action:none}

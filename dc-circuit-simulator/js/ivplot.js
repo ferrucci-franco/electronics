@@ -462,7 +462,8 @@
     const lg = !!spec.xlog && w.v0 > 0 && w.v1 > w.v0;
     const fx = lg ? Math.log10 : (v) => v;
     const X = (v) => L + (fx(v) - fx(w.v0)) / (fx(w.v1) - fx(w.v0)) * (W - L - R);
-    const Y = (i) => H - B - (i - w.i0) / (w.i1 - w.i0) * (H - T - B);
+    // (spec.yflip: the vertical axis grows downwards, the input of a transfer plot against time, under it)
+    const Y = spec.yflip ? (i) => T + (i - w.i0) / (w.i1 - w.i0) * (H - T - B) : (i) => H - B - (i - w.i0) / (w.i1 - w.i0) * (H - T - B);
     const fmt = (v, u) => U.format(v, u, { digits: 3, trim: true });
     // grid and ticks
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
@@ -492,6 +493,7 @@
     for (let i = Math.ceil(w.i0 / sy) * sy; i <= w.i1 + 1e-18; i += sy) {
       const y = Math.round(Y(i)) + 0.5;
       ctx.strokeStyle = col.grid; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
+      if (spec.yflip && y > H - B - 8) continue;   // (axis growing downwards: no value on the row of the x values)
       ctx.fillStyle = col.muted; ctx.fillText(fmt(Math.abs(i) < sy * 1e-6 ? 0 : i, spec.yu), L - 5, y);
     }
     // axes through the origin

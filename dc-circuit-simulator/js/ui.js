@@ -2054,17 +2054,20 @@
       if (mode === 'dock') {
         // as wide as the panel was (between 360 px and half the circuit area)
         const pw = parseFloat($('side').style.getPropertyValue('--dock-w')) || Math.min(400, 0.38 * window.innerWidth);
-        const ww = Math.round(Math.max(Math.min(360, W - 12), Math.min(pw, 0.5 * W)));
+        // (the graphical construction of the sweep, three plots: wider, up to half the circuit area, so that they
+        // go in two columns)
+        const three = wins[0] === swin && swin._nplots && swin._nplots() === 3;
+        const ww = Math.round(Math.max(Math.min(360, W - 12), Math.min(three ? Math.max(pw, 760) : pw, 0.5 * W)));
         const TOPD = 56;
         wins.forEach(w => setW(w, ww));
         prefs = wins.map(w => w._pref(ww));
         let others = 0;
         wins.forEach((w, k) => { if (k) { pcs[k].style.height = prefs[k].h + 'px'; others += w.offsetHeight + GAP; } });
         // the sweep: the rest of the column (a single plot not much taller than wide, two plots one over the other)
-        const two = swin._nplots && swin._nplots() === 2, minH = two ? 2 * 88 + 6 : 96;
+        const rowsN = three ? (ww >= 520 ? 2 : 3) : 1, minH = rowsN > 1 ? rowsN * 80 + (rowsN - 1) * 6 : 96;
         const ph = H - BOT - TOPD - others - (swin.offsetHeight - pcs[0].offsetHeight);
         if (ph < minH && dropOne()) return ui.arrange();
-        pcs[0].style.height = Math.round(Math.max(minH, Math.min(ph, (two ? 1.6 : 0.85) * ww))) + 'px';
+        pcs[0].style.height = Math.round(Math.max(minH, Math.min(ph, (rowsN === 2 ? 0.62 : rowsN === 3 ? 2.2 : 0.85) * ww))) + 'px';
         let top = TOPD;
         wins.forEach((w) => { Object.assign(w.style, { left: (W - ww - 8) + 'px', top: top + 'px', bottom: 'auto' }); top += w.offsetHeight + GAP; });
       }

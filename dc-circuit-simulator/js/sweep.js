@@ -316,13 +316,16 @@
     const xrow = el('div', 'sw-x');
     const orow = el('div', 'sw-x sw-opt');
     const legend = el('div', 'sw-legend');
-    // the plots: the transfer characteristic and the evolution in time, side by side in a wide window (they
-    // share the vertical axis: the output wave is the transfer curve read sideways), one over the other otherwise
+    // the plots: the transfer characteristic alone, the evolution in time alone (the oscilloscope), or, when the
+    // value that varies on the transfer plot is the source that varies in time (∿ t), the graphical construction:
+    // the input x(t) under the transfer curve (same x axis, the time going down) and the output y(t) beside it
+    // (same y axis). In a narrow window the three are one over the other: transfer, input, output.
     const plots = el('div', 'mon-cv sw-plots');
-    const cpane = el('div', 'sw-pane'), tpane = el('div', 'sw-pane');
-    const cv = el('canvas', 'sw-cv'), tcv = el('canvas', 'sw-cv sw-tcv');
-    cpane.appendChild(cv); tpane.appendChild(tcv); plots.appendChild(cpane); plots.appendChild(tpane);
-    tpane.hidden = true;
+    const cpane = el('div', 'sw-pane sw-c'), tpane = el('div', 'sw-pane sw-t'), ipane = el('div', 'sw-pane sw-i');
+    const cv = el('canvas', 'sw-cv'), tcv = el('canvas', 'sw-cv sw-tcv'), icv = el('canvas', 'sw-cv sw-icv');
+    cpane.appendChild(cv); tpane.appendChild(tcv); ipane.appendChild(icv);
+    plots.appendChild(cpane); plots.appendChild(tpane); plots.appendChild(ipane);
+    tpane.hidden = true; ipane.hidden = true;
     const read = el('div', 'sw-read');
     const eqrow = el('div', 'sw-eq');
     const grip = el('div', 'mon-grip');
@@ -332,7 +335,7 @@
     ui.floats.push(win);
 
     /* size: the width of the window and the height of one plot; kept, one size with a single plot and another
-     * with the two (rows: 2 when they are one over the other) */
+     * with the construction (rows: 2 in a wide window, 3 one over the other) */
     const GAP = 6;
     let rows = 1, both = false;
     const small = () => stage.clientWidth < 640 || stage.clientHeight < 440;
@@ -341,27 +344,31 @@
     // what the window would like to be (the arrangement of the windows gives it that, or what there is room for)
     // (given: the width it is given, which decides whether the two plots are side by side)
     win._pref = (given) => {
-      const z = saved() || { w: both ? 720 : 440, h: small() ? 130 : both ? 190 : 200 };
+      const z = saved() || { w: both ? 720 : 440, h: small() ? 120 : both ? 170 : 200 };
       const wide = both && (given || z.w) >= WIDE;
-      return { w: z.w, h: wide || !both ? z.h : 2 * z.h + GAP, minH: both && !wide ? 2 * 88 + GAP : 96 };
+      const r = !both ? 1 : wide ? 2 : 3;
+      return { w: z.w, h: r * z.h + (r - 1) * GAP, minH: r > 1 ? r * 80 + (r - 1) * GAP : 96 };
     };
     const WIDE = 520;
-    win._nplots = () => (both ? 2 : 1);
+    win._nplots = () => (both ? 3 : 1);
     // resized from any edge or corner (kept)
     ui.resizable(win, plots, grip, { minW: 260, minH: 110, onResize: () => { layoutPlots(); draw(); },
       onEnd: () => app.LS.set(sizeKey(), JSON.stringify({ w: win.offsetWidth, h: Math.round((plots.offsetHeight - (rows - 1) * GAP) / rows) })) });
     const rearrange = () => requestAnimationFrame(() => { ui.clampFloats(); layoutPlots(); draw(); });
     // which plots are shown, and how: side by side when the window is wide enough
     function layoutPlots() {
-      const s = sw(), tOn = !!(s && s.t), hasX = !!(s && s.x && xcomp());
+      const s = sw(), hasX = !!(s && s.x && xcomp());
+      // (against time beside a transfer plot only when its value is the source that varies)
+      const tOn = !!(s && s.t) && (!hasX || !!inputComp(s));
       both = tOn && hasX;
       cpane.hidden = tOn && !hasX;
       tpane.hidden = !tOn;
-      const max = win.classList.contains('max');
-      // (maximized, or in the column of the docked panel: side by side only when the window is wider than tall)
-      const wide = both && win.offsetWidth >= WIDE && (!(max || win.classList.contains('docked')) || win.offsetWidth > win.offsetHeight);
-      plots.classList.toggle('row', wide);
-      rows = both && !wide ? 2 : 1;
+      ipane.hidden = !both;
+      // (the construction: two columns, transfer and output above, input under the transfer plot, as soon as
+      // the window is wide enough; three rows otherwise)
+      const wide = both && win.offsetWidth >= WIDE;
+      plots.classList.toggle('g3', wide);
+      rows = !both ? 1 : wide ? 2 : 3;
       win.classList.toggle('compact', compactOn());
       // (compact, a single curve: the title names it; the legend leaves its room to the plots)
       win.classList.toggle('one', !!(s && s.ys.length === 1 && !s.f));
@@ -514,6 +521,8 @@
       else {
         const [a, b] = defRange(c, p);
         s.x = { id: c.id, key: p.key, from: a, to: b, log: false };
+        // (against time beside it only when that value is the source that varies: otherwise a plain transfer plot)
+        if (s.t && !(C.waving(c) && p.key === C.srcKey(c))) delete s.t;
         if (s.f && s.f.id === c.id && s.f.key === p.key) delete s.f;
       }
       stopPick();
@@ -789,7 +798,8 @@
       if (wasHidden || was !== rows + '|' + both + '|' + win.classList.contains('compact')) rearrange();
       closeB.title = tp('close'); maxB.title = tp(win.classList.contains('max') ? 'sw_restore' : 'iv_expand');
       setB.title = tp('sw_settings');
-      timeB.hidden = !(s.x && (s.t || app.waving()));
+      // (∿ t: only when the value that varies on the plot is a source that varies in time)
+      timeB.hidden = !(s.x && inputComp(s));
       timeB.classList.toggle('on', !!s.t); timeB.title = tp('sw_time_tip');
       const cvs = s.ys.map(y => curve(y, app.circuit, net));
       // the unit of the y axis: the one chosen, else that of the first curve
@@ -1025,6 +1035,7 @@
       yWin = null;
       if (!cpane.hidden) drawX();
       if (!tpane.hidden) drawTime();
+      if (!ipane.hidden) drawInput();
     }
     // nothing to plot: a few words in the middle
     function message(cv, text) {
@@ -1043,6 +1054,7 @@
     // the input (the source that varies in the transfer plot) is drawn with the curves against time when it
     // has their unit and is not one of them already
     function inputShown(s) {
+      if (!ipane.hidden) return false;   // (the construction: the input has its own plot, under the transfer one)
       const ic = inputComp(s);
       return !!(ic && tdata && tdata.xv && (ic.type === 'vsource' ? 'V' : 'A') === axisU && !s.ys.some(y => y.id === ic.id && (y.q === 'v' || y.q === 'i')));
     }
@@ -1227,6 +1239,21 @@
         series, points, lines: gv == null ? [{ vt: tnow, thin: 1 }] : [{ vt: tnow, thin: 1 }, { hz: gv, thin: 1 }], regions, tight: tight(), offMarks: true
       };
       DCS.iv.draw(tcv, tspec, null);
+    }
+    /* the input against time, under the transfer plot: the same x axis (the value of the source), the time
+     * going down; its point and the cursor of the transfer plot are on the same vertical line */
+    function drawInput() {
+      const s = sw(), xc = xcomp(), p = xparam(), sp = span();
+      if (!s || !xc || !p || !tdata || !tdata.xv || !spec || !sp) { message(icv, tp('sw_t_none')); return; }
+      const ts = tdata.ts, xv = tdata.xv, pts = [];
+      for (let k = 0; k < ts.length; k++) if (isFinite(xv[k])) pts.push([xv[k], ts[k]]);
+      const tnow = Math.max(0, Math.min(tdata.span, C.wave.t - tdata.t0)), xnow = C.srcValue(xc);
+      DCS.iv.draw(icv, {
+        win: { v0: spec.win.v0, v1: spec.win.v1, i0: 0, i1: tdata.span }, yflip: true, xlog: spec.xlog,
+        xlab: paramName(xc, s.x.key), ylab: 't', xu: p.unit, yu: 's',
+        series: [{ name: xc.name, color: 'fg', pts, width: 2 }], points: [{ v: xnow, i: tnow, small: true, color: DCS.render.colors().fg }],
+        lines: [{ vt: xnow, thin: 1 }, { hz: tnow, thin: 1 }], tight: tight(), offMarks: true
+      }, null);
     }
     /* dragging on the plot against time moves the time itself (it is held meanwhile): the circuit is seen at
      * that instant, running or paused */
