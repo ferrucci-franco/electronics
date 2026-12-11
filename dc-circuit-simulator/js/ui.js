@@ -1183,11 +1183,27 @@
     function ivCard(pane) {
       let specs;
       // while a source varies, fixed axes that hold the whole period (otherwise they would follow every instant)
+      ivPlots = [];
       try { specs = DCS.iv.build(app, null, { wins: DCS.iv.waveWins(app) }); } catch (e) { console.error(e); return; }
       if (!specs) return;
       (Array.isArray(specs) ? specs : [specs]).forEach((spec, k) => ivCardOne(pane, spec, k));
     }
     const ivHov = [];   // the pointer over each I–V plot of the panel, kept while the panel is built again
+    /* While Play runs the panel is built again only a few times a second; its I–V plots follow every solution
+     * (like the pinned ones), drawn again on the same canvas, so that Q moves smoothly */
+    let ivPlots = [], ivRaf = 0;
+    function ivLive() {
+      if (ivRaf || !app.waving() || C.wave.paused || !ivPlots.some(p => p && p.alive())) return;
+      ivRaf = requestAnimationFrame(() => {
+        ivRaf = 0;
+        if (!ivPlots.some(p => p && p.alive())) return;
+        let specs;
+        try { specs = DCS.iv.build(app, null, { wins: DCS.iv.waveWins(app) }); } catch (e) { console.error(e); return; }
+        if (!specs) return;
+        specs = Array.isArray(specs) ? specs : [specs];
+        ivPlots.forEach((p, k) => { if (p && p.alive() && specs[k] && specs[k].series.length) { p.setSpec(specs[k]); p.redraw(); } });
+      });
+    }
     function ivCardOne(pane, spec, k) {
       const card = el('div', { class: 'card' });
       let plot = null;
@@ -1214,6 +1230,7 @@
           requestAnimationFrame(syncPins);
         }
         plot = DCS.iv.mount(card, spec, { hov: ivHov[k || 0] || (ivHov[k || 0] = { p: null }) });
+        ivPlots[k || 0] = plot;
       }
       if (spec.note) card.appendChild(el('div', { class: 'hint' }, spec.note));
       if (spec.conv) card.appendChild(el('div', { class: 'hint' }, spec.conv));
@@ -1698,7 +1715,7 @@
     // light refresh while dragging: status and pinned plot only, the panel follows on release
     let thevRaf = 0, thevLast = 0;
     ui.updateLive = function () {
-      syncStatus(); ui.updateMonitor(); ui.updateThevMon(); ui.sweep.update(true); qsCheck();
+      syncStatus(); ui.updateMonitor(); ui.updateThevMon(); ui.sweep.update(true); qsCheck(); ivLive();
       // the tip under a still mouse follows the values (a varying source, a value dragged)
       if (lastTip && !$('tip').hidden) { try { app.tip(lastTip[0], lastTip[1]); } catch (e) { $('tip').hidden = true; } }
       // the Thévenin / R_eq tab follows a value being dragged (slider, wheel), once per frame

@@ -660,7 +660,8 @@
     cv.addEventListener('pointerleave', () => redraw(null));
     // drawn at once when it is already in the page: a plot built anew (the panel follows a varying source a few
     // times a second) would otherwise show one blank frame each time, and the whole plot would flicker
-    return { redraw, now: () => { if (cv.isConnected && cv.clientWidth) redraw(); } };
+    // setSpec: the same plot with new values (the panel follows a varying source at every solution)
+    return { redraw, now: () => { if (cv.isConnected && cv.clientWidth) redraw(); }, setSpec: (s2) => { spec = s2; }, alive: () => cv.isConnected };
   }
 
   /* A source that varies (Play): the axes must not follow every instant. The circuit is solved beforehand over
