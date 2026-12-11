@@ -403,10 +403,14 @@
       for (let k = 0; k < 26; k++) { const L = String.fromCharCode(65 + k); if (!used.has(L)) return L; }
       return 'P' + Date.now() % 100;
     };
-    function addY(y) {
+    // time: against time directly (the ∿ t buttons), no value to choose
+    function addY(y, time) {
       const s = sw() || { x: null, ys: [] };
       const same = s.ys.find(o => (y.n && o.n && app.nodeAt(o.n) === app.nodeAt(y.n)) || (y.id && o.id === y.id && o.q === y.q));
-      if (same) { app.toast(t('sw_already')); return; }
+      if (same) {
+        if (time && !s.t) { app.checkpoint(); s.t = 1; stopPick(); app.commit(); return; }
+        app.toast(t('sw_already')); return;
+      }
       app.checkpoint();
       if (y.n) {
         // the node gets a letter, so that it can be found on the circuit and in the tables
@@ -421,7 +425,11 @@
       s.ys.push(y);
       const fresh = !app.circuit.sweep;
       app.circuit.sweep = s;
-      if (!s.x) startPick('x'); else if (!fresh) app.toast(t('sw_added'));
+      // the axis takes the unit of the curve just added, so that it is seen (the others wait in the legend)
+      const cv = curve(y, app.circuit, app.net);
+      if (cv) axisU = cv.u;
+      if (time) { s.t = 1; stopPick(); app.sel.clear(); }
+      if (!s.x && !s.t) startPick('x'); else if (!fresh) app.toast(t('sw_added'));
       app.commit();
     }
     // the selection toolbar: a wire gives its node voltage; a component, the quantity chosen in a small menu
@@ -430,19 +438,19 @@
     stage.appendChild(menu);
     const closeMenu = () => { menu.hidden = true; };
     document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('[data-act=sweep]')) closeMenu(); }, true);
-    function fromSelection(anchor) {
+    function fromSelection(anchor, time) {
       const id = Array.from(app.sel)[0];
       const w = app.circuit.wires.find(q => q.id === id);
-      if (w) { addY({ n: [w.x1, w.y1] }); return; }
+      if (w) { addY({ n: [w.x1, w.y1] }, time); return; }
       const c = app.circuit.comps.find(q => q.id === id);
       if (!c) return;
       const qs = quantities(c);
       if (!qs.length) return;
-      if (qs.length === 1) { addY({ id: c.id, q: qs[0].q }); return; }
+      if (qs.length === 1) { addY({ id: c.id, q: qs[0].q }, time); return; }
       if (!menu.hidden) { closeMenu(); return; }
       menu.innerHTML = '';
       menu.appendChild(el('div', 'swmenu-t', esc(tp('sw_measure'))));
-      for (const q of qs) menu.appendChild(btn('<span>' + sub(q.name) + '</span>', () => { closeMenu(); addY({ id: c.id, q: q.q }); }));
+      for (const q of qs) menu.appendChild(btn('<span>' + sub(q.name) + '</span>', () => { closeMenu(); addY({ id: c.id, q: q.q }, time); }));
       menu.hidden = false;
       const st = stage.getBoundingClientRect(), b = anchor.getBoundingClientRect();
       const mw = menu.offsetWidth, mh = menu.offsetHeight;
@@ -1308,7 +1316,15 @@
       return out;
     }
 
-    return { update, fromSelection, canMeasure, pick, probes, stopPick, win };
+    // the ∿ t chip with nothing selected: the varying source itself against time (its voltage, or its current)
+    function timeOfSource() {
+      const c = app.circuit.comps.find(C.waving);
+      if (!c) return;
+      const s = sw();
+      if (s && s.t) { app.toast(t('sw_already')); return; }
+      addY({ id: c.id, q: c.type === 'isource' ? 'i' : 'v' }, true);
+    }
+    return { update, fromSelection, timeOfSource, canMeasure, pick, probes, stopPick, win };
   }
 
   DCS.sweep = { init, params, quantities, run, runAll, runTime, timeSpan, defRange, defFamily, paramName, measureOf, stateName };

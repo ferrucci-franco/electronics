@@ -430,9 +430,18 @@
 
     /* ---------- sources that vary (sine): pause / play ---------- */
     $('waveBtn').addEventListener('click', () => app.toggleWave());
+    // ∿ t: the selection (or, with nothing selected, the varying source) against time
+    $('tplotBtn').addEventListener('click', (e) => {
+      if (ui.sweep.canMeasure()) ui.sweep.fromSelection(e.currentTarget, true);
+      else ui.sweep.timeOfSource();
+    });
     ui.syncWaveChip = function () {
       const b = $('waveBtn'), on = app.waving();
       if (b.hidden === on) b.hidden = !on;
+      const tb = $('tplotBtn');
+      if (tb.hidden === on) tb.hidden = !on;
+      const tOn = !!(app.circuit && app.circuit.sweep && app.circuit.sweep.t);
+      if (tb.classList.contains('on') !== tOn) tb.classList.toggle('on', tOn);
       const p = C.wave.paused;
       b.classList.toggle('paused', p);
       const s = app.tp(p ? 'wave_play' : 'wave_pause');
@@ -487,6 +496,7 @@
         case 'del': app.deleteSel(); break;
         case 'thev': { const c = app.selectedComps()[0]; if (c) app.portFromComp(c); break; }
         case 'sweep': ui.sweep.fromSelection(b); break;
+        case 'tplot': ui.sweep.fromSelection(b, true); break;
         case 'swop': {
           const c = app.selectedComps()[0];
           if (c && c.type === 'switch') { app.checkpoint(); c.props.closed = !c.props.closed; app.commit(); }
@@ -555,6 +565,8 @@
       for (const a of ['edit', 'slider', 'thev', 'dup', 'del', 'rubber']) bar.querySelector(`[data-act=${a}]`).hidden = placing;
       bar.querySelector('[data-act=rubber]').classList.toggle('off', !app.settings.rubber);
       bar.querySelector('[data-act=sweep]').hidden = placing || !(ui.sweep && ui.sweep.canMeasure());
+      // against time, in one tap, while a source varies
+      bar.querySelector('[data-act=tplot]').hidden = placing || !app.waving() || !(ui.sweep && ui.sweep.canMeasure());
       if (placing) {
         bar.querySelector('[data-act=rotate]').hidden = false;
         bar.querySelector('[data-act=flip]').hidden = false;

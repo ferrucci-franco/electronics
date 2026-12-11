@@ -55,6 +55,8 @@ canvas:focus{outline:none}
 /* circuit tabs: pills next to the title, the active one filled, on one line that scrolls (faded edges when
    there is more); a dashed + adds one, ▾ lists them all */
 .app-header h1{flex:none; white-space:nowrap}
+.app-header h1{display:flex; align-items:center; gap:9px}
+.app-header h1 .logo{width:28px; height:28px; flex:none; border-radius:8px; box-shadow:0 1px 3px rgba(20,40,80,.25)}
 .ctabs-wrap{flex:1 1 0; min-width:150px; display:flex; align-items:center; gap:6px}
 .ctabs{display:flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; padding:2px}
 .ctabs.more-r{-webkit-mask-image:linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 48px), transparent)}
@@ -111,6 +113,9 @@ canvas:focus{outline:none}
 :root{--wave-run:#2b8a3e; --wave-run-bg:#e6f6ea; --wave-stop:#b35c00; --wave-stop-bg:#fff1dc}
 html.dark{--wave-run:#69db7c; --wave-run-bg:#13301d; --wave-stop:#ffb347; --wave-stop-bg:#3a2a12}
 .wave-chip[hidden]{display:none}
+.tplot-chip[hidden]{display:none}
+.tplot-chip svg{width:15px; height:15px; stroke-width:2.2; fill:none; stroke:currentColor}
+.tplot-chip.on{color:var(--accent); border-color:var(--accent)}
 .wave-chip{color:var(--wave-run); border-color:var(--wave-run); background:var(--wave-run-bg); transition:background .15s, color .15s, border-color .15s}
 .wave-chip span{font-size:16px; line-height:1}
 .wave-chip svg{width:14px; height:14px; stroke-width:2.6}
@@ -725,7 +730,7 @@ html.dark #dockHide:hover{color:#5fd393}
   html.layout-mobile .palette button.tool span{display:inline}
 }
 @media (min-width:1400px) and (min-height:521px){
-  html.layout-mobile .app-header h1{display:block; font-size:17px; margin-right:4px}
+  html.layout-mobile .app-header h1{display:flex; font-size:17px; margin-right:4px}
 }
 
 /* panel tabs: they share the width and a long name goes on two lines (Thévenin y R_eq, Résultats…),
