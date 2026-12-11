@@ -461,6 +461,14 @@
           syncSelbar();
           break;
         case 'edit': app.openProps(true); break;
+        // the floating slider of the main value (as with a long press); pressed while it is open: closes it
+        case 'slider': {
+          const c = app.selectedComps()[0];
+          if (!c) break;
+          if (ui.hasQuick(c)) ui.removeQuick(c); else ui.showQuick(c);
+          syncSelbar();
+          break;
+        }
         case 'dup': app.duplicateSel(); break;
         case 'del': app.deleteSel(); break;
         case 'thev': { const c = app.selectedComps()[0]; if (c) app.portFromComp(c); break; }
@@ -516,7 +524,7 @@
       // a switch that is being opened and closed: the toolbar gets out of the way (a long press brings it back)
       if (!placing && app.selbarQuiet && app.sel.size === 1 && app.sel.has(app.selbarQuiet)) bar.hidden = true;
       bar.querySelector('[data-act=cancel]').hidden = !placing;
-      for (const a of ['edit', 'thev', 'dup', 'del', 'rubber']) bar.querySelector(`[data-act=${a}]`).hidden = placing;
+      for (const a of ['edit', 'slider', 'thev', 'dup', 'del', 'rubber']) bar.querySelector(`[data-act=${a}]`).hidden = placing;
       bar.querySelector('[data-act=rubber]').classList.toggle('off', !app.settings.rubber);
       bar.querySelector('[data-act=sweep]').hidden = placing || !(ui.sweep && ui.sweep.canMeasure());
       if (placing) {
@@ -531,6 +539,9 @@
       bar.querySelector('[data-act=flip]').hidden = !cs.length;
       bar.querySelector('[data-act=edit]').hidden = app.sel.size !== 1;
       bar.querySelector('[data-act=thev]').hidden = !(one && C.TYPES[one.type].terms.length === 2);
+      const slb = bar.querySelector('[data-act=slider]');
+      slb.hidden = !(one && app.valueKey(one) && !(app.quizHidden && app.quizHidden()));
+      slb.classList.toggle('on', !!(one && ui.hasQuick && ui.hasQuick(one)));
       // a selected switch: open / close it (push button: held while the button is pressed)
       const sw = bar.querySelector('[data-act=swop]');
       sw.hidden = !(one && C.isSwitch(one));
@@ -1667,7 +1678,7 @@
     $('stage').appendChild(qs);
     let qsRows = [];   // { c, row, refresh }
     const stacked = () => app.settings.qsStack !== false;
-    ui.hideQuick = function () { qs.hidden = true; qs.innerHTML = ''; qsRows = []; };
+    ui.hideQuick = function () { qs.hidden = true; qs.innerHTML = ''; qsRows = []; syncSelbar0(); };
     // a tap on the circuit: closes the single slider, not the stacked ones
     ui.quickOutside = function () { if (!stacked()) ui.hideQuick(); };
     ui.hasQuick = (c) => qsRows.some(r => r.c.id === c.id);
@@ -1678,8 +1689,10 @@
       r.row.remove();
       qsRows = qsRows.filter(q => q !== r);
       if (!qsRows.length) ui.hideQuick();
+      syncSelbar0();
     }
     ui.showQuick = function (c) {
+      requestAnimationFrame(syncSelbar0);   // (the slider button of the selection toolbar: pressed)
       const key = app.valueKey(c);
       if (!key) return;
       const old = qsRows.find(r => r.c.id === c.id);
