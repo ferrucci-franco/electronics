@@ -203,7 +203,13 @@
     if (e.button > 0 && e.pointerType === 'mouse') { this.g = null; return; }
     // quiz question open: the circuit can only be looked at (pan), not edited nor selected
     if (app.quizHidden && app.quizHidden()) { g.mode = 'pan'; g.view0 = Object.assign({}, app.view); g.locked = true; return; }
-    const h = this.hit(p.x, p.y, e.pointerType);
+    let h = this.hit(p.x, p.y, e.pointerType);
+    // a finger on the wiper arrow of a potentiometer, not right on a terminal: the arrow, not a wire from the
+    // terminal next to it (zoomed out on a phone, the touch radius of the wiper terminal covers the arrow)
+    if (h && (h.kind === 'term' || h.kind === 'wend') && !g.shift && Math.hypot(p.x - h.pt[0], p.y - h.pt[1]) > 0.45) {
+      const pw = app.circuit.comps.find((c) => c.type === 'pot' && this.onWiper(c, p));
+      if (pw) h = { kind: 'comp', comp: pw };
+    }
     g.hit = h;
     const tool = app.tool;
     if (tool === 'place') { g.mode = 'place'; return; }

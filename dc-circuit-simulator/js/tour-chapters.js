@@ -31,6 +31,12 @@
     w: [[[0, 2], [0, 0], [2, 0]], [[6, 0], [8, 0], [8, 2]], [[0, 6], [0, 8], [8, 8], [8, 6]]]
   };
 
+  const BJTPOT = {   // a potentiometer sets the base of a transistor: cut-off, active, saturation
+    c: [['vsource', 'VCC', 0, 6, 1, { V: 10 }], ['pot', 'P1', 6, 6, 1, { R: 10000, alpha: 0.97 }], ['resistor', 'RB', 10, 6, 0, { R: 22000 }], ['bjt', 'Q1', 16, 6, 0],
+      ['resistor', 'RC', 17, 2, 1, { R: 1000 }], ['ground', '', 3, 10, 0], ['ground', '', 17, 8, 0]],
+    w: [[[0, 4], [0, 0], [17, 0]], [[6, 4], [6, 0]], [[0, 8], [0, 10], [6, 10], [6, 8]], [[12, 6], [14, 6]]]
+  };
+
   const say = (en, fr, es) => ({ en, fr, es });
 
   DCS.tourChapters = [
@@ -147,6 +153,38 @@
           d.say(say('Hover a component for a summary', 'Survolez un composant pour un résumé', 'Pase el puntero sobre un componente: resumen'));
           await d.move({ c: 'R3' }); await d.wait(1800);
         }
+      }
+    },
+    {
+      id: 'states', g: 'see', icon: '🚦', est: 20000,
+      t: say('State colours', 'Couleurs d’état', 'Colores de estado'),
+      d: say('With <b>Flow</b> on, diodes, transistors and op-amps are coloured like a traffic light: green = fully on (closed switch), amber = controlled (amplifies) or op-amp saturated, red-orange = off (open switch).', 'Avec <b>Flux</b> activé, diodes, transistors et AOP sont colorés comme un feu tricolore : vert = conduit pleinement (interrupteur fermé), ambre = commandé (amplifie) ou AOP saturé, rouge orangé = bloqué (interrupteur ouvert).', 'Con <b>Flujo</b> activado, diodos, transistores y amplificadores operacionales se pintan como un semáforo: verde = conduce del todo (llave cerrada), ámbar = controlado (amplifica) o AO saturado, rojo anaranjado = cortado (llave abierta).'),
+      setup(d) { d.load(BJTPOT, { showV: false, showI: false }); },
+      async run(d) {
+        await d.camCircuit(1.25, 2.5, ['.viewbar']);
+        d.say(say('Turn <b>Flow</b> on', 'Activez <b>Flux</b>', 'Active <b>Flujo</b>'));
+        await d.tap('.viewbar [data-show="animate"]');
+        await d.wait(400);
+        await d.camCircuit(1.3, 1.5, null);
+        d.say(say('Red-orange: cut off, an open switch', 'Rouge orangé : bloqué, interrupteur ouvert', 'Rojo anaranjado: corte, llave abierta'));
+        await d.move({ c: 'Q1' });
+        await d.wait(1700);
+        const c = d.comp('P1'), x0 = d.C.potX(c), xa = -1.2 + 2.4 * 0.82, xs = -1.2 + 2.4 * 0.3;
+        d.say(say('Amber: active, it amplifies', 'Ambre : actif, il amplifie', 'Ámbar: activa, amplifica'));
+        await d.tap({ c: 'P1', l: [0, 0.6] });
+        await d.wait(300);
+        // (a short way: on a phone it would stay under the drag threshold, so the finger first slides along the arrow)
+        await d.drag({ c: 'P1', l: [x0, -0.6] }, [{ c: 'P1', l: [x0, -1.5] }, { c: 'P1', l: [xa, -1.5] }], { ms: 700, end: 200 });
+        await d.move({ c: 'Q1' });
+        await d.wait(1600);
+        d.say(say('Green: saturated, a closed switch', 'Vert : saturé, interrupteur fermé', 'Verde: saturación, llave cerrada'));
+        await d.drag({ c: 'P1', l: [xa, -1] }, [{ c: 'P1', l: [xs, -1] }], { ms: 1200, end: 200 });
+        await d.move({ c: 'Q1' });
+        await d.wait(1700);
+        d.load('diodeor', { animate: true, showV: false, showI: false });
+        await d.camCircuit(1.3, 2.5, null);
+        d.say(say('Diodes too: one conducts, the other is off', 'Les diodes aussi : l’une conduit, l’autre est bloquée', 'Los diodos también: uno conduce, el otro está cortado'));
+        await d.wait(2400);
       }
     },
     {
