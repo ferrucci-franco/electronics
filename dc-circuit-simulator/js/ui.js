@@ -802,7 +802,11 @@
     };
 
     /* status chip */
-    $('status').addEventListener('click', () => ui.showTab('results', true));
+    // a click opens the panel on the Results tab; a second click (the panel open on Results) hides it again
+    $('status').addEventListener('click', () => {
+      if ($('side').classList.contains('open') && tab === 'results') ui.closeSheet();
+      else ui.showTab('results', true);
+    });
     function syncStatus() {
       const s = $('status');
       const res = app.result;

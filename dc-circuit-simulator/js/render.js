@@ -13,7 +13,7 @@
       accent: g('--accent'), sel: g('--sel'), volt: g('--c-volt'), cur: g('--c-cur'), pabs: g('--c-pabs'),
       pgen: g('--c-pgen'), tagBg: g('--tag-bg'), port: g('--c-port'), dot: g('--c-dot'), vpos: g('--c-vpos'),
       vneg: g('--c-vneg'), meterBg: g('--meter-bg'), meterFg: g('--meter-fg'), err: g('--c-err'), hover: g('--hover'),
-      don: g('--c-don'), doff: g('--c-doff')
+      don: g('--c-don'), dmid: g('--c-dmid'), doff: g('--c-doff')
     };
   }
 
@@ -138,6 +138,20 @@
   }
 
   const DIODES = new Set(['diode', 'zener', 'schottky']);
+  /* the colour of a component's state with the flow on (null: not one of these). A traffic light by what the
+   * device does, not by the name of its region ("saturation" means opposite things for a BJT and a MOSFET):
+   *   green  fully on, a closed switch: diode on / in breakdown, BJT saturation, MOSFET ohmic (or on, switch model),
+   *          op-amp linear (the virtual short holds)
+   *   amber  in between, controlled: BJT active, MOSFET saturation (current sources: they amplify);
+   *          op-amp saturated at ±Vsat (out of its linear range: no virtual short)
+   *   red    off, an open switch: diode off, BJT / MOSFET cut-off */
+  function stateColor(c, r, flow) {
+    if (DIODES.has(c.type)) return diodeColor(r, flow);
+    if (c.type === 'bjt') return r.state === 'sat' ? col.don : r.state === 'act' ? col.dmid : r.state === 'off' ? col.doff : null;
+    if (c.type === 'mosfet') return r.state === 'ohm' ? col.don : r.state === 'sat' ? col.dmid : r.state === 'off' ? col.doff : null;
+    if (c.type === 'opamp') return r.state === 'sp' || r.state === 'sn' ? col.dmid : col.don;
+    return null;
+  }
   // the colour of a diode with the flow on. Ideal and V_γ models: their state (on, breakdown: green; off: red-orange).
   // Exact (Shockley) model: no on / off, the current grows exponentially; the colour goes from red-orange to green
   // as its current goes from 1/10000 to 1/100 of the largest current of the circuit (the one the flow dots are
@@ -330,9 +344,9 @@
       if (c.type === 'rgbled' && res && res.el[c.id] && res.el[c.id].ch) lit = res.el[c.id].ch.map(q => Math.max(0, Math.min(1, q.i / c.props.Imax)));
       if (c.type === 'led') lit = [res && res.el[c.id] ? Math.max(0, Math.min(1, res.el[c.id].i / c.props.Imax)) : 0];
       if (c.type === 'lamp') { const ls = C.lampState(c, res && res.el[c.id]); lit = ls ? [ls.b, ls.state === 'hot'] : [0, false]; }
-      // with the flow on, a diode shows whether it conducts: green on (or in breakdown), red-orange off
+      // with the flow on, diodes, transistors and op-amps show their state (a traffic light, stateColor)
       let fg = col.fg;
-      if (st.animate && res && res.ok && DIODES.has(c.type) && res.el[c.id]) fg = diodeColor(res.el[c.id], S.flow);
+      if (st.animate && res && res.ok && res.el[c.id]) fg = stateColor(c, res.el[c.id], S.flow) || col.fg;
       drawSymbol(this, c, view, hl || (onSide && !selected) ? col.port : selected ? col.sel : bad ? col.err : fg, st.style, lw, lit);
     }
 
@@ -596,7 +610,7 @@
             }
             if (showI) lines.push({ text: fmt(Math.abs(r.i), 'A'), color: col.cur, mono: true });
             if (st.showP) lines.push({ text: fmt(r.p, 'W'), color: r.p < -1e-15 ? col.pgen : col.pabs, mono: true });
-            if (C.isDiode(c) && c.props.model !== 'exact' && st.showState) lines.push({ text: tr('state_' + r.state), color: col.muted });
+            if (C.isDiode(c) && c.props.model !== 'exact' && st.showState) lines.push({ text: tr('state_' + r.state), color: (st.animate && stateColor(c, r, S.flow)) || col.muted, bold: st.animate });
             if (C.isDep(c) && (r.state === 'sp' || r.state === 'sn')) lines.push({ text: r.state === 'sp' ? 'SAT +' : 'SAT −', color: col.err, bold: true });
             if (c.type === 'lamp' && st.showState) { const ls = C.lampState(c, r); lines.push({ text: tr('lamp_' + ls.state), color: ls.state === 'hot' ? col.err : col.muted, bold: ls.state === 'hot' }); }
           }
@@ -624,7 +638,7 @@
         if (st.showV) lines.push({ text: 'Vo ' + fmt(r.vout, 'V'), color: col.volt, mono: true });
         if (st.showI) lines.push({ text: 'Io ' + fmt(r.iout, 'A'), color: col.cur, mono: true });
         if (st.showP) lines.push({ text: 'P ' + fmt(-r.p, 'W'), color: col.pgen, mono: true });
-        if (r.state && r.state !== 'lin') lines.push({ text: r.state === 'sp' ? 'SAT +' : 'SAT −', color: col.err, bold: true });
+        if (r.state && r.state !== 'lin') lines.push({ text: r.state === 'sp' ? 'SAT +' : 'SAT −', color: st.animate ? col.dmid : col.err, bold: true });
       }
       const marks = [];
       if (r && st.showI && (!st.realDir || Math.abs(r.iout) > 1e-12)) marks.push(() => {
@@ -696,7 +710,7 @@
           lines.push({ text: (pm ? 'VSD ' : 'VDS ') + fmt(r.vds, 'V'), color: col.volt, mono: true });
         }
         if (st.showP) lines.push({ text: 'P ' + fmt(r.p, 'W'), color: col.pabs, mono: true });
-        lines.push({ text: tr('mos_' + r.state), color: r.state === 'off' ? col.err : col.muted, bold: true });
+        lines.push({ text: tr('mos_' + r.state), color: (st.animate && stateColor(c, r, S.flow)) || (r.state === 'off' ? col.err : col.muted), bold: true });
       }
       const marks = [];
       if (r && st.showI) marks.push(() => {
@@ -729,7 +743,7 @@
         }
         if (st.showV) lines.push({ text: (c.props.pol === 'pnp' ? 'VEC ' : 'VCE ') + fmt(r.vce, 'V'), color: col.volt, mono: true });
         if (st.showP) lines.push({ text: 'P ' + fmt(r.p, 'W'), color: col.pabs, mono: true });
-        lines.push({ text: tr('region_' + r.state), color: r.state === 'act' ? col.muted : col.err, bold: r.state !== 'act' });
+        lines.push({ text: tr('region_' + r.state), color: (st.animate && stateColor(c, r, S.flow)) || (r.state === 'act' ? col.muted : col.err), bold: r.state !== 'act' || st.animate });
       }
       const marks = [];
       if (r && st.showI) marks.push(() => {
@@ -791,7 +805,7 @@
       if (st.showV) lines.push({ text: fmt(sg.v, 'V'), color: col.volt, mono: true });
       if (st.showI) lines.push({ text: fmt(sg.i, 'A'), color: col.cur, mono: true });
       if (st.showP) lines.push({ text: fmt(r.p, 'W'), color: r.p < -1e-15 ? col.pgen : col.pabs, mono: true });
-      if (C.isDiode(c) && c.props.model !== 'exact' && st.showState) lines.push({ text: S.tr('state_' + r.state), color: col.muted });
+      if (C.isDiode(c) && c.props.model !== 'exact' && st.showState) lines.push({ text: S.tr('state_' + r.state), color: (st.animate && stateColor(c, r, S.flow)) || col.muted, bold: st.animate });
       if (C.isDep(c) && (r.state === 'sp' || r.state === 'sn')) lines.push({ text: r.state === 'sp' ? 'SAT +' : 'SAT −', color: col.err, bold: true });
       if (c.type === 'lamp' && st.showState) { const ls = C.lampState(c, r); lines.push({ text: S.tr('lamp_' + ls.state), color: ls.state === 'hot' ? col.err : col.muted, bold: ls.state === 'hot' }); }
     }
