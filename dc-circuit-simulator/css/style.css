@@ -838,8 +838,15 @@ html.tour-new.layout-mobile .hdr #helpBtn::after{top:50%; right:12px; margin-top
 .kp-gap{display:block}
 @media (hover:hover) and (pointer:fine){ .kp-k:hover{background:var(--btn-hover)} .kp-k.ok:hover{filter:brightness(1.08); background:var(--accent)} }
 /* the value of a quick slider: a click (mouse) types it in place, a tap (touch) opens the keypad */
-.qs-head .qs-val{border:1px solid transparent; background:transparent; color:inherit; font-weight:700; font-size:14px; padding:2px 6px; border-radius:8px; cursor:text; min-height:0}
-.qs-head .qs-val:hover{border-color:var(--border); background:var(--btn)}
+/* it looks like a field that can be typed in: a box with a small pencil, always (also on touch, no hover) */
+.qs-head .qs-val{display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:var(--paper); color:inherit; font-weight:700; font-size:14px;
+  padding:3px 8px 3px 7px; border-radius:8px; cursor:text; min-height:28px; box-shadow:inset 0 1px 2px rgba(20,30,60,.08); transition:border-color .15s, box-shadow .15s}
+.qs-head .qs-val::before{content:''; flex:none; width:13px; height:13px; background:var(--accent); opacity:.85;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='m13.5 6.5 4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='m13.5 6.5 4 4'/%3E%3C/svg%3E") center / contain no-repeat}
+.qs-head .qs-val:hover, .qs-head .qs-val:focus-visible{border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); outline:none}
+html.dark .qs-head .qs-val{background:var(--bg); box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.qs-head .qs-val[hidden]{display:none}
 .qs-edit{width:110px; font:inherit; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-weight:700; font-size:14px; text-align:right; padding:3px 6px; border:1px solid var(--accent);
   border-radius:8px; background:var(--bg); color:var(--fg); -webkit-user-select:text; user-select:text; caret-color:auto; outline:none; box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent)}
 .qs-edit.bad{border-color:var(--c-err); box-shadow:0 0 0 2px color-mix(in srgb, var(--c-err) 30%, transparent)}
