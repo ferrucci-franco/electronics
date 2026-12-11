@@ -880,9 +880,14 @@
         if (r2.ok && !checkAll(ckt, ctx, st2, r2).length) found = Object.assign({}, found, { states: st2, sol: r2 });
       }
     }
+    result.evals = evals;
+    return finish(ckt, topo, Vt, found, result);
+  }
+
+  // the result of a solution found (states and node voltages): the readings of every element
+  function finish(ckt, topo, Vt, found, result) {
     const sol = found.sol;
     result.ok = true;
-    result.evals = evals;
     result.v = Array.from(sol.v);
     result.states = {};
     result.el = {};
@@ -935,6 +940,31 @@
     result.pAbs = pAbs;
     if (topo.floating.length) result.floating = topo.floating.slice();
     return result;
+  }
+
+  /* The circuit solved with the states of the piecewise-linear devices given (by element id), not searched:
+   * with them fixed the circuit is linear in its sources (superposition, the equation of a quantity in the
+   * region the circuit is in now). States not given: the first one allowed. No check that the states are
+   * consistent with the solution (it is the extension of the present region beyond its limits). */
+  function solveStates(ckt, stateMap, opts) {
+    opts = opts || {};
+    const N = ckt.nodeCount;
+    const Vt = thermalVoltage(opts.tempC);
+    const topo = analyseTopology(ckt);
+    const ctx = { noHuge: true, Vt, skip: topo.skip, floating: topo.floating, hasExact: ckt.elements.some(el => (el.type === 'D' && el.model === 'exact') || (el.type === 'Q' && el.model === 'em') || (el.type === 'M' && el.model === 'sq') || el.type === 'LMP') };
+    const result = { ok: false, issues: topo.issues.slice(), Vt };
+    if (topo.issues.some(i => i.level === 'error')) return result;
+    const states = ckt.elements.map((el) => {
+      const al = DEV[el.type].states ? DEV[el.type].states(el) : null;
+      if (!al) return null;
+      const p = stateMap && stateMap[el.id];
+      return p && al.includes(p) ? p : al[0];
+    });
+    const vinit = opts.prevV && opts.prevV.length === N ? Float64Array.from(opts.prevV) : new Float64Array(N);
+    const sol = solveFixed(ckt, ctx, states, vinit);
+    if (!sol.ok) return result;
+    result.evals = 1;
+    return finish(ckt, topo, Vt, { states, sol }, result);
   }
 
   /* ---------- Thevenin / Norton equivalent between two nodes ---------- */
@@ -994,7 +1024,7 @@
     return out;
   }
 
-  const api = { lampIV, solve, thevenin, luSolve, thermalVoltage, bjtEM, mosSq, mosRegion, GMIN };
+  const api = { lampIV, solve, solveStates, thevenin, luSolve, thermalVoltage, bjtEM, mosSq, mosRegion, GMIN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).solver = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -845,6 +845,8 @@
         row.appendChild(button(t('del'), () => app.deleteSel(), 'warn'));
         card.appendChild(row);
         pane.appendChild(card);
+        // the node voltage in terms of the inputs
+        if (nd !== 0 && !quizHidden()) eqCard(pane, [{ y: { n: [w.x1, w.y1] }, name: 'V_' + node.name, u: 'V' }]);
         return;
       }
       const c = cs[0];
@@ -1001,8 +1003,36 @@
       if (quizHidden()) return;
       // results of this element
       if (res && res.el[c.id] && c.type !== 'ground') pane.appendChild(resultsCard(c, res.el[c.id], res));
+      eqCard(pane, eqItems(c));
       ivCard(pane);
       issuesInto(pane, c.id);
+    }
+    /* the equation of the main quantities of the selection in terms of the inputs (the independent sources):
+     * superposition in the present region, where it holds (DCS.equation); a card that folds (kept) */
+    function eqItems(c) {
+      const qs = DCS.sweep.quantities(c).filter(q => q.u !== 'W');
+      const pick = { bjt: ['ic', 'vce'], mosfet: ['id', 'vds'], opamp: ['vout'], vsource: ['i'], isource: ['v'] }[c.type];
+      return qs.filter(q => !pick || pick.includes(q.q)).map(q => ({ y: { id: c.id, q: q.q }, name: q.name, u: q.u }));
+    }
+    function eqCard(pane, items) {
+      const res = app.result && app.result.ok ? app.result : null;
+      if (!res || !items.length || !DCS.equation) return;
+      const det = el('details', { class: 'card eq-card' });
+      det.open = app.LS.get('dcs.eqOpen') !== '0';
+      det.addEventListener('toggle', () => app.LS.set('dcs.eqOpen', det.open ? '1' : '0'));
+      det.appendChild(el('summary', null, `<h3>${t('eq_title')}</h3>`));
+      const body = items.map((it) => {
+        let r;
+        try { r = DCS.equation.compute(app.circuit, DCS.sweep.measureOf(it.y), { unit: it.u, tempC: app.settings.tempC, prevStates: res.states, prevV: res.v }); }
+        catch (e) { console.error(e); r = { error: 'nosol' }; }
+        return '<div class="eqn">' + DCS.equation.html(r, DCS.iv.subHtml(it.name), t, (id, st) => DCS.sweep.stateName(app.circuit, id, st)) + '</div>';
+      }).join('');
+      det.appendChild(el('div', null, body));
+      const how = el('details', { class: 'eq-how' });
+      how.appendChild(el('summary', null, t('eq_how')));
+      how.appendChild(el('div', { class: 'hint' }, t('eq_tip')));
+      det.appendChild(how);
+      pane.appendChild(det);
     }
     // I–V characteristic of the selection, with its operating point and load line
     /* a slider under the main value of a component: dragging it solves the circuit at every step (the pinned

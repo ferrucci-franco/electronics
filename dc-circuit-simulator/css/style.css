@@ -573,6 +573,26 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .sw-legend .sw-fv:hover{background:var(--hover, rgba(127,127,127,.12))}
 .sw-legend .sw-fv.on{font-weight:700; text-decoration:underline; text-underline-offset:3px}
 .sw-slope{color:var(--muted)}
+/* the equation of each curve in terms of the inputs (superposition, in the present region) */
+.sw-eq{font-size:12.5px; line-height:1.45; border-top:1px dashed var(--border); padding-top:5px; margin-top:2px; display:flex; flex-direction:column; gap:5px}
+.sw-eq[hidden], .sw-eq:empty{display:none}
+.eq-f{font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.eq-f i{font-style:normal; font-weight:700}
+.eq-note{color:var(--muted); font-size:12px}
+.eq-note i{font-style:normal; color:var(--fg)}
+.eq-who{opacity:.85}
+.btn.sw-eqb{font-family:Georgia, 'Times New Roman', serif; font-weight:600}
+.btn.sw-eqb i{font-style:italic}
+.btn.sw-eqb.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.eq-card .eqn + .eqn{margin-top:8px; padding-top:8px; border-top:1px dashed var(--border)}
+.eq-card .eq-f{font-size:14px}
+.eq-card > summary{list-style:none; cursor:pointer; display:flex; align-items:center; gap:6px}
+.eq-card > summary::-webkit-details-marker{display:none}
+.eq-card > summary::before{content:''; width:7px; height:7px; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:rotate(-45deg); transition:transform .15s; margin:0 3px 0 1px}
+.eq-card[open] > summary::before{transform:rotate(45deg)}
+.eq-card:not([open]){gap:0}
+.eq-how > summary{cursor:pointer; font-size:12.5px; color:var(--accent); width:max-content}
+.eq-how .hint{margin-top:4px}
 /* DC sweep: choosing the component that varies (the plot is put away meanwhile) */
 .swpick{position:absolute; left:50%; bottom:64px; transform:translateX(-50%); z-index:8; max-width:min(520px, calc(100% - 24px));
   display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 12px; padding:10px 10px 10px 16px;

@@ -121,6 +121,24 @@
     return qq ? { c, q: y.q, name: qq.name, u: qq.u } : null;
   }
 
+  // what a curve measures, as a function of a solution (for the equation of the curve, DCS.equation)
+  function measureOf(y) {
+    return (res, net, ckt) => {
+      const cv = curve(y, ckt, net);
+      return !cv ? NaN : cv.node != null ? (cv.node ? res.v[cv.node] : 0) : qval(res, cv.c, cv.q);
+    };
+  }
+  // the name of the region of a device: "U1 saturation +" (an element of the solver: the id of its component,
+  // before #); escaped HTML
+  function stateName(circuit, id, st) {
+    const c = circuit.comps.find(q => q.id === String(id).split('#')[0]);
+    const tt = DCS.i18n.t, esc = (x) => String(x).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    if (!c) return esc(st || '');
+    const z = zoneable(c) || c.type === 'mosfet' ? zoneSet(c)[st] : null;
+    const name = z ? tt(z[0]) : st === 'on' ? tt('sw_z_on') : st === 'off' ? tt('sw_z_off') : (st || '');
+    return esc(c.name) + ' ' + esc(name);
+  }
+
   // the components whose regions can be shown, and the regions they go through
   const zoneable = (c) => !!c && (c.type === 'bjt' || c.type === 'mosfet' || c.type === 'opamp' || C.isDiode(c) || (C.isDep(c) && !!c.props.sat));
   const ZONES = {
@@ -282,8 +300,12 @@
     }
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && win.classList.contains('max') && !win.hidden) { e.stopPropagation(); setMax(false); } }, true);
     const ghostB = btn('◐', () => { const on = win.classList.toggle('ghost'); ghostB.classList.toggle('on', on); });
+    // the equation of each curve in terms of the inputs (shown / hidden, kept; by default shown, not in a
+    // compact window)
+    const eqOn = () => { const v = app.LS.get('dcs.swEq'); return v === '1' || v === '0' ? v === '1' : !compactOn(); };
+    const eqB = btn('<i>y</i>=', () => { app.LS.set('dcs.swEq', eqOn() ? '0' : '1'); eqKey = ''; equations(false); rearrange(); }, 'sw-eqb');
     ghostB.title = tp('mon_ghost');
-    head.appendChild(title); head.appendChild(timeB); head.appendChild(setB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
+    head.appendChild(title); head.appendChild(timeB); head.appendChild(eqB); head.appendChild(setB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
     const xrow = el('div', 'sw-x');
     const orow = el('div', 'sw-x sw-opt');
     const legend = el('div', 'sw-legend');
@@ -295,8 +317,9 @@
     cpane.appendChild(cv); tpane.appendChild(tcv); plots.appendChild(cpane); plots.appendChild(tpane);
     tpane.hidden = true;
     const read = el('div', 'sw-read');
+    const eqrow = el('div', 'sw-eq');
     const grip = el('div', 'mon-grip');
-    for (const e of [head, xrow, orow, legend, plots, read, grip]) win.appendChild(e);
+    for (const e of [head, xrow, orow, legend, plots, read, eqrow, grip]) win.appendChild(e);
     stage.appendChild(win);
     ui.dragByHead(win, head);
     ui.floats.push(win);
@@ -713,6 +736,7 @@
     function update(live) {
       const shown = !win.hidden;
       update0(live);
+      equations(live);
       // on a large screen the window takes the place of the side panel while it is shown (not while a value to
       // vary is being picked on the circuit: the panel does not come and go meanwhile)
       if (!win.hidden) ui.sweepDock(true);
@@ -781,6 +805,34 @@
       renderLegend(cvs);
       draw();
       readout(cvs);
+    }
+    /* ---------- the equation of each curve: y = k1·u1 + k2·u2 + … + c, in the region the circuit is in now
+     * (DCS.equation). Worked out again when the circuit changes; while a value is dragged or a source varies,
+     * a few times a second at most ---------- */
+    let eqKey = '', eqTimer = 0;
+    function equations(live) {
+      const s = sw();
+      eqB.classList.toggle('on', eqOn());
+      eqB.title = tp('sw_eq');
+      if (!s || !eqOn() || win.hidden) { eqrow.hidden = true; return; }
+      const res = app.result && app.result.ok ? app.result : null;
+      const key = JSON.stringify([app.circuit.comps.map(c => (C.waving(c) ? withVal(c, C.srcKey(c), C.srcValue(c)) : c)), app.circuit.wires, app.circuit.nodeNames,
+        s.ys.map(y => [y.n, y.id, y.q, y.c]), res && res.states, app.settings.tempC, Array.from(C.pressed), DCS.i18n.getLang()]);
+      if (key === eqKey && !eqrow.hidden) return;
+      if (live) { if (!eqTimer) eqTimer = setTimeout(() => { eqTimer = 0; equations(false); }, 200); return; }
+      eqKey = key;
+      const h0 = eqrow.hidden ? 0 : eqrow.offsetHeight;
+      eqrow.hidden = false;
+      eqrow.innerHTML = s.ys.map((y) => {
+        const cv = curve(y, app.circuit, app.net);
+        if (!cv) return '';
+        let r;
+        try { r = DCS.equation.compute(app.circuit, measureOf(y), { unit: cv.u, tempC: app.settings.tempC, prevStates: res && res.states, prevV: res && res.v }); }
+        catch (e) { console.error(e); r = { error: 'nosol' }; }
+        return '<div class="eqn">' + DCS.equation.html(r, `<span style="color:${DCS.iv.slot(y.c)}">${sub(cv.name)}</span>`, t, (id, st) => stateName(app.circuit, id, st)) + '</div>';
+      }).join('');
+      // (taller or shorter: the windows are arranged again)
+      if (Math.abs(eqrow.offsetHeight - h0) > 2) rearrange();
     }
     /* ---------- against time: two periods of the slowest source, the page the present instant is in ---------- */
     const page = () => { const sp = span(); return sp ? Math.floor(C.wave.t / sp + 1e-9) : 0; };
@@ -1254,5 +1306,5 @@
     return { update, fromSelection, canMeasure, pick, probes, stopPick, win };
   }
 
-  DCS.sweep = { init, params, quantities, run, runAll, runTime, timeSpan, defRange, defFamily, paramName };
+  DCS.sweep = { init, params, quantities, run, runAll, runTime, timeSpan, defRange, defFamily, paramName, measureOf, stateName };
 })(window);
