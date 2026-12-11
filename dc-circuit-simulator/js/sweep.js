@@ -803,21 +803,24 @@
       if (s.t) timeData(s, live); else { tdata = null; tKey = ''; }
       if (!c) { data = null; dataKey = ''; spec = null; renderLegend(cvs); draw(); readout(cvs); return; }
       const key = keyOf(s);
+      let later = false;
       if (key !== dataKey || (!live && !dataFull)) {
         if (live) {
-          // while a value is dragged: fewer points, once per frame
+          // while a value is dragged or a source varies: fewer points, once per frame. The plot is drawn then,
+          // curves and points together (drawn now, the points would be ahead of the curves by one frame)
+          later = !!data;
           if (!liveRaf) liveRaf = requestAnimationFrame(() => {
             liveRaf = 0;
             const s2 = sw();
             if (!s2 || !s2.x) return;
             data = safeRun(s2, NLIVE); dataKey = keyOf(s2); dataFull = false;
-            renderLegend(s2.ys.map(y => curve(y, app.circuit, app.net))); draw();
+            const cvs2 = s2.ys.map(y => curve(y, app.circuit, app.net));
+            renderLegend(cvs2); draw(); readout(cvs2);
           });
         } else { data = safeRun(s, s.f ? NFAM : NPTS); dataKey = key; dataFull = true; }
       }
       renderLegend(cvs);
-      draw();
-      readout(cvs);
+      if (!later) { draw(); readout(cvs); }
     }
     /* ---------- the equation of each curve: y = k1·u1 + k2·u2 + … + c, in the region the circuit is in now
      * (DCS.equation). Worked out again when the circuit changes; while a value is dragged or a source varies,
@@ -886,6 +889,31 @@
         tdata = safeTime(s2, NT); tKey = timeKey(s2); tFull = true;
         draw();
       }, 220);
+    }
+    /* Another source varies (not the swept one): the curves move with it, and the vertical axis must not follow
+     * every instant. The sweep is run beforehand at instants over a whole period and the axis takes the range of
+     * all of them; computed again only when something else than the time changes. */
+    let prKey = '', prVal = null;
+    function periodRange(s, cvs) {
+      if (!app.circuit.comps.some(c => C.waving(c) && c.id !== s.x.id)) return null;
+      const key = JSON.stringify([app.circuit.comps, app.circuit.wires, app.circuit.nodeNames, s.x, s.ys.map(y => [y.n, y.id, y.q]), s.f || null, axisU, app.settings.tempC, Array.from(C.pressed)]);
+      if (key === prKey) return prVal;
+      let lo = Infinity, hi = -Infinity;
+      const t0 = C.wave.t;
+      try {
+        const all = DCS.iv.waveTimes(app), step = Math.max(1, Math.ceil(all.length / 48));
+        for (let k = 0; k < all.length; k += step) {
+          C.wave.t = all[k];
+          const d = safeRun(s, NLIVE);
+          if (!d) continue;
+          for (const r of d.runs) s.ys.forEach((y, j) => {
+            if (!cvs[j] || cvs[j].u !== axisU) return;
+            for (const arr of [r.ys[j], r.back && r.back[j]]) if (arr) for (const v of arr) if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+          });
+        }
+      } finally { C.wave.t = t0; }
+      prKey = key; prVal = isFinite(lo) ? { lo, hi } : null;
+      return prVal;
     }
     function safeRun(s, n) {
       const z = zcomp();
@@ -1068,6 +1096,9 @@
         s.ys.forEach((y, j) => { if (cvs[j] && cvs[j].u === axisU && tdata.ys[j]) ext(tdata.ys[j]); });
         if (inputShown(s)) ext(tdata.xv);
       }
+      const pr = periodRange(s, cvs);
+      // (an instant beyond the sampled ones, a peak between two samples: the range grows once and stays)
+      if (pr) { pr.lo = Math.min(lo, pr.lo); pr.hi = Math.max(hi, pr.hi); lo = pr.lo; hi = pr.hi; }
       if (!isFinite(lo)) { lo = -1; hi = 1; }
       let span = hi - lo;
       if (span < 1e-12 * Math.max(1, Math.abs(hi))) { const m = Math.abs(hi) * 0.1 || 1; lo -= m; hi += m; span = hi - lo; }
@@ -1316,7 +1347,7 @@
       return out;
     }
 
-    return { update, fromSelection, canMeasure, pick, probes, stopPick, win };
+    return { update, fromSelection, canMeasure, pick, probes, stopPick, win, get spec() { return spec; } };   // (spec: the transfer plot drawn, for the tests)
   }
 
   DCS.sweep = { init, params, quantities, run, runAll, runTime, timeSpan, defRange, defFamily, paramName, measureOf, stateName };

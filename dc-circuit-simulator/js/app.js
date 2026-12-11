@@ -139,15 +139,18 @@
   /* ---------- slowly varying sources (sine): the shared time runs, the circuit is solved again about 30 times
    * a second (each instant a DC operating point); the panel follows a few times a second ---------- */
   app.waving = () => !!(app.circuit && app.circuit.comps.some(C.waving));
-  let waveRaf = 0, waveLast = 0, waveSolved = 0, wavePane = 0;
+  // (the time moves on only when the circuit is solved: C.wave.t is always the instant of app.result, so that
+  // whatever is computed from the time between two solutions, a curve of a DC sweep, matches the point shown)
+  let waveRaf = 0, waveLast = 0, waveSolved = 0, wavePane = 0, wavePend = 0;
   function waveFrame(ts) {
     waveRaf = 0;
-    if (!app.waving() || C.wave.paused) { waveLast = 0; return; }
+    if (!app.waving() || C.wave.paused) { waveLast = 0; wavePend = 0; return; }
     waveRaf = requestAnimationFrame(waveFrame);
-    C.wave.t += waveLast && !C.wave.scrub ? Math.min(0.1, (ts - waveLast) / 1000) : 0;
+    wavePend += waveLast && !C.wave.scrub ? Math.min(0.1, (ts - waveLast) / 1000) : 0;
     waveLast = ts;
     if (ts - waveSolved < 30) return;
     waveSolved = ts;
+    C.wave.t += Math.min(0.1, wavePend); wavePend = 0;
     app.circuitChanged(true);
     if (ts - wavePane > 250) { wavePane = ts; if (app.ui && app.ui.refreshPane) app.ui.refreshPane(); }
   }
