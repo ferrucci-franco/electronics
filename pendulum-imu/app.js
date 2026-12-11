@@ -1045,7 +1045,7 @@ function closePop() {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.infobtn');
   if (!b) {
-    if (!e.target.closest('.pop')) closePop();
+    if (!e.target.closest('.pop') || e.target.closest('.pop-x')) closePop();
     return;
   }
   e.preventDefault(); // inside a <summary>, the button must not fold the box
@@ -1058,10 +1058,16 @@ document.addEventListener('click', (e) => {
   if (!pop.parentNode) document.body.append(pop);
   pop.dataset.key = key;
   pop.innerHTML = text();
-  pop.classList.toggle('wide', !!pop.querySelector('.pop-fig'));
+  const wide = !!pop.querySelector('.pop-fig'); // a long explanation with figures opens as a large centred window
+  pop.classList.toggle('wide', wide);
+  if (wide) pop.insertAdjacentHTML('afterbegin', '<button type="button" class="pop-x" aria-label="×">×</button>');
   pop.scrollTop = 0;
   pop.hidden = false;
   b.setAttribute('aria-expanded', 'true');
+  if (wide) {
+    pop.style.left = pop.style.top = '';
+    return;
+  }
   const r = b.getBoundingClientRect(),
     w = pop.offsetWidth,
     hh = pop.offsetHeight,
