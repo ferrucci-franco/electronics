@@ -316,6 +316,7 @@
       return { w: z.w, h: wide || !both ? z.h : 2 * z.h + GAP, minH: both && !wide ? 2 * 88 + GAP : 96 };
     };
     const WIDE = 520;
+    win._nplots = () => (both ? 2 : 1);
     // resized from any edge or corner (kept)
     ui.resizable(win, plots, grip, { minW: 260, minH: 110, onResize: () => { layoutPlots(); draw(); },
       onEnd: () => app.LS.set(sizeKey(), JSON.stringify({ w: win.offsetWidth, h: Math.round((plots.offsetHeight - (rows - 1) * GAP) / rows) })) });
@@ -327,7 +328,8 @@
       cpane.hidden = tOn && !hasX;
       tpane.hidden = !tOn;
       const max = win.classList.contains('max');
-      const wide = both && win.offsetWidth >= WIDE && (!max || win.offsetWidth > win.offsetHeight);
+      // (maximized, or in the column of the docked panel: side by side only when the window is wider than tall)
+      const wide = both && win.offsetWidth >= WIDE && (!(max || win.classList.contains('docked')) || win.offsetWidth > win.offsetHeight);
       plots.classList.toggle('row', wide);
       rows = both && !wide ? 2 : 1;
       win.classList.toggle('compact', compactOn());
@@ -711,6 +713,10 @@
     function update(live) {
       const shown = !win.hidden;
       update0(live);
+      // on a large screen the window takes the place of the side panel while it is shown (not while a value to
+      // vary is being picked on the circuit: the panel does not come and go meanwhile)
+      if (!win.hidden) ui.sweepDock(true);
+      else if (!(picking && sw())) ui.sweepDock(false);
       if (shown && win.hidden) rearrange();   // (gone: the other windows and the circuit take the room)
     }
     function update0(live) {

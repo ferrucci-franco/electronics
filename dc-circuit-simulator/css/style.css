@@ -536,7 +536,7 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .sw-pane[hidden]{display:none}
 .sw-cv{position:absolute; left:0; top:0; width:100%; height:100%; display:block; cursor:ew-resize; touch-action:none}
 /* a column of plot windows on the right (a phone held sideways): no zoom buttons peeping out under it (two fingers zoom) */
-.stage.plots-side .zoombar button:not(#zoomFit){display:none}
+.stage.plots-side .zoombar button:not(#zoomFit), .stage.plots-dock .zoombar button:not(#zoomFit){display:none}
 .sw-ti{font-size:15px; line-height:1}
 .mon-head .sw-time{white-space:nowrap; font-weight:700}
 .mon-head .sw-set svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; display:block}
@@ -632,17 +632,28 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
   html.layout-mobile .dock-handle{display:flex; align-items:center; justify-content:center; position:absolute; left:-11px; top:0; bottom:0; width:20px; cursor:ew-resize; touch-action:none; z-index:3}
   html.layout-mobile .dock-handle span{width:6px; height:52px; border-radius:3px; background:var(--muted); opacity:.45}
   html.layout-mobile .dock-handle:hover span, html.layout-mobile .side.dragging .dock-handle span{opacity:.85; background:var(--accent)}
-  /* the header: a slim row with the widen / hide buttons, then the tab control across the whole width */
-  html.layout-mobile .sheet-grip{min-height:40px; padding:0; cursor:default}
-  html.layout-mobile .sheet-grip > span{display:none}
-  html.layout-mobile .sheet-close{top:6px; right:8px}
-  html.layout-mobile .sheet-max{right:50px}
-  html.layout-mobile .sheet-close svg{transform:rotate(-90deg)}
-  html.layout-mobile .side .tabs{margin:0 10px 8px; touch-action:auto}
+  /* one row at the top of the panel: the tab control, the "wider" button and the tab that hides the panel.
+     While the panel is hidden the same tab, in the same place (top right, against the edge of the circuit
+     area), shows it again; no "Panel" button at the bottom */
+  html.layout-mobile .sheet-grip{position:absolute; top:0; right:0; width:0; height:0; min-height:0; padding:0; cursor:default}
+  html.layout-mobile .sheet-grip > span, html.layout-mobile #sheetClose, html.layout-mobile .sheet-btn{display:none}
+  html.layout-mobile .sheet-max{top:10px; right:48px; width:36px; height:38px; border-radius:10px; color:var(--muted)}
+  html.layout-mobile .sheet-max:hover{color:var(--accent); background:var(--btn-hover)}
+  html.layout-mobile .sheet-max svg{display:none !important}
+  html.layout-mobile .side:not(.maxed) .sheet-max .i-wide, html.layout-mobile .side.maxed .sheet-max .i-narrow{display:block !important}
+  html.layout-mobile .side .tabs{margin:10px 92px 8px 10px; touch-action:auto}
   html.layout-mobile .side .copyright{padding:6px 12px}
-  /* the "Panel" button only while the panel is hidden */
-  html.layout-mobile .app:has(.side.open) .sheet-btn{display:none}
+  html.layout-mobile .dock-tab{display:grid}
+  html.layout-mobile .app:has(.side.open) #dockShow{display:none}
 }
+/* the tab that shows / hides the docked panel: a tab against the right edge, the same in both places */
+.dock-tab{display:none; place-items:center; position:absolute; top:10px; right:0; z-index:6; width:40px; height:38px; padding:0 0 0 2px;
+  border:1px solid var(--border); border-right:0; border-radius:10px 0 0 10px; background:var(--btn); color:var(--fg); box-shadow:var(--shadow); cursor:pointer}
+.dock-tab svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.dock-tab svg .fill{fill:currentColor; stroke:none; opacity:.3}
+.dock-tab:hover{color:var(--accent); background:var(--btn-hover)}
+#dockShow svg .fill{opacity:.12}
+.sheet-max .i-wide, .sheet-max .i-narrow{display:none}
 /* wide screen: the header actions are in the header itself (no ⋯ menu), with their names; the tools of the
    strip get their names too */
 @media (min-width:1100px) and (min-height:521px){

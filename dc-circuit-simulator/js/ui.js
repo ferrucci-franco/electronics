@@ -618,18 +618,36 @@
       if (name !== 'thev' && app.overlay.hl) { app.overlay.hl = null; app.requestRender(); }
       document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
       for (const n of ['props', 'results', 'thev', 'quiz']) $('pane-' + n).hidden = n !== name;
-      if (open) { $('side').classList.add('open'); if (ui.isDocked && ui.isDocked()) app.LS.set('dcs.dockOpen', '1'); }
+      if (open && !$('side').classList.contains('open')) { $('side').classList.add('open'); sideAuto = false; if (ui.isDocked && ui.isDocked()) app.LS.set('dcs.dockOpen', '1'); }
       ui.update();
     };
     /* touch layout on a large screen (tablet, touch monitor): the panel is docked on the right of the circuit
      * instead of a sheet from the bottom; its width is dragged on its left edge (kept), ⌃ widens it, ⌄ hides it */
     const DOCK = window.matchMedia('(min-width: 900px) and (min-height: 521px)');
     ui.isDocked = () => DOCK.matches;
-    $('sheetBtn').addEventListener('click', () => { $('side').classList.toggle('open'); if (ui.isDocked()) app.LS.set('dcs.dockOpen', $('side').classList.contains('open') ? '1' : '0'); });
+    // (true while the docked panel is hidden because the plot window of the DC sweep took its place: it comes
+    // back when that window goes, unless it was shown or hidden by hand in between)
+    let sideAuto = false;
+    $('sheetBtn').addEventListener('click', () => { sideAuto = false; $('side').classList.toggle('open'); if (ui.isDocked()) app.LS.set('dcs.dockOpen', $('side').classList.contains('open') ? '1' : '0'); });
+    // docked panel: the tab at the top right hides it; the same tab, in the same place over the circuit, shows it
+    $('dockShow').addEventListener('click', () => { sideAuto = false; $('side').classList.add('open'); app.LS.set('dcs.dockOpen', '1'); });
+    $('dockHide').addEventListener('click', () => ui.closeSheet());
+    // the plot window of the DC sweep appears (on): on a large screen the docked panel is hidden and the window
+    // takes its place, in a column on the right (ui.arrange), the circuit being fitted in the room left; it goes
+    // (off): the panel comes back
+    let sweepUp = false;
+    ui.sweepDock = function (on) {
+      if (on === sweepUp) return;
+      sweepUp = on;
+      const side = $('side');
+      if (on) { if (ui.isDocked() && side.classList.contains('open')) { side.classList.remove('open'); sideAuto = true; } }
+      else { if (sideAuto && ui.isDocked() && !side.classList.contains('open')) side.classList.add('open'); sideAuto = false; }
+    };
     // phone: close the bottom sheet (button, tap on the grip, drag it down, tap on the empty circuit);
     // auto (a tap on the circuit, a tool chosen): not the docked panel, which covers nothing
     ui.closeSheet = function (auto) {
       if (auto && ui.isDocked()) return;
+      sideAuto = false;
       const s = $('side');
       s.classList.remove('open', 'dragging'); s.style.transform = '';
       if (ui.isDocked()) app.LS.set('dcs.dockOpen', '0');
@@ -641,7 +659,12 @@
       const setW = (x) => { if (x) side.style.setProperty('--dock-w', Math.round(x) + 'px'); else side.style.removeProperty('--dock-w'); };
       setW(w ? Math.min(maxW(), w) : 0);
       // docked: open at start unless it was hidden
-      const syncDock = () => { if (ui.isDocked() && app.LS.get('dcs.dockOpen') !== '0') side.classList.add('open'); };
+      const syncDock = () => {
+        if (ui.isDocked() && app.LS.get('dcs.dockOpen') !== '0' && !(sweepUp && ui.sweep && !ui.sweep.win.hidden)) side.classList.add('open');
+        // (the button at the top: a wider panel when docked, the full height of the screen for the sheet)
+        const mb = $('sheetMax'), k = ui.isDocked() ? 'dock_wider' : 'sheet_max';
+        mb.dataset.i18nTitle = k; mb.title = app.tp(k); mb.setAttribute('aria-label', mb.title);
+      };
       syncDock();
       ui.syncDock = syncDock;
       (DOCK.addEventListener ? DOCK.addEventListener('change', syncDock) : DOCK.addListener(syncDock));
@@ -1855,6 +1878,11 @@
       const wins = all.filter(w => !w.hidden && !w.classList.contains('max') && !w.dataset.placed);
       const GAP = 8, BOT = 54, TOP = 46;
       let mode = H < 560 && W > H * 1.25 ? 'side' : W < 640 ? 'stack' : 'row';
+      // a large screen with the panel hidden (by the sweep itself, or by hand): the sweep takes the place of the
+      // panel, a column on the right of the whole height, with the pinned plots under it
+      const swin = ui.sweep.win;
+      if (ui.isDocked() && !$('side').classList.contains('open') && wins[0] === swin) mode = 'dock';
+      swin.classList.toggle('docked', mode === 'dock');
       let prefs = wins.map(w => w._pref());
       const pcs = wins.map(w => w.querySelector('.mon-cv'));
       const setW = (w, px) => Object.assign(w.style, { width: px + 'px', right: 'auto' });
@@ -1913,6 +1941,23 @@
         let bottom = BOT;
         wins.forEach((w) => { Object.assign(w.style, { left: Math.round((W - ww) / 2) + 'px', top: 'auto', bottom: bottom + 'px' }); bottom += w.offsetHeight + GAP; });
       }
+      if (mode === 'dock') {
+        // as wide as the panel was (between 360 px and half the circuit area)
+        const pw = parseFloat($('side').style.getPropertyValue('--dock-w')) || Math.min(400, 0.38 * window.innerWidth);
+        const ww = Math.round(Math.max(Math.min(360, W - 12), Math.min(pw, 0.5 * W)));
+        const TOPD = 56;
+        wins.forEach(w => setW(w, ww));
+        prefs = wins.map(w => w._pref(ww));
+        let others = 0;
+        wins.forEach((w, k) => { if (k) { pcs[k].style.height = prefs[k].h + 'px'; others += w.offsetHeight + GAP; } });
+        // the sweep: the rest of the column (a single plot not much taller than wide, two plots one over the other)
+        const two = swin._nplots && swin._nplots() === 2, minH = two ? 2 * 88 + 6 : 96;
+        const ph = H - BOT - TOPD - others - (swin.offsetHeight - pcs[0].offsetHeight);
+        if (ph < minH && dropOne()) return ui.arrange();
+        pcs[0].style.height = Math.round(Math.max(minH, Math.min(ph, (two ? 1.6 : 0.85) * ww))) + 'px';
+        let top = TOPD;
+        wins.forEach((w) => { Object.assign(w.style, { left: (W - ww - 8) + 'px', top: top + 'px', bottom: 'auto' }); top += w.offsetHeight + GAP; });
+      }
       if (mode === 'side' && wins.length) {
         const ww = Math.round(Math.max(Math.min(280, W - 12), Math.min(0.5 * W, 420)));
         wins.forEach(w => setW(w, ww));
@@ -1924,6 +1969,7 @@
       // the chips at the top keep clear of a column of windows on the right
       st.style.setProperty('--plots-w', mode === 'side' && wins.length ? (wins[0].offsetWidth + 12) + 'px' : '0px');
       st.classList.toggle('plots-side', mode === 'side' && wins.length > 0);
+      st.classList.toggle('plots-dock', mode === 'dock');
       // the circuit: fitted in the room left when the set of windows has changed and it is covered
       const sig = wins.length ? mode + '|' + wins.map(w => all.indexOf(w) + ':' + w.offsetWidth + 'x' + w.offsetHeight).join(',') : '';
       if (sig === arrSig) return;
@@ -1934,10 +1980,12 @@
       const x0 = b[0] * v.scale + v.ox, x1 = b[2] * v.scale + v.ox, y0 = b[1] * v.scale + v.oy, y1 = b[3] * v.scale + v.oy;
       const rects = wins.map(w => [w.offsetLeft, w.offsetTop, w.offsetLeft + w.offsetWidth, w.offsetTop + w.offsetHeight]);
       const covered = rects.some(r => x1 > r[0] && x0 < r[2] && y1 > r[1] && y0 < r[3]);
-      // (also when it was fitted before: the room may have grown)
-      if (!covered && !arrFitted) return;
+      // (also when it was fitted before: the room may have grown; the column of the sweep in the place of the
+      // panel: always, the circuit takes the room left)
+      if (!covered && !arrFitted && mode !== 'dock') return;
       arrFitted = true;
-      if (mode === 'side') app.fit({ right: W - Math.min(...rects.map(r => r[0])) + 6 });
+      app.renderer.resize();
+      if (mode === 'side' || mode === 'dock') app.fit({ right: W - Math.min(...rects.map(r => r[0])) + 6 });
       else app.fit({ bottom: Math.max(0, H - Math.min(...rects.map(r => r[1])) - 20) });
     };
     ui.clampFloats = function () {

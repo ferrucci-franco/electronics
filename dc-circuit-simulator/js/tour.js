@@ -399,7 +399,7 @@ html.demo .tip{transition:none}`;
   // a tab of the side panel (the phone's sheet opens first)
   D.panel = async function (name) {
     const side = this.$('#side');
-    if (!side.classList.contains('open')) { await this.tap('#sheetBtn'); await this.wait(350); }
+    if (!side.classList.contains('open')) { await this.tap(this.docked() ? '#dockShow' : '#sheetBtn'); await this.wait(350); }
     const b = this.$(`.side .tabs button[data-tab="${name}"]`);
     if (b && !b.classList.contains('active')) await this.tap(b);
   };
