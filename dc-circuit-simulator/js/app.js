@@ -489,7 +489,7 @@
       else s.speed = a < Math.max(1e-7, imax * 1e-5) ? 0 : Math.sign(s.i) * Math.max(0.6, 6 * a / imax);
       s.phase = old[k] ? old[k].phase : 0;
     });
-    app.flow = { segs };
+    app.flow = { segs, imax };
   }
 
   /* ---------- editing operations ---------- */

@@ -12,7 +12,8 @@
       bg: g('--canvas'), grid: g('--grid-dot'), fg: g('--sym'), wire: g('--wire'), muted: g('--muted'),
       accent: g('--accent'), sel: g('--sel'), volt: g('--c-volt'), cur: g('--c-cur'), pabs: g('--c-pabs'),
       pgen: g('--c-pgen'), tagBg: g('--tag-bg'), port: g('--c-port'), dot: g('--c-dot'), vpos: g('--c-vpos'),
-      vneg: g('--c-vneg'), meterBg: g('--meter-bg'), meterFg: g('--meter-fg'), err: g('--c-err'), hover: g('--hover')
+      vneg: g('--c-vneg'), meterBg: g('--meter-bg'), meterFg: g('--meter-fg'), err: g('--c-err'), hover: g('--hover'),
+      don: g('--c-don'), doff: g('--c-doff')
     };
   }
 
@@ -134,6 +135,25 @@
     const P = makePen(R, comp, view, color, lwPx);
     P.lit = lit;   // brightness of the RGB LED channels (0..1), when solved
     C.SYM[comp.type](P, comp, style !== 'iec');
+  }
+
+  const DIODES = new Set(['diode', 'zener', 'schottky']);
+  // the colour of a diode with the flow on. Ideal and V_γ models: their state (on, breakdown: green; off: red-orange).
+  // Exact (Shockley) model: no on / off, the current grows exponentially; the colour goes from red-orange to green
+  // as its current goes from 1/10000 to 1/100 of the largest current of the circuit (the one the flow dots are
+  // scaled to), never green below 100 nA: a diode the dots go through looks on, a leaking one off
+  function diodeColor(r, flow) {
+    if (r.state != null) return r.state === 'off' ? col.doff : col.don;
+    const a = Math.abs(r.i || 0), imax = (flow && flow.imax) || 1e-5;
+    if (a < 1e-7) return col.doff;
+    const k = Math.max(0, Math.min(1, (Math.log10(a / imax) + 4) / 2));
+    return mixHex(col.doff, col.don, k);
+  }
+  function mixHex(a, b, k) {
+    const p = (h) => { h = h.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); return [0, 2, 4].map(j => parseInt(h.slice(j, j + 2), 16)); };
+    const x = p(a), y = p(b);
+    if (x.some(isNaN) || y.some(isNaN)) return k < 0.5 ? a : b;
+    return 'rgb(' + x.map((v, j) => Math.round(v + (y[j] - v) * k)).join(',') + ')';
   }
 
   /* ---------- label layout ---------- */
@@ -310,7 +330,10 @@
       if (c.type === 'rgbled' && res && res.el[c.id] && res.el[c.id].ch) lit = res.el[c.id].ch.map(q => Math.max(0, Math.min(1, q.i / c.props.Imax)));
       if (c.type === 'led') lit = [res && res.el[c.id] ? Math.max(0, Math.min(1, res.el[c.id].i / c.props.Imax)) : 0];
       if (c.type === 'lamp') { const ls = C.lampState(c, res && res.el[c.id]); lit = ls ? [ls.b, ls.state === 'hot'] : [0, false]; }
-      drawSymbol(this, c, view, hl || (onSide && !selected) ? col.port : selected ? col.sel : bad ? col.err : col.fg, st.style, lw, lit);
+      // with the flow on, a diode shows whether it conducts: green on (or in breakdown), red-orange off
+      let fg = col.fg;
+      if (st.animate && res && res.ok && DIODES.has(c.type) && res.el[c.id]) fg = diodeColor(res.el[c.id], S.flow);
+      drawSymbol(this, c, view, hl || (onSide && !selected) ? col.port : selected ? col.sel : bad ? col.err : fg, st.style, lw, lit);
     }
 
     // a dependent source and its sensor: a dashed link while one of them is selected or hovered
