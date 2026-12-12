@@ -328,7 +328,8 @@
     function settingsForm() {
       const s = app.settings;
       const f = el('div', { class: 'card set-form' });
-      const row = (label, input) => { const r = el('div', { class: 'field' }); const l = el('label', null, label); r.appendChild(l); r.appendChild(input); f.appendChild(r); return input; };
+      // (wide: a list or a box, put under its label on a narrow screen; a checkbox stays beside it)
+      const row = (label, input) => { const r = el('div', { class: 'field' + (input.type === 'checkbox' ? '' : ' wide') }); const l = el('label', null, label); r.appendChild(l); r.appendChild(input); f.appendChild(r); return input; };
       const select = (opts, val) => { const e = el('select'); for (const [v, l] of opts) { const o = el('option', { value: v }, l); if (String(v) === String(val)) o.selected = true; e.appendChild(o); } return e; };
       const check = (val) => { const e = el('input', { type: 'checkbox' }); e.checked = !!val; return e; };
       const sym = row(t('symbols'), select([['us', t('sym_us')], ['iec', t('sym_iec')]], s.style));
