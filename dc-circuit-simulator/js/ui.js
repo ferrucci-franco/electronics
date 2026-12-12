@@ -2048,7 +2048,7 @@
       grip.dataset.dir = 'se';
       let rs = null;
       const down = (e) => {
-        if (win.classList.contains('max')) return;
+        if (win.classList.contains('max') || (ui.plotsFixed && ui.plotsFixed())) return;
         e.preventDefault(); e.stopPropagation();
         // (inside the stage's border: offsetLeft / offsetTop, not the screen rectangles)
         const st = $('stage'), left = win.offsetLeft, top = win.offsetTop;
@@ -2092,6 +2092,7 @@
       let d = null;
       head.addEventListener('pointerdown', (e) => {
         if (e.target.closest('button') || win.classList.contains('max') || win.classList.contains('pinned')) return;
+        if (win.querySelector('.mon-cv') && ui.plotsFixed && ui.plotsFixed()) return;   // (a plot docked on a small screen)
         const r = win.getBoundingClientRect(), s = $('stage').getBoundingClientRect();
         d = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, s, snap: false };
         try { head.setPointerCapture(e.pointerId); } catch (_) { /* (a pointer of the guide's demo) */ }
@@ -2133,6 +2134,7 @@
      * the circuit is fitted in the room that is left. A window moved or resized by hand is left where it is
      * (until it is closed); a maximized one covers everything anyway. */
     let arrSig = '', arrFitted = false;
+    ui.plotsFixed = function () { const st = $('stage'), W = st.clientWidth, H = st.clientHeight; return !!W && !!H && ((H < 560 && W > H * 1.25) || W < 640); };
     ui.arrange = function () {
       const st = $('stage'), W = st.clientWidth, H = st.clientHeight;
       let all;
@@ -2140,9 +2142,15 @@
       if (!W || !H) return;
       // (the sweep docked in its column: not over the circuit)
       if (ui.sweep.win.classList.contains('pinned')) { all = all.slice(1); if (ui.sizePinned()) requestAnimationFrame(() => ui.sweep.update(false)); }
-      for (const w of all) if (w.hidden) delete w.dataset.placed;
+      // (a small screen, a phone: the plots are docked, under the circuit or beside it; they are not moved or
+      // resized by hand there, where a finger on a title would send them over the circuit or the buttons)
+      const fixed = ui.plotsFixed();
+      st.classList.toggle('plots-fixed', fixed);
+      for (const w of all) if (w.hidden || fixed) delete w.dataset.placed;
       const wins = all.filter(w => !w.hidden && !w.classList.contains('max') && !w.dataset.placed);
-      const GAP = 8, BOT = 54, TOP = 46;
+      const GAP = 8, BOT = 54;
+      // (the chips at the top: two rows of them on a narrow screen when the simulation has its own)
+      const vbar = $('viewbar'), TOP = Math.max(46, fixed && vbar ? vbar.offsetTop + vbar.offsetHeight + 4 : 0);
       let mode = H < 560 && W > H * 1.25 ? 'side' : W < 640 ? 'stack' : 'row';
       // a large screen with the panel hidden (by the sweep itself, or by hand): the sweep takes the place of the
       // panel, a column on the right of the whole height, with the pinned plots under it

@@ -550,7 +550,8 @@
     const nameLines = [];
     if (st.showNames && c.name) nameLines.push({ text: c.name, bold: true });
     // the value being changed (slider, wheel) is underlined by a halo
-    if (st.showValues && T.valueText) nameLines.push({ text: T.valueText(c, (v, u) => U.format(v, u, { digits: 4, trim: true }), tr), color: col.muted, hl: !!(S.overlay && S.overlay.live === c.id) });
+    // (a value of several lines, a source that varies: its value, then its frequency)
+    if (st.showValues && T.valueText) String(T.valueText(c, (v, u) => U.format(v, u, { digits: 4, trim: true }), tr)).split('\n').forEach((text, k) => nameLines.push({ text, color: col.muted, hl: !k && !!(S.overlay && S.overlay.live === c.id) }));
     const opts = [];
 
     if (T.terms.length === 2) {

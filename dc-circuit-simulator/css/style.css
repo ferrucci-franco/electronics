@@ -127,7 +127,7 @@ html.dark{--wave-run:#69db7c; --wave-run-bg:#13301d; --wave-stop:#ffb347; --wave
 .sim-time{cursor:default; font-variant-numeric:tabular-nums; font-weight:500; color:var(--fg); min-width:104px; justify-content:center}
 html.layout-mobile .sim-mode button{padding:5px 9px; min-height:28px}
 /* (a phone: the instant is read on the oscilloscope; one row less over the circuit) */
-@media (max-width:640px){ .sim-time{display:none} }
+@media (max-width:640px), (max-height:500px){ .sim-time{display:none} }
 .wave-chip{color:var(--wave-run); border-color:var(--wave-run); background:var(--wave-run-bg); transition:background .15s, color .15s, border-color .15s}
 .wave-chip span{font-size:16px; line-height:1}
 .wave-chip svg{width:14px; height:14px; stroke-width:2.6}
@@ -720,6 +720,9 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
 .plot-dock > .monitor.swmon{position:relative; left:auto !important; right:auto !important; top:auto !important; bottom:auto !important; width:auto !important;
   flex:0 1 auto; max-height:100%; overflow-y:auto; border:0; box-shadow:none; background:transparent; border-radius:14px; z-index:auto}
 .plot-dock > .monitor.swmon > .rs-h, .plot-dock > .monitor.swmon > .mon-grip{display:none}
+/* a small screen (a phone): the plots are docked under the circuit, or beside it; not moved or resized by hand */
+.stage.plots-fixed > .monitor:not(.max) > .rs-h, .stage.plots-fixed > .monitor:not(.max) > .mon-grip{display:none}
+.stage.plots-fixed > .monitor:not(.max) .mon-head{cursor:default; touch-action:auto}
 .plot-dock .mon-head{cursor:default}
 .plot-dock.dragging .dock-handle span{opacity:.85; background:var(--accent)}
 .dock-tab[hidden]{display:none !important}

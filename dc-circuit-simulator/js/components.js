@@ -75,10 +75,19 @@
     { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: square },
     { key: 'f', unit: 'Hz', def: F_DEF, min: 1e-3, max: 1e7, show: waving }
   ];
-  const waveText = (c, f, u) => (sine(c) ? ' ± ' + f(c.props.amp, u) + ' ∿' : tri(c) ? ' ± ' + f(c.props.amp, u) + ' △' : '');
-  // the value written on a source: V (± amplitude ∿), or for a square wave low / high ⎍ duty; then the frequency
-  const srcText = (c, f, u) => (square(c) ? f(+c.props.lo || 0, u) + ' / ' + f(c.props[u === 'V' ? 'V' : 'I'], u) + ' ⎍ ' + Math.round(+c.props.duty) + ' %'
-    : f(c.props[u === 'V' ? 'V' : 'I'], u) + waveText(c, f, u)) + (waving(c) ? ' · ' + f(waveFreq(c), 'Hz') : '');
+  // the value written on a source, kept short (its symbol already shows the waveform): the constant value; or
+  // "V0 ± amplitude" for a sine or a triangle ("± amplitude" around zero), "low / high" for a square wave (with
+  // its duty cycle when it is not 50 %); and the frequency on a line of its own
+  const srcText = (c, f, u) => {
+    const main = c.props[u === 'V' ? 'V' : 'I'];
+    if (!waving(c)) return f(main, u);
+    let s;
+    if (square(c)) {
+      const lo = +c.props.lo || 0, d = Math.round(+c.props.duty);
+      s = (lo ? f(lo, u) : '0') + ' / ' + f(main, u) + (d !== 50 ? ' · ' + d + ' %' : '');
+    } else s = (+main ? f(main, u) + ' ' : '') + '± ' + f(c.props.amp, u);
+    return s + '\n' + f(waveFreq(c), 'Hz');
+  };
 
   // output saturation of the dependent sources: a check box and the two limits (V or A)
   const satProps = (unit, m) => [
