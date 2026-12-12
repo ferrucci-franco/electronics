@@ -400,7 +400,7 @@
       ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       for (const nd of net.nodes) {
         if (!nd.best || nd.id === 0) continue;
-        const txt = nd.name + ' = ' + fmt(res.v[nd.id], 'V');
+        const txt = S.live ? nd.name : nd.name + ' = ' + fmt(res.v[nd.id], 'V');
         const sx = nd.best.x * s + view.ox + 5, sy = nd.best.y * s + view.oy - 5 - fontPx * 0.6;
         const w = ctx.measureText(txt).width + 8, h = fontPx + 4;
         ctx.fillStyle = col.tagBg; ctx.strokeStyle = voltColorTag(res.v[nd.id], vmax); ctx.lineWidth = 1.2;
@@ -588,7 +588,7 @@
           if (meter) {
             // a meter with a loose terminal has nothing to measure
             const open = S.net && S.net.openTerms.some(t => t[2] === c.id);
-            const txt = open ? '—' : meter === 'A' ? fmt(r.i, 'A') : fmt(r.v, 'V');
+            const txt = open ? '—' : S.live ? '⋯' : meter === 'A' ? fmt(r.i, 'A') : fmt(r.v, 'V');
             lines.push({ text: txt, mono: true, box: true, color: meter === 'A' ? col.cur : col.volt });
           } else if (!st.realDir) {
             this.refMarks(S, c, r, rd, hwR, cx, cy, ax, ay, marks, lines, fmt);
@@ -928,6 +928,9 @@
       if (c.type === 'ground') continue;
       const opts = this.labelOptions(S, c, res, fmt);
       if (!opts.length) continue;
+      // while the time runs the readings are not written (they would change under the eyes): names, values of
+      // the components, reference marks and states stay; a meter keeps its box
+      if (S.live) for (const o of opts) for (const b of o.blocks) b.lines = b.lines.filter(ln => !ln.mono || ln.box);
       for (const o of opts) {
         o.rects = o.blocks.map(b => blockRect(this, view, b, fontPx)).filter(Boolean);
         // marks strip: kept clear of other labels, but it may touch wires and its own body
@@ -1049,7 +1052,7 @@
       const { sx, sy, tx, ty } = pick;
       if (!p.loop) arrowScreen(this, view, mx - ux * h * d + sx * off, my - uy * h * d + sy * off, mx + ux * h * d + sx * off, my + uy * h * d + sy * off, col.cur, 1.6);
       taken.push(pick.ar);
-      if (!pick.text && !p.loop) continue;
+      if ((!pick.text || S.live) && !p.loop) continue;
       taken.push(pick.r);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.textAlign = horiz ? 'center' : (sx > 0 ? 'left' : 'right'); ctx.textBaseline = horiz ? (sy < 0 ? 'bottom' : 'top') : 'middle';

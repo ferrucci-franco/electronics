@@ -229,6 +229,7 @@
     app.syncWave();
     // on pause the panel shows the instant reached in full (the equation, kept still while Play runs)
     if (C.wave.paused && app.ui) app.ui.update();
+    app.requestRender();   // (the values on the circuit come and go with the pause)
   };
   /* the simulation: from t = 0 again; transient ↔ steady state; the length of time of a page (×2, ÷2); speed */
   app.simReset = function () {
@@ -945,6 +946,7 @@
     return {
       circuit: app.circuit, view: app.view, settings: app.settings, sel: app.sel, hover: app.hover, net: app.net,
       result: app.quizHidden && app.quizHidden() ? null : app.result, overlay: app.overlay, port: app.port, flow: app.flow, wireCur: app.wireCur, hiNode: app.hiNode, badIds: app.badIds, tr: app.tp,
+      live: app.varying(),   // the time runs: the values are not written on the circuit (they come on pause)
       probes: app.ui && app.ui.sweep ? app.ui.sweep.probes() : null
     };
   }

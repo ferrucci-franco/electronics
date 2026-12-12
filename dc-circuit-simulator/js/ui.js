@@ -381,6 +381,8 @@
       ui.syncControls();
       if (k === 'animate') app.circuitChanged();
       app.requestRender();
+      // (the time runs: what was just switched on shows its values on pause)
+      if (app.settings[k] && k !== 'animate' && app.varying()) app.toast(plainText(t('res_live')), 3500);
     }));
     ui.syncControls = function () {
       document.querySelectorAll('#viewbar [data-show]').forEach((b) => b.classList.toggle('on', !!app.settings[b.dataset.show]));
@@ -649,7 +651,7 @@
       const tip = $('tip');
       lastTip = h && p ? [h, p] : null;
       // (an open quiz question: the simulated values stay hidden, also here)
-      const res = app.result && app.result.ok && !(app.quizHidden && app.quizHidden()) ? app.result : null;
+      const res = app.result && app.result.ok && !(app.quizHidden && app.quizHidden()) && !app.varying() ? app.result : null;
       if (!h || !p || (!res && h.kind !== 'mark') || !HOVER.matches) { tip.hidden = true; return; }
       let html = '';
       if (h.kind === 'mark') html = esc(app.tp('tip_flip'));
