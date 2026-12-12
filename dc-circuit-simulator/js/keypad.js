@@ -10,7 +10,7 @@
   const DCS = root.DCS;
   const U = DCS.units;
   const MULT = { G: 1e9, M: 1e6, k: 1e3, '': 1, m: 1e-3, 'µ': 1e-6, n: 1e-9, p: 1e-12 };
-  const SETS = { V: ['µ', 'm', '', 'k'], A: ['n', 'µ', 'm', ''], 'Ω': ['', 'k', 'M'], W: ['µ', 'm', '', 'k'], S: ['µ', 'm', ''] };
+  const SETS = { V: ['µ', 'm', '', 'k'], A: ['n', 'µ', 'm', ''], 'Ω': ['', 'k', 'M'], W: ['µ', 'm', '', 'k'], S: ['µ', 'm', ''], F: ['p', 'n', 'µ', 'm'], H: ['µ', 'm', ''], Hz: ['', 'k', 'M'] };
   const KEYP = { k: 'k', K: 'k', M: 'M', m: 'm', u: 'µ', 'µ': 'µ', n: 'n', G: 'G', p: 'p' };
 
   let box = null, st = null;

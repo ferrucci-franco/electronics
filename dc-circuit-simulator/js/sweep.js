@@ -314,8 +314,11 @@
     // compact window)
     const eqOn = () => { const v = app.LS.get('dcs.swEq'); return v === '1' || v === '0' ? v === '1' : !compactOn(); };
     const eqB = btn('<i>y</i>=', () => { app.LS.set('dcs.swEq', eqOn() ? '0' : '1'); eqKey = ''; equations(false); rearrange(); }, 'sw-eqb');
+    // the length of time the plot against time shows: twice as much, half as much
+    const tzOut = btn('<svg viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>', () => app.simZoom(1), 'sw-tz');
+    const tzIn = btn('<svg viewBox="0 0 24 24"><path d="M3 12h6M21 12h-6M6 8l4 4-4 4M18 8l-4 4 4 4"/></svg>', () => app.simZoom(-1), 'sw-tz');
     ghostB.title = tp('mon_ghost');
-    head.appendChild(title); head.appendChild(timeB); head.appendChild(eqB); head.appendChild(setB); head.appendChild(pinB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
+    head.appendChild(title); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(pinB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
     const xrow = el('div', 'sw-x');
     const orow = el('div', 'sw-x sw-opt');
     const legend = el('div', 'sw-legend');
@@ -380,7 +383,7 @@
 
     let data = null, dataKey = '', dataFull = false, axisU = null, spec = null;
     let tdata = null, tKey = '', tFull = false, tspec = null, tRaf = 0, tIdle = 0, yWin = null;
-    const span = () => timeSpan(app.circuit);
+    const span = () => app.sim.viewSpan();
     const sw = () => app.circuit.sweep || null;
     const compById = (id) => app.circuit.comps.find(c => c.id === id) || null;
     const xcomp = () => { const s = sw(); return s && s.x ? compById(s.x.id) : null; };
@@ -505,7 +508,7 @@
       banner.appendChild(x);
       // a source varies: the quantities can also be plotted against time
       const s = sw();
-      if (picking === 'x' && s && !s.t && app.waving()) {
+      if (picking === 'x' && s && !s.t && app.timed()) {
         banner.appendChild(btn('<span class="sw-ti">∿</span> ' + esc(t('sw_time_pick')), () => { const s2 = sw(); if (!s2) return; app.checkpoint(); s2.t = 1; stopPick(); app.sel.clear(); app.commit(); }, 'swpick-t'));
       }
       banner.hidden = false;
@@ -820,6 +823,10 @@
       // (∿ t: only when the value that varies on the plot is a source that varies in time)
       timeB.hidden = !(s.x && inputComp(s));
       timeB.classList.toggle('on', !!s.t); timeB.title = tp('sw_time_tip');
+      tzIn.hidden = tzOut.hidden = !s.t || !span();
+      if (!tzIn.hidden) { const sp = U.format(span(), 's', { trim: true }); tzIn.title = tp('sw_tz_in', { t: sp }); tzOut.title = tp('sw_tz_out', { t: sp }); }
+      // (the equations are those of the DC circuit: not for a circuit with capacitors or inductors)
+      eqB.hidden = app.sim.active;
       const cvs = s.ys.map(y => curve(y, app.circuit, net));
       // the unit of the y axis: the one chosen, else that of the first curve
       const units = cvs.filter(Boolean).map(q => q.u);
@@ -859,7 +866,7 @@
       const s = sw();
       eqB.classList.toggle('on', eqOn());
       eqB.title = tp('sw_eq');
-      if (!s || !eqOn() || win.hidden) { eqrow.hidden = true; return; }
+      if (!s || !eqOn() || win.hidden || app.sim.active) { eqrow.hidden = true; return; }
       const res = app.result && app.result.ok ? app.result : null;
       // while Play runs there are no equations (the devices change region as the sources vary): a line says
       // they come on pause, and they are worked out for the instant reached
@@ -916,7 +923,29 @@
       const ic = inputComp(s);
       try { return runTime(app.circuit, s.ys, page() * sp, sp, n, app.settings.tempC, z && z.id, ic && ic.id); } catch (e) { console.error(e); return null; }
     }
+    /* A circuit with capacitors or inductors: the curves come from the simulation (the page so far, and the
+     * page before it, drawn faint; in steady state, the periods of the page). Each solution is read with the
+     * netlist it was computed with (a switch thrown since renumbers the nodes). */
+    const cvMemo = new WeakMap();
+    function simData(s) {
+      const z = zcomp();
+      const wires = s.ys.some(y => { const c = y.id && compById(y.id); return c && C.isSwitch(c); });
+      const cvsOf = (net) => { let v = cvMemo.get(net); if (!v || v.key !== s.ys.length + '|' + s.ys.map(y => y.id + y.q + y.n).join()) { v = { key: s.ys.length + '|' + s.ys.map(y => y.id + y.q + y.n).join(), cvs: s.ys.map(y => curve(y, app.circuit, net)) }; cvMemo.set(net, v); } return v.cvs; };
+      let d = null;
+      try {
+        d = app.sim.series(s.ys.length, (res, net) => {
+          net = net || app.net;
+          if (wires || !res.dressed) app.dress(res, net, wires);
+          return cvsOf(net).map(cv => (!cv ? NaN : cv.node != null ? (cv.node ? res.v[cv.node] : 0) : qval(res, cv.c, cv.q)));
+        }, z && z.id);
+      } catch (e) { console.error(e); d = null; }
+      if (!d) return null;
+      const ic = inputComp(s);
+      d.xv = ic ? Float64Array.from(d.ts, (t) => C.srcValue(ic, d.t0 + t)) : null;
+      return d;
+    }
     function timeData(s, live) {
+      if (app.sim.active) { tdata = simData(s); tKey = ''; tFull = true; clearTimeout(tIdle); return; }
       const key = timeKey(s);
       if (key === tKey) return;
       if (!live || !tdata) { tdata = safeTime(s, NT); tKey = key; tFull = true; clearTimeout(tIdle); return; }
@@ -1035,7 +1064,7 @@
         if (!s || !s.t) { read.innerHTML = ''; return; }
         // against time only: the instant and the values now
         const vals = now(cvs), sp = span();
-        const parts = sp ? ['<b><i>t</i> = ' + esc(U.format(C.wave.t - page() * sp, 's', { digits: 3 })) + '</b>'] : [];
+        const parts = sp ? ['<b><i>t</i> = ' + esc(U.format(Math.max(0, C.wave.t - (tdata ? tdata.t0 : page() * sp)), 's', { digits: 3 })) + '</b>'] : [];
         s.ys.forEach((y, j) => { if (cvs[j]) parts.push(`<span style="color:${DCS.iv.slot(y.c)}">${sub(cvs[j].name)} = ${esc(fmt(vals[j], cvs[j].u))}</span>`); });
         const zc = zcomp(), res = app.result && app.result.ok ? app.result : null;
         if (zc && res && res.el[zc.id] && zoneSet(zc)[res.el[zc.id].state]) parts.push(esc(zc.name) + ' ' + esc(t(zoneSet(zc)[res.el[zc.id].state][0])));
@@ -1217,18 +1246,22 @@
       // (the page of the data: while a new page is being computed the instant is kept inside the old one)
       const tnow = Math.max(0, Math.min(tdata.span, C.wave.t - tdata.t0));
       let lo = Infinity, hi = -Infinity;
-      const add = (ys, o) => {
+      const add = (ys, o, tx) => {
+        tx = tx || ts;
         let pts = [];
         const flush = () => { if (pts.length > 1) series.push(Object.assign({ pts }, o)); pts = []; };
-        for (let k = 0; k < ts.length; k++) {
+        for (let k = 0; k < tx.length; k++) {
           const v = ys[k];
           if (!isFinite(v)) { flush(); continue; }
-          pts.push([ts[k], v]);
+          pts.push([tx[k], v]);
           if (v < lo) lo = v; if (v > hi) hi = v;
         }
         flush();
       };
       const xc = xcomp();
+      // (the page before this one, faint: what the curves were doing)
+      const gh = tdata.ghost;
+      if (gh) s.ys.forEach((y, j) => { if (cvs[j] && cvs[j].u === axisU && gh.ys[j]) add(gh.ys[j], { color: DCS.iv.slot(y.c), width: 1.2, alpha: 0.3 }, gh.ts); });
       s.ys.forEach((y, j) => {
         if (!cvs[j] || cvs[j].u !== axisU || !tdata.ys[j]) return;
         const color = fam ? (act >= 0 ? DCS.iv.slot(act) : col.fg) : DCS.iv.slot(y.c);

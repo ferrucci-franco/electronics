@@ -5,7 +5,7 @@
   const C = DCS.comp, U = DCS.units, I = DCS.i18n, R = DCS.render;
 
   const PALETTE = [
-    { type: 'resistor', key: 'resistor' }, { type: 'pot', key: 'pot' }, { type: 'vsource', key: 'vsource' }, { type: 'isource', key: 'isource' },
+    { type: 'resistor', key: 'resistor' }, { type: 'capacitor', key: 'capacitor' }, { type: 'inductor', key: 'inductor' }, { type: 'pot', key: 'pot' }, { type: 'vsource', key: 'vsource' }, { type: 'isource', key: 'isource' },
     { type: 'ground', key: 'ground' }, { type: 'ammeter', key: 'ammeter' }, { type: 'voltmeter', key: 'voltmeter' },
     { type: 'switch', key: 'switch' }, { type: 'button', key: 'button' },
     { type: 'depv', key: 'depv' }, { type: 'depi', key: 'depi' }, { type: 'isense', key: 'isense' }, { type: 'vsense', key: 'vsense' },
@@ -72,7 +72,7 @@
       const col = R.colors().fg;
       for (const p of palButtons) {
         p.span.innerHTML = t('cs_' + p.it.key);
-        const sc = { ground: 'G', resistor: 'R', vsource: 'V', isource: 'I', opamp: 'A', diode: 'D', zener: 'Z', npn: 'T', pnp: 'T T', switch: 'S' }[p.it.key];
+        const sc = { ground: 'G', resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', opamp: 'A', diode: 'D', zener: 'Z', npn: 'T', pnp: 'T T', switch: 'S' }[p.it.key];
         p.b.title = app.tp('c_' + p.it.key) + (sc ? ` (${sc})` : '');
         const props = Object.assign(C.defaults(p.it.type), p.it.props || {});
         R.drawIcon(p.cv, p.it.type, props, app.settings.style, col);
@@ -428,15 +428,46 @@
       inp.addEventListener('pointerdown', (e) => e.stopPropagation());
     };
 
-    /* ---------- sources that vary (sine): pause / play ---------- */
+    /* ---------- the time: pause / play; with capacitors or inductors, from t = 0 again, transient or steady
+     * state; the speed of the slow motion; the instant shown ---------- */
     $('waveBtn').addEventListener('click', () => app.toggleWave());
+    $('simReset').addEventListener('click', () => app.simReset());
+    $('simMode').addEventListener('click', (e) => { const b = e.target.closest('button[data-m]'); if (b) app.simMode(b.dataset.m === 'ss'); });
+    $('simSpeed').addEventListener('click', () => { const S = app.sim.SPEEDS, k = S.indexOf(app.sim.speed()); app.simSpeed(S[(k + 1) % S.length]); });
+    const speedText = (v) => '×' + (v === 0.25 ? '¼' : v === 0.5 ? '½' : v);
+    let simTimeText = '';
     ui.syncWaveChip = function () {
-      const b = $('waveBtn'), on = app.waving();
+      const b = $('waveBtn'), sim = app.sim, dyn = sim.active, on = dyn ? sim.runs() || (sim.mode() === 'tr') : app.waving();
       if (b.hidden === on) b.hidden = !on;
       const p = C.wave.paused;
       b.classList.toggle('paused', p);
       const s = app.tp(p ? 'wave_play' : 'wave_pause');
       if (b.title !== s) { b.title = s; b.setAttribute('aria-label', s); }
+      // the simulation bar
+      const bar = $('simbar'), timed = app.timed();
+      if (bar.hidden === timed) bar.hidden = !timed;
+      if (!timed) return;
+      const rs = $('simReset'), md = $('simMode'), sp = $('simSpeed'), tm = $('simTime');
+      if (rs.hidden === dyn) rs.hidden = !dyn;
+      if (md.hidden === dyn) md.hidden = !dyn;
+      const ss = sim.mode() === 'ss';
+      md.querySelectorAll('button').forEach((q) => { const act = (q.dataset.m === 'ss') === ss; if (q.classList.contains('on') !== act) q.classList.toggle('on', act); const tt = app.tp(q.dataset.m === 'ss' ? 'sim_ss_tip' : 'sim_tr_tip'); if (q.title !== tt) q.title = tt; });
+      const rt = app.tp(ss ? 'sim_reset_ss' : 'sim_reset');
+      if (rs.title !== rt) { rs.title = rt; rs.setAttribute('aria-label', rt); }
+      const st = speedText(sim.speed());
+      if (sp.textContent !== st) sp.textContent = st;
+      const spt = app.tp('sim_speed', { t: U.format(sim.viewSpan(), 's', { trim: true }), s: U.format(16 / sim.speed(), 's', { trim: true, digits: 2 }) });
+      if (sp.title !== spt) sp.title = spt;
+      // the instant: in the transient, the time since t = 0; in steady state, the time inside the period
+      const still = dyn && ss && !(sim.ss && sim.ss.table);
+      if (tm.hidden !== still) tm.hidden = still;
+      if (!still) {
+        let tv = C.wave.t;
+        if (dyn && ss && sim.ss && sim.ss.T) tv = ((tv % sim.ss.T) + sim.ss.T) % sim.ss.T;
+        else if (!dyn) { const vs = sim.viewSpan() / 2; if (vs > 0) tv = tv % vs; }
+        const txt = 't = ' + U.format(tv, 's', { digits: 3 });
+        if (txt !== simTimeText) { simTimeText = txt; tm.textContent = txt; }
+      }
     };
     // the panel follows the varying sources a few times a second, unless something in it is in use (a field
     // being typed in, a drop-down open, a slider held): it would be drawn again under the finger
@@ -557,7 +588,7 @@
       bar.querySelector('[data-act=rubber]').classList.toggle('off', !app.settings.rubber);
       bar.querySelector('[data-act=sweep]').hidden = placing || !(ui.sweep && ui.sweep.canMeasure());
       // the oscilloscope: against time, in one tap, while a source varies
-      bar.querySelector('[data-act=tplot]').hidden = placing || !app.waving() || !(ui.sweep && ui.sweep.canMeasure());
+      bar.querySelector('[data-act=tplot]').hidden = placing || !app.timed() || !(ui.sweep && ui.sweep.canMeasure());
       if (placing) {
         bar.querySelector('[data-act=rotate]').hidden = false;
         bar.querySelector('[data-act=flip]').hidden = false;
@@ -919,6 +950,9 @@
       if ((d.key === 'V' || d.key === 'I') && C.waving(c)) return t('p_' + d.key + (c.props.wave === 'square' ? 'max' : '0'));
       if (d.key === 'lo') return t('p_' + (c.type === 'vsource' ? 'V' : 'I') + 'min');
       if (d.key === 'amp') return t('p_amp') + ' ' + (c.type === 'vsource' ? 'V' : 'I') + '<sub>p</sub>';
+      // capacitor, inductor: the voltage, the current at t = 0
+      if (c.type === 'capacitor' && d.key === 'V0') return t('p_ic_v');
+      if (c.type === 'inductor' && d.key === 'I0') return t('p_ic_i');
       return t('p_' + d.key);
     }
     function renderProps() {
@@ -987,6 +1021,14 @@
       card.appendChild(h3);
       requestAnimationFrame(() => R.drawIcon(icon, c.type, c.props, app.settings.style, R.colors().fg));
 
+      // a ? next to the label of the last field opens an explanation
+      const helpQ = (d) => {
+        const lab = card.lastChild.querySelector('label');
+        if (!lab) return;
+        const q = el('button', { type: 'button', class: 'help-q', title: plainText(t('help')), 'aria-label': plainText(t('help')) }, '?');
+        q.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openModal(t(d.help + '_title'), `<div class="help-text">${t(d.help)}</div>`); });
+        lab.appendChild(q);
+      };
       const field = (label, input, unit) => {
         const r = el('div', { class: 'field' });
         r.appendChild(el('label', null, label));
@@ -1028,13 +1070,7 @@
             app.commit();
           });
           field(propLabel(c, d), s);
-          if (d.help) {
-            // a ? next to the label opens an explanation of the choice
-            const lab = card.lastChild.querySelector('label');
-            const q = el('button', { type: 'button', class: 'help-q', title: plainText(t('help')), 'aria-label': plainText(t('help')) }, '?');
-            q.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openModal(t(d.help + '_title'), `<div class="help-text">${t(d.help)}</div>`); });
-            lab.appendChild(q);
-          }
+          if (d.help) helpQ(d);
         } else if (d.type === 'slider') {
           // potentiometer position: the circuit follows the slider while it moves
           const w = el('div', { class: 'slider-row' });
@@ -1085,7 +1121,7 @@
               const v0 = U.parse(inp.value);
               if (!isFinite(v0)) return;
               const up = e.key === 'ArrowUp';
-              let v = d.key === 'R' ? step125(v0, up) : (Math.abs(v0) < 1e-12 ? (up ? 0.1 : -0.1) : v0 + (up ? 1 : -1) * stepOf(v0));
+              let v = d.key === 'R' || d.key === 'C' || d.key === 'L' || d.key === 'f' ? step125(v0, up) : (Math.abs(v0) < 1e-12 ? (up ? 0.1 : -0.1) : v0 + (up ? 1 : -1) * stepOf(v0));
               v = Math.max(d.min, Math.min(d.max, v));
               inp.value = U.format(v, '', { digits: 6, trim: true, zero: 1e-30 }).trim();
               apply();
@@ -1093,6 +1129,7 @@
             }
           });
           field(propLabel(c, d), inp, typeof d.unit === 'function' ? d.unit(c, app.circuit) : d.unit);
+          if (d.help) helpQ(d);
           if (LIVE_KEYS.has(d.key)) liveSlider(c, d, inp);
         }
       }
@@ -1146,7 +1183,8 @@
     let eqLast = { key: null, node: null };
     function eqCard(pane, items) {
       const res = app.result && app.result.ok ? app.result : null;
-      if (!res || !items.length || !DCS.equation) return;
+      // (the equations are those of a DC circuit: none with capacitors or inductors)
+      if (!res || !items.length || !DCS.equation || app.sim.active) return;
       // (while Play runs: no equation, the devices change region as the sources vary; they come on pause)
       const playing = app.waving() && !C.wave.paused;
       const key = JSON.stringify([items, app.circuit.comps, app.circuit.wires, playing]);
@@ -1171,7 +1209,7 @@
     /* a slider under the main value of a component: dragging it solves the circuit at every step (the pinned
      * plot and the drawing follow); a logarithmic range ×1/10 … ×10 for positive values, linear ±2× for the
      * signed ones (sources). The range is centred again on the value each time the panel is drawn. */
-    const LIVE_KEYS = new Set(['R', 'V', 'I', 'amp', 'lo', 'duty', 'beta', 'Vf', 'k']);
+    const LIVE_KEYS = new Set(['R', 'C', 'L', 'f', 'V', 'I', 'amp', 'lo', 'duty', 'beta', 'Vf', 'k']);
     // Spring slider (0…1000, centre 500 = the value v0 when the drag starts): logarithmic ×1/10…×10 for positive
     // values, linear v0 ± |v0| when the value may be negative. On release the thumb springs back to the centre and
     // the scale is taken again around the new value, so repeated drags reach any value. The potentiometer
@@ -1277,7 +1315,7 @@
      * (like the pinned ones), drawn again on the same canvas, so that Q moves smoothly */
     let ivPlots = [], ivRaf = 0;
     function ivLive() {
-      if (ivRaf || !app.waving() || C.wave.paused || !ivPlots.some(p => p && p.alive())) return;
+      if (ivRaf || !app.timed() || C.wave.paused || !ivPlots.some(p => p && p.alive())) return;
       ivRaf = requestAnimationFrame(() => {
         ivRaf = 0;
         if (!ivPlots.some(p => p && p.alive())) return;
@@ -1390,6 +1428,9 @@
         }
         if (c.type === 'led') html += `<dt>${t('brightness')}</dt><dd>${Math.round(100 * Math.max(0, Math.min(1, r.i / c.props.Imax)))} %</dd>`;
         if (c.type === 'resistor') html += `<dt>V/R</dt><dd>${fmt(r.v / c.props.R, 'A')}</dd>`;
+        // what a capacitor, an inductor holds
+        if (c.type === 'capacitor') html += `<dt>${t('res_charge')} Q = C·V</dt><dd>${fmt(c.props.C * sg.v, 'C')}</dd><dt>${t('res_energy')} ½·C·V²</dt><dd>${fmt(0.5 * c.props.C * r.v * r.v, 'J')}</dd>`;
+        if (c.type === 'inductor') html += `<dt>${t('res_energy')} ½·L·I²</dt><dd>${fmt(0.5 * c.props.L * r.i * r.i, 'J')}</dd>`;
         if (c.type === 'lamp') { const ls = C.lampState(c, r), real = c.props.lmodel === 'real'; html += real ? `<dt>${t('lamp_rvi')}</dt><dd>${Math.abs(r.i) > 1e-12 ? fmt(r.v / r.i, 'Ω') : '—'}</dd><dt>${t('lamp_r')}</dt><dd>${fmt(c.props.Vn * c.props.Vn / c.props.Pn, 'Ω')}</dd>` : `<dt>${t('lamp_r')}</dt><dd>${fmt(c.props.Vn * c.props.Vn / c.props.Pn, 'Ω')}</dd>`; html += `<dt>${t('lamp_bright')}</dt><dd>${Math.round(ls.b * 100)} %</dd><dt>${t('res_state')}</dt><dd>${t('lamp_' + ls.state)}</dd>`; }
       }
       card.appendChild(el('dl', { class: 'kv' }, html));
@@ -1416,6 +1457,18 @@
       issuesInto(pane);
       const res = app.result && app.result.ok ? app.result : null;
       if (!res) return;
+      // capacitors, inductors: the time constants and the oscillations of the circuit as it is now
+      const nat = app.sim.active ? app.sim.natural() : null;
+      if (nat && (nat.taus.length || nat.osc.length)) {
+        let h = '';
+        const sub = (k, n) => (n > 1 ? '<sub>' + (k + 1) + '</sub>' : '');
+        nat.taus.slice(0, 4).forEach((tau, k) => { h += `<dt>${t('dyn_tau')} τ${sub(k, nat.taus.length)}</dt><dd>${tau > 0 ? fmt(tau, 's') : fmt(-tau, 's') + ' (' + t('dyn_grow') + ')'}</dd>`; });
+        nat.osc.slice(0, 3).forEach((o, k) => { h += `<dt>${t('dyn_osc')} f${sub(k, nat.osc.length)}</dt><dd>${fmt(o.f, 'Hz')} · ${isFinite(o.tau) && o.tau > 0 ? t('dyn_damp', { t: fmt(o.tau, 's') }) : o.tau < 0 ? t('dyn_grow') : t('dyn_undamped')}</dd>`; });
+        const dc = el('div', { class: 'card' }, `<h3>${t('dyn_title')}</h3>`);
+        dc.appendChild(el('dl', { class: 'kv' }, h));
+        dc.appendChild(el('div', { class: 'hint' }, t('dyn_hint')));
+        pane.appendChild(dc);
+      }
       // node voltages
       const nd = el('div', { class: 'card' }, `<h3>${t('nodes_title')}</h3>`);
       const nt = el('table', { class: 'res' });
@@ -1433,7 +1486,7 @@
       nd.appendChild(el('div', { class: 'hint' }, t('nodes_hint')));
       nd.appendChild(nt);
       pane.appendChild(nd);
-      const order = ['vsource', 'isource', 'resistor', 'pot', 'lamp', 'diode', 'zener', 'schottky', 'led', 'rgbled', 'bjt', 'mosfet', 'opamp', 'depv', 'depi', 'ammeter', 'voltmeter', 'isense', 'vsense'];
+      const order = ['vsource', 'isource', 'resistor', 'capacitor', 'inductor', 'pot', 'lamp', 'diode', 'zener', 'schottky', 'led', 'rgbled', 'bjt', 'mosfet', 'opamp', 'depv', 'depi', 'ammeter', 'voltmeter', 'isense', 'vsense'];
       const comps = app.circuit.comps.filter(c => c.type !== 'ground').sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
       const tbl = el('table', { class: 'res' });
       let rows = `<tr><th>${t('tbl_comp')}</th><th>${t('tbl_v')}</th><th>${t('tbl_i')}</th><th>${t('tbl_p')}</th></tr>`;
@@ -1572,6 +1625,8 @@
       if (app.thev) row.appendChild(button(t('thev_clear'), () => app.clearThevenin()));
       intro.appendChild(row);
       pane.appendChild(intro);
+      // (the equivalent is the one of the DC circuit)
+      if (app.sim.active) pane.appendChild(el('div', { class: 'issue info' }, t('thev_dyn')));
       const th = app.thev;
       if (!th) return;
       // A–B cuts the circuit in two: which side to look into
@@ -1807,7 +1862,7 @@
       // times a second at most)
       if (tab === 'thev' && app.thev && !thevRaf && !paneBusy()) {
         const now = performance.now();
-        if (app.waving() && !C.wave.paused && now - thevLast < 250) return;
+        if (app.timed() && !C.wave.paused && now - thevLast < 250) return;
         thevLast = now;
         thevRaf = requestAnimationFrame(() => { thevRaf = 0; if (!paneBusy()) { const pane = $('pane-thev'), y = pane.scrollTop; renderThev(); pane.scrollTop = y; } });
       }

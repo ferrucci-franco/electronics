@@ -68,6 +68,8 @@
     if (ids ? sel.length !== ids.length : (app.sel.size !== sel.length && sel.length < 2)) return null;
     // dependent sources and their sensors have no characteristic of their own
     if (sel.some(c => C.isDep(c) || c.type === 'isense' || c.type === 'vsense')) return null;
+    // (nor a capacitor or an inductor: their current and voltage are tied by the time, not by a curve)
+    if (sel.some(c => C.isDyn(c))) return null;
     if (sel.length === 1 && sel[0].type === 'bjt') return { kind: 'bjt', c: sel[0], r: res.el[sel[0].id] };
     if (sel.length === 1 && sel[0].type === 'mosfet') return { kind: 'mos', c: sel[0], r: res.el[sel[0].id] };
     if (sel.length === 1 && sel[0].type === 'opamp') return { kind: 'opamp', c: sel[0], r: res.el[sel[0].id] };
@@ -185,7 +187,7 @@
     const net = app.net;
     const ids = A.items.map(it => it.c.id);
     // the load line of the rest of the circuit is optional (Settings): by default only the element and Q
-    const showLoad = !!app.settings.ivLoad;
+    const showLoad = !!app.settings.ivLoad && !(app.sim && app.sim.active);
     const th = showLoad ? S.thevenin(net.ckt, A.a, A.b, { exclude: ids, prevStates: app.prevStates, tempC }) : { error: 'off' };
     const vals = [A.q[0]], ivals = [A.q[1]];
     for (const it of A.items) { vals.push(it.sign * it.r.v); ivals.push(it.sign * it.r.i); }
@@ -309,7 +311,7 @@
       for (let k = 0; k <= 120; k++) { const v = winIn.v0 + (winIn.v1 - winIn.v0) * k / 120; const i = isb * (Math.exp(v / Vt) - 1); if (i > winIn.i1 * 1.5) { pts.push([Vt * Math.log(winIn.i1 * 1.5 / isb + 1), winIn.i1 * 1.5]); break; } pts.push([v, i]); }
       inSpec.series.push({ name: t('iv_bjt_exp'), color: 'muted', pts, width: 1.4, dash: true });
     }
-    const showLoad = !!app.settings.ivLoad;
+    const showLoad = !!app.settings.ivLoad && !(app.sim && app.sim.active);
     if (inLine && showLoad) inSpec.lines.push({ name: t('iv_load_in'), p1: inLine.p1, p2: inLine.p2 });
     inSpec.points.push({ name: 'Q', v: r.vbe, i: r.ib, label: `Q (${U.format(r.vbe, 'V')}, ${U.format(r.ib, 'A')})` });
     inSpec.xlab = pnp ? 'V_EB' : 'V_BE'; inSpec.ylab = 'I_B';
@@ -378,7 +380,7 @@
     const net = app.net, [, nd, ns] = net.compNodes.get(c.id);
     const elM = net.ckt.elements.find(e => e.id === c.id);
     const idOf = (vgs, vds) => (sq ? S.mosSq(elM, vgs, vds).id : (vgs >= p.Vth ? vds / p.Ron : 0));
-    const showLoad = !!app.settings.ivLoad;
+    const showLoad = !!app.settings.ivLoad && !(app.sim && app.sim.active);
     let line = null;
     {
       const th = S.thevenin(net.ckt, pm ? ns : nd, pm ? nd : ns, { exclude: [c.id], tempC });
@@ -464,7 +466,9 @@
     const X = (v) => L + (fx(v) - fx(w.v0)) / (fx(w.v1) - fx(w.v0)) * (W - L - R);
     // (spec.yflip: the vertical axis grows downwards, the input of a transfer plot against time, under it)
     const Y = spec.yflip ? (i) => T + (i - w.i0) / (w.i1 - w.i0) * (H - T - B) : (i) => H - B - (i - w.i0) / (w.i1 - w.i0) * (H - T - B);
-    const fmt = (v, u) => U.format(v, u, { digits: 3, trim: true });
+    const fmt = (v, u, d) => U.format(v, u, { digits: d || 3, trim: true });
+    // (a narrow window far from zero, the ripple of a rectified voltage: digits enough to tell the ticks apart)
+    const digs = (step, a, b) => { const m = Math.max(Math.abs(a), Math.abs(b)); return step > 0 && m > 0 ? Math.max(3, Math.min(6, Math.ceil(Math.log10(m / step) - 1e-9) + 1)) : 3; };
     // grid and ticks
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
     ctx.lineWidth = 1;
@@ -484,7 +488,7 @@
     for (const v of xt) {
       const x = Math.round(X(v)) + 0.5;
       ctx.strokeStyle = col.grid; ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
-      const txt = fmt(v, spec.xu), half = ctx.measureText(txt).width / 2;
+      const txt = fmt(v, spec.xu, lg ? 3 : digs(sx, w.v0, w.v1)), half = ctx.measureText(txt).width / 2;
       if (x + half > xlabLeft || x - half < 2 || x - half < lastR + 6) continue;
       lastR = x + half;
       ctx.fillStyle = col.muted; ctx.fillText(txt, x, H - B + 5);
@@ -494,7 +498,7 @@
       const y = Math.round(Y(i)) + 0.5;
       ctx.strokeStyle = col.grid; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
       if (spec.yflip && y > H - B - 8) continue;   // (axis growing downwards: no value on the row of the x values)
-      ctx.fillStyle = col.muted; ctx.fillText(fmt(Math.abs(i) < sy * 1e-6 ? 0 : i, spec.yu), L - 5, y);
+      ctx.fillStyle = col.muted; ctx.fillText(fmt(Math.abs(i) < sy * 1e-6 ? 0 : i, spec.yu, digs(sy, w.i0, w.i1)), L - 5, y);
     }
     // axes through the origin
     ctx.strokeStyle = col.muted; ctx.lineWidth = 1.2;
@@ -535,7 +539,7 @@
       if (!s.pts || s.pts.length < 2) continue;
       ctx.strokeStyle = s.color === 'fg' ? col.fg : s.color === 'muted' ? col.muted : s.color; ctx.lineWidth = s.width || 2;
       ctx.setLineDash(s.dash ? (Array.isArray(s.dash) ? s.dash : [2, 3]) : []);
-      ctx.globalAlpha = s.dim ? 0.4 : 1;   // reference curves (transistor in cut-off)
+      ctx.globalAlpha = s.alpha || (s.dim ? 0.4 : 1);   // reference curves (transistor in cut-off), an earlier trace
       ctx.beginPath();
       s.pts.forEach(([v, i], k) => { const x = X(v), y = Y(i); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
       ctx.stroke();
@@ -691,11 +695,11 @@
    * instants, so that the curves and Q move inside fixed axes that show the whole motion. Kept per circuit and
    * selection: computed again only when something else than the time changes. */
   const waveMemo = new Map();
-  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   function waveTimes(app) {
     const ws = app.circuit.comps.filter(C.waving);
-    const Ts = Array.from(new Set(ws.map(c => Math.round(C.wavePeriod(c) * 1000))));
-    const span = Ts.reduce((a, b) => a / gcd(a, b) * b) / 1000, Tmin = Math.min(...Ts) / 1000;
+    const Tl = ws.map(c => C.wavePeriod(c)), Tmin = Math.min(...Tl);
+    // (the period of them all; sources without a common period: a few periods of the slowest)
+    const span = DCS.transient.commonPeriod(Tl) || 4 * Math.max(...Tl);
     const n = Math.min(240, Math.max(48, Math.round(48 * span / Tmin)));
     const ts = [];
     for (let k = 0; k < n; k++) ts.push(span * k / n);
@@ -708,20 +712,39 @@
     return ts.sort((a, b) => a - b);
   }
   function waveWins(app, ids) {
-    if (!app.waving() || !app.solveAt) return null;
+    if (!app.timed() || !app.solveAt) return null;
     const sel = ids || app.selectedComps().map(c => c.id);
-    const key = JSON.stringify([app.circuit.comps, app.circuit.wires, sel, ids ? 0 : app.sel.size, app.settings.tempC, !!app.settings.ivLoad]);
+    const dyn = app.sim.active, tr = dyn && app.sim.mode() === 'tr';
+    const key = JSON.stringify([app.circuit.comps, app.circuit.wires, sel, ids ? 0 : app.sel.size, app.settings.tempC, !!app.settings.ivLoad, dyn ? app.sim.mode() : 0, dyn && !tr ? app.sim.ver : 0, Array.from(C.pressed)]);
+    // a transient: the axes cover what has been seen since the circuit last changed (they only grow)
+    if (tr) {
+      let wins = waveMemo.get(key) || null;
+      if (!app.result || !app.result.ok) return wins;
+      try {
+        const specs = build(app, ids);
+        (specs ? (Array.isArray(specs) ? specs : [specs]) : []).forEach((sp, k) => {
+          const w = sp.win;
+          if (!w || ![w.v0, w.v1, w.i0, w.i1].every(isFinite)) return;
+          wins = wins || [];
+          const u = wins[k];
+          wins[k] = u ? { v0: Math.min(u.v0, w.v0), v1: Math.max(u.v1, w.v1), i0: Math.min(u.i0, w.i0), i1: Math.max(u.i1, w.i1) } : Object.assign({}, w);
+        });
+      } catch (e) { console.error(e); }
+      waveMemo.delete(key); waveMemo.set(key, wins);
+      if (waveMemo.size > 8) waveMemo.delete(waveMemo.keys().next().value);
+      return wins;
+    }
     if (waveMemo.has(key)) return waveMemo.get(key);
     const save = { net: app.net, result: app.result, prev: app.prevStates };
     const wins = [];
     try {
-      const ts = waveTimes(app);
+      const ts = dyn ? app.sim.times(60) : waveTimes(app);
       const prev = { states: Object.assign({}, app.prevStates), v: null };
-      ts.forEach(t => app.solveAt(t, prev));   // once round first: a circuit with memory (Schmitt) settles
+      if (!dyn) ts.forEach(t => app.solveAt(t, prev));   // once round first: a circuit with memory (Schmitt) settles
       for (const t of ts) {
         const { net, res } = app.solveAt(t, prev);
         if (!res.ok) continue;
-        app.net = net; app.result = res; app.prevStates = prev.states;
+        app.net = net; app.result = res; if (!dyn) app.prevStates = prev.states;
         let specs = build(app, ids);
         if (!specs) continue;
         (Array.isArray(specs) ? specs : [specs]).forEach((sp, k) => {

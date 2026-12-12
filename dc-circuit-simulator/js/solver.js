@@ -26,6 +26,12 @@
  *   { type:'F', id, n:[a,b], ctrl, k }          I = k·i_x, from a to b inside (CCCS)
  *   optional output saturation of any of them: lim:[lo, hi] (V for E/H, A for G/F); the output is then
  *   clamp(k·x, lo, hi), with three states: 'lin', 'sp' (held at hi) and 'sn' (held at lo)
+ *   energy storage (transient.js sets `tr` on them for each time step; without it the circuit is in DC):
+ *   { type:'C', id, n:[a,b], C }   capacitor. DC: an open circuit. A time step: tr = { g, j }, the current from
+ *        a to b through it is i = g·v + j (backward Euler: g = C/h, j = −g·v_old; trapezoidal: g = 2C/h,
+ *        j = −g·v_old − i_old)
+ *   { type:'L', id, n:[a,b], L }   inductor. DC: a short circuit (0 V). A time step: tr = { r, e }, its voltage
+ *        is v = r·i + e (backward Euler: r = L/h, e = −r·i_old; trapezoidal: r = 2L/h, e = −r·i_old − v_old)
  *
  * Piecewise-linear devices (ideal and constant-drop diodes, op-amp, BJT, saturating dependent sources) have discrete states.
  * The solver looks for a set of states whose linear solution is consistent with every state,
@@ -43,12 +49,19 @@
   function thermalVoltage(tempC) { return K_Q * ((tempC == null ? 27 : tempC) + 273.15); }
 
   /* ---------- dense LU with partial pivoting ---------- */
-  function luSolve(A, b) {
+  // byRow: a pivot is negligible against the entries of its own row, not against the largest entry of the
+  // matrix (the time steps: the companion conductance of a capacitor over a very short step can be 10^18 times
+  // the leakage that holds a floating part of the circuit, and the matrix is not singular for that)
+  function luSolve(A, b, byRow) {
     const n = b.length;
     let scale = 0;
+    const rs = byRow ? new Float64Array(n) : null;
     for (let i = 0; i < n; i++) {
       const r = A[i];
-      for (let j = 0; j < n; j++) { const a = Math.abs(r[j]); if (a > scale) scale = a; }
+      let m = 0;
+      for (let j = 0; j < n; j++) { const a = Math.abs(r[j]); if (a > m) m = a; }
+      if (m > scale) scale = m;
+      if (rs) rs[i] = m;
     }
     if (n === 0) return new Float64Array(0);
     if (scale === 0) return null;
@@ -56,8 +69,8 @@
     for (let k = 0; k < n; k++) {
       let p = k, best = Math.abs(A[k][k]);
       for (let i = k + 1; i < n; i++) { const a = Math.abs(A[i][k]); if (a > best) { best = a; p = i; } }
-      if (best <= tiny) return null;
-      if (p !== k) { const t = A[p]; A[p] = A[k]; A[k] = t; const tb = b[p]; b[p] = b[k]; b[k] = tb; }
+      if (best <= (rs ? rs[p] * 1e-17 : tiny)) return null;
+      if (p !== k) { const t = A[p]; A[p] = A[k]; A[k] = t; const tb = b[p]; b[p] = b[k]; b[k] = tb; if (rs) { const tr = rs[p]; rs[p] = rs[k]; rs[k] = tr; } }
       const rk = A[k], piv = rk[k];
       for (let i = k + 1; i < n; i++) {
         const ri = A[i];
@@ -217,6 +230,15 @@
         S.i(a, c, d.i - d.g * v);
       },
       tc(el, st, sol) { const i = lampIV(el, sol.v[el.n[0]] - sol.v[el.n[1]]).i; return [i, -i]; }
+    },
+    C: {
+      stamp(S, el) { const t = el.tr; if (t) { S.g(el.n[0], el.n[1], t.g); S.i(el.n[0], el.n[1], t.j); } },
+      tc(el, st, sol) { const t = el.tr; if (!t) return [0, 0]; const i = t.g * (sol.v[el.n[0]] - sol.v[el.n[1]]) + t.j; return [i, -i]; }
+    },
+    L: {
+      branches: () => 1,
+      stamp(S, el, st, br) { const t = el.tr; S.vbr(el.n[0], el.n[1], br[0], t ? t.e : 0, t ? t.r : 0); },
+      tc(el, st, sol, br) { const i = sol.x[br[0]]; return [i, -i]; }
     },
     R: {
       stamp(S, el) { S.g(el.n[0], el.n[1], 1 / el.R); },
@@ -500,8 +522,9 @@
     return { find, union(a, b) { a = find(a); b = find(b); if (a === b) return false; p[a] = b; return true; } };
   }
 
-  // elements that fix the voltage between their terminals
-  const VTYPE = new Set(['V', 'AM', 'VT', 'E', 'H']);
+  // elements that fix the voltage between their terminals (an inductor in DC is a short circuit: 0 V)
+  const VSET = new Set(['V', 'AM', 'VT', 'E', 'H']);
+  const VTYPE = { has: (el) => VSET.has(el.type) || (el.type === 'L' && !el.tr) };
 
   function analyseTopology(ckt) {
     const N = ckt.nodeCount;
@@ -509,7 +532,7 @@
     const skip = new Set();          // elements left out of the matrix (shorted ammeters, zero sources)
     // shorted voltage-type elements
     for (const el of ckt.elements) {
-      if (VTYPE.has(el.type) && el.n[0] === el.n[1]) {
+      if (VTYPE.has(el) && el.n[0] === el.n[1]) {
         if ((el.type === 'V' && el.V !== 0) || ((el.type === 'E' || el.type === 'H') && el.k !== 0)) issues.push({ level: 'error', code: 'vshort', ids: [el.id] });
         else if (el.type === 'AM') issues.push({ level: 'warn', code: 'amshort', ids: [el.id] });
         skip.add(el);
@@ -519,7 +542,7 @@
     const dsu = makeDSU(N);
     for (const el of ckt.elements) {
       if (skip.has(el)) continue;
-      if (VTYPE.has(el.type)) {
+      if (VTYPE.has(el)) {
         if (!dsu.union(el.n[0], el.n[1])) {
           // find the loop through a path search for the message
           issues.push({ level: 'error', code: 'vloop', ids: voltageLoop(ckt, el, skip) });
@@ -532,7 +555,8 @@
       if (skip.has(el)) continue;
       const n = el.n;
       switch (el.type) {
-        case 'R': case 'V': case 'AM': case 'D': case 'VT': case 'E': case 'H': case 'LMP': con.union(n[0], n[1]); break;
+        case 'R': case 'V': case 'AM': case 'D': case 'VT': case 'E': case 'H': case 'LMP': case 'L': con.union(n[0], n[1]); break;
+        case 'C': if (el.tr) con.union(n[0], n[1]); break;   // (a conductance during a time step, open in DC)
         case 'Q': con.union(n[0], n[2]); con.union(n[1], n[2]); break;
         case 'M': con.union(n[1], n[2]); break;
         case 'OA': con.union(n[2], 0); break;
@@ -556,7 +580,7 @@
     const adj = new Map();
     for (const el of ckt.elements) {
       if (el === closing || skip.has(el)) continue;
-      if (!VTYPE.has(el.type)) continue;
+      if (!VTYPE.has(el)) continue;
       for (const [a, b] of [[el.n[0], el.n[1]], [el.n[1], el.n[0]]]) {
         if (!adj.has(a)) adj.set(a, []);
         adj.get(a).push([b, el]);
@@ -640,7 +664,7 @@
       let v = Float64Array.from(vstart);
       for (let it = 0; it < maxIter; it++) {
         const sys = makeSystem(ckt, ctx, states, v, dv, scale);
-        const x = luSolve(sys.A, sys.b);
+        const x = luSolve(sys.A, sys.b, ctx.raw);
         if (!x) return { ok: false, reason: 'singular' };
         const vn = new Float64Array(N);
         for (let i = 1; i < N; i++) vn[i] = x[i - 1];
@@ -665,7 +689,7 @@
       if (!good || alpha < 1) r = { ok: false, reason: 'newton' };
     }
     if (!r.ok) return r;
-    if (!ctx.noHuge) for (let i = 0; i < r.x.length; i++) if (Math.abs(r.x[i]) > HUGE) return { ok: false, reason: 'huge', x: r.x, v: r.v, brIndex: r.brIndex, brById: r.brById };
+    if (!ctx.noHuge) for (let i = 0; i < r.x.length; i++) if (Math.abs(r.x[i]) > (ctx.huge || HUGE)) return { ok: false, reason: 'huge', x: r.x, v: r.v, brIndex: r.brIndex, brById: r.brById };
     return r;
   }
 
@@ -807,7 +831,7 @@
     const N = ckt.nodeCount;
     const Vt = thermalVoltage(opts.tempC);
     const topo = analyseTopology(ckt);
-    const ctx = { noHuge: !!opts.noHuge, Vt, skip: topo.skip, floating: topo.floating, hasExact: ckt.elements.some(el => (el.type === 'D' && el.model === 'exact') || (el.type === 'Q' && el.model === 'em') || (el.type === 'M' && el.model === 'sq') || el.type === 'LMP') };
+    const ctx = { noHuge: !!opts.noHuge, huge: opts.huge, raw: !!opts.raw, Vt, skip: topo.skip, floating: topo.floating, hasExact: ckt.elements.some(el => (el.type === 'D' && el.model === 'exact') || (el.type === 'Q' && el.model === 'em') || (el.type === 'M' && el.model === 'sq') || el.type === 'LMP') };
     const result = { ok: false, issues: topo.issues.slice(), Vt };
     if (topo.issues.some(i => i.level === 'error')) return result;
 
@@ -851,7 +875,7 @@
       if (!probe.ok && probe.reason === 'huge') result.issues.push({ level: 'error', code: 'huge', ids: [] });
       // junctions or op-amp outputs tied straight to a voltage source cannot satisfy their model
       const vs = makeDSU(N);
-      for (const el of ckt.elements) if (!topo.skip.has(el) && VTYPE.has(el.type)) vs.union(el.n[0], el.n[1]);
+      for (const el of ckt.elements) if (!topo.skip.has(el) && VTYPE.has(el)) vs.union(el.n[0], el.n[1]);
       const tied = [];
       for (const el of ckt.elements) {
         if (el.type === 'D' && vs.find(el.n[0]) === vs.find(el.n[1])) tied.push(el.id);
@@ -881,11 +905,11 @@
       }
     }
     result.evals = evals;
-    return finish(ckt, topo, Vt, found, result);
+    return finish(ckt, topo, Vt, found, result, opts.raw);
   }
 
   // the result of a solution found (states and node voltages): the readings of every element
-  function finish(ckt, topo, Vt, found, result) {
+  function finish(ckt, topo, Vt, found, result, raw) {
     const sol = found.sol;
     result.ok = true;
     result.v = Array.from(sol.v);
@@ -928,19 +952,23 @@
       result.el[el.id] = r;
       pSum += p; pAbs += Math.abs(p);
     });
-    // numerical leakage leaves nanovolts across elements of a branch that carries nothing (behind an open switch):
-    // differences far below the circuit's voltages are exactly zero
-    {
-      let vmax = 0;
-      for (const x of result.v) vmax = Math.max(vmax, Math.abs(x));
-      const vz = 1e-6 * Math.max(1, vmax);
-      for (const id in result.el) { const r = result.el[id]; if (r.v !== undefined && Math.abs(r.v) < vz) r.v = 0; }
-      // (and a node held at zero by a device that is off reads 0, not the nanovolts of the leakage through it)
-      for (let n = 1; n < result.v.length; n++) if (Math.abs(result.v[n]) < 1e-9 * Math.max(1, vmax)) result.v[n] = 0;
-    }
+    // (raw: every digit is left, for the time steps; they call tidy themselves once the states are read)
+    if (!raw) tidy(result);
     result.pSum = pSum;
     result.pAbs = pAbs;
     if (topo.floating.length) result.floating = topo.floating.slice();
+    return result;
+  }
+
+  // numerical leakage leaves nanovolts across elements of a branch that carries nothing (behind an open switch):
+  // differences far below the circuit's voltages are exactly zero
+  function tidy(result) {
+    let vmax = 0;
+    for (const x of result.v) vmax = Math.max(vmax, Math.abs(x));
+    const vz = 1e-6 * Math.max(1, vmax);
+    for (const id in result.el) { const r = result.el[id]; if (r.v !== undefined && Math.abs(r.v) < vz) r.v = 0; }
+    // (and a node held at zero by a device that is off reads 0, not the nanovolts of the leakage through it)
+    for (let n = 1; n < result.v.length; n++) if (Math.abs(result.v[n]) < 1e-9 * Math.max(1, vmax)) result.v[n] = 0;
     return result;
   }
 
@@ -1026,7 +1054,7 @@
     return out;
   }
 
-  const api = { lampIV, solve, solveStates, thevenin, luSolve, thermalVoltage, bjtEM, mosSq, mosRegion, GMIN };
+  const api = { lampIV, solve, solveStates, thevenin, tidy, luSolve, thermalVoltage, bjtEM, mosSq, mosRegion, GMIN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).solver = api;
 })(typeof window !== 'undefined' ? window : globalThis);

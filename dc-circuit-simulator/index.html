@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Circuit Simulator: DC and slow signals</title>
-<meta name="description" content="Build DC circuits with resistors, sources, meters, diodes, op-amps and transistors; see voltages, currents and powers, and compute Thévenin and Norton equivalents. Slow sine sources show transfer characteristics and waveforms against time. Works with mouse and touch.">
+<title>Circuit Simulator: DC and transients</title>
+<meta name="description" content="Build circuits with resistors, capacitors, inductors, sources, meters, diodes, op-amps and transistors; see voltages, currents and powers, Thévenin and Norton equivalents, and the response in time: RC, RL and RLC transients, rectifier with a filter capacitor, integrator, buck converter, with a steady-state mode. Works with mouse and touch; English, French and Spanish.">
 <script>
   (function(){
     // a single layout for every screen (phone, tablet, desktop): the class layout-mobile is kept on <html>
@@ -38,7 +38,7 @@
 <body>
 <div class="app" id="app">
   <header class="panel app-header">
-    <h1 id="title"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="logoG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1f9d55"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#logoG)"/><path d="M3.5 17 C5.5 9.5 8.5 9.5 10.5 16.5 L12.3 21 L14.6 11 L16.9 21 L19.2 11 L21.5 21 L23.3 16.5 H28.5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28.5" cy="16.5" r="1.9" fill="#fff"/></svg><span data-i18n="title">Circuit Simulator: DC and slow signals</span></h1>
+    <h1 id="title"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="logoG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1f9d55"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#logoG)"/><path d="M3.5 17 C5.5 9.5 8.5 9.5 10.5 16.5 L12.3 21 L14.6 11 L16.9 21 L19.2 11 L21.5 21 L23.3 16.5 H28.5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28.5" cy="16.5" r="1.9" fill="#fff"/></svg><span data-i18n="title">Circuit Simulator: DC and transients</span></h1>
     <div class="ctabs-wrap">
       <div class="ctabs" id="tabbar" role="tablist"></div>
       <button type="button" class="ctab-add" id="tabAdd">+</button>
@@ -87,6 +87,12 @@
       <button type="button" class="chip" data-show="showNodes"><b class="dot-n"></b><span data-i18n="show_nodes_s">Nodes</span></button>
       <button type="button" class="chip" data-show="animate"><b class="dot-f"></b><span data-i18n="animate_s">Flow</span></button>
       <button type="button" class="chip wave-chip" id="waveBtn" hidden><svg class="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg><span>∿</span></button>
+      <span class="simbar" id="simbar" hidden>
+        <button type="button" class="chip sim-reset" id="simReset"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v6h6"/></svg></button>
+        <span class="chip sim-mode" id="simMode"><button type="button" data-m="tr" data-i18n="sim_tr">Transient</button><button type="button" data-m="ss" data-i18n="sim_ss">Steady state</button></span>
+        <button type="button" class="chip sim-speed" id="simSpeed">×1</button>
+        <span class="chip sim-time" id="simTime"></span>
+      </span>
     </div>
     <div class="selbar" id="selbar" hidden>
       <button type="button" data-act="rotate" data-i18n-title="rotate"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
@@ -172,6 +178,7 @@
 <script src="js/units.js"></script>
 <script src="js/components.js"></script>
 <script src="js/solver.js"></script>
+<script src="js/transient.js"></script>
 <script src="js/netlist.js"></script>
 <script src="js/render.js"></script>
 <script src="js/examples.js"></script>
@@ -192,6 +199,7 @@
 <script src="js/tour-chapters.js"></script>
 <script src="js/fullscreen.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/sim.js"></script>
 <script src="js/app.js"></script>
 <script src="js/update.js"></script>
 </body>

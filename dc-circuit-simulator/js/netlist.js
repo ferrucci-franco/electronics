@@ -92,9 +92,16 @@
           if (pr.lmodel === 'real') elements.push({ type: 'LMP', id: c.id, n, Vn: pr.Vn, Pn: pr.Pn });
           else elements.push({ type: 'R', id: c.id, n, R: Math.max(1e-6, pr.Vn * pr.Vn / pr.Pn) });
           break;
-        // (a varying source: its value at the present instant)
-        case 'vsource': elements.push({ type: 'V', id: c.id, n, V: C.srcValue(c) }); break;
-        case 'isource': elements.push({ type: 'I', id: c.id, n, I: C.srcValue(c) }); break;
+        // (a varying source: its value at the present instant; at(t), T, edges: for the simulation in time)
+        case 'vsource': case 'isource': {
+          const el = c.type === 'vsource' ? { type: 'V', id: c.id, n, V: C.srcValue(c) } : { type: 'I', id: c.id, n, I: C.srcValue(c) };
+          if (C.waving(c)) { el.at = (t) => C.srcValue(c, t); el.T = C.wavePeriod(c); el.edges = C.waveEdges(c); }
+          elements.push(el);
+          break;
+        }
+        // capacitor, inductor: open and short in DC; v0, i0 (at t = 0) in the solver's direction (terminal 1 → 2)
+        case 'capacitor': elements.push({ type: 'C', id: c.id, n, C: Math.max(1e-18, +pr.C || 0), v0: (C.refs(c).refV ? -1 : 1) * (+pr.V0 || 0) }); break;
+        case 'inductor': elements.push({ type: 'L', id: c.id, n, L: Math.max(1e-15, +pr.L || 0), i0: (C.refs(c).refI ? -1 : 1) * (+pr.I0 || 0) }); break;
         case 'ammeter': case 'isense': elements.push({ type: 'AM', id: c.id, n }); break;
         case 'voltmeter': case 'vsense': elements.push({ type: 'VM', id: c.id, n }); break;
         case 'depv': case 'depi': {

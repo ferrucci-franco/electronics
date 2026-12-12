@@ -113,6 +113,21 @@ canvas:focus{outline:none}
 :root{--wave-run:#2b8a3e; --wave-run-bg:#e6f6ea; --wave-stop:#b35c00; --wave-stop-bg:#fff1dc}
 html.dark{--wave-run:#69db7c; --wave-run-bg:#13301d; --wave-stop:#ffb347; --wave-stop-bg:#3a2a12}
 .wave-chip[hidden]{display:none}
+/* the simulation bar: from t = 0 again, transient / steady state, speed, the instant shown */
+.simbar{display:inline-flex; gap:6px; flex-wrap:wrap; pointer-events:none}
+.simbar[hidden], .simbar [hidden]{display:none}
+.simbar .chip{pointer-events:auto}
+.sim-reset{padding:5px 9px}
+.sim-reset svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round}
+.sim-reset:hover, .sim-speed:hover{color:var(--fg)}
+.sim-mode{padding:2px; gap:2px; cursor:default}
+.sim-mode button{border:0; background:none; font:inherit; color:inherit; cursor:pointer; padding:4px 10px; border-radius:999px; min-height:26px}
+.sim-mode button.on{background:var(--accent); color:#fff}
+.sim-speed{min-width:44px; justify-content:center; font-variant-numeric:tabular-nums}
+.sim-time{cursor:default; font-variant-numeric:tabular-nums; font-weight:500; color:var(--fg); min-width:104px; justify-content:center}
+html.layout-mobile .sim-mode button{padding:5px 9px; min-height:28px}
+/* (a phone: the instant is read on the oscilloscope; one row less over the circuit) */
+@media (max-width:640px){ .sim-time{display:none} }
 .wave-chip{color:var(--wave-run); border-color:var(--wave-run); background:var(--wave-run-bg); transition:background .15s, color .15s, border-color .15s}
 .wave-chip span{font-size:16px; line-height:1}
 .wave-chip svg{width:14px; height:14px; stroke-width:2.6}

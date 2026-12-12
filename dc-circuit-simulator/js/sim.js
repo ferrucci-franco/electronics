@@ -1,0 +1,365 @@
+/* The circuit of the editor simulated in time, when it has capacitors or inductors (the numerical work is in
+ * transient.js; nothing of it is asked of the user: the time scale and the steps are chosen here).
+ *
+ * Two ways of looking at such a circuit (kept with it, circuit.sim.ss):
+ *  - transient: the circuit lives from t = 0, from the initial voltages of the capacitors and currents of the
+ *    inductors. The time runs (in slow motion: a page of the oscilloscope takes the same seconds on screen
+ *    whatever its length), a switch thrown or a value changed acts at the instant shown, ⟲ starts again;
+ *  - steady state: what the circuit settles to. With constant sources, the DC operating point (capacitors open,
+ *    inductors shorted); with sources that vary, the periodic regime, found directly (no waiting for the
+ *    transient to die out) and computed again at every change.
+ *
+ * What the rest of the app sees: at every instant an ordinary result of the solver (app.result), and for the
+ * oscilloscope the solutions kept along the way (the page being drawn and the one before it). */
+(function (root) {
+  'use strict';
+  const DCS = root.DCS;
+  const C = DCS.comp, N = DCS.netlist, T = DCS.transient;
+  const PAGE_S = 16;                       // a page of the oscilloscope: seconds on screen at speed × 1
+  const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
+  const nice = (x) => { if (!(x > 0)) return 0; const e = Math.pow(10, Math.floor(Math.log10(x))), m = x / e; return (m <= 1.0001 ? 1 : m <= 2.0001 ? 2 : m <= 5.0001 ? 5 : 10) * e; };
+
+  /* The natural behaviour of a circuit around a state: time constants and oscillations, from the eigenvalues
+   * of the circuit linearised there. { taus: [τ…] (s, slowest first), osc: [{ f, tau }…], span: a length of
+   * time that shows it all (0: nothing to go by) } or null. */
+  function natural(ckt, st, tempC) {
+    let m = null;
+    try { m = T.modes(ckt, st || T.initial(ckt), 0, { tempC }); } catch (e) { m = null; }
+    if (!m) return null;
+    let lmax = 0;
+    for (const z of m.eig) lmax = Math.max(lmax, Math.hypot(z.re, z.im));
+    const taus = [], osc = [];
+    let span = 0, idle = 0;
+    for (const z of m.eig) {
+      const a = Math.hypot(z.re, z.im);
+      // (a state that nothing drives back: a capacitor held only by the leakages, an ideal integrator)
+      if (!(a > 1e-9 * lmax) || a < 1e-4) { idle++; continue; }
+      if (z.im < 0) continue;
+      const tau = z.re < 0 ? -1 / z.re : Infinity;
+      if (Math.abs(z.im) > 1e-6 * Math.abs(z.re) && z.im > 0) {
+        const f = z.im / (2 * Math.PI);
+        // (tau < 0: an oscillation that grows)
+        osc.push({ f, tau: z.re > 1e-6 * z.im ? -1 / z.re : tau });
+        span = Math.max(span, Math.max(3 / f, Math.min(5 * tau, 8 / f)));
+      } else if (tau < 1e4) { taus.push(tau); span = Math.max(span, 5 * tau); }
+      else if (z.re > 0) { taus.push(-1 / z.re); span = Math.max(span, 5 / z.re); }   // (unstable: it runs away)
+    }
+    taus.sort((p, q) => Math.abs(q) - Math.abs(p));
+    return { taus, osc, span: nice(span), idle, d0: m.d0, x0: m.x0, ids: m.ids };
+  }
+
+  function Sim(app) {
+    const sim = {
+      active: false,          // the circuit has a capacitor or an inductor
+      span: 0.01, hmax: 2.5e-5,
+      t0: 0,                  // start of the page of the oscilloscope
+      tf: 0,                  // how far the transient has been computed
+      st: null, rec: [], ghost: null,   // state at tf; solutions of the page [{ t, res, st }]; the page before
+      ss: null,               // steady state: { dc, res } | { T, table } | { fail }
+      err: null, stuck: false, note: null, ver: 0, ckt: null
+    };
+    let sig = '', icSig = '', swSig = '', topoSig = '', spanKey = '', wasMode = '', natKey = '', natVal = null;
+    const tempC = () => app.settings.tempC;
+    const cfg = () => app.circuit.sim || {};
+    sim.mode = () => (cfg().ss ? 'ss' : 'tr');
+    sim.speed = () => { const v = +app.settings.simSpeed; return SPEEDS.includes(v) ? v : 1; };
+    sim.SPEEDS = SPEEDS;
+    // the length of time a page shows; without capacitors or inductors: two periods of the slowest source
+    // (kept with the circuit: tz for the transient, tzs for the steady state)
+    sim.zoomKey = () => (sim.active && sim.mode() === 'ss' ? 'tzs' : 'tz');
+    sim.zoomOf = () => Math.max(-8, Math.min(14, cfg()[sim.zoomKey()] | 0));
+    sim.viewSpan = function () {
+      if (sim.active) return sim.span;
+      let Ts = 0;
+      for (const c of app.circuit.comps) if (C.waving(c)) Ts = Math.max(Ts, C.wavePeriod(c));
+      return 2 * Ts * Math.pow(2, sim.zoomOf());
+    };
+    // seconds of the circuit per second on screen
+    sim.rate = () => sim.viewSpan() / PAGE_S * sim.speed();
+    // (is there something that moves with the time?)
+    sim.runs = () => sim.active && !sim.stuck && (sim.mode() === 'tr' || !!(sim.ss && sim.ss.table));
+
+    const sigOf = (net) => JSON.stringify([net.ckt.nodeCount, net.ckt.elements.map(el => (el.at ? Object.assign({}, el, { V: 0, I: 0 }) : T.isDyn(el) ? Object.assign({}, el, { v0: 0, i0: 0 }) : el)),
+      app.circuit.comps.filter(C.waving).map(c => c.props), tempC()]);
+    const icOf = (net) => JSON.stringify(net.ckt.elements.filter(T.isDyn).map(el => [el.id, el.v0 || 0, el.i0 || 0]));
+    const swOf = () => JSON.stringify(app.circuit.comps.filter(C.isSwitch).map(c => [c.id, C.isClosed(c)]));
+    // (which element is between which nodes: when it changes, the solutions kept no longer read with this netlist)
+    const topoOf = (net) => net.ckt.nodeCount + '|' + net.ckt.elements.map(el => el.id + ':' + (el.n || []).join('.')).join(',');
+
+    function clear() {
+      sim.st = null; sim.rec = []; sim.ghost = null; sim.ss = null; sim.err = null; sim.stuck = false; sim.note = null; sim.ckt = null;
+      sig = icSig = swSig = topoSig = spanKey = wasMode = ''; natKey = ''; natVal = null;
+    }
+    sim.clear = clear;
+    const push = (s) => {
+      sim.rec.push(s);
+      if (sim.rec.length > 60000) sim.rec = sim.rec.slice(20000);   // (a page of far too many steps: its start goes)
+      sim.ver++;
+    };
+
+    /* ---------- the time scale ---------- */
+    // the circuits obtained by throwing one switch (the time constants of a circuit whose switch is still open)
+    function variants(net) {
+      const out = [net.ckt];
+      const sws = app.circuit.comps.filter(C.isSwitch).slice(0, 5);
+      for (const sw of sws) {
+        try {
+          if (sw.type === 'button') {
+            const had = C.pressed.has(sw.id);
+            if (had) C.pressed.delete(sw.id); else C.pressed.add(sw.id);
+            try { out.push(N.build(app.circuit).ckt); } finally { if (had) C.pressed.add(sw.id); else C.pressed.delete(sw.id); }
+          } else {
+            const comps = app.circuit.comps.map(c => (c === sw ? Object.assign({}, c, { props: Object.assign({}, c.props, { closed: !c.props.closed }) }) : c));
+            out.push(N.build({ comps, wires: app.circuit.wires, nodeNames: app.circuit.nodeNames }).ckt);
+          }
+        } catch (e) { /* (that variant has no netlist) */ }
+      }
+      return out;
+    }
+    function timeScale(net, key) {
+      key += '|' + sim.mode() + '|' + sim.zoomOf();
+      if (key === spanKey) return;
+      spanKey = key;
+      const ckt = net.ckt;
+      const Ts = ckt.elements.filter(el => el.at && el.T > 0).map(el => el.T);
+      const Tslow = Ts.length ? Math.max(...Ts) : 0, Tfast = Ts.length ? Math.min(...Ts) : 0;
+      let span = 0;
+      if (Tslow) {
+        // sources that vary: two periods of the slowest (in steady state, of the period of them all)
+        const Tc = sim.mode() === 'ss' ? T.periodOf(ckt) : 0;
+        span = 2 * (Tc > 0 ? Tc : Tslow);
+      } else {
+        // constant sources: about five times the slowest time constant, with the switches as they are or thrown
+        let rate = 0;
+        for (const v of variants(net)) {
+          const nat = natural(v, T.initial(v), tempC());
+          if (!nat) continue;
+          span = Math.max(span, nat.span);
+          // (nothing that decays or oscillates: the time a state takes to change by a few volts, a few mA)
+          if (!nat.span && nat.d0) nat.d0.forEach((d, j) => { const cap = /^C/.test(v.elements.find(el => el.id === nat.ids[j]).type); const ref = Math.max(Math.abs(nat.x0[j]), cap ? 5 : 0.01); if (Math.abs(d) > 0) rate = Math.max(rate, Math.abs(d) / ref); });
+        }
+        if (!span && rate > 0) span = nice(2 / rate);
+        if (!span) span = 0.01;
+      }
+      span *= Math.pow(2, sim.zoomOf());
+      let h = span / 400;
+      if (Tfast) h = Math.min(h, Tfast / 50);
+      sim.hmax = Math.max(h, span / 20000);
+      if (span !== sim.span) {
+        sim.span = span; sim.ghost = null;
+        // (the page keeps its start; the instant shown stays inside it)
+        if (C.wave.t >= sim.t0 + span) sim.t0 += Math.floor((C.wave.t - sim.t0) / span) * span;
+        sim.ver++;
+      }
+    }
+
+    /* ---------- transient ---------- */
+    function restart(ckt) {
+      sim.st = T.initial(ckt); sim.tf = 0; sim.t0 = 0; sim.rec = []; sim.ghost = null; sim.err = null; sim.stuck = false; sim.note = null;
+      C.wave.t = 0;
+      sim.ver++;
+    }
+    // back to the instant shown (the circuit is changed while an earlier instant of the page is looked at)
+    function truncate(t) {
+      const rec = sim.rec;
+      let k = rec.length - 1;
+      while (k > 0 && rec[k].t > t) k--;
+      if (k < 0) return;
+      rec.length = k + 1;
+      sim.st = rec[k].st; sim.tf = rec[k].t; C.wave.t = sim.tf;
+      sim.err = null;
+      sim.ver++;
+    }
+    function settleNow(ckt, anchor) {
+      sim.err = null; sim.stuck = false;
+      const before = sim.st;
+      const r = T.settle(ckt, sim.st, sim.tf, sim.hmax * T.HS, { tempC: tempC(), budget: 400 });
+      if (!r.ok) { sim.err = r.res; sim.stuck = true; return; }
+      // what jumped: the voltage of a capacitor, the current of an inductor (a switch that leaves it no way)
+      const jumps = [];
+      for (const el of ckt.elements) {
+        if (!T.isDyn(el) || !before.x[el.id] || !before.sc) continue;
+        const k = el.type === 'C' ? 'v' : 'i', a = before.x[el.id][k], b = r.st.x[el.id][k];
+        const sc = Math.max(before.sc.x[el.id] || 0, Math.abs(a), el.type === 'C' ? 1e-3 : 1e-6);
+        if (Math.abs(b - a) > 0.02 * sc) jumps.push({ id: el.id, kind: el.type, from: a, to: b });
+      }
+      sim.note = jumps.length ? { t: sim.tf, jumps } : null;
+      if (anchor && sim.rec.length > 1) { sim.ghost = { t0: sim.t0, rec: sim.rec }; sim.rec = []; sim.t0 = sim.tf; }
+      else if (anchor) { sim.rec = []; sim.t0 = sim.tf; }
+      sim.st = r.st;
+      push({ t: sim.tf, res: r.res, st: r.st, net: sim.net });
+      sim.tf += r.dt;
+    }
+    function turnPage() {
+      if (!(C.wave.t >= sim.t0 + sim.span * (1 + 1e-9))) return;
+      const nt0 = sim.t0 + Math.floor((C.wave.t - sim.t0) / sim.span + 1e-9) * sim.span, p0 = nt0 - sim.span;
+      const rec = sim.rec;
+      let i = rec.findIndex(s => s.t >= nt0);
+      if (i < 0) i = rec.length;
+      let g = rec.findIndex(s => s.t >= p0);
+      if (g < 0) g = rec.length;
+      sim.ghost = { t0: p0, rec: rec.slice(Math.max(0, g - 1), Math.min(rec.length, i + 1)) };
+      sim.rec = rec.slice(Math.max(0, i - 1));
+      sim.t0 = nt0;
+      sim.ver++;
+    }
+    // the transient brought up to the instant shown (as far as a frame allows), and the solution there
+    function seekTransient() {
+      if (sim.stuck) return sim.err;
+      if (C.wave.t < sim.t0) C.wave.t = sim.t0;
+      if (C.wave.t > sim.tf) {
+        if (!sim.err) {
+          let r;
+          try {
+            r = T.advance(sim.ckt, sim.st, sim.tf, C.wave.t, { hmax: sim.hmax, tempC: tempC(), until: Date.now() + 14, maxSteps: 4000, onStep: (t, res, st, ev, pre) => push({ t, res, st, net: sim.net }) });
+          } catch (e) { console.error(e); r = { ok: false, st: sim.st, t: sim.tf, issues: [{ level: 'error', code: 'noconv', ids: [] }] }; }
+          sim.st = r.st; sim.tf = r.t;
+          if (!r.ok) sim.err = { ok: false, issues: r.issues || [], t: r.t };
+        }
+        if (C.wave.t > sim.tf) C.wave.t = sim.tf;
+      }
+      turnPage();
+      return lookup(sim.rec, C.wave.t, sim.tf);
+    }
+    function lookup(rec, t, tf) {
+      if (!rec.length) return null;
+      let k = rec.length - 1;
+      if (t < tf) {
+        let a = 0, b = rec.length - 1;
+        while (a < b) { const m = (a + b + 1) >> 1; if (rec[m].t <= t) a = m; else b = m - 1; }
+        k = a;
+      }
+      return rec[k].res;
+    }
+
+    /* ---------- steady state ---------- */
+    function steadyCalc(net, live, key) {
+      if (sim.ss && sim.ss.key === key && (sim.ss.full || live)) return;
+      const ckt = net.ckt;
+      const Tc = T.periodOf(ckt);
+      let ss;
+      if (Tc === null) {
+        const d = T.dcState(ckt, 0, { tempC: tempC(), prevStates: sim.ss && sim.ss.dc && sim.ss.res.ok ? sim.ss.res.states : app.prevStates });
+        ss = { dc: true, res: d.res, st: d.ok ? d.st : null };
+      } else if (Tc === 0) ss = { fail: 'noperiodic' };
+      else {
+        // (from the steady state before the change, when there is one: a value dragged moves it little)
+        const guess = sim.ss && sim.ss.st && sim.ss.T ? sim.ss.st : null;
+        let r;
+        try { r = T.steady(ckt, Tc, { tempC: tempC(), guess, table: true, hmax: Tc / (live ? 100 : 200), until: Date.now() + (live ? 90 : 3000) }); }
+        catch (e) { console.error(e); r = { ok: false, reason: 'nosol' }; }
+        if (!r.ok && guess) {
+          try { r = T.steady(ckt, Tc, { tempC: tempC(), table: true, hmax: Tc / (live ? 100 : 200), until: Date.now() + (live ? 90 : 3000) }); } catch (e) { r = { ok: false, reason: 'nosol' }; }
+        }
+        if (r.ok) ss = { T: Tc, table: r.table, st: r.st };
+        else if (live && sim.ss && sim.ss.table) { sim.ss.full = false; return; }   // (kept while the value is dragged)
+        else ss = { fail: r.reason || 'nosol', res: r.res };
+      }
+      ss.key = key; ss.full = !live;
+      sim.ss = ss; sim.ver++;
+    }
+    function seekSteady() {
+      const ss = sim.ss;
+      if (!ss) return null;
+      if (ss.dc) return ss.res;
+      if (ss.fail) return ss.res && ss.res.ok === false && ss.res.issues && ss.res.issues.some(i => i.level === 'error') ? ss.res : { ok: false, issues: [{ level: 'error', code: 'nosteady', ids: [] }] };
+      const tt = ((C.wave.t % ss.T) + ss.T) % ss.T;
+      return lookup(ss.table, tt, Infinity);
+    }
+
+    /* ---------- the circuit changed (or may have): the simulation follows. Returns the solution to show, or
+     * null when the circuit has no capacitor and no inductor (the DC solver does it all) ---------- */
+    sim.sync = function (net, live) {
+      const ckt = net.ckt;
+      sim.active = ckt.elements.some(T.isDyn);
+      if (!sim.active) { if (sim.st || sim.ss) clear(); return null; }
+      sim.ckt = ckt; sim.net = net;
+      const mode = sim.mode();
+      const s2 = sigOf(net), ic2 = icOf(net), sw2 = swOf(), tp2 = topoOf(net);
+      const changed = s2 !== sig, icChanged = ic2 !== icSig, swChanged = sw2 !== swSig || tp2 !== topoSig;
+      if (!live || !spanKey) timeScale(net, s2);
+      if (mode === 'ss') {
+        sig = s2; icSig = ic2; swSig = sw2; topoSig = tp2; wasMode = mode;
+        sim.st = null; sim.rec = []; sim.ghost = null; sim.err = null; sim.stuck = false; sim.note = null;
+        steadyCalc(net, live, s2 + ic2);
+        return seekSteady();
+      }
+      sim.ss = null;
+      if (!sim.st || icChanged || wasMode !== 'tr') { restart(ckt); settleNow(ckt, true); }
+      else if (changed) {
+        if (C.wave.t < sim.tf) truncate(C.wave.t);
+        sim.st = T.adopt(ckt, sim.st);
+        settleNow(ckt, swChanged);   // (a switch thrown: the page of the oscilloscope starts there)
+      }
+      sig = s2; icSig = ic2; swSig = sw2; topoSig = tp2; wasMode = mode;
+      return seekTransient();
+    };
+    // the time moves on by dt seconds of the screen (unless a finger holds it on the time plot)
+    sim.tick = function (dt) {
+      if (!sim.active) return null;
+      if (!C.wave.scrub) C.wave.t += dt * sim.rate();
+      return sim.mode() === 'ss' ? seekSteady() : seekTransient();
+    };
+    // from t = 0 again (steady state: computed afresh)
+    sim.reset = function () { sim.st = null; sim.ss = null; sim.ghost = null; sim.rec = []; C.wave.t = 0; };
+    // the solution at another instant (the plots that look over a period), without moving anything
+    sim.at = function (t) {
+      if (sim.mode() === 'ss') { const ss = sim.ss; if (!ss || !ss.table) return ss && ss.dc ? ss.res : null; const tt = ((t % ss.T) + ss.T) % ss.T; return lookup(ss.table, tt, Infinity); }
+      return lookup(sim.rec, t, sim.tf);
+    };
+    // instants that cover what has been simulated (a period, or the page so far)
+    sim.times = function (n) {
+      const src = sim.mode() === 'ss' ? (sim.ss && sim.ss.table) || [] : sim.rec;
+      const out = [], step = Math.max(1, Math.ceil(src.length / (n || 60)));
+      for (let k = 0; k < src.length; k += step) out.push(src[k].t);
+      return out;
+    };
+
+    /* ---------- for the oscilloscope: the curves of the page. pick(res) → the values of the curves, zid: the
+     * component whose state is noted. { t0, span, ts, ys, zs, ghost: { ts, ys } | null } ---------- */
+    sim.series = function (m, pick, zid) {
+      const span = sim.span;
+      const make = (list, t0) => {
+        const n = list.length, ts = new Float64Array(n), ys = [], zs = new Array(n).fill(null);
+        for (let j = 0; j < m; j++) ys.push(new Float64Array(n));
+        for (let k = 0; k < n; k++) {
+          const s = list[k];
+          ts[k] = s.t - t0;
+          const v = s.res && s.res.ok ? pick(s.res, s.net) : null;
+          for (let j = 0; j < m; j++) ys[j][k] = v ? v[j] : NaN;
+          if (zid && s.res && s.res.el && s.res.el[zid]) zs[k] = s.res.el[zid].state || null;
+        }
+        return { ts, ys, zs };
+      };
+      if (sim.mode() === 'ss') {
+        const ss = sim.ss, t0 = Math.floor(C.wave.t / span + 1e-9) * span;
+        if (!ss || ss.fail || (ss.dc && !ss.res.ok)) return null;
+        let list;
+        if (ss.dc) list = [{ t: t0, res: ss.res, net: sim.net }, { t: t0 + span, res: ss.res, net: sim.net }];
+        else {
+          list = [];
+          const eps = 1e-9 * span;
+          for (let p = Math.floor(t0 / ss.T + 1e-9); p * ss.T < t0 + span - eps; p++) {
+            for (const s of ss.table) { const t = p * ss.T + s.t; if (t >= t0 - eps && t <= t0 + span + eps) list.push({ t, res: s.res, net: sim.net }); }
+          }
+        }
+        return Object.assign(make(list, t0), { t0, span, ghost: null });
+      }
+      const out = Object.assign(make(sim.rec, sim.t0), { t0: sim.t0, span, ghost: null });
+      if (sim.ghost && sim.ghost.rec.length > 1) out.ghost = make(sim.ghost.rec, sim.ghost.t0);
+      return out;
+    };
+
+    /* ---------- for the panel: the time constants of the circuit as it is now ---------- */
+    sim.natural = function () {
+      if (!sim.active || !sim.ckt) return null;
+      const st = sim.mode() === 'ss' ? (sim.ss && sim.ss.st) || null : sim.st;
+      const key = sig + '|' + (st && st.eff ? JSON.stringify(st.eff) : '');
+      if (key !== natKey) { natKey = key; natVal = natural(sim.ckt, st, tempC()); }
+      return natVal;
+    };
+    return sim;
+  }
+
+  DCS.sim = { create: Sim, natural, nice, PAGE_S, SPEEDS };
+})(window);

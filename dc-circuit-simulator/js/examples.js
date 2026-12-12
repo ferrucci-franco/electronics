@@ -24,6 +24,8 @@
       out.sweep = { x: spec.sw.x ? { id: id(spec.sw.x[0]), key: spec.sw.x[1], from: spec.sw.x[2], to: spec.sw.x[3], log: false } : null, ys: spec.sw.y.map(([name, q], c) => ({ id: id(name), q, c })) };
       if (spec.sw.t) out.sweep.t = 1;
     }
+    // capacitors, inductors: steady state rather than transient (ss), the length of time shown (tz, tzs)
+    if (spec.sim) out.sim = Object.assign({}, spec.sim);
     return out;
   }
 
@@ -191,9 +193,9 @@
     },
     bjtclip: {
       t: { en: 'Transistor amplifier: a sine that clips', fr: 'Amplificateur à transistor : un sinus écrêté', es: 'Amplificador con transistor: una senoide que recorta' },
-      d: { en: 'A slow sine Vin in series with the bias VBB. The plots show VCE against Vin and against time: the output is clipped where the transistor saturates. Change VBB or the amplitude (long press) and watch.', fr: 'Un sinus lent Vin en série avec la polarisation VBB. Les graphiques montrent VCE en fonction de Vin et du temps : la sortie est écrêtée là où le transistor sature. Changez VBB ou l’amplitude (appui long) et observez.', es: 'Una senoide lenta Vin en serie con la polarización VBB. Las gráficas muestran VCE en función de Vin y del tiempo: la salida queda recortada donde el transistor satura. Cambie VBB o la amplitud (toque largo) y observe.' },
+      d: { en: 'A sine Vin in series with the bias VBB. The plots show VCE against Vin and against time: the output is clipped where the transistor saturates. Change VBB or the amplitude (long press) and watch.', fr: 'Un sinus Vin en série avec la polarisation VBB. Les graphiques montrent VCE en fonction de Vin et du temps : la sortie est écrêtée là où le transistor sature. Changez VBB ou l’amplitude (appui long) et observez.', es: 'Una senoide lenta Vin en serie con la polarización VBB. Las gráficas muestran VCE en función de Vin y del tiempo: la salida queda recortada donde el transistor satura. Cambie VBB o la amplitud (toque largo) y observe.' },
       s: {
-        c: [['vsource', 'VBB', 0, 9, 1, { V: 3.5 }], ['vsource', 'Vin', 4, 6, 2, { V: 0, wave: 'sine', amp: 2, speed: 'normal' }], ['resistor', 'RB', 10, 6, 0, { R: 47000 }], ['bjt', 'Q1', 16, 6, 0],
+        c: [['vsource', 'VBB', 0, 9, 1, { V: 3.5 }], ['vsource', 'Vin', 4, 6, 2, { V: 0, wave: 'sine', amp: 2, f: 50 }], ['resistor', 'RB', 10, 6, 0, { R: 47000 }], ['bjt', 'Q1', 16, 6, 0],
           ['resistor', 'RC', 17, 2, 1, { R: 1000 }], ['vsource', 'VCC', 22, 6, 1, { V: 10 }],
           ['ground', '', 0, 11, 0], ['ground', '', 17, 8, 0], ['ground', '', 22, 8, 0]],
         w: [[[0, 7], [0, 6], [2, 6]], [[6, 6], [8, 6]], [[12, 6], [14, 6]], [[17, 0], [22, 0], [22, 4]]],
@@ -251,6 +253,93 @@
           ['depv', 'E1', 18, 4, 1, { ctrl: 'vx', k: 0.5 }], ['ground', '', 4, 8, 0]],
         w: [[[0, 2], [0, 0], [2, 0]], [[6, 0], [12, 0]], [[8, 0], [8, 3]], [[11, 0], [11, 3]], [[16, 0], [18, 0], [18, 2]],
           [[0, 6], [0, 8], [18, 8], [18, 6]], [[8, 5], [8, 8]], [[11, 7], [11, 8]]]
+      }
+    },
+    rc: {
+      t: { en: 'RC circuit: charge and discharge', fr: 'Circuit RC : charge et décharge', es: 'Circuito RC: carga y descarga' },
+      d: { en: 'S1 closed: C1 charges through R1 with τ = R1·C1 = 1 ms. Open S1 and close S2: it discharges through R2. ⟲ starts again from the discharged capacitor; the plot shows the voltage of C1 against time.', fr: 'S1 fermé : C1 se charge à travers R1 avec τ = R1·C1 = 1 ms. Ouvrez S1 et fermez S2 : il se décharge dans R2. ⟲ repart du condensateur déchargé ; le graphique montre la tension de C1 en fonction du temps.', es: 'S1 cerrada: C1 se carga a través de R1 con τ = R1·C1 = 1 ms. Abra S1 y cierre S2: se descarga sobre R2. ⟲ vuelve a empezar con el capacitor descargado; la gráfica muestra la tensión de C1 en función del tiempo.' },
+      s: {
+        c: [['vsource', 'V1', 0, 5, 1, { V: 10 }], ['switch', 'S1', 4, 2, 0, { closed: true }], ['resistor', 'R1', 8, 2, 0, { R: 1000 }],
+          ['capacitor', 'C1', 12, 5, 1, { C: 1e-6 }], ['switch', 'S2', 16, 2, 0], ['resistor', 'R2', 18, 5, 1, { R: 1000 }], ['ground', '', 6, 9, 0]],
+        w: [[[0, 3], [0, 2], [2, 2]], [[10, 2], [14, 2]], [[12, 2], [12, 3]], [[18, 2], [18, 3]],
+          [[0, 7], [0, 9], [18, 9], [18, 7]], [[12, 7], [12, 9]]],
+        sw: { y: [['C1', 'v']], t: 1 }
+      }
+    },
+    rcsquare: {
+      t: { en: 'RC circuit with a square wave', fr: 'Circuit RC attaqué par un signal carré', es: 'Circuito RC con una onda cuadrada' },
+      d: { en: 'Vin switches between 0 and 5 V at 100 Hz; τ = R1·C1 = 1 ms, so the capacitor has time to charge and discharge. Raise the frequency to 1 kHz, or R1 to 10 kΩ: it no longer has. Compare Transient and Steady state.', fr: 'Vin bascule entre 0 et 5 V à 100 Hz ; τ = R1·C1 = 1 ms : le condensateur a le temps de se charger et de se décharger. Montez la fréquence à 1 kHz, ou R1 à 10 kΩ : il ne l’a plus. Comparez Transitoire et Régime permanent.', es: 'Vin conmuta entre 0 y 5 V a 100 Hz; τ = R1·C1 = 1 ms: el capacitor tiene tiempo de cargarse y descargarse. Suba la frecuencia a 1 kHz, o R1 a 10 kΩ: ya no lo tiene. Compare Transitorio y Régimen permanente.' },
+      s: {
+        c: [['vsource', 'Vin', 0, 5, 1, { V: 5, wave: 'square', lo: 0, duty: 50, f: 100 }], ['resistor', 'R1', 4, 2, 0, { R: 1000 }],
+          ['capacitor', 'C1', 8, 5, 1, { C: 1e-6 }], ['ground', '', 4, 9, 0]],
+        w: [[[0, 3], [0, 2], [2, 2]], [[6, 2], [8, 2], [8, 3]], [[0, 7], [0, 9], [8, 9], [8, 7]]],
+        sw: { y: [['Vin', 'v'], ['C1', 'v']], t: 1 }
+      }
+    },
+    rl: {
+      t: { en: 'RL circuit with a free-wheeling diode', fr: 'Circuit RL avec diode de roue libre', es: 'Circuito RL con diodo de rueda libre' },
+      d: { en: 'S1 closed: the current of L1 rises with τ = L1/R1 = 1 ms. Open S1: the current cannot stop at once and goes on through D1. Remove D1 and open S1 again: the simulator reports the jump that a real circuit turns into a spark.', fr: 'S1 fermé : le courant de L1 s’établit avec τ = L1/R1 = 1 ms. Ouvrez S1 : le courant ne peut pas s’arrêter d’un coup et continue à travers D1. Retirez D1 et ouvrez S1 de nouveau : le simulateur signale le saut qui, dans un vrai circuit, donne une étincelle.', es: 'S1 cerrada: la corriente de L1 crece con τ = L1/R1 = 1 ms. Abra S1: la corriente no puede cortarse de golpe y sigue por D1. Quite D1 y abra S1 otra vez: el simulador avisa del salto que en un circuito real es una chispa.' },
+      s: {
+        c: [['vsource', 'V1', 0, 5, 1, { V: 12 }], ['switch', 'S1', 4, 2, 0, { closed: true }], ['diode', 'D1', 6, 6, 3],
+          ['resistor', 'R1', 10, 2, 0, { R: 100 }], ['inductor', 'L1', 14, 5, 1, { L: 0.1 }], ['ground', '', 10, 9, 0]],
+        w: [[[0, 3], [0, 2], [2, 2]], [[6, 2], [8, 2]], [[6, 2], [6, 4]], [[6, 8], [6, 9]], [[12, 2], [14, 2], [14, 3]],
+          [[0, 7], [0, 9], [14, 9], [14, 7]]],
+        sw: { y: [['L1', 'i']], t: 1 }
+      }
+    },
+    rlc: {
+      t: { en: 'Series RLC: damped oscillation', fr: 'RLC série : oscillation amortie', es: 'RLC serie: oscilación amortiguada' },
+      d: { en: 'A 5 V step on R, L and C in series: the voltage of C1 overshoots and oscillates around 5 V (f ≈ 500 Hz) before settling. Try R1 = 632 Ω (critical damping) and 2 kΩ (no oscillation). The Results tab gives the natural frequency and the damping.', fr: 'Un échelon de 5 V sur R, L et C en série : la tension de C1 dépasse 5 V et oscille autour (f ≈ 500 Hz) avant de se stabiliser. Essayez R1 = 632 Ω (amortissement critique) et 2 kΩ (plus d’oscillation). L’onglet Résultats donne la fréquence propre et l’amortissement.', es: 'Un escalón de 5 V sobre R, L y C en serie: la tensión de C1 sobrepasa 5 V y oscila alrededor (f ≈ 500 Hz) antes de estabilizarse. Pruebe R1 = 632 Ω (amortiguamiento crítico) y 2 kΩ (sin oscilación). La pestaña Resultados da la frecuencia propia y el amortiguamiento.' },
+      s: {
+        c: [['vsource', 'V1', 0, 5, 1, { V: 5 }], ['switch', 'S1', 4, 2, 0, { closed: true }], ['resistor', 'R1', 8, 2, 0, { R: 100 }],
+          ['inductor', 'L1', 12, 2, 0, { L: 0.1 }], ['capacitor', 'C1', 16, 5, 1, { C: 1e-6 }], ['ground', '', 8, 9, 0]],
+        w: [[[0, 3], [0, 2], [2, 2]], [[14, 2], [16, 2], [16, 3]], [[0, 7], [0, 9], [16, 9], [16, 7]]],
+        sw: { y: [['C1', 'v']], t: 1 }
+      }
+    },
+    rectifier: {
+      t: { en: 'Bridge rectifier with a filter capacitor', fr: 'Pont de diodes avec condensateur de filtrage', es: 'Puente de diodos con capacitor de filtro' },
+      d: { en: 'Four diodes rectify the 50 Hz sine; C1 holds the voltage between two peaks, and RL discharges it: that is the ripple. Change C1 (10 µF, 470 µF) or RL and watch it. Steady state shows the ripple once the capacitor is charged.', fr: 'Quatre diodes redressent le sinus à 50 Hz ; C1 maintient la tension entre deux crêtes et RL le décharge : c’est l’ondulation. Changez C1 (10 µF, 470 µF) ou RL et observez. Le régime permanent montre l’ondulation une fois le condensateur chargé.', es: 'Cuatro diodos rectifican la senoide de 50 Hz; C1 sostiene la tensión entre dos picos y RL lo descarga: ese es el rizado. Cambie C1 (10 µF, 470 µF) o RL y observe. El régimen permanente muestra el rizado con el capacitor ya cargado.' },
+      s: {
+        c: [['vsource', 'Vin', 9, 6, 0, { V: 0, wave: 'sine', amp: 10, f: 50 }], ['diode', 'D1', 5, 3, 3], ['diode', 'D2', 5, 9, 3], ['diode', 'D3', 13, 3, 3], ['diode', 'D4', 13, 9, 3],
+          ['capacitor', 'C1', 17, 6, 1, { C: 1e-4 }], ['resistor', 'RL', 21, 6, 1, { R: 1000 }], ['ground', '', 19, 11, 0]],
+        w: [[[5, 5], [5, 7]], [[13, 5], [13, 7]], [[5, 6], [7, 6]], [[11, 6], [13, 6]], [[5, 1], [21, 1], [21, 4]], [[17, 1], [17, 4]],
+          [[5, 11], [21, 11], [21, 8]], [[17, 8], [17, 11]]],
+        sw: { y: [['Vin', 'v'], ['RL', 'v']], t: 1 }
+      }
+    },
+    integrator: {
+      t: { en: 'Op-amp integrator', fr: 'Intégrateur à AOP', es: 'Integrador con amplificador operacional' },
+      d: { en: 'The square wave at the input becomes a triangle at the output: v_out = −(1/R1·C1)·∫v_in dt. Rf keeps the output from drifting; remove it and feed a constant voltage: the output ramps until the op-amp saturates.', fr: 'Le carré à l’entrée devient un triangle à la sortie : v_s = −(1/R1·C1)·∫v_e dt. Rf empêche la sortie de dériver ; retirez-la et appliquez une tension constante : la sortie part en rampe jusqu’à la saturation de l’AOP.', es: 'La cuadrada de la entrada se vuelve una triangular en la salida: v_o = −(1/R1·C1)·∫v_i dt. Rf evita que la salida derive; quítela y aplique una tensión constante: la salida sube en rampa hasta que el operacional satura.' },
+      s: {
+        c: [['vsource', 'Vin', 0, 6, 1, { V: 1, wave: 'square', lo: -1, duty: 50, f: 100 }], ['resistor', 'R1', 5, 4, 0, { R: 10000 }], ['opamp', 'U1', 12, 5, 0],
+          ['capacitor', 'C1', 12, 1, 0, { C: 1e-6 }], ['resistor', 'Rf', 12, -2, 0, { R: 100000 }], ['resistor', 'RL', 18, 7, 1, { R: 10000 }],
+          ['ground', '', 0, 8, 0], ['ground', '', 9, 8, 0], ['ground', '', 18, 9, 0]],
+        w: [[[0, 4], [3, 4]], [[7, 4], [9, 4]], [[9, 6], [9, 8]], [[8, 4], [8, -2], [10, -2]], [[8, 1], [10, 1]], [[14, 1], [16, 1]], [[14, -2], [16, -2], [16, 5]], [[15, 5], [18, 5]]],
+        sw: { y: [['Vin', 'v'], ['RL', 'v']], t: 1 }
+      }
+    },
+    differentiator: {
+      t: { en: 'Op-amp differentiator', fr: 'Dérivateur à AOP', es: 'Derivador con amplificador operacional' },
+      d: { en: 'The triangle at the input becomes a square at the output: v_out = −R1·C1·dv_in/dt (slope 400 V/s × 1 ms = 0.4 V). Set Vin to a sine: the output is a cosine, and its amplitude grows with the frequency.', fr: 'Le triangle à l’entrée devient un carré à la sortie : v_s = −R1·C1·dv_e/dt (pente 400 V/s × 1 ms = 0,4 V). Passez Vin en sinus : la sortie est un cosinus, dont l’amplitude croît avec la fréquence.', es: 'La triangular de la entrada se vuelve una cuadrada en la salida: v_o = −R1·C1·dv_i/dt (pendiente 400 V/s × 1 ms = 0,4 V). Ponga Vin en senoidal: la salida es un coseno, y su amplitud crece con la frecuencia.' },
+      s: {
+        c: [['vsource', 'Vin', 0, 6, 1, { V: 0, wave: 'tri', amp: 1, f: 100 }], ['capacitor', 'C1', 5, 4, 0, { C: 1e-7 }], ['opamp', 'U1', 12, 5, 0],
+          ['resistor', 'R1', 12, 1, 0, { R: 10000 }], ['resistor', 'RL', 18, 7, 1, { R: 10000 }],
+          ['ground', '', 0, 8, 0], ['ground', '', 9, 8, 0], ['ground', '', 18, 9, 0]],
+        w: [[[0, 4], [3, 4]], [[7, 4], [9, 4]], [[9, 6], [9, 8]], [[8, 4], [8, 1], [10, 1]], [[14, 1], [16, 1], [16, 5]], [[15, 5], [18, 5]]],
+        sw: { y: [['Vin', 'v'], ['RL', 'v']], t: 1 }
+      }
+    },
+    buck: {
+      t: { en: 'Buck converter', fr: 'Hacheur série (buck)', es: 'Fuente buck (reductor)' },
+      d: { en: 'M1 switches at 20 kHz (gate drive VG, duty cycle D = 50 %); L1 and C1 smooth the pulses: V_out ≈ D·V_in. Transient shows the start-up, Steady state the ripple of the inductor current. Change the duty cycle of VG, or raise RL to 200 Ω: the current of L1 reaches zero (discontinuous conduction).', fr: 'M1 commute à 20 kHz (commande de grille VG, rapport cyclique D = 50 %) ; L1 et C1 lissent les impulsions : V_s ≈ D·V_e. Le transitoire montre le démarrage, le régime permanent l’ondulation du courant de la bobine. Changez le rapport cyclique de VG, ou montez RL à 200 Ω : le courant de L1 s’annule (conduction discontinue).', es: 'M1 conmuta a 20 kHz (excitación de compuerta VG, ciclo de trabajo D = 50 %); L1 y C1 alisan los pulsos: V_o ≈ D·V_i. El transitorio muestra el arranque, el régimen permanente el rizado de la corriente del inductor. Cambie el ciclo de trabajo de VG, o suba RL a 200 Ω: la corriente de L1 llega a cero (conducción discontinua).' },
+      s: {
+        c: [['vsource', 'Vin', 0, 5, 1, { V: 12 }], ['mosfet', 'M1', 6, 3, 3, { Ron: 0.1 }], ['vsource', 'VG', 8, 7, 0, { V: 10, wave: 'square', lo: 0, duty: 50, f: 20000 }],
+          ['diode', 'D1', 13, 6, 3], ['inductor', 'L1', 17, 2, 0, { L: 1e-3 }], ['capacitor', 'C1', 21, 6, 1, { C: 4.7e-5 }], ['resistor', 'RL', 25, 6, 1, { R: 10 }], ['ground', '', 17, 12, 0]],
+        w: [[[0, 3], [0, 2], [4, 2]], [[8, 2], [15, 2]], [[6, 5], [6, 7]], [[10, 7], [10, 2]], [[13, 2], [13, 4]], [[19, 2], [25, 2], [25, 4]], [[21, 2], [21, 4]],
+          [[0, 7], [0, 12], [25, 12], [25, 8]], [[13, 8], [13, 12]], [[21, 8], [21, 12]]],
+        sw: { y: [['L1', 'i'], ['RL', 'v']], t: 1 },
+        sim: { tz: 7 }
       }
     }
   };

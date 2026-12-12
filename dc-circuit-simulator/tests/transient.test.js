@@ -1,0 +1,272 @@
+// Checks of the time-domain engine against analytic solutions.  Run: node tests/transient.test.js
+'use strict';
+const S = require('../js/solver.js');
+const T = require('../js/transient.js');
+
+let fails = 0, count = 0;
+function near(name, got, want, tol) {
+  count++;
+  tol = tol == null ? 1e-3 : tol;
+  const ok = Math.abs(got - want) <= tol * Math.max(1, Math.abs(want));
+  if (!ok) { fails++; console.log('FAIL', name, 'got', got, 'want', want); }
+}
+function nearAbs(name, got, want, tol) { count++; if (!(Math.abs(got - want) <= tol)) { fails++; console.log('FAIL', name, 'got', got, 'want', want); } }
+function truthy(name, v) { count++; if (!v) { fails++; console.log('FAIL', name, v); } }
+const R = (id, a, b, R) => ({ type: 'R', id, n: [a, b], R });
+const V = (id, p, m, V) => ({ type: 'V', id, n: [p, m], V });
+const I = (id, a, b, I) => ({ type: 'I', id, n: [a, b], I });
+const Cap = (id, a, b, C, v0) => ({ type: 'C', id, n: [a, b], C, v0: v0 || 0 });
+const Ind = (id, a, b, L, i0) => ({ type: 'L', id, n: [a, b], L, i0: i0 || 0 });
+const D = (id, a, k, model, extra) => Object.assign({ type: 'D', id, n: [a, k], model: model || 'ideal', Vf: 0.7, rd: 0, Is: 1e-14, N: 1 }, extra || {});
+const OA = (id, ip, im, o) => ({ type: 'OA', id, n: [ip, im, o], sat: true, Vpos: 15, Vneg: -15 });
+const sine = (el, off, amp, f) => Object.assign(el, { at: (t) => off + amp * Math.sin(2 * Math.PI * f * t), T: 1 / f });
+const square = (el, hi, lo, f, duty) => Object.assign(el, { at: (t) => { const p = t * f; return p - Math.floor(p) < duty ? hi : lo; }, T: 1 / f, edges: [0, duty] });
+
+// run from the initial state, sampling a quantity at given instants
+function run(ckt, t1, hmax, onStep) {
+  let st = T.initial(ckt);
+  const s0 = T.settle(ckt, st, 0, hmax * 1e-6, {});
+  if (!s0.ok) throw new Error('no start');
+  st = s0.st;
+  let steps = 0;
+  const r = T.advance(ckt, st, s0.dt, t1, { hmax, onStep: (t, res, s, ev) => { steps++; if (onStep) onStep(t, res, s, ev); } });
+  r.steps = steps; r.res0 = s0.res;
+  return r;
+}
+
+// 1. RC charge: v = V (1 − e^{−t/τ}), i(0+) = V/R
+{
+  const ckt = { nodeCount: 3, elements: [V('V1', 1, 0, 5), R('R1', 1, 2, 1000), Cap('C1', 2, 0, 1e-6)] };
+  const tau = 1e-3;
+  let worst = 0;
+  const r = run(ckt, 5 * tau, tau / 4, (t, res) => { worst = Math.max(worst, Math.abs(res.v[2] - 5 * (1 - Math.exp(-t / tau)))); });
+  truthy('rc ok', r.ok);
+  near('rc i(0+)', r.res0.el.R1.i, 5e-3, 1e-4);
+  nearAbs('rc v(0+)', r.res0.v[2], 0, 1e-5);
+  truthy('rc worst error ' + worst, worst < 5e-3);
+  near('rc v(5τ)', r.st.x.C1.v, 5 * (1 - Math.exp(-5)), 1e-3);
+  truthy('rc steps ' + r.steps, r.steps < 400);
+}
+// 2. RC discharge from an initial voltage
+{
+  const ckt = { nodeCount: 2, elements: [R('R1', 1, 0, 2000), Cap('C1', 1, 0, 1e-6, 8)] };
+  const r = run(ckt, 4e-3, 1e-3);
+  nearAbs('rc discharge', r.st.x.C1.v, 8 * Math.exp(-2), 8 * 5e-4);
+}
+// 3. RL: i = (V/R)(1 − e^{−tR/L}), v_L(0+) = V
+{
+  const ckt = { nodeCount: 3, elements: [V('V1', 1, 0, 10), R('R1', 1, 2, 100), Ind('L1', 2, 0, 0.1)] };
+  const tau = 1e-3;
+  const r = run(ckt, 3 * tau, tau);
+  near('rl v_L(0+)', r.res0.el.L1.v, 10, 1e-4);
+  near('rl i(3τ)', r.st.x.L1.i, 0.1 * (1 - Math.exp(-3)), 1e-3);
+}
+// 4. series RLC, underdamped step response
+{
+  const Rv = 20, Lv = 10e-3, Cv = 1e-6, Vs = 5;
+  const ckt = { nodeCount: 4, elements: [V('V1', 1, 0, Vs), R('R1', 1, 2, Rv), Ind('L1', 2, 3, Lv), Cap('C1', 3, 0, Cv)] };
+  const al = Rv / (2 * Lv), w0 = 1 / Math.sqrt(Lv * Cv), wd = Math.sqrt(w0 * w0 - al * al);
+  const vc = (t) => Vs * (1 - Math.exp(-al * t) * (Math.cos(wd * t) + al / wd * Math.sin(wd * t)));
+  let worst = 0;
+  const r = run(ckt, 5e-3, 2e-4, (t, res) => { worst = Math.max(worst, Math.abs(res.v[3] - vc(t))); });
+  truthy('rlc worst error ' + worst, worst < 0.03);
+  // its modes: −α ± jω_d
+  const m = T.modes(ckt, r.st, 0, { hmax: 1e-4 });
+  truthy('rlc modes', m && m.eig.length === 2);
+  near('rlc Re', m.eig[0].re, -al, 1e-3);
+  near('rlc Im', Math.abs(m.eig[0].im), wd, 1e-3);
+}
+// 5. lossless LC tank: the amplitude stays (no numerical damping) over 20 periods
+{
+  const Lv = 1e-3, Cv = 1e-6;
+  const ckt = { nodeCount: 2, elements: [Ind('L1', 1, 0, Lv), Cap('C1', 1, 0, Cv, 1)] };
+  const Tn = 2 * Math.PI * Math.sqrt(Lv * Cv);
+  let peak = 0;
+  const r = run(ckt, 20 * Tn, Tn / 20, (t, res) => { if (t > 19 * Tn) peak = Math.max(peak, Math.abs(res.v[1])); });
+  truthy('lc ok', r.ok);
+  near('lc amplitude kept', peak, 1, 5e-3);
+  const E = 0.5 * Cv * r.st.x.C1.v ** 2 + 0.5 * Lv * r.st.x.L1.i ** 2;
+  near('lc energy', E, 0.5 * Cv, 2e-3);
+}
+// 6. RC low-pass, sine: periodic steady state, amplitude and phase
+{
+  const f = 1000, Rv = 1000, Cv = 0.2e-6;
+  const ckt = { nodeCount: 3, elements: [sine(V('V1', 1, 0, 0), 0, 1, f), R('R1', 1, 2, Rv), Cap('C1', 2, 0, Cv)] };
+  const ss = T.steady(ckt, 1 / f, { table: true });
+  truthy('lp steady ok', ss.ok);
+  truthy('lp one Newton step (linear) ' + ss.iters, ss.iters <= 2);
+  const w = 2 * Math.PI * f, H = 1 / Math.sqrt(1 + (w * Rv * Cv) ** 2), ph = -Math.atan(w * Rv * Cv);
+  let worst = 0, n = 0;
+  for (const s of ss.table) { worst = Math.max(worst, Math.abs(s.res.v[2] - H * Math.sin(w * s.t + ph))); n++; }
+  truthy('lp worst error ' + worst + ' in ' + n + ' samples', worst < 3e-3 && n > 60);
+}
+// 7. RC and a square wave (0 / 5 V, 50 %): steady state swings between V/(1+e^{a}) and V·e^{a}/(1+e^{a}), a = T/2τ
+{
+  const f = 500, tau = 1e-3;
+  const ckt = { nodeCount: 3, elements: [square(V('V1', 1, 0, 0), 5, 0, f, 0.5), R('R1', 1, 2, 1000), Cap('C1', 2, 0, 1e-6)] };
+  const ss = T.steady(ckt, 1 / f, { table: true });
+  truthy('sq steady ok', ss.ok);
+  const a = 1 / (2 * f * tau);
+  let lo = Infinity, hi = -Infinity;
+  for (const s of ss.table) { lo = Math.min(lo, s.res.v[2]); hi = Math.max(hi, s.res.v[2]); }
+  near('sq min', lo, 5 / (1 + Math.exp(a)), 2e-3);
+  near('sq max', hi, 5 * Math.exp(a) / (1 + Math.exp(a)), 2e-3);
+  // and the transient from zero gets there
+  const r = run(ckt, 12 / f, 1 / f / 50);
+  near('sq transient end', r.st.x.C1.v, ss.st.x.C1.v, 3e-3);
+}
+// 8. half-wave rectifier with a capacitor (ideal diode): peak, and ripple ≈ V_p (1 − e^{−t_d/RC})
+{
+  const f = 50, Vp = 10, Rl = 1000, Cv = 100e-6;
+  const ckt = { nodeCount: 3, elements: [sine(V('V1', 1, 0, 0), 0, Vp, f), D('D1', 1, 2, 'ideal'), R('RL', 2, 0, Rl), Cap('C1', 2, 0, Cv)] };
+  const ss = T.steady(ckt, 1 / f, { table: true });
+  truthy('rect steady ok ' + ss.reason, ss.ok);
+  let lo = Infinity, hi = -Infinity;
+  for (const s of ss.table) { lo = Math.min(lo, s.res.v[2]); hi = Math.max(hi, s.res.v[2]); }
+  near('rect peak', hi, Vp, 2e-3);
+  // exact: discharge from just after the peak until the sine meets the exponential again
+  const w = 2 * Math.PI * f, tau = Rl * Cv;
+  const t1 = (Math.PI - Math.atan(w * tau)) / w;            // the diode stops: the slopes are equal
+  const v1 = Vp * Math.sin(w * t1);
+  let ta = 1 / f, tb = 1 / f + 1 / (4 * f), t2 = 0;          // solve Vp sin(w t2) = v1 e^{−(t2−t1)/τ} on the next rise
+  for (let k = 0; k < 80; k++) { t2 = 0.5 * (ta + tb); if (Vp * Math.sin(w * t2) - v1 * Math.exp(-(t2 - t1) / tau) < 0) ta = t2; else tb = t2; }
+  near('rect valley', lo, Vp * Math.sin(w * t2), 3e-3);
+  // the transient from zero settles to the same thing
+  const r = run(ckt, 15 / f, 1 / f / 100);
+  near('rect transient end', r.st.x.C1.v, ss.st.x.C1.v, 5e-3);
+}
+// 9. bridge rectifier (4 diodes, constant drop) with a capacitor: peak V_p − 2 V_γ
+{
+  const f = 50, Vp = 12;
+  const d = (id, a, k) => D(id, a, k, 'cvd');
+  const ckt = { nodeCount: 5, elements: [sine(V('V1', 1, 2, 0), 0, Vp, f), d('D1', 1, 3), d('D2', 2, 3), d('D3', 0, 1), d('D4', 0, 2), R('RL', 3, 0, 500), Cap('C1', 3, 0, 220e-6), R('Rref', 2, 4, 1e9), R('Rr2', 4, 0, 1e9)] };
+  const ss = T.steady(ckt, 1 / f, { table: true });
+  truthy('bridge steady ok ' + ss.reason, ss.ok);
+  let hi = -Infinity, lo = Infinity;
+  for (const s of ss.table) { hi = Math.max(hi, s.res.v[3]); lo = Math.min(lo, s.res.v[3]); }
+  near('bridge peak', hi, Vp - 1.4, 3e-3);
+  truthy('bridge ripple ' + (hi - lo), hi - lo > 0.5 && hi - lo < 2);
+}
+// 10. buck converter (ideal switch as a MOSFET model, diode, L, C): V_out ≈ D·V_in in continuous conduction
+{
+  const f = 20e3, Vin = 12, duty = 0.4, Lv = 1e-3, Cv = 47e-6, Rl = 10;
+  const ckt = { nodeCount: 5, elements: [
+    V('Vin', 1, 0, Vin),
+    square(V('Vg', 4, 2, 0), 10, 0, f, duty),                        // gate drive, referred to the source (floating)
+    { type: 'M', id: 'M1', n: [4, 1, 2], pmos: false, model: 'sw', Vth: 2, Ron: 1e-3 },
+    D('D1', 0, 2, 'ideal'), Ind('L1', 2, 3, Lv), Cap('C1', 3, 0, Cv), R('RL', 3, 0, Rl)] };
+  const ss = T.steady(ckt, 1 / f, { table: true });
+  truthy('buck steady ok ' + ss.reason + ' iters ' + ss.iters, ss.ok);
+  let sum = 0, tprev = 0, vprev = null, ilo = Infinity, ihi = -Infinity;
+  for (const s of ss.table) { if (vprev !== null) sum += 0.5 * (s.res.v[3] + vprev) * (s.t - tprev); tprev = s.t; vprev = s.res.v[3]; ilo = Math.min(ilo, s.res.el.L1.i); ihi = Math.max(ihi, s.res.el.L1.i); }
+  const vavg = sum * f;
+  near('buck Vout', vavg, duty * Vin, 5e-3);
+  near('buck ripple of i_L', ihi - ilo, (Vin - vavg) * duty / (f * Lv), 2e-2);
+  // from zero: after the start-up it is there too
+  const r = run(ckt, 400 / f, 1 / f / 40);
+  truthy('buck transient ok', r.ok);
+  near('buck transient end v', r.st.x.C1.v, ss.st.x.C1.v, 2e-2);
+}
+// 11. buck in discontinuous conduction (light load): the inductor current stays at zero for part of the period
+{
+  const f = 20e3, Vin = 12, duty = 0.3, Lv = 100e-6, Cv = 100e-6, Rl = 100;
+  const ckt = { nodeCount: 5, elements: [
+    V('Vin', 1, 0, Vin), square(V('Vg', 4, 2, 0), 10, 0, f, duty),
+    { type: 'M', id: 'M1', n: [4, 1, 2], pmos: false, model: 'sw', Vth: 2, Ron: 1e-3 },
+    D('D1', 0, 2, 'ideal'), Ind('L1', 2, 3, Lv), Cap('C1', 3, 0, Cv), R('RL', 3, 0, Rl)] };
+  const ss = T.steady(ckt, 1 / f, { table: true });
+  truthy('dcm steady ok ' + ss.reason, ss.ok);
+  let zero = 0, tprev = 0, neg = 0, vsum = 0;
+  for (const s of ss.table) { const i = s.res.el.L1.i; if (Math.abs(i) < 1e-6) zero += s.t - tprev; if (i < -1e-4) neg++; vsum += s.res.v[3] * (s.t - tprev); tprev = s.t; }
+  truthy('dcm: current at zero for a part of the period ' + zero * f, zero * f > 0.2);
+  truthy('dcm: never negative', neg === 0);
+  // DCM gain: M = 2 / (1 + sqrt(1 + 4K/D²)), K = 2L/(R T)
+  const K = 2 * Lv * f / Rl, M = 2 / (1 + Math.sqrt(1 + 4 * K / (duty * duty)));
+  near('dcm Vout', vsum * f, M * Vin, 1e-2);
+}
+// 12. op-amp integrator: v_o = −(1/RC)∫v_in; a symmetric square wave gives a triangle
+{
+  const f = 1000, Rv = 10e3, Cv = 10e-9;
+  const ckt = { nodeCount: 4, elements: [square(V('V1', 1, 0, 0), 1, -1, f, 0.5), R('R1', 1, 2, Rv), Cap('C1', 2, 3, Cv), OA('U1', 0, 2, 3)] };
+  let vmin = Infinity, vmax = -Infinity;
+  const r = run(ckt, 2 / f, 1 / f / 50, (t, res) => { vmin = Math.min(vmin, res.v[3]); vmax = Math.max(vmax, res.v[3]); });
+  truthy('integrator ok', r.ok);
+  near('integrator peak', vmin, -1 * (0.5 / f) / (Rv * Cv), 2e-3);
+  nearAbs('integrator back to zero', vmax, 0, 1e-2);
+  nearAbs('integrator virtual ground', r.res.v[2], 0, 1e-6);
+  // steady state: the map has an eigenvalue 1 (any offset is periodic): the present one is kept
+  const ss = T.steady(ckt, 1 / f, {});
+  truthy('integrator steady ' + ss.reason, ss.ok);
+}
+// 13. op-amp differentiator: v_o = −RC dv_in/dt (a sine gives a cosine)
+{
+  const f = 100, Rv = 10e3, Cv = 100e-9;
+  const ckt = { nodeCount: 4, elements: [sine(V('V1', 1, 0, 0), 0, 1, f), Cap('C1', 1, 2, Cv), R('R1', 2, 3, Rv), OA('U1', 0, 2, 3)] };
+  const ss = T.steady(ckt, 1 / f, { table: true });
+  truthy('differentiator steady', ss.ok);
+  const w = 2 * Math.PI * f;
+  let worst = 0;
+  for (const s of ss.table) worst = Math.max(worst, Math.abs(s.res.v[3] + Rv * Cv * w * Math.cos(w * s.t)));
+  truthy('differentiator worst ' + worst, worst < 0.02 * Rv * Cv * w);
+}
+// 14. a capacitor switched straight onto a source, two capacitors in parallel: no blow-up, charge shared
+{
+  const ckt = { nodeCount: 2, elements: [V('V1', 1, 0, 5), Cap('C1', 1, 0, 1e-6)] };
+  const r = run(ckt, 1e-3, 1e-4);
+  truthy('c on source ok', r.ok);
+  near('c on source', r.st.x.C1.v, 5, 1e-6);
+  nearAbs('c on source: no current left', r.st.x.C1.i, 0, 1e-6);
+  const ck2 = { nodeCount: 2, elements: [Cap('C1', 1, 0, 1e-6, 6), Cap('C2', 1, 0, 2e-6, 0), R('R1', 1, 0, 1e9)] };
+  const r2 = run(ck2, 1e-3, 1e-4);
+  near('charge sharing', r2.st.x.C1.v, 2, 1e-3);
+}
+// 15. a current source into a capacitor: a ramp (no DC solution, the transient is fine)
+{
+  const ckt = { nodeCount: 2, elements: [I('I1', 0, 1, 1e-3), Cap('C1', 1, 0, 1e-6)] };
+  const r = run(ckt, 2e-3, 1e-3);
+  truthy('ramp ok', r.ok);
+  near('ramp', r.st.x.C1.v, 2, 1e-6);
+  truthy('ramp: few steps ' + r.steps, r.steps < 40);
+}
+// 16. modes of an RC: τ = RC; DC state
+{
+  const ckt = { nodeCount: 3, elements: [V('V1', 1, 0, 5), R('R1', 1, 2, 4700), Cap('C1', 2, 0, 2.2e-6)] };
+  const m = T.modes(ckt, T.initial(ckt), 0, { hmax: 1e-3 });
+  near('tau', -1 / m.eig[0].re, 4700 * 2.2e-6, 1e-4);
+  const dc = T.dcState(ckt, 0, {});
+  near('dc state', dc.st.x.C1.v, 5, 1e-6);
+}
+// 17. eigenvalues of small matrices
+{
+  const e = T.eigenvalues([[0, 1, 0], [0, 0, 1], [-6, -11, -6]]).map(z => z.re).sort((a, b) => a - b);
+  near('eig -3', e[0], -3, 1e-6); near('eig -2', e[1], -2, 1e-6); near('eig -1', e[2], -1, 1e-6);
+  const c = T.eigenvalues([[-1, 5], [-5, -1]]);
+  near('eig re', c[0].re, -1, 1e-9); near('eig im', Math.abs(c[0].im), 5, 1e-9);
+}
+// 18. common period
+{
+  near('lcm', T.commonPeriod([1 / 50, 1 / 100]), 1 / 50, 1e-9);
+  near('lcm 2', T.commonPeriod([1 / 2, 1 / 3]), 1, 1e-9);
+  truthy('lcm none', T.commonPeriod([]) === null);
+}
+// 19. relaxation oscillator (Schmitt trigger and RC): it oscillates, T = 2RC ln((1+β)/(1−β))
+{
+  const Rv = 10e3, Cv = 100e-9, beta = 0.5;
+  const ckt = { nodeCount: 4, elements: [OA('U1', 2, 1, 3), R('Rf', 3, 1, Rv), Cap('C1', 1, 0, Cv, 0.1), R('Ra', 3, 2, 10e3), R('Rb', 2, 0, 10e3)] };
+  const Tosc = 2 * Rv * Cv * Math.log((1 + beta) / (1 - beta));
+  const flips = [];
+  let prev = null;
+  const r = run(ckt, 6 * Tosc, Tosc / 20, (t, res) => { const s = res.v[3] > 0; if (prev !== null && s !== prev) flips.push(t); prev = s; });
+  truthy('oscillator ok', r.ok);
+  truthy('oscillator flips ' + flips.length, flips.length >= 8);
+  if (flips.length >= 5) near('oscillator period', flips[4] - flips[2], Tosc, 5e-3);
+}
+// 20. a DC circuit with a capacitor and an inductor solved in DC: open and short
+{
+  const r = S.solve({ nodeCount: 4, elements: [V('V1', 1, 0, 10), R('R1', 1, 2, 1000), Ind('L1', 2, 3, 1e-3), R('R2', 3, 0, 1000), Cap('C1', 3, 0, 1e-6)] });
+  truthy('dc ok', r.ok);
+  near('dc v_C', r.el.C1.v, 5); near('dc i_L', r.el.L1.i, 5e-3); near('dc i_C', r.el.C1.i, 0); near('dc v_L', r.el.L1.v, 0);
+}
+
+console.log(`${count - fails}/${count} checks passed`);
+process.exit(fails ? 1 : 0);

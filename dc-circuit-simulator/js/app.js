@@ -17,7 +17,7 @@
 
   const DEFAULT_SETTINGS = {
     style: 'us', ivLoad: false, reqSteps: false, wheelDir: 'auto', flowScale: 'lin', realDir: false, rubber: true, showWireI: false, showV: true, showI: true, showP: false, showNodes: false, animate: false, colorV: false,
-    showNames: true, showValues: true, showState: true, grid: true, digits: 3, tempC: 27, defModel: 'cvd', opSupplies: true
+    showNames: true, showValues: true, showState: true, grid: true, digits: 3, tempC: 27, defModel: 'cvd', opSupplies: true, simSpeed: 1
   };
 
   const app = {
@@ -39,6 +39,8 @@
     t: (k, v) => I.t(k, v),
     tp: (k, v) => plain(I.t(k, v))
   };
+  // the simulation in time of a circuit with capacitors or inductors (sim.js)
+  app.sim = DCS.sim.create(app);
 
   /* ---------- ids and names ---------- */
   let idCounter = 1;
@@ -78,15 +80,21 @@
   app.undo = function (silent) {
     if (!app.undoStack.length) return;
     if (!silent) app.redoStack.push(snap());
-    app.circuit = JSON.parse(app.undoStack.pop());
+    restore(app.undoStack.pop());
     afterLoad();
   };
   app.redo = function () {
     if (!app.redoStack.length) return;
     app.undoStack.push(snap());
-    app.circuit = JSON.parse(app.redoStack.pop());
+    restore(app.redoStack.pop());
     afterLoad();
   };
+  // (the way the circuit is looked at, transient or steady state and the time scale, is not undone)
+  function restore(json) {
+    const sim = app.circuit.sim;
+    app.circuit = JSON.parse(json);
+    if (sim) app.circuit.sim = sim; else delete app.circuit.sim;
+  }
   function afterLoad() {
     const ids = new Set(app.circuit.comps.map(c => c.id).concat(app.circuit.wires.map(w => w.id)));
     for (const id of Array.from(app.sel)) if (!ids.has(id)) app.sel.delete(id);
@@ -98,6 +106,8 @@
   /* The circuit solved at the instant t of the varying sources, touching nothing of the app's state (for the
    * axes of the I–V plots while Play runs). prev: { states, v } of the previous instant, updated in place. */
   app.solveAt = function (t, prev) {
+    // (a circuit with capacitors or inductors: the solution kept for that instant)
+    if (app.sim.active) { const r = app.sim.at(t); return { net: app.net, res: r && r.ok ? r : { ok: false, issues: [] } }; }
     const t0 = C.wave.t;
     C.wave.t = t;
     try {
@@ -115,16 +125,26 @@
   app.circuitChanged = function (live) {
     const net = N.build(app.circuit);
     app.net = net;
-    const res = S.solve(net.ckt, { prevStates: app.prevStates, tempC: app.settings.tempC, prevV: app.prevV && app.prevV.length === net.ckt.nodeCount ? app.prevV : null });
-    if (res.ok) { app.prevStates = Object.assign({}, app.prevStates, res.states); app.prevV = res.v; }
+    // with capacitors or inductors the solution comes from the simulation in time
+    let res = app.sim.sync(net, live);
+    if (!res && app.sim.active) res = { ok: false, issues: [{ level: 'error', code: 'noconv', ids: [] }] };
+    if (!res) {
+      res = S.solve(net.ckt, { prevStates: app.prevStates, tempC: app.settings.tempC, prevV: app.prevV && app.prevV.length === net.ckt.nodeCount ? app.prevV : null });
+      if (res.ok) { app.prevStates = Object.assign({}, app.prevStates, res.states); app.prevV = res.v; }
+    }
+    present(res, live, false);
+  };
+  // a solution becomes what the app shows (tick: the time moved on, nothing else changed)
+  function present(res, live, tick) {
+    const net = app.net;
     if (res.ok) mergeRGB(res);
     app.result = res;
     const bad = new Set();
-    for (const iss of res.issues) if (iss.level === 'error') for (const id of iss.ids) bad.add(String(id).split('#')[0]);
+    for (const iss of res.issues || []) if (iss.level === 'error') for (const id of iss.ids) bad.add(String(id).split('#')[0]);
     app.badIds = bad;
     // A and B stay while the circuit changes: the analysis follows it (it goes only with the wires under A
     // and B, or with the load element)
-    if (app.thev) computeThevenin();
+    if (app.thev && !tick) computeThevenin();
     app.wireCur = res.ok ? N.wireCurrents(net, res, S) : new Map();
     // closed switches: 0 V, and the current that the wire graph gives them (indeterminate inside a loop)
     if (res.ok) for (const [id, s] of app.wireCur.sw) res.el[id] = { v: 0, i: s.i, tc: [s.i, -s.i], p: 0, state: null, loop: s.loop };
@@ -133,29 +153,53 @@
     if (!live) app.ui && app.ui.update();
     else app.ui && app.ui.updateLive();
     app.requestRender();
-    app.syncWave();
+    if (!tick) app.syncWave();
+    else if (app.ui && app.ui.syncWaveChip) app.ui.syncWaveChip();
+  }
+  // a solution of the simulation dressed like the one shown (the oscilloscope reads the switches and the
+  // potentiometers from it)
+  app.dress = function (res, net, wires) {
+    if (!res || !res.ok) return res;
+    if (!res.dressed) { mergeRGB(res); res.dressed = 1; }
+    if (wires && res.dressed < 2) {
+      try { const wc = N.wireCurrents(net || app.net, res, S); for (const [id, s] of wc.sw) res.el[id] = { v: 0, i: s.i, tc: [s.i, -s.i], p: 0, state: null, loop: s.loop }; } catch (e) { /* (not that netlist) */ }
+      res.dressed = 2;
+    }
+    return res;
   };
 
-  /* ---------- slowly varying sources (sine): the shared time runs, the circuit is solved again about 30 times
-   * a second (each instant a DC operating point); the panel follows a few times a second ---------- */
+  /* ---------- the time: sources that vary, capacitors and inductors. The shared time runs in slow motion (a
+   * page of the oscilloscope always takes the same seconds on screen), the circuit is solved again about 30
+   * times a second (without capacitors or inductors each instant is a DC operating point; with them the
+   * simulation moves on); the panel follows a few times a second ---------- */
   app.waving = () => !!(app.circuit && app.circuit.comps.some(C.waving));
+  // something moves with the time (the Play button, the oscilloscope)
+  app.timed = () => app.waving() || app.sim.active;
+  const running = () => (app.sim.active ? app.sim.runs() : app.waving());
   // (the time moves on only when the circuit is solved: C.wave.t is always the instant of app.result, so that
   // whatever is computed from the time between two solutions, a curve of a DC sweep, matches the point shown)
   let waveRaf = 0, waveLast = 0, waveSolved = 0, wavePane = 0, wavePend = 0;
   function waveFrame(ts) {
     waveRaf = 0;
-    if (!app.waving() || C.wave.paused) { waveLast = 0; wavePend = 0; return; }
+    if (!running() || C.wave.paused) { waveLast = 0; wavePend = 0; return; }
     waveRaf = requestAnimationFrame(waveFrame);
     wavePend += waveLast && !C.wave.scrub ? Math.min(0.1, (ts - waveLast) / 1000) : 0;
     waveLast = ts;
     if (ts - waveSolved < 30) return;
     waveSolved = ts;
-    C.wave.t += Math.min(0.1, wavePend); wavePend = 0;
-    app.circuitChanged(true);
+    const dt = Math.min(0.1, wavePend);
+    wavePend = 0;
+    if (app.sim.active) {
+      const res = app.sim.tick(dt);
+      if (res) present(res, true, true);
+    } else {
+      C.wave.t += dt * app.sim.rate();
+      app.circuitChanged(true);
+    }
     if (ts - wavePane > 250) { wavePane = ts; if (app.ui && app.ui.refreshPane) app.ui.refreshPane(); }
   }
   app.syncWave = function () {
-    if (!waveRaf && app.waving() && !C.wave.paused) { waveLast = 0; waveRaf = requestAnimationFrame(waveFrame); }
+    if (!waveRaf && running() && !C.wave.paused) { waveLast = 0; waveRaf = requestAnimationFrame(waveFrame); }
     if (app.ui && app.ui.syncWaveChip) app.ui.syncWaveChip();
   };
   app.toggleWave = function () {
@@ -163,6 +207,35 @@
     app.syncWave();
     // on pause the panel shows the instant reached in full (the equation, kept still while Play runs)
     if (C.wave.paused && app.ui) app.ui.update();
+  };
+  /* the simulation: from t = 0 again; transient ↔ steady state; the length of time of a page (×2, ÷2); speed */
+  app.simReset = function () {
+    app.sim.reset();
+    if (!app.sim.active) C.wave.t = 0;
+    app.circuitChanged(false);
+  };
+  app.simMode = function (ss) {
+    if (!!(app.circuit.sim && app.circuit.sim.ss) === !!ss) return;
+    const o = Object.assign({}, app.circuit.sim);
+    if (ss) o.ss = 1; else delete o.ss;
+    if (Object.keys(o).length) app.circuit.sim = o; else delete app.circuit.sim;
+    app.commit();
+  };
+  app.simZoom = function (d) {
+    const z = Math.max(-8, Math.min(14, app.sim.zoomOf() + d));
+    if (z === app.sim.zoomOf()) return;
+    const o = Object.assign({}, app.circuit.sim);
+    const zk = app.sim.zoomKey();
+    if (z) o[zk] = z; else delete o[zk];
+    if (Object.keys(o).length) app.circuit.sim = o; else delete app.circuit.sim;
+    // (the page of the plot against time keeps the instant shown)
+    if (!app.sim.active) { const sp = app.sim.viewSpan(); if (sp > 0) C.wave.t = C.wave.t % sp; }
+    app.commit();
+  };
+  app.simSpeed = function (v) {
+    app.settings.simSpeed = v;
+    app.saveSettings();
+    app.syncWave();
   };
   app.commit = function () {
     splitWires();
@@ -274,6 +347,14 @@
       if (i != null && i > imax * 1.0001) out.push({ level: 'warn', text: app.t('iss_ledmax', { ids: c.name, i: U.format(i, 'A'), imax: U.format(imax, 'A', { trim: true }) }), ids: [c.id] });
     }
     if (res.ok && res.floating && res.floating.length) out.push({ level: 'warn', text: app.t('iss_floating'), ids: [] });
+    // the simulation in time: it stopped, it found no steady state, something jumped
+    const sim = app.sim;
+    if (sim.active) {
+      if (sim.mode() === 'tr' && sim.err && !sim.stuck) out.push({ level: 'error', text: app.t('iss_sim_stop', { t: U.format(sim.err.t || 0, 's') }), ids: [] });
+      if (sim.mode() === 'ss' && sim.ss && sim.ss.fail) out.push({ level: 'info', text: app.t('iss_ss_' + (sim.ss.fail === 'slow' ? 'slow' : sim.ss.fail === 'noperiodic' ? 'np' : 'none')), ids: [] });
+      if (sim.mode() === 'ss' && sim.ss && sim.ss.dc && !res.ok) out.push({ level: 'info', text: app.t('iss_ss_dc'), ids: [] });
+      if (sim.note) for (const j of sim.note.jumps) out.push({ level: 'info', text: app.t(j.kind === 'L' ? 'iss_jump_l' : 'iss_jump_c', { ids: name(j.id), a: U.format(j.from, j.kind === 'L' ? 'A' : 'V'), b: U.format(j.to, j.kind === 'L' ? 'A' : 'V') }), ids: [j.id] });
+    }
     if (app.net && app.net.openTerms.length) out.push({ level: 'info', text: app.t('iss_openterm'), ids: [] });
     return out;
   };
@@ -495,7 +576,7 @@
     imax = Math.max(imax, 1e-5);
     // a varying source: the reference is the largest current seen since the circuit last changed, so that the
     // dots slow down and speed up with the currents instead of always running at full speed
-    if (app.waving()) { imax = Math.max(imax, app.flowPeak || 0); app.flowPeak = imax; }
+    if (app.timed()) { imax = Math.max(imax, app.flowPeak || 0); app.flowPeak = imax; }
     const old = app.flow ? app.flow.segs : [];
     segs.forEach((s, k) => {
       s.len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
@@ -590,7 +671,7 @@
   // direction of the wheel for values: +1 classic (wheel up = dy < 0), −1 "natural" scrolling (macOS default)
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '') || /Mac OS X/.test(navigator.userAgent || '');
   app.wheelSign = () => (app.settings.wheelDir === 'normal' ? 1 : app.settings.wheelDir === 'inverted' ? -1 : (isMac ? -1 : 1));
-  app.valueKey = (c) => ({ resistor: 'R', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' })[c.type] || null;
+  app.valueKey = (c) => ({ resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' })[c.type] || null;
   let adjustT = 0;
   app.adjustValue = function (c, up) {
     const key = app.valueKey(c);
@@ -598,7 +679,7 @@
     const d = C.TYPES[c.type].props.find(q => q.key === key);
     const v = c.props[key];
     let n;
-    if (key === 'R') n = e12(v, up);
+    if (key === 'R' || key === 'C' || key === 'L') n = e12(v, up);
     else if (key === 'alpha') n = Math.round(100 * (v + (up ? 0.02 : -0.02))) / 100;
     else if (key === 'beta') n = Math.max(1, Math.round(v + (up ? 1 : -1) * Math.max(1, decStep(v))));
     else {
@@ -779,7 +860,9 @@
         x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]);
       }
       const side = 8;
-      const left = side, right = Math.max(left + 60, R.w - side - insetR), top = 52, bottom = Math.max(top + 60, R.h - 64 - inset);
+      // (the bar of chips takes two rows when the simulation controls are there and the screen is narrow)
+      const vb = document.getElementById('viewbar'), barH = vb ? vb.offsetTop + vb.offsetHeight : 0;
+      const left = side, right = Math.max(left + 60, R.w - side - insetR), top = Math.max(52, Math.min(barH + 8, R.h / 3)), bottom = Math.max(top + 60, R.h - 64 - inset);
       const f = Math.min(1, (right - left) / Math.max(1, x1 - x0), (bottom - top) / Math.max(1, y1 - y0));
       const wcx = ((x0 + x1) / 2 - v.ox) / v.scale, wcy = ((y0 + y1) / 2 - v.oy) / v.scale;
       const s2 = Math.max(app.minScale, v.scale * (f < 1 ? f * 0.98 : 1));
@@ -921,6 +1004,11 @@
       const n = { id: String(c.id), type: c.type, name: String(c.name || ''), x: Math.round(+c.x || 0), y: Math.round(+c.y || 0), rot: ((+c.rot || 0) % 4 + 4) % 4, flip: !!c.flip, props: Object.assign(C.defaults(c.type), c.props || {}) };
       if (c.refV === 0 || c.refV === 1) n.refV = c.refV;
       if (c.refI === 0 || c.refI === 1) n.refI = c.refI;
+      // (a source of an older version: one of three speeds instead of a frequency; its period is kept)
+      if ((n.type === 'vsource' || n.type === 'isource') && n.props.speed !== undefined) {
+        if (!(c.props && c.props.f > 0) && C.WAVE_T[n.props.speed]) n.props.f = 1 / C.WAVE_T[n.props.speed];
+        delete n.props.speed;
+      }
       clean.comps.push(n);
     }
     clean.nodeNames = (circuit.nodeNames || []).filter(nn => nn && isFinite(nn.x) && isFinite(nn.y) && nn.name).map(nn => Object.assign({ x: Math.round(nn.x), y: Math.round(nn.y), name: String(nn.name).slice(0, 12) }, nn.tag ? { tag: true } : {}));
@@ -941,9 +1029,17 @@
       }
       if (ys.length && (sw.z === '' || ids.has(String(sw.z)))) clean.sweep.z = String(sw.z);
     }
+    // the simulation in time: steady state instead of the transient, the length of time of a page
+    if (circuit.sim && typeof circuit.sim === 'object') {
+      const o = {};
+      if (circuit.sim.ss) o.ss = 1;
+      for (const k of ['tz', 'tzs']) if (isFinite(circuit.sim[k]) && Math.round(circuit.sim[k])) o[k] = Math.max(-8, Math.min(14, Math.round(circuit.sim[k])));
+      if (Object.keys(o).length) clean.sim = o;
+    }
     app.circuit = clean;
     app.sel.clear();
     app.prevStates = {}; app.prevV = null;
+    app.sim.clear(); C.wave.t = 0;
     app.thev = null; app.port = null;
     syncIds();
     if (circuit.thevLoad) app.thev = { loadId: circuit.thevLoad };
@@ -963,7 +1059,7 @@
   function compact() {
     // short form: comps as arrays, wires as flat arrays
     // (a constant source leaves out the settings of the sine: shorter links)
-    const props = (c) => { if (!(c.type === 'vsource' || c.type === 'isource') || C.waving(c)) return c.props; const p = Object.assign({}, c.props); delete p.wave; delete p.amp; delete p.speed; delete p.lo; delete p.duty; return p; };
+    const props = (c) => { if (!(c.type === 'vsource' || c.type === 'isource') || C.waving(c)) return c.props; const p = Object.assign({}, c.props); delete p.wave; delete p.amp; delete p.speed; delete p.f; delete p.lo; delete p.duty; return p; };
     const o = { v: 1, c: app.circuit.comps.map(c => [c.type, c.name, c.x, c.y, c.rot, c.flip ? 1 : 0, props(c), c.refV, c.refI]), w: app.circuit.wires.map(w => [w.x1, w.y1, w.x2, w.y2]), n: (app.circuit.nodeNames || []).map(nn => (nn.tag ? [nn.x, nn.y, nn.name, 1] : [nn.x, nn.y, nn.name])) };
     // the DC sweep, with the components by their place in the list
     const sw = app.circuit.sweep;
@@ -974,6 +1070,7 @@
       if (sw.z !== undefined) o.s.z = sw.z === '' ? -1 : ix(sw.z);
       if (sw.t) o.s.t = 1;
     }
+    if (app.circuit.sim) o.m = app.circuit.sim;
     return JSON.stringify(o);
   }
   function expand(o) {
@@ -989,6 +1086,7 @@
       if (o.s.z !== undefined) out.sweep.z = o.s.z < 0 ? '' : id(o.s.z);
       if (o.s.t) out.sweep.t = 1;
     }
+    if (o.m) out.sim = o.m;
     return out;
   }
   async function streamBytes(bytes, stream) {

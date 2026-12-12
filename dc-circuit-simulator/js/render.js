@@ -171,7 +171,7 @@
   }
 
   /* ---------- label layout ---------- */
-  const HALF = { switch: 1.0, button: 1.1, resistor: 0.4, vsource: 0.9, isource: 0.9, ammeter: 0.9, voltmeter: 0.9, depv: 0.95, depi: 0.95, isense: 0.5, vsense: 0.5, diode: 0.6, lamp: 0.95, schottky: 0.6, zener: 0.6, led: 0.6 };
+  const HALF = { switch: 1.0, button: 1.1, resistor: 0.4, capacitor: 0.7, inductor: 0.42, vsource: 0.9, isource: 0.9, ammeter: 0.9, voltmeter: 0.9, depv: 0.95, depi: 0.95, isense: 0.5, vsense: 0.5, diode: 0.6, lamp: 0.95, schottky: 0.6, zener: 0.6, led: 0.6 };
 
   // drawn extent of a few symbols beyond HALF, on the local −y (up) and +y (down) sides
   const SIDE_EXT = { lamp: (c) => (c.props.look === 'lamp_bulb' ? [2.1, 0.45] : null), button: [1.6, 0.75], switch: [1.05, 0.3], isense: [0.98, 0.55], vsense: [0.68, 0.55] };

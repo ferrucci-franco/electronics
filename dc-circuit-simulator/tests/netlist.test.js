@@ -42,16 +42,46 @@ const r2 = S.solve(n2.ckt);
 ok('T junction current', r2.ok && Math.abs(r2.el.R1.i - 1) < 1e-9);
 ok('crossing not connected', n2.wireNode.get('c') !== n2.wireNode.get('a'));
 ok('junction dot', n2.junctions.some(([x, y]) => x === 4 && y === -2));
-// a slowly varying source: each instant solved as DC, V = V0 + Vp·sin(2π t / T)
+// a varying source: each instant solved as DC, V = V0 + Vp·sin(2π f t)
 {
   const C = DCS.comp, v1 = circuit.comps[0];
-  Object.assign(v1.props, { V: 10, wave: 'sine', amp: 4, speed: 'normal' });
-  C.wave.t = C.WAVE_T.normal / 4;   // a quarter period: the peak
+  Object.assign(v1.props, { V: 10, wave: 'sine', amp: 4, f: 50 });
+  C.wave.t = 1 / 50 / 4;   // a quarter period: the peak
   const rs = S.solve(N.build(circuit).ckt);
   ok('sine source at its peak', rs.ok && Math.abs(rs.el.R2.v - 7) < 1e-9);
   C.wave.t = 0;
   ok('sine source at t = 0', Math.abs(S.solve(N.build(circuit).ckt).el.R2.v - 5) < 1e-9);
+  // a triangle: the same peak at a quarter period, back to the middle at half a period
+  v1.props.wave = 'tri';
+  ok('triangle at its peak', Math.abs(C.srcValue(v1, 1 / 200) - 14) < 1e-9 && Math.abs(C.srcValue(v1, 1 / 100) - 10) < 1e-9 && Math.abs(C.srcValue(v1, 3 / 200) - 6) < 1e-9);
+  // a circuit saved by an older version: no frequency, one of three speeds (period 20, 8 or 3 s)
+  v1.props.wave = 'sine'; delete v1.props.f; v1.props.speed = 'normal';
+  ok('older circuit: period 8 s', Math.abs(C.wavePeriod(v1) - 8) < 1e-12 && Math.abs(C.srcValue(v1, 2) - 14) < 1e-9);
+  delete v1.props.speed; v1.props.f = 50;
+  // the netlist of a varying source: its value at any instant, its period, where it bends
+  const el = N.build(circuit).ckt.elements.find(e => e.id === 'V1');
+  ok('source in time', typeof el.at === 'function' && Math.abs(el.at(1 / 200) - 14) < 1e-9 && Math.abs(el.T - 0.02) < 1e-12 && el.edges === null);
+  v1.props.wave = 'square'; v1.props.duty = 25;
+  const e2 = N.build(circuit).ckt.elements.find(e => e.id === 'V1');
+  ok('square wave edges', e2.edges.length === 2 && e2.edges[0] === 0 && e2.edges[1] === 0.25);
   v1.props.wave = 'dc';
+  ok('constant source: no time', !N.build(circuit).ckt.elements.find(e => e.id === 'V1').at);
+}
+// capacitor and inductor: their elements, and in DC an open circuit and a short circuit
+{
+  const c3 = {
+    comps: [comp('V1', 'vsource', 0, 0, 1, { V: 10 }), comp('R1', 'resistor', 4, -4, 0, { R: 1000 }), comp('C1', 'capacitor', 8, 0, 1, { C: 1e-6, V0: 2 }), comp('L1', 'inductor', 12, 0, 1, { L: 0.1, I0: 0.5 }), comp('G', 'ground', 0, 4, 0)],
+    wires: [{ id: 'w1', x1: 0, y1: -2, x2: 0, y2: -4 }, { id: 'w2', x1: 0, y1: -4, x2: 2, y2: -4 }, { id: 'w3', x1: 6, y1: -4, x2: 12, y2: -4 }, { id: 'w4', x1: 8, y1: -4, x2: 8, y2: -2 }, { id: 'w5', x1: 12, y1: -4, x2: 12, y2: -2 },
+      { id: 'w6', x1: 0, y1: 2, x2: 0, y2: 4 }, { id: 'w7', x1: 0, y1: 4, x2: 12, y2: 4 }, { id: 'w8', x1: 8, y1: 2, x2: 8, y2: 4 }, { id: 'w9', x1: 12, y1: 2, x2: 12, y2: 4 }]
+  };
+  const n3 = N.build(c3), ec = n3.ckt.elements.find(e => e.id === 'C1'), el = n3.ckt.elements.find(e => e.id === 'L1');
+  ok('capacitor element', ec.type === 'C' && ec.C === 1e-6 && Math.abs(ec.v0) === 2);
+  ok('inductor element', el.type === 'L' && el.L === 0.1 && Math.abs(el.i0) === 0.5);
+  // + of the capacitor on its upper terminal (as a resistor): v0 has the sign of the solver's direction
+  const up = DCS.comp.refs(c3.comps[2]).refV;
+  ok('initial voltage: sign', ec.v0 === (up ? -2 : 2));
+  const r3 = S.solve(n3.ckt);
+  ok('DC: inductor a short circuit', r3.ok && Math.abs(r3.el.R1.i) > 9.99e-3 && Math.abs(r3.el.C1.v) < 1e-9 && Math.abs(Math.abs(r3.el.L1.i) - 0.01) < 1e-9);
 }
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

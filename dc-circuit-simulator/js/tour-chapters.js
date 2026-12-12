@@ -278,6 +278,30 @@
       }
     },
 
+    {
+      id: 'time', g: 'live', icon: '⏱', est: 22000,
+      t: say('Capacitors, inductors and time', 'Condensateurs, bobines et temps', 'Capacitores, inductores y tiempo'),
+      d: say('With a capacitor or an inductor the circuit is simulated in time, in slow motion. Throw a switch: the circuit reacts from that instant. ⟲ starts again from t = 0; Steady state shows what the circuit settles to.', 'Avec un condensateur ou une bobine, le circuit est simulé dans le temps, au ralenti. Basculez un interrupteur : le circuit réagit à partir de cet instant. ⟲ repart de t = 0 ; Régime permanent montre ce vers quoi le circuit tend.', 'Con un capacitor o un inductor el circuito se simula en el tiempo, en cámara lenta. Accione una llave: el circuito reacciona a partir de ese instante. ⟲ vuelve a empezar desde t = 0; Régimen permanente muestra a qué llega el circuito.'),
+      setup(d) { d.load('rc', { simSpeed: 4 }); },
+      async run(d) {
+        const win = d.$('.swmon');
+        if (win && !win.hidden) { await d.parkWin(win, win.querySelector('.mon-head'), 'br'); await d.clearOf(win); }
+        d.say(say('The capacitor charges: τ = R·C', 'Le condensateur se charge : τ = R·C', 'El capacitor se carga: τ = R·C'));
+        await d.wait(3600);
+        d.say(say('Steady state: charged, no current', 'Régime permanent : chargé, plus de courant', 'Régimen permanente: cargado, sin corriente'));
+        await d.tap('#simMode button[data-m="ss"]'); await d.wait(2000);
+        d.say(say('Transient: again from t = 0', 'Transitoire : de nouveau depuis t = 0', 'Transitorio: otra vez desde t = 0'));
+        await d.tap('#simMode button[data-m="tr"]'); await d.wait(2600);
+        d.say(say('Open S1, close S2: it discharges', 'Ouvrez S1, fermez S2 : il se décharge', 'Abra S1, cierre S2: se descarga'));
+        await d.tap({ c: 'S1' }); await d.wait(350);
+        await d.tap({ c: 'S1' }); await d.wait(600);
+        await d.tap({ c: 'S2' }); await d.wait(350);
+        await d.tap({ c: 'S2' }); await d.wait(3400);
+        d.say(say('⟲ starts again', '⟲ fait repartir', '⟲ vuelve a empezar'));
+        await d.tap('#simReset'); await d.wait(1400);
+      }
+    },
+
     /* ---------------- analysis ---------------- */
     {
       id: 'iv', g: 'analyze', icon: '📈', est: 15000,

@@ -37,42 +37,48 @@
   const SUP_END = 2.35, SUP_X = -0.6, SUP_Y0 = 1.3;   // stub: x, from the edge (|y| = 1.3) to |y| = SUP_END
   const isClosed = (c) => (c.type === 'switch' ? !!c.props.closed : c.type === 'button' ? (c.props.nc === 'nc') !== pressed.has(c.id) : false);
 
-  /* Slowly varying sources: a voltage or current source can follow V + A·sin(2π t / T) instead of a constant.
-   * The circuit stays a DC circuit: each instant is solved as a DC operating point (quasi-static: no
-   * capacitance or inductance), slowly enough to watch the voltages, the currents and the operating points
-   * move. The time is shared by the whole app (wave.t, seconds); three speeds (period T). */
-  const WAVE_T = { slow: 20, normal: 8, fast: 3 };
+  /* Varying sources: a voltage or current source can follow V + A·sin(2π f t) (or a triangle, or a square wave)
+   * instead of a constant. A circuit with no capacitor and no inductor stays a DC circuit: each instant is solved
+   * as a DC operating point (quasi-static), shown slowly enough to watch the voltages, the currents and the
+   * operating points move; with capacitors or inductors the instants are linked (transient.js). The time is
+   * shared by the whole app (wave.t, seconds of the circuit: the app shows it in slow motion). */
+  const WAVE_T = { slow: 20, normal: 8, fast: 3 };      // (the three speeds of the older versions: periods, s)
+  const F_DEF = 50;
   const wave = { t: 0, paused: false, scrub: false };   // scrub: the time is held by a finger on the time plot
-  const waving = (c) => (c.type === 'vsource' || c.type === 'isource') && (c.props.wave === 'sine' || c.props.wave === 'square');
+  const WAVES = { sine: 1, square: 1, tri: 1 };
+  const waving = (c) => (c.type === 'vsource' || c.type === 'isource') && WAVES[c.props.wave] === 1;
   const srcKey = (c) => (c.type === 'vsource' ? 'V' : 'I');
-  // the value of a source now (its constant value, its offset plus the sine, or for a square wave its high
-  // value V (I) during the first duty·T of each period and its low value lo for the rest)
+  // the value of a source now (its constant value, its offset plus the sine or the triangle, or for a square
+  // wave its high value V (I) during the first duty·T of each period and its low value lo for the rest)
   // (t: at another instant than now, for the plot against time)
-  const wavePeriod = (c) => WAVE_T[c.props.speed] || WAVE_T.normal;
+  const waveFreq = (c) => (c.props.f > 0 ? +c.props.f : c.props.speed && WAVE_T[c.props.speed] ? 1 / WAVE_T[c.props.speed] : F_DEF);
+  const wavePeriod = (c) => 1 / waveFreq(c);
+  const dutyOf = (c) => Math.max(0, Math.min(100, c.props.duty != null ? +c.props.duty : 50)) / 100;
   const srcValue = (c, t) => {
     const v = +c.props[srcKey(c)] || 0;
     if (!waving(c)) return v;
-    const ph = (t === undefined ? wave.t : t) / wavePeriod(c);
-    if (c.props.wave === 'square') {
-      const d = Math.max(0, Math.min(100, c.props.duty != null ? +c.props.duty : 50)) / 100;
-      return ph - Math.floor(ph) < d ? v : (+c.props.lo || 0);
-    }
+    const ph = (t === undefined ? wave.t : t) * waveFreq(c), x = ph - Math.floor(ph);
+    if (c.props.wave === 'square') return x < dutyOf(c) ? v : (+c.props.lo || 0);
+    if (c.props.wave === 'tri') return v + (+c.props.amp || 0) * (x < 0.25 ? 4 * x : x < 0.75 ? 2 - 4 * x : 4 * x - 4);
     return v + (+c.props.amp || 0) * Math.sin(2 * Math.PI * ph);
   };
+  // the fractions of the period where the wave jumps or bends (the time steps end there)
+  const waveEdges = (c) => (c.props.wave === 'square' ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'tri' ? [0.25, 0.75] : null);
   const sine = (c) => c.props.wave === 'sine';
   const square = (c) => c.props.wave === 'square';
+  const tri = (c) => c.props.wave === 'tri';
   const waveProps = (unit, amp) => [
-    { key: 'wave', type: 'select', options: ['wave_dc', 'wave_sine', 'wave_square'], vals: ['dc', 'sine', 'square'], def: 'dc', help: 'wave_help' },
-    { key: 'amp', unit, def: amp, min: 0, max: unit === 'V' ? 1e6 : 1e3, show: sine },
+    { key: 'wave', type: 'select', options: ['wave_dc', 'wave_sine', 'wave_square', 'wave_tri'], vals: ['dc', 'sine', 'square', 'tri'], def: 'dc', help: 'wave_help' },
+    { key: 'amp', unit, def: amp, min: 0, max: unit === 'V' ? 1e6 : 1e3, show: c => sine(c) || tri(c) },
     // square wave: the main value (V, I) is the high value; lo the low value, duty the % of the period high
     { key: 'lo', unit, def: 0, min: unit === 'V' ? -1e6 : -1e3, max: unit === 'V' ? 1e6 : 1e3, show: square },
     { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: square },
-    { key: 'speed', type: 'select', options: ['speed_slow', 'speed_normal', 'speed_fast'], vals: ['slow', 'normal', 'fast'], def: 'normal', show: waving }
+    { key: 'f', unit: 'Hz', def: F_DEF, min: 1e-3, max: 1e7, show: waving }
   ];
-  const waveText = (c, f, u) => (sine(c) ? ' ± ' + f(c.props.amp, u) + ' ∿' : '');
-  // the value written on a source: V (± amplitude ∿), or for a square wave low / high ⎍ duty
+  const waveText = (c, f, u) => (sine(c) ? ' ± ' + f(c.props.amp, u) + ' ∿' : tri(c) ? ' ± ' + f(c.props.amp, u) + ' △' : '');
+  // the value written on a source: V (± amplitude ∿), or for a square wave low / high ⎍ duty; then the frequency
   const srcText = (c, f, u) => (square(c) ? f(+c.props.lo || 0, u) + ' / ' + f(c.props[u === 'V' ? 'V' : 'I'], u) + ' ⎍ ' + Math.round(+c.props.duty) + ' %'
-    : f(c.props[u === 'V' ? 'V' : 'I'], u) + waveText(c, f, u));
+    : f(c.props[u === 'V' ? 'V' : 'I'], u) + waveText(c, f, u)) + (waving(c) ? ' · ' + f(waveFreq(c), 'Hz') : '');
 
   // output saturation of the dependent sources: a check box and the two limits (V or A)
   const satProps = (unit, m) => [
@@ -91,6 +97,19 @@
       prefix: 'R', terms: [[-2, 0], [2, 0]], box: [-2, -0.75, 2, 0.75],
       props: [{ key: 'R', unit: 'Ω', def: 1000, min: 1e-3, max: 1e10 }],
       valueText: (c, f) => f(c.props.R, 'Ω')
+    },
+    // capacitor and inductor: the circuit is no longer a DC circuit, it is simulated in time (transient.js).
+    // V0, I0: the voltage (+ on the terminal of the voltage reference) and the current (along the current
+    // reference) at t = 0
+    capacitor: {
+      prefix: 'C', terms: [[-2, 0], [2, 0]], box: [-2, -0.9, 2, 0.9],
+      props: [{ key: 'C', unit: 'F', def: 1e-6, min: 1e-15, max: 1e3 }, { key: 'V0', unit: 'V', def: 0, min: -1e6, max: 1e6, help: 'ic_help' }],
+      valueText: (c, f) => f(c.props.C, 'F') + (c.props.V0 ? ' · V₀ = ' + f(c.props.V0, 'V') : '')
+    },
+    inductor: {
+      prefix: 'L', terms: [[-2, 0], [2, 0]], box: [-2, -0.9, 2, 0.9],
+      props: [{ key: 'L', unit: 'H', def: 0.1, min: 1e-12, max: 1e6 }, { key: 'I0', unit: 'A', def: 0, min: -1e3, max: 1e3, help: 'ic_help' }],
+      valueText: (c, f) => f(c.props.L, 'H') + (c.props.I0 ? ' · I₀ = ' + f(c.props.I0, 'A') : '')
     },
     vsource: {
       prefix: 'V', terms: [[-2, 0], [2, 0]], box: [-2, -1, 2, 1], defRot: 1,
@@ -280,7 +299,8 @@
   const flippable = (c) => TYPES[c.type].terms.length === 2 && c.type !== 'ground' && !meterKind(c);
   // passive elements always use the passive convention (the current arrow enters through +): flipping the
   // voltage reference flips the current reference with it. Only the sources can take the generator convention.
-  const passiveOnly = (c) => c.type === 'resistor' || c.type === 'lamp' || isDiode(c) || isSwitch(c);
+  const isDyn = (c) => c.type === 'capacitor' || c.type === 'inductor';
+  const passiveOnly = (c) => c.type === 'resistor' || c.type === 'lamp' || isDyn(c) || isDiode(c) || isSwitch(c);
   // incandescent lamp: a resistance V_n²/P_n; brightness ~ P/P_n; above about 1.1 V_n it overheats
   const lampState = (c, r) => {
     if (!r) return null;
@@ -289,7 +309,7 @@
   };
   function refs(c) {
     let d = defRef(c.type);
-    if (c.type === 'resistor' || c.type === 'lamp') {
+    if (c.type === 'resistor' || c.type === 'lamp' || isDyn(c)) {
       // a resistor has no polarity: by default + is the upper (or left) terminal, passive convention
       const [t0, t1] = terminals(c);
       const first = t0[1] < t1[1] || (t0[1] === t1[1] && t0[0] <= t1[0]);
@@ -354,13 +374,30 @@
         P.poly([[-1.2, -0.4], [1.2, -0.4], [1.2, 0.4], [-1.2, 0.4]], false);
       }
     },
+    // capacitor: two plates. Inductor: four humps (USA), a filled bar (IEC)
+    capacitor(P) {
+      P.line([[-2, 0], [-0.22, 0]]); P.line([[0.22, 0], [2, 0]]);
+      P.thick([[-0.22, -0.7], [-0.22, 0.7]]); P.thick([[0.22, -0.7], [0.22, 0.7]]);
+    },
+    inductor(P, c, us) {
+      if (us) {
+        const pts = [[-2, 0], [-1.2, 0]];
+        for (let h = 0; h < 4; h++) for (let k = 1; k <= 10; k++) { const a = Math.PI * k / 10; pts.push([-1.2 + 0.6 * h + 0.3 * (1 - Math.cos(a)), -0.42 * Math.sin(a)]); }
+        pts.push([2, 0]);
+        P.line(pts);
+      } else {
+        P.line([[-2, 0], [-1.2, 0]]); P.line([[1.2, 0], [2, 0]]);
+        P.poly([[-1.2, -0.32], [1.2, -0.32], [1.2, 0.32], [-1.2, 0.32]], true);
+      }
+    },
     vsource(P, c, us) {
       P.circle(0, 0, 0.9, false);
-      if (c && c.props && (sine(c) || square(c))) {
+      if (c && c.props && waving(c)) {
         // a varying source: a sine (or a square wave) inside the circle (level on screen), the + terminal marked outside
         P.line([[-2, 0], [-0.9, 0]]); P.line([[0.9, 0], [2, 0]]);
         const across = (c.rot || 0) % 2 === 1, pts = [];
         if (square(c)) for (const [u, w] of [[-0.6, 0.28], [-0.3, 0.28], [-0.3, -0.28], [0.3, -0.28], [0.3, 0.28], [0.6, 0.28]]) pts.push(across ? [w, u] : [u, w]);
+        else if (tri(c)) for (const [u, w] of [[-0.6, 0], [-0.3, -0.3], [0.3, 0.3], [0.6, 0]]) pts.push(across ? [w, u] : [u, w]);
         else for (let k = 0; k <= 16; k++) { const u = -0.55 + 1.1 * k / 16, w = -0.3 * Math.sin(Math.PI * 2 * k / 16); pts.push(across ? [w, u] : [u, w]); }
         P.line(pts);
         P.plus(-1.45, -0.7, 0.36);
@@ -636,7 +673,7 @@
     }
   };
 
-  const api = { WAVE_T, wave, waving, wavePeriod, srcKey, srcValue, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, terminals, hit, bounds, SYM };
+  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, terminals, hit, bounds, SYM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).comp = api;
 })(typeof window !== 'undefined' ? window : globalThis);
