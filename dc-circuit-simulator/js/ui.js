@@ -1985,35 +1985,47 @@
         lines.push(L);
         return L;
       };
-      const main = line(key, (c) => {
+      // the lines of the box, each shown while it applies (the shape of a source can change while the box is open):
+      //  · a square source, a switch worked by a clock: frequency and duty cycle
+      //  · a sine source: its offset and its amplitude
+      //  · anything else: its main value
+      const src = c.type === 'vsource' || c.type === 'isource', q = c.type === 'vsource' ? 'V' : 'I';
+      const sq = (x) => x.props.wave === 'square';
+      const mainSym = (c) => {
         if (key === 'k') return C.depKind(c, app.circuit).sym;
         if (key === 'alpha') return 'α';
         if (key === 'beta') return 'β';
-        if (key === 'duty') return 'D';
-        // a varying source: its offset (the middle of the sine), or its high value (square wave)
-        return esc(key) + (C.waving(c) ? (c.props.wave === 'square' ? '<sub>max</sub>' : '<sub>0</sub>') : '');
-      });
-      const r = { c, row, refresh: () => { r.c = cur(); for (const L of lines) L.refresh(); for (const L of subs) L.wrap.hidden = !L.when(r.c); } };
-      const x = button('✕', () => removeRow(r));
-      main.head.appendChild(x);
-      row.appendChild(main.head); row.appendChild(main.slider);
-      // a source: its other values too, shown while the source varies: the amplitude of a sine; the low value
-      // and the duty cycle of a square wave
-      const subs = [];
-      // (a switch worked by a clock: its frequency under its duty cycle)
-      if (c.type === 'vsource' || c.type === 'isource' || C.clocked(c)) {
-        const q = c.type === 'vsource' ? 'V' : 'I';
-        const more = C.clocked(c) ? [['f', 'f', (x) => C.clocked(x)]] : [['amp', q + '<sub>p</sub>', (x) => x.props.wave === 'sine'], ['lo', q + '<sub>min</sub>', (x) => x.props.wave === 'square'], ['duty', 'D', (x) => x.props.wave === 'square']];
-        for (const [k, sym, when] of more) {
-          const L = line(k, () => sym);
-          // (an invisible ✕: the values line up)
-          const pad = button('✕', () => {}); pad.style.visibility = 'hidden'; pad.tabIndex = -1; pad.setAttribute('aria-hidden', 'true');
-          L.head.appendChild(pad);
-          L.wrap = el('div', { class: 'qs-sub' }); L.when = when;
-          L.wrap.appendChild(L.head); L.wrap.appendChild(L.slider);
-          row.appendChild(L.wrap);
-          subs.push(L);
+        // a varying source: its offset (the middle of the sine)
+        return esc(key) + (C.waving(c) ? '<sub>0</sub>' : '');
+      };
+      const defs = C.clocked(c) ? [['f', () => 'f', (x) => C.clocked(x)], ['duty', () => 'D', (x) => C.clocked(x)]]
+        : src ? [[key, mainSym, (x) => !sq(x)], ['amp', () => q + '<sub>p</sub>', (x) => x.props.wave === 'sine'], ['f', () => 'f', sq], ['duty', () => 'D', sq]]
+          : [[key, mainSym, () => true]];
+      const r = {
+        c, row, refresh: () => {
+          r.c = cur();
+          let first = true;
+          for (const L of lines) {
+            L.refresh();
+            const on = L.when(r.c);
+            L.wrap.hidden = !on;
+            // (the ✕ on the first line shown; an invisible one on the others: the values line up)
+            L.wrap.classList.toggle('qs-first', on && first);
+            L.x.style.visibility = on && first ? '' : 'hidden'; L.x.tabIndex = on && first ? 0 : -1;
+            if (on) first = false;
+          }
+          // (nothing left to set: a switch put back to «by hand»)
+          if (first) requestAnimationFrame(() => { if (qsRows.includes(r)) removeRow(r); });
         }
+      };
+      for (const [k, sym, when] of defs) {
+        const L = line(k, sym);
+        L.when = when;
+        L.x = button('✕', () => removeRow(r));
+        L.head.appendChild(L.x);
+        L.wrap = el('div', { class: 'qs-sub' });
+        L.wrap.appendChild(L.head); L.wrap.appendChild(L.slider);
+        row.appendChild(L.wrap);
       }
       r.refresh();
       qs.appendChild(row);
