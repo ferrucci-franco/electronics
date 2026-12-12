@@ -967,6 +967,7 @@
       if (c.type === 'inductor' && d.key === 'I0') return t('p_ic_i');
       return t('p_' + d.key);
     }
+    let propIcon = null;   // the symbol in the title of the Element tab: { key, cv, done }
     function renderProps() {
       const pane = $('pane-props');
       pane.innerHTML = '';
@@ -1027,11 +1028,18 @@
       const typeKey = c.type === 'bjt' ? (c.props.pol === 'pnp' ? 'pnp' : 'npn') : c.type === 'mosfet' ? (c.props.pol === 'pmos' ? 'pmos' : 'nmos') : c.type;
       const card = el('div', { class: 'card' });
       const h3 = el('h3');
-      const icon = el('canvas');
+      // (the panel is drawn again a few times a second while the time runs: the symbol already drawn is kept,
+      // or it would blink, empty until the next frame)
+      const iconKey = [c.id, c.type, JSON.stringify(c.props), app.settings.style, R.colors().fg, window.devicePixelRatio || 1].join('|');
+      const kept = propIcon && propIcon.key === iconKey && propIcon.done;
+      const icon = kept ? propIcon.cv : el('canvas');
       h3.appendChild(icon);
       h3.appendChild(el('span', null, esc(c.name ? c.name + ' · ' : '') + t('c_' + typeKey)));
       card.appendChild(h3);
-      requestAnimationFrame(() => R.drawIcon(icon, c.type, c.props, app.settings.style, R.colors().fg));
+      if (!kept) {
+        const mine = propIcon = { key: iconKey, cv: icon, done: false };
+        requestAnimationFrame(() => { if (!icon.isConnected) return; R.drawIcon(icon, c.type, c.props, app.settings.style, R.colors().fg); mine.done = true; });
+      }
 
       // a ? next to the label of the last field opens an explanation
       const helpQ = (d) => {
