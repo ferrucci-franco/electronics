@@ -841,7 +841,15 @@
     const s = Math.max(app.minScale, Math.min(maxScale || 34, w / bw, h / bh));
     return { scale: s, ox: w / 2 - (b[0] + b[2]) / 2 * s, oy: h / 2 - (b[1] + b[3]) / 2 * s };
   };
+  // (without opts: when the plot windows placed by the app then cover the circuit, in the room they leave)
   app.fit = function (opts) {
+    fitIn(opts);
+    if (opts || !(app.ui && app.ui.plotCover)) return;
+    let o = null;
+    try { o = app.ui.plotCover(); } catch (e) { o = null; }
+    if (o) fitIn(o);
+  };
+  function fitIn(opts) {
     const R = app.renderer;
     // inset: pixels hidden at the bottom of the circuit area (phone: the panel sheet over it, in a quiz)
     // (right: pixels hidden on the right, the plot windows of a phone held sideways)
@@ -872,7 +880,7 @@
       if (same) break;
     }
     app.viewChanged();
-  };
+  }
 
   /* ---------- rendering ---------- */
   let raf = 0, lastT = 0;

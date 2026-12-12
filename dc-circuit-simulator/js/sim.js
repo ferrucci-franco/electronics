@@ -56,7 +56,8 @@
       tf: 0,                  // how far the transient has been computed
       st: null, rec: [], ghost: null,   // state at tf; solutions of the page [{ t, res, st }]; the page before
       ss: null,               // steady state: { dc, res } | { T, table } | { fail }
-      err: null, stuck: false, note: null, ver: 0, ckt: null
+      err: null, stuck: false, note: null, ver: 0, ckt: null,
+      epoch: 0                // counts the fresh starts (t = 0 again, another time scale)
     };
     let sig = '', icSig = '', swSig = '', topoSig = '', spanKey = '', wasMode = '', natKey = '', natVal = null;
     const tempC = () => app.settings.tempC;
@@ -146,7 +147,7 @@
       if (Tfast) h = Math.min(h, Tfast / 50);
       sim.hmax = Math.max(h, span / 20000);
       if (span !== sim.span) {
-        sim.span = span; sim.ghost = null;
+        sim.span = span; sim.ghost = null; sim.epoch++;
         // (the page keeps its start; the instant shown stays inside it)
         if (C.wave.t >= sim.t0 + span) sim.t0 += Math.floor((C.wave.t - sim.t0) / span) * span;
         sim.ver++;
@@ -157,7 +158,7 @@
     function restart(ckt) {
       sim.st = T.initial(ckt); sim.tf = 0; sim.t0 = 0; sim.rec = []; sim.ghost = null; sim.err = null; sim.stuck = false; sim.note = null;
       C.wave.t = 0;
-      sim.ver++;
+      sim.ver++; sim.epoch++;
     }
     // back to the instant shown (the circuit is changed while an earlier instant of the page is looked at)
     function truncate(t) {

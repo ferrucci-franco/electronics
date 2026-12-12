@@ -383,6 +383,7 @@
 
     let data = null, dataKey = '', dataFull = false, axisU = null, spec = null;
     let tdata = null, tKey = '', tFull = false, tspec = null, tRaf = 0, tIdle = 0, yWin = null;
+    let yHold = null;   // (the vertical range of the plot against time, kept during a transient)
     const span = () => app.sim.viewSpan();
     const sw = () => app.circuit.sweep || null;
     const compById = (id) => app.circuit.comps.find(c => c.id === id) || null;
@@ -1268,6 +1269,13 @@
         add(tdata.ys[j], { name: cvs[j].name, color, dash: fam ? DASHES[dashIdx(s, y)] : null, width: 2 });
         if (isFinite(vals[j])) points.push({ v: tnow, i: vals[j], small: true, color });
       });
+      // a transient: the vertical scale covers what was seen since it started (it only grows: the curves do not
+      // swell and shrink as the pages go by, and a small ripple is not blown up to the whole plot)
+      if (app.sim.active && app.sim.mode() === 'tr' && isFinite(lo)) {
+        const hk = app.sim.epoch + '|' + axisU + '|' + s.ys.map(y => y.id + y.q + (y.n || '')).join();
+        if (yHold && yHold.key === hk) { lo = Math.min(lo, yHold.lo); hi = Math.max(hi, yHold.hi); }
+        yHold = { key: hk, lo, hi };
+      } else if (!app.sim.active || app.sim.mode() !== 'tr') yHold = null;
       if (!isFinite(lo)) { lo = -1; hi = 1; }
       let dy = hi - lo;
       if (dy < 1e-12 * Math.max(1, Math.abs(hi))) { const m = Math.abs(hi) * 0.1 || 1; lo -= m; hi += m; dy = hi - lo; }
