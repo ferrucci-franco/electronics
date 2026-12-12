@@ -1127,11 +1127,9 @@
       const s = sw(), c = xcomp(), p = xparam();
       if (!c || !p) {
         if (!s || !s.t) { read.innerHTML = ''; return; }
-        // against time only: the instant and the values now
-        const vals = now(cvs), sp = span();
-        // every value in a slot of its own width, so the line does not wrap or unwrap as the numbers change
+        // against time only: the instant (the values are on the circuit, next to each component)
+        const sp = span();
         const parts = sp ? ['<b class="sw-it"><i>t</i> = ' + slot(U.format(Math.max(0, C.wave.t - (tdata ? tdata.t0 : page() * sp)), 's', { digits: 3 })) + '</b>'] : [];
-        s.ys.forEach((y, j) => { if (cvs[j]) parts.push(`<span class="sw-it" style="color:${DCS.iv.slot(y.c)}">${sub(cvs[j].name)} ${slot(fmt(vals[j], cvs[j].u))}</span>`); });
         const zc = zcomp(), res = app.result && app.result.ok ? app.result : null;
         if (zc && res && res.el[zc.id] && zoneSet(zc)[res.el[zc.id].state]) parts.push(esc(zc.name) + ' ' + esc(t(zoneSet(zc)[res.el[zc.id].state][0])));
         read.innerHTML = parts.map((x) => '<span class="sw-p">' + x + '</span>').join('');
