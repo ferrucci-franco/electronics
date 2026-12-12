@@ -48,6 +48,8 @@
     if (C.waving(c) && key === C.srcKey(c)) p.wave = 'dc';
     return Object.assign({}, c, { props: p });
   };
+  // a switch worked by a clock, held as it is at the instant t (now, without t)
+  const held = (c, t) => Object.assign({}, c, { props: Object.assign({}, c.props, { hold: C.clkOn(c, t) }) });
   // the value of a component now (a varying source: its value at this instant)
   const valNow = (c, key) => (C.waving(c) && key === C.srcKey(c) ? C.srcValue(c) : +c.props[key]);
   const clampP = (p, v) => Math.max(p.min != null ? p.min : -Infinity, Math.min(p.max != null ? p.max : Infinity, v));
@@ -101,13 +103,22 @@
       case 'voltmeter': case 'vsense': return [q('v', 'V_' + n, 'V')];
       case 'ammeter': case 'isense': return [q('i', 'I_' + n, 'A')];
       case 'pot': case 'rgbled': return [q('p', 'P_' + n, 'W')];
-      case 'switch': case 'button': return [q('v', 'V_' + n, 'V')];
+      // (a closed switch is a wire: no current of its own to read, unless a clock works it)
+      case 'switch': case 'button': return C.clocked(c) ? [q('v', 'V_' + n, 'V'), q('i', 'I_' + n, 'A')] : [q('v', 'V_' + n, 'V')];
+      // (changeover switch: the voltage between its two contacts, the current entering its common terminal)
+      case 'spdt': return C.clocked(c) ? [q('v', 'V_AB (' + n + ')', 'V'), q('i', 'I_' + n, 'A')] : [q('v', 'V_AB (' + n + ')', 'V')];
       default: return [q('v', 'V_' + n, 'V'), q('i', 'I_' + n, 'A'), q('p', 'P_' + n, 'W')];
     }
   }
   // a quantity in a solution (v, i in the reference directions the user chose, as on the circuit)
   function qval(res, c, q) {
     const r = res.el[c.id];
+    if (c.type === 'spdt') {
+      // (its two contacts, when a clock works it and the solution has not been put together)
+      const a = res.el[c.id + '#a'], b = res.el[c.id + '#b'];
+      const rr = r || (a && b ? { v: b.v - a.v, i: a.tc[0] + b.tc[0] } : null);
+      return rr && (q === 'v' || q === 'i') && rr[q] !== undefined ? rr[q] : NaN;
+    }
     if (!r) {
       if (q === 'p') { let p = 0, ok = false; for (const k in res.el) if (k.startsWith(c.id + '#')) { p += res.el[k].p; ok = true; } return ok ? p : NaN; }
       return C.isSwitch(c) && q === 'v' ? 0 : NaN;   // a closed switch is a wire
@@ -225,7 +236,7 @@
    * one it settles to. xid: a source whose own value is also noted (the input, for the comparison). */
   function timeSpan(circuit) {
     let T = 0;
-    for (const c of circuit.comps) if (C.waving(c)) T = Math.max(T, C.wavePeriod(c));
+    for (const c of circuit.comps) if (C.varying(c)) T = Math.max(T, C.wavePeriod(c));
     return 2 * T;
   }
   function runTime(circuit, ys, t0, span, n, tempC, zid, xid) {
@@ -234,7 +245,7 @@
     const xc = xid ? circuit.comps.find(q => q.id === xid) : null;
     const at = (k, st) => {
       const t = t0 + ts[k];
-      const ckt = { comps: circuit.comps.map(q => (C.waving(q) ? withVal(q, C.srcKey(q), C.srcValue(q, t)) : q)), wires: circuit.wires, nodeNames: circuit.nodeNames };
+      const ckt = { comps: circuit.comps.map(q => (C.waving(q) ? withVal(q, C.srcKey(q), C.srcValue(q, t)) : C.clocked(q) ? held(q, t) : q)), wires: circuit.wires, nodeNames: circuit.nodeNames };
       const net = N.build(ckt);
       const res = S.solve(net.ckt, { prevStates: st.states, prevV: st.v && st.v.length === net.ckt.nodeCount ? st.v : null, tempC, budget: 400 });
       if (!res.ok) return { st: { states: {}, v: null }, vals: null, z: null };
@@ -876,7 +887,7 @@
       // while Play runs there are no equations (the devices change region as the sources vary): a line says
       // they come on pause, and they are worked out for the instant reached
       const playing = app.waving() && !C.wave.paused;
-      const key = JSON.stringify([playing ? app.circuit.comps : app.circuit.comps.map(c => (C.waving(c) ? withVal(c, C.srcKey(c), C.srcValue(c)) : c)), app.circuit.wires, app.circuit.nodeNames,
+      const key = JSON.stringify([playing ? app.circuit.comps : app.circuit.comps.map(c => (C.waving(c) ? withVal(c, C.srcKey(c), C.srcValue(c)) : C.clocked(c) ? held(c) : c)), app.circuit.wires, app.circuit.nodeNames,
         s.ys.map(y => [y.n, y.id, y.q, y.c]), playing ? 'play' : res && res.states, app.settings.tempC, Array.from(C.pressed), DCS.i18n.getLang(), axisU]);
       if (key === eqKey && !eqrow.hidden) return;
       if (playing) {
@@ -1007,7 +1018,7 @@
      * all of them; computed again only when something else than the time changes. */
     let prKey = '', prVal = null;
     function periodRange(s, cvs) {
-      if (!app.circuit.comps.some(c => C.waving(c) && c.id !== s.x.id)) return null;
+      if (!app.circuit.comps.some(c => C.varying(c) && c.id !== s.x.id)) return null;
       const key = JSON.stringify([app.circuit.comps, app.circuit.wires, app.circuit.nodeNames, s.x, s.ys.map(y => [y.n, y.id, y.q]), s.f || null, axisU, app.settings.tempC, Array.from(C.pressed)]);
       if (key === prKey) return prVal;
       const vs = [];
@@ -1060,7 +1071,7 @@
       if (!app.sim.active) return now(cvs);
       const c = xcomp(), s = sw();
       if (!c || !s || !app.net) return now(cvs);
-      const key = valNow(c, s.x.key) + '|' + C.wave.t * (app.circuit.comps.some(C.waving) ? 1 : 0) + '|' + JSON.stringify(s.ys.map(y => [y.n, y.id, y.q]));
+      const key = valNow(c, s.x.key) + '|' + C.wave.t * (app.circuit.comps.some(C.varying) ? 1 : 0) + '|' + JSON.stringify(s.ys.map(y => [y.n, y.id, y.q]));
       if (!dcMemo || dcMemo.net !== app.net || dcMemo.key !== key) {
         let vals = null;
         try { vals = valuesAt(valNow(c, s.x.key), cvs); } catch (e) { vals = null; }

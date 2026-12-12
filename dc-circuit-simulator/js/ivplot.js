@@ -696,7 +696,7 @@
    * selection: computed again only when something else than the time changes. */
   const waveMemo = new Map();
   function waveTimes(app) {
-    const ws = app.circuit.comps.filter(C.waving);
+    const ws = app.circuit.comps.filter(C.varying);
     const Tl = ws.map(c => C.wavePeriod(c)), Tmin = Math.min(...Tl);
     // (the period of them all; sources without a common period: a few periods of the slowest)
     const span = DCS.transient.commonPeriod(Tl) || 4 * Math.max(...Tl);
@@ -705,7 +705,7 @@
     for (let k = 0; k < n; k++) ts.push(span * k / n);
     // a square wave: the middle of each high and each low stretch, even when it is short
     for (const c of ws) {
-      if (c.props.wave !== 'square') continue;
+      if (c.props.wave !== 'square' && !C.clocked(c)) continue;
       const T = C.wavePeriod(c), d = Math.max(0, Math.min(100, +c.props.duty || 0)) / 100;
       for (let m = 0; m * T < span - 1e-9; m++) ts.push((m + d / 2) * T, (m + (1 + d) / 2) * T);
     }

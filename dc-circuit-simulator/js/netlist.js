@@ -52,9 +52,19 @@
       inner.set(w.id, ins);
     }
 
-    // a closed switch is an ideal wire between its terminals
-    const closedSw = circuit.comps.filter(c => C.isSwitch(c) && C.isClosed(c));
-    for (const c of closedSw) { const [a, b] = compTerms.get(c.id); union(a.idx, b.idx); }
+    // a closed switch is an ideal wire between its terminals (a changeover switch: between its common terminal
+    // and the contact it rests on). Not the switches worked by a clock: they are elements (see below)
+    const closedSw = [], swPair = new Map();
+    for (const c of circuit.comps) {
+      if (C.clocked(c)) continue;
+      const ts = compTerms.get(c.id);
+      if (C.isSwitch(c) && C.isClosed(c)) swPair.set(c.id, [ts[0], ts[1]]);
+      else if (c.type === 'spdt') swPair.set(c.id, [ts[0], ts[1 + C.spdtPos(c)]]);
+      else continue;
+      closedSw.push(c);
+      const [a, b] = swPair.get(c.id);
+      union(a.idx, b.idx);
+    }
 
     // node numbering: ground first (0), then by first appearance
     const rootNode = new Map();
@@ -83,6 +93,13 @@
     for (const p of pts) pointNode.set(p.k, nodeOfPoint(p));
 
     const elements = [];
+    // a contact worked by a clock: a short circuit (an ammeter, for the solver) while it is closed, an open
+    // circuit (a voltmeter) while it is open; at(t), T, edges: for the simulation in time, which throws it
+    // (inv: the contact closed during the second part of the period)
+    const clk = (c, id, n, inv) => {
+      const at = (t) => (C.clkOn(c, t) !== inv ? 1 : 0);
+      return { type: at() ? 'AM' : 'VM', id, n, sw: true, at, T: C.wavePeriod(c), edges: C.waveEdges(c) };
+    };
     for (const c of circuit.comps) {
       const n = compNodes.get(c.id), pr = c.props;
       switch (c.type) {
@@ -116,7 +133,16 @@
           break;
         }
         // an open switch is an open circuit: a voltmeter gives the voltage across its contacts
-        case 'switch': case 'button': if (!C.isClosed(c)) elements.push({ type: 'VM', id: c.id, n }); break;
+        case 'switch': case 'button':
+          if (C.clocked(c)) elements.push(clk(c, c.id, n, false));
+          else if (!C.isClosed(c)) elements.push({ type: 'VM', id: c.id, n });
+          break;
+        // changeover switch: the voltage across the open contact (common → that contact); by a clock, two
+        // contacts that take turns
+        case 'spdt':
+          if (C.clocked(c)) { elements.push(clk(c, c.id + '#a', [n[0], n[1]], false)); elements.push(clk(c, c.id + '#b', [n[0], n[2]], true)); }
+          else elements.push({ type: 'VM', id: c.id, n: C.spdtPos(c) ? [n[1], n[0]] : [n[0], n[2]] });   // V_AB = V(A) − V(B), whatever the position
+          break;
         case 'pot': {
           // two resistors A–W and W–B; a tiny minimum keeps the end positions solvable
           const f = C.potFrac(c), rmin = Math.max(1e-3, pr.R * 1e-6);
@@ -185,7 +211,7 @@
 
     return {
       ckt: { nodeCount, elements }, compNodes, compTerms, pointNode, wireNode, nodes, junctions, openTerms,
-      noGround, wires, inner, points: P, nodeOf, closedSw
+      noGround, wires, inner, points: P, nodeOf, closedSw, swPair
     };
   }
 
@@ -201,7 +227,7 @@
     const byNode = new Map();
     const closed = new Set((net.closedSw || []).map(c => c.id));
     for (const c of net.closedSw || []) {
-      const [a, b] = net.compTerms.get(c.id);
+      const [a, b] = (net.swPair && net.swPair.get(c.id)) || net.compTerms.get(c.id);
       const piece = { sw: c, x1: a.x, y1: a.y, x2: b.x, y2: b.y, i: 0, loop: false };
       out.sw.set(c.id, piece);
       const nd = net.pointNode.get(a.k);

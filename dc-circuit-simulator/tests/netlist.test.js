@@ -83,5 +83,45 @@ ok('junction dot', n2.junctions.some(([x, y]) => x === 4 && y === -2));
   const r3 = S.solve(n3.ckt);
   ok('DC: inductor a short circuit', r3.ok && Math.abs(r3.el.R1.i) > 9.99e-3 && Math.abs(r3.el.C1.v) < 1e-9 && Math.abs(Math.abs(r3.el.L1.i) - 0.01) < 1e-9);
 }
+// changeover switch (SPDT): by hand, the blade is a wire from the common terminal to one contact and the element
+// left is a voltmeter that reads V_AB = V(A) − V(B) across the open contact; worked by a clock, two contacts
+// that the engine closes and opens in turn
+{
+  const mk = (props) => ({
+    comps: [comp('V1', 'vsource', 0, 0, 1, { V: 10 }), comp('S1', 'spdt', 4, -4, 0, props), comp('R1', 'resistor', 10, -5, 0, { R: 1000 }), comp('R2', 'resistor', 10, -3, 0, { R: 2000 }), comp('G', 'ground', 0, 4, 0)],
+    wires: [{ id: 'w1', x1: 0, y1: -2, x2: 0, y2: -4 }, { id: 'w2', x1: 0, y1: -4, x2: 2, y2: -4 }, { id: 'w3', x1: 6, y1: -5, x2: 8, y2: -5 }, { id: 'w4', x1: 6, y1: -3, x2: 8, y2: -3 },
+      { id: 'w5', x1: 12, y1: -5, x2: 14, y2: -5 }, { id: 'w6', x1: 12, y1: -3, x2: 14, y2: -3 }, { id: 'w7', x1: 14, y1: -5, x2: 14, y2: 4 }, { id: 'w8', x1: 0, y1: 2, x2: 0, y2: 4 }, { id: 'w9', x1: 0, y1: 4, x2: 14, y2: 4 }]
+  });
+  const na = N.build(mk({ pos: 'a' })), ra = S.solve(na.ckt);
+  ok('spdt on A: nodes', na.ckt.nodeCount === 3 && na.compNodes.get('S1')[0] === na.compNodes.get('S1')[1]);
+  ok('spdt on A: solved', ra.ok && Math.abs(Math.abs(ra.el.R1.i) - 0.01) < 1e-9 && Math.abs(ra.el.R2.i) < 1e-12);
+  ok('spdt on A: V_AB', Math.abs(ra.el.S1.v - 10) < 1e-9);
+  const wa = N.wireCurrents(na, ra, S).sw.get('S1');
+  ok('spdt on A: blade current', wa && Math.abs(Math.abs(wa.i) - 0.01) < 1e-9);
+  const nb = N.build(mk({ pos: 'b' })), rb = S.solve(nb.ckt);
+  ok('spdt on B: solved', rb.ok && Math.abs(Math.abs(rb.el.R2.i) - 0.005) < 1e-9 && Math.abs(rb.el.R1.i) < 1e-12 && nb.compNodes.get('S1')[0] === nb.compNodes.get('S1')[2]);
+  ok('spdt on B: V_AB', Math.abs(rb.el.S1.v + 10) < 1e-9);
+  // by a clock (100 Hz, on A a quarter of the period)
+  const nc = N.build(mk({ drive: 'clk', f: 100, duty: 25 })), ea = nc.ckt.elements.find(e => e.id === 'S1#a'), eb = nc.ckt.elements.find(e => e.id === 'S1#b');
+  ok('clocked spdt: two contacts', ea && eb && ea.sw && eb.sw && nc.ckt.nodeCount === 4 && !nc.ckt.elements.some(e => e.id === 'S1'));
+  ok('clocked spdt: in time', ea && eb && ea.at(0.001) === 1 && eb.at(0.001) === 0 && ea.at(0.005) === 0 && eb.at(0.005) === 1 && Math.abs(ea.T - 0.01) < 1e-12 && ea.edges[0] === 0 && ea.edges[1] === 0.25);
+  ok('clocked spdt: closed is a short, open is open', ea && eb && ea.type === 'AM' && eb.type === 'VM');
+  const rc = S.solve(nc.ckt);
+  ok('clocked spdt: solved', rc.ok && Math.abs(Math.abs(rc.el.R1.i) - 0.01) < 1e-9 && Math.abs(Math.abs(rc.el['S1#a'].i) - 0.01) < 1e-9 && Math.abs(rc.el['S1#b'].v - 10) < 1e-9);
+  ok('clocked spdt is not a hand switch', DCS.comp.clocked(mk({ drive: 'clk' }).comps[1]) && !DCS.comp.toggles(mk({ drive: 'clk' }).comps[1]) && DCS.comp.toggles(mk({}).comps[1]));
+}
+// a toggle switch worked by a clock: one contact, closed during the duty cycle
+{
+  const c5 = {
+    comps: [comp('V1', 'vsource', 0, 0, 1, { V: 10 }), comp('S1', 'switch', 4, -4, 0, { drive: 'clk', f: 1000, duty: 40 }), comp('R1', 'resistor', 8, 0, 1, { R: 100 }), comp('G', 'ground', 0, 4, 0)],
+    wires: [{ id: 'w1', x1: 0, y1: -2, x2: 0, y2: -4 }, { id: 'w2', x1: 0, y1: -4, x2: 2, y2: -4 }, { id: 'w3', x1: 6, y1: -4, x2: 8, y2: -4 }, { id: 'w4', x1: 8, y1: -4, x2: 8, y2: -2 }, { id: 'w5', x1: 8, y1: 2, x2: 8, y2: 4 }, { id: 'w6', x1: 0, y1: 2, x2: 0, y2: 4 }, { id: 'w7', x1: 0, y1: 4, x2: 8, y2: 4 }]
+  };
+  const n5 = N.build(c5), e5 = n5.ckt.elements.find(e => e.id === 'S1');
+  ok('clocked switch: element', e5 && e5.sw && e5.at(0.0003) === 1 && e5.at(0.0005) === 0 && Math.abs(e5.T - 1e-3) < 1e-15 && e5.edges[1] === 0.4);
+  ok('clocked switch: its nodes stay apart', n5.compNodes.get('S1')[0] !== n5.compNodes.get('S1')[1]);
+  const r5 = S.solve(n5.ckt);
+  ok('clocked switch: closed at t = 0', r5.ok && Math.abs(Math.abs(r5.el.R1.i) - 0.1) < 1e-9);
+  ok('clocked switch: state in time', DCS.comp.isClosed(c5.comps[1], 0.0003) && !DCS.comp.isClosed(c5.comps[1], 0.0005) && DCS.comp.varying(c5.comps[1]));
+}
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

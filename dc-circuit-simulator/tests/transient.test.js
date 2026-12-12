@@ -344,5 +344,49 @@ function run(ckt, t1, hmax, onStep) {
   if (e) { const g = e.map(z => z.re).sort((p, q) => p - q); near('stiff λ1', g[0] / -1e12, 1, 1e-9); near('stiff λ2', g[1] / -1e6, 1, 1e-5); near('stiff λ3', g[2] / -(1 - 5e-9), 1, 1e-6); }
 }
 
+// 24. switches worked by a clock: a contact is a short circuit (ammeter) while closed and an open circuit
+// (voltmeter) while open
+{
+  const contact = (id, a, b, f, duty, inv) => { const at = (t) => { const p = t * f; return (p - Math.floor(p) < duty) !== !!inv ? 1 : 0; }; return { type: at(0) ? 'AM' : 'VM', id, n: [a, b], sw: true, at, T: 1 / f, edges: [0, duty] }; };
+  // RC on a changeover switch: on A (the source) a part D of the period, on B (ground) for the rest
+  {
+    const Vs = 10, f = 250, D = 0.3, tau = 1e-3, Tp = 1 / f;
+    const mk = () => ({ nodeCount: 4, elements: [V('V1', 1, 0, Vs), contact('S#a', 2, 1, f, D, false), contact('S#b', 2, 0, f, D, true), R('R1', 2, 3, 1000), Cap('C1', 3, 0, 1e-6)] });
+    const a = Math.exp(-D * Tp / tau), b = Math.exp(-(1 - D) * Tp / tau);
+    const v1 = Vs * (1 - a) / (1 - a * b), v0 = v1 * b;
+    const r = T.steady(mk(), Tp, { table: true, hmax: Tp / 200 });
+    truthy('clocked spdt steady ok ' + r.reason, r.ok);
+    if (r.ok) {
+      nearAbs('clocked spdt v_C at the start', r.table[0].res.el.C1.v, v0, 2e-3);
+      nearAbs('clocked spdt v_C at the changeover', r.table.find(s => s.t >= D * Tp * (1 - 1e-9)).res.el.C1.v, v1, 2e-3);
+      // the closed contact carries the current, the open one none
+      const on = r.table.find(s => s.t > 0.1 * Tp && s.t < 0.2 * Tp), off = r.table.find(s => s.t > 0.5 * Tp && s.t < 0.6 * Tp);
+      truthy('clocked spdt on A', Math.abs(on.res.el['S#a'].v) < 1e-9 && Math.abs(on.res.el['S#b'].i) < 1e-12 && Math.abs(Math.abs(on.res.el['S#a'].i) - Math.abs(on.res.el.R1.i)) < 1e-9);
+      truthy('clocked spdt on B', Math.abs(off.res.el['S#b'].v) < 1e-9 && Math.abs(off.res.el['S#a'].i) < 1e-12 && Math.abs(off.res.el['S#a'].v + Vs) < 1e-9);
+    }
+    // the transient from rest goes to the same cycle
+    let vEnd = NaN;
+    const tr = run(mk(), 10 * Tp, Tp / 200, (t, res, st, ev, pre) => { if (pre && t > 10 * Tp - 1e-9) vEnd = res.el.C1.v; });
+    truthy('clocked spdt transient ok', tr.ok);
+    nearAbs('clocked spdt transient v_C', vEnd, v0, 5e-3);
+  }
+  // buck converter with an ideal switch and an ideal diode: V_out = D·V_in, ΔI_L = (V_in − V_out)·D·T / L
+  {
+    const Vin = 12, f = 20000, duty = 0.4, L = 1e-3, Tp = 1 / f;
+    const ckt = { nodeCount: 4, elements: [V('Vin', 1, 0, Vin), contact('S1', 1, 2, f, duty, false), D('D1', 0, 2, 'ideal', { Vf: 0 }), Ind('L1', 2, 3, L), Cap('C1', 3, 0, 4.7e-5), R('RL', 3, 0, 10)] };
+    const r = T.steady(ckt, Tp, { table: true, hmax: Tp / 100 });
+    truthy('buck steady ok ' + r.reason, r.ok);
+    if (r.ok) {
+      let area = 0, lo = Infinity, hi = -Infinity;
+      for (let k = 1; k < r.table.length; k++) area += (r.table[k].t - r.table[k - 1].t) * (r.table[k].res.el.RL.v + r.table[k - 1].res.el.RL.v) / 2;
+      for (const s of r.table) { lo = Math.min(lo, s.res.el.L1.i); hi = Math.max(hi, s.res.el.L1.i); }
+      const span = r.table[r.table.length - 1].t - r.table[0].t;
+      near('buck mean V_out', area / span, duty * Vin, 5e-3);
+      near('buck ripple of i_L', hi - lo, (Vin - duty * Vin) * duty * Tp / L, 2e-2);
+      truthy('buck continuous conduction', lo > 0);
+    }
+  }
+}
+
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

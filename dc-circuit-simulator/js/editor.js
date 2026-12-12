@@ -83,7 +83,7 @@
   // pressing the body itself (an inner box) or a terminal, as opposed to its edge where the marks sit
   Editor.prototype.onBody = function (h, p) {
     // (a switch is thin: its whole drawing counts, so that a click on it operates it rather than a mark)
-    return !!h && (h.kind === 'term' || (h.kind === 'comp' && C.hit(h.comp, p.x, p.y, C.isSwitch(h.comp) ? 0.05 : -0.25)));
+    return !!h && (h.kind === 'term' || (h.kind === 'comp' && C.hit(h.comp, p.x, p.y, C.isSwitch(h.comp) || h.comp.type === 'spdt' ? 0.05 : -0.25)));
   };
   // the pointer over a selected switch, where a click opens / closes it (a push button: presses it): a small
   // toggle instead of the hand
@@ -238,8 +238,9 @@
     // (on release, if it did not move) and the push button is held down while pressed, springing back on
     // release or as soon as it is dragged
     // (the second tap of a quick double tap opens the properties instead, as on any element)
-    if (h && h.kind === 'comp' && C.isSwitch(h.comp) && app.sel.has(h.comp.id) && !g.shift && this.onBody(h, p) && !this.isSecondTap(h.comp.id, p, e.pointerType)) {
-      if (h.comp.type === 'switch') g.swToggle = h.comp;
+    // (a switch worked by a clock is not thrown by hand)
+    if (h && h.kind === 'comp' && (C.toggles(h.comp) || h.comp.type === 'button') && app.sel.has(h.comp.id) && !g.shift && this.onBody(h, p) && !this.isSecondTap(h.comp.id, p, e.pointerType)) {
+      if (C.toggles(h.comp)) g.swToggle = h.comp;
       else { C.pressed.add(h.comp.id); g.press = h.comp; g.operated = true; app.selbarQuiet = h.comp.id; app.ui.update(); app.circuitChanged(true); }
     }
     // a terminal, or the loose end of a wire left half finished: dragging draws a new wire from there and the
@@ -466,7 +467,7 @@
       }
       case 'move':
         if (!g.moved) {
-          if (g.swToggle) { app.checkpoint(); g.swToggle.props.closed = !g.swToggle.props.closed; app.selbarQuiet = g.swToggle.id; app.commit(); }
+          if (g.swToggle) { app.checkpoint(); C.throwSwitch(g.swToggle); app.selbarQuiet = g.swToggle.id; app.commit(); }
           this.tap(g, p, e);
           break;
         }
@@ -904,7 +905,7 @@
       app.tip({ kind: 'node', node: nd }, p);
       app.requestRender();
       return;
-    } else if (h && h.kind === 'comp' && C.isSwitch(h.comp) && app.sel.has(h.comp.id) && this.onBody(h, p)) {
+    } else if (h && h.kind === 'comp' && (C.toggles(h.comp) || h.comp.type === 'button') && app.sel.has(h.comp.id) && this.onBody(h, p)) {
       // a selected switch: a click changes its state
       app.hover = { id: h.comp.id };
       this.cv.style.cursor = TOGGLE_CURSOR;

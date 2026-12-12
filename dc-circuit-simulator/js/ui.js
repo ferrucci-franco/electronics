@@ -7,7 +7,7 @@
   const PALETTE = [
     { type: 'resistor', key: 'resistor' }, { type: 'capacitor', key: 'capacitor' }, { type: 'inductor', key: 'inductor' }, { type: 'pot', key: 'pot' }, { type: 'vsource', key: 'vsource' }, { type: 'isource', key: 'isource' },
     { type: 'ground', key: 'ground' }, { type: 'ammeter', key: 'ammeter' }, { type: 'voltmeter', key: 'voltmeter' },
-    { type: 'switch', key: 'switch' }, { type: 'button', key: 'button' },
+    { type: 'switch', key: 'switch' }, { type: 'spdt', key: 'spdt' }, { type: 'button', key: 'button' },
     { type: 'depv', key: 'depv' }, { type: 'depi', key: 'depi' }, { type: 'isense', key: 'isense' }, { type: 'vsense', key: 'vsense' },
     { type: 'diode', key: 'diode' }, { type: 'zener', key: 'zener' }, { type: 'schottky', key: 'schottky' }, { type: 'led', key: 'led' }, { type: 'lamp', key: 'lamp' }, { type: 'rgbled', key: 'rgbled' }, { type: 'opamp', key: 'opamp' },
     { type: 'bjt', key: 'npn', props: { pol: 'npn' } }, { type: 'bjt', key: 'pnp', props: { pol: 'pnp' } },
@@ -531,7 +531,7 @@
         case 'tplot': ui.sweep.fromSelection(b, true); break;
         case 'swop': {
           const c = app.selectedComps()[0];
-          if (c && c.type === 'switch') { app.checkpoint(); c.props.closed = !c.props.closed; app.commit(); }
+          if (c && C.toggles(c)) { app.checkpoint(); C.throwSwitch(c); app.commit(); }
           break;
         }
       }
@@ -616,11 +616,12 @@
       slb.classList.toggle('on', !!(one && ui.hasQuick && ui.hasQuick(one)));
       // a selected switch: open / close it (push button: held while the button is pressed)
       const sw = bar.querySelector('[data-act=swop]');
-      sw.hidden = !(one && C.isSwitch(one));
-      if (one && C.isSwitch(one)) {
-        const s = app.tp(one.type === 'switch' ? (one.props.closed ? 'sw_do_open' : 'sw_do_close') : 'pb_do_press');
+      const hand = one && (C.toggles(one) || one.type === 'button');
+      sw.hidden = !hand;
+      if (hand) {
+        const s = app.tp(one.type === 'spdt' ? 'sw_do_throw' : one.type === 'switch' ? (one.props.closed ? 'sw_do_open' : 'sw_do_close') : 'pb_do_press');
         sw.title = s; sw.setAttribute('aria-label', s);
-        sw.classList.toggle('on', C.isClosed(one));
+        sw.classList.toggle('on', one.type === 'spdt' ? C.spdtPos(one) === 1 : C.isClosed(one));
       }
     }
     {
@@ -958,6 +959,8 @@
       if (d.key === 'smax' || d.key === 'smin') return t('p_' + d.key) + ' ' + (c.type === 'depv' ? 'v' : 'i') + '<sub>' + d.key.slice(1) + '</sub>';
       // a varying source: its main value is the offset (the middle of the sine)
       if ((d.key === 'V' || d.key === 'I') && C.waving(c)) return t('p_' + d.key + (c.props.wave === 'square' ? 'max' : '0'));
+      // a switch worked by a clock: the part of the period it is closed (a changeover switch: on contact A)
+      if (d.key === 'duty' && C.clocked(c)) return t(c.type === 'spdt' ? 'p_duty_a' : 'p_duty_sw');
       if (d.key === 'lo') return t('p_' + (c.type === 'vsource' ? 'V' : 'I') + 'min');
       if (d.key === 'amp') return t('p_amp') + ' ' + (c.type === 'vsource' ? 'V' : 'I') + '<sub>p</sub>';
       // capacitor, inductor: the voltage, the current at t = 0
@@ -1422,6 +1425,12 @@
           `<dt>I<sub>W</sub> (${t('wiper')})</dt><dd class="i">${fmt(r.tc[2], 'A')}</dd>` + pRow(r.p);
       } else if (c.type === 'rgbled') {
         html = ['R', 'G', 'B'].map((n, k) => { const q = r.ch[k]; return `<dt>${n}: V / I</dt><dd><span class="v">${fmt(q.v, 'V')}</span> · <span class="i">${fmt(q.i, 'A')}</span> · ${Math.round(100 * Math.max(0, Math.min(1, q.i / c.props.Imax)))} %</dd>`; }).join('') + pRow(r.p);
+      } else if (c.type === 'spdt') {
+        // changeover switch: where the blade rests, the current entering the common terminal, the voltage
+        // between the two contacts (the one across the open contact)
+        html = `<dt>${t('p_pos')}</dt><dd>${t(C.spdtPos(c) ? 'spdt_b' : 'spdt_a')}</dd>` +
+          `<dt>I (${t('spdt_i')})</dt><dd class="i">${fmt(r.i, 'A')}</dd>` +
+          `<dt>V<sub>AB</sub> = V<sub>A</sub> − V<sub>B</sub></dt><dd class="v">${fmt(r.v, 'V')}</dd>`;
       } else if (c.type === 'mosfet') {
         const pm = c.props.pol === 'pmos';
         html = `<dt>${t('res_region')}</dt><dd>${t('mos_' + r.state)}</dd>` +
@@ -1596,6 +1605,12 @@
         } else if (c.type === 'opamp') {
           multi = true;
           addI(n[2], -1, sub('I', 'o,' + c.name), r.iout);
+        } else if (c.type === 'spdt') {
+          // the blade joins the common terminal to one contact (by hand: one node, nothing to write; by a clock:
+          // a branch with 0 V); V_AB is the voltage across the open contact
+          const k = 1 + C.spdtPos(c);
+          if (n[0] !== n[k]) { addI(n[0], 1, sub('I', c.name), r.i); addI(n[k], -1, sub('I', c.name), r.i); branches.push({ c, plus: n[0], minus: n[k], v: 0 }); }
+          if (n[1] !== n[2]) branches.push({ c: { name: 'AB,' + c.name }, plus: n[1], minus: n[2], v: r.v });
         }
       }
       let html = `<div class="hint">${t('eq_kcl')}</div>`;
@@ -1810,6 +1825,7 @@
         if (c.id === th.loadId) continue;
         const ts = C.terminals(c);
         if (c.type === 'vsource' || C.meterKind(c) === 'A' || (C.isSwitch(c) && C.isClosed(c))) { wires.push({ id: 'p' + c.id, x1: ts[0][0], y1: ts[0][1], x2: ts[1][0], y2: ts[1][1] }); continue; }
+        if (c.type === 'spdt') { const k = 1 + C.spdtPos(c); wires.push({ id: 'p' + c.id, x1: ts[0][0], y1: ts[0][1], x2: ts[k][0], y2: ts[k][1] }); continue; }
         if (c.type === 'isource' || C.meterKind(c) === 'V' || C.isSwitch(c)) continue;
         comps.push(c);
       }

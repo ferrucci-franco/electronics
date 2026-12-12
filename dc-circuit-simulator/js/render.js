@@ -551,7 +551,7 @@
     if (st.showNames && c.name) nameLines.push({ text: c.name, bold: true });
     // the value being changed (slider, wheel) is underlined by a halo
     // (a value of several lines, a source that varies: its value, then its frequency)
-    if (st.showValues && T.valueText) String(T.valueText(c, (v, u) => U.format(v, u, { digits: 4, trim: true }), tr)).split('\n').forEach((text, k) => nameLines.push({ text, color: col.muted, hl: !k && !!(S.overlay && S.overlay.live === c.id) }));
+    if (st.showValues && T.valueText) String(T.valueText(c, (v, u) => U.format(v, u, { digits: 4, trim: true }), tr)).split('\n').filter(Boolean).forEach((text, k) => nameLines.push({ text, color: col.muted, hl: !k && !!(S.overlay && S.overlay.live === c.id) }));
     const opts = [];
 
     if (T.terms.length === 2) {
@@ -761,6 +761,27 @@
         if (!real || Math.abs(r.ie) > 1e-12) arr([1.35, 1.25], [1.35, 1.95], real ? (r.ie > 0) !== pnp : !pnp);
       });
       for (const [lx, ly, dx, dy] of [[2.0, 0, 1, 0], [-1.2, -1.0, -1, 0], [-1.2, 1.0, -1, 0]]) {
+        const p = C.toWorld(c, lx, ly);
+        opts.push({ blocks: [{ wx: p[0], wy: p[1], dir: worldDir(c, dx, dy), lines }], marks });
+      }
+      return opts;
+    }
+
+    // changeover switch: the current entering its common terminal (arrow on that lead) and the voltage between
+    // its two contacts, V_AB = V(A) − V(B): the one across the open contact
+    if (c.type === 'spdt') {
+      const lines = nameLines.slice(), real = !!st.realDir;
+      if (r) {
+        if (st.showI) lines.push({ text: 'I ' + fmt(real ? Math.abs(r.i) : r.i, 'A'), color: col.cur, mono: true });
+        if (st.showV) lines.push({ text: 'VAB ' + fmt(r.v, 'V'), color: col.volt, mono: true });
+      }
+      const marks = [];
+      if (r && st.showI && (!real || Math.abs(r.i) > 1e-12)) marks.push(() => {
+        const a = C.toWorld(c, -1.95, -0.38), b = C.toWorld(c, -1.2, -0.38);
+        if (!real || r.i > 0) arrowScreen(this, S.view, a[0], a[1], b[0], b[1], col.cur, 1.6);
+        else arrowScreen(this, S.view, b[0], b[1], a[0], a[1], col.cur, 1.6);
+      });
+      for (const [lx, ly, dx, dy] of [[-0.4, -1.7, 0, -1], [-0.4, 1.7, 0, 1], [-2.3, -0.7, -1, 0], [-2.3, 0.7, -1, 0]]) {
         const p = C.toWorld(c, lx, ly);
         opts.push({ blocks: [{ wx: p[0], wy: p[1], dir: worldDir(c, dx, dy), lines }], marks });
       }

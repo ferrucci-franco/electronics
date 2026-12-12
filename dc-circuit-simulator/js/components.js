@@ -35,7 +35,6 @@
   // op-amp internal supplies: the local y of the upper side (−1, or +1 when mirrored) and the end of the stubs
   const opampUp = (c) => (c.flip ? 1 : -1);
   const SUP_END = 2.35, SUP_X = -0.6, SUP_Y0 = 1.3;   // stub: x, from the edge (|y| = 1.3) to |y| = SUP_END
-  const isClosed = (c) => (c.type === 'switch' ? !!c.props.closed : c.type === 'button' ? (c.props.nc === 'nc') !== pressed.has(c.id) : false);
 
   /* Varying sources: a voltage or current source can follow V + A·sin(2π f t) (or a triangle, or a square wave)
    * instead of a constant. A circuit with no capacitor and no inductor stays a DC circuit: each instant is solved
@@ -54,6 +53,31 @@
   const waveFreq = (c) => (c.props.f > 0 ? +c.props.f : c.props.speed && WAVE_T[c.props.speed] ? 1 / WAVE_T[c.props.speed] : F_DEF);
   const wavePeriod = (c) => 1 / waveFreq(c);
   const dutyOf = (c) => Math.max(0, Math.min(100, c.props.duty != null ? +c.props.duty : 50)) / 100;
+  /* Switches worked by a clock: a toggle switch (or a changeover switch, 'spdt') can open and close by itself,
+   * closed (on contact A) during the first duty·T of each period, open (on contact B) for the rest: the ideal
+   * switch of a chopper, with no gate drive to draw. Such a switch is not a wire that comes and goes (the nodes
+   * would change at every edge): it is an element of the circuit, a short circuit or an open circuit by the
+   * instant (see netlist.js). props.hold fixes its state (a copy of the circuit taken at one instant). */
+  const clocked = (c) => (c.type === 'switch' || c.type === 'spdt') && c.props.drive === 'clk';
+  const clkOn = (c, t) => {
+    if (c.props.hold != null) return !!c.props.hold;
+    const ph = (t === undefined ? wave.t : t) * waveFreq(c);
+    return ph - Math.floor(ph) < dutyOf(c);
+  };
+  const isClosed = (c, t) => (c.type === 'switch' ? (clocked(c) ? clkOn(c, t) : !!c.props.closed) : c.type === 'button' ? (c.props.nc === 'nc') !== pressed.has(c.id) : false);
+  // changeover switch: 0 = the common terminal on contact A, 1 = on contact B
+  const spdtPos = (c, t) => (clocked(c) ? (clkOn(c, t) ? 0 : 1) : c.props.pos === 'b' ? 1 : 0);
+  // a switch that a tap throws (not the push button, held; not one worked by a clock)
+  const toggles = (c) => (c.type === 'switch' || c.type === 'spdt') && !clocked(c);
+  const throwSwitch = (c) => { if (c.type === 'spdt') c.props.pos = c.props.pos === 'b' ? 'a' : 'b'; else c.props.closed = !c.props.closed; };
+  // something of the circuit follows the time by itself: a varying source, a switch worked by a clock
+  const varying = (c) => waving(c) || clocked(c);
+  const clkProps = () => [
+    { key: 'drive', type: 'select', options: ['drive_man', 'drive_clk'], vals: ['man', 'clk'], def: 'man', help: 'drive_help' },
+    { key: 'f', unit: 'Hz', def: 1000, min: 1e-3, max: 1e7, show: clocked },
+    { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: clocked }
+  ];
+  const clkText = (c, f) => f(waveFreq(c), 'Hz') + ' · ' + Math.round(dutyOf(c) * 100) + ' %';
   const srcValue = (c, t) => {
     const v = +c.props[srcKey(c)] || 0;
     if (!waving(c)) return v;
@@ -63,7 +87,7 @@
     return v + (+c.props.amp || 0) * Math.sin(2 * Math.PI * ph);
   };
   // the fractions of the period where the wave jumps or bends (the time steps end there)
-  const waveEdges = (c) => (c.props.wave === 'square' ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'tri' ? [0.25, 0.75] : null);
+  const waveEdges = (c) => (clocked(c) ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'square' ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'tri' ? [0.25, 0.75] : null);
   const sine = (c) => c.props.wave === 'sine';
   const square = (c) => c.props.wave === 'square';
   const tri = (c) => c.props.wave === 'tri';
@@ -160,8 +184,14 @@
     voltmeter: { prefix: 'VM', terms: [[-2, 0], [2, 0]], box: [-2, -1, 2, 1], defRot: 1, props: [] },
     switch: {
       prefix: 'S', terms: [[-2, 0], [2, 0]], box: [-2, -1.15, 2, 0.45],
-      props: [{ key: 'closed', type: 'bool', def: false }],
-      valueText: (c, f, t) => t(c.props.closed ? 'sw_closed' : 'sw_open')
+      props: [{ key: 'closed', type: 'bool', def: false, show: c => !clocked(c) }].concat(clkProps()),
+      valueText: (c, f, t) => (clocked(c) ? clkText(c, f) : t(c.props.closed ? 'sw_closed' : 'sw_open'))
+    },
+    // changeover switch (SPDT): the common terminal goes to contact A or to contact B
+    spdt: {
+      prefix: 'S', terms: [[-2, 0], [2, -1], [2, 1]], termNames: ['C', 'A', 'B'], box: [-2, -1.85, 2, 1.85],
+      props: [{ key: 'pos', type: 'select', options: ['spdt_a', 'spdt_b'], vals: ['a', 'b'], def: 'a', show: c => !clocked(c) }].concat(clkProps()),
+      valueText: (c, f) => (clocked(c) ? clkText(c, f) : '')
     },
     button: {
       prefix: 'S', terms: [[-2, 0], [2, 0]], box: [-2, -1.6, 2, 0.75],
@@ -309,7 +339,7 @@
   // passive elements always use the passive convention (the current arrow enters through +): flipping the
   // voltage reference flips the current reference with it. Only the sources can take the generator convention.
   const isDyn = (c) => c.type === 'capacitor' || c.type === 'inductor';
-  const passiveOnly = (c) => c.type === 'resistor' || c.type === 'lamp' || isDyn(c) || isDiode(c) || isSwitch(c);
+  const passiveOnly = (c) => c.type === 'resistor' || c.type === 'lamp' || isDyn(c) || isDiode(c) || isSwitch(c) || c.type === 'spdt';
   // incandescent lamp: a resistance V_n²/P_n; brightness ~ P/P_n; above about 1.1 V_n it overheats
   const lampState = (c, r) => {
     if (!r) return null;
@@ -374,6 +404,11 @@
   /* ---------- symbols ---------- */
   // P is a pen in the local frame: P.line(pts), P.poly(pts, fill), P.circle(x, y, r, fill), P.plus(x, y, s),
   // P.minus(x, y, s), P.text(x, y, str, size), P.arrow(x1, y1, x2, y2, head). Glyphs stay upright on screen.
+  // the small square wave next to a switch worked by a clock
+  function clkMark(P, x, y) {
+    const w = 0.3, h = 0.3;
+    P.line([[x - 2 * w, y + h / 2], [x - w, y + h / 2], [x - w, y - h / 2], [x, y - h / 2], [x, y + h / 2], [x + w, y + h / 2], [x + w, y - h / 2], [x + 2 * w, y - h / 2]], 0.6);
+  }
   const SYM = {
     resistor(P, c, us) {
       if (us) {
@@ -599,14 +634,31 @@
     // toggle switch: the blade pivots on the left contact
     // USA: contacts drawn as small circles; IEC 60617: the blade leaves the lead itself, no circles
     switch(P, c, us) {
+      const on = isClosed(c);
       if (!us) {
         P.line([[-2, 0], [-0.9, 0]]); P.line([[0.9, 0], [2, 0]]);
-        P.line(c.props.closed ? [[-0.9, 0], [1.15, -0.2]] : [[-0.9, 0], [1, -0.95]]);
-        return;
+        P.line(on ? [[-0.9, 0], [1.15, -0.2]] : [[-0.9, 0], [1, -0.95]]);
+      } else {
+        P.line([[-2, 0], [-1, 0]]); P.line([[1, 0], [2, 0]]);
+        P.circle(-1, 0, 0.14, true); P.circle(1, 0, 0.14, true);
+        P.line(on ? [[-1, 0], [1.05, -0.2]] : [[-1, 0], [0.75, -0.95]]);
       }
-      P.line([[-2, 0], [-1, 0]]); P.line([[1, 0], [2, 0]]);
-      P.circle(-1, 0, 0.14, true); P.circle(1, 0, 0.14, true);
-      P.line(c.props.closed ? [[-1, 0], [1.05, -0.2]] : [[-1, 0], [0.75, -0.95]]);
+      if (clocked(c)) clkMark(P, 0, 0.72);
+    },
+    // changeover switch: the blade pivots on the common contact (left) and rests on A (up) or on B (down)
+    spdt(P, c, us) {
+      const up = spdtPos(c) === 0, y = up ? -1 : 1;
+      P.line([[2, -1], [0.9, -1]]); P.line([[2, 1], [0.9, 1]]);
+      if (!us) {
+        P.line([[-2, 0], [-0.9, 0]]);
+        P.line([[-0.9, 0], [1.05, y * 0.88]]);
+      } else {
+        P.line([[-2, 0], [-1, 0]]);
+        P.circle(-1, 0, 0.14, true); P.circle(0.9, -1, 0.14, true); P.circle(0.9, 1, 0.14, true);
+        P.line([[-1, 0], [0.82, y * 0.9]]);
+      }
+      P.text(1.5, -1.52, 'A', 0.5); P.text(1.5, 1.55, 'B', 0.5);
+      if (clocked(c)) clkMark(P, 0.25, up ? 0.78 : -0.78);
     },
     // push button with its return spring. USA: a bar on a plunger; normally open = bar above the contacts,
     // normally closed = bar under them; pressing pushes the bar down. IEC 60617: a make (NO) or break (NC,
@@ -682,7 +734,7 @@
     }
   };
 
-  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, terminals, hit, bounds, SYM };
+  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, clkOn, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, terminals, hit, bounds, SYM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).comp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

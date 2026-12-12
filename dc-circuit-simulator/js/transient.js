@@ -60,7 +60,8 @@
   }
 
   function setSources(ckt, t) {
-    for (const el of ckt.elements) if (el.at) { if (el.type === 'V') el.V = el.at(t); else if (el.type === 'I') el.I = el.at(t); }
+    // (el.sw: a contact worked by a clock, a short circuit or an open circuit by the instant)
+    for (const el of ckt.elements) if (el.at) { if (el.sw) el.type = el.at(t) ? 'AM' : 'VM'; else if (el.type === 'V') el.V = el.at(t); else if (el.type === 'I') el.I = el.at(t); }
   }
   function clearStep(ckt) { for (const el of ckt.elements) if (el.tr) delete el.tr; }
 

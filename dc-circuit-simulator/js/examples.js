@@ -266,6 +266,16 @@
         sw: { y: [['C1', 'v']], t: 1 }
       }
     },
+    rcspdt: {
+      t: { en: 'RC circuit with a changeover switch', fr: 'Circuit RC avec un inverseur', es: 'Circuito RC con un conmutador' },
+      d: { en: 'One switch does it all: on A, C1 charges from V1 through R1 (τ = R1·C1 = 1 ms); on B, it discharges through the same R1. Select S1 and tap it to throw it. In its properties, "Operated: by a clock" makes it switch by itself: the square wave of the RC, with no generator.', fr: 'Un seul interrupteur fait tout : sur A, C1 se charge depuis V1 à travers R1 (τ = R1·C1 = 1 ms) ; sur B, il se décharge dans la même R1. Sélectionnez S1 et touchez-le pour le basculer. Dans ses propriétés, « Commande : par une horloge » le fait commuter tout seul : le créneau du RC, sans générateur.', es: 'Una sola llave hace todo: en A, C1 se carga desde V1 a través de R1 (τ = R1·C1 = 1 ms); en B, se descarga sobre la misma R1. Seleccione S1 y tóquelo para cambiarlo de posición. En sus propiedades, «Mando: por reloj» lo hace conmutar solo: la onda cuadrada del RC, sin generador.' },
+      s: {
+        c: [['vsource', 'V1', 0, 5, 1, { V: 10 }], ['spdt', 'S1', 6, 3, 2, { pos: 'a' }, true], ['resistor', 'R1', 10, 3, 0, { R: 1000 }],
+          ['capacitor', 'C1', 14, 6, 1, { C: 1e-6 }], ['ground', '', 8, 9, 0]],
+        w: [[[0, 3], [0, 2], [4, 2]], [[4, 4], [4, 9]], [[12, 3], [14, 3], [14, 4]], [[0, 7], [0, 9], [14, 9], [14, 8]]],
+        sw: { y: [['C1', 'v']], t: 1 }
+      }
+    },
     rcsquare: {
       t: { en: 'RC circuit with a square wave', fr: 'Circuit RC attaqué par un signal carré', es: 'Circuito RC con una onda cuadrada' },
       d: { en: 'Vin switches between 0 and 5 V at 100 Hz; τ = R1·C1 = 1 ms, so the capacitor has time to charge and discharge. Raise the frequency to 1 kHz, or R1 to 10 kΩ: it no longer has. Compare Transient and Steady state.', fr: 'Vin bascule entre 0 et 5 V à 100 Hz ; τ = R1·C1 = 1 ms : le condensateur a le temps de se charger et de se décharger. Montez la fréquence à 1 kHz, ou R1 à 10 kΩ : il ne l’a plus. Comparez Transitoire et Régime permanent.', es: 'Vin conmuta entre 0 y 5 V a 100 Hz; τ = R1·C1 = 1 ms: el capacitor tiene tiempo de cargarse y descargarse. Suba la frecuencia a 1 kHz, o R1 a 10 kΩ: ya no lo tiene. Compare Transitorio y Régimen permanente.' },
@@ -328,6 +338,18 @@
           ['ground', '', 0, 8, 0], ['ground', '', 9, 8, 0], ['ground', '', 18, 9, 0]],
         w: [[[0, 4], [3, 4]], [[7, 4], [9, 4]], [[9, 6], [9, 8]], [[8, 4], [8, 1], [10, 1]], [[14, 1], [16, 1], [16, 5]], [[15, 5], [18, 5]]],
         sw: { y: [['Vin', 'v'], ['RL', 'v']], t: 1 }
+      }
+    },
+    bucksw: {
+      t: { en: 'Buck converter with an ideal switch', fr: 'Hacheur série (buck) à interrupteur idéal', es: 'Fuente buck con llave ideal' },
+      d: { en: 'S1 opens and closes by itself at 20 kHz (duty cycle D = 50 %): no transistor, no gate drive. While it is closed the current of L1 rises; while it is open it goes on through D1 and falls. L1 and C1 smooth the pulses: V_out ≈ D·V_in. Transient shows the start-up, Steady state the ripple. Change the duty cycle of S1, or raise RL to 200 Ω (discontinuous conduction).', fr: 'S1 s’ouvre et se ferme tout seul à 20 kHz (rapport cyclique D = 50 %) : ni transistor ni commande de grille. Fermé, le courant de L1 monte ; ouvert, il continue par D1 et descend. L1 et C1 lissent les impulsions : V_s ≈ D·V_e. Le transitoire montre le démarrage, le régime permanent l’ondulation. Changez le rapport cyclique de S1, ou montez RL à 200 Ω (conduction discontinue).', es: 'S1 abre y cierra sola a 20 kHz (ciclo de trabajo D = 50 %): sin transistor ni excitación de compuerta. Cerrada, la corriente de L1 sube; abierta, sigue por D1 y baja. L1 y C1 alisan los pulsos: V_o ≈ D·V_i. El transitorio muestra el arranque, el régimen permanente el rizado. Cambie el ciclo de trabajo de S1, o suba RL a 200 Ω (conducción discontinua).' },
+      s: {
+        c: [['vsource', 'Vin', 0, 5, 1, { V: 12 }], ['switch', 'S1', 6, 2, 0, { drive: 'clk', f: 20000, duty: 50 }], ['diode', 'D1', 12, 6, 3],
+          ['inductor', 'L1', 19, 2, 0, { L: 1e-3 }], ['capacitor', 'C1', 27, 6, 1, { C: 4.7e-5 }], ['resistor', 'RL', 34, 6, 1, { R: 10 }], ['ground', '', 19, 10, 0]],
+        w: [[[0, 3], [0, 2], [4, 2]], [[8, 2], [17, 2]], [[12, 2], [12, 4]], [[21, 2], [34, 2], [34, 4]], [[27, 2], [27, 4]],
+          [[0, 7], [0, 10], [34, 10], [34, 8]], [[12, 8], [12, 10]], [[27, 8], [27, 10]]],
+        sw: { y: [['L1', 'i'], ['RL', 'v']], t: 1 },
+        sim: { tz: 7 }
       }
     },
     buck: {

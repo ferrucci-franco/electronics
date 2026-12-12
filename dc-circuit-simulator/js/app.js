@@ -165,8 +165,7 @@
     // and B, or with the load element)
     if (app.thev && !tick) computeThevenin();
     app.wireCur = res.ok ? N.wireCurrents(net, res, S) : new Map();
-    // closed switches: 0 V, and the current that the wire graph gives them (indeterminate inside a loop)
-    if (res.ok) for (const [id, s] of app.wireCur.sw) res.el[id] = { v: 0, i: s.i, tc: [s.i, -s.i], p: 0, state: null, loop: s.loop };
+    if (res.ok) closedSwitches(res, app.wireCur);
     if (!live) app.flowPeak = 0;
     buildFlow();
     if (!live) app.ui && app.ui.update();
@@ -175,13 +174,26 @@
     if (!tick) app.syncWave();
     else if (app.ui && app.ui.syncWaveChip) app.ui.syncWaveChip();
   }
+  // closed switches: 0 V, and the current that the wire graph gives them (indeterminate inside a loop).
+  // A changeover switch: i is the current that enters its common terminal, v the voltage across the open
+  // contact (common → that contact); tc: the currents that enter at the common terminal, at A and at B
+  function closedSwitches(res, wc) {
+    for (const [id, s] of wc.sw) {
+      if (s.sw && s.sw.type === 'spdt') {
+        // (the contact the wire graph went through: where its piece ends)
+        const tb = C.terminals(s.sw)[2], onB = Math.abs(tb[0] - s.x2) < 1e-6 && Math.abs(tb[1] - s.y2) < 1e-6;
+        const open = res.el[id];
+        res.el[id] = { v: open ? open.v : 0, i: s.i, tc: onB ? [s.i, 0, -s.i] : [s.i, -s.i, 0], p: 0, state: null, loop: s.loop };
+      } else res.el[id] = { v: 0, i: s.i, tc: [s.i, -s.i], p: 0, state: null, loop: s.loop };
+    }
+  }
   // a solution of the simulation dressed like the one shown (the oscilloscope reads the switches and the
   // potentiometers from it)
   app.dress = function (res, net, wires) {
     if (!res || !res.ok) return res;
     if (!res.dressed) { mergeRGB(res); res.dressed = 1; }
     if (wires && res.dressed < 2) {
-      try { const wc = N.wireCurrents(net || app.net, res, S); for (const [id, s] of wc.sw) res.el[id] = { v: 0, i: s.i, tc: [s.i, -s.i], p: 0, state: null, loop: s.loop }; } catch (e) { /* (not that netlist) */ }
+      try { closedSwitches(res, N.wireCurrents(net || app.net, res, S)); } catch (e) { /* (not that netlist) */ }
       res.dressed = 2;
     }
     return res;
@@ -191,7 +203,8 @@
    * page of the oscilloscope always takes the same seconds on screen), the circuit is solved again about 30
    * times a second (without capacitors or inductors each instant is a DC operating point; with them the
    * simulation moves on); the panel follows a few times a second ---------- */
-  app.waving = () => !!(app.circuit && app.circuit.comps.some(C.waving));
+  // (a varying source or a switch worked by a clock)
+  app.waving = () => !!(app.circuit && app.circuit.comps.some(C.varying));
   // something moves with the time (the Play button, the oscilloscope)
   app.timed = () => app.waving() || app.sim.active;
   const running = () => (app.sim.active ? app.sim.runs() : app.waving());
@@ -348,6 +361,14 @@
         if (!a || !b) continue;
         // terminals A, B, W; halves AW and WB in the passive convention A → W → B
         res.el[c.id] = { tc: [a.tc[0], b.tc[1], a.tc[1] + b.tc[0]], p: a.p + b.p, aw: { v: a.v, i: a.i }, wb: { v: b.v, i: b.i }, state: null };
+        continue;
+      }
+      // a changeover switch worked by a clock: its two contacts (one closed, the other open)
+      if (c.type === 'spdt') {
+        const a = res.el[c.id + '#a'], b = res.el[c.id + '#b'];
+        if (!a || !b) continue;
+        // (the closed one has 0 V across it, the open one carries no current; v is V_AB = V(A) − V(B))
+        res.el[c.id] = { v: b.v - a.v, i: a.tc[0] + b.tc[0], tc: [a.tc[0] + b.tc[0], a.tc[1], b.tc[1]], p: 0, state: null };
         continue;
       }
       if (c.type !== 'rgbled') continue;
@@ -564,6 +585,19 @@
       if (!r) continue;
       const ts = C.terminals(c);
       if (ts.length === 2) segs.push({ x1: ts[0][0], y1: ts[0][1], x2: ts[1][0], y2: ts[1][1], i: r.i });
+      else if (c.type === 'spdt') {
+        // from the common terminal along the blade to the contact that carries the current
+        for (const [j, y] of [[1, -1], [2, 1]]) {
+          if (!r.tc[j]) continue;
+          const path = [[-2, 0], [-0.9, 0], [0.9, y], [2, y]];
+          let off = 0;
+          for (let k = 0; k + 1 < path.length; k++) {
+            const a = C.toWorld(c, path[k][0], path[k][1]), b = C.toWorld(c, path[k + 1][0], path[k + 1][1]);
+            segs.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], i: -r.tc[j], off });
+            off += Math.hypot(b[0] - a[0], b[1] - a[1]);
+          }
+        }
+      }
       else if (c.type === 'pot') {
         // the dots follow the real path: along the track from A to the wiper contact and out through the wiper
         // arrow to W; the rest of the track carries the W–B current to B
@@ -910,7 +944,8 @@
     // so that they fit too (a few rounds, as their placement depends on the zoom)
     const b = app.circuitBounds(app.circuit);
     for (let k = 0; b && R.w > 0 && k < 7; k++) {
-      try { R.draw(stateForRender()); } catch (e) { break; }
+      // (with the readings that come on pause, so that they fit too when the time is stopped)
+      try { R.draw(Object.assign(stateForRender(), { live: false })); } catch (e) { break; }
       let x0 = b[0] * v.scale + v.ox, y0 = b[1] * v.scale + v.oy, x1 = b[2] * v.scale + v.ox, y1 = b[3] * v.scale + v.oy;
       for (const rs of (R.labelRects ? R.labelRects.values() : [])) for (const r of rs) {
         x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]);

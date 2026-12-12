@@ -22,9 +22,9 @@
   /* The natural behaviour of a circuit around a state: time constants and oscillations, from the eigenvalues
    * of the circuit linearised there. { taus: [τ…] (s, slowest first), osc: [{ f, tau }…], span: a length of
    * time that shows it all (0: nothing to go by) } or null. */
-  function natural(ckt, st, tempC) {
+  function natural(ckt, st, tempC, t) {
     let m = null;
-    try { m = T.modes(ckt, st || T.initial(ckt), 0, { tempC }); } catch (e) { m = null; }
+    try { m = T.modes(ckt, st || T.initial(ckt), t || 0, { tempC }); } catch (e) { m = null; }
     if (!m) return null;
     let lmax = 0;
     for (const z of m.eig) lmax = Math.max(lmax, Math.hypot(z.re, z.im));
@@ -72,7 +72,7 @@
     sim.viewSpan = function () {
       if (sim.active) return sim.span;
       let Ts = 0;
-      for (const c of app.circuit.comps) if (C.waving(c)) Ts = Math.max(Ts, C.wavePeriod(c));
+      for (const c of app.circuit.comps) if (C.varying(c)) Ts = Math.max(Ts, C.wavePeriod(c));
       return 2 * Ts * Math.pow(2, sim.zoomOf());
     };
     // seconds of the circuit per second on screen
@@ -80,10 +80,13 @@
     // (is there something that moves with the time?)
     sim.runs = () => sim.active && !sim.stuck && (sim.mode() === 'tr' || !!(sim.ss && sim.ss.table));
 
-    const sigOf = (net) => JSON.stringify([net.ckt.nodeCount, net.ckt.elements.map(el => (el.at ? Object.assign({}, el, { V: 0, I: 0 }) : T.isDyn(el) ? Object.assign({}, el, { v0: 0, i0: 0 }) : el)),
-      app.circuit.comps.filter(C.waving).map(c => c.props), tempC()]);
+    // (a contact worked by a clock is the same element open or closed)
+    const sigOf = (net) => JSON.stringify([net.ckt.nodeCount, net.ckt.elements.map(el => (el.sw ? Object.assign({}, el, { type: 'SW' }) : el.at ? Object.assign({}, el, { V: 0, I: 0 }) : T.isDyn(el) ? Object.assign({}, el, { v0: 0, i0: 0 }) : el)),
+      app.circuit.comps.filter(C.varying).map(c => c.props), tempC()]);
     const icOf = (net) => JSON.stringify(net.ckt.elements.filter(T.isDyn).map(el => [el.id, el.v0 || 0, el.i0 || 0]));
-    const swOf = () => JSON.stringify(app.circuit.comps.filter(C.isSwitch).map(c => [c.id, C.isClosed(c)]));
+    // (the switches thrown by hand: those worked by a clock are part of the circuit)
+    const hand = (c) => (C.isSwitch(c) || c.type === 'spdt') && !C.clocked(c);
+    const swOf = () => JSON.stringify(app.circuit.comps.filter(hand).map(c => [c.id, c.type === 'spdt' ? C.spdtPos(c) : C.isClosed(c)]));
     // (which element is between which nodes: when it changes, the solutions kept no longer read with this netlist)
     const topoOf = (net) => net.ckt.nodeCount + '|' + net.ckt.elements.map(el => el.id + ':' + (el.n || []).join('.')).join(',');
 
@@ -105,10 +108,14 @@
     // the circuits obtained by throwing one switch (the time constants of a circuit whose switch is still open)
     function variants(net) {
       const out = [net.ckt];
-      const sws = app.circuit.comps.filter(C.isSwitch).slice(0, 5);
+      const sws = app.circuit.comps.filter(c => hand(c) || C.clocked(c)).slice(0, 5);
+      const withProps = (sw, props) => N.build({ comps: app.circuit.comps.map(c => (c === sw ? Object.assign({}, c, { props: Object.assign({}, c.props, props) }) : c)), wires: app.circuit.wires, nodeNames: app.circuit.nodeNames }).ckt;
       for (const sw of sws) {
         try {
-          if (sw.type === 'button') {
+          // (a clock: the circuit with the switch held in its other state)
+          if (C.clocked(sw)) out.push(withProps(sw, { hold: !C.clkOn(sw, 0) }));
+          else if (sw.type === 'spdt') out.push(withProps(sw, { pos: sw.props.pos === 'b' ? 'a' : 'b' }));
+          else if (sw.type === 'button') {
             const had = C.pressed.has(sw.id);
             if (had) C.pressed.delete(sw.id); else C.pressed.add(sw.id);
             try { out.push(N.build(app.circuit).ckt); } finally { if (had) C.pressed.add(sw.id); else C.pressed.delete(sw.id); }
@@ -410,8 +417,10 @@
     sim.natural = function () {
       if (!sim.active || !sim.ckt) return null;
       const st = sim.mode() === 'ss' ? (sim.ss && sim.ss.st) || null : sim.st;
-      const key = sig + '|' + (st && st.eff ? JSON.stringify(st.eff) : '');
-      if (key !== natKey) { natKey = key; natVal = natural(sim.ckt, st, tempC()); }
+      // (with a switch worked by a clock: as it is at this instant)
+      const now = C.wave.t, clk = sim.ckt.elements.filter(el => el.sw).map(el => el.at(now)).join('');
+      const key = sig + '|' + (st && st.eff ? JSON.stringify(st.eff) : '') + '|' + clk;
+      if (key !== natKey) { natKey = key; natVal = natural(sim.ckt, st, tempC(), now); }
       return natVal;
     };
     return sim;
