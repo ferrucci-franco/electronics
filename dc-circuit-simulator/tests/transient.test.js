@@ -29,7 +29,7 @@ function run(ckt, t1, hmax, onStep) {
   if (!s0.ok) throw new Error('no start');
   st = s0.st;
   let steps = 0;
-  const r = T.advance(ckt, st, s0.dt, t1, { hmax, onStep: (t, res, s, ev) => { steps++; if (onStep) onStep(t, res, s, ev); } });
+  const r = T.advance(ckt, st, s0.dt, t1, { hmax, onStep: (t, res, s, ev, pre) => { steps++; if (onStep) onStep(t, res, s, ev, pre); } });
   r.steps = steps; r.res0 = s0.res;
   return r;
 }
@@ -281,6 +281,28 @@ function run(ckt, t1, hmax, onStep) {
   truthy('astable rises ' + rises.length, rises.length >= 4);
   truthy('astable steps ' + r.steps, r.steps < 4000);
   if (rises.length >= 4) near('astable period', rises[3] - rises[2], Tosc, 0.03);
+}
+// 22. steady state of a series RLC on a square source (the inductor's current moves fast at each edge: the
+// start and the end of the period must be compared at the same side of the jump), against the transient
+// after many periods
+{
+  const mk = () => ({ nodeCount: 4, elements: [square(V('V1', 1, 0, 5.06), 5.06, 0, 50, 0.5), R('R1', 1, 2, 100), Ind('L1', 2, 3, 0.1), Cap('C1', 3, 0, 1e-5)] });
+  const r = T.steady(mk(), 0.02, { table: true, hmax: 0.02 / 200 });
+  truthy('rlc square steady ok ' + r.reason, r.ok);
+  truthy('rlc square steady iters ' + r.iters + '/' + r.periods, r.ok && r.iters <= 3 && r.periods <= 2);
+  let vEnd = NaN, iEnd = NaN;
+  // (both just before the rising edge that ends a period)
+  const tr = run(mk(), 0.2, 0.02 / 200, (t, res, st, ev, pre) => { if (pre && t > 0.2 - 1e-9) { vEnd = res.el.C1.v; iEnd = res.el.L1.i; } });
+  truthy('rlc square transient ok', tr.ok);
+  if (r.ok) {
+    const last = r.table.find(s => s.t >= 0.02 * (1 - 1e-9));
+    nearAbs('rlc square steady v_C', last.res.el.C1.v, vEnd, 2e-3);
+    nearAbs('rlc square steady i_L', last.res.el.L1.i, iEnd, 2e-5);
+  }
+  // a circuit that rings thousands of times between two edges of its source: still found (given the time)
+  const ring = { nodeCount: 4, elements: [square(V('V1', 1, 0, 5), 5, 0, 2.4, 0.5), R('R1', 1, 2, 1.02), Ind('L1', 2, 3, 0.0121), Cap('C1', 3, 0, 2.44e-8)] };
+  const r2 = T.steady(ring, 1 / 2.4, { hmax: 1 / 2.4 / 200, until: Date.now() + 20000 });
+  truthy('ringing rlc steady ok ' + r2.reason, r2.ok);
 }
 
 console.log(`${count - fails}/${count} checks passed`);

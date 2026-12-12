@@ -56,10 +56,10 @@
       tf: 0,                  // how far the transient has been computed
       st: null, rec: [], ghost: null,   // state at tf; solutions of the page [{ t, res, st }]; the page before
       ss: null,               // steady state: { dc, res } | { T, table } | { fail }
-      err: null, stuck: false, note: null, ver: 0, ckt: null,
+      err: null, stuck: false, note: null, ver: 0, ckt: null, ssBad: null, key: '',
       epoch: 0                // counts the fresh starts (t = 0 again, another time scale)
     };
-    let sig = '', icSig = '', swSig = '', topoSig = '', spanKey = '', wasMode = '', natKey = '', natVal = null;
+    let sig = '', icSig = '', swSig = '', topoSig = '', spanKey = '', wasMode = '', natKey = '', natVal = null, preKey = '';
     const tempC = () => app.settings.tempC;
     const cfg = () => app.circuit.sim || {};
     sim.mode = () => (cfg().ss ? 'ss' : 'tr');
@@ -89,8 +89,11 @@
 
     function clear() {
       sim.st = null; sim.rec = []; sim.ghost = null; sim.ss = null; sim.err = null; sim.stuck = false; sim.note = null; sim.ckt = null;
-      sig = icSig = swSig = topoSig = spanKey = wasMode = ''; natKey = ''; natVal = null;
+      sig = icSig = swSig = topoSig = spanKey = wasMode = ''; natKey = ''; natVal = null; preKey = ''; sim.ssBad = null; sim.key = '';
     }
+    // why this circuit has no steady state to show ('slow', 'noperiodic', 'nocommon', 'nosol', 'dc'), when that
+    // is known; null otherwise
+    sim.ssWhy = () => (sim.active && sim.ssBad && sim.ssBad.key === sim.key ? sim.ssBad.why : null);
     sim.clear = clear;
     const push = (s) => {
       sim.rec.push(s);
@@ -294,11 +297,31 @@
       const s2 = sigOf(net), ic2 = icOf(net), sw2 = swOf(), tp2 = topoOf(net);
       const changed = s2 !== sig, icChanged = ic2 !== icSig, swChanged = sw2 !== swSig || tp2 !== topoSig;
       if (!live || !spanKey) timeScale(net, s2);
+      const key = s2 + ic2;
+      sim.key = key;
       if (mode === 'ss') {
         sig = s2; icSig = ic2; swSig = sw2; topoSig = tp2; wasMode = mode;
         sim.st = null; sim.rec = []; sim.ghost = null; sim.err = null; sim.stuck = false; sim.note = null;
-        steadyCalc(net, live, s2 + ic2);
+        steadyCalc(net, live, key);
+        // (worked out in full: this circuit has a steady state, or has none and why)
+        const ss = sim.ss;
+        if (ss && ss.full && ss.key === key) {
+          const why = ss.fail ? ss.fail : ss.dc && !(ss.res && ss.res.ok) ? 'dc' : null;
+          sim.ssBad = why ? { key, why } : null;
+        }
         return seekSteady();
+      }
+      // what is known at once, without working the steady state out: sources with no common period, constant
+      // sources and no DC operating point
+      if (!live && preKey !== key) {
+        preKey = key;
+        let why = null;
+        try {
+          const Tc = T.periodOf(ckt);
+          if (Tc === 0) why = 'nocommon';
+          else if (Tc === null && !T.dcState(ckt, 0, { tempC: tempC(), prevStates: app.prevStates }).ok) why = 'dc';
+        } catch (e) { why = null; }
+        if (why || !(sim.ssBad && sim.ssBad.key === key)) sim.ssBad = why ? { key, why } : null;
       }
       sim.ss = null;
       if (!sim.st || icChanged || wasMode !== 'tr') { restart(ckt); settleNow(ckt, true); }

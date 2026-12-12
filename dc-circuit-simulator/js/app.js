@@ -134,6 +134,16 @@
     app.net = net;
     // with capacitors or inductors the solution comes from the simulation in time
     let res = app.sim.sync(net, live);
+    // asked for its steady state, a circuit that has none is shown in time again, with a word on why (and the
+    // button of the steady state is dimmed as long as the circuit stays the same)
+    if (!live && app.sim.active && app.sim.mode() === 'ss' && app.sim.ssWhy()) {
+      const why = app.sim.ssWhy();
+      const o = Object.assign({}, app.circuit.sim);
+      delete o.ss;
+      if (Object.keys(o).length) app.circuit.sim = o; else delete app.circuit.sim;
+      res = app.sim.sync(net, live);
+      if (app.toast) app.toast(app.ssText(why), 8000);
+    }
     if (!res && app.sim.active) res = { ok: false, issues: [{ level: 'error', code: 'noconv', ids: [] }] };
     if (!res) {
       res = S.solve(net.ckt, { prevStates: app.prevStates, tempC: app.settings.tempC, prevV: app.prevV && app.prevV.length === net.ckt.nodeCount ? app.prevV : null });
@@ -223,8 +233,14 @@
     if (!app.sim.active) C.wave.t = 0;
     app.circuitChanged(false);
   };
+  app.ssText = (why) => app.t('iss_ss_' + (why === 'slow' || why === 'noperiodic' ? 'slow' : why === 'nocommon' ? 'np' : why === 'dc' ? 'dc' : 'none'));
   app.simMode = function (ss) {
     if (!!(app.circuit.sim && app.circuit.sim.ss) === !!ss) return;
+    // (known to have none: said again, not tried again — unless it only ran out of time)
+    if (ss && app.sim.ssWhy()) {
+      if (app.sim.ssWhy() !== 'slow') { app.toast(app.ssText(app.sim.ssWhy()), 8000); return; }
+      app.sim.ssBad = null;
+    }
     const o = Object.assign({}, app.circuit.sim);
     if (ss) o.ss = 1; else delete o.ss;
     if (Object.keys(o).length) app.circuit.sim = o; else delete app.circuit.sim;

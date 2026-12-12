@@ -313,7 +313,9 @@
     opts = opts || {};
     const els = dynOf(ckt), n = els.length;
     const hmax = opts.hmax || T / 128;
-    const base = { hmax, tempC: opts.tempC, until: opts.until, maxSteps: opts.maxSteps || 6000 };
+    // (a period of very many steps, a circuit that rings fast between two edges of a slow source: the time allowed
+    // is what stops it, when one is given)
+    const base = { hmax, tempC: opts.tempC, until: opts.until, maxSteps: opts.maxSteps || (opts.until ? 400000 : 6000) };
     const key = (el) => (el.type === 'C' ? 'v' : 'i');
     const vec = (st) => els.map(el => st.x[el.id][key(el)]);
     const withVec = (st, x) => {
@@ -324,18 +326,23 @@
     const hs = hmax * HS;
     const late = () => opts.until && Date.now() > opts.until;
     // one period from the state st (made consistent first); grid: replayed; rec, table: recorded
+    // (from: st itself, the state as the period finds it; end: the state as the period leaves it, that is
+    // before the jump of a source that falls on its last instant, which belongs to the next period. The two
+    // are compared like with like: the negligible time taken at a jump is not counted twice.)
     const period = (st, grid, rec, table) => {
       const s0 = settle(ckt, Object.assign({}, st, { sc: null }), 0, hs, base);
       if (!s0.ok) return { ok: false, res: s0.res };
       const start = s0.st;
       start.h = st.h;
       if (table) table.push({ t: 0, res: s0.res, st: start });
+      let before = null;
       const r = advance(ckt, start, s0.dt, T, Object.assign({}, base, {
         grid,
-        onStep: (t, res, s, evn, pre) => { if (rec && !pre) rec.push({ t, s: !!evn }); if (table) table.push({ t, res, st: s }); }
+        onStep: (t, res, s, evn, pre) => { if (pre) before = { t, s }; if (rec && !pre) rec.push({ t, s: !!evn }); if (table) table.push({ t, res, st: s }); }
       }));
       if (!r.ok || r.part) return { ok: false, res: r.res, part: r.part };
-      return { ok: true, start, end: r.st };
+      const end = before && before.t >= T * (1 - 1e-9) ? Object.assign({}, before.s, { h: r.st.h, sc: r.st.sc }) : r.st;
+      return { ok: true, from: st, start, end };
     };
     const RTOL = 2e-4;
     // a period, and how far its end is from its start (e, relative to the size of each state over the period)
@@ -344,7 +351,7 @@
       const p = period(st, null, grid, null);
       if (!p.ok) return p;
       p.grid = grid;
-      p.x0 = vec(p.start); p.x1 = vec(p.end);
+      p.x0 = vec(p.from); p.x1 = vec(p.end);
       const sc = p.end.sc;
       p.scale = els.map((el, j) => Math.max(sc.x[el.id] || 0, Math.abs(p.x0[j]), 1e-3 * (el.type === 'C' ? sc.vg : sc.ig), el.type === 'C' ? 1e-9 : 1e-12));
       p.e = n ? Math.max(...p.x1.map((v, j) => Math.abs(v - p.x0[j]) / p.scale[j])) : 0;
@@ -352,13 +359,13 @@
     };
     const done = (p, iters, periods) => {
       const table = opts.table ? [] : null;
-      if (table) { const pf = period(p.start, null, null, table); if (!pf.ok) return { ok: false, reason: pf.part ? 'slow' : 'nosol', res: pf.res, st: p.start }; }
+      if (table) { const pf = period(p.from, null, null, table); if (!pf.ok) return { ok: false, reason: pf.part ? 'slow' : 'nosol', res: pf.res, st: p.start }; }
       return { ok: true, st: p.start, iters, periods, table, err: p.e };
     };
     const fail = (p, st) => ({ ok: false, reason: p.part || late() ? 'slow' : 'nosol', res: p.res, st });
     // Newton's step from the trial p: the period map differentiated on the frozen time grid of p
     const newton = (p) => {
-      const f0 = period(p.start, p.grid, null, null);
+      const f0 = period(p.from, p.grid, null, null);
       if (!f0.ok) return null;
       const y0 = vec(f0.end), x0 = p.x0, scale = p.scale;
       const J = [];
@@ -366,7 +373,7 @@
       for (let j = 0; j < n; j++) {
         const d = 1e-3 * scale[j];
         const xp = x0.slice(); xp[j] += d;
-        const pj = period(withVec(p.start, xp), p.grid, null, null);
+        const pj = period(withVec(p.from, xp), p.grid, null, null);
         if (!pj.ok) return null;
         const yj = vec(pj.end);
         for (let i = 0; i < n; i++) J[i][j] = (yj[i] - y0[i]) / d - (i === j ? 1 : 0);
@@ -390,7 +397,7 @@
       if (dx) {
         iters++;
         for (const lam of [1, 0.5, 0.2]) {
-          const st = withVec(cur.start, cur.x0.map((v, j) => v + lam * dx[j]));
+          const st = withVec(cur.from, cur.x0.map((v, j) => v + lam * dx[j]));
           st.states = cur.end.states; st.eff = cur.end.eff; st.v = cur.end.v;
           const t = trial(st);
           if (t.ok && (t.e <= RTOL || t.e < cur.e * (1 - 0.3 * lam))) { next = t; break; }

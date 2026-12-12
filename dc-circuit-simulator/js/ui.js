@@ -451,7 +451,15 @@
       if (rs.hidden === dyn) rs.hidden = !dyn;
       if (md.hidden === dyn) md.hidden = !dyn;
       const ss = sim.mode() === 'ss';
-      md.querySelectorAll('button').forEach((q) => { const act = (q.dataset.m === 'ss') === ss; if (q.classList.contains('on') !== act) q.classList.toggle('on', act); const tt = app.tp(q.dataset.m === 'ss' ? 'sim_ss_tip' : 'sim_tr_tip'); if (q.title !== tt) q.title = tt; });
+      // (the steady state dimmed when the circuit is known to have none: its button then says why)
+      const why = dyn && !ss ? sim.ssWhy() : null;
+      md.querySelectorAll('button').forEach((q) => {
+        const isSS = q.dataset.m === 'ss', act = isSS === ss, na = isSS && !!why;
+        if (q.classList.contains('on') !== act) q.classList.toggle('on', act);
+        if (q.classList.contains('na') !== na) q.classList.toggle('na', na);
+        const tt = na ? app.ssText(why) : app.tp(isSS ? 'sim_ss_tip' : 'sim_tr_tip');
+        if (q.title !== tt) q.title = tt;
+      });
       const rt = app.tp(ss ? 'sim_reset_ss' : 'sim_reset');
       if (rs.title !== rt) { rs.title = rt; rs.setAttribute('aria-label', rt); }
       const st = speedText(sim.speed());
@@ -630,11 +638,11 @@
     /* ---------- hints, tips, toasts ---------- */
     app.hint = function (text) { const h = $('hintbar'); h.hidden = !text; h.textContent = text || ''; };
     let toastTimer = 0;
-    app.toast = function (text) {
+    app.toast = function (text, ms) {
       const e = $('toast');
       e.textContent = text; e.hidden = false;
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { e.hidden = true; }, 2200);
+      toastTimer = setTimeout(() => { e.hidden = true; }, ms || 2200);
     };
     let lastTip = null;
     app.tip = function (h, p) {

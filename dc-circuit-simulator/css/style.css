@@ -117,6 +117,7 @@ html.dark{--wave-run:#69db7c; --wave-run-bg:#13301d; --wave-stop:#ffb347; --wave
 .simbar{display:inline-flex; gap:6px; flex-wrap:wrap; pointer-events:none}
 .simbar[hidden], .simbar [hidden]{display:none}
 .simbar .chip{pointer-events:auto}
+.sim-mode button.na{opacity:.4; text-decoration:line-through}
 .sim-reset{padding:5px 9px}
 .sim-reset svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round}
 .sim-reset:hover, .sim-speed:hover{color:var(--fg)}
@@ -242,7 +243,7 @@ table.res .v{color:var(--c-volt)} table.res .i{color:var(--c-cur)} table.res .pa
 .ex-card:hover{border-color:var(--accent)}
 .ex-card b{font-size:14.5px}
 .ex-card span{font-size:13px; color:var(--muted); line-height:1.4}
-.toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:70; background:var(--fg); color:var(--bg); padding:9px 16px; border-radius:10px; font-size:14px; box-shadow:var(--shadow); max-width:90vw; overflow-wrap:anywhere}
+.toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:70; background:var(--fg); color:var(--bg); padding:9px 16px; border-radius:10px; font-size:14px; box-shadow:var(--shadow); width:max-content; max-width:90vw; overflow-wrap:anywhere}
 .toast[hidden]{display:none}
 
 /* ===== the layout (the same on every screen: the class layout-mobile is always on <html>) ===== */
