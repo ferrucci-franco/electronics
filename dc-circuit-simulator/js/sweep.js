@@ -1122,17 +1122,19 @@
       } catch (e) { return null; }
     }
     const slopeUnit = (yu, xu) => (xu ? yu + '/' + xu : yu);
+    const slot = (text) => '<span class="sw-val">' + esc(text) + '</span>';
     function readout(cvs) {
       const s = sw(), c = xcomp(), p = xparam();
       if (!c || !p) {
         if (!s || !s.t) { read.innerHTML = ''; return; }
         // against time only: the instant and the values now
         const vals = now(cvs), sp = span();
-        const parts = sp ? ['<b><i>t</i> = ' + esc(U.format(Math.max(0, C.wave.t - (tdata ? tdata.t0 : page() * sp)), 's', { digits: 3 })) + '</b>'] : [];
-        s.ys.forEach((y, j) => { if (cvs[j]) parts.push(`<span style="color:${DCS.iv.slot(y.c)}">${sub(cvs[j].name)} = ${esc(fmt(vals[j], cvs[j].u))}</span>`); });
+        // every value in a slot of its own width, so the line does not wrap or unwrap as the numbers change
+        const parts = sp ? ['<b class="sw-it"><i>t</i> = ' + slot(U.format(Math.max(0, C.wave.t - (tdata ? tdata.t0 : page() * sp)), 's', { digits: 3 })) + '</b>'] : [];
+        s.ys.forEach((y, j) => { if (cvs[j]) parts.push(`<span class="sw-it" style="color:${DCS.iv.slot(y.c)}">${sub(cvs[j].name)} ${slot(fmt(vals[j], cvs[j].u))}</span>`); });
         const zc = zcomp(), res = app.result && app.result.ok ? app.result : null;
         if (zc && res && res.el[zc.id] && zoneSet(zc)[res.el[zc.id].state]) parts.push(esc(zc.name) + ' ' + esc(t(zoneSet(zc)[res.el[zc.id].state][0])));
-        read.innerHTML = parts.join(' · ');
+        read.innerHTML = parts.map((x) => '<span class="sw-p">' + x + '</span>').join('');
         return;
       }
       const vals = nowX(cvs);
@@ -1147,12 +1149,12 @@
         const k = sl ? sl[j] : NaN;
         const slope = isFinite(k) && !win.classList.contains('compact') ? ` <span class="sw-slope">(${esc(t('sw_slope'))} ${esc(U.format(k, slopeUnit(cvs[j].u, p.unit), { digits: 3, zero: 1e-300 }))})</span>` : '';
         const color = fam ? (act >= 0 ? DCS.iv.slot(act) : 'var(--fg)') : DCS.iv.slot(y.c);
-        parts.push(`<span style="color:${color}">${sub(cvs[j].name)} = ${esc(fmt(vals[j], cvs[j].u))}</span>${slope}`);
+        parts.push(`<span class="sw-it" style="color:${color}">${sub(cvs[j].name)} = ${slot(fmt(vals[j], cvs[j].u))}</span>${slope}`);
       });
       const zc = zcomp(), res = app.result && app.result.ok ? app.result : null;
       if (app.sim.active) parts.push('<span class="sw-slope">' + esc(t('sw_dc_note')) + '</span>');
       else if (zc && res && res.el[zc.id] && zoneSet(zc)[res.el[zc.id].state]) parts.push(esc(zc.name) + ' ' + esc(t(zoneSet(zc)[res.el[zc.id].state][0])));
-      read.innerHTML = parts.join(' · ');
+      read.innerHTML = parts.map((x) => '<span class="sw-p">' + x + '</span>').join('');
     }
 
     // low plots (a phone): the name of the y axis, which is in the title and the legend, leaves its room

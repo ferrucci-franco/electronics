@@ -596,6 +596,12 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .swpick-t{grid-column:1 / -1; justify-self:start; margin-top:6px; padding:5px 12px; min-height:34px; cursor:pointer; font-weight:600; border-color:var(--accent); color:var(--accent)}
 .sw-read{font-size:12.5px; line-height:1.4; font-variant-numeric:tabular-nums}
 .sw-read:empty{display:none}
+/* the parts side by side, every value in a slot of its own width: the line keeps its height while the numbers change */
+.sw-read{display:flex; flex-wrap:wrap; gap:0 10px}
+.sw-read .sw-it{white-space:nowrap}
+.sw-read .sw-val{display:inline-block; min-width:7.6ch}
+.sw-read b .sw-val{min-width:6.4ch}
+html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .swmenu{position:absolute; z-index:9; background:var(--panel); border:1px solid var(--border); border-radius:10px; box-shadow:var(--shadow); padding:6px; display:flex; flex-wrap:wrap; gap:4px; max-width:270px}
 .swmenu[hidden]{display:none}
 .swmenu .btn{padding:4px 10px; min-height:30px; cursor:pointer}
