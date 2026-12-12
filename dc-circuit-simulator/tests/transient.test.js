@@ -304,6 +304,45 @@ function run(ckt, t1, hmax, onStep) {
   const r2 = T.steady(ring, 1 / 2.4, { hmax: 1 / 2.4 / 200, until: Date.now() + 20000 });
   truthy('ringing rlc steady ok ' + r2.reason, r2.ok);
 }
+// 23. natural modes with many capacitors and inductors
+{
+  // a uniform RC ladder of 12 sections: λ_k = −(2/RC)·(1 − cos((2k − 1)·π/(2n + 1)))
+  const n = 12, Rv = 1000, Cv = 1e-6, els = [V('V1', 1, 0, 5)];
+  for (let j = 0; j < n; j++) { els.push(R('R' + j, j + 1, j + 2, Rv)); els.push(Cap('C' + j, j + 2, 0, Cv)); }
+  const ladder = { nodeCount: n + 2, elements: els };
+  const m = T.modes(ladder, T.initial(ladder), 0, {});
+  truthy('ladder modes', m && m.eig.length === n);
+  if (m) {
+    const got = m.eig.map(z => z.re).sort((p, q) => q - p);
+    for (let k = 1; k <= n; k++) near('ladder λ' + k, got[k - 1], -(2 / (Rv * Cv)) * (1 - Math.cos((2 * k - 1) * Math.PI / (2 * n + 1))), 1e-6);
+    truthy('ladder: all real', m.eig.every(z => z.im === 0));
+  }
+  // eight RC branches with time constants from 10 ns to 0.1 s (seven decades), each loaded by the next
+  const e2 = [V('V1', 1, 0, 5)], taus = [];
+  for (let j = 0; j < 8; j++) { const Rj = 100, Cj = Math.pow(10, -10 + j); e2.push(R('R' + j, 1, j + 2, Rj)); e2.push(Cap('C' + j, j + 2, 0, Cj)); taus.push(Rj * Cj); }
+  const wide = { nodeCount: 10, elements: e2 };
+  const m2 = T.modes(wide, T.initial(wide), 0, {});
+  truthy('wide modes', m2 && m2.eig.length === 8);
+  if (m2) { const got = m2.eig.map(z => -1 / z.re).sort((p, q) => p - q); taus.forEach((tau, j) => near('wide τ' + j, got[j] / tau, 1, 1e-6)); }
+  // three LC tanks of very different frequencies, lightly coupled to one source: f_k = 1/(2π·√(L·C)), σ = R/(2L)
+  const e3 = [V('V1', 1, 0, 1)], want = [];
+  [[1e-3, 1e-6, 0.5], [1e-1, 1e-4, 1], [1e-5, 1e-9, 2]].forEach(([L, C, Rs], j) => {
+    e3.push(R('R' + j, 1, 10 + j, Rs)); e3.push(Ind('L' + j, 10 + j, 20 + j, L)); e3.push(Cap('C' + j, 20 + j, 0, C));
+    want.push({ s: Rs / (2 * L), w: Math.sqrt(1 / (L * C) - Math.pow(Rs / (2 * L), 2)) });
+  });
+  const tanks = { nodeCount: 30, elements: e3 };
+  const m3 = T.modes(tanks, T.initial(tanks), 0, {});
+  truthy('tanks modes', m3 && m3.eig.length === 6);
+  if (m3) {
+    const up = m3.eig.filter(z => z.im > 0).sort((p, q) => p.im - q.im), ws = want.slice().sort((p, q) => p.w - q.w);
+    truthy('tanks: three pairs', up.length === 3);
+    ws.forEach((x, j) => { if (up[j]) { near('tank ω' + j, up[j].im / x.w, 1, 1e-6); near('tank σ' + j, -up[j].re / x.s, 1, 1e-5); } });
+  }
+  // a matrix whose characteristic polynomial loses its small roots (spread 1e12)
+  const e = T.eigenvalues([[-1e12, 3e5, 0], [2, -1e6, 1e-3], [0, 5, -1]]);
+  truthy('stiff eig', e && e.length === 3);
+  if (e) { const g = e.map(z => z.re).sort((p, q) => p - q); near('stiff λ1', g[0] / -1e12, 1, 1e-9); near('stiff λ2', g[1] / -1e6, 1, 1e-5); near('stiff λ3', g[2] / -(1 - 5e-9), 1, 1e-6); }
+}
 
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

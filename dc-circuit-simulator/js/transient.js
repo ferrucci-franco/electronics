@@ -417,10 +417,10 @@
 
   /* ---------- natural modes: the eigenvalues of the circuit linearised around the state st ----------
    * dx/dt = A·x + …, A found by nudging each state (the circuit solved at the same instant). Returns
-   * { n, A, eig: [{ re, im }] } or null (no capacitor or inductor, more than 8, or no solution). */
+   * { n, A, eig: [{ re, im }] } or null (no capacitor or inductor, more than 16, or no solution). */
   function modes(ckt, st, t, opts) {
     const els = dynOf(ckt), n = els.length;
-    if (!n || n > 8) return null;
+    if (!n || n > 16) return null;
     st = adopt(ckt, st);
     setSources(ckt, t || 0);
     // the circuit with every capacitor held as a voltage source and every inductor as a current source: the
@@ -447,45 +447,148 @@
       if (!fj) return null;
       for (let i = 0; i < n; i++) A[i][j] = (fj[i] - f0[i]) / d;
     }
-    return { n, A, eig: eigenvalues(A), ids: els.map(el => el.id), x0, d0: f0 };
+    const eig = eigenvalues(A);
+    return eig ? { n, A, eig, ids: els.map(el => el.id), x0, d0: f0 } : null;
   }
-  /* eigenvalues of a small real matrix: characteristic polynomial (Faddeev–LeVerrier) and its roots
-   * (Durand–Kerner), on the matrix scaled by its largest entry */
+  /* eigenvalues of a small real matrix: balancing, reduction to Hessenberg form and the shifted QR algorithm
+   * (the classic EISPACK chain balanc – elmhes – hqr). The characteristic polynomial would be shorter, but its
+   * roots are lost as soon as the time constants of a circuit are a few decades apart. Returns [{ re, im }],
+   * or null when the iteration does not end. */
   function eigenvalues(A) {
     const n = A.length;
-    let s = 0;
-    for (const r of A) for (const v of r) if (Math.abs(v) > s) s = Math.abs(v);
-    if (!(s > 0)) return A.map(() => ({ re: 0, im: 0 }));
-    if (n === 1) return [{ re: A[0][0], im: 0 }];
-    const B = A.map(r => Array.from(r, v => v / s));
-    const mul = (X, Y) => X.map((r, i) => Y[0].map((_, j) => { let a = 0; for (let k = 0; k < n; k++) a += r[k] * Y[k][j]; return a; }));
-    // p(λ) = λ^n + c[1] λ^(n−1) + … + c[n]
-    const c = [1];
-    let M = B.map(r => r.slice());
-    for (let k = 1; k <= n; k++) {
-      let tr = 0;
-      for (let i = 0; i < n; i++) tr += M[i][i];
-      c.push(-tr / k);
-      if (k < n) { for (let i = 0; i < n; i++) M[i][i] += c[k]; M = mul(B, M); }
+    const a = A.map(r => Array.from(r));
+    if (n === 1) return [{ re: a[0][0], im: 0 }];
+    for (const r of a) for (const v of r) if (!isFinite(v)) return null;
+    // balancing: rows and columns brought to similar sizes by powers of two (no rounding)
+    for (let again = true; again;) {
+      again = false;
+      for (let i = 0; i < n; i++) {
+        let r = 0, c = 0;
+        for (let j = 0; j < n; j++) if (j !== i) { c += Math.abs(a[j][i]); r += Math.abs(a[i][j]); }
+        if (!(c > 0) || !(r > 0)) continue;
+        const s = c + r;
+        let f = 1, g = r / 2;
+        while (c < g) { f *= 2; c *= 4; }
+        g = r * 2;
+        while (c > g) { f /= 2; c /= 4; }
+        if ((c + r) / f < 0.95 * s) {
+          again = true;
+          for (let j = 0; j < n; j++) a[i][j] /= f;
+          for (let j = 0; j < n; j++) a[j][i] *= f;
+        }
+      }
     }
-    let z = [];
-    for (let k = 0; k < n; k++) { const a = 0.4 + 2 * Math.PI * k / n; z.push({ re: 0.9 * Math.cos(a), im: 0.9 * Math.sin(a) }); }
-    const cm = (a, b) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re });
-    const cd = (a, b) => { const d = b.re * b.re + b.im * b.im || 1e-300; return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d }; };
-    for (let it = 0; it < 400; it++) {
-      let move = 0;
-      z = z.map((zi, i) => {
-        let p = { re: 1, im: 0 };
-        for (let k = 1; k <= n; k++) { p = cm(p, zi); p.re += c[k]; }
-        let q = { re: 1, im: 0 };
-        for (let j = 0; j < n; j++) if (j !== i) q = cm(q, { re: zi.re - z[j].re, im: zi.im - z[j].im });
-        const d = cd(p, q);
-        move = Math.max(move, Math.hypot(d.re, d.im));
-        return { re: zi.re - d.re, im: zi.im - d.im };
-      });
-      if (move < 1e-15) break;
+    // Hessenberg form by eliminations with pivoting
+    for (let m = 1; m < n - 1; m++) {
+      let x = 0, i = m;
+      for (let j = m; j < n; j++) if (Math.abs(a[j][m - 1]) > Math.abs(x)) { x = a[j][m - 1]; i = j; }
+      if (i !== m) {
+        for (let j = m - 1; j < n; j++) { const w = a[i][j]; a[i][j] = a[m][j]; a[m][j] = w; }
+        for (let j = 0; j < n; j++) { const w = a[j][i]; a[j][i] = a[j][m]; a[j][m] = w; }
+      }
+      if (x !== 0) {
+        for (i = m + 1; i < n; i++) {
+          let y = a[i][m - 1];
+          if (y === 0) continue;
+          y /= x;
+          for (let j = m; j < n; j++) a[i][j] -= y * a[m][j];
+          for (let j = 0; j < n; j++) a[j][m] += y * a[j][i];
+        }
+      }
     }
-    return z.map(v => ({ re: v.re * s, im: Math.abs(v.im) < 1e-9 * Math.max(Math.abs(v.re), 1e-300) ? 0 : v.im * s }));
+    for (let i = 2; i < n; i++) for (let j = 0; j < i - 1; j++) a[i][j] = 0;
+    // QR with double shifts
+    const EPS = 2.220446049250313e-16, sign = (x, y) => (y >= 0 ? Math.abs(x) : -Math.abs(x));
+    const out = new Array(n);
+    let anorm = 0;
+    for (let i = 0; i < n; i++) for (let j = Math.max(i - 1, 0); j < n; j++) anorm += Math.abs(a[i][j]);
+    let nn = n - 1, t = 0;
+    while (nn >= 0) {
+      let its = 0, l;
+      do {
+        // a negligible element below the diagonal splits the matrix
+        for (l = nn; l > 0; l--) {
+          let s = Math.abs(a[l - 1][l - 1]) + Math.abs(a[l][l]);
+          if (s === 0) s = anorm;
+          if (Math.abs(a[l][l - 1]) <= EPS * s) { a[l][l - 1] = 0; break; }
+        }
+        let x = a[nn][nn];
+        if (l === nn) { out[nn--] = { re: x + t, im: 0 }; break; }
+        let y = a[nn - 1][nn - 1], w = a[nn][nn - 1] * a[nn - 1][nn];
+        if (l === nn - 1) {
+          // two roots at once
+          const p = 0.5 * (y - x), q = p * p + w;
+          let z = Math.sqrt(Math.abs(q));
+          x += t;
+          if (q >= 0) {
+            z = p + sign(z, p);
+            out[nn - 1] = { re: x + z, im: 0 };
+            out[nn] = { re: z !== 0 ? x - w / z : x + z, im: 0 };
+          } else {
+            out[nn - 1] = { re: x + p, im: z };
+            out[nn] = { re: x + p, im: -z };
+          }
+          nn -= 2;
+          break;
+        }
+        if (its === 60) return null;
+        if (its && its % 10 === 0) {
+          // an exceptional shift
+          t += x;
+          for (let i = 0; i <= nn; i++) a[i][i] -= x;
+          const s = Math.abs(a[nn][nn - 1]) + Math.abs(a[nn - 1][nn - 2]);
+          y = x = 0.75 * s;
+          w = -0.4375 * s * s;
+        }
+        its++;
+        let m, p, q, r, z;
+        for (m = nn - 2; m >= l; m--) {
+          z = a[m][m];
+          r = x - z;
+          let s = y - z;
+          p = (r * s - w) / a[m + 1][m] + a[m][m + 1];
+          q = a[m + 1][m + 1] - z - r - s;
+          r = a[m + 2][m + 1];
+          s = Math.abs(p) + Math.abs(q) + Math.abs(r);
+          p /= s; q /= s; r /= s;
+          if (m === l) break;
+          const u = Math.abs(a[m][m - 1]) * (Math.abs(q) + Math.abs(r));
+          const v = Math.abs(p) * (Math.abs(a[m - 1][m - 1]) + Math.abs(z) + Math.abs(a[m + 1][m + 1]));
+          if (u <= EPS * v) break;
+        }
+        for (let i = m; i < nn - 1; i++) { a[i + 2][i] = 0; if (i !== m) a[i + 2][i - 1] = 0; }
+        for (let k = m; k < nn; k++) {
+          if (k !== m) {
+            p = a[k][k - 1];
+            q = a[k + 1][k - 1];
+            r = k + 1 !== nn ? a[k + 2][k - 1] : 0;
+            x = Math.abs(p) + Math.abs(q) + Math.abs(r);
+            if (x !== 0) { p /= x; q /= x; r /= x; }
+          }
+          const s = sign(Math.sqrt(p * p + q * q + r * r), p);
+          if (s === 0) continue;
+          if (k === m) { if (l !== m) a[k][k - 1] = -a[k][k - 1]; }
+          else a[k][k - 1] = -s * x;
+          p += s;
+          x = p / s; y = q / s; z = r / s;
+          q /= p; r /= p;
+          for (let j = k; j <= nn; j++) {
+            p = a[k][j] + q * a[k + 1][j];
+            if (k + 1 !== nn) { p += r * a[k + 2][j]; a[k + 2][j] -= p * z; }
+            a[k + 1][j] -= p * y;
+            a[k][j] -= p * x;
+          }
+          const mmin = nn < k + 3 ? nn : k + 3;
+          for (let i = l; i <= mmin; i++) {
+            p = x * a[i][k] + y * a[i][k + 1];
+            if (k + 1 !== nn) { p += z * a[i][k + 2]; a[i][k + 2] -= p * r; }
+            a[i][k + 1] -= p * q;
+            a[i][k] -= p;
+          }
+        }
+      } while (true);
+    }
+    return out;
   }
 
   const api = { initial, adopt, step, settle, advance, dcState, steady, modes, eigenvalues, commonPeriod, periodOf, nextBreak, dynOf, isDyn, HS };

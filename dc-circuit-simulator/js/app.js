@@ -195,6 +195,9 @@
   // something moves with the time (the Play button, the oscilloscope)
   app.timed = () => app.waving() || app.sim.active;
   const running = () => (app.sim.active ? app.sim.runs() : app.waving());
+  app.running = running;
+  // the values of the solution change as the time runs: the panel gives them on pause only
+  app.varying = () => running() && !C.wave.paused;
   // (the time moves on only when the circuit is solved: C.wave.t is always the instant of app.result, so that
   // whatever is computed from the time between two solutions, a curve of a DC sweep, matches the point shown)
   let waveRaf = 0, waveLast = 0, waveSolved = 0, wavePane = 0, wavePend = 0;

@@ -1174,7 +1174,7 @@
 
       if (quizHidden()) return;
       // results of this element
-      if (res && res.el[c.id] && c.type !== 'ground') pane.appendChild(resultsCard(c, res.el[c.id], res));
+      if (res && res.el[c.id] && c.type !== 'ground') pane.appendChild(app.varying() ? liveCard() : resultsCard(c, res.el[c.id], res));
       eqCard(pane, eqItems(c));
       ivCard(pane);
       issuesInto(pane, c.id);
@@ -1378,6 +1378,16 @@
     function stepOf(v) { const a = Math.abs(v); return Math.pow(10, Math.floor(Math.log10(a)) - 1); }
     function button(label, fn, cls) { const b = el('button', { type: 'button', class: 'btn' + (cls ? ' ' + cls : '') }, label); b.addEventListener('click', fn); return b; }
 
+    // while the time runs the values of the solution are not given (they would change under the eyes): a note
+    // and a Pause button in their place
+    function liveCard() {
+      const card = el('div', { class: 'card live-note' });
+      card.appendChild(el('div', { class: 'hint' }, t('res_live')));
+      const row = el('div', { class: 'btnrow' });
+      row.appendChild(button(t('res_pause_btn'), () => { if (!C.wave.paused) app.toggleWave(); }, 'primary'));
+      card.appendChild(row);
+      return card;
+    }
     function resultsCard(c, r, res) {
       const card = el('div', { class: 'card' });
       let html = '';
@@ -1465,27 +1475,33 @@
       issuesInto(pane);
       const res = app.result && app.result.ok ? app.result : null;
       if (!res) return;
+      // the time runs: no values (see liveCard); on pause, the instant they belong to
+      const live = app.varying();
+      if (live) pane.appendChild(liveCard());
+      else if (app.running() && C.wave.paused && simTimeText) pane.appendChild(el('div', { class: 'issue info' }, t('res_at', { t: esc(simTimeText) })));
       // capacitors, inductors: the time constants and the oscillations of the circuit as it is now
       const nat = app.sim.active ? app.sim.natural() : null;
       if (nat && (nat.taus.length || nat.osc.length)) {
         let h = '';
         const sub = (k, n) => (n > 1 ? '<sub>' + (k + 1) + '</sub>' : '');
-        nat.taus.slice(0, 4).forEach((tau, k) => { h += `<dt>${t('dyn_tau')} τ${sub(k, nat.taus.length)}</dt><dd>${tau > 0 ? fmt(tau, 's') : fmt(-tau, 's') + ' (' + t('dyn_grow') + ')'}</dd>`; });
-        nat.osc.slice(0, 3).forEach((o, k) => { h += `<dt>${t('dyn_osc')} f${sub(k, nat.osc.length)}</dt><dd>${fmt(o.f, 'Hz')} · ${isFinite(o.tau) && o.tau > 0 ? t('dyn_damp', { t: fmt(o.tau, 's') }) : o.tau < 0 ? t('dyn_grow') : t('dyn_undamped')}</dd>`; });
+        nat.taus.slice(0, 8).forEach((tau, k) => { h += `<dt>${t('dyn_tau')} τ${sub(k, nat.taus.length)}</dt><dd>${tau > 0 ? fmt(tau, 's') : fmt(-tau, 's') + ' (' + t('dyn_grow') + ')'}</dd>`; });
+        nat.osc.slice(0, 6).forEach((o, k) => { h += `<dt>${t('dyn_osc')} f${sub(k, nat.osc.length)}</dt><dd>${fmt(o.f, 'Hz')} · ${isFinite(o.tau) && o.tau > 0 ? t('dyn_damp', { t: fmt(o.tau, 's') }) : o.tau < 0 ? t('dyn_grow') : t('dyn_undamped')}</dd>`; });
         const dc = el('div', { class: 'card' }, `<h3>${t('dyn_title')}</h3>`);
         dc.appendChild(el('dl', { class: 'kv' }, h));
+        const more = Math.max(0, nat.taus.length - 8) + Math.max(0, nat.osc.length - 6);
+        if (more) dc.appendChild(el('div', { class: 'hint' }, t('dyn_more', { n: more })));
         dc.appendChild(el('div', { class: 'hint' }, t('dyn_hint')));
         pane.appendChild(dc);
       }
       // node voltages
       const nd = el('div', { class: 'card' }, `<h3>${t('nodes_title')}</h3>`);
       const nt = el('table', { class: 'res' });
-      let nr = `<tr><th>${t('node')}</th><th>V</th></tr>`;
+      let nr = `<tr><th>${t('node')}</th>${live ? '' : '<th>V</th>'}</tr>`;
       for (const n of app.net.nodes) {
         if (n.id === 0 || !n.points.length) continue;
         const names = [];
         for (const p of n.points) for (const [cc, j] of p.terms) if (cc.type !== 'ground') names.push((cc.name || '') + (C.TYPES[cc.type].termNames ? '.' + C.TYPES[cc.type].termNames[j] : ''));
-        nr += `<tr data-node="${n.id}"><td>${esc(n.name)} <span class="muted" style="font-weight:400">${esc(Array.from(new Set(names)).slice(0, 4).join(', '))}</span></td><td class="v">${fmt(res.v[n.id], 'V')}</td></tr>`;
+        nr += `<tr data-node="${n.id}"><td>${esc(n.name)} <span class="muted" style="font-weight:400">${esc(Array.from(new Set(names)).slice(0, 4).join(', '))}</span></td>${live ? '' : `<td class="v">${fmt(res.v[n.id], 'V')}</td>`}</tr>`;
       }
       nt.innerHTML = nr;
       nt.addEventListener('pointerover', (e) => { const tr = e.target.closest('tr[data-node]'); app.hiNode = tr ? +tr.dataset.node : null; app.requestRender(); });
@@ -1494,6 +1510,7 @@
       nd.appendChild(el('div', { class: 'hint' }, t('nodes_hint')));
       nd.appendChild(nt);
       pane.appendChild(nd);
+      if (live) { pane.appendChild(kirchhoffCard(res, true)); return; }
       const order = ['vsource', 'isource', 'resistor', 'capacitor', 'inductor', 'pot', 'lamp', 'diode', 'zener', 'schottky', 'led', 'rgbled', 'bjt', 'mosfet', 'opamp', 'depv', 'depi', 'ammeter', 'voltmeter', 'isense', 'vsense'];
       const comps = app.circuit.comps.filter(c => c.type !== 'ground').sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
       const tbl = el('table', { class: 'res' });
@@ -1527,8 +1544,8 @@
     }
 
     /* KCL at every node and KVL around every independent loop, written with the reference directions */
-    function kirchhoffCard(res) {
-      const card = el('div', { class: 'card' }, `<h3>${t('eq_title')}</h3>`);
+    function kirchhoffCard(res, live) {
+      const card = el('div', { class: 'card' }, `<h3>${t('kir_title')}</h3>`);
       const net = app.net;
       const nodeName = (n) => esc(net.nodes[n].name);
       const sub = (s, name) => `${s}<sub>${esc(name)}</sub>`;
@@ -1538,6 +1555,7 @@
         const sym = terms.map((x, k) => (x.sign < 0 ? ' − ' : k ? ' + ' : '') + x.sym).join('');
         const num = terms.map((x, k) => { const v = x.sign * x.val; return (k ? (v < 0 ? ' − ' : ' + ') : (v < 0 ? '−' : '')) + U.format(Math.abs(v), unit, { digits: app.settings.digits }); }).join('');
         const sum = terms.reduce((s, x) => s + x.sign * x.val, 0);
+        if (live) return `<div class="eq-line"><span class="eq-sym">${sym} = 0</span></div>`;
         return `<div class="eq-line"><span class="eq-sym">${sym} = 0</span><span class="eq-num">${num} = ${U.format(sum, unit, { digits: 2, zero: 1e-9, trim: true })} ${tolOk(sum, terms) ? '<b class="ok">✓</b>' : '<b class="bad">✗</b>'}</span></div>`;
       };
       // KCL: currents leaving each node through the elements, with their reference arrows
