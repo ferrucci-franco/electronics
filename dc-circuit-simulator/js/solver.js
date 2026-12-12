@@ -935,6 +935,8 @@
       for (const x of result.v) vmax = Math.max(vmax, Math.abs(x));
       const vz = 1e-6 * Math.max(1, vmax);
       for (const id in result.el) { const r = result.el[id]; if (r.v !== undefined && Math.abs(r.v) < vz) r.v = 0; }
+      // (and a node held at zero by a device that is off reads 0, not the nanovolts of the leakage through it)
+      for (let n = 1; n < result.v.length; n++) if (Math.abs(result.v[n]) < 1e-9 * Math.max(1, vmax)) result.v[n] = 0;
     }
     result.pSum = pSum;
     result.pAbs = pAbs;

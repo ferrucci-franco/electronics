@@ -81,14 +81,17 @@
     }
     // the terms that count (a coefficient that is only rounding is zero)
     const size = Math.max(Math.abs(y0), ...ks.map((k, j) => Math.abs(k) * typ(inputs[j].u, inputs[j].unit)), 1e-15);
-    out.terms = inputs.map((i, j) => Object.assign({}, i, { k: ks[j] })).filter(tm => Math.abs(tm.k) * typ(tm.u, tm.unit) > 1e-9 * size);
-    out.c = Math.abs(c) > 1e-9 * size ? c : 0;
+    // (nor what is below an absolute floor: the leakage of a device that is off, through the tiny conductance the
+    // solver keeps across it so that no node floats, about 1 pA per volt: below 1 nA, 1 µV)
+    const floor = Math.max(1e-9 * size, out.unit === 'A' ? 1e-9 : 1e-6);
+    out.terms = inputs.map((i, j) => Object.assign({}, i, { k: ks[j] })).filter(tm => Math.abs(tm.k) * typ(tm.u, tm.unit) > floor);
+    out.c = Math.abs(c) > floor ? c : 0;
     out.zeroInputs = inputs.filter(i => !out.terms.some(tm => tm.id === i.id)).map(i => i.name);
     // (the inputs it does not depend on also decide the region: theirs too, after those of the terms)
     out.inputs = out.terms.concat(inputs.filter(i => !out.terms.some(tm => tm.id === i.id)));
     if (pwl && !out.approx && opts.ranges !== false) {
       // the equation in other states of the devices: the same as this one (c and every k)?
-      const tol = 1e-6 * size;
+      const tol = Math.max(1e-6 * size, out.unit === 'A' ? 1e-9 : 1e-6);
       const sameEq = (st) => {
         const fz = (vals) => { const r = S.solveStates(withInputs(vals), st, sopts); return r.ok ? measure(r, net, circuit) : NaN; };
         const zero = new Map(inputs.map(i => [i.id, 0]));
@@ -120,7 +123,9 @@
         // (a change that leaves the equation as it is: from there on, the next one; a few at most)
         for (let hop = 0; hop < 8; hop++) {
           let good = from, d = 0.05 * T, bad = null, who = null;
-          for (let n = 0; n < 24; n++) {
+          // (no further than a thousand times the size of the input: beyond, a "limit" would be the solver
+          // giving up at megavolts, not a device of the circuit)
+          for (let n = 0; n < 24 && d <= 1e3 * T; n++) {
             const u = from + dir * d;
             const w = changed(full(new Map([[tm.id, u]]), ref, refV), ref);
             if (w) { bad = u; who = w; break; }
@@ -135,8 +140,15 @@
           // (a limit at zero within the precision of the search is zero: not "−191 nV")
           let at = (good + bad) / 2;
           if (Math.abs(at) < 1e-6 * T) at = 0;
-          if (!who.id || !sameEq || !sameEq(who.states)) return { at, who: { id: who.id, st: who.st } };
-          ref = who.states; refV = who.v; from = bad;
+          if (!who.id) return { at, who: { id: who.id, st: who.st } };
+          // (the states just past the change, not at the point found by the bisection: exactly at a boundary a
+          // device may be in neither state, e.g. both diodes of a precision rectifier off at 0 V, or in a region
+          // too narrow to be seen, e.g. a transistor going from cut-off straight to saturation; the region named
+          // is the one past the limit)
+          const past = changed(full(new Map([[tm.id, bad + dir * 1e-5 * T]]), ref, refV), ref) || who;
+          const named = past.id ? { id: past.id, st: past.st } : { id: who.id, st: who.st };
+          if (!sameEq || !past.id || !sameEq(past.states)) return { at, who: named };
+          ref = past.states; refV = past.v; from = bad + dir * 1e-5 * T;
         }
         return { at: null };
       };

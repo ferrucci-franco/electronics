@@ -103,6 +103,9 @@ Verificaciones numéricas (contra cálculos a mano):
     node tests/solver.test.js
     node tests/netlist.test.js
     node tests/equation.test.js
+    node tests/equation_verify.test.js
+
+`tests/equation_verify.test.js` verifica las ecuaciones contra el solver completo, sin cálculos a mano: en todos los ejemplos y en otros circuitos armados ahí (los dos circuitos de diodos y de AO en cascada, un rectificador de precisión, un recortador con dos fuentes, un regulador zener, transistores con resistencia de emisor y en dos etapas NPN/PNP, un MOSFET, fuentes dependientes con saturación, un comparador), cada uno también en los instantes de una fuente que varía y con valores al azar (resistencias, fuentes, β, modelos de diodo). Para cada magnitud (cada tensión de nodo y cada valor de cada componente) y cada fuente: dentro del rango dado, en varios puntos, el solver da lo que predice la ecuación; un paso pequeño de todas las fuentes juntas también (superposición); justo pasado cada límite la ecuación deja de valer y el componente nombrado está en la zona nombrada; del lado sin límite, lejos, sigue valiendo. Unas 6 900 ecuaciones y 195 000 comprobaciones (VARIANTS=60 para más variantes, SEED para otras; con 40 variantes y cuatro semillas: unas 85 000 ecuaciones y 2,4 millones de comprobaciones, todas correctas). Si el modelo tiene dos soluciones para los mismos valores (el transistor simple con la alimentación invertida: cortado, o saturado con la corriente de colector al revés), la ecuación sigue una de ellas; el verificador comprueba que esa sea una solución válida y lo informa.
 
 ## Archivos
 
