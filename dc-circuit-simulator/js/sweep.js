@@ -315,7 +315,7 @@
       maxB.textContent = on ? '⤡' : '⤢';
       maxB.title = tp(on ? 'sw_restore' : 'iv_expand');
       ui.placeSweep();
-      requestAnimationFrame(() => { layoutPlots(); draw(); if (!on) rearrange(); });
+      requestAnimationFrame(() => { layoutPlots(); heading(); draw(); if (!on) rearrange(); });
     }
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && win.classList.contains('max') && !win.hidden) { e.stopPropagation(); setMax(false); } }, true);
     // dock the window on the right edge, in a column of its own (large screens; the button is hidden on a phone)
@@ -372,6 +372,21 @@
     ui.resizable(win, plots, grip, { minW: 260, minH: 110, onResize: () => { layoutPlots(); draw(); },
       onEnd: () => app.LS.set(sizeKey(), JSON.stringify({ w: win.offsetWidth, h: Math.round((plots.offsetHeight - (rows - 1) * GAP) / rows) })) });
     const rearrange = () => requestAnimationFrame(() => { ui.clampFloats(); layoutPlots(); draw(); });
+    const UORD = ['V', 'A', 'W'], UNAME = { V: 'sw_u_v', A: 'sw_u_a', W: 'sw_u_w' };
+    const unitsOf = (cvs) => { const us = []; for (const q of cvs) if (q && !us.includes(q.u)) us.push(q.u); return us.sort((a, b) => UORD.indexOf(a) - UORD.indexOf(b)); };
+    /* the oscilloscope maximised: voltages, currents and powers each have a plot of their own, one under the
+     * other, on the same time axis (stack: their units, in that order; null: one plot, the unit chosen) */
+    const tps = [{ pane: tpane, cv: tcv }];
+    let stack = null;
+    function timePanes(n) {
+      while (tps.length < n) {
+        const pn = el('div', 'sw-pane sw-t'), c = el('canvas', 'sw-cv sw-tcv');
+        pn.appendChild(c); pn.hidden = true;
+        tps[tps.length - 1].pane.after(pn);
+        scrubOn(c);
+        tps.push({ pane: pn, cv: c });
+      }
+    }
     // which plots are shown, and how: side by side when the window is wide enough
     function layoutPlots() {
       const s = sw(), hasX = !!(s && s.x && xcomp());
@@ -381,6 +396,10 @@
       cpane.hidden = tOn && !hasX;
       tpane.hidden = !tOn;
       ipane.hidden = !both;
+      const us = tOn && !hasX && win.classList.contains('max') ? unitsOf(s.ys.map(y => curve(y, app.circuit, app.net))) : [];
+      stack = us.length > 1 ? us : null;
+      timePanes(stack ? stack.length : 1);
+      tps.forEach((q, k) => { if (k) q.pane.hidden = !stack || k >= stack.length; });
       // (the construction: two columns, transfer and output above, input under the transfer plot, as soon as
       // the window is wide enough; three rows otherwise)
       const wide = both && win.offsetWidth >= WIDE;
@@ -394,7 +413,7 @@
 
     let data = null, dataKey = '', dataFull = false, axisU = null, spec = null;
     let tdata = null, tKey = '', tFull = false, tspec = null, tRaf = 0, tIdle = 0, yWin = null;
-    let yHold = null;   // (the vertical range of the plot against time, kept during a transient)
+    let yHold = {};   // (the vertical range of each plot against time, by unit, kept during a transient)
     const span = () => app.sim.viewSpan();
     const sw = () => app.circuit.sweep || null;
     const compById = (id) => app.circuit.comps.find(c => c.id === id) || null;
@@ -728,7 +747,6 @@
     // (drawn into a box aside and put in place only when it changed: a live refresh, 30 times a second while a
     // source varies, must not replace the item under the pointer between press and release; the handlers read
     // the sweep as it is when clicked)
-    const UORD = ['V', 'A', 'W'], UNAME = { V: 'sw_u_v', A: 'sw_u_a', W: 'sw_u_w' };
     function renderLegend(cvs) {
       const out = legend;
       const legendBox = document.createElement('div');
@@ -739,10 +757,9 @@
       const s = sw(), fam = data && data.runs.length > 1 ? data.runs : null;
       // voltages and currents (and powers) are not on the same axis: with several units, a selector says which
       // the plot shows, and the legend lists only those curves
-      const units = [];
-      for (const q of cvs) if (q && !units.includes(q.u)) units.push(q.u);
-      units.sort((a, b) => UORD.indexOf(a) - UORD.indexOf(b));
-      if (units.length > 1) {
+      // (one plot for each unit: every curve is shown, nothing to choose)
+      const units = unitsOf(cvs);
+      if (units.length > 1 && !stack) {
         const seg = el('span', 'seg sw-units');
         for (const u of units) {
           const n = cvs.filter(q => q && q.u === u).length;
@@ -754,7 +771,7 @@
       }
       s.ys.forEach((y, j) => {
         const cvv = cvs[j];
-        if (!cvv || cvv.u !== axisU) return;
+        if (!cvv || (!stack && cvv.u !== axisU)) return;
         const it = el('span', 'sw-item');
         // with a family the colours are the values of the family, the curves differ by their line
         const swatch = fam ? `<i class="sw ln${dashIdx(s, y)}" style="border-color:var(--fg)"></i>` : `<i class="sw" style="background:${DCS.iv.slot(y.c)}"></i>`;
@@ -803,6 +820,19 @@
       pinB.classList.toggle('on', ui.sweepPinned()); pinB.title = tp('sw_pin');
       if (shown && win.hidden) rearrange();   // (gone: the other windows and the circuit take the room)
     }
+    function titleOf(s, cvs) {
+      const c = xcomp();
+      const names = cvs.filter(q => q && (stack || q.u === axisU)).map(q => sub(q.name));
+      const th = (names.length ? names.join(', ') : esc(t('sw_title'))) + ' <span class="sw-vs">' + esc(t('sw_vs')) + '</span> ' + (c ? sub(paramName(c, s.x.key)) : '<i>t</i>');
+      if (title.dataset.h !== th) { title.dataset.h = th; title.innerHTML = th; }
+    }
+    // the title and the legend again (the window maximised or restored: one plot for each unit, or one plot)
+    function heading() {
+      const s = sw();
+      if (!s || win.hidden) return;
+      const cvs = s.ys.map(y => curve(y, app.circuit, app.net));
+      titleOf(s, cvs); renderLegend(cvs);
+    }
     function update0(live) {
       const s = sw();
       const hidden = (app.quizHidden && app.quizHidden());
@@ -848,9 +878,7 @@
       const units = cvs.filter(Boolean).map(q => q.u);
       if (!units.includes(axisU)) axisU = units[0] || 'V';
       const c = xcomp();
-      const names = cvs.filter(q => q && q.u === axisU).map(q => sub(q.name));
-      const th = (names.length ? names.join(', ') : esc(t('sw_title'))) + ' <span class="sw-vs">' + esc(t('sw_vs')) + '</span> ' + (c ? sub(paramName(c, s.x.key)) : '<i>t</i>');
-      if (title.dataset.h !== th) { title.dataset.h = th; title.innerHTML = th; }
+      titleOf(s, cvs);
       if (!live) render();
       if (s.t) timeData(s, live); else { tdata = null; tKey = ''; }
       if (!c) { data = null; dataKey = ''; spec = null; renderLegend(cvs); draw(); readout(cvs); return; }
@@ -1301,9 +1329,11 @@
     }
 
     // the curves against time: two periods, the present instant marked (dashed line, a point on each curve)
-    function drawTime() {
+    function drawTime() { (stack || [axisU]).forEach((u, k) => drawTimeOn(tps[k].cv, u, k === 0)); }
+    // (main: the plot the cursor is read on; the others have the same time axis)
+    function drawTimeOn(tcv, axisU, main) {
       const s = sw(), sp = span(), col = DCS.render.colors();
-      if (!s || !sp || !tdata) { message(tcv, tp(sp ? 'sw_none' : 'sw_t_none')); tspec = null; return; }
+      if (!s || !sp || !tdata) { message(tcv, tp(sp ? 'sw_none' : 'sw_t_none')); if (main) tspec = null; return; }
       const cvs = s.ys.map(y => curve(y, app.circuit, app.net));
       const vals = now(cvs);
       const fam = !!fcomp(), act = fam ? activeFam() : -1;
@@ -1337,9 +1367,10 @@
       // swell and shrink as the pages go by, and a small ripple is not blown up to the whole plot)
       if (app.sim.active && app.sim.mode() === 'tr' && isFinite(lo)) {
         const hk = app.sim.epoch + '|' + axisU + '|' + s.ys.map(y => y.id + y.q + (y.n || '')).join();
-        if (yHold && yHold.key === hk) { lo = Math.min(lo, yHold.lo); hi = Math.max(hi, yHold.hi); }
-        yHold = { key: hk, lo, hi };
-      } else if (!app.sim.active || app.sim.mode() !== 'tr') yHold = null;
+        const h = yHold[axisU];
+        if (h && h.key === hk) { lo = Math.min(lo, h.lo); hi = Math.max(hi, h.hi); }
+        yHold[axisU] = { key: hk, lo, hi };
+      } else if (!app.sim.active || app.sim.mode() !== 'tr') delete yHold[axisU];
       if (!isFinite(lo)) { lo = -1; hi = 1; }
       let dy = hi - lo;
       if (dy < 1e-12 * Math.max(1, Math.abs(hi))) { const m = Math.abs(hi) * 0.1 || 1; lo -= m; hi += m; dy = hi - lo; }
@@ -1359,11 +1390,12 @@
       }
       const yn = cvs.filter(q => q && q.u === axisU);
       const gv = xc ? guide(s, cvs, vals) : null;
-      tspec = {
+      const sp1 = {
         win: { v0: 0, v1: tdata.span, i0: yw.i0, i1: yw.i1 }, xlab: 't', ylab: yn.length === 1 ? yn[0].name : axisU, xu: 's', yu: axisU,
         series, points, lines: gv == null ? [{ vt: tnow, thin: 1 }] : [{ vt: tnow, thin: 1 }, { hz: gv, thin: 1 }], regions, tight: tight(), offMarks: true
       };
-      DCS.iv.draw(tcv, tspec, null);
+      if (main) tspec = sp1;
+      DCS.iv.draw(tcv, sp1, null);
     }
     /* the input against time, under the transfer plot: the same x axis (the value of the source), the time
      * going down; its point and the cursor of the transfer plot are on the same vertical line */
@@ -1385,21 +1417,24 @@
     let scrub = null;
     const scrubTo = (e) => {
       if (!tspec || !tdata) return;
-      const b = tcv.getBoundingClientRect();
-      const x = DCS.iv.xInv(tspec, tcv.clientWidth, e.clientX - b.left);
+      const on = e.currentTarget, b = on.getBoundingClientRect();
+      const x = DCS.iv.xInv(tspec, on.clientWidth, e.clientX - b.left);
       C.wave.t = tdata.t0 + Math.max(0, Math.min(tdata.span * (1 - 1e-6), x));
       app.circuitChanged(true);
     };
-    tcv.addEventListener('pointerdown', (e) => {
-      if (!tspec) return;
-      e.preventDefault();
-      scrub = e.pointerId; C.wave.scrub = true;
-      try { tcv.setPointerCapture(e.pointerId); } catch (_) {}
-      scrubTo(e);
-    });
-    tcv.addEventListener('pointermove', (e) => { if (scrub === e.pointerId) scrubTo(e); });
     const endScrub = (e) => { if (scrub !== e.pointerId) return; scrub = null; C.wave.scrub = false; };
-    tcv.addEventListener('pointerup', endScrub); tcv.addEventListener('pointercancel', endScrub);
+    function scrubOn(on) {
+      on.addEventListener('pointerdown', (e) => {
+        if (!tspec) return;
+        e.preventDefault();
+        scrub = e.pointerId; C.wave.scrub = true;
+        try { on.setPointerCapture(e.pointerId); } catch (_) {}
+        scrubTo(e);
+      });
+      on.addEventListener('pointermove', (e) => { if (scrub === e.pointerId) scrubTo(e); });
+      on.addEventListener('pointerup', endScrub); on.addEventListener('pointercancel', endScrub);
+    }
+    scrubOn(tcv);
 
     /* ---------- the cursor: dragging on the plot sets the value in the circuit ---------- */
     let drag = null;
