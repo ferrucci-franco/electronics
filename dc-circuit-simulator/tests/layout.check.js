@@ -14,6 +14,7 @@
  *     node tests/layout.check.js phone es     only the sizes and languages named (phone, se, land, tablet, desk; en, fr, es)
  *     node tests/layout.check.js --shots DIR  a screenshot of every screen with a fault, in DIR
  *     node tests/layout.check.js https://…    the published site instead of the files here
+ *     node tests/layout.check.js --jobs 1     one size and language at a time (4 at a time otherwise)
  *
  * It ends with status 1 when a fault is found. Run it before publishing any change to the interface (HTML,
  * CSS, a new control, a new text or translation). A new dialog, menu or panel gets a line in SCREENS below. */
@@ -192,42 +193,50 @@ const SCREENS = [
   const args = process.argv.slice(2);
   const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
   const site = args.find(a => /^https?:/.test(a));
-  const pick = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--shots' && a !== site);
+  const jobs = args.includes('--jobs') ? +args[args.indexOf('--jobs') + 1] || 1 : 4;
+  const pick = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--shots' && args[i - 1] !== '--jobs' && a !== site);
   const sizes = Object.keys(SIZES).filter(k => !pick.some(p => SIZES[p]) || pick.includes(k));
   const langs = LANGS.filter(l => !pick.some(p => LANGS.includes(p)) || pick.includes(l));
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const URL = site || 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch();
   let faults = 0, looked = 0;
-  for (const sz of sizes) {
-    for (const lang of langs) {
-      const S = SIZES[sz];
-      const ctx = await browser.newContext({ viewport: { width: S.width, height: S.height }, hasTouch: S.phone, isMobile: S.phone, deviceScaleFactor: 1 });
-      const pg = await ctx.newPage();
-      const errors = [];
-      pg.on('pageerror', (e) => errors.push(e.message));
-      await pg.goto(URL); await pg.waitForTimeout(400);
-      await pg.evaluate((l) => document.querySelector('button[data-lang=' + l + ']').click(), lang);
-      for (const [name, open, root, close] of SCREENS) {
-        let found;
-        try {
-          const own = await open(pg);
-          await pg.waitForTimeout(350);
-          found = Array.isArray(own) ? own : await pg.evaluate(audit, root);
-        } catch (e) { found = [{ kind: 'error', where: name, text: e.message.split('\n')[0] }]; }
-        for (const m of errors.splice(0)) found.push({ kind: 'error', where: 'page', text: m });
-        looked++;
-        if (found.length) {
-          faults += found.length;
-          console.log(`\n${sz} ${S.width}×${S.height} · ${lang} · ${name}`);
-          for (const f of found) console.log(`  ${f.kind.padEnd(9)} ${f.text}\n            ${f.where}`);
-          if (shots) await pg.screenshot({ path: path.join(shots, `${sz}-${lang}-${name.replace(/[^\w]+/g, '_')}.png`) });
-        }
-        try { if (close) await close(pg); await closeAll(pg); await pg.waitForTimeout(120); } catch (e) { /* the next screen says so */ }
+  // one size in one language: its screens one after the other, in a page of its own
+  async function combo(sz, lang) {
+    const S = SIZES[sz], log = [];
+    const ctx = await browser.newContext({ viewport: { width: S.width, height: S.height }, hasTouch: S.phone, isMobile: S.phone, deviceScaleFactor: 1 });
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on('pageerror', (e) => errors.push(e.message));
+    await pg.goto(URL); await pg.waitForTimeout(400);
+    // (no animation, no transition: a screen is looked at as it ends up, not half-way through its entrance)
+    await pg.addStyleTag({ content: '*, *::before, *::after{animation-duration:0s !important; animation-delay:0s !important; transition-duration:0s !important; transition-delay:0s !important}' });
+    await pg.evaluate((l) => document.querySelector('button[data-lang=' + l + ']').click(), lang);
+    for (const [name, open, root, close] of SCREENS) {
+      let found;
+      try {
+        const own = await open(pg);
+        await pg.waitForTimeout(350);
+        found = Array.isArray(own) ? own : await pg.evaluate(audit, root);
+      } catch (e) { found = [{ kind: 'error', where: name, text: e.message.split('\n')[0] }]; }
+      for (const m of errors.splice(0)) found.push({ kind: 'error', where: 'page', text: m });
+      looked++;
+      if (found.length) {
+        faults += found.length;
+        log.push(`\n${sz} ${S.width}×${S.height} · ${lang} · ${name}`);
+        for (const f of found) log.push(`  ${f.kind.padEnd(9)} ${f.text}\n            ${f.where}`);
+        if (shots) await pg.screenshot({ path: path.join(shots, `${sz}-${lang}-${name.replace(/[^\w]+/g, '_')}.png`) });
       }
-      await ctx.close();
+      try { if (close) await close(pg); await closeAll(pg); await pg.waitForTimeout(120); } catch (e) { /* the next screen says so */ }
     }
+    await ctx.close();
+    if (log.length) console.log(log.join('\n'));
   }
+  // (a few at a time: most of the time is spent waiting for the screens to settle)
+  const todo = [];
+  for (const sz of sizes) for (const lang of langs) todo.push([sz, lang]);
+  const worker = async () => { for (let c = todo.shift(); c; c = todo.shift()) await combo(c[0], c[1]); };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, todo.length)) }, worker));
   await browser.close();
   server.close();
   console.log(`\n${looked} screens looked at (${sizes.join(', ')} × ${langs.join(', ')}): ` + (faults ? faults + ' fault(s)' : 'no fault'));
