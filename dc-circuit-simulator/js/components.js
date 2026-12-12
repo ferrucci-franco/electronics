@@ -658,7 +658,8 @@
         P.line([[-1, 0], [0.82, y * 0.9]]);
       }
       P.text(1.5, -1.52, 'A', 0.5); P.text(1.5, 1.55, 'B', 0.5);
-      if (clocked(c)) clkMark(P, 0.25, up ? 0.78 : -0.78);
+      // (between the two contacts: clear of the blade and of the contacts in both positions)
+      if (clocked(c)) clkMark(P, 1.4, 0);
     },
     // push button with its return spring. USA: a bar on a plunger; normally open = bar above the contacts,
     // normally closed = bar under them; pressing pushes the bar down. IEC 60617: a make (NO) or break (NC,

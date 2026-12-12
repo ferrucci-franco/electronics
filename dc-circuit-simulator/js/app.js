@@ -737,7 +737,8 @@
   // direction of the wheel for values: +1 classic (wheel up = dy < 0), −1 "natural" scrolling (macOS default)
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '') || /Mac OS X/.test(navigator.userAgent || '');
   app.wheelSign = () => (app.settings.wheelDir === 'normal' ? 1 : app.settings.wheelDir === 'inverted' ? -1 : (isMac ? -1 : 1));
-  app.valueKey = (c) => ({ resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' })[c.type] || null;
+  // (a switch worked by a clock: its duty cycle)
+  app.valueKey = (c) => (C.clocked(c) ? 'duty' : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
   let adjustT = 0;
   app.adjustValue = function (c, up) {
     const key = app.valueKey(c);
@@ -748,6 +749,7 @@
     if (key === 'R' || key === 'C' || key === 'L') n = e12(v, up);
     else if (key === 'alpha') n = Math.round(100 * (v + (up ? 0.02 : -0.02))) / 100;
     else if (key === 'beta') n = Math.max(1, Math.round(v + (up ? 1 : -1) * Math.max(1, decStep(v))));
+    else if (key === 'duty') n = Math.round(v + (up ? 1 : -1));
     else {
       // sources: 0.1 of the current decade (5 V → 0.1 V steps), crossing zero cleanly
       const st = Math.abs(v) < 1e-12 ? (key === 'V' ? 0.1 : 1e-4) : decStep(v);

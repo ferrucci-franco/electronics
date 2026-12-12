@@ -1982,6 +1982,7 @@
         if (key === 'k') return C.depKind(c, app.circuit).sym;
         if (key === 'alpha') return 'α';
         if (key === 'beta') return 'β';
+        if (key === 'duty') return 'D';
         // a varying source: its offset (the middle of the sine), or its high value (square wave)
         return esc(key) + (C.waving(c) ? (c.props.wave === 'square' ? '<sub>max</sub>' : '<sub>0</sub>') : '');
       });
@@ -1992,9 +1993,11 @@
       // a source: its other values too, shown while the source varies: the amplitude of a sine; the low value
       // and the duty cycle of a square wave
       const subs = [];
-      if (c.type === 'vsource' || c.type === 'isource') {
+      // (a switch worked by a clock: its frequency under its duty cycle)
+      if (c.type === 'vsource' || c.type === 'isource' || C.clocked(c)) {
         const q = c.type === 'vsource' ? 'V' : 'I';
-        for (const [k, sym, when] of [['amp', q + '<sub>p</sub>', (x) => x.props.wave === 'sine'], ['lo', q + '<sub>min</sub>', (x) => x.props.wave === 'square'], ['duty', 'D', (x) => x.props.wave === 'square']]) {
+        const more = C.clocked(c) ? [['f', 'f', (x) => C.clocked(x)]] : [['amp', q + '<sub>p</sub>', (x) => x.props.wave === 'sine'], ['lo', q + '<sub>min</sub>', (x) => x.props.wave === 'square'], ['duty', 'D', (x) => x.props.wave === 'square']];
+        for (const [k, sym, when] of more) {
           const L = line(k, () => sym);
           // (an invisible ✕: the values line up)
           const pad = button('✕', () => {}); pad.style.visibility = 'hidden'; pad.tabIndex = -1; pad.setAttribute('aria-hidden', 'true');

@@ -58,7 +58,17 @@
           if (d < rt && d < bd - 1e-9) { bd = d; best = { kind: 'wend', wire: w, end, pt: [x, y] }; }
         }
       }
-      if (best) return best;
+      if (best) {
+        // zoomed out, a finger covers more than half a component: nearer to its middle than to the terminal, it
+        // is the component that is meant (to select it, to hold it for its slider), not a wire from the terminal
+        if (app.tool === 'select') {
+          for (let i = app.circuit.comps.length - 1; i >= 0; i--) {
+            const c = app.circuit.comps[i];
+            if (Math.hypot(wx - c.x, wy - c.y) < bd && C.hit(c, wx, wy, 0)) return { kind: 'comp', comp: c };
+          }
+        }
+        return best;
+      }
     }
     const comps = app.circuit.comps;
     for (let i = comps.length - 1; i >= 0; i--) {
