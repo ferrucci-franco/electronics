@@ -242,7 +242,6 @@
     app.syncWave();
     // on pause the panel shows the instant reached in full (the equation, kept still while Play runs)
     if (C.wave.paused && app.ui) app.ui.update();
-    app.requestRender();   // (the values on the circuit come and go with the pause)
   };
   /* the simulation: from t = 0 again; transient ↔ steady state; the length of time of a page (×2, ÷2); speed */
   app.simReset = function () {
@@ -946,8 +945,7 @@
     // so that they fit too (a few rounds, as their placement depends on the zoom)
     const b = app.circuitBounds(app.circuit);
     for (let k = 0; b && R.w > 0 && k < 7; k++) {
-      // (with the readings that come on pause, so that they fit too when the time is stopped)
-      try { R.draw(Object.assign(stateForRender(), { live: false })); } catch (e) { break; }
+      try { R.draw(stateForRender()); } catch (e) { break; }
       let x0 = b[0] * v.scale + v.ox, y0 = b[1] * v.scale + v.oy, x1 = b[2] * v.scale + v.ox, y1 = b[3] * v.scale + v.oy;
       for (const rs of (R.labelRects ? R.labelRects.values() : [])) for (const r of rs) {
         x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]);
@@ -983,7 +981,6 @@
     return {
       circuit: app.circuit, view: app.view, settings: app.settings, sel: app.sel, hover: app.hover, net: app.net,
       result: app.quizHidden && app.quizHidden() ? null : app.result, overlay: app.overlay, port: app.port, flow: app.flow, wireCur: app.wireCur, hiNode: app.hiNode, badIds: app.badIds, tr: app.tp,
-      live: app.varying(),   // the time runs: the values are not written on the circuit (they come on pause)
       probes: app.ui && app.ui.sweep ? app.ui.sweep.probes() : null
     };
   }
