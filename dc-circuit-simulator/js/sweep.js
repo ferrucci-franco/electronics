@@ -423,8 +423,11 @@
     function addY(y, time) {
       const s = sw() || { x: null, ys: [] };
       const same = s.ys.find(o => (y.n && o.n && app.nodeAt(o.n) === app.nodeAt(y.n)) || (y.id && o.id === y.id && o.q === y.q));
+      // (the oscilloscope asked for in a circuit simulated in time, where a sweep of a constant value is shown:
+      // the plot against time takes its place)
+      const timeFirst = () => { if (time && app.sim.active && s.x && !inputComp(s)) { s.x = null; delete s.f; } };
       if (same) {
-        if (time && !s.t) { app.checkpoint(); s.t = 1; stopPick(); app.commit(); return; }
+        if (time && !s.t) { app.checkpoint(); timeFirst(); s.t = 1; stopPick(); app.commit(); return; }
         if (!time && !s.x) { startPick('x'); return; }
         app.toast(t('sw_already')); return;
       }
@@ -440,6 +443,7 @@
       while (usedC.has(ci)) ci++;
       y.c = ci;
       s.ys.push(y);
+      timeFirst();
       const fresh = !app.circuit.sweep;
       app.circuit.sweep = s;
       // the axis takes the unit of the curve just added, so that it is seen (the others wait in the legend)
@@ -938,12 +942,44 @@
           net = net || app.net;
           if (wires || !res.dressed) app.dress(res, net, wires);
           return cvsOf(net).map(cv => (!cv ? NaN : cv.node != null ? (cv.node ? res.v[cv.node] : 0) : qval(res, cv.c, cv.q)));
-        }, z && z.id);
+        }, z && z.id, JSON.stringify([s.ys.map(y => [y.n, y.id, y.q]), wires]));
       } catch (e) { console.error(e); d = null; }
       if (!d) return null;
+      // a page of very many instants: what is drawn keeps, in each sliver of time, the lowest and the highest
+      // of every curve (the whole of it stays for the CSV file)
+      const thin = thinned(d, d.span);
+      if (thin) { d.full = { ts: d.ts, ys: d.ys }; d.ts = thin.ts; d.ys = thin.ys; d.zs = thin.zs; }
+      if (d.ghost) { const g = thinned(d.ghost, d.span); if (g) d.ghost = g; }
       const ic = inputComp(s);
       d.xv = ic ? Float64Array.from(d.ts, (t) => C.srcValue(ic, d.t0 + t)) : null;
       return d;
+    }
+    function thinned(d, span) {
+      const n = d.ts.length, NB = 700;
+      if (n <= 4 * NB || !(span > 0)) return null;
+      const m = d.ys.length, keep = [], w = span / NB;
+      const lo = new Int32Array(m), hi = new Int32Array(m);
+      let k = 0;
+      while (k < n) {
+        const b = Math.floor(d.ts[k] / w), k0 = k;
+        for (let j = 0; j < m; j++) { lo[j] = -1; hi[j] = -1; }
+        while (k < n && Math.floor(d.ts[k] / w) === b) {
+          for (let j = 0; j < m; j++) {
+            const v = d.ys[j][k];
+            if (v !== v) continue;
+            if (lo[j] < 0 || v < d.ys[j][lo[j]]) lo[j] = k;
+            if (hi[j] < 0 || v > d.ys[j][hi[j]]) hi[j] = k;
+          }
+          k++;
+        }
+        const pick = [k0, k - 1];
+        for (let j = 0; j < m; j++) if (lo[j] >= 0) pick.push(lo[j], hi[j]);
+        pick.sort((p, q) => p - q);
+        for (let q = 0; q < pick.length; q++) if (!q || pick[q] !== pick[q - 1]) keep.push(pick[q]);
+      }
+      const ts = new Float64Array(keep.length), ys = d.ys.map(() => new Float64Array(keep.length)), zs = new Array(keep.length);
+      for (let q = 0; q < keep.length; q++) { const i = keep[q]; ts[q] = d.ts[i]; for (let j = 0; j < m; j++) ys[j][q] = d.ys[j][i]; zs[q] = d.zs ? d.zs[i] : null; }
+      return { ts, ys, zs };
     }
     function timeData(s, live) {
       if (app.sim.active) { tdata = simData(s); tKey = ''; tFull = true; clearTimeout(tIdle); return; }
@@ -1016,6 +1052,22 @@
         return qval(res, cvv.c, cvv.q);
       });
     }
+    // the values now on the curves against a swept value. With capacitors or inductors these curves are those of
+    // the DC operating point (capacitors open, inductors like wires): so is the point on them, whatever the
+    // instant of the simulation shown
+    let dcMemo = null;
+    function nowX(cvs) {
+      if (!app.sim.active) return now(cvs);
+      const c = xcomp(), s = sw();
+      if (!c || !s || !app.net) return now(cvs);
+      const key = valNow(c, s.x.key) + '|' + C.wave.t * (app.circuit.comps.some(C.waving) ? 1 : 0) + '|' + JSON.stringify(s.ys.map(y => [y.n, y.id, y.q]));
+      if (!dcMemo || dcMemo.net !== app.net || dcMemo.key !== key) {
+        let vals = null;
+        try { vals = valuesAt(valNow(c, s.x.key), cvs); } catch (e) { vals = null; }
+        dcMemo = { net: app.net, key, vals: vals || cvs.map(() => NaN) };
+      }
+      return dcMemo.vals;
+    }
     // the curve of the family that the circuit is on now (its value is the one of the component), or −1
     function activeFam() {
       const s = sw(), fc = fcomp();
@@ -1049,7 +1101,7 @@
       if (p.max != null && b > p.max) b = xv;
       if (a === b) return null;
       try {
-        const ya = a === xv ? now(cvs) : valuesAt(a, cvs), yb = b === xv ? now(cvs) : valuesAt(b, cvs);
+        const ya = a === xv ? nowX(cvs) : valuesAt(a, cvs), yb = b === xv ? nowX(cvs) : valuesAt(b, cvs);
         if (!ya || !yb) return null;
         return cvs.map((q, j) => {
           const d = yb[j] - ya[j];
@@ -1072,7 +1124,7 @@
         read.innerHTML = parts.join(' · ');
         return;
       }
-      const vals = now(cvs);
+      const vals = nowX(cvs);
       const parts = ['<b>' + sub(paramName(c, s.x.key)) + ' = ' + esc(fmt(valNow(c, s.x.key), p.unit, 4)) + '</b>'];
       const fam = !!fcomp();
       if (fam) { const fc = fcomp(), fp = fparam(); parts.push(sub(paramName(fc, s.f.key)) + ' = ' + esc(fmt(valNow(fc, s.f.key), fp.unit))); }
@@ -1087,7 +1139,8 @@
         parts.push(`<span style="color:${color}">${sub(cvs[j].name)} = ${esc(fmt(vals[j], cvs[j].u))}</span>${slope}`);
       });
       const zc = zcomp(), res = app.result && app.result.ok ? app.result : null;
-      if (zc && res && res.el[zc.id] && zoneSet(zc)[res.el[zc.id].state]) parts.push(esc(zc.name) + ' ' + esc(t(zoneSet(zc)[res.el[zc.id].state][0])));
+      if (app.sim.active) parts.push('<span class="sw-slope">' + esc(t('sw_dc_note')) + '</span>');
+      else if (zc && res && res.el[zc.id] && zoneSet(zc)[res.el[zc.id].state]) parts.push(esc(zc.name) + ' ' + esc(t(zoneSet(zc)[res.el[zc.id].state][0])));
       read.innerHTML = parts.join(' · ');
     }
 
@@ -1131,7 +1184,7 @@
         return;
       }
       const cvs = s.ys.map(y => curve(y, app.circuit, app.net));
-      const vals = now(cvs);
+      const vals = nowX(cvs);
       const fam = data.runs.length > 1 || data.runs[0].fv !== null;
       const fc = fam ? fcomp() : null, fp = fam ? fparam() : null;
       const series = [], points = [], jumps = [];
@@ -1417,7 +1470,8 @@
         if (!tdata) return;
         const on = cvs.map((q, j) => (q ? j : -1)).filter(j => j >= 0);
         const lines = [quote(['t (s)'].concat(on.map(j => plain(cvs[j].name, cvs[j].u))))];
-        for (let k = 0; k < tdata.ts.length; k++) lines.push(row([tdata.ts[k]].concat(on.map(j => tdata.ys[j][k]))));
+        const D = tdata.full || tdata;
+        for (let k = 0; k < D.ts.length; k++) lines.push(row([D.ts[k]].concat(on.map(j => D.ys[j][k]))));
         save(lines, 'time');
         return;
       }

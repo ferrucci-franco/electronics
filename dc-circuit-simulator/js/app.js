@@ -77,20 +77,27 @@
     redoSaved = null;
     app.ui && app.ui.updateHistory();
   };
+  // (a snapshot that starts with WHOLE: another circuit was loaded over this one; it comes back as it was)
+  const WHOLE = '~';
+  const mark = (json) => (json[0] === WHOLE ? WHOLE : '');
   app.undo = function (silent) {
     if (!app.undoStack.length) return;
-    if (!silent) app.redoStack.push(snap());
-    restore(app.undoStack.pop());
+    const j = app.undoStack.pop();
+    if (!silent) app.redoStack.push(mark(j) + snap());
+    restore(j);
     afterLoad();
   };
   app.redo = function () {
     if (!app.redoStack.length) return;
-    app.undoStack.push(snap());
-    restore(app.redoStack.pop());
+    const j = app.redoStack.pop();
+    app.undoStack.push(mark(j) + snap());
+    restore(j);
     afterLoad();
   };
-  // (the way the circuit is looked at, transient or steady state and the time scale, is not undone)
+  // (the way the circuit is looked at, transient or steady state and the time scale, is not undone: it is that
+  // of the circuit, and comes back only with a whole circuit)
   function restore(json) {
+    if (json[0] === WHOLE) { app.circuit = JSON.parse(json.slice(1)); return; }
     const sim = app.circuit.sim;
     app.circuit = JSON.parse(json);
     if (sim) app.circuit.sim = sim; else delete app.circuit.sim;
@@ -230,9 +237,12 @@
     const zk = app.sim.zoomKey();
     if (z) o[zk] = z; else delete o[zk];
     if (Object.keys(o).length) app.circuit.sim = o; else delete app.circuit.sim;
-    // (the page of the plot against time keeps the instant shown)
-    if (!app.sim.active) { const sp = app.sim.viewSpan(); if (sp > 0) C.wave.t = C.wave.t % sp; }
+    // (the page of the plot against time keeps the instant shown; whole periods only: the sources keep their phase)
+    if (!app.sim.active && z >= 0) { const sp = app.sim.viewSpan(); if (sp > 0) C.wave.t = C.wave.t % sp; }
+    const span0 = app.sim.span, was = app.sim.active;
     app.commit();
+    // (no further: a page of far too many periods of the fastest source)
+    if (was && app.sim.active && d > 0 && app.sim.span === span0) { app.circuit.sim = Object.assign({}, app.circuit.sim, { [zk]: z - d }); if (!app.circuit.sim[zk]) delete app.circuit.sim[zk]; if (!Object.keys(app.circuit.sim).length) delete app.circuit.sim; app.commit(); }
   };
   app.simSpeed = function (v) {
     app.settings.simSpeed = v;
@@ -353,7 +363,7 @@
     const sim = app.sim;
     if (sim.active) {
       if (sim.mode() === 'tr' && sim.err && !sim.stuck) out.push({ level: 'error', text: app.t('iss_sim_stop', { t: U.format(sim.err.t || 0, 's') }), ids: [] });
-      if (sim.mode() === 'ss' && sim.ss && sim.ss.fail) out.push({ level: 'info', text: app.t('iss_ss_' + (sim.ss.fail === 'slow' ? 'slow' : sim.ss.fail === 'noperiodic' ? 'np' : 'none')), ids: [] });
+      if (sim.mode() === 'ss' && sim.ss && sim.ss.fail) out.push({ level: 'info', text: app.t('iss_ss_' + (sim.ss.fail === 'slow' || sim.ss.fail === 'noperiodic' ? 'slow' : sim.ss.fail === 'nocommon' ? 'np' : 'none')), ids: [] });
       if (sim.mode() === 'ss' && sim.ss && sim.ss.dc && !res.ok) out.push({ level: 'info', text: app.t('iss_ss_dc'), ids: [] });
       if (sim.note) for (const j of sim.note.jumps) out.push({ level: 'info', text: app.t(j.kind === 'L' ? 'iss_jump_l' : 'iss_jump_c', { ids: name(j.id), a: U.format(j.from, j.kind === 'L' ? 'A' : 'V'), b: U.format(j.to, j.kind === 'L' ? 'A' : 'V') }), ids: [j.id] });
     }
@@ -1023,7 +1033,7 @@
   app.loadCircuit = function (circuit, opts) {
     opts = opts || {};
     if (!circuit || !Array.isArray(circuit.comps) || !Array.isArray(circuit.wires)) throw new Error('bad');
-    if (opts.checkpoint) app.checkpoint();
+    if (opts.checkpoint) { app.checkpoint(); const k = app.undoStack.length - 1; if (k >= 0 && app.undoStack[k][0] !== WHOLE) app.undoStack[k] = WHOLE + app.undoStack[k]; }
     const clean = { comps: [], wires: [] };
     for (const c of circuit.comps) {
       if (!C.TYPES[c.type]) continue;

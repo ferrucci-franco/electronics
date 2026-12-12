@@ -191,6 +191,7 @@
     const grid = opts.grid || null;
     let t = t0, h = st.h > 0 ? Math.min(st.h, hmax) : hmax / 16, n = 0, ev = 0, evRun = 0, gi = 0, res = null;
     let rej = null;                                  // the last refused attempt of the step under way: { e, h }
+    let leaps = 0;                                   // times in a row the circuit had to be solved afresh
     if (!st.sc) scales(ckt, st, null);
     const eps = 1e-12 * Math.max(Math.abs(t1), t1 - t0);
     while (t < t1 - eps) {
@@ -223,9 +224,25 @@
             continue;
           }
         }
+        // no solution however short the step: the circuit cannot go on as it was (two transistors that drive each
+        // other, a comparator with positive feedback: it tips over at once). The capacitors and the inductors
+        // keep their voltages and currents, and everything else is found again from nothing
+        if (!grid && leaps < 3) {
+          const o2 = Object.assign({}, opts, { budget: 400 });
+          let s2 = settle(ckt, Object.assign({}, st, { v: null }), t, hs, o2);
+          if (!s2.ok) s2 = settle(ckt, Object.assign({}, st, { v: null, states: {} }), t, hs, o2);
+          if (s2.ok) {
+            leaps++;
+            st = s2.st; res = s2.res; scales(ckt, st, res);
+            t += s2.dt; h = hmax / 64; rej = null; ev = 0; evRun = 0;
+            if (opts.onStep) opts.onStep(t, res, st, true);
+            continue;
+          }
+        }
         st.h = h;
         return { ok: false, st, t, res: r.res, issues: r.res.issues };
       }
+      leaps = 0;
       const flip = changed(st.eff, m.st.eff) || changed(st.eff, r.st.eff);
       if (!grid) {
         if (flip && ev < 4 && evRun < 4 && hh > hev) { ev++; h = Math.max(hh / 4, 0.5 * hev); rej = null; continue; }   // locate the event

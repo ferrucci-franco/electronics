@@ -267,6 +267,21 @@ function run(ckt, t1, hmax, onStep) {
   truthy('dc ok', r.ok);
   near('dc v_C', r.el.C1.v, 5); near('dc i_L', r.el.L1.i, 5e-3); near('dc i_C', r.el.C1.i, 0); near('dc v_L', r.el.L1.v, 0);
 }
+// 21. astable multivibrator with Ebers-Moll transistors: each switching is a tip-over with no solution that
+// goes on continuously (the engine finds the circuit again from the voltages of the capacitors), and the
+// period is that of the two discharges, R C ln((2 Vcc − Vbe) / (Vcc − Vbe)) each
+{
+  const EM = (id, b, c, e) => ({ type: 'Q', id, n: [b, c, e], pnp: false, model: 'em', beta: 100, betaR: 1, Is: 1e-14, VA: 0, Vbe: 0.7, Vcesat: 0.2 });
+  const ckt = { nodeCount: 6, elements: [V('V1', 1, 0, 9), R('RC1', 1, 2, 1000), R('RC2', 1, 3, 1000), R('RB1', 1, 5, 47000), R('RB2', 1, 4, 47000), Cap('C1', 2, 4, 1e-6), Cap('C2', 3, 5, 1.2e-6), EM('Q1', 5, 2, 0), EM('Q2', 4, 3, 0)] };
+  const Tosc = 47000 * 2.2e-6 * Math.log((18 - 0.72) / (9 - 0.72));
+  const rises = [];
+  let prev = null;
+  const r = run(ckt, 0.4, 0.4 / 400, (t, res) => { const s = res.v[2] > 4.5; if (prev === false && s) rises.push(t); prev = s; });
+  truthy('astable ok', r.ok);
+  truthy('astable rises ' + rises.length, rises.length >= 4);
+  truthy('astable steps ' + r.steps, r.steps < 4000);
+  if (rises.length >= 4) near('astable period', rises[3] - rises[2], Tosc, 0.03);
+}
 
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

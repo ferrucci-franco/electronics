@@ -464,7 +464,7 @@
       if (!still) {
         let tv = C.wave.t;
         if (dyn && ss && sim.ss && sim.ss.T) tv = ((tv % sim.ss.T) + sim.ss.T) % sim.ss.T;
-        else if (!dyn) { const vs = sim.viewSpan() / 2; if (vs > 0) tv = tv % vs; }
+        else if (!dyn) { const vs = sim.viewSpan() / 2 / Math.pow(2, sim.zoomOf()); if (vs > 0) tv = tv % vs; }   // (within the period)
         const txt = 't = ' + U.format(tv, 's', { digits: 3 });
         if (txt !== simTimeText) { simTimeText = txt; tm.textContent = txt; }
       }

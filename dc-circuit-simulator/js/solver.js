@@ -321,9 +321,12 @@
         if (el.model === 'exact') {
           const p = diodeParams(el, S.Vt);
           const vraw = S.vguess[a] - S.vguess[c];
-          const vold = S.dv[k] == null ? 0 : S.dv[k];
           // limited step of the junction voltage, also on the breakdown side (as SPICE does)
-          const v = p.bv && vraw < Math.min(0, -p.bv + 10 * p.nVt)
+          // (first iteration: from the guess itself when it is a sensible junction voltage — a solution of a
+          // moment before is then refined, not rebuilt from a junction at 0 V, which may lead to another one)
+          const lowB = p.bv && vraw < Math.min(0, -p.bv + 10 * p.nVt);
+          const vold = S.dv[k] != null ? S.dv[k] : lowB ? Math.max(vraw, -p.bv - p.vcritB) : Math.min(vraw, p.vcrit);
+          const v = lowB
             ? -(pnjlim(-(vraw + p.bv), -(vold + p.bv), p.nVt, p.vcritB) + p.bv)
             : pnjlim(vraw, vold, p.nVt, p.vcrit);
           if (Math.abs(v - vraw) > 1e-12) S.limited = true;
@@ -396,8 +399,9 @@
           // Newton linearisation around the limited junction voltages
           const s = el.pnp ? -1 : 1, Vt = S.Vt, Is = el.Is > 0 ? el.Is : 1e-14;
           const vcrit = Vt * Math.log(Vt / (Math.SQRT2 * Is));
-          const old = S.dv[k] || { be: 0, bc: 0 };
           const rbe = s * (S.vguess[b] - S.vguess[e]), rbc = s * (S.vguess[b] - S.vguess[c]);
+          // (first iteration: from the guess, as for the diode)
+          const old = S.dv[k] || { be: Math.min(rbe, vcrit), bc: Math.min(rbc, vcrit) };
           const vbe = pnjlim(rbe, old.be, Vt, vcrit), vbc = pnjlim(rbc, old.bc, Vt, vcrit);
           if (Math.abs(vbe - rbe) > 1e-12 || Math.abs(vbc - rbc) > 1e-12) S.limited = true;
           S.dv[k] = { be: vbe, bc: vbc };

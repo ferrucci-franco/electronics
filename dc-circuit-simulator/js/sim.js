@@ -142,10 +142,13 @@
         if (!span && rate > 0) span = nice(2 / rate);
         if (!span) span = 0.01;
       }
+      // (zoomed out: not beyond some hundreds of periods of the fastest source, each of which takes its steps)
+      const base = span;
       span *= Math.pow(2, sim.zoomOf());
+      if (Tfast && span > base) span = Math.max(base, Math.min(span, nice(600 * Tfast)));
       let h = span / 400;
       if (Tfast) h = Math.min(h, Tfast / 50);
-      sim.hmax = Math.max(h, span / 20000);
+      sim.hmax = Tfast ? h : Math.max(h, span / 20000);
       if (span !== sim.span) {
         sim.span = span; sim.ghost = null; sim.epoch++;
         // (the page keeps its start; the instant shown stays inside it)
@@ -177,19 +180,31 @@
       const r = T.settle(ckt, sim.st, sim.tf, sim.hmax * T.HS, { tempC: tempC(), budget: 400 });
       if (!r.ok) { sim.err = r.res; sim.stuck = true; return; }
       // what jumped: the voltage of a capacitor, the current of an inductor (a switch that leaves it no way)
+      // (at t = 0 too: initial conditions that cannot hold together. Nothing gives the size of things yet, so
+      // the same instant is taken again with a much shorter time: what jumps is there all the same, what only
+      // starts to move has moved that much less)
       const jumps = [];
+      let fine = null;
+      if (!before.sc) { try { const r2 = T.settle(ckt, before, sim.tf, sim.hmax * T.HS / 32, { tempC: tempC(), budget: 400 }); fine = r2.ok ? r2.st : null; } catch (e) { fine = null; } }
       for (const el of ckt.elements) {
-        if (!T.isDyn(el) || !before.x[el.id] || !before.sc) continue;
+        if (!T.isDyn(el) || !before.x[el.id]) continue;
         const k = el.type === 'C' ? 'v' : 'i', a = before.x[el.id][k], b = r.st.x[el.id][k];
+        if (!before.sc) {
+          if (!fine || !fine.x[el.id]) continue;
+          const b2 = fine.x[el.id][k];
+          if (Math.abs(b - a) > 0.02 * Math.max(Math.abs(a), Math.abs(b), el.type === 'C' ? 1e-3 : 1e-6) && Math.abs(b2 - a) > 0.5 * Math.abs(b - a)) jumps.push({ id: el.id, kind: el.type, from: a, to: b });
+          continue;
+        }
         const sc = Math.max(before.sc.x[el.id] || 0, Math.abs(a), el.type === 'C' ? 1e-3 : 1e-6);
         if (Math.abs(b - a) > 0.02 * sc) jumps.push({ id: el.id, kind: el.type, from: a, to: b });
       }
       sim.note = jumps.length ? { t: sim.tf, jumps } : null;
       if (anchor && sim.rec.length > 1) { sim.ghost = { t0: sim.t0, rec: sim.rec }; sim.rec = []; sim.t0 = sim.tf; }
       else if (anchor) { sim.rec = []; sim.t0 = sim.tf; }
+      // (the solution is the one a negligible time later: it is kept at that instant)
       sim.st = r.st;
-      push({ t: sim.tf, res: r.res, st: r.st, net: sim.net });
       sim.tf += r.dt;
+      push({ t: sim.tf, res: r.res, st: r.st, net: sim.net });
     }
     function turnPage() {
       if (!(C.wave.t >= sim.t0 + sim.span * (1 + 1e-9))) return;
@@ -242,7 +257,7 @@
       if (Tc === null) {
         const d = T.dcState(ckt, 0, { tempC: tempC(), prevStates: sim.ss && sim.ss.dc && sim.ss.res.ok ? sim.ss.res.states : app.prevStates });
         ss = { dc: true, res: d.res, st: d.ok ? d.st : null };
-      } else if (Tc === 0) ss = { fail: 'noperiodic' };
+      } else if (Tc === 0) ss = { fail: 'nocommon' };
       else {
         // (from the steady state before the change, when there is one: a value dragged moves it little)
         const guess = sim.ss && sim.ss.st && sim.ss.T ? sim.ss.st : null;
@@ -318,36 +333,53 @@
 
     /* ---------- for the oscilloscope: the curves of the page. pick(res) → the values of the curves, zid: the
      * component whose state is noted. { t0, span, ts, ys, zs, ghost: { ts, ys } | null } ---------- */
-    sim.series = function (m, pick, zid) {
+    // (key: what the curves are — the values already worked out are kept while it stays the same, and only the
+    // solutions added since are read: a page can hold tens of thousands of them)
+    const memo = {};
+    let tile = null;
+    sim.series = function (m, pick, zid, key) {
       const span = sim.span;
-      const make = (list, t0) => {
-        const n = list.length, ts = new Float64Array(n), ys = [], zs = new Array(n).fill(null);
-        for (let j = 0; j < m; j++) ys.push(new Float64Array(n));
-        for (let k = 0; k < n; k++) {
-          const s = list[k];
-          ts[k] = s.t - t0;
-          const v = s.res && s.res.ok ? pick(s.res, s.net) : null;
-          for (let j = 0; j < m; j++) ys[j][k] = v ? v[j] : NaN;
-          if (zid && s.res && s.res.el && s.res.el[zid]) zs[k] = s.res.el[zid].state || null;
+      key = (key == null ? Math.random() : key) + '|' + m + '|' + (zid || '');
+      const make = (slot, list, t0) => {
+        const n = list.length;
+        let c = memo[slot];
+        if (!c || c.list !== list || c.key !== key || c.t0 !== t0 || c.n > n || (c.n && list[c.n - 1] !== c.last)) c = memo[slot] = { list, key, t0, n: 0, cap: 0, last: null, ts: null, ys: [], zs: [] };
+        if (n > c.cap) {
+          const cap = Math.max(256, Math.ceil(n * 1.5)), grow = (a) => { const b = new Float64Array(cap); if (a) b.set(a.subarray(0, c.n)); return b; };
+          c.ts = grow(c.ts);
+          for (let j = 0; j < m; j++) c.ys[j] = grow(c.ys[j]);
+          c.cap = cap;
         }
-        return { ts, ys, zs };
+        for (let k = c.n; k < n; k++) {
+          const s = list[k];
+          c.ts[k] = s.t - t0;
+          const v = s.res && s.res.ok ? pick(s.res, s.net) : null;
+          for (let j = 0; j < m; j++) c.ys[j][k] = v ? v[j] : NaN;
+          c.zs[k] = zid && s.res && s.res.el && s.res.el[zid] ? s.res.el[zid].state || null : null;
+        }
+        c.zs.length = n; c.n = n; c.last = n ? list[n - 1] : null;
+        return { ts: c.ts.subarray(0, n), ys: c.ys.map(y => y.subarray(0, n)), zs: c.zs };
       };
       if (sim.mode() === 'ss') {
         const ss = sim.ss, t0 = Math.floor(C.wave.t / span + 1e-9) * span;
         if (!ss || ss.fail || (ss.dc && !ss.res.ok)) return null;
-        let list;
-        if (ss.dc) list = [{ t: t0, res: ss.res, net: sim.net }, { t: t0 + span, res: ss.res, net: sim.net }];
-        else {
-          list = [];
-          const eps = 1e-9 * span;
-          for (let p = Math.floor(t0 / ss.T + 1e-9); p * ss.T < t0 + span - eps; p++) {
-            for (const s of ss.table) { const t = p * ss.T + s.t; if (t >= t0 - eps && t <= t0 + span + eps) list.push({ t, res: s.res, net: sim.net }); }
+        // (the period repeated over the page: the same list as long as the page is the same)
+        if (!tile || tile.ss !== ss || tile.t0 !== t0 || tile.span !== span || tile.net !== sim.net) {
+          let list;
+          if (ss.dc) list = [{ t: t0, res: ss.res, net: sim.net }, { t: t0 + span, res: ss.res, net: sim.net }];
+          else {
+            list = [];
+            const eps = 1e-9 * span;
+            for (let p = Math.floor(t0 / ss.T + 1e-9); p * ss.T < t0 + span - eps; p++) {
+              for (const s of ss.table) { const t = p * ss.T + s.t; if (t >= t0 - eps && t <= t0 + span + eps) list.push({ t, res: s.res, net: sim.net }); }
+            }
           }
+          tile = { ss, t0, span, net: sim.net, list };
         }
-        return Object.assign(make(list, t0), { t0, span, ghost: null });
+        return Object.assign(make('ss', tile.list, t0), { t0, span, ghost: null });
       }
-      const out = Object.assign(make(sim.rec, sim.t0), { t0: sim.t0, span, ghost: null });
-      if (sim.ghost && sim.ghost.rec.length > 1) out.ghost = make(sim.ghost.rec, sim.ghost.t0);
+      const out = Object.assign(make('rec', sim.rec, sim.t0), { t0: sim.t0, span, ghost: null });
+      if (sim.ghost && sim.ghost.rec.length > 1) out.ghost = make('ghost', sim.ghost.rec, sim.ghost.t0);
       return out;
     };
 
