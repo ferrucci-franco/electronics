@@ -960,7 +960,8 @@
       // a varying source: its main value is the offset (the middle of the sine)
       if ((d.key === 'V' || d.key === 'I') && C.waving(c)) return t('p_' + d.key + (c.props.wave === 'square' ? 'max' : '0'));
       // a switch worked by a clock: the part of the period it is closed (a changeover switch: on contact A)
-      if (d.key === 'duty' && C.clocked(c)) return t(c.type === 'spdt' ? 'p_duty_a' : 'p_duty_sw');
+      // (the sequence turned over: the part it is open, on contact B)
+      if (d.key === 'duty' && C.clocked(c)) return t(c.type === 'spdt' ? (C.clkInv(c) ? 'p_duty_b' : 'p_duty_a') : (C.clkInv(c) ? 'p_duty_swo' : 'p_duty_sw'));
       if (d.key === 'lo') return t('p_' + (c.type === 'vsource' ? 'V' : 'I') + 'min');
       if (d.key === 'amp') return t('p_amp') + ' ' + (c.type === 'vsource' ? 'V' : 'I') + '<sub>p</sub>';
       // capacitor, inductor: the voltage, the current at t = 0

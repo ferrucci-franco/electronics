@@ -386,6 +386,22 @@ function run(ckt, t1, hmax, onStep) {
       truthy('buck continuous conduction', lo > 0);
     }
   }
+  // synchronous buck: a second switch, the complement of the first (it starts the period open), in the place
+  // of the diode. V_out = D·V_in also with a light load, where the current of the inductor goes negative
+  {
+    const Vin = 12, f = 20000, duty = 0.3, Tp = 1 / f;
+    const ckt = { nodeCount: 4, elements: [V('Vin', 1, 0, Vin), contact('S1', 1, 2, f, duty, false), contact('S2', 2, 0, f, duty, true), Ind('L1', 2, 3, 1e-3), Cap('C1', 3, 0, 4.7e-5), R('RL', 3, 0, 200)] };
+    const r = T.steady(ckt, Tp, { table: true, hmax: Tp / 100 });
+    truthy('sync buck steady ok ' + r.reason, r.ok);
+    if (r.ok) {
+      let area = 0, lo = Infinity, both = false;
+      for (let k = 1; k < r.table.length; k++) area += (r.table[k].t - r.table[k - 1].t) * (r.table[k].res.el.RL.v + r.table[k - 1].res.el.RL.v) / 2;
+      for (const s of r.table) { lo = Math.min(lo, s.res.el.L1.i); if (Math.abs(s.res.el.S1.i) > 1e-9 && Math.abs(s.res.el.S2.i) > 1e-9) both = true; }
+      near('sync buck mean V_out', area / (r.table[r.table.length - 1].t - r.table[0].t), duty * Vin, 5e-3);
+      truthy('sync buck: negative inductor current', lo < 0);
+      truthy('sync buck: never both closed', !both);
+    }
+  }
 }
 
 console.log(`${count - fails}/${count} checks passed`);

@@ -57,13 +57,16 @@
    * closed (on contact A) during the first duty·T of each period, open (on contact B) for the rest: the ideal
    * switch of a chopper, with no gate drive to draw. Such a switch is not a wire that comes and goes (the nodes
    * would change at every edge): it is an element of the circuit, a short circuit or an open circuit by the
-   * instant (see netlist.js). props.hold fixes its state (a copy of the circuit taken at one instant). */
+   * instant (see netlist.js). props.hold fixes its state (a copy of the circuit taken at one instant).
+   * props.start 'off' turns the sequence over: open (on B) during the first duty·T, closed (on A) for the rest,
+   * so that two switches with the same frequency and duty cycle, one of each kind, are complementary. */
   const clocked = (c) => (c.type === 'switch' || c.type === 'spdt') && c.props.drive === 'clk';
   const clkOn = (c, t) => {
     if (c.props.hold != null) return !!c.props.hold;
     const ph = (t === undefined ? wave.t : t) * waveFreq(c);
-    return ph - Math.floor(ph) < dutyOf(c);
+    return (ph - Math.floor(ph) < dutyOf(c)) !== (c.props.start === 'off');
   };
+  const clkInv = (c) => clocked(c) && c.props.start === 'off';
   const isClosed = (c, t) => (c.type === 'switch' ? (clocked(c) ? clkOn(c, t) : !!c.props.closed) : c.type === 'button' ? (c.props.nc === 'nc') !== pressed.has(c.id) : false);
   // changeover switch: 0 = the common terminal on contact A, 1 = on contact B
   const spdtPos = (c, t) => (clocked(c) ? (clkOn(c, t) ? 0 : 1) : c.props.pos === 'b' ? 1 : 0);
@@ -72,12 +75,14 @@
   const throwSwitch = (c) => { if (c.type === 'spdt') c.props.pos = c.props.pos === 'b' ? 'a' : 'b'; else c.props.closed = !c.props.closed; };
   // something of the circuit follows the time by itself: a varying source, a switch worked by a clock
   const varying = (c) => waving(c) || clocked(c);
-  const clkProps = () => [
+  const clkProps = (spdt) => [
     { key: 'drive', type: 'select', options: ['drive_man', 'drive_clk'], vals: ['man', 'clk'], def: 'man', help: 'drive_help' },
     { key: 'f', unit: 'Hz', def: 1000, min: 1e-3, max: 1e7, show: clocked },
-    { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: clocked }
+    { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: clocked },
+    { key: 'start', type: 'select', options: spdt ? ['start_a', 'start_b'] : ['start_on', 'start_off'], vals: ['on', 'off'], def: 'on', show: clocked }
   ];
-  const clkText = (c, f) => f(waveFreq(c), 'Hz') + ' · ' + Math.round(dutyOf(c) * 100) + ' %';
+  // (inv.: the sequence turned over, see props.start)
+  const clkText = (c, f) => f(waveFreq(c), 'Hz') + ' · ' + Math.round(dutyOf(c) * 100) + ' %' + (clkInv(c) ? ' inv.' : '');
   const srcValue = (c, t) => {
     const v = +c.props[srcKey(c)] || 0;
     if (!waving(c)) return v;
@@ -190,7 +195,7 @@
     // changeover switch (SPDT): the common terminal goes to contact A or to contact B
     spdt: {
       prefix: 'S', terms: [[-2, 0], [2, -1], [2, 1]], termNames: ['C', 'A', 'B'], box: [-2, -1.85, 2, 1.85],
-      props: [{ key: 'pos', type: 'select', options: ['spdt_a', 'spdt_b'], vals: ['a', 'b'], def: 'a', show: c => !clocked(c) }].concat(clkProps()),
+      props: [{ key: 'pos', type: 'select', options: ['spdt_a', 'spdt_b'], vals: ['a', 'b'], def: 'a', show: c => !clocked(c) }].concat(clkProps(true)),
       valueText: (c, f) => (clocked(c) ? clkText(c, f) : '')
     },
     button: {
@@ -405,9 +410,10 @@
   // P is a pen in the local frame: P.line(pts), P.poly(pts, fill), P.circle(x, y, r, fill), P.plus(x, y, s),
   // P.minus(x, y, s), P.text(x, y, str, size), P.arrow(x1, y1, x2, y2, head). Glyphs stay upright on screen.
   // the small square wave next to a switch worked by a clock
-  function clkMark(P, x, y) {
-    const w = 0.3, h = 0.3;
-    P.line([[x - 2 * w, y + h / 2], [x - w, y + h / 2], [x - w, y - h / 2], [x, y - h / 2], [x, y + h / 2], [x + w, y + h / 2], [x + w, y - h / 2], [x + 2 * w, y - h / 2]], 0.6);
+  // (it starts high, closed first; low when the sequence is turned over)
+  function clkMark(P, x, y, inv) {
+    const w = 0.3, h = inv ? -0.3 : 0.3;
+    P.line([[x - 2 * w, y - h / 2], [x - w, y - h / 2], [x - w, y + h / 2], [x, y + h / 2], [x, y - h / 2], [x + w, y - h / 2], [x + w, y + h / 2], [x + 2 * w, y + h / 2]], 0.6);
   }
   const SYM = {
     resistor(P, c, us) {
@@ -643,7 +649,7 @@
         P.circle(-1, 0, 0.14, true); P.circle(1, 0, 0.14, true);
         P.line(on ? [[-1, 0], [1.05, -0.2]] : [[-1, 0], [0.75, -0.95]]);
       }
-      if (clocked(c)) clkMark(P, 0, 0.72);
+      if (clocked(c)) clkMark(P, 0, 0.72, clkInv(c));
     },
     // changeover switch: the blade pivots on the common contact (left) and rests on A (up) or on B (down)
     spdt(P, c, us) {
@@ -659,7 +665,7 @@
       }
       P.text(1.5, -1.52, 'A', 0.5); P.text(1.5, 1.55, 'B', 0.5);
       // (between the two contacts: clear of the blade and of the contacts in both positions)
-      if (clocked(c)) clkMark(P, 1.4, 0);
+      if (clocked(c)) clkMark(P, 1.4, 0, clkInv(c));
     },
     // push button with its return spring. USA: a bar on a plunger; normally open = bar above the contacts,
     // normally closed = bar under them; pressing pushes the bar down. IEC 60617: a make (NO) or break (NC,
@@ -735,7 +741,7 @@
     }
   };
 
-  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, clkOn, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, terminals, hit, bounds, SYM };
+  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, terminals, hit, bounds, SYM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).comp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

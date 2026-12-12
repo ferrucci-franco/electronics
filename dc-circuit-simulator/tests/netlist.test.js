@@ -122,6 +122,13 @@ ok('junction dot', n2.junctions.some(([x, y]) => x === 4 && y === -2));
   const r5 = S.solve(n5.ckt);
   ok('clocked switch: closed at t = 0', r5.ok && Math.abs(Math.abs(r5.el.R1.i) - 0.1) < 1e-9);
   ok('clocked switch: state in time', DCS.comp.isClosed(c5.comps[1], 0.0003) && !DCS.comp.isClosed(c5.comps[1], 0.0005) && DCS.comp.varying(c5.comps[1]));
+  // the sequence turned over (it starts the period open): open during the duty cycle, closed for the rest,
+  // the complement of the other
+  c5.comps[1].props.start = 'off';
+  const e6 = N.build(c5).ckt.elements.find(e => e.id === 'S1');
+  ok('clocked switch starting open', e6.type === 'VM' && e6.at(0.0003) === 0 && e6.at(0.0005) === 1 && e6.edges[1] === 0.4 && !DCS.comp.isClosed(c5.comps[1], 0.0003) && DCS.comp.isClosed(c5.comps[1], 0.0005));
+  const sp = comp('S2', 'spdt', 0, 0, 0, { drive: 'clk', f: 1000, duty: 40, start: 'off' });
+  ok('clocked spdt starting on B', DCS.comp.spdtPos(sp, 0.0003) === 1 && DCS.comp.spdtPos(sp, 0.0005) === 0 && DCS.comp.clkInv(sp));
 }
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

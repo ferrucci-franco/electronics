@@ -352,6 +352,18 @@
         sim: { tz: 7 }
       }
     },
+    bucksync: {
+      t: { en: 'Synchronous buck (two complementary switches)', fr: 'Buck synchrone (deux interrupteurs complémentaires)', es: 'Buck síncrono (dos llaves complementarias)' },
+      d: { en: 'S2 takes the place of the diode: it has the same frequency and duty cycle as S1 but starts the period open («inv.»), so it is closed exactly while S1 is open. With no diode drop, V_out = D·V_in, and the current of L1 can go negative: raise RL to 200 Ω and compare with the buck with a diode (discontinuous conduction there, not here). Hold S1 or S2 down to change its duty cycle: keep both the same.', fr: 'S2 remplace la diode : même fréquence et même rapport cyclique que S1, mais il commence la période ouvert (« inv. ») ; il est donc fermé exactement quand S1 est ouvert. Sans chute de diode, V_s = D·V_e, et le courant de L1 peut devenir négatif : montez RL à 200 Ω et comparez avec le buck à diode (conduction discontinue là-bas, pas ici). Maintenez S1 ou S2 appuyé pour changer son rapport cyclique : gardez le même pour les deux.', es: 'S2 ocupa el lugar del diodo: misma frecuencia y mismo ciclo de trabajo que S1, pero empieza el período abierta («inv.»), así que está cerrada exactamente mientras S1 está abierta. Sin caída de diodo, V_o = D·V_i, y la corriente de L1 puede hacerse negativa: suba RL a 200 Ω y compare con el buck con diodo (allá conducción discontinua, acá no). Mantenga apretada S1 o S2 para cambiar su ciclo de trabajo: deje el mismo en las dos.' },
+      s: {
+        c: [['vsource', 'Vin', 0, 5, 1, { V: 12 }], ['switch', 'S1', 6, 2, 0, { drive: 'clk', f: 20000, duty: 50 }], ['switch', 'S2', 12, 6, 1, { drive: 'clk', f: 20000, duty: 50, start: 'off' }],
+          ['inductor', 'L1', 19, 2, 0, { L: 1e-3 }], ['capacitor', 'C1', 27, 6, 1, { C: 4.7e-5 }], ['resistor', 'RL', 34, 6, 1, { R: 10 }], ['ground', '', 19, 10, 0]],
+        w: [[[0, 3], [0, 2], [4, 2]], [[8, 2], [17, 2]], [[12, 2], [12, 4]], [[21, 2], [34, 2], [34, 4]], [[27, 2], [27, 4]],
+          [[0, 7], [0, 10], [34, 10], [34, 8]], [[12, 8], [12, 10]], [[27, 8], [27, 10]]],
+        sw: { y: [['L1', 'i'], ['RL', 'v']], t: 1 },
+        sim: { tz: 7 }
+      }
+    },
     buck: {
       t: { en: 'Buck converter', fr: 'Hacheur série (buck)', es: 'Fuente buck (reductor)' },
       d: { en: 'M1 switches at 20 kHz (gate drive VG, duty cycle D = 50 %); L1 and C1 smooth the pulses: V_out ≈ D·V_in. Transient shows the start-up, Steady state the ripple of the inductor current. Change the duty cycle of VG, or raise RL to 200 Ω: the current of L1 reaches zero (discontinuous conduction).', fr: 'M1 commute à 20 kHz (commande de grille VG, rapport cyclique D = 50 %) ; L1 et C1 lissent les impulsions : V_s ≈ D·V_e. Le transitoire montre le démarrage, le régime permanent l’ondulation du courant de la bobine. Changez le rapport cyclique de VG, ou montez RL à 200 Ω : le courant de L1 s’annule (conduction discontinue).', es: 'M1 conmuta a 20 kHz (excitación de compuerta VG, ciclo de trabajo D = 50 %); L1 y C1 alisan los pulsos: V_o ≈ D·V_i. El transitorio muestra el arranque, el régimen permanente el rizado de la corriente del inductor. Cambie el ciclo de trabajo de VG, o suba RL a 200 Ω: la corriente de L1 llega a cero (conducción discontinua).' },
