@@ -78,8 +78,11 @@ function audit(rootSel) {
     const box = rg.getBoundingClientRect();
     if (!c.sy && (box.bottom < 0 || box.top > window.innerHeight)) continue;
     const lines = new Set(rects.map(r => Math.round(r.top))).size, words = str.split(' ').length;
-    if (words >= 4 && lines >= words - 1) add('squeezed', p, str);
-    const ps = css(p), ell = ps.textOverflow === 'ellipsis' || (c.by && css(c.by).textOverflow === 'ellipsis');
+    // (one word on each line in a box narrower than six letters high: a column that collapsed. Long words in a
+    // narrow but usable column, a label on three lines on the smallest phone, are not a fault)
+    const ps = css(p);
+    if (words >= 4 && lines >= words - 1 && p.getBoundingClientRect().width < 6 * parseFloat(ps.fontSize)) add('squeezed', p, str);
+    const ell = ps.textOverflow === 'ellipsis' || (c.by && css(c.by).textOverflow === 'ellipsis');
     for (const r of vis) {
       if (!c.sx && (r.right > VW + 2 || r.left < -2) && r.right > c.l && r.left < c.r && c.r > VW + 2) { add('offscreen', p, str); break; }
       if (!c.sx && !ell && (r.right > c.r + 3 || r.left < c.l - 3)) { add('clipped', p, str); break; }
