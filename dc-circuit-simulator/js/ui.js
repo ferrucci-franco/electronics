@@ -2258,7 +2258,8 @@
       else app.fit({ bottom: Math.max(0, H - Math.min(...rects.map(r => r[1])) - 20) });
     };
     // the room the plot windows placed by the app take, when they cover the circuit as it is shown (else null)
-    ui.plotCover = function () {
+    // (any: the room they take, even when the circuit as it is now shown is clear of them)
+    ui.plotCover = function (any) {
       const st = $('stage'), W = st.clientWidth, H = st.clientHeight;
       let all = [ui.sweep.win].concat(monWins.map(m => m.mon));
       if (ui.sweep.win.classList.contains('pinned')) all = all.slice(1);
@@ -2267,7 +2268,7 @@
       if (!wins.length || !b || !W || !H) return null;
       const x0 = b[0] * v.scale + v.ox, x1 = b[2] * v.scale + v.ox, y0 = b[1] * v.scale + v.oy, y1 = b[3] * v.scale + v.oy;
       const rects = wins.map(w => [w.offsetLeft, w.offsetTop, w.offsetLeft + w.offsetWidth, w.offsetTop + w.offsetHeight]);
-      if (!rects.some(r => x1 > r[0] && x0 < r[2] && y1 > r[1] && y0 < r[3])) return null;
+      if (!any && !rects.some(r => x1 > r[0] && x0 < r[2] && y1 > r[1] && y0 < r[3])) return null;
       const side = st.classList.contains('plots-side') || st.classList.contains('plots-dock');
       const right = W - Math.min(...rects.map(r => r[0])) + 6, bottom = Math.max(0, H - Math.min(...rects.map(r => r[1])) - 20);
       // (a column on the right: the circuit beside it; else under or beside, whichever leaves more room)

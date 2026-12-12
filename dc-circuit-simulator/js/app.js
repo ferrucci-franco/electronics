@@ -137,6 +137,8 @@
   // a solution becomes what the app shows (tick: the time moved on, nothing else changed)
   function present(res, live, tick) {
     const net = app.net;
+    // (the bar of the simulation first: it takes room over the circuit, which may be fitted below)
+    if (!tick && app.ui && app.ui.syncWaveChip) app.ui.syncWaveChip();
     if (res.ok) mergeRGB(res);
     app.result = res;
     const bad = new Set();
@@ -842,12 +844,28 @@
     return { scale: s, ox: w / 2 - (b[0] + b[2]) / 2 * s, oy: h / 2 - (b[1] + b[3]) / 2 * s };
   };
   // (without opts: when the plot windows placed by the app then cover the circuit, in the room they leave)
+  // (a plot window just opened takes its final size a moment later: the circuit is then fitted again, unless the
+  // view was moved by hand meanwhile)
+  let fitSeq = 0;
   app.fit = function (opts) {
+    const seq = ++fitSeq;
     fitIn(opts);
     if (opts || !(app.ui && app.ui.plotCover)) return;
-    let o = null;
-    try { o = app.ui.plotCover(); } catch (e) { o = null; }
-    if (o) fitIn(o);
+    const cover = (any) => { try { return app.ui.plotCover(any); } catch (e) { return null; } };
+    const key = (o) => o ? (o.right ? 'r' + Math.round(o.right) : 'b' + Math.round(o.bottom)) : '';
+    let used = cover();
+    if (used) fitIn(used);
+    const v0 = app.view, snap = [v0.scale, v0.ox, v0.oy];
+    const again = () => {
+      if (seq !== fitSeq || app.view !== v0 || v0.scale !== snap[0] || v0.ox !== snap[1] || v0.oy !== snap[2]) return;
+      const now = cover(true);
+      if (!used ? !cover() : key(now) === key(used)) return;
+      fitIn(null);
+      used = cover();
+      if (used) fitIn(used);
+      app.requestRender();
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(again));
   };
   function fitIn(opts) {
     const R = app.renderer;
@@ -861,7 +879,7 @@
     // the labels (values, readings) have a fixed size on screen: once drawn, the view is reduced and centred
     // so that they fit too (a few rounds, as their placement depends on the zoom)
     const b = app.circuitBounds(app.circuit);
-    for (let k = 0; b && R.w > 0 && k < 4; k++) {
+    for (let k = 0; b && R.w > 0 && k < 7; k++) {
       try { R.draw(stateForRender()); } catch (e) { break; }
       let x0 = b[0] * v.scale + v.ox, y0 = b[1] * v.scale + v.oy, x1 = b[2] * v.scale + v.ox, y1 = b[3] * v.scale + v.oy;
       for (const rs of (R.labelRects ? R.labelRects.values() : [])) for (const r of rs) {
