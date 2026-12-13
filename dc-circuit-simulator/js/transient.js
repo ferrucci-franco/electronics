@@ -366,7 +366,9 @@
    * devices can send Newton back and forth; simulating always goes the right way, only slowly).
    * opts: { tempC, guess (a state to start from), hmax, until, table (keep the solutions of the period),
    * maxPeriods }. Returns { ok, st, iters, periods, table: [{ t, res, st }], err, reason }
-   * (reason: 'nosol' no solution at some instant, 'slow' out of time, 'noperiodic' it never repeats). */
+   * (reason: 'nosol' no solution at some instant, 'slow' out of time, 'noperiodic' it never repeats, 'drift' a
+   * state moves by the same amount every period, without end: drift [{ id, type, d (per period), mean (the mean
+   * current of a capacitor C·d/T, the mean voltage of an inductor L·d/T) }]). */
   function steady(ckt, T, opts) {
     opts = opts || {};
     const els = dynOf(ckt), n = els.length;
@@ -443,6 +445,18 @@
       if (!dx || dx.some(v => !isFinite(v) || Math.abs(v) > 1e4)) return null;
       return Array.from(dx, (v, j) => v * scale[j]);
     };
+    // the increments of the last plain periods, and the states that drift: each moves by the same amount d over
+    // each of them (to a few parts per million), and that amount is not negligible
+    const hist = [];
+    const drifting = (h, scale) => {
+      const [a, b, c] = h, out = [];
+      for (let j = 0; j < n; j++) {
+        const d = c[j], tol = 1e-5 * Math.abs(d) + 1e-9 * scale[j];
+        if (Math.abs(d - b[j]) > tol || Math.abs(b[j] - a[j]) > tol) return null;   // (still settling)
+        if (Math.abs(d) > 10 * RTOL * scale[j]) out.push({ id: els[j].id, type: els[j].type, d, mean: (els[j].type === 'C' ? els[j].C : els[j].L) * d / T });
+      }
+      return out.length ? out : null;
+    };
     let cur = trial(adopt(ckt, opts.guess || initial(ckt)));
     if (!cur.ok) return fail(cur, null);
     let iters = 0, periods = 0;
@@ -467,7 +481,13 @@
         if (++periods > maxPeriods) return { ok: false, reason: 'noperiodic', st: cur.end };
         next = trial(cur.end);
         if (!next.ok) return fail(next, cur.end);
-      }
+        // (a state that moves by the same amount every period, for good: a capacitor fed by a mean current that
+        // nothing takes away, an inductor across a mean voltage. Such a circuit has no periodic regime at all.)
+        hist.push(next.x1.map((v, j) => v - next.x0[j]));
+        if (hist.length > 3) hist.shift();
+        const dr = hist.length === 3 ? drifting(hist, next.scale) : null;
+        if (dr) return { ok: false, reason: 'drift', drift: dr, st: next.end };
+      } else hist.length = 0;
       cur = next;
     }
     return done(cur, iters, periods);

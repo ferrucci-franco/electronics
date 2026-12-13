@@ -407,7 +407,19 @@
     if (!app.sim.active) C.wave.t = 0;
     app.circuitChanged(false);
   };
-  app.ssText = (why) => app.t('iss_ss_' + (why === 'slow' || why === 'noperiodic' ? 'slow' : why === 'nocommon' ? 'np' : why === 'dc' ? 'dc' : 'none'));
+  app.ssText = (why, drift) => {
+    drift = drift || (why === 'drift' ? app.sim.ssDrift() || (app.sim.ss && app.sim.ss.drift) : null);
+    if (why === 'drift' && drift && drift.length) {
+      // which capacitor charges (which inductor's current grows) for good, by how much each period, and the mean
+      // current (voltage) behind it
+      const name = (id) => { const c = app.circuit.comps.find(x => x.id === String(id).split('#')[0]); return c ? (c.name || app.tp('c_' + c.type)) : id; };
+      const what = drift.map(e => app.t('ss_drift_' + (e.type === 'C' ? 'c' : 'l') + (e.d > 0 ? '_up' : '_down'), {
+        id: name(e.id), d: U.format(Math.abs(e.d), e.type === 'C' ? 'V' : 'A'), m: U.format(Math.abs(e.mean), e.type === 'C' ? 'A' : 'V')
+      })).join('; ');
+      return app.t('iss_ss_drift', { what });
+    }
+    return app.t('iss_ss_' + (why === 'slow' || why === 'noperiodic' || why === 'drift' ? 'slow' : why === 'nocommon' ? 'np' : why === 'dc' ? 'dc' : 'none'));
+  };
   app.simMode = function (ss) {
     if (!!(app.circuit.sim && app.circuit.sim.ss) === !!ss) return;
     // (known to have none: said again, not tried again — unless it only ran out of time)
@@ -574,7 +586,7 @@
     const sim = app.sim;
     if (sim.active) {
       if (sim.mode() === 'tr' && sim.err && !sim.stuck) out.push({ level: 'error', text: app.t('iss_sim_stop', { t: U.format(sim.err.t || 0, 's') }), ids: [] });
-      if (sim.mode() === 'ss' && sim.ss && sim.ss.fail) out.push({ level: 'info', text: app.t('iss_ss_' + (sim.ss.fail === 'slow' || sim.ss.fail === 'noperiodic' ? 'slow' : sim.ss.fail === 'nocommon' ? 'np' : 'none')), ids: [] });
+      if (sim.mode() === 'ss' && sim.ss && sim.ss.fail) out.push({ level: 'info', text: app.ssText(sim.ss.fail, sim.ss.drift), ids: sim.ss.drift ? sim.ss.drift.map(e => e.id) : [] });
       if (sim.mode() === 'ss' && sim.ss && sim.ss.dc && !res.ok) out.push({ level: 'info', text: app.t('iss_ss_dc'), ids: [] });
       if (sim.note) for (const j of sim.note.jumps) out.push({ level: 'info', text: app.t(j.kind === 'L' ? 'iss_jump_l' : 'iss_jump_c', { ids: name(j.id), a: U.format(j.from, j.kind === 'L' ? 'A' : 'V'), b: U.format(j.to, j.kind === 'L' ? 'A' : 'V') }), ids: [j.id] });
     }

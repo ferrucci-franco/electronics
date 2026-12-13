@@ -94,9 +94,11 @@
       sim.st = null; sim.rec = []; sim.ghost = null; sim.ss = null; sim.err = null; sim.stuck = false; sim.note = null; sim.ckt = null;
       sig = icSig = swSig = topoSig = spanKey = wasMode = ''; natKey = ''; natVal = null; preKey = ''; sim.ssBad = null; sim.key = '';
     }
-    // why this circuit has no steady state to show ('slow', 'noperiodic', 'nocommon', 'nosol', 'dc'), when that
+    // why this circuit has no steady state to show ('slow', 'noperiodic', 'drift', 'nocommon', 'nosol', 'dc'), when that
     // is known; null otherwise
     sim.ssWhy = () => (sim.active && sim.ssBad && sim.ssBad.key === sim.key ? sim.ssBad.why : null);
+    // with why 'drift': the states that move by the same amount every period, [{ id, type, d, mean }]
+    sim.ssDrift = () => (sim.ssWhy() === 'drift' ? sim.ssBad.drift : null);
     sim.clear = clear;
     const push = (s) => {
       sim.rec.push(s);
@@ -279,7 +281,7 @@
         }
         if (r.ok) ss = { T: Tc, table: r.table, st: r.st };
         else if (live && sim.ss && sim.ss.table) { sim.ss.full = false; return; }   // (kept while the value is dragged)
-        else ss = { fail: r.reason || 'nosol', res: r.res };
+        else ss = { fail: r.reason || 'nosol', res: r.res, drift: r.drift || null };
       }
       ss.key = key; ss.full = !live;
       sim.ss = ss; sim.ver++;
@@ -314,7 +316,7 @@
         const ss = sim.ss;
         if (ss && ss.full && ss.key === key) {
           const why = ss.fail ? ss.fail : ss.dc && !(ss.res && ss.res.ok) ? 'dc' : null;
-          sim.ssBad = why ? { key, why } : null;
+          sim.ssBad = why ? { key, why, drift: ss.drift || null } : null;
         }
         return seekSteady();
       }

@@ -509,5 +509,25 @@ function run(ckt, t1, hmax, onStep) {
   }
 }
 
+// 25. no periodic regime at all: a capacitor fed by a current of non-zero mean that nothing takes away, an
+// inductor across a voltage of non-zero mean. The steady state says which state drifts, by how much each period,
+// and the mean current (voltage) behind it; the other states may be periodic.
+{
+  const saw = (el, off, amp, f) => Object.assign(el, { at: (t) => { const x = t * f - Math.floor(t * f); return off + amp * (2 * x - 1); }, T: 1 / f, edges: [0] });
+  const ckt = { nodeCount: 3, elements: [saw(I('I1', 0, 1, 0), 1e-3, 5e-4, 50), saw(I('I2', 0, 2, 0), 1e-3, 5e-4, 50), Cap('C1', 2, 0, 278e-9), Ind('L1', 1, 0, 3.09)] };
+  const r = T.steady(ckt, 0.02, { table: true, hmax: 1e-4, until: Date.now() + 3000 });
+  truthy('drift C: no steady state', !r.ok && r.reason === 'drift');
+  truthy('drift C: only C1', r.drift && r.drift.length === 1 && r.drift[0].id === 'C1');
+  if (r.drift) { near('drift C: per period', Math.abs(r.drift[0].d), 1e-3 * 0.02 / 278e-9, 1e-3); near('drift C: mean current', Math.abs(r.drift[0].mean), 1e-3, 1e-3); }
+  const ckl = { nodeCount: 2, elements: [square(V('V1', 1, 0, 0), 2, 0, 100, 0.5), R('R1', 1, 0, 50), Ind('L1', 1, 0, 0.1)] };
+  const rl = T.steady(ckl, 0.01, { table: true, hmax: 5e-5, until: Date.now() + 3000 });
+  truthy('drift L: no steady state', !rl.ok && rl.reason === 'drift');
+  if (rl.drift) near('drift L: mean voltage', Math.abs(rl.drift[0].mean), 1, 1e-3);
+  // a mean of zero: there is one (the capacitor's voltage then goes up and down)
+  const ck0 = { nodeCount: 2, elements: [sine(I('I1', 0, 1, 0), 0, 1e-3, 50), Cap('C1', 1, 0, 1e-6), R('R1', 1, 0, 1e5)] };
+  const r0 = T.steady(ck0, 0.02, { table: true, hmax: 1e-4, until: Date.now() + 3000 });
+  truthy('no drift with a mean of zero', r0.ok);
+}
+
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);
