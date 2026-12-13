@@ -76,6 +76,7 @@
       if (dig === kindNow) return;
       kindNow = dig;
       document.body.classList.toggle('digital', dig);
+      document.querySelectorAll('#palKind button').forEach((b) => b.classList.toggle('active', (b.dataset.kind === 'digital') === dig));
       for (const p of palButtons) p.b.hidden = !!p.it.dig !== dig;
       $('palette').scrollLeft = 0; $('palette').scrollTop = 0;
       drawPalette();
@@ -93,6 +94,8 @@
         R.drawIcon(p.cv, p.it.type, props, app.settings.style, col);
       }
     }
+    // analog or digital: the kind of sheet, chosen at the head of the list of components
+    document.querySelectorAll('#palKind button').forEach((b) => b.addEventListener('click', () => app.setKind(b.dataset.kind)));
     document.querySelectorAll('#palTools .tool').forEach((b) => {
       b.addEventListener('click', () => {
         const tool = b.dataset.tool;
@@ -133,6 +136,7 @@
       document.querySelectorAll('[data-i18n]').forEach((e) => { e.innerHTML = t(e.dataset.i18n); });
       document.querySelectorAll('[data-i18n-title]').forEach((e) => { const s = app.tp(e.dataset.i18nTitle); e.title = s; e.setAttribute('aria-label', s); });
       document.querySelectorAll('#palTools .tool').forEach((b) => { b.title = app.tp('tool_' + b.dataset.tool + '_tip'); });
+      document.querySelectorAll('#palKind button').forEach((b) => { const s = app.tp(b.dataset.kind === 'digital' ? 'kind_d_tip' : 'kind_a_tip'); b.title = s; b.setAttribute('aria-label', s); });
       if (ui.updateTabs) ui.updateTabs();
       document.querySelectorAll('.app-header [data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === l));
       drawPalette();

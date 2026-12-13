@@ -113,6 +113,7 @@
     const ids = new Set(app.circuit.comps.map(c => c.id).concat(app.circuit.wires.map(w => w.id)));
     for (const id of Array.from(app.sel)) if (!ids.has(id)) app.sel.delete(id);
     syncIds();
+    nameByKind();   // (an undo may bring back a sheet of the other kind)
     app.commit();
   }
 
@@ -1126,9 +1127,11 @@
       t.sel = Array.from(app.sel);
     }
   }
+  let seenN = 0;
   function showTab(k) {
     const t = app.tabs[k];
     app.tabIdx = k;
+    t.seen = ++seenN;   // (which sheet of a kind was looked at last)
     app.monitors = [null, null];
     if (app.ui && app.ui.hideQuick) app.ui.hideQuick();   // the value sliders belong to the circuit left
     let c;
@@ -1157,6 +1160,40 @@
   }
   // a new, empty digital sheet
   app.newDigitalTab = function () { app.newTab({ comps: [], wires: [], kind: 'digital' }, tabName('tab_name_d')); };
+  // a name the app gave to a tab ("Circuit 2", "Digital 1", in any language) follows the kind of the sheet
+  function autoName(name) {
+    for (const l in I.T) for (const key of ['tab_name', 'tab_name_d']) {
+      const pat = I.T[l][key];
+      if (pat && new RegExp('^' + pat.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{n}', '\\d+') + '$').test(name)) return key;
+    }
+    return null;
+  }
+  function nameByKind() {
+    const t = app.tabs && app.tabs[app.tabIdx];
+    const key = app.digital() ? 'tab_name_d' : 'tab_name';
+    const was = t && autoName(t.name);
+    if (was && was !== key) app.renameTab(app.tabIdx, tabName(key));
+  }
+  /* The kind of sheet chosen in the palette (analog or digital). It goes to the sheet of that kind looked at
+   * last; with none, the sheet shown changes kind when it is empty, and otherwise a new one opens. Nothing is
+   * lost either way, and choosing the other kind comes back. */
+  app.setKind = function (kind) {
+    const dig = kind === 'digital';
+    if (app.digital() === dig) return;
+    let best = -1;
+    app.tabs.forEach((t, k) => {
+      if (k === app.tabIdx) return;
+      let c;
+      try { c = JSON.parse(t.circuit || EMPTY); } catch (e) { return; }
+      if ((c.kind === 'digital') === dig && (best < 0 || (t.seen || 0) > (app.tabs[best].seen || 0))) best = k;
+    });
+    if (best >= 0) { app.switchTab(best); return; }
+    if (app.circuit.comps.length || app.circuit.wires.length) { if (dig) app.newDigitalTab(); else app.newTab(); return; }
+    app.loadCircuit(dig ? { comps: [], wires: [], kind: 'digital' } : { comps: [], wires: [] }, { checkpoint: true });
+    nameByKind();
+    app.commit();
+    app.ui.update(); app.requestRender();
+  };
   app.switchTab = function (k) {
     if (k === app.tabIdx || !app.tabs[k]) return;
     keepCurrent();

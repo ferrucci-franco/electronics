@@ -978,3 +978,18 @@ body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [da
 .monitor.chrono{left:8px; bottom:52px; width:min(560px, calc(100% - 80px))}
 .chrono-cv{overflow-y:auto; overflow-x:hidden; height:110px}
 .chrono-cv canvas{display:block}
+
+/* analog or digital: the kind of sheet, at the head of the components */
+.pal-kind{display:grid; grid-template-columns:1fr 1fr; gap:2px; padding:2px; border:1px solid var(--border); border-radius:10px; flex:none}
+.pal-kind button{display:flex; align-items:center; justify-content:center; gap:4px; min-width:0; min-height:28px; padding:2px 4px; border:0; border-radius:8px; background:transparent; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap}
+.pal-kind button svg{width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.pal-kind button:hover{background:var(--btn-hover)}
+.pal-kind button.active{background:var(--accent); color:var(--on-accent, #fff)}
+.pal-kind .ks{display:none}
+html.layout-mobile .pal-kind{grid-template-columns:1fr; align-self:center; padding:2px}
+html.layout-mobile .pal-kind button{justify-content:flex-start; min-height:25px; padding:2px 6px; font-size:10.5px}
+html.layout-mobile .pal-kind button svg{display:none; width:14px; height:14px}
+@media (orientation:landscape) and (max-height:520px){ html.layout-mobile .pal-kind button svg{display:block} }
+@media (min-width:1100px) and (min-height:521px){ html.layout-mobile .pal-kind button svg{display:block} }
+html.layout-mobile .pal-kind .kl{display:none}
+html.layout-mobile .pal-kind .ks{display:inline}

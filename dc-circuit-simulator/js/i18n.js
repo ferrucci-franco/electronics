@@ -92,6 +92,8 @@
       d_step: 'One rising edge of the clock',
       d_step_noclk: 'One step of time',
       d_speed: 'Speed of the time',
+      kind_a: 'Analog', kind_d: 'Digital', kind_a_s: 'Analog', kind_d_s: 'Digital',
+      kind_a_tip: 'Analog circuit: resistors, sources, capacitors, transistors…', kind_d_tip: 'Digital sheet: logic gates, buses, flip-flops, memory…',
       tab_new_a: 'New analog circuit',
       tab_new_d: 'New digital sheet',
       tab_name_d: 'Digital {n}',
@@ -288,7 +290,7 @@
 <li>Buttons + / − / ⤢ (fit the circuit) at the bottom right; keys <b>+</b>, <b>−</b>, <b>0</b>; <b>double click or double tap on the background</b> = fit the circuit.</li></ul><h4>Changing a value quickly</h4><ul><li>Select a component and turn the <b>mouse wheel over it</b> (or scroll with two fingers on a touchpad, or move two fingers up and down on it on a touch screen): resistance along the E12 series, sources in steps of a tenth of their decade, potentiometer position, β of a transistor. One Ctrl+Z undoes the whole series of steps.</li></ul>
 <h4>Other keys</h4><ul><li>Components: <b>R</b> resistor, <b>C</b> capacitor, <b>L</b> inductor, <b>V</b> voltage source, <b>I</b> current source, <b>G</b> ground, <b>A</b> op-amp, <b>D</b> diode, <b>T</b> transistor (NPN; T again: PNP), <b>S</b> switch (it appears under the pointer, ready to be dropped).</li><li>Del, Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+V, Ctrl+D, Ctrl+A, arrows (move the selection), W (wire), Enter (properties), Esc.</li></ul>
 <h4>Digital sheets</h4><ul>
-<li>The <b>+</b> of the tabs opens an analog circuit or a <b>digital sheet</b> (logic blocks: gates, multiplexer, adder, registers, counter, ROM). A sheet is one or the other.</li>
+<li>The <b>Analog | Digital</b> switch at the head of the components goes to a <b>digital sheet</b> (logic blocks: gates, multiplexer, adder, registers, counter, ROM) and back. A sheet is one or the other; the <b>+</b> of the tabs opens a new one of either kind.</li>
 <li>A click on an input changes its value. One-bit wires take the colour of their value; a <b>bus</b> is drawn thick, with its value and its number of bits. The <b>hex</b> button changes the base of the numbers.</li>
 <li>Each block has its number of <b>bits</b> (Element tab, or the wheel on the selected block); a block placed or wired on a bus takes its width. A <b>red ring</b> marks an input left open or a width that does not match.</li>
 <li>Two wires with the same <b>name</b> (select a wire → Node name) are joined without a wire between them. The <b>splitter</b> takes ranges of bits out of a bus (<code>0:3, 4:7</code>) or joins wires into one.</li>
@@ -430,6 +432,8 @@
       d_step: 'Un front montant de l’horloge',
       d_step_noclk: 'Un pas de temps',
       d_speed: 'Vitesse du temps',
+      kind_a: 'Analogique', kind_d: 'Numérique', kind_a_s: 'Analog.', kind_d_s: 'Numér.',
+      kind_a_tip: 'Circuit analogique : résistances, sources, condensateurs, transistors…', kind_d_tip: 'Feuille numérique : portes logiques, bus, bascules, mémoire…',
       tab_new_a: 'Nouveau circuit analogique',
       tab_new_d: 'Nouvelle feuille numérique',
       tab_name_d: 'Numérique {n}',
@@ -627,7 +631,7 @@
 <li>Boutons + / − / ⤢ (cadrer le circuit) en bas à droite ; touches <b>+</b>, <b>−</b>, <b>0</b> ; <b>double-clic ou double toucher sur le fond</b> = cadrer le circuit.</li></ul><h4>Changer une valeur rapidement</h4><ul><li>Sélectionnez un composant et tournez la <b>molette au-dessus de lui</b> (ou faites défiler à deux doigts sur un pavé tactile, ou déplacez deux doigts vers le haut ou le bas sur lui sur un écran tactile) : résistance selon la série E12, sources par pas d’un dixième de leur décade, position du potentiomètre, β d’un transistor. Un seul Ctrl+Z annule toute la série de pas.</li></ul>
 <h4>Autres touches</h4><ul><li>Composants : <b>R</b> résistance, <b>C</b> condensateur, <b>L</b> bobine, <b>V</b> source de tension, <b>I</b> source de courant, <b>G</b> masse, <b>A</b> AOP, <b>D</b> diode, <b>T</b> transistor (NPN ; T encore : PNP), <b>S</b> interrupteur (il apparaît sous le pointeur, prêt à être posé).</li><li>Suppr, Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+V, Ctrl+D, Ctrl+A, flèches (déplacer la sélection), W (fil), Entrée (propriétés), Échap.</li></ul>
 <h4>Feuilles numériques</h4><ul>
-<li>Le <b>+</b> des onglets ouvre un circuit analogique ou une <b>feuille numérique</b> (blocs logiques : portes, multiplexeur, additionneur, registres, compteur, ROM). Une feuille est l’un ou l’autre.</li>
+<li>Le sélecteur <b>Analogique | Numérique</b>, en tête des composants, passe à une <b>feuille numérique</b> (blocs logiques : portes, multiplexeur, additionneur, registres, compteur, ROM) et en revient. Une feuille est l’un ou l’autre ; le <b>+</b> des onglets en ouvre une nouvelle, de l’un ou l’autre type.</li>
 <li>Un clic sur une entrée change sa valeur. Les fils d’un bit prennent la couleur de leur valeur ; un <b>bus</b> est dessiné épais, avec sa valeur et son nombre de bits. Le bouton <b>hex</b> change la base des nombres.</li>
 <li>Chaque bloc a son nombre de <b>bits</b> (onglet Élément, ou la molette sur le bloc sélectionné) ; un bloc posé ou câblé sur un bus prend sa largeur. Un <b>cercle rouge</b> marque une entrée non connectée ou une largeur qui ne correspond pas.</li>
 <li>Deux fils de même <b>nom</b> (sélectionner un fil → Nom du nœud) sont reliés sans fil entre eux. Le <b>séparateur</b> sort des plages de bits d’un bus (<code>0:3, 4:7</code>) ou réunit des fils en un bus.</li>
@@ -769,6 +773,8 @@
       d_step: 'Un flanco de subida del reloj',
       d_step_noclk: 'Un paso de tiempo',
       d_speed: 'Velocidad del tiempo',
+      kind_a: 'Analógica', kind_d: 'Digital', kind_a_s: 'Analóg.', kind_d_s: 'Digital',
+      kind_a_tip: 'Circuito analógico: resistencias, fuentes, capacitores, transistores…', kind_d_tip: 'Hoja digital: compuertas lógicas, buses, flip-flops, memoria…',
       tab_new_a: 'Nuevo circuito analógico',
       tab_new_d: 'Nueva hoja digital',
       tab_name_d: 'Digital {n}',
@@ -965,7 +971,7 @@
 <li>Botones + / − / ⤢ (encuadrar el circuito) abajo a la derecha; teclas <b>+</b>, <b>−</b>, <b>0</b>; <b>doble clic o doble toque sobre el fondo</b> = encuadrar el circuito.</li></ul><h4>Cambiar un valor rápido</h4><ul><li>Seleccione un componente y gire la <b>rueda del ratón sobre él</b> (o deslice con dos dedos en el touchpad, o mueva dos dedos hacia arriba o abajo sobre él en una pantalla táctil): resistencia según la serie E12, fuentes en pasos de un décimo de su década, posición del potenciómetro, β de un transistor. Un solo Ctrl+Z deshace toda la serie de pasos.</li></ul>
 <h4>Otras teclas</h4><ul><li>Componentes: <b>R</b> resistencia, <b>C</b> capacitor, <b>L</b> inductor, <b>V</b> fuente de tensión, <b>I</b> fuente de corriente, <b>G</b> masa, <b>A</b> AO, <b>D</b> diodo, <b>T</b> transistor (NPN; T otra vez: PNP), <b>S</b> interruptor (aparece bajo el puntero, listo para soltar).</li><li>Supr, Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+V, Ctrl+D, Ctrl+A, flechas (mover la selección), W (cable), Enter (propiedades), Esc.</li></ul>
 <h4>Hojas digitales</h4><ul>
-<li>El <b>+</b> de las pestañas abre un circuito analógico o una <b>hoja digital</b> (bloques lógicos: compuertas, multiplexor, sumador, registros, contador, ROM). Una hoja es una cosa o la otra.</li>
+<li>El selector <b>Analógica | Digital</b>, al comienzo de los componentes, pasa a una <b>hoja digital</b> (bloques lógicos: compuertas, multiplexor, sumador, registros, contador, ROM) y vuelve. Una hoja es una cosa o la otra; el <b>+</b> de las pestañas abre una nueva, de cualquiera de los dos tipos.</li>
 <li>Un clic sobre una entrada cambia su valor. Los cables de un bit toman el color de su valor; un <b>bus</b> se dibuja grueso, con su valor y su cantidad de bits. El botón <b>hex</b> cambia la base de los números.</li>
 <li>Cada bloque tiene su cantidad de <b>bits</b> (pestaña Elemento, o la rueda sobre el bloque seleccionado); un bloque colocado o cableado sobre un bus toma su ancho. Un <b>círculo rojo</b> marca una entrada sin conectar o un ancho que no coincide.</li>
 <li>Dos cables con el mismo <b>nombre</b> (seleccionar un cable → Nombre del nodo) quedan unidos sin cable entre ellos. El <b>divisor</b> saca rangos de bits de un bus (<code>0:3, 4:7</code>) o junta cables en un bus.</li>
