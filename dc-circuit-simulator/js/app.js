@@ -453,11 +453,22 @@
     if (!app.inserted.size) return;
     const ids = app.inserted;
     app.inserted = new Set();
+    const joins = (w, a, b) => (w.x1 === a[0] && w.y1 === a[1] && w.x2 === b[0] && w.y2 === b[1]) || (w.x1 === b[0] && w.y1 === b[1] && w.x2 === a[0] && w.y2 === a[1]);
     for (const c of app.circuit.comps) {
-      // two-terminal components, and the potentiometer between its ends A and B (the wiper stays free)
-      if (!ids.has(c.id) || c.type === 'ground' || (C.TYPES[c.type].terms.length !== 2 && c.type !== 'pot')) continue;
-      const [a, b] = C.terminals(c);
-      const short = app.circuit.wires.filter(w => (w.x1 === a[0] && w.y1 === a[1] && w.x2 === b[0] && w.y2 === b[1]) || (w.x1 === b[0] && w.y1 === b[1] && w.x2 === a[0] && w.y2 === a[1]));
+      if (!ids.has(c.id)) continue;
+      let short;
+      if (C.TYPES[c.type].digital) {
+        // a logic block dropped on a wire: the piece left between one of its inputs and one of its outputs goes
+        // (a NOT, a two's complement or a ROM put in the middle of a wire; a splitter between its bus and a piece)
+        const pins = C.TYPES[c.type].pins(c), at = C.terminals(c);
+        const side = (p) => (p.d === 'x' ? (p.bus ? 'i' : 'o') : p.d);
+        short = app.circuit.wires.filter(w => pins.some((p, i) => pins.some((q, j) => j > i && side(p) !== side(q) && joins(w, at[i], at[j]))));
+      } else {
+        // two-terminal components, and the potentiometer between its ends A and B (the wiper stays free)
+        if (c.type === 'ground' || (C.TYPES[c.type].terms.length !== 2 && c.type !== 'pot')) continue;
+        const [a, b] = C.terminals(c);
+        short = app.circuit.wires.filter(w => joins(w, a, b));
+      }
       if (!short.length) continue;
       const gone = new Set(short.map(w => w.id));
       app.circuit.wires = app.circuit.wires.filter(w => !gone.has(w.id));
