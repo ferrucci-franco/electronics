@@ -257,6 +257,14 @@ const SCREENS = [
     await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'digital' }), { fit: true }); a.ui.showTab('results', true); }, JOIN);
     if (!await pg.evaluate(() => { const b = document.querySelector('#side .issue-fix .btn'); return !!b && b.checkVisibility(); })) throw new Error('no repair button on the fault card');
   }, '#side'],
+  // (the first wire of a bus, one bit drawn to a 2-bit input: the same offer, on the card of the width)
+  ['digital fault, first wire of a bus', async (pg) => {
+    const spec = { c: JOIN.c, w: JOIN.w.filter((p, i) => i !== 2) };
+    await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'digital' }), { fit: true }); a.ui.showTab('results', true); }, spec);
+    if (!await pg.evaluate(() => { const b = document.querySelector('#side .issue-fix .btn'); return !!b && b.checkVisibility(); })) throw new Error('no repair button on the fault card');
+    const left = await pg.evaluate(() => { const a = DCS.app; a.issues().find(i => i.fix).fix.run(); const c = a.circuit.comps.find(c => c.type === 'dsplit'); return a.issues().map(i => i.text).join(' / ') + (c && c.props.ranges === '0, 1' ? '' : ' (no splitter)'); });
+    if (left) throw new Error('splitter not put in: ' + left);
+  }, 'body'],
   ['digital sheet, splitter put in', async (pg) => {
     await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'digital' }), { fit: true }); document.getElementById('side').classList.remove('open'); }, JOIN);
     const left = await pg.evaluate(() => { const a = DCS.app; a.issues().find(i => i.fix).fix.run(); a.fit(); return a.issues().map(i => i.text).join(' / ') + (a.circuit.comps.some(c => c.type === 'dsplit') ? '' : ' (no splitter)'); });

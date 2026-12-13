@@ -79,17 +79,19 @@
     for (const m of comps) for (const p of m.pins) {
       if (p.d !== 'i') continue;
       if (!p.net.drv) { p.open = true; if (p.opt == null) issues.push({ kind: 'open', id: m.c.id, at: p.at, name: p.n }); continue; }
-      if (p.net.w !== p.w) { issues.push({ kind: 'width', id: m.c.id, at: p.at, name: p.n, want: p.w, got: p.net.w }); p.net.bad = true; }
+      if (p.net.w !== p.w) { issues.push({ kind: 'width', id: m.c.id, at: p.at, name: p.n, want: p.w, got: p.net.w, net: p.net.id }); p.net.bad = true; }
     }
-    /* Outputs joined on a wire that goes to inputs wider than any of them, their bits adding up to that width:
-     * what is missing is a splitter that joins them into a bus (DCS.djoin puts it in). Not on a named wire. */
+    /* A wire that goes to inputs wider than what it carries, the bits of its output(s) fitting in that width: one
+     * output of 1 bit drawn to a 2-bit input (the first wire of a bus being put together), or several outputs
+     * joined on that wire. What is missing is a splitter that joins them into a bus (DCS.djoin puts it in);
+     * rest: the bits of the bus still to be connected. Not on a named wire. */
     const joins = [];
     for (const n of nets.values()) {
-      if (n.outs.length < 2 || n.name) continue;
+      if (!n.outs.length || n.name) continue;
       const sinks = n.pins.filter(([, p]) => p.d === 'i');
       if (!sinks.length || sinks.some(([, p]) => p.w !== sinks[0][1].w)) continue;
-      const w = sinks[0][1].w;
-      if (w <= D.MAXW && n.outs.reduce((a, [, p]) => a + p.w, 0) === w) joins.push({ net: n.id, w, outs: n.outs.slice(), sinks });
+      const w = sinks[0][1].w, sum = n.outs.reduce((a, [, p]) => a + p.w, 0);
+      if (w <= D.MAXW && (n.outs.length > 1 ? sum <= w : sum < w)) joins.push({ net: n.id, w, rest: w - sum, outs: n.outs.slice(), sinks });
     }
     return { comps, nets: Array.from(nets.values()), netOf: (nd) => (nd == null ? null : nets.get(find(nd)) || null), issues, joins, osc: false };
   }

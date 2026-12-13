@@ -104,6 +104,8 @@
       join_btn: 'Join them into a {n}-bit bus',
       join_done: 'Splitter added: {ids} now go together into a {n}-bit bus ({a} is bit 0). Undo takes it away.',
       join_fail: 'No room to put the splitter in: place it by hand.',
+      join_btn1: 'Put in a splitter ({n}-bit bus)',
+      join_part: 'Splitter added: {a} is bit 0 of the {n}-bit bus. Connect the other bits to its free pieces (free, they read 0). Undo takes it away.',
       iss_d_range: '{ids}: the output {r} is outside the bus ({w} bits).',
       title: 'Circuit Simulator: DC and transients',
       wheel_dir: 'Wheel / two fingers on a selected component', wheel_auto: 'automatic (Mac: natural scrolling)', wheel_normal: 'up = larger (classic wheel)', wheel_inverted: 'up = larger (natural scrolling)',
@@ -296,7 +298,7 @@
 <li>The <b>Analog | Digital</b> switch, first in the palette, goes to a <b>digital sheet</b> (logic blocks: gates, multiplexer, adder, registers, counter, ROM) and back. A sheet is one or the other; the <b>+</b> of the tabs opens a new one of either kind.</li>
 <li>A click on an input changes its value. One-bit wires take the colour of their value (dark green 0, bright green 1); a <b>bus</b> is drawn thick, with its value and its number of bits. The <b>hex</b> button changes the base of the numbers.</li>
 <li>Each block has its number of <b>bits</b> (Element tab, or the wheel on the selected block); a block placed or wired on a bus takes its width. A <b>red ring</b> marks an input left open or a width that does not match.</li>
-<li>Two wires with the same <b>name</b> (select a wire → Node name) are joined without a wire between them. The <b>splitter</b> takes ranges of bits out of a bus (<code>0:3, 4:7</code>) or joins wires into one. Two outputs drawn onto the wire of a wider input (two 1-bit signals to a 2-bit gate): the splitter that is missing is put in by itself, the upper signal as bit 0 (undo takes it away; the fault card offers it again).</li>
+<li>Two wires with the same <b>name</b> (select a wire → Node name) are joined without a wire between them. The <b>splitter</b> takes ranges of bits out of a bus (<code>0:3, 4:7</code>) or joins wires into one. A signal drawn to an input wider than it (1 bit to a 2-bit gate): the splitter that is missing is put in by itself, that signal as bit 0 and a free piece for each bit still to connect (free, it reads 0); the same for several outputs drawn onto the wire of a wider input, the upper one as bit 0. Undo takes it away, and the fault card offers it again.</li>
 <li><b>Results</b> gives the truth table of a circuit without memory. With a clock: Play, or <b>one rising edge per click</b>; the <b>timing diagram</b> shows the signals against time (on a large screen, the button of its title bar docks it on the right edge, beside the circuit; so does dragging it there).</li></ul>`,
       ex_title: 'Examples', ex_load: 'Load',
       copy_hint: 'Copied', pasted: 'Pasted',
@@ -447,6 +449,8 @@
       join_btn: 'Les réunir en un bus de {n} bits',
       join_done: 'Séparateur ajouté : {ids} vont maintenant ensemble dans un bus de {n} bits ({a} est le bit 0). Annuler l’enlève.',
       join_fail: 'Pas de place pour mettre le séparateur : placez-le à la main.',
+      join_btn1: 'Mettre un séparateur (bus de {n} bits)',
+      join_part: 'Séparateur ajouté : {a} est le bit 0 du bus de {n} bits. Reliez les autres bits à ses sorties libres (libres, elles valent 0). Annuler l’enlève.',
       iss_d_range: '{ids} : la sortie {r} est hors du bus ({w} bits).',
       title: 'Simulateur de circuits : continu et transitoires',
       wheel_dir: 'Molette / deux doigts sur un composant sélectionné', wheel_auto: 'automatique (Mac : défilement naturel)', wheel_normal: 'vers le haut = plus grand (molette classique)', wheel_inverted: 'vers le haut = plus grand (défilement naturel)',
@@ -640,7 +644,7 @@
 <li>Le sélecteur <b>Analogique | Numérique</b>, en tête de la palette, passe à une <b>feuille numérique</b> (blocs logiques : portes, multiplexeur, additionneur, registres, compteur, ROM) et en revient. Une feuille est l’un ou l’autre ; le <b>+</b> des onglets en ouvre une nouvelle, de l’un ou l’autre type.</li>
 <li>Un clic sur une entrée change sa valeur. Les fils d’un bit prennent la couleur de leur valeur (vert foncé 0, vert vif 1) ; un <b>bus</b> est dessiné épais, avec sa valeur et son nombre de bits. Le bouton <b>hex</b> change la base des nombres.</li>
 <li>Chaque bloc a son nombre de <b>bits</b> (onglet Élément, ou la molette sur le bloc sélectionné) ; un bloc posé ou câblé sur un bus prend sa largeur. Un <b>cercle rouge</b> marque une entrée non connectée ou une largeur qui ne correspond pas.</li>
-<li>Deux fils de même <b>nom</b> (sélectionner un fil → Nom du nœud) sont reliés sans fil entre eux. Le <b>séparateur</b> sort des plages de bits d’un bus (<code>0:3, 4:7</code>) ou réunit des fils en un bus. Deux sorties reliées sur le fil d’une entrée plus large (deux signaux de 1 bit vers une porte de 2 bits) : le séparateur qui manque est mis tout seul, le signal du haut en bit 0 (annuler l’enlève ; la carte du défaut le propose de nouveau).</li>
+<li>Deux fils de même <b>nom</b> (sélectionner un fil → Nom du nœud) sont reliés sans fil entre eux. Le <b>séparateur</b> sort des plages de bits d’un bus (<code>0:3, 4:7</code>) ou réunit des fils en un bus. Un signal relié à une entrée plus large que lui (1 bit vers une porte de 2 bits) : le séparateur qui manque est mis tout seul, ce signal en bit 0 et une sortie libre pour chaque bit encore à relier (libre, elle vaut 0) ; de même pour plusieurs sorties reliées sur le fil d’une entrée plus large, celle du haut en bit 0. Annuler l’enlève, et la carte du défaut le propose de nouveau.</li>
 <li><b>Résultats</b> donne la table de vérité d’un circuit sans mémoire. Avec une horloge : lecture, ou <b>un front montant par clic</b> ; le <b>chronogramme</b> montre les signaux en fonction du temps (sur un grand écran, le bouton de sa barre de titre l’ancre au bord droit, à côté du circuit ; le faire glisser jusque-là aussi).</li></ul>`,
       ex_title: 'Exemples', ex_load: 'Charger',
       copy_hint: 'Copié', pasted: 'Collé',
@@ -791,6 +795,8 @@
       join_btn: 'Unirlas en un bus de {n} bits',
       join_done: 'Divisor agregado: {ids} van ahora juntas en un bus de {n} bits ({a} es el bit 0). Deshacer lo quita.',
       join_fail: 'No hay lugar para poner el divisor: colócalo a mano.',
+      join_btn1: 'Poner un divisor (bus de {n} bits)',
+      join_part: 'Divisor agregado: {a} es el bit 0 del bus de {n} bits. Conecta los demás bits a sus tramos libres (libres, valen 0). Deshacer lo quita.',
       iss_d_range: '{ids}: la salida {r} queda fuera del bus ({w} bits).',
       title: 'Simulador de circuitos: continua y transitorios',
       wheel_dir: 'Rueda / dos dedos sobre un componente seleccionado', wheel_auto: 'automático (Mac: desplazamiento natural)', wheel_normal: 'hacia arriba = mayor (rueda clásica)', wheel_inverted: 'hacia arriba = mayor (desplazamiento natural)',
@@ -983,7 +989,7 @@
 <li>El selector <b>Analógica | Digital</b>, lo primero de la paleta, pasa a una <b>hoja digital</b> (bloques lógicos: compuertas, multiplexor, sumador, registros, contador, ROM) y vuelve. Una hoja es una cosa o la otra; el <b>+</b> de las pestañas abre una nueva, de cualquiera de los dos tipos.</li>
 <li>Un clic sobre una entrada cambia su valor. Los cables de un bit toman el color de su valor (verde oscuro 0, verde claro 1); un <b>bus</b> se dibuja grueso, con su valor y su cantidad de bits. El botón <b>hex</b> cambia la base de los números.</li>
 <li>Cada bloque tiene su cantidad de <b>bits</b> (pestaña Elemento, o la rueda sobre el bloque seleccionado); un bloque colocado o cableado sobre un bus toma su ancho. Un <b>círculo rojo</b> marca una entrada sin conectar o un ancho que no coincide.</li>
-<li>Dos cables con el mismo <b>nombre</b> (seleccionar un cable → Nombre del nodo) quedan unidos sin cable entre ellos. El <b>divisor</b> saca rangos de bits de un bus (<code>0:3, 4:7</code>) o junta cables en un bus. Dos salidas unidas en el cable de una entrada más ancha (dos señales de 1 bit hacia una compuerta de 2 bits): el divisor que falta se pone solo, la señal de arriba como bit 0 (deshacer lo quita; la tarjeta de la falla lo vuelve a ofrecer).</li>
+<li>Dos cables con el mismo <b>nombre</b> (seleccionar un cable → Nombre del nodo) quedan unidos sin cable entre ellos. El <b>divisor</b> saca rangos de bits de un bus (<code>0:3, 4:7</code>) o junta cables en un bus. Una señal llevada a una entrada más ancha que ella (1 bit hacia una compuerta de 2 bits): el divisor que falta se pone solo, esa señal como bit 0 y un tramo libre para cada bit que falta conectar (libre, vale 0); lo mismo para varias salidas unidas en el cable de una entrada más ancha, la de arriba como bit 0. Deshacer lo quita, y la tarjeta de la falla lo vuelve a ofrecer.</li>
 <li><b>Resultados</b> da la tabla de verdad de un circuito sin memoria. Con un reloj: Play, o <b>un flanco de subida por clic</b>; el <b>cronograma</b> muestra las señales en función del tiempo (en una pantalla grande, el botón de su barra de título lo acopla al borde derecho, al lado del circuito; arrastrarlo hasta allí también).</li></ul>`,
       ex_title: 'Ejemplos', ex_load: 'Cargar',
       copy_hint: 'Copiado', pasted: 'Pegado',

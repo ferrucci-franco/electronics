@@ -234,20 +234,25 @@
     const uniq = (a) => Array.from(new Set(a));
     if (m.osc) out.push({ level: 'error', text: app.t('iss_d_osc'), ids: [] });
     if (of('open').length) out.push({ level: 'error', text: app.t('iss_d_open', { ids: uniq(of('open').map(pin)).join(', ') }), ids: uniq(of('open').map(i => i.id)) });
-    for (const i of of('width')) out.push({ level: 'error', text: app.t('iss_d_width', { ids: pin(i), want: i.want, got: i.got }), ids: [i.id] });
+    // a wire that carries fewer bits than the input it goes to: a splitter is missing, and the app can put it in
+    // (the button on the card of the outputs joined, when there are several; else on that of the width)
     const offered = new Set();
-    for (const i of of('multi')) {
-      const iss = { level: 'error', text: app.t('iss_d_multi', { ids: uniq([name(i.id), name(i.other)]).join(', ') }), ids: [i.id, i.other] };
-      // their bits add up to those of the input they go to: a splitter is missing, and the app can put it in
+    const fix = (iss, i, several) => {
       const j = (m.joins || []).find(q => q.net === i.net);
-      if (j && !offered.has(j.net)) { offered.add(j.net); const key = DCS.djoin.keyOf(j); iss.fix = { label: app.t('join_btn', { n: j.w }), run: () => app.digJoin(key) }; }
-      out.push(iss);
-    }
+      if (!j || offered.has(j.net) || (j.outs.length > 1) !== several) return iss;
+      offered.add(j.net);
+      const key = DCS.djoin.keyOf(j);
+      iss.fix = { label: app.t(several ? 'join_btn' : 'join_btn1', { n: j.w }), run: () => app.digJoin(key) };
+      return iss;
+    };
+    for (const i of of('width')) out.push(fix({ level: 'error', text: app.t('iss_d_width', { ids: pin(i), want: i.want, got: i.got }), ids: [i.id] }, i, false));
+    for (const i of of('multi')) out.push(fix({ level: 'error', text: app.t('iss_d_multi', { ids: uniq([name(i.id), name(i.other)]).join(', ') }), ids: [i.id, i.other] }, i, true));
     for (const i of of('range')) out.push({ level: 'error', text: app.t('iss_d_range', { ids: name(i.id), r: i.name, w: i.w }), ids: [i.id] });
     return out;
   }
 
-  /* Outputs drawn onto one wire that goes to a wider input: the splitter that is missing is put in (DCS.djoin).
+  /* An output drawn to a wider input, or several drawn onto one wire that goes to it: the splitter that is
+   * missing is put in (DCS.djoin), from the first wire on, so that the drawing can go on without a fault.
    * It is done by itself on the edit that makes the fault, as a step of its own (one undo takes it away, and it
    * does not come back by itself), and it is offered on the fault card whenever the fault is there. */
   let joinSeen = null, joinQuiet = false, joinBusy = false;
@@ -263,15 +268,20 @@
     for (const [x1, y1, x2, y2] of p.wires) app.circuit.wires.push({ id: newId('w'), x1, y1, x2, y2 });
     joinBusy = true;
     try { app.commit(); } finally { joinBusy = false; }
-    app.toast(app.t('join_done', { ids: names.join(', '), n: p.w, a: names[0] }), 8000);
+    app.toast(app.t(p.free ? 'join_part' : 'join_done', { ids: names.join(', '), n: p.w, a: names[0] }), 8000);
     app.requestRender();
     return true;
   };
+  // (by itself only on an edit of the drawing, a wire drawn or a block moved: not while a number of bits is
+  // being typed in the panel, where the fault card offers it)
+  let joinDrawn = '';
   function autoJoin() {
     const keys = ((app.dig.model && app.dig.model.joins) || []).map(DCS.djoin.keyOf);
     const fresh = joinSeen ? keys.filter(k => !joinSeen.has(k)) : [];
-    joinSeen = new Set(keys);
-    if (fresh.length && !joinQuiet && !joinBusy) app.digJoin(fresh[0], true);
+    const drawn = app.circuit.wires.map(w => [w.x1, w.y1, w.x2, w.y2].join()).join(';') + '|' + app.circuit.comps.map(c => [c.id, c.x, c.y, c.rot, c.flip ? 1 : 0].join()).join(';');
+    const edited = drawn !== joinDrawn;
+    joinSeen = new Set(keys); joinDrawn = drawn;
+    if (fresh.length && edited && !joinQuiet && !joinBusy) app.digJoin(fresh[0], true);
   }
 
   app.circuitChanged = function (live) {

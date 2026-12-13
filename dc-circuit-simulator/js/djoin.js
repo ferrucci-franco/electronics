@@ -1,9 +1,11 @@
 /* Digital sheet: the splitter that is missing.
- * Several outputs drawn onto one wire that goes to a wider input (two 1-bit signals to a 2-bit gate) is a
- * drawing with a splitter missing: one that joins them into a bus. plan(circuit, key) works out that repair
- * and touches nothing: the wires of that net go, a splitter is put in front of the input, turned towards it,
- * and new wires are drawn from every output to its own piece and from the bus to the input(s). The outputs
- * are taken from top to bottom (left to right): the first one is bit 0.
+ * An output drawn to an input wider than it (a 1-bit signal to a 2-bit gate), or several outputs drawn onto
+ * one wire that goes to a wider input, is a drawing with a splitter missing: one that joins them into a bus.
+ * plan(circuit, key) works out that repair and touches nothing: the wires of that net go, a splitter is put
+ * in front of the input, turned towards it, and new wires are drawn from every output to its own piece and
+ * from the bus to the input(s). The outputs are taken from top to bottom (left to right): the first one is
+ * bit 0. The bits of the bus that no output gives yet get pieces of their own, left free (they read 0), for
+ * the wires still to come.
  * The wires are found on the grid by a shortest-path search that goes round the blocks, never runs along
  * another wire and crosses one only straight. The result is then handed to the logic engine: it is kept
  * only if every other pin of the sheet is joined exactly as before and the fault is gone. No room, or any
@@ -18,7 +20,7 @@
 
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   const K = (x, y) => x + ',' + y;
-  const TURN = 2, CROSS = 4, MARGIN = 6, DETOUR = 14;
+  const TURN = 2, CROSS = 4, MARGIN = 6, DETOUR = 14, CLEAR = 6;
   const pinKey = ([m, p]) => m.c.id + ':' + p.j;
   // (what names a join from one compilation of the drawing to the next: its pins)
   const keyOf = (j) => j.outs.concat(j.sinks).map(pinKey).sort().join(' ');
@@ -217,7 +219,11 @@
       // the outputs in reading order across the bus: the first one is bit 0
       const order = outs.slice().sort((a, b) => (horizontal ? (a.y - b.y) || (a.x - b.x) : (a.x - b.x) || (a.y - b.y)));
       let lo = 0;
-      const ranges = order.map(p => { const r = [lo, lo + p.w - 1]; lo += p.w; return D.rangeText(r); }).join(', ');
+      const parts = order.map(p => { const r = [lo, lo + p.w - 1]; lo += p.w; return D.rangeText(r); });
+      // (the bits still to come: pieces as wide as the narrowest output, left free)
+      const unit = Math.min.apply(null, outs.map(p => p.w));
+      while (lo < join.w) { const hi = Math.min(join.w, lo + unit) - 1; parts.push(D.rangeText([lo, hi])); lo = hi + 1; }
+      const ranges = parts.join(', ');
       // the splitter: its bus pin towards the input, its first piece on the side of the first output
       const rot = o;
       const bus = [first.x + od[0] * gap + (horizontal ? 0 : side), first.y + od[1] * gap + (horizontal ? side : 0)];
@@ -253,6 +259,9 @@
       const into = (p) => (p.dir < 0 ? -1 : (p.dir + 2) % 4);
       if (!draw({ x: bus[0], y: bus[1], dir: (o + 2) % 4 }, new Map([[K(first.x, first.y), into(first)]]), 1, [first.x, first.y])) return;
       for (const s of sinks.slice(1)) if (!draw(s, new Map(), 1)) return;
+      // (the free pieces are for wires still to come: the way to them is better left clear)
+      const away = DIRS[outward(sp, 1)];
+      for (let i = order.length + 1; i < terms.length; i++) for (let k = 1; k <= 2; k++) if (!board.free(terms[i][0] + away[0] * k, terms[i][1] + away[1] * k)) cost += CLEAR;
       if (best && best.cost <= cost) return;
 
       // the engine has the last word
@@ -264,6 +273,7 @@
       if (now.size !== before.size || Array.from(before).some(g => !now.has(g))) return;
       const want = new Set([[SPLIT + ':0'].concat(join.sinks.map(pinKey)).sort().join(' ')]);
       order.forEach((p, i) => want.add([SPLIT + ':' + (i + 1), pinKey(join.outs[outs.indexOf(p)])].sort().join(' ')));
+      for (let i = order.length + 1; i < terms.length; i++) want.add(SPLIT + ':' + i);
       const got = new Set();
       for (const n of m2.nets) { const ks = n.pins.map(pinKey).sort(); if (ks.some(k => skip.has(k))) got.add(ks.join(' ')); }
       if (got.size !== want.size || Array.from(want).some(g => !got.has(g))) return;
@@ -271,7 +281,7 @@
       const pts = new Set(terms.concat(sinks.concat(outs).map(p => [p.x, p.y])).map(([x, y]) => K(x, y)));
       if (m2.issues.some(i => ids.has(i.id) && i.at && pts.has(K(i.at[0], i.at[1])))) return;
       if (m2.issues.length >= model.issues.length) return;
-      best = { cost, direct, remove: Array.from(gone), comp: { type: 'dsplit', x: sp.x, y: sp.y, rot: sp.rot, flip: sp.flip, props: sp.props }, wires, w: join.w, order: order.map(p => p.id), key: keyOf(join) };
+      best = { cost, direct, remove: Array.from(gone), comp: { type: 'dsplit', x: sp.x, y: sp.y, rot: sp.rot, flip: sp.flip, props: sp.props }, wires, w: join.w, free: parts.length - order.length, order: order.map(p => p.id), key: keyOf(join) };
     };
     const ways = first.dir >= 0 ? [first.dir] : [2, 3, 0, 1];
     for (const o of ways) for (const gap of [2, 3, 1, 4, 5, 6]) for (const side of [0, -1, 1, -2, 2, -3, 3]) tryAt(o, gap, side);

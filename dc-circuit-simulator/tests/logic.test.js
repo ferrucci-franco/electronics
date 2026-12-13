@@ -251,8 +251,36 @@ for (const [type, fn] of [['dand', (a, b) => a & b], ['dor', (a, b) => a | b], [
   // their bits do not add up to those of the input: an error it stays
   ck = base(); ck.comps[3].props.bits = 1; ck.comps[0].props.bits = 1; ck.comps[4].props.bits = 1;
   ok('join: two outputs on a 1-bit input stay a fault', !run(ck).m.joins.length && J.plan(ck) === null);
-  ck = base(); ck.comps[3].props.bits = 3; ck.comps[0].props.bits = 3;
-  ok('join: 1 + 1 is not 3', !run(ck).m.joins.length && J.plan(ck) === null);
+  // fewer bits than the input has: the rest of the bus gets free pieces
+  ck = base(); ck.comps[3].props.bits = 3; ck.comps[0].props.bits = 3; ck.comps[4].props.bits = 3;
+  p = J.plan(ck);
+  ok('join: 1 + 1 of 3 bits', run(ck).m.joins[0].rest === 1 && !!p && p.comp.props.ranges === '0, 1, 2' && p.free === 1 && !run(apply(ck, p)).m.issues.length);
+  // the first wire of a bus: one 1-bit output drawn to the 2-bit input (nobody draws the second one over a fault)
+  {
+    const first = () => { const c = base(); c.wires = c.wires.filter(w => !(w.x1 === 2 && w.y1 === 8) && !(w.x1 === 6 && w.y1 === 8)); return c; };
+    ck = first(); r = run(ck);
+    ok('first wire: seen', r.m.joins.length === 1 && r.m.joins[0].outs.length === 1 && r.m.joins[0].rest === 1 && r.m.issues.length === 1 && r.m.issues[0].kind === 'width' && r.m.issues[0].net === r.m.joins[0].net);
+    p = J.plan(ck);
+    ok('first wire: planned', !!p && p.comp.props.ranges === '0, 1' && p.order.join() === 'B' && p.free === 1 && straight(p));
+    if (p) {
+      const ck2 = apply(ck, p), sp = ck2.comps.find(c => c.id === 'SPX'), t = T(sp), env = { t: 0, pressed: new Set() };
+      let r2 = run(ck2, null, env);
+      ok('first wire: no fault, the free piece reads 0', !r2.m.issues.length && !r2.m.joins.length && r2.cv.Y === 1);
+      // then the push button, drawn to the free piece: bit 1
+      ck2.wires = ck2.wires.concat(W(2, 8, 4, 8, 4, t[2][1], t[2][0], t[2][1]));
+      r2 = run(ck2, null, env);
+      ok('first wire: then the second', !r2.m.issues.length && !r2.m.joins.length && r2.cv.Y === 1);
+      env.pressed.add('K'); ok('first wire: the second is bit 1', run(ck2, null, env).cv.Y === 3);
+    }
+    // a 1-bit output to a 4-bit input: four pieces; a 2-bit one: two pieces of 2 bits
+    ck = first(); ck.comps[0].props.bits = 4; ck.comps[3].props.bits = 4; ck.comps[4].props.bits = 4;
+    p = J.plan(ck); ok('first wire: 1 of 4 bits', !!p && p.comp.props.ranges === '0, 1, 2, 3' && p.free === 3 && !run(apply(ck, p)).m.issues.length);
+    ck.comps[1].props.bits = 2;
+    p = J.plan(ck); ok('first wire: 2 of 4 bits', !!p && p.comp.props.ranges === '0:1, 2:3' && p.free === 1 && !run(apply(ck, p)).m.issues.length);
+    // an output wider than the input is another fault: no splitter
+    ck.comps[1].props.bits = 8;
+    ok('first wire: not for a wire wider than the input', !run(ck).m.joins.length && J.plan(ck) === null);
+  }
   // a named wire is left alone
   ck = base(); ck.nodeNames = [{ x: 6, y: 6, name: 'S' }];
   ok('join: not on a named wire', !run(ck).m.joins.length);
