@@ -740,8 +740,12 @@
     // the plot window of the DC sweep appears (on): on a large screen the docked panel is hidden and the window
     // takes its place, in a column on the right (ui.arrange), the circuit being fitted in the room left; it goes
     // (off): the panel comes back
+    // (who: the window that asks, the sweep or the chronogram of a digital sheet)
     let sweepUp = false;
-    ui.sweepDock = function (on) {
+    const askers = new Set();
+    ui.sweepDock = function (on, who) {
+      if (on) askers.add(who || 'sw'); else askers.delete(who || 'sw');
+      on = askers.size > 0;
       if (on === sweepUp) return;
       sweepUp = on;
       const side = $('side');
@@ -765,7 +769,7 @@
       setW(w ? Math.min(maxW(), w) : 0);
       // docked: open at start unless it was hidden
       const syncDock = () => {
-        if (ui.isDocked() && app.LS.get('dcs.dockOpen') !== '0' && !(sweepUp && ui.sweep && !ui.sweep.win.hidden)) side.classList.add('open');
+        if (ui.isDocked() && app.LS.get('dcs.dockOpen') !== '0' && !(sweepUp && ((ui.sweep && !ui.sweep.win.hidden) || (ui.digi && ui.digi.win && !ui.digi.win.hidden)))) side.classList.add('open');
         // (the button at the top: a wider panel when docked, the full height of the screen for the sheet)
         const mb = $('sheetMax'), k = ui.isDocked() ? 'dock_wider' : 'sheet_max';
         mb.dataset.i18nTitle = k; mb.title = app.tp(k); mb.setAttribute('aria-label', mb.title);
@@ -812,36 +816,53 @@
       let w = parseFloat(app.LS.get('dcs.plotW')) || 0;
       const setW = (x) => { if (x) pdock.style.setProperty('--plot-w', Math.round(x) + 'px'); else pdock.style.removeProperty('--plot-w'); };
       setW(w ? Math.min(maxW(), w) : 0);
+      /* The windows that can be docked there: the plot of the DC sweep, the chronogram of a digital sheet (never
+       * both shown: one belongs to an analog circuit, the other to a digital sheet). key: where the choice is
+       * kept; redraw: the window drawn again once it has its new place. */
+      const pins = [];
+      ui.pinnable = function (win, key, redraw) {
+        const p = {
+          win, key, redraw,
+          on: () => app.LS.get(key) === '1',
+          set(on) {
+            app.LS.set(key, on ? '1' : '0');
+            // (docked: the panel gives it the place)
+            if (on && side.classList.contains('open')) ui.closeSheet();
+            ui.placeSweep();
+            redraw();
+          }
+        };
+        pins.push(p); win._pin = p;
+        return p;
+      };
+      const sweepPin = () => { const w = ui.sweep && ui.sweep.win; return w ? w._pin || ui.pinnable(w, 'dcs.swPin', () => ui.sweep.update(false)) : null; };
       ui.sweepPinned = () => app.LS.get('dcs.swPin') === '1';
       let shownBefore = false;
       ui.placeSweep = function () {
-        const swin = ui.sweep && ui.sweep.win;
-        if (!swin) return;
-        const want = ui.isDocked() && ui.sweepPinned() && !swin.hidden && !swin.classList.contains('max');
+        sweepPin();
         const open = side.classList.contains('open');
-        if (want && swin.parentNode !== pdock) pdock.appendChild(swin);
-        if (!want && swin.parentNode !== $('stage')) {
-          $('stage').appendChild(swin);
-          delete swin.dataset.placed;
-          for (const k of ['left', 'top', 'right', 'bottom', 'width']) swin.style[k] = '';
+        let any = false;
+        for (const p of pins) {
+          const w = p.win, want = ui.isDocked() && p.on() && !w.hidden && !w.classList.contains('max');
+          if (want && w.parentNode !== pdock) pdock.appendChild(w);
+          if (!want && w.parentNode !== $('stage')) {
+            $('stage').appendChild(w);
+            delete w.dataset.placed;
+            for (const k of ['left', 'top', 'right', 'bottom', 'width']) w.style[k] = '';
+          }
+          w.classList.toggle('pinned', want);
+          any = any || want;
         }
-        swin.classList.toggle('pinned', want);
-        const shown = want && !open;
+        const shown = any && !open;
         appEl.classList.toggle('plot-pinned', shown);
-        $('plotShow').hidden = !(want && open);
+        $('plotShow').hidden = !(any && open);
         // (the column comes or goes: the circuit is fitted in the room it has now)
         if (shown !== shownBefore) {
           shownBefore = shown;
-          requestAnimationFrame(() => { app.renderer.resize(); app.fit(); ui.clampFloats(); if (ui.sweep) ui.sweep.update(false); });
+          requestAnimationFrame(() => { app.renderer.resize(); app.fit(); ui.clampFloats(); for (const p of pins) if (!p.win.hidden) p.redraw(); });
         }
       };
-      ui.setSweepPin = function (on) {
-        app.LS.set('dcs.swPin', on ? '1' : '0');
-        // (docked: the panel gives it the place)
-        if (on && side.classList.contains('open')) ui.closeSheet();
-        ui.placeSweep();
-        if (ui.sweep) ui.sweep.update(false);
-      };
+      ui.setSweepPin = function (on) { const p = sweepPin(); if (p) p.set(on); };
       // the panel shown or hidden, the screen turned: the plot goes into its column, or behind its tab
       new MutationObserver(() => ui.placeSweep()).observe(side, { attributes: true, attributeFilter: ['class'] });
       (DOCK.addEventListener ? DOCK.addEventListener('change', () => ui.placeSweep()) : DOCK.addListener(() => ui.placeSweep()));
@@ -2200,8 +2221,8 @@
         const y = Math.max(0, Math.min(d.s.height - win.offsetHeight, e.clientY - d.s.top - d.dy));
         Object.assign(win.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
         win.dataset.placed = '1';   // (put somewhere by hand: the arrangement leaves it alone)
-        // (the sweep, on a large screen: the pointer at the right edge docks it there when released)
-        if (ui.sweep && win === ui.sweep.win && ui.isDocked()) {
+        // (the sweep, the chronogram, on a large screen: the pointer at the right edge docks it there when released)
+        if (win._pin && ui.isDocked()) {
           d.snap = e.clientX > d.s.right - 36;
           const hint = $('dockHint');
           if (d.snap) hint.style.width = Math.min(d.s.width - 60, parseFloat($('plotDock').style.getPropertyValue('--plot-w')) || Math.min(440, 0.34 * window.innerWidth)) + 'px';
@@ -2213,7 +2234,7 @@
         const snap = d.snap;
         d = null;
         $('dockHint').hidden = true;
-        if (snap) ui.setSweepPin(true);
+        if (snap && win._pin) win._pin.set(true);
         ui.placeSelbar();
       };
       head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
@@ -2240,6 +2261,7 @@
       if (!W || !H) return;
       // (the sweep docked in its column: not over the circuit)
       if (ui.sweep.win.classList.contains('pinned')) { all = all.slice(1); if (ui.sizePinned()) requestAnimationFrame(() => ui.sweep.update(false)); }
+      all = all.filter(w => !w.classList.contains('pinned'));   // (the chronogram docked in that column)
       // (a small screen, a phone: the plots are docked, under the circuit or beside it; they are not moved or
       // resized by hand there, where a finger on a title would send them over the circuit or the buttons)
       const fixed = ui.plotsFixed();
@@ -2369,6 +2391,7 @@
       const st = $('stage'), W = st.clientWidth, H = st.clientHeight;
       let all = [ui.sweep.win].concat(monWins.map(m => m.mon), ui.extraWins);
       if (ui.sweep.win.classList.contains('pinned')) all = all.slice(1);
+      all = all.filter(w => !w.classList.contains('pinned'));
       const wins = all.filter(w => !w.hidden && !w.classList.contains('max') && !w.dataset.placed && w.offsetWidth);
       const b = app.circuitBounds(app.circuit), v = app.view;
       if (!wins.length || !b || !W || !H) return null;

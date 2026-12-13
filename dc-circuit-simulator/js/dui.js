@@ -323,7 +323,11 @@
     const close = el('button', 'btn', '✕');
     close.type = 'button';
     close.addEventListener('click', () => { app.digSet('chrono', null); requestAnimationFrame(() => ui.clampFloats()); });
-    head.appendChild(title); head.appendChild(close);
+    // dock the window on the right edge, in a column of its own (large screens), as the plot of a DC sweep
+    const pinB = el('button', 'btn sw-pin', '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M14 4.5v15"/><path class="fill" d="M14 5.5h4.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H14z"/><path d="M5.5 10h2v4h2.5v-4h2"/></svg>');
+    pinB.type = 'button';
+    pinB.addEventListener('click', () => pin.set(!pin.on()));
+    head.appendChild(title); head.appendChild(pinB); head.appendChild(close);
     const box = el('div', 'mon-cv chrono-cv'), cv = el('canvas');
     box.appendChild(cv);
     const grip = el('div', 'mon-grip');
@@ -337,6 +341,12 @@
     win._pref = () => ({ w: 560, h: Math.min(320, nrows * ROW + AXIS + 6), minH: Math.min(110, nrows * ROW + AXIS + 6) });
     ui.resizable(win, box, grip, { minW: 260, minH: 80, onResize: () => drawChrono() });
     digi.win = win;
+    // (docked: every signal shown, as far as the column is tall)
+    const sizeDocked = () => {
+      if (!win.classList.contains('pinned') || !win.parentNode) return;
+      box.style.height = Math.max(80, Math.min(win.parentNode.clientHeight - head.offsetHeight - 14, nrows * ROW + AXIS + 6)) + 'px';
+    };
+    const pin = ui.pinnable(win, 'dcs.chPin', () => { pinB.classList.toggle('on', pin.on()); sizeDocked(); drawChrono(); });
 
     let trace = new Map();
     digi.clearTrace = function () { trace = new Map(); };
@@ -425,7 +435,11 @@
         title.innerHTML = t('d_chrono');
       }
       if (!show && !win.hidden) { win.hidden = true; requestAnimationFrame(() => ui.clampFloats()); }
-      if (show) { digi.record(app.dig.t); drawChrono(); }
+      // docked: the panel gives it the place while it is shown, and comes back after it
+      ui.sweepDock(show && pin.on(), 'ch');
+      ui.placeSweep();
+      pinB.classList.toggle('on', pin.on()); setTitle(pinB, tp('sw_pin'));
+      if (show) { digi.record(app.dig.t); sizeDocked(); drawChrono(); }
     };
     // (a clock edge while the time runs: what shows values, not the fields)
     digi.live = function () { drawChrono(); romMark(); };

@@ -223,6 +223,21 @@ const SCREENS = [
   ['digital results, truth table', async (pg) => { await example(pg, 'dfulladd'); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
   ['digital results, memory', async (pg) => { await example(pg, 'dmicro'); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
   ['digital timing diagram', async (pg) => { await example(pg, 'dcounter'); await pg.evaluate(() => { document.getElementById('side').classList.remove('open'); for (let k = 0; k < 5; k++) DCS.app.digStep(); }); }, 'body'],
+  // (docked on the right edge of a large screen, in a column of its own; a phone gives it a fixed place anyway)
+  ['digital timing diagram, docked', async (pg) => {
+    await example(pg, 'dcounter');
+    await pg.evaluate(() => { const a = DCS.app; if (!a.circuit.chrono) a.digSet('chrono', 1); a.ui.digi.win._pin.set(true); for (let k = 0; k < 5; k++) a.digStep(); });
+    await pg.waitForTimeout(250);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, w = a.ui.digi.win, large = a.ui.isDocked();
+      if (w.hidden) return 'the diagram is not shown';
+      if (large !== w.classList.contains('pinned')) return large ? 'not docked on a large screen' : 'docked on a small screen';
+      if (!large) return '';
+      const r = w.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect();
+      return r.width < 200 || r.left < s.right - 1 ? 'the docked diagram is over the circuit area' : '';
+    });
+    if (bad) throw new Error(bad);
+  }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.digi.win._pin.set(false)); }],
   // (no floating value slider on a digital sheet, whichever way it is asked for: a long press, the tab coming back)
   ['digital sheet, no value slider', async (pg) => {
     await example(pg, 'dfulladd');

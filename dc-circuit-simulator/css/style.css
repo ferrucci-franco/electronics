@@ -736,9 +736,9 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
   html.layout-mobile .sw-pin{display:inline-flex}
 }
 .plot-dock{grid-area:plot; display:none; position:relative; flex-direction:column; width:var(--plot-w, min(440px, 34vw)); min-height:0; border-radius:14px; box-shadow:var(--shadow); overflow:visible}
-.plot-dock > .monitor.swmon{position:relative; left:auto !important; right:auto !important; top:auto !important; bottom:auto !important; width:auto !important;
+.plot-dock > .monitor{position:relative; left:auto !important; right:auto !important; top:auto !important; bottom:auto !important; width:auto !important;
   flex:0 1 auto; max-height:100%; overflow-y:auto; border:0; box-shadow:none; background:transparent; border-radius:14px; z-index:auto}
-.plot-dock > .monitor.swmon > .rs-h, .plot-dock > .monitor.swmon > .mon-grip{display:none}
+.plot-dock > .monitor > .rs-h, .plot-dock > .monitor > .mon-grip{display:none}
 /* a small screen (a phone): the plots are docked under the circuit, or beside it; not moved or resized by hand */
 .stage.plots-fixed > .monitor:not(.max) > .rs-h, .stage.plots-fixed > .monitor:not(.max) > .mon-grip{display:none}
 .stage.plots-fixed > .monitor:not(.max) .mon-head{cursor:default; touch-action:auto}
