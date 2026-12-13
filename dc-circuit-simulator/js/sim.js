@@ -362,18 +362,20 @@
     };
 
     /* ---------- for the oscilloscope: the curves of the page. pick(res) → the values of the curves, zid: the
-     * component whose state is noted. { t0, span, ts, ys, zs, ghost: { ts, ys } | null } ---------- */
+     * component whose state is noted. { t0, span, ts, ys, zs, imps, ghost: { ts, ys } | null } ----------
+     * imps: the impulses of the page (pickImp(imp, net) → the area of the impulse of each curve, 0 for none):
+     * [{ t, a: [areas], base: [the value of each curve just before it] }] */
     // (key: what the curves are — the values already worked out are kept while it stays the same, and only the
     // solutions added since are read: a page can hold tens of thousands of them)
     const memo = {};
     let tile = null;
-    sim.series = function (m, pick, zid, key) {
+    sim.series = function (m, pick, zid, key, pickImp) {
       const span = sim.span;
       key = (key == null ? Math.random() : key) + '|' + m + '|' + (zid || '');
-      const make = (slot, list, t0) => {
+      const make = (slot, list, t0, pre) => {
         const n = list.length;
         let c = memo[slot];
-        if (!c || c.list !== list || c.key !== key || c.t0 !== t0 || c.n > n || (c.n && list[c.n - 1] !== c.last)) c = memo[slot] = { list, key, t0, n: 0, cap: 0, last: null, ts: null, ys: [], zs: [] };
+        if (!c || c.list !== list || c.key !== key || c.t0 !== t0 || c.n > n || (c.n && list[c.n - 1] !== c.last)) c = memo[slot] = { list, key, t0, n: 0, cap: 0, last: null, ts: null, ys: [], zs: [], imps: [] };
         if (n > c.cap) {
           const cap = Math.max(256, Math.ceil(n * 1.5)), grow = (a) => { const b = new Float64Array(cap); if (a) b.set(a.subarray(0, c.n)); return b; };
           c.ts = grow(c.ts);
@@ -386,9 +388,20 @@
           const v = s.res && s.res.ok ? pick(s.res, s.net) : null;
           for (let j = 0; j < m; j++) c.ys[j][k] = v ? v[j] : NaN;
           c.zs[k] = zid && s.res && s.res.el && s.res.el[zid] ? s.res.el[zid].state || null : null;
+          if (!pickImp || !v || !s.res.imp) continue;
+          // (the same instant twice, the end of a period and the start of the next: once)
+          const lastI = c.imps[c.imps.length - 1];
+          if (lastI && Math.abs(lastI.t - c.ts[k]) <= 1e-9 * span) continue;
+          let a = null;
+          try { a = pickImp(s.res.imp, s.net); } catch (e) { a = null; }
+          if (!a || !a.some(x => x)) continue;
+          // (the value before it: the solution just before; at the start of the page, the one given)
+          let b = null;
+          if (!k && pre && pre.res && pre.res.ok) { try { b = pick(pre.res, pre.net); } catch (e) { b = null; } }
+          c.imps.push({ t: c.ts[k], a, base: a.map((_, j) => (k ? c.ys[j][k - 1] : b && isFinite(b[j]) ? b[j] : c.ys[j][k])) });
         }
         c.zs.length = n; c.n = n; c.last = n ? list[n - 1] : null;
-        return { ts: c.ts.subarray(0, n), ys: c.ys.map(y => y.subarray(0, n)), zs: c.zs };
+        return { ts: c.ts.subarray(0, n), ys: c.ys.map(y => y.subarray(0, n)), zs: c.zs, imps: c.imps };
       };
       if (sim.mode() === 'ss') {
         const ss = sim.ss, t0 = Math.floor(C.wave.t / span + 1e-9) * span;
@@ -406,9 +419,13 @@
           }
           tile = { ss, t0, span, net: sim.net, list };
         }
-        return Object.assign(make('ss', tile.list, t0), { t0, span, ghost: null });
+        // (before the first instant of the page: the end of the period, before its jump)
+        let pre = null;
+        if (!ss.dc && ss.table.length > 1) { const tb = ss.table, e = tb[tb.length - 1]; pre = { res: (e.res && e.res.imp ? tb[tb.length - 2] : e).res, net: sim.net }; }
+        return Object.assign(make('ss', tile.list, t0, pre), { t0, span, ghost: null });
       }
-      const out = Object.assign(make('rec', sim.rec, sim.t0), { t0: sim.t0, span, ghost: null });
+      const gr = sim.ghost && sim.ghost.rec.length ? sim.ghost.rec[sim.ghost.rec.length - 1] : null;
+      const out = Object.assign(make('rec', sim.rec, sim.t0, gr && gr !== sim.rec[0] ? gr : null), { t0: sim.t0, span, ghost: null });
       if (sim.ghost && sim.ghost.rec.length > 1) out.ghost = make('ghost', sim.ghost.rec, sim.ghost.t0);
       return out;
     };

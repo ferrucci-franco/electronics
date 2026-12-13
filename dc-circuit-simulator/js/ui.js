@@ -876,7 +876,9 @@
         pc.style.height = p.minH + 'px';
         const chrome = swin.scrollHeight - p.minH - (eq && !eq.hidden ? eq.offsetHeight : 0);
         const rowsN = swin._nplots() === 3 ? (ww >= 520 ? 2 : 3) : 1;
-        const want = (rowsN === 2 ? 0.75 : rowsN === 3 ? 2.4 : 0.95) * ww;
+        // (voltages, currents and powers one under the other: each its plot)
+        const nst = swin._nplots() === 3 ? 1 : swin._nstack();
+        const want = nst > 1 ? nst * 0.62 * ww + (nst - 1) * 6 : (rowsN === 2 ? 0.75 : rowsN === 3 ? 2.4 : 0.95) * ww;
         pc.style.height = Math.round(Math.max(p.minH, Math.min(pdock.clientHeight - chrome - 8, want))) + 'px';
         return pc.style.height !== before;
       };

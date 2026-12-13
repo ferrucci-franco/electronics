@@ -595,6 +595,47 @@
       ctx.fillStyle = p.small ? p.color : col.port; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
     }
     ctx.restore();
+    // spec.impulses: the impulses of an instant (Dirac), an arrow from the value just before (up: a positive
+    // area), as long as its area is large next to the others (rel, 0 to 1), with that area written beside it
+    if (spec.impulses && spec.impulses.length) {
+      const ph = H - T - B, boxes = [];
+      const sorted = spec.impulses.slice().sort((a, b) => b.rel - a.rel);
+      const tips = [];
+      // (several curves with an impulse at the same instant: their arrows side by side)
+      const at = new Map();
+      for (const im of spec.impulses) { const k = Math.round(X(im.v)); if (!at.has(k)) at.set(k, []); at.get(k).push(im); }
+      for (const im of sorted) {
+        const g = at.get(Math.round(X(im.v)));
+        const x = X(im.v) + (g.indexOf(im) - (g.length - 1) / 2) * 6, y0 = Math.max(T, Math.min(H - B, Y(im.i)));
+        const dir = (im.up ? -1 : 1) * (spec.yflip ? -1 : 1);
+        const room = dir < 0 ? y0 - T - 3 : H - B - 3 - y0;
+        const len = Math.max(Math.min(14, room), Math.min(room, Math.max(16, im.rel * 0.42 * ph)));
+        if (len < 6) continue;
+        const y1 = y0 + dir * len, c = im.color === 'fg' ? col.fg : im.color || col.fg, hw = 4.5, hl = Math.min(9, len * 0.6);
+        ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2; ctx.lineCap = 'butt'; ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1 - dir * hl * 0.8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x - hw, y1 - dir * hl); ctx.lineTo(x + hw, y1 - dir * hl); ctx.closePath(); ctx.fill();
+        tips.push({ im, x, y1, dir, c });
+      }
+      // (the areas: beside the head of the arrow, on the side where there is room; one that would cover
+      // another is left out — many periods on the page)
+      ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+      tips.sort((a, b) => a.x - b.x);
+      for (const tp of tips) {
+        if (!tp.im.label) continue;
+        const wd = ctx.measureText(tp.im.label).width, y = Math.max(T + 8, Math.min(H - B - 8, tp.y1 - tp.dir * 5));
+        let done = false;
+        for (const side of [1, -1]) {
+          const x0 = side > 0 ? tp.x + 8 : tp.x - 8 - wd, bx = [x0 - 2, y - 8, x0 + wd + 2, y + 8];
+          if (bx[0] < L + 1 || bx[2] > W - 1 || boxes.some(q => bx[0] < q[2] + 4 && bx[2] > q[0] - 4 && bx[1] < q[3] && bx[3] > q[1])) continue;
+          ctx.fillStyle = col.bg; ctx.globalAlpha = 0.85; ctx.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); ctx.globalAlpha = 1;
+          ctx.fillStyle = tp.c; ctx.textAlign = 'left'; ctx.fillText(tp.im.label, x0, y + 0.5);
+          boxes.push(bx); done = true;
+          break;
+        }
+        if (!done) continue;
+      }
+    }
     // Q label
     const q = spec.points.find(p => p.label);
     if (q) {

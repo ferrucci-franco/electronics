@@ -404,5 +404,94 @@ function run(ckt, t1, hmax, onStep) {
   }
 }
 
+// The impulses of an instant (Dirac): the current forced through an inductor jumps → a voltage of area L·Δi; the
+// voltage forced across a capacitor jumps → a current of area C·Δv. Each solution of such an instant carries
+// them (res.imp, shaped like a solution, its values being areas); none when nothing jumps.
+{
+  const imps = (table) => table.filter(s => s.res.imp).map(s => ({ t: s.t, imp: s.res.imp }));
+  // a square current, −1 mA / 1 mA at 50 Hz, through 820 mH: ±1.64 mV·s at every edge
+  {
+    const Tp = 0.02, ckt = { nodeCount: 2, elements: [square(I('I1', 0, 1, 0), 1e-3, -1e-3, 50, 0.5), Ind('L1', 1, 0, 0.82)] };
+    const r = T.steady(ckt, Tp, { table: true, hmax: Tp / 100 });
+    truthy('impulse: I square into L, steady ' + r.reason, r.ok);
+    if (r.ok) {
+      const im = imps(r.table);
+      truthy('impulse: at 0, T/2 and T', im.length === 3 && Math.abs(im[0].t) < 1e-9 && Math.abs(im[1].t - Tp / 2) < 1e-6 && Math.abs(im[2].t - Tp) < 1e-6);
+      if (im.length === 3) {
+        near('impulse: V_L area at the rising edge', im[0].imp.el.L1.v, 0.82 * 2e-3, 1e-6);
+        near('impulse: V_L area at the falling edge', im[1].imp.el.L1.v, -0.82 * 2e-3, 1e-6);
+        near('impulse: the source takes the opposite', im[0].imp.el.I1.v, -0.82 * 2e-3, 1e-6);
+        near('impulse: the node too', im[0].imp.v[1], 0.82 * 2e-3, 1e-6);
+        truthy('impulse: no current impulse', im.every(q => q.imp.el.L1.i === 0 && q.imp.el.I1.i === 0));
+      }
+      // (the value before the jump is the solution just before it in the table)
+      const k = r.table.findIndex(s => s.res.imp && s.t > 1e-6);
+      truthy('impulse: the solution before it is at the same instant, without one', k > 0 && !r.table[k - 1].res.imp && Math.abs(r.table[k - 1].t - r.table[k].t) < 1e-6);
+    }
+    // whatever the negligible time of the instant
+    const st = T.initial(ckt), a = T.settle(ckt, st, 0, 1e-7, {}), b = T.settle(ckt, st, 0, 1e-10, {});
+    truthy('impulse: from the initial current', a.ok && b.ok && !!a.res.imp && !!b.res.imp);
+    if (a.res.imp && b.res.imp) { near('impulse: L·(1 mA − 0)', a.res.imp.el.L1.v, 0.82e-3, 1e-6); near('impulse: same area with a shorter time', b.res.imp.el.L1.v, a.res.imp.el.L1.v, 1e-6); }
+  }
+  // a resistor in series does not change it, and has none itself
+  {
+    const ckt = { nodeCount: 3, elements: [square(I('I1', 0, 1, 0), 1e-3, -1e-3, 50, 0.5), R('R1', 1, 2, 1000), Ind('L1', 2, 0, 0.82)] };
+    const seen = [];
+    const r = run(ckt, 0.025, 0.02 / 50, (t, res) => { if (res.imp) seen.push({ t, imp: res.imp }); });
+    truthy('impulse: series R, run', r.ok && seen.length === 2);
+    if (seen.length === 2) {
+      near('impulse: series R, V_L', seen[0].imp.el.L1.v, -0.82 * 2e-3, 1e-6);
+      truthy('impulse: series R, none across R', seen[0].imp.el.R1.v === 0 && seen[0].imp.el.R1.i === 0);
+      near('impulse: series R, the source', seen[0].imp.el.I1.v, 0.82 * 2e-3, 1e-6);
+    }
+  }
+  // two inductors in series: each its own L·Δi
+  {
+    const ckt = { nodeCount: 3, elements: [I('I1', 0, 1, 2e-3), Ind('L1', 1, 2, 0.1), Ind('L2', 2, 0, 0.3)] };
+    const a = T.settle(ckt, T.initial(ckt), 0, 1e-7, {});
+    truthy('impulse: two inductors', a.ok && !!a.res.imp);
+    if (a.res.imp) { near('impulse: L1·Δi', a.res.imp.el.L1.v, 0.1 * 2e-3, 1e-6); near('impulse: L2·Δi', a.res.imp.el.L2.v, 0.3 * 2e-3, 1e-6); near('impulse: their sum at the node', a.res.imp.v[1], 0.4 * 2e-3, 1e-6); }
+  }
+  // an inductor with its current, left with no way (a switch opened: a source of no current): −L·i
+  {
+    const ckt = { nodeCount: 3, elements: [I('I1', 0, 1, 0), R('R1', 1, 2, 100), Ind('L1', 2, 0, 0.1, 0.065)] };
+    const a = T.settle(ckt, T.initial(ckt), 0, 1e-7, {});
+    truthy('impulse: current cut', a.ok && !!a.res.imp);
+    if (a.res.imp) near('impulse: −L·i', a.res.imp.el.L1.v, -0.1 * 0.065, 1e-6);
+  }
+  // a square voltage, 0 / 5 V, across 1 µF: ±5 µA·s (the charge C·Δv), no voltage impulse
+  {
+    const ckt = { nodeCount: 2, elements: [square(V('V1', 1, 0, 0), 5, 0, 100, 0.5), Cap('C1', 1, 0, 1e-6)] };
+    const seen = [];
+    const r = run(ckt, 0.012, 0.01 / 50, (t, res) => { if (res.imp) seen.push({ t, imp: res.imp }); });
+    truthy('impulse: V square across C, run', r.ok && !!r.res0.imp && seen.length === 2);
+    if (r.res0.imp && seen.length === 2) {
+      near('impulse: C·Δv at the start', r.res0.imp.el.C1.i * 1e6, 5, 1e-6);
+      near('impulse: −C·Δv at the falling edge', seen[0].imp.el.C1.i * 1e6, -5, 1e-6);
+      near('impulse: C·Δv at the rising edge', seen[1].imp.el.C1.i * 1e6, 5, 1e-6);
+      truthy('impulse: no voltage impulse', seen[0].imp.el.C1.v === 0 && seen[0].imp.v[1] === 0);
+    }
+  }
+  // two capacitors in series across the step: the same charge through both, C1·C2/(C1 + C2)·Δv
+  {
+    const ckt = { nodeCount: 3, elements: [V('V1', 1, 0, 6), Cap('C1', 1, 2, 1e-6), Cap('C2', 2, 0, 2e-6)] };
+    const a = T.settle(ckt, T.initial(ckt), 0, 1e-7, {});
+    truthy('impulse: two capacitors', a.ok && !!a.res.imp);
+    if (a.res.imp) { near('impulse: charge of C1', a.res.imp.el.C1.i * 1e6, 4, 1e-5); near('impulse: charge of C2', a.res.imp.el.C2.i * 1e6, 4, 1e-5); }
+  }
+  // nothing jumps where a resistor is in the way: no impulse, in the run or in steady state
+  for (const [name, ckt] of [
+    ['RC', { nodeCount: 3, elements: [square(V('V1', 1, 0, 0), 5, 0, 100, 0.5), R('R1', 1, 2, 1000), Cap('C1', 2, 0, 1e-6)] }],
+    ['RL', { nodeCount: 3, elements: [square(V('V1', 1, 0, 0), 5, 0, 100, 0.5), R('R1', 1, 2, 1000), Ind('L1', 2, 0, 0.82)] }],
+    ['R ∥ L', { nodeCount: 2, elements: [square(I('I1', 0, 1, 0), 1e-3, -1e-3, 100, 0.5), R('R1', 1, 0, 1000), Ind('L1', 1, 0, 0.82)] }],
+    ['RLC', { nodeCount: 4, elements: [square(V('V1', 1, 0, 0), 5, 0, 100, 0.5), R('R1', 1, 2, 100), Ind('L1', 2, 3, 0.01), Cap('C1', 3, 0, 1e-6)] }]]) {
+    let n = 0;
+    const r = run(ckt, 0.025, 0.01 / 50, (t, res) => { if (res.imp) n++; });
+    truthy('no impulse: ' + name + ', run', r.ok && !r.res0.imp && n === 0);
+    const ss = T.steady(ckt, 0.01, { table: true, hmax: 0.01 / 100 });
+    truthy('no impulse: ' + name + ', steady state', ss.ok && ss.table.every(s => !s.res.imp));
+  }
+}
+
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

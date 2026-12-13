@@ -269,8 +269,29 @@ const SCREENS = [
     await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'digital' }), { fit: true }); document.getElementById('side').classList.remove('open'); }, JOIN);
     const left = await pg.evaluate(() => { const a = DCS.app; a.issues().find(i => i.fix).fix.run(); a.fit(); return a.issues().map(i => i.text).join(' / ') + (a.circuit.comps.some(c => c.type === 'dsplit') ? '' : ' (no splitter)'); });
     if (left) throw new Error('splitter not put in: ' + left);
-  }, 'body']
+  }, 'body'],
+  // (the oscilloscope docked in its column: voltages and currents each their plot, one under the other; the
+  // square current through the inductor gives impulses of voltage, kept with every solution of their instant)
+  ['oscilloscope docked, a plot per unit, impulses', async (pg) => {
+    await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(DCS.examples.make(spec), { fit: true }); a.commit(); a.ui.setSweepPin(true); }, IMPULSE);
+    await pg.waitForTimeout(400);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, w = a.ui.sweep.win, large = a.ui.isDocked();
+      if (w.hidden) return 'the oscilloscope is not shown';
+      const tb = a.sim.ss && a.sim.ss.table;
+      if (!tb || !tb.some(s => s.res.imp && Math.abs(Math.abs(s.res.imp.el.c2.v) - 1.64e-3) < 1e-8)) return 'no impulse of 1.64 mV·s in the period';
+      if (large !== w.classList.contains('pinned')) return large ? 'not docked on a large screen' : 'docked on a small screen';
+      const panes = [...w.querySelectorAll('.sw-pane')].filter(p => !p.hidden);
+      if (large && (panes.length !== 2 || panes.some(p => p.clientHeight < 120))) return 'docked: ' + panes.map(p => p.clientHeight).join(' / ') + ' px of plots, two of 120 px at least expected';
+      if (panes.length > 1 && panes.some(p => p.clientHeight < 120)) return 'plots one under the other with ' + panes.map(p => p.clientHeight).join(' / ') + ' px';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+  }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.setSweepPin(false)); }]
 ];
+
+const IMPULSE = { c: [['isource', 'I1', 0, 5, 3, { I: 1e-3, wave: 'square', lo: -1e-3, duty: 50, f: 50 }], ['inductor', 'L1', 8, 5, 1, { L: 0.82 }], ['ground', '', 4, 9, 0]],
+  w: [[[0, 3], [0, 2], [8, 2], [8, 3]], [[0, 7], [0, 9], [8, 9], [8, 7]]], sw: { y: [['L1', 'v'], ['L1', 'i']], t: 1 }, sim: { ss: 1 } };
 
 const JOIN = { c: [['din', 'A', 0, 0, 0, { bits: 2 }], ['din', 'B', 0, 4, 0], ['dbtn', 'BTN1', 0, 8, 0], ['dand', '', 12, 2, 0, { bits: 2 }], ['dout', 'Y', 18, 2, 0, { bits: 2 }]],
   w: [[[2, 0], [10, 0], [10, 1]], [[2, 4], [6, 4], [6, 3], [10, 3]], [[2, 8], [6, 8], [6, 4]], [[14, 2], [16, 2]]] };

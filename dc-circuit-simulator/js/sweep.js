@@ -374,8 +374,17 @@
     const rearrange = () => requestAnimationFrame(() => { ui.clampFloats(); layoutPlots(); draw(); });
     const UORD = ['V', 'A', 'W'], UNAME = { V: 'sw_u_v', A: 'sw_u_a', W: 'sw_u_w' };
     const unitsOf = (cvs) => { const us = []; for (const q of cvs) if (q && !us.includes(q.u)) us.push(q.u); return us.sort((a, b) => UORD.indexOf(a) - UORD.indexOf(b)); };
-    /* the oscilloscope maximised: voltages, currents and powers each have a plot of their own, one under the
-     * other, on the same time axis (stack: their units, in that order; null: one plot, the unit chosen) */
+    /* the oscilloscope with room for them (maximised, docked in its column on the right, or a window made tall
+     * enough): voltages, currents and powers each have a plot of their own, one under the other, on the same
+     * time axis (stack: their units, in that order; null: one plot, the unit chosen) */
+    const STACK_H = 120;   // (the least height of each of them in a window)
+    const timeUnits = () => {
+      const s = sw();
+      if (!s || !s.t || (s.x && xcomp())) return [];
+      return unitsOf(s.ys.map(y => curve(y, app.circuit, app.net)));
+    };
+    // (how many plots the docked column is to make room for)
+    win._nstack = () => Math.max(1, timeUnits().length);
     const tps = [{ pane: tpane, cv: tcv }];
     let stack = null;
     function timePanes(n) {
@@ -396,7 +405,8 @@
       cpane.hidden = tOn && !hasX;
       tpane.hidden = !tOn;
       ipane.hidden = !both;
-      const us = tOn && !hasX && win.classList.contains('max') ? unitsOf(s.ys.map(y => curve(y, app.circuit, app.net))) : [];
+      let us = tOn && !hasX ? timeUnits() : [];
+      if (us.length > 1 && !win.classList.contains('max') && !win.classList.contains('pinned') && plots.clientHeight < us.length * STACK_H + (us.length - 1) * GAP) us = [];
       stack = us.length > 1 ? us : null;
       timePanes(stack ? stack.length : 1);
       tps.forEach((q, k) => { if (k) q.pane.hidden = !stack || k >= stack.length; });
@@ -981,7 +991,12 @@
           net = net || app.net;
           if (wires || !res.dressed) app.dress(res, net, wires);
           return cvsOf(net).map(cv => (!cv ? NaN : cv.node != null ? (cv.node ? res.v[cv.node] : 0) : qval(res, cv.c, cv.q)));
-        }, z && z.id, JSON.stringify([s.ys.map(y => [y.n, y.id, y.q]), wires]));
+        }, z && z.id, JSON.stringify([s.ys.map(y => [y.n, y.id, y.q]), wires]), (imp, net) => {
+          // (the impulses of an instant: areas, read as the values are, with the same signs)
+          net = net || app.net;
+          if (wires || !imp.dressed) app.dress(imp, net, wires);
+          return cvsOf(net).map(cv => { const a = !cv ? 0 : cv.node != null ? (cv.node ? imp.v[cv.node] : 0) : cv.q === 'v' || cv.q === 'i' ? qval(imp, cv.c, cv.q) : 0; return isFinite(a) ? a : 0; });
+        });
       } catch (e) { console.error(e); d = null; }
       if (!d) return null;
       // a page of very many instants: what is drawn keeps, in each sliver of time, the lowest and the highest
@@ -1376,6 +1391,28 @@
       if (dy < 1e-12 * Math.max(1, Math.abs(hi))) { const m = Math.abs(hi) * 0.1 || 1; lo -= m; hi += m; dy = hi - lo; }
       // (next to the transfer plot: its vertical axis)
       const yw = yWin || { i0: lo - 0.08 * dy, i1: hi + 0.08 * dy };
+      // the impulses (Dirac): an arrow from the value just before, its area written beside it; the largest of
+      // the plot is the longest arrow, and the plot leaves each one the room it needs
+      const impulses = [];
+      const AU = { V: 'V·s', A: 'A·s' };
+      if (tdata.imps && AU[axisU]) {
+        let amax = 0;
+        for (const im of tdata.imps) s.ys.forEach((y, j) => { if (cvs[j] && cvs[j].u === axisU && im.a[j] && isFinite(im.base[j])) amax = Math.max(amax, Math.abs(im.a[j])); });
+        for (const im of tdata.imps) {
+          if (im.t < -1e-9 * tdata.span || im.t > tdata.span * (1 + 1e-9)) continue;
+          s.ys.forEach((y, j) => {
+            const a = im.a[j];
+            if (!cvs[j] || cvs[j].u !== axisU || !a || !isFinite(im.base[j]) || Math.abs(a) < 1e-3 * amax) return;
+            impulses.push({ v: Math.max(0, Math.min(tdata.span, im.t)), i: im.base[j], up: a > 0, rel: Math.abs(a) / amax, label: U.format(a, AU[axisU], { digits: 3, trim: true }),
+              color: fam ? (act >= 0 ? DCS.iv.slot(act) : col.fg) : DCS.iv.slot(y.c) });
+          });
+        }
+        if (!yWin) for (let pass = 0; pass < 3; pass++) for (const im of impulses) {
+          const room = 0.34 * (yw.i1 - yw.i0);
+          if (im.up && yw.i1 - im.i < room) yw.i1 = (im.i - 0.34 * yw.i0) / 0.66;
+          if (!im.up && im.i - yw.i0 < room) yw.i0 = (im.i - 0.34 * yw.i1) / 0.66;
+        }
+      }
       const regions = [];
       const zc = zcomp(), zs = tdata.zs;
       if (zc && zs) {
@@ -1392,7 +1429,7 @@
       const gv = xc ? guide(s, cvs, vals) : null;
       const sp1 = {
         win: { v0: 0, v1: tdata.span, i0: yw.i0, i1: yw.i1 }, xlab: 't', ylab: yn.length === 1 ? yn[0].name : axisU, xu: 's', yu: axisU,
-        series, points, lines: gv == null ? [{ vt: tnow, thin: 1 }] : [{ vt: tnow, thin: 1 }, { hz: gv, thin: 1 }], regions, tight: tight(), offMarks: true
+        series, points, lines: gv == null ? [{ vt: tnow, thin: 1 }] : [{ vt: tnow, thin: 1 }, { hz: gv, thin: 1 }], regions, tight: tight(), offMarks: true, impulses
       };
       if (main) tspec = sp1;
       DCS.iv.draw(tcv, sp1, null);

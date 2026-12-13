@@ -120,18 +120,75 @@
     let a = step(ckt, st, t + hs, hs, BE, opts);
     if (!a.ok) return a;
     a.dt = hs;
+    const taken = [a.res];
     // (the sources move on from one to the next: a capacitor held by a source gets its current C·dv/dt; again
     // while a device changes its state)
     for (let k = 2; k <= 5; k++) {
       const b = step(ckt, a.st, t + k * hs, hs, BE, opts);
       if (!b.ok) break;
       b.dt = k * hs;
+      taken.push(b.res);
       const more = changed(a.st.eff, b.st.eff);
       a = b;
       if (!more) break;
     }
+    const imp = impulses(ckt, st, a.st, taken, hs, a.dt);
+    if (imp) a.res.imp = imp;
     scales(ckt, a.st, a.res);
     return a;
+  }
+
+  /* The impulses of an instant (Dirac): a current forced through an inductor that jumps (a square current
+   * source, a switch that opens) asks for a voltage v = L·di/dt that is infinite for no time, of area L·Δi;
+   * a voltage forced across a capacitor that jumps asks for a current of area C·Δv. The steps of negligible
+   * length taken at that instant carry them: the first one is A/hs high, so the area A of every voltage and
+   * current of the circuit is the sum of (value − value once settled)·hs, whatever hs.
+   * Returns null when no state jumped; else an object read as a solution (v: nodes, el: { id: { v, i, tc } }),
+   * its values being areas: V·s for the voltages, A·s for the currents (0 where there is no impulse). */
+  function impulses(ckt, st, st1, taken, hs, dt) {
+    // (mv, mi: the largest area there can be: a voltage impulse comes from the flux L·Δi of an inductor whose
+    // current jumps, a current impulse from the charge C·Δv of a capacitor whose voltage jumps)
+    let mv = 0, mi = 0;
+    for (const el of ckt.elements) {
+      if (!isDyn(el) || !st.x[el.id] || !st1.x[el.id]) continue;
+      const cap = el.type === 'C', k = cap ? 'v' : 'i';
+      const x0 = st.x[el.id][k], x1 = st1.x[el.id][k], d = Math.abs(x1 - x0);
+      const sc = Math.max((st.sc && st.sc.x[el.id]) || 0, Math.abs(x0), Math.abs(x1), cap ? 1e-6 : 1e-9);
+      // (what it moves by in that time anyway, at its slope once settled, is no jump)
+      const slope = Math.abs(cap ? st1.x[el.id].i / el.C : st1.x[el.id].v / el.L);
+      if (!(d > 1e-4 * sc && d > 20 * slope * dt)) continue;
+      if (cap) mi = Math.max(mi, el.C * d); else mv = Math.max(mv, el.L * d);
+    }
+    if (!mv && !mi) return null;
+    const last = taken[taken.length - 1];
+    const out = { ok: true, imp: true, v: new Array(last.v.length).fill(0), el: {}, states: last.states || {} };
+    for (const id in last.el) {
+      const f = last.el[id], o = {};
+      for (const key of ['v', 'i']) {
+        if (typeof f[key] !== 'number') continue;
+        let s = 0;
+        for (const r of taken) { const q = r.el[id]; if (q && typeof q[key] === 'number') s += (q[key] - f[key]) * hs; }
+        o[key] = isFinite(s) ? s : 0;
+      }
+      if (Array.isArray(f.tc)) o.tc = f.tc.map((x, j) => { let s = 0; for (const r of taken) { const q = r.el[id]; if (q && q.tc) s += (q.tc[j] - x) * hs; } return isFinite(s) ? s : 0; });
+      o.p = 0;
+      out.el[id] = o;
+    }
+    for (let n = 1; n < out.v.length; n++) { let s = 0; for (const r of taken) s += (r.v[n] - last.v[n]) * hs; out.v[n] = isFinite(s) ? s : 0; }
+    // (what is left of an ordinary step, or of the arithmetic, next to a true impulse, is nothing)
+    const keep = (x, m) => (m > 0 && Math.abs(x) > 1e-2 * m ? x : 0);
+    for (const id in out.el) {
+      const o = out.el[id];
+      if (o.v !== undefined) o.v = keep(o.v, mv);
+      if (o.i !== undefined) o.i = keep(o.i, mi);
+      if (o.tc) o.tc = o.tc.map(x => keep(x, mi));
+    }
+    for (let n = 1; n < out.v.length; n++) out.v[n] = keep(out.v[n], mv);
+    // (none left: an inductor that jumps with no voltage to show for it, a current that finds another way)
+    let some = false;
+    for (const id in out.el) if (out.el[id].v || out.el[id].i) some = true;
+    if (!some) return null;
+    return out;
   }
 
   // the next instant after t where a source jumps or bends
