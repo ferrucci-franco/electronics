@@ -94,7 +94,7 @@
         R.drawIcon(p.cv, p.it.type, props, app.settings.style, col);
       }
     }
-    // analog or digital: the kind of sheet, chosen at the head of the list of components
+    // analog or digital: the kind of sheet, chosen at the end of the palette (a panel that does not scroll)
     document.querySelectorAll('#palKind button').forEach((b) => b.addEventListener('click', () => app.setKind(b.dataset.kind)));
     document.querySelectorAll('#palTools .tool').forEach((b) => {
       b.addEventListener('click', () => {

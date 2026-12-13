@@ -105,6 +105,20 @@ function audit(rootSel) {
   // the rest is not a fault)
   const hit = (a, b) => { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 3 && h > 3 ? w * h : 0; };
   const widget = (a, b) => { let x = a; while (x && !x.contains(b)) x = x.parentElement; return x; };
+  // the part of an element that the boxes around it let through, as seen from another one outside those boxes:
+  // what is scrolled out of a strip is not over what stands beside the strip
+  const part = (e, r, other) => {
+    const v = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    for (let x = e.parentElement; x && !x.contains(other); x = x.parentElement) {
+      const s = css(x);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const q = x.getBoundingClientRect();
+      if (s.overflowX !== 'visible') { v.left = Math.max(v.left, q.left); v.right = Math.min(v.right, q.right); }
+      if (s.overflowY !== 'visible') { v.top = Math.max(v.top, q.top); v.bottom = Math.min(v.bottom, q.bottom); }
+    }
+    return v;
+  };
+  const meet = (a, ra, b, rb) => hit(ra, rb) && hit(part(a, ra, b), part(b, rb, a));
   const loose = (x) => !x || x === document.body || x === root || /^(app|stage)$/.test(x.id) || /(^|\s)(workspace|main|modal-backdrop)(\s|$)/.test(x.className || '');
   // (what is on top where the two meet must be one of them: otherwise both are under something else)
   const onTop = (a, b, ra, rb) => {
@@ -115,14 +129,14 @@ function audit(rootSel) {
   };
   for (const k of ctrls) {
     for (const tx of texts) {
-      if (k.e.contains(tx.e) || tx.e.contains(k.e) || !hit(k.r, tx.r)) continue;
+      if (k.e.contains(tx.e) || tx.e.contains(k.e) || !meet(k.e, k.r, tx.e, tx.r)) continue;
       // (a text placed on purpose inside the box of its field: a unit, a mark)
       if (tx.e.closest('label') && tx.e.closest('label').contains(k.e) && css(k.e).position === 'absolute') continue;
       if (loose(widget(k.e, tx.e)) || !onTop(k.e, tx.e, k.r, tx.r)) continue;
       add('overlap', k.e, '«' + tx.str.slice(0, 30) + '» under ' + (k.e.type || k.e.tagName.toLowerCase()) + ' ' + (k.e.textContent || '').trim().slice(0, 16));
     }
     for (const o of ctrls) {
-      if (o === k || k.e.contains(o.e) || o.e.contains(k.e) || !hit(k.r, o.r)) continue;
+      if (o === k || k.e.contains(o.e) || o.e.contains(k.e) || !meet(k.e, k.r, o.e, o.r)) continue;
       if (ctrls.indexOf(o) < ctrls.indexOf(k)) continue;
       if (loose(widget(k.e, o.e)) || !onTop(k.e, o.e, k.r, o.r)) continue;
       add('overlap', k.e, (k.e.textContent || k.e.type || '').trim().slice(0, 20) + ' over ' + (o.e.textContent || o.e.type || '').trim().slice(0, 20));

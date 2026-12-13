@@ -68,19 +68,21 @@
     </div>
   </header>
 
-  <aside class="panel palette" id="palette">
-    <div class="pal-tools" id="palTools">
-      <button type="button" class="tool" data-tool="select"><svg viewBox="0 0 24 24"><path d="M5 3l13 7.5-5.8 1.4L9.5 18z"/></svg><span data-i18n="tool_select">Select</span></button>
-      <button type="button" class="tool" data-tool="wire"><svg viewBox="0 0 24 24"><path d="M3 18h7V6h11"/><circle cx="3" cy="18" r="1.6" fill="currentColor"/><circle cx="21" cy="6" r="1.6" fill="currentColor"/></svg><span data-i18n="tool_wire">Wire</span></button>
-      <button type="button" class="tool" data-tool="erase"><svg viewBox="0 0 24 24"><path d="M20 20H9L4 15a2 2 0 0 1 0-2.8L13.2 3a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L11 19"/><path d="m7.5 9.5 7 7"/></svg><span data-i18n="tool_erase">Erase</span></button>
-      <button type="button" class="tool" data-tool="port"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.6"/><circle cx="5" cy="18" r="2.6"/><path d="M7.6 6H14v12H7.6"/><rect x="11.5" y="9" width="5" height="6" rx="1"/><path d="M16.5 12H21"/></svg><span data-i18n="tool_port">Thévenin A–B</span></button>
-    </div>
-    <div class="pal-kind" id="palKind" role="group">
+  <div class="palbar">
+    <aside class="panel palette" id="palette">
+      <div class="pal-tools" id="palTools">
+        <button type="button" class="tool" data-tool="select"><svg viewBox="0 0 24 24"><path d="M5 3l13 7.5-5.8 1.4L9.5 18z"/></svg><span data-i18n="tool_select">Select</span></button>
+        <button type="button" class="tool" data-tool="wire"><svg viewBox="0 0 24 24"><path d="M3 18h7V6h11"/><circle cx="3" cy="18" r="1.6" fill="currentColor"/><circle cx="21" cy="6" r="1.6" fill="currentColor"/></svg><span data-i18n="tool_wire">Wire</span></button>
+        <button type="button" class="tool" data-tool="erase"><svg viewBox="0 0 24 24"><path d="M20 20H9L4 15a2 2 0 0 1 0-2.8L13.2 3a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L11 19"/><path d="m7.5 9.5 7 7"/></svg><span data-i18n="tool_erase">Erase</span></button>
+        <button type="button" class="tool" data-tool="port"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.6"/><circle cx="5" cy="18" r="2.6"/><path d="M7.6 6H14v12H7.6"/><rect x="11.5" y="9" width="5" height="6" rx="1"/><path d="M16.5 12H21"/></svg><span data-i18n="tool_port">Thévenin A–B</span></button>
+      </div>
+      <div class="pal-comps" id="palComps"></div>
+    </aside>
+    <div class="panel pal-kind" id="palKind" role="group">
       <button type="button" data-kind="analog"><svg viewBox="0 0 24 24"><path d="M2 12c2.5-9 5-9 7.5 0s5 9 7.5 0 2.5-6 5-6"/></svg><span class="kl" data-i18n="kind_a">Analog</span><span class="ks" data-i18n="kind_a_s">Analog</span></button>
       <button type="button" data-kind="digital"><svg viewBox="0 0 24 24"><path d="M2 17h5V7h5v10h5V7h5"/></svg><span class="kl" data-i18n="kind_d">Digital</span><span class="ks" data-i18n="kind_d_s">Digital</span></button>
     </div>
-    <div class="pal-comps" id="palComps"></div>
-  </aside>
+  </div>
 
   <main class="panel stage" id="stage">
     <canvas id="cv" tabindex="0"></canvas>

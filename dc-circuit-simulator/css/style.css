@@ -979,17 +979,27 @@ body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [da
 .chrono-cv{overflow-y:auto; overflow-x:hidden; height:110px}
 .chrono-cv canvas{display:block}
 
-/* analog or digital: the kind of sheet, at the head of the components */
-.pal-kind{display:grid; grid-template-columns:1fr 1fr; gap:2px; padding:2px; border:1px solid var(--border); border-radius:10px; flex:none}
-.pal-kind button{display:flex; align-items:center; justify-content:center; gap:4px; min-width:0; min-height:28px; padding:2px 4px; border:0; border-radius:8px; background:transparent; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap}
-.pal-kind button svg{width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+/* analog or digital: the kind of sheet. A small panel of its own at the end of the palette, outside what
+   scrolls, so that it never moves (the analog palette has one tool more than the digital one) */
+.palbar{grid-area:pal; display:flex; flex-direction:row; gap:6px; min-width:0; min-height:0}
+.palbar > .palette{flex:1 1 auto}
+.pal-kind{flex:none; display:flex; flex-direction:column; justify-content:center; gap:2px; padding:6px 5px; border-radius:14px}
+.pal-kind button{display:flex; align-items:center; justify-content:flex-start; gap:4px; flex:1 1 0; min-width:0; min-height:25px; max-height:30px; padding:2px 7px; border:0; border-radius:8px; background:transparent; color:var(--muted); font-size:10.5px; font-weight:600; cursor:pointer; white-space:nowrap}
+.pal-kind button svg{display:none; width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .pal-kind button:hover{background:var(--btn-hover)}
-.pal-kind button.active{background:var(--accent); color:var(--on-accent, #fff)}
-.pal-kind .ks{display:none}
-html.layout-mobile .pal-kind{grid-template-columns:1fr; align-self:center; padding:2px}
-html.layout-mobile .pal-kind button{justify-content:flex-start; min-height:25px; padding:2px 6px; font-size:10.5px}
-html.layout-mobile .pal-kind button svg{display:none; width:14px; height:14px}
-@media (orientation:landscape) and (max-height:520px){ html.layout-mobile .pal-kind button svg{display:block} }
-@media (min-width:1100px) and (min-height:521px){ html.layout-mobile .pal-kind button svg{display:block} }
-html.layout-mobile .pal-kind .kl{display:none}
-html.layout-mobile .pal-kind .ks{display:inline}
+.pal-kind button.active{background:var(--accent); color:#fff}
+.pal-kind .kl{display:none}
+@media (min-width:1100px) and (min-height:521px){
+  .pal-kind{padding:6px 7px}
+  .pal-kind button{font-size:11.5px}
+  .pal-kind button svg{display:block}
+  .pal-kind .kl{display:inline}
+  .pal-kind .ks{display:none}
+}
+/* phone lying down: the palette is a column on the left, and the switch closes it at the bottom */
+@media (orientation:landscape) and (max-height:520px){
+  .palbar{flex-direction:column; gap:5px}
+  .pal-kind{padding:4px; justify-content:flex-start}
+  .pal-kind button{flex:none; min-height:26px; padding:2px 5px}
+  .pal-kind button svg{display:block}
+}
