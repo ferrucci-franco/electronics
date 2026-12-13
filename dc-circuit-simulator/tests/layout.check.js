@@ -223,6 +223,19 @@ const SCREENS = [
   ['digital results, truth table', async (pg) => { await example(pg, 'dfulladd'); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
   ['digital results, memory', async (pg) => { await example(pg, 'dmicro'); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
   ['digital timing diagram', async (pg) => { await example(pg, 'dcounter'); await pg.evaluate(() => { document.getElementById('side').classList.remove('open'); for (let k = 0; k < 5; k++) DCS.app.digStep(); }); }, 'body'],
+  // (no floating value slider on a digital sheet, whichever way it is asked for: a long press, the tab coming back)
+  ['digital sheet, no value slider', async (pg) => {
+    await example(pg, 'dfulladd');
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, T = DCS.comp.TYPES, out = [];
+      for (const k in T) if (T[k].digital && a.sliderKey({ type: k, props: DCS.comp.defaults(k) })) out.push(k);
+      for (const c of a.circuit.comps) a.ui.showQuick(c);
+      const q = document.querySelector('.qslider');
+      if (q && !q.hidden && q.checkVisibility()) out.push('slider shown');
+      return out.join(', ');
+    });
+    if (bad) throw new Error('value slider on a digital sheet: ' + bad);
+  }, 'body'],
   ['digital sheet with faults', async (pg) => { await pg.evaluate(() => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make({ c: [['din', 'A', 2, 2, 0, { bits: 4 }], ['dand', 'G1', 10, 3, 0], ['dadd', 'ADD1', 10, 10, 0], ['dout', 'S', 18, 3, 0]], w: [[[4, 2], [8, 2]], [[12, 3], [16, 3]]] }), { kind: 'digital' }), { fit: true }); a.ui.showTab('results', true); }); }, '#side']
 ];
 

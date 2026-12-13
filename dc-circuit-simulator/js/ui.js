@@ -94,7 +94,7 @@
         R.drawIcon(p.cv, p.it.type, props, app.settings.style, col);
       }
     }
-    // analog or digital: the kind of sheet, chosen at the end of the palette (a panel that does not scroll)
+    // analog or digital: the kind of sheet, chosen with the first thing of the palette
     document.querySelectorAll('#palKind button').forEach((b) => b.addEventListener('click', () => app.setKind(b.dataset.kind)));
     document.querySelectorAll('#palTools .tool').forEach((b) => {
       b.addEventListener('click', () => {
@@ -1971,7 +1971,7 @@
     }
     ui.showQuick = function (c) {
       requestAnimationFrame(syncSelbar0);   // (the slider button of the selection toolbar: pressed)
-      const key = app.valueKey(c);
+      const key = app.sliderKey(c);
       if (!key) return;
       const old = qsRows.find(r => r.c.id === c.id);
       if (old) { old.row.classList.remove('flash'); void old.row.offsetWidth; old.row.classList.add('flash'); return; }

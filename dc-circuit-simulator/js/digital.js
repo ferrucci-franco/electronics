@@ -206,6 +206,12 @@
   // live values, set by the app after every evaluation: cv[id] = value shown by the block, radix of the sheet
   const live = { cv: {}, radix: 'hex' };
   const shown = (c) => (live.cv[c.id] >>> 0) || 0;
+  /* The colour of a bit, as on the wires: dark green a 0, bright green a 1. An input, a push button, a clock and
+   * a lamp are filled with it, so that a 0 is not an empty white box. (In the palette, where a block has no
+   * value yet, they stay empty.) */
+  const bitFill = (P, c, v) => (c.id == null ? null : v ? P.hi : P.lo);
+  const bitBox = (P, c, b, v) => { const f = bitFill(P, c, v); if (f) rect(P, b, f, v ? 0.6 : 0.7); else rect(P, b); };
+  const bitDot = (P, c, x, y, r, v) => { const f = bitFill(P, c, v); P.circle(x, y, r, f || false, 1); };
   const rect = (P, b, fill, alpha) => P.poly([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], fill, alpha);
   function leads(P, c, b) {
     for (const p of PINS[c.type](c)) {
@@ -266,7 +272,7 @@
   const SYM = {
     din(P, c) {
       const b = body(c), w = bitsOf(c), v = (+c.props.val || 0) & mask(w);
-      if (v && w === 1) rect(P, b, P.hi || true, 0.3); else rect(P, b);
+      if (w === 1) bitBox(P, c, b, v); else rect(P, b);
       P.line([[b[2], 0], [2, 0]]);
       fit(P, (b[0] + b[2]) / 2, 0, fmt(v, w, live.radix), b[2] - b[0] - 0.3, 1.05);
       nameOver(P, c, b);
@@ -274,13 +280,13 @@
     dbtn(P, c) {
       const b = body(c), on = C.pressed && C.pressed.has(c.id);
       rect(P, b);
-      P.circle(-0.5, 0, 0.62, on ? (P.hi || true) : false, 0.75);
+      bitDot(P, c, -0.5, 0, 0.62, on);
       P.line([[b[2], 0], [2, 0]]);
       nameOver(P, c, b);
     },
     dclk(P, c) {
       const b = body(c);
-      if (shown(c)) rect(P, b, P.hi || true, 0.3); else rect(P, b);
+      bitBox(P, c, b, shown(c));
       P.line([[-1.5, 0.4], [-1.0, 0.4], [-1.0, -0.4], [-0.5, -0.4], [-0.5, 0.4], [0, 0.4], [0, -0.4], [0.5, -0.4]], 0.8);
       P.line([[b[2], 0], [2, 0]]);
       nameOver(P, c, b);
@@ -293,7 +299,7 @@
     dout(P, c) {
       const b = body(c), w = bitsOf(c), v = shown(c) & mask(w);
       P.line([[-2, 0], [b[0], 0]]);
-      if (w === 1) P.circle(0, 0, 0.8, v ? (P.hi || true) : false, 0.85);
+      if (w === 1) bitDot(P, c, 0, 0, 0.8, v);
       else { rect(P, b); fit(P, (b[0] + b[2]) / 2, 0, fmt(v, w, live.radix), b[2] - b[0] - 0.3, 1.05); }
       nameOver(P, c, b);
     },

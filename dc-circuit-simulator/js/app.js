@@ -852,7 +852,12 @@
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '') || /Mac OS X/.test(navigator.userAgent || '');
   app.wheelSign = () => (app.settings.wheelDir === 'normal' ? 1 : app.settings.wheelDir === 'inverted' ? -1 : (isMac ? -1 : 1));
   // (a switch worked by a clock: its duty cycle)
-  app.valueKey = (c) => (C.TYPES[c.type].digital ? (c.type === 'din' || c.type === 'dconst' ? 'val' : c.type === 'dclk' ? 'f' : 'bits' in c.props ? 'bits' : null) : C.clocked(c) ? 'duty' : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
+  // (a logic block: only the value of an input or a constant and the frequency of a clock are stepped by the wheel
+  // or two fingers; never the number of bits, which a gesture meant to zoom would change by accident)
+  app.valueKey = (c) => (C.TYPES[c.type].digital ? (c.type === 'din' || c.type === 'dconst' ? 'val' : c.type === 'dclk' ? 'f' : null) : C.clocked(c) ? 'duty' : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
+  // the value that the floating slider moves: none on a digital sheet (a 0 or a 1 is changed by a click, a number
+  // by its bits or its field; a slider between the two means nothing)
+  app.sliderKey = (c) => (C.TYPES[c.type].digital ? null : app.valueKey(c));
   let adjustT = 0;
   app.adjustValue = function (c, up) {
     const key = app.valueKey(c);

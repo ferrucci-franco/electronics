@@ -57,7 +57,7 @@
     };
     const lw = lwPx / s;
     const P = {
-      supplies: !!R.showSupplies, muted: col.muted, hi: col.dhi, s, fmtV: (v) => (v > 0 ? '+' : '') + U.format(v, 'V', { digits: 3, trim: true }),
+      supplies: !!R.showSupplies, muted: col.muted, hi: col.dhi, lo: col.dlo, s, fmtV: (v) => (v > 0 ? '+' : '') + U.format(v, 'V', { digits: 3, trim: true }),
       // temporary colour (LED light, RGB channels); `force` keeps it also on a selected or ghost symbol
       tint(c, force) { color = c && (force || color0 === col.fg) ? c : color0; },
       line(pts, k) {   // (k: a fraction of the normal line width)
