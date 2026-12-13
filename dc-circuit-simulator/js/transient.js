@@ -493,6 +493,112 @@
     return done(cur, iters, periods);
   }
 
+  /* ---------- the independent parts of a circuit ----------
+   * Parts that meet at the reference node only (or not at all) carry no current from one to the other: each has
+   * its own periodic regime, or none, whatever the others do. Joined by a node other than the reference, by the
+   * control of a dependent source (cn, ctrl), they are one part. Returns [{ elements, nodes: Set }] (one part:
+   * the circuit as it is); a part with no capacitor and no inductor goes with the first part that has one. */
+  function parts(ckt) {
+    const N = ckt.nodeCount, p = Array.from({ length: N }, (_, i) => i);
+    const find = (a) => { while (p[a] !== a) { p[a] = p[p[a]]; a = p[a]; } return a; };
+    const join = (a, b) => { if (a > 0 && b > 0) { a = find(a); b = find(b); if (a !== b) p[a] = b; } };
+    const byId = new Map(ckt.elements.map(el => [el.id, el]));
+    const nodesOf = (el) => { const ns = (el.n || []).concat(el.cn || []); const c = el.ctrl != null && byId.get(el.ctrl); return c ? ns.concat(c.n || []) : ns; };
+    for (const el of ckt.elements) { const ns = nodesOf(el).filter(n => n > 0); for (let k = 1; k < ns.length; k++) join(ns[0], ns[k]); }
+    const groups = new Map(), loose = [];
+    for (const el of ckt.elements) {
+      const n = nodesOf(el).find(n => n > 0);
+      if (n == null) { loose.push(el); continue; }
+      const r = find(n);
+      if (!groups.has(r)) groups.set(r, []);
+      groups.get(r).push(el);
+    }
+    const dyn = [], rest = [];
+    for (const els of groups.values()) (els.some(isDyn) ? dyn : rest).push(els);
+    if (dyn.length <= 1) return [{ elements: ckt.elements, nodes: null }];
+    for (const els of rest) dyn[0].push(...els);
+    dyn[0].push(...loose);
+    return dyn.map(els => {
+      const nodes = new Set();
+      for (const el of els) for (const n of nodesOf(el)) if (n > 0) nodes.add(n);
+      return { elements: els, nodes };
+    });
+  }
+
+  /* The periodic steady state of each independent part (see parts), put together in one table. A part that has
+   * none is left out: its voltages and currents are not in the table (NaN at its nodes), and failed lists it.
+   * Same result as steady, plus failed: [{ ids, dyn (its capacitors and inductors), reason }]; ok as soon as one
+   * part has a steady state. */
+  function steadyParts(ckt, T, opts) {
+    const ps = parts(ckt);
+    if (ps.length === 1) return steady(ckt, T, opts);
+    opts = opts || {};
+    const done = [], failed = [];
+    for (const pt of ps) {
+      const sub = { nodeCount: ckt.nodeCount, elements: pt.elements };
+      const g = opts.guess && pt.elements.filter(isDyn).every(el => opts.guess.x[el.id]) ? opts.guess : null;
+      let r = steady(sub, T, Object.assign({}, opts, { guess: g }));
+      if (!r.ok && g) r = steady(sub, T, Object.assign({}, opts, { guess: null }));
+      if (r.ok) done.push({ pt, r });
+      else {
+        if (r.reason === 'nosol' && r.res && r.res.issues && r.res.issues.some(i => i.level === 'error')) return r;   // (an error of the circuit itself: said as it is)
+        failed.push({ ids: pt.elements.map(el => el.id), dyn: pt.elements.filter(isDyn).map(el => el.id), reason: r.reason, nodes: pt.nodes });
+      }
+    }
+    if (!done.length) return { ok: false, reason: failed[0].reason };
+    // the solutions of every part at each instant one of them has (the others: their last one before it)
+    const none = noneOf(failed);
+    let table = null;
+    if (opts.table) {
+      const ev = [];
+      done.forEach((d, k) => d.r.table.forEach((e, j) => ev.push({ t: e.t, k, j })));
+      ev.sort((a, b) => a.t - b.t || a.k - b.k || a.j - b.j);
+      const cur = done.map(d => d.r.table[0]);
+      table = [];
+      for (const e of ev) {
+        cur[e.k] = done[e.k].r.table[e.j];
+        const list = cur.map((c, k) => ({ pt: done[k].pt, res: c.res }));
+        table.push({ t: e.t, res: mergeRes(ckt, list, none, cur[e.k].res.imp), st: mergeSt(cur.map(c => c.st)) });
+      }
+    }
+    return { ok: true, st: mergeSt(done.map(d => d.r.st)), table, failed: failed.map(f => ({ ids: f.ids, dyn: f.dyn, reason: f.reason })), err: Math.max(...done.map(d => d.r.err || 0)) };
+  }
+  // the same with constant sources: the DC operating point of each part (capacitors open, inductors as wires)
+  function dcParts(ckt, t, opts) {
+    const ps = parts(ckt);
+    if (ps.length === 1) return dcState(ckt, t, opts);
+    const done = [], failed = [];
+    for (const pt of ps) {
+      const d = dcState({ nodeCount: ckt.nodeCount, elements: pt.elements }, t, opts);
+      if (d.ok) done.push({ pt, d });
+      else failed.push({ ids: pt.elements.map(el => el.id), dyn: pt.elements.filter(isDyn).map(el => el.id), reason: 'dc', nodes: pt.nodes, res: d.res });
+    }
+    if (!done.length) return dcState(ckt, t, opts);
+    const res = mergeRes(ckt, done.map(q => ({ pt: q.pt, res: q.d.res })), noneOf(failed), null);
+    return { ok: true, res, st: Object.assign(mergeSt(done.map(q => q.d.st)), { v: res.v }), failed: failed.map(f => ({ ids: f.ids, dyn: f.dyn, reason: f.reason })) };
+  }
+  // (the nodes of the parts that have no steady state; the solutions of several parts as one; their states as one)
+  const noneOf = (failed) => { const s = new Set(); for (const f of failed) for (const n of f.nodes) s.add(n); return s; };
+  function mergeRes(ckt, list, none, imp) {
+    const v = new Array(ckt.nodeCount).fill(0), el = {}, states = {};
+    for (const n of none) v[n] = NaN;
+    for (const { pt, res } of list) {
+      for (const n of pt.nodes) v[n] = res.v[n];
+      Object.assign(el, res.el); Object.assign(states, res.states || {});
+    }
+    const out = Object.assign({}, list[0].res, { ok: true, v, el, states, issues: [].concat(...list.map(q => q.res.issues || [])) });
+    if (imp) out.imp = imp; else delete out.imp;
+    // (a part solved alone leaves the nodes of the others floating: only its own count)
+    const fl = [].concat(...list.map(({ pt, res }) => (res.floating || []).filter(n => pt.nodes.has(n))));
+    if (fl.length) out.floating = fl; else delete out.floating;
+    return out;
+  }
+  function mergeSt(sts) {
+    const o = Object.assign({}, sts[0], { x: {}, states: {}, eff: {} });
+    for (const st of sts) { Object.assign(o.x, st.x); Object.assign(o.states, st.states); Object.assign(o.eff, st.eff || {}); }
+    return o;
+  }
+
   /* ---------- natural modes: the eigenvalues of the circuit linearised around the state st ----------
    * dx/dt = A·x + …, A found by nudging each state (the circuit solved at the same instant). Returns
    * { n, A, eig: [{ re, im }] } or null (no capacitor or inductor, more than 16, or no solution). */
@@ -669,7 +775,7 @@
     return out;
   }
 
-  const api = { initial, adopt, step, settle, advance, dcState, steady, modes, eigenvalues, commonPeriod, periodOf, nextBreak, dynOf, isDyn, HS };
+  const api = { initial, adopt, step, settle, advance, dcState, steady, steadyParts, dcParts, parts, modes, eigenvalues, commonPeriod, periodOf, nextBreak, dynOf, isDyn, HS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).transient = api;
 })(typeof window !== 'undefined' ? window : globalThis);

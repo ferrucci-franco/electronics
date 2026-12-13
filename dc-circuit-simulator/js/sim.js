@@ -97,8 +97,6 @@
     // why this circuit has no steady state to show ('slow', 'noperiodic', 'drift', 'nocommon', 'nosol', 'dc'), when that
     // is known; null otherwise
     sim.ssWhy = () => (sim.active && sim.ssBad && sim.ssBad.key === sim.key ? sim.ssBad.why : null);
-    // with why 'drift': the states that move by the same amount every period, [{ id, type, d, mean }]
-    sim.ssDrift = () => (sim.ssWhy() === 'drift' ? sim.ssBad.drift : null);
     sim.clear = clear;
     const push = (s) => {
       sim.rec.push(s);
@@ -267,21 +265,23 @@
       const Tc = T.periodOf(ckt);
       let ss;
       if (Tc === null) {
-        const d = T.dcState(ckt, 0, { tempC: tempC(), prevStates: sim.ss && sim.ss.dc && sim.ss.res.ok ? sim.ss.res.states : app.prevStates });
-        ss = { dc: true, res: d.res, st: d.ok ? d.st : null };
+        // (independent parts of the circuit: each its own operating point, or none — see T.parts)
+        const d = T.dcParts(ckt, 0, { tempC: tempC(), prevStates: sim.ss && sim.ss.dc && sim.ss.res.ok ? sim.ss.res.states : app.prevStates });
+        ss = { dc: true, res: d.res, st: d.ok ? d.st : null, failed: d.failed || null };
       } else if (Tc === 0) ss = { fail: 'nocommon' };
       else {
         // (from the steady state before the change, when there is one: a value dragged moves it little)
         const guess = sim.ss && sim.ss.st && sim.ss.T ? sim.ss.st : null;
         let r;
-        try { r = T.steady(ckt, Tc, { tempC: tempC(), guess, table: true, hmax: Tc / (live ? 100 : 200), until: Date.now() + (live ? 90 : 3000) }); }
+        try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), guess, table: true, hmax: Tc / (live ? 100 : 200), until: Date.now() + (live ? 90 : 3000) }); }
         catch (e) { console.error(e); r = { ok: false, reason: 'nosol' }; }
         if (!r.ok && guess) {
-          try { r = T.steady(ckt, Tc, { tempC: tempC(), table: true, hmax: Tc / (live ? 100 : 200), until: Date.now() + (live ? 90 : 3000) }); } catch (e) { r = { ok: false, reason: 'nosol' }; }
+          try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), table: true, hmax: Tc / (live ? 100 : 200), until: Date.now() + (live ? 90 : 3000) }); } catch (e) { r = { ok: false, reason: 'nosol' }; }
         }
-        if (r.ok) ss = { T: Tc, table: r.table, st: r.st };
+        // (failed: the independent parts that have none, shown without values)
+        if (r.ok) ss = { T: Tc, table: r.table, st: r.st, failed: r.failed && r.failed.length ? r.failed : null };
         else if (live && sim.ss && sim.ss.table) { sim.ss.full = false; return; }   // (kept while the value is dragged)
-        else ss = { fail: r.reason || 'nosol', res: r.res, drift: r.drift || null };
+        else ss = { fail: r.reason || 'nosol', res: r.res };
       }
       ss.key = key; ss.full = !live;
       sim.ss = ss; sim.ver++;
@@ -316,7 +316,7 @@
         const ss = sim.ss;
         if (ss && ss.full && ss.key === key) {
           const why = ss.fail ? ss.fail : ss.dc && !(ss.res && ss.res.ok) ? 'dc' : null;
-          sim.ssBad = why ? { key, why, drift: ss.drift || null } : null;
+          sim.ssBad = why ? { key, why } : null;
         }
         return seekSteady();
       }
@@ -328,7 +328,7 @@
         try {
           const Tc = T.periodOf(ckt);
           if (Tc === 0) why = 'nocommon';
-          else if (Tc === null && !T.dcState(ckt, 0, { tempC: tempC(), prevStates: app.prevStates }).ok) why = 'dc';
+          else if (Tc === null && !T.dcParts(ckt, 0, { tempC: tempC(), prevStates: app.prevStates }).ok) why = 'dc';
         } catch (e) { why = null; }
         if (why || !(sim.ssBad && sim.ssBad.key === key)) sim.ssBad = why ? { key, why } : null;
       }

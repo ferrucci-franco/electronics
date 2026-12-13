@@ -509,20 +509,33 @@ function run(ckt, t1, hmax, onStep) {
   }
 }
 
-// 25. no periodic regime at all: a capacitor fed by a current of non-zero mean that nothing takes away, an
-// inductor across a voltage of non-zero mean. The steady state says which state drifts, by how much each period,
-// and the mean current (voltage) behind it; the other states may be periodic.
+// 25. no periodic regime: a capacitor fed by a current of non-zero mean that nothing takes away, an inductor
+// across a voltage of non-zero mean (found in a few periods: 'drift'). Independent parts of a circuit (meeting at
+// the reference only) have each their own steady state, or none: the part that has one is shown in steady state.
 {
   const saw = (el, off, amp, f) => Object.assign(el, { at: (t) => { const x = t * f - Math.floor(t * f); return off + amp * (2 * x - 1); }, T: 1 / f, edges: [0] });
   const ckt = { nodeCount: 3, elements: [saw(I('I1', 0, 1, 0), 1e-3, 5e-4, 50), saw(I('I2', 0, 2, 0), 1e-3, 5e-4, 50), Cap('C1', 2, 0, 278e-9), Ind('L1', 1, 0, 3.09)] };
   const r = T.steady(ckt, 0.02, { table: true, hmax: 1e-4, until: Date.now() + 3000 });
   truthy('drift C: no steady state', !r.ok && r.reason === 'drift');
-  truthy('drift C: only C1', r.drift && r.drift.length === 1 && r.drift[0].id === 'C1');
-  if (r.drift) { near('drift C: per period', Math.abs(r.drift[0].d), 1e-3 * 0.02 / 278e-9, 1e-3); near('drift C: mean current', Math.abs(r.drift[0].mean), 1e-3, 1e-3); }
+  truthy('two parts', T.parts(ckt).length === 2);
+  const rp = T.steadyParts(ckt, 0.02, { table: true, hmax: 1e-4, until: Date.now() + 3000 });
+  truthy('parts: the part of L1 has one', rp.ok && rp.failed.length === 1 && rp.failed[0].dyn.join() === 'C1');
+  if (rp.ok) {
+    const mid = rp.table.find(e => e.t > 0.01);
+    near('parts: v of L1 = L·di/dt', Math.abs(mid.res.el.L1.v), 3.09 * 1e-3 / 0.02, 1e-3);
+    near('parts: i of L1 at T/2', Math.abs(mid.res.el.L1.i), 1e-3, 2e-2);
+    truthy('parts: no value for C1', !mid.res.el.C1 && isNaN(mid.res.v[2]));
+  }
+  // constant sources: the same with the DC operating point
+  const dc = { nodeCount: 4, elements: [I('I2', 0, 2, 1e-3), Cap('C1', 2, 0, 1e-6), V('V1', 1, 0, 5), R('R1', 1, 3, 100), Ind('L1', 3, 0, 0.1)] };
+  const d = T.dcParts(dc, 0, {});
+  truthy('dc parts', d.ok && d.failed.length === 1 && d.failed[0].dyn.join() === 'C1');
+  if (d.ok) near('dc parts: i of L1', d.res.el.L1.i, 0.05, 1e-6);
+  // one part only, joined by a node other than the reference: as before
+  truthy('one part', T.parts({ nodeCount: 3, elements: [V('V1', 1, 0, 1), R('R1', 1, 2, 1), Cap('C1', 2, 0, 1e-6), Ind('L1', 2, 0, 1)] }).length === 1);
   const ckl = { nodeCount: 2, elements: [square(V('V1', 1, 0, 0), 2, 0, 100, 0.5), R('R1', 1, 0, 50), Ind('L1', 1, 0, 0.1)] };
   const rl = T.steady(ckl, 0.01, { table: true, hmax: 5e-5, until: Date.now() + 3000 });
   truthy('drift L: no steady state', !rl.ok && rl.reason === 'drift');
-  if (rl.drift) near('drift L: mean voltage', Math.abs(rl.drift[0].mean), 1, 1e-3);
   // a mean of zero: there is one (the capacitor's voltage then goes up and down)
   const ck0 = { nodeCount: 2, elements: [sine(I('I1', 0, 1, 0), 0, 1e-3, 50), Cap('C1', 1, 0, 1e-6), R('R1', 1, 0, 1e5)] };
   const r0 = T.steady(ck0, 0.02, { table: true, hmax: 1e-4, until: Date.now() + 3000 });

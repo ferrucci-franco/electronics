@@ -284,6 +284,8 @@
     if (fresh.length && edited && !joinQuiet && !joinBusy) app.digJoin(fresh[0], true);
   }
 
+  let ssKeyTold = null;
+  app.compName = (id) => { const base = String(id).split('#')[0]; const c = app.circuit.comps.find(x => x.id === base); return c ? (c.name || app.tp('c_' + c.type)) : id; };
   app.circuitChanged = function (live) {
     if (app.digital()) return digitalChanged(live);
     const net = N.build(app.circuit);
@@ -299,6 +301,12 @@
       if (Object.keys(o).length) app.circuit.sim = o; else delete app.circuit.sim;
       res = app.sim.sync(net, live);
       if (app.toast) app.toast(app.ssText(why), 8000);
+    }
+    // (independent parts of the circuit, one of which has no steady state: said once, when it is worked out)
+    const ssx = app.sim.active && app.sim.mode() === 'ss' ? app.sim.ss : null;
+    if (!live && ssx && ssx.failed && ssx.full && ssKeyTold !== ssx.key && app.toast) {
+      ssKeyTold = ssx.key;
+      app.toast(ssx.failed.map(f => app.t('iss_ss_part', { ids: f.dyn.map(app.compName).join(', ') })).join(' '), 8000);
     }
     if (!res && app.sim.active) res = { ok: false, issues: [{ level: 'error', code: 'noconv', ids: [] }] };
     if (!res) {
@@ -407,19 +415,7 @@
     if (!app.sim.active) C.wave.t = 0;
     app.circuitChanged(false);
   };
-  app.ssText = (why, drift) => {
-    drift = drift || (why === 'drift' ? app.sim.ssDrift() || (app.sim.ss && app.sim.ss.drift) : null);
-    if (why === 'drift' && drift && drift.length) {
-      // which capacitor charges (which inductor's current grows) for good, by how much each period, and the mean
-      // current (voltage) behind it
-      const name = (id) => { const c = app.circuit.comps.find(x => x.id === String(id).split('#')[0]); return c ? (c.name || app.tp('c_' + c.type)) : id; };
-      const what = drift.map(e => app.t('ss_drift_' + (e.type === 'C' ? 'c' : 'l') + (e.d > 0 ? '_up' : '_down'), {
-        id: name(e.id), d: U.format(Math.abs(e.d), e.type === 'C' ? 'V' : 'A'), m: U.format(Math.abs(e.mean), e.type === 'C' ? 'A' : 'V')
-      })).join('; ');
-      return app.t('iss_ss_drift', { what });
-    }
-    return app.t('iss_ss_' + (why === 'slow' || why === 'noperiodic' || why === 'drift' ? 'slow' : why === 'nocommon' ? 'np' : why === 'dc' ? 'dc' : 'none'));
-  };
+  app.ssText = (why) => app.t('iss_ss_' + (why === 'slow' || why === 'noperiodic' || why === 'drift' ? 'slow' : why === 'nocommon' ? 'np' : why === 'dc' ? 'dc' : 'none'));
   app.simMode = function (ss) {
     if (!!(app.circuit.sim && app.circuit.sim.ss) === !!ss) return;
     // (known to have none: said again, not tried again — unless it only ran out of time)
@@ -586,7 +582,9 @@
     const sim = app.sim;
     if (sim.active) {
       if (sim.mode() === 'tr' && sim.err && !sim.stuck) out.push({ level: 'error', text: app.t('iss_sim_stop', { t: U.format(sim.err.t || 0, 's') }), ids: [] });
-      if (sim.mode() === 'ss' && sim.ss && sim.ss.fail) out.push({ level: 'info', text: app.ssText(sim.ss.fail, sim.ss.drift), ids: sim.ss.drift ? sim.ss.drift.map(e => e.id) : [] });
+      if (sim.mode() === 'ss' && sim.ss && sim.ss.fail) out.push({ level: 'info', text: app.ssText(sim.ss.fail), ids: [] });
+      // (independent parts of the circuit: the one that has no steady state is shown without values)
+      if (sim.mode() === 'ss' && sim.ss && sim.ss.failed) for (const f of sim.ss.failed) out.push({ level: 'info', text: app.t('iss_ss_part', { ids: f.dyn.map(name).join(', ') }), ids: f.ids });
       if (sim.mode() === 'ss' && sim.ss && sim.ss.dc && !res.ok) out.push({ level: 'info', text: app.t('iss_ss_dc'), ids: [] });
       if (sim.note) for (const j of sim.note.jumps) out.push({ level: 'info', text: app.t(j.kind === 'L' ? 'iss_jump_l' : 'iss_jump_c', { ids: name(j.id), a: U.format(j.from, j.kind === 'L' ? 'A' : 'V'), b: U.format(j.to, j.kind === 'L' ? 'A' : 'V') }), ids: [j.id] });
     }

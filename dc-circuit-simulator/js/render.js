@@ -298,9 +298,10 @@
     const dig = S.dig && S.dig.model && net ? S.dig.model : null;
     // voltage colouring of the wires
     let vmax = 0;
-    if (res) for (const v of res.v) vmax = Math.max(vmax, Math.abs(v));
+    // (NaN: a node of a part of the circuit that has no steady state, shown without a value)
+    if (res) for (const v of res.v) if (isFinite(v)) vmax = Math.max(vmax, Math.abs(v));
     const voltColor = (node) => {
-      if (!res || !st.colorV || vmax < 1e-9) return col.wire;
+      if (!res || !st.colorV || vmax < 1e-9 || !isFinite(res.v[node])) return col.wire;
       const v = res.v[node] / vmax;
       return mix(col.wire, v >= 0 ? col.vpos : col.vneg, Math.min(1, Math.abs(v)));
     };
@@ -533,7 +534,7 @@
   };
 
   function voltColorTag(v, vmax) {
-    if (vmax < 1e-9) return col.muted;
+    if (vmax < 1e-9 || !isFinite(v)) return col.muted;
     return mix(col.muted, v >= 0 ? col.vpos : col.vneg, Math.min(1, Math.abs(v) / vmax));
   }
 
