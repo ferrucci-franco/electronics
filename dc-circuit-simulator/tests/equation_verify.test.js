@@ -302,7 +302,7 @@ function atInstants(circ) {
 }
 
 const all = [];
-for (const key of DCS.examples.keys) all.push([key, DCS.examples.get(key)]);
+for (const key of DCS.examples.keys) if (!DCS.examples.digital(key)) all.push([key, DCS.examples.get(key)]);   // (the digital sheets have no equation)
 for (const [k, f] of Object.entries(BUILT)) all.push([k, f()]);
 const VARIANTS = +(process.env.VARIANTS || 12);
 for (const [k, circ] of all) {

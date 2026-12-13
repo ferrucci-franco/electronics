@@ -491,6 +491,8 @@
       async run(d) {
         d.say(say('<b>+</b>: a new tab', '<b>+</b> : un nouvel onglet', '<b>+</b>: una pestaña nueva'));
         await d.tap('#tabAdd');
+        await d.wait(300);
+        await d.tap('#tabMenu button');
         await d.wait(700);
         d.say(say('<b>Examples</b>: ready-made circuits', '<b>Exemples</b> : circuits prêts à l’emploi', '<b>Ejemplos</b>: circuitos listos'));
         if (d.menu()) { await d.tap('#moreBtn'); await d.wait(300); }

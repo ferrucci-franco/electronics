@@ -54,6 +54,13 @@
   }
   const newId = (p) => p + (idCounter++);
   app.newWireId = () => newId('w');
+  // (inputs of a digital sheet: A, B, C… as in a truth table; its first clock: CLK)
+  function nameFor(type) {
+    const used = new Set(app.circuit.comps.map(c => c.name));
+    if (type === 'din') for (const ch of 'ABCDEFGH') if (!used.has(ch)) return ch;
+    if (type === 'dclk' && !used.has('CLK')) return 'CLK';
+    return nextName(C.TYPES[type].prefix);
+  }
   function nextName(prefix) {
     let m = 0;
     const re = new RegExp('^' + prefix + '(\\d+)$');
@@ -129,7 +136,110 @@
       return { net, res };
     } finally { C.wave.t = t0; }
   };
+  /* ---------- digital sheets ----------
+   * A tab is analog or digital (circuit.kind === 'digital'), never both. A digital sheet is not solved: its
+   * blocks are evaluated by logic.js. app.dig keeps what the sheet remembers between two evaluations (the
+   * content of the flip-flops, the last values), its time (clocks) and whether the time runs. */
+  const DG = DCS.digital, LG = DCS.logic;
+  app.digital = () => !!(app.circuit && app.circuit.kind === 'digital');
+  app.dig = { st: LG.newState(), t: 0, paused: true, model: null, cv: {} };
+  app.digReset = function () {
+    app.dig.st = LG.newState(); app.dig.t = 0; app.dig.model = null; app.dig.cv = {};
+    if (app.ui && app.ui.digi) app.ui.digi.clearTrace();
+  };
+  const digEnv = () => ({ t: app.dig.t, pressed: C.pressed });
+  function digitalChanged(live) {
+    const net = N.build(app.circuit);
+    app.net = net;
+    app.sim.sync(net, false);
+    const d = app.dig;
+    d.model = LG.compile(app.circuit, net);
+    d.cv = LG.settle(d.model, d.st, digEnv());
+    presentDigital(live, false);
+  }
+  function presentDigital(live, tick) {
+    const d = app.dig;
+    DG.live.cv = d.cv; DG.live.radix = app.circuit.radix || 'hex';
+    app.result = { ok: true, digital: true, v: [], el: {}, issues: [], states: {} };
+    app.badIds = new Set(d.model.issues.map(i => i.id));
+    app.wireCur = new Map(); app.flow = null; app.thev = null; app.port = null;
+    if (app.ui && app.ui.digi) app.ui.digi.record(d.t);
+    if (app.ui) {
+      if (tick) app.ui.digi.live(); else if (live) app.ui.updateLive(); else app.ui.update();
+      if (app.ui.syncWaveChip) app.ui.syncWaveChip();
+    }
+    app.requestRender();
+    digSync();
+  }
+  // the time of a digital sheet: it runs only when there is a clock and Play is on
+  let digRaf = 0, digLast = 0;
+  const digRuns = () => app.digital() && !app.dig.paused && !!app.dig.model && LG.clocks(app.dig.model).length > 0;
+  app.digRuns = digRuns;
+  function digAdvance(t1) {
+    const d = app.dig, env = digEnv();
+    const cv = LG.advance(d.model, d.st, env, t1, (t, v) => { d.cv = v; d.t = t; if (app.ui && app.ui.digi) app.ui.digi.record(t); });
+    d.t = env.t;
+    if (cv) presentDigital(true, true);
+    else if (app.ui && app.ui.digi) app.ui.digi.tick();
+  }
+  function digFrame(ts) {
+    digRaf = 0;
+    if (!digRuns()) { digLast = 0; return; }
+    digRaf = requestAnimationFrame(digFrame);
+    const dt = digLast ? Math.min(0.1, (ts - digLast) / 1000) : 0;
+    digLast = ts;
+    if (dt > 0) digAdvance(app.dig.t + dt * app.sim.speed());
+  }
+  function digSync() { if (!digRaf && digRuns()) { digLast = 0; digRaf = requestAnimationFrame(digFrame); } }
+  // one click = one rising edge of the clock (without a clock: one unit of time)
+  app.digStep = function () {
+    if (!app.digital() || !app.dig.model) return;
+    app.dig.paused = true;
+    digAdvance(LG.stepTarget(app.dig.model, app.dig.t));
+    app.ui.update();
+  };
+  // a click on an input: the next value (0 ↔ 1; a number: + 1)
+  app.digPoke = function (c) {
+    c.props.val = ((+c.props.val || 0) + 1) & DG.mask(DG.bitsOf(c));
+    app.circuitChanged(false);
+    save();
+  };
+  // what is not an edit of the circuit (the base of the numbers, the chronogram shown; a value typed in a table)
+  app.digSet = function (k, v) { if (v) app.circuit[k] = v; else delete app.circuit[k]; app.circuitChanged(false); save(); };
+  app.digTouch = function (live) { app.circuitChanged(!!live); save(); };
+  // a block dropped on a bus takes the width of the bus
+  // (and the blocks after it in turn; also when a wire is drawn: the width follows the data. Inputs and
+  // constants keep theirs, and so does a block that receives two different widths: that is a fault to show)
+  function digAdopt() {
+    for (let k = 0; k < 20; k++) {
+      const m = LG.compile(app.circuit, N.build(app.circuit));
+      let changed = false;
+      for (const q of m.comps) {
+        const c = q.c;
+        if (!('bits' in c.props) || c.type === 'din' || c.type === 'dconst') continue;
+        const sc = DG.scaling(c), want = new Set();
+        q.pins.forEach((p, j) => { if (sc[j] && p.d === 'i' && p.net.drv) want.add(p.net.w); });
+        if (want.size === 1 && !want.has(DG.bitsOf(c))) { c.props.bits = Array.from(want)[0]; changed = true; }
+      }
+      if (!changed) break;
+    }
+  }
+  function digIssues() {
+    const m = app.dig.model, out = [];
+    const name = (id) => { const c = app.circuit.comps.find(x => x.id === id); return c ? (c.name || app.tp('c_' + c.type)) : id; };
+    const pin = (i) => name(i.id) + (i.name ? '.' + i.name : '');
+    const of = (kind) => m.issues.filter(i => i.kind === kind);
+    const uniq = (a) => Array.from(new Set(a));
+    if (m.osc) out.push({ level: 'error', text: app.t('iss_d_osc'), ids: [] });
+    if (of('open').length) out.push({ level: 'error', text: app.t('iss_d_open', { ids: uniq(of('open').map(pin)).join(', ') }), ids: uniq(of('open').map(i => i.id)) });
+    for (const i of of('width')) out.push({ level: 'error', text: app.t('iss_d_width', { ids: pin(i), want: i.want, got: i.got }), ids: [i.id] });
+    for (const i of of('multi')) out.push({ level: 'error', text: app.t('iss_d_multi', { ids: uniq([name(i.id), name(i.other)]).join(', ') }), ids: [i.id, i.other] });
+    for (const i of of('range')) out.push({ level: 'error', text: app.t('iss_d_range', { ids: name(i.id), r: i.name, w: i.w }), ids: [i.id] });
+    return out;
+  }
+
   app.circuitChanged = function (live) {
+    if (app.digital()) return digitalChanged(live);
     const net = N.build(app.circuit);
     app.net = net;
     // with capacitors or inductors the solution comes from the simulation in time
@@ -210,7 +320,7 @@
   const running = () => (app.sim.active ? app.sim.runs() : app.waving());
   app.running = running;
   // the values of the solution change as the time runs: the panel gives them on pause only
-  app.varying = () => running() && !C.wave.paused;
+  app.varying = () => !app.digital() && running() && !C.wave.paused;
   // (the time moves on only when the circuit is solved: C.wave.t is always the instant of app.result, so that
   // whatever is computed from the time between two solutions, a curve of a DC sweep, matches the point shown)
   let waveRaf = 0, waveLast = 0, waveSolved = 0, wavePane = 0, wavePend = 0;
@@ -238,6 +348,7 @@
     if (app.ui && app.ui.syncWaveChip) app.ui.syncWaveChip();
   };
   app.toggleWave = function () {
+    if (app.digital()) { app.dig.paused = !app.dig.paused; digSync(); app.ui.update(); return; }
     C.wave.paused = !C.wave.paused;
     app.syncWave();
     // on pause the panel shows the instant reached in full (the equation, kept still while Play runs)
@@ -245,6 +356,7 @@
   };
   /* the simulation: from t = 0 again; transient ↔ steady state; the length of time of a page (×2, ÷2); speed */
   app.simReset = function () {
+    if (app.digital()) { app.digReset(); app.circuitChanged(false); return; }
     app.sim.reset();
     if (!app.sim.active) C.wave.t = 0;
     app.circuitChanged(false);
@@ -384,6 +496,7 @@
   app.issues = function () {
     const res = app.result, out = [];
     if (!res) return out;
+    if (res.digital) return app.dig.model ? digIssues() : out;
     const name = (id) => { const base = String(id).split('#')[0]; const c = app.circuit.comps.find(x => x.id === base); return c ? (c.name || app.tp('c_' + c.type)) : id; };
     for (const iss of res.issues) out.push({ level: iss.level, text: app.t('iss_' + iss.code, { ids: iss.ids.map(name).join(', ') }), ids: iss.ids });
     // (a network of resistors only, e.g. for its equivalent resistance, needs no reference)
@@ -681,6 +794,7 @@
       const dup = app.circuit.wires.some(w => (w.x1 === x1 && w.y1 === y1 && w.x2 === x2 && w.y2 === y2) || (w.x1 === x2 && w.y1 === y2 && w.x2 === x1 && w.y2 === y1));
       if (!dup) app.circuit.wires.push({ id: newId('w'), x1, y1, x2, y2 });
     }
+    if (app.digital()) digAdopt();
   };
   app.cleanWires = function () {
     const seen = new Set();
@@ -737,7 +851,7 @@
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '') || /Mac OS X/.test(navigator.userAgent || '');
   app.wheelSign = () => (app.settings.wheelDir === 'normal' ? 1 : app.settings.wheelDir === 'inverted' ? -1 : (isMac ? -1 : 1));
   // (a switch worked by a clock: its duty cycle)
-  app.valueKey = (c) => (C.clocked(c) ? 'duty' : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
+  app.valueKey = (c) => (C.TYPES[c.type].digital ? (c.type === 'din' || c.type === 'dconst' ? 'val' : c.type === 'dclk' ? 'f' : 'bits' in c.props ? 'bits' : null) : C.clocked(c) ? 'duty' : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
   let adjustT = 0;
   app.adjustValue = function (c, up) {
     const key = app.valueKey(c);
@@ -749,6 +863,8 @@
     else if (key === 'alpha') n = Math.round(100 * (v + (up ? 0.02 : -0.02))) / 100;
     else if (key === 'beta') n = Math.max(1, Math.round(v + (up ? 1 : -1) * Math.max(1, decStep(v))));
     else if (key === 'duty') n = Math.round(v + (up ? 1 : -1));
+    else if (d.dval) { const m = DG.mask(DG.bitsOf(c)) + 1; n = ((Math.round(v) + (up ? 1 : -1)) % m + m) % m; }
+    else if (d.int) n = Math.round(v) + (up ? 1 : -1);
     else {
       // sources: 0.1 of the current decade (5 V → 0.1 V steps), crossing zero cleanly
       const st = Math.abs(v) < 1e-12 ? (key === 'V' ? 0.1 : 1e-4) : decStep(v);
@@ -757,6 +873,7 @@
     }
     if (d.min != null) n = Math.max(d.min, n);
     if (d.max != null) n = Math.min(d.max, n);
+    if (d.dval) n = n & DG.mask(DG.bitsOf(c));
     if (key === 'alpha') n = Math.max(0, Math.min(1, n));
     if (n === v) return true;
     const now = performance.now();
@@ -789,11 +906,11 @@
   };
   app.setNodeName = function (pt, name) {
     const nd = nodeAt(pt);
-    if (nd == null || nd === 0) return;
+    if (nd == null || (nd === 0 && !app.digital())) return;
     app.checkpoint();
     app.circuit.nodeNames = (app.circuit.nodeNames || []).filter(nn => nodeAt([nn.x, nn.y]) !== nd);
     name = String(name || '').trim().slice(0, 12);
-    if (name) app.circuit.nodeNames.push({ x: pt[0], y: pt[1], name });
+    if (name) app.circuit.nodeNames.push(Object.assign({ x: pt[0], y: pt[1], name }, app.digital() ? { tag: true } : {}));   // (digital: the name is always shown)
     app.commit();
   };
   app.nodeAt = (p) => nodeAt(p);
@@ -825,8 +942,9 @@
     app.checkpoint();
     const ids = [], renamed = new Map(), added = [];
     for (const c of d.comps) {
+      if (!!C.TYPES[c.type].digital !== app.digital()) continue;   // (copied from the other kind of sheet)
       const n = Object.assign({}, c, { id: newId('c'), x: c.x + off, y: c.y + off, props: Object.assign({}, c.props) });
-      if (c.type !== 'ground') { n.name = nextName(C.TYPES[c.type].prefix); renamed.set(c.name, n.name); }
+      if (c.type !== 'ground') { n.name = nameFor(c.type); renamed.set(c.name, n.name); }
       app.circuit.comps.push(n); ids.push(n.id); added.push(n);
     }
     // a dependent source copied together with its sensor follows the copy of the sensor
@@ -871,7 +989,7 @@
     const gh = app.overlay.ghost;
     if (!gh || !app.place) return;
     app.checkpoint();
-    const c = { id: newId('c'), type: gh.type, name: gh.type === 'ground' ? '' : nextName(C.TYPES[gh.type].prefix), x: gh.x, y: gh.y, rot: gh.rot, flip: gh.flip, props: Object.assign({}, app.place.props) };
+    const c = { id: newId('c'), type: gh.type, name: gh.type === 'ground' ? '' : nameFor(gh.type), x: gh.x, y: gh.y, rot: gh.rot, flip: gh.flip, props: Object.assign({}, app.place.props) };
     // a new dependent source takes the last sensor placed (or the last meter) as its control
     if (C.isDep(c) && !c.props.ctrl) {
       const ms = app.circuit.comps.filter(s => C.meterKind(s) && s.name);
@@ -879,6 +997,7 @@
       if (s) c.props.ctrl = s.name;
     }
     app.circuit.comps.push(c);
+    if (app.digital()) digAdopt();
     app.inserted.add(c.id);
     if (backToSelect) { app.setTool('select'); app.sel = new Set([c.id]); }
     app.commit();
@@ -981,7 +1100,7 @@
     return {
       circuit: app.circuit, view: app.view, settings: app.settings, sel: app.sel, hover: app.hover, net: app.net,
       result: app.quizHidden && app.quizHidden() ? null : app.result, overlay: app.overlay, port: app.port, flow: app.flow, wireCur: app.wireCur, hiNode: app.hiNode, badIds: app.badIds, tr: app.tp,
-      probes: app.ui && app.ui.sweep ? app.ui.sweep.probes() : null
+      probes: app.ui && app.ui.sweep ? app.ui.sweep.probes() : null, dig: app.digital() ? app.dig : null
     };
   }
   app.stateForRender = stateForRender;
@@ -1030,12 +1149,14 @@
     if (app.ui.quiz && app.ui.quiz.syncTab) app.ui.quiz.syncTab();
     storeTabs();
   }
-  function tabName() {
+  function tabName(key) {
     const names = new Set(app.tabs.map(t => t.name));
-    let n = app.tabs.length + 1;
-    while (names.has(app.tp('tab_name', { n }))) n++;
-    return app.tp('tab_name', { n });
+    let n = key ? 1 : app.tabs.length + 1;
+    while (names.has(app.tp(key || 'tab_name', { n }))) n++;
+    return app.tp(key || 'tab_name', { n });
   }
+  // a new, empty digital sheet
+  app.newDigitalTab = function () { app.newTab({ comps: [], wires: [], kind: 'digital' }, tabName('tab_name_d')); };
   app.switchTab = function (k) {
     if (k === app.tabIdx || !app.tabs[k]) return;
     keepCurrent();
@@ -1090,8 +1211,11 @@
     if (!circuit || !Array.isArray(circuit.comps) || !Array.isArray(circuit.wires)) throw new Error('bad');
     if (opts.checkpoint) { app.checkpoint(); const k = app.undoStack.length - 1; if (k >= 0 && app.undoStack[k][0] !== WHOLE) app.undoStack[k] = WHOLE + app.undoStack[k]; }
     const clean = { comps: [], wires: [] };
+    // a digital sheet keeps only digital blocks, an analog one only analog components
+    const digital = circuit.kind === 'digital';
+    if (digital) { clean.kind = 'digital'; if (['dec', 'sdec', 'bin'].indexOf(circuit.radix) >= 0) clean.radix = circuit.radix; if (circuit.chrono) clean.chrono = 1; }
     for (const c of circuit.comps) {
-      if (!C.TYPES[c.type]) continue;
+      if (!C.TYPES[c.type] || !!C.TYPES[c.type].digital !== digital) continue;
       const n = { id: String(c.id), type: c.type, name: String(c.name || ''), x: Math.round(+c.x || 0), y: Math.round(+c.y || 0), rot: ((+c.rot || 0) % 4 + 4) % 4, flip: !!c.flip, props: Object.assign(C.defaults(c.type), c.props || {}) };
       if (c.refV === 0 || c.refV === 1) n.refV = c.refV;
       if (c.refI === 0 || c.refI === 1) n.refI = c.refI;
@@ -1131,6 +1255,7 @@
     app.sel.clear();
     app.prevStates = {}; app.prevV = null;
     app.sim.clear(); C.wave.t = 0;
+    app.digReset(); app.dig.paused = true;
     app.thev = null; app.port = null;
     syncIds();
     if (circuit.thevLoad) app.thev = { loadId: circuit.thevLoad };
@@ -1162,6 +1287,7 @@
       if (sw.t) o.s.t = 1;
     }
     if (app.circuit.sim) o.m = app.circuit.sim;
+    if (app.circuit.kind) { o.k = app.circuit.kind; if (app.circuit.radix) o.x = app.circuit.radix; if (app.circuit.chrono) o.h = 1; }
     return JSON.stringify(o);
   }
   function expand(o) {
@@ -1178,6 +1304,7 @@
       if (o.s.t) out.sweep.t = 1;
     }
     if (o.m) out.sim = o.m;
+    if (o.k) { out.kind = o.k; if (o.x) out.radix = o.x; if (o.h) out.chrono = 1; }
     return out;
   }
   async function streamBytes(bytes, stream) {

@@ -26,6 +26,8 @@
     }
     // capacitors, inductors: steady state rather than transient (ss), the length of time shown (tz, tzs)
     if (spec.sim) out.sim = Object.assign({}, spec.sim);
+    // a digital sheet (logic blocks), with its timing diagram open (chrono)
+    if (spec.kind) { out.kind = spec.kind; if (spec.chrono) out.chrono = 1; }
     return out;
   }
 
@@ -378,6 +380,69 @@
     }
   };
 
+  /* ---------- digital sheets ---------- */
+  Object.assign(L, {
+    dfulladd: {
+      t: { en: 'Digital · Full adder from gates', fr: 'Numérique · Additionneur complet en portes', es: 'Digital · Sumador completo con compuertas' },
+      d: { en: 'Click the inputs A, B, Cin; the Results tab gives the truth table.', fr: 'Cliquez sur les entrées A, B, Cin ; l’onglet Résultats donne la table de vérité.', es: 'Clic en las entradas A, B, Cin; la pestaña Resultados da la tabla de verdad.' },
+      s: {
+        kind: 'digital',
+        c: [['din', 'A', 2, 2, 0], ['din', 'B', 2, 6, 0], ['din', 'Cin', 2, 12, 0], ['dxor', 'G1', 10, 4, 0], ['dxor', 'G2', 18, 5, 0], ['dand', 'G3', 10, 10, 0], ['dand', 'G4', 18, 13, 0], ['dor', 'G5', 26, 12, 0],
+          ['dout', 'S', 26, 5, 0], ['dout', 'Cout', 32, 12, 0]],
+        w: [[[4, 2], [6, 2], [6, 3], [8, 3]], [[4, 6], [7, 6], [7, 5], [8, 5]], [[12, 4], [16, 4]], [[4, 12], [14, 12], [14, 6], [16, 6]], [[20, 5], [24, 5]],
+          [[6, 3], [6, 9], [8, 9]], [[7, 6], [7, 11], [8, 11]], [[14, 12], [16, 12]], [[13, 4], [13, 14], [16, 14]], [[12, 10], [22, 10], [22, 11], [24, 11]], [[20, 13], [24, 13]], [[28, 12], [30, 12]]]
+      }
+    },
+    dsrlatch: {
+      t: { en: 'Digital · SR latch from two NOR gates', fr: 'Numérique · Verrou SR à deux portes NOR', es: 'Digital · Latch SR con dos compuertas NOR' },
+      d: { en: 'S = 1 sets Q, R = 1 resets it; with both at 0 the latch remembers.', fr: 'S = 1 met Q à 1, R = 1 le remet à 0 ; avec les deux à 0, le verrou mémorise.', es: 'S = 1 pone Q en 1, R = 1 lo vuelve a 0; con las dos en 0, el latch recuerda.' },
+      s: {
+        kind: 'digital',
+        c: [['din', 'R', 2, 3, 0], ['din', 'S', 2, 13, 0], ['dnor', 'G1', 12, 4, 0], ['dnor', 'G2', 12, 12, 0], ['dout', 'Q', 22, 4, 0], ['dout', 'Qn', 22, 12, 0]],
+        w: [[[4, 3], [10, 3]], [[4, 13], [10, 13]], [[14, 4], [20, 4]], [[14, 12], [20, 12]], [[16, 4], [16, 7], [8, 7], [8, 11], [10, 11]], [[16, 12], [16, 9], [9, 9], [9, 5], [10, 5]]]
+      }
+    },
+    dcounter: {
+      t: { en: 'Digital · Counter with load and its timing diagram', fr: 'Numérique · Compteur avec chargement et son chronogramme', es: 'Digital · Contador con carga y su cronograma' },
+      d: { en: 'Play, or one clock edge per click; LOAD = 1 takes the number V at the next edge, RST clears.', fr: 'Lecture, ou un front d’horloge par clic ; LOAD = 1 prend le nombre V au front suivant, RST remet à 0.', es: 'Play, o un flanco de reloj por clic; LOAD = 1 toma el número V en el flanco siguiente, RST pone en 0.' },
+      s: {
+        kind: 'digital', chrono: 1,
+        c: [['din', 'LOAD', 2, 2, 0], ['din', 'V', 2, 6, 0, { bits: 4, val: 9 }], ['dclk', 'CLK', 2, 11, 0], ['dbtn', 'RST', 2, 14, 0], ['dcnt', 'CNT1', 12, 5, 0], ['dout', 'Q', 22, 4, 0, { bits: 4 }]],
+        w: [[[4, 2], [6, 2], [6, 4], [8, 4]], [[4, 6], [8, 6]], [[4, 11], [12, 11], [12, 9]], [[4, 14], [14, 14], [14, 9]], [[16, 4], [20, 4]]]
+      }
+    },
+    dmicro: {
+      t: { en: 'Digital · Minimal microcontroller (4 bits)', fr: 'Numérique · Microcontrôleur minimal (4 bits)', es: 'Digital · Microcontrolador mínimo (4 bits)' },
+      d: {
+        en: 'Program counter, instruction ROM, decoder ROM and accumulator. One instruction per clock edge: the program counts 5 → 0, then reads DI and adds 3. Instruction = Value · 16 + OpCode (1 LDI, 2 IN, 3 CLR, 4 ADD, 5 SUB, 6 INC, 7 DEC, 8 JMP, 9 JZ, A JNZ).',
+        fr: 'Compteur de programme, ROM d’instructions, ROM de décodage et accumulateur. Une instruction par front d’horloge : le programme compte 5 → 0, puis lit DI et ajoute 3. Instruction = Value · 16 + OpCode (1 LDI, 2 IN, 3 CLR, 4 ADD, 5 SUB, 6 INC, 7 DEC, 8 JMP, 9 JZ, A JNZ).',
+        es: 'Contador de programa, ROM de instrucciones, ROM decodificadora y acumulador. Una instrucción por flanco de reloj: el programa cuenta 5 → 0, luego lee DI y suma 3. Instrucción = Value · 16 + OpCode (1 LDI, 2 IN, 3 CLR, 4 ADD, 5 SUB, 6 INC, 7 DEC, 8 JMP, 9 JZ, A JNZ).'
+      },
+      s: {
+        kind: 'digital',
+        // the decoder: OpCode → bit 7 E (write ACC), bits 6:5 L (what goes into ACC: sum, Value, DI, 0),
+        // bits 4:3 S (what is added: Value, −Value, +1, −1), bits 2:1 J (jump: never, always, if zero, if not zero)
+        c: [['dconst', 'K1', 2, 1, 0, { val: 0 }], ['dconst', 'K2', 2, 3, 0, { val: 1 }], ['dmux', 'MUX3', 6, 4, 0, { sel: 2, bits: 1 }], ['dcnt', 'PC', 15, 5, 0],
+          ['drom', 'Instructions ROM', 25, 4, 0, { data: [0x51, 0x07, 0x1A, 0x02, 0x34, 0x58] }], ['dsplit', 'SP1', 32, 4, 0, { ranges: '0:3, 4:7' }],
+          ['drom', 'OpCode decoder', 40, 4, 0, { data: [0x00, 0xA0, 0xC0, 0xE0, 0x80, 0x88, 0x90, 0x98, 0x02, 0x04, 0x06] }], ['dsplit', 'SP2', 47, 4, 0, { ranges: '1:2, 3:4, 5:6, 7' }],
+          ['dneg', 'NEG1', 8, 19, 0], ['dconst', 'K3', 11, 21, 0, { bits: 4, val: 1 }], ['dconst', 'K4', 11, 23, 0, { bits: 4, val: 15 }], ['dmux', 'MUX1', 14, 20, 0, { sel: 2, bits: 4 }],
+          ['dadd', 'ADD1', 22, 21, 0], ['dconst', 'K5', 21, 25, 0, { val: 0 }], ['dconst', 'K6', 29, 25, 0, { bits: 4, val: 0 }], ['dmux', 'MUX2', 32, 22, 0, { sel: 2, bits: 4 }],
+          ['dreg', 'REG', 41, 23, 0], ['dout', 'ACC', 51, 22, 0, { bits: 4 }],
+          ['dsplit', 'SP3', 9, 35, 0, { ranges: '0, 1, 2, 3' }], ['dor', 'G1', 17, 35, 0, { n: 4 }], ['dnot', 'G2', 28, 35, 0],
+          ['din', 'DI', 40, 34, 0, { bits: 4, val: 6 }], ['dclk', 'CLK', 40, 37, 0], ['dbtn', 'RST', 50, 34, 0]],
+        w: [[[3, 1], [4, 1]], [[3, 3], [4, 3]], [[2, 5], [4, 5]], [[2, 7], [4, 7]], [[6, 9], [6, 11]], [[8, 4], [11, 4]], [[10, 6], [11, 6]], [[15, 9], [15, 11]], [[17, 9], [17, 11]],
+          [[19, 4], [21, 4]], [[29, 4], [31, 4]], [[34, 4], [36, 4]], [[34, 5], [34, 7]], [[44, 4], [46, 4]], [[49, 3], [52, 3]], [[49, 4], [52, 4]], [[49, 5], [52, 5]], [[49, 6], [52, 6]],
+          [[4, 17], [12, 17]], [[5, 17], [5, 19]], [[11, 19], [12, 19]], [[14, 25], [14, 27]], [[16, 20], [17, 20], [17, 22], [19, 22]], [[19, 20], [19, 17]], [[22, 24], [22, 25]],
+          [[25, 20], [26, 20], [26, 19], [30, 19]], [[28, 21], [30, 21]], [[28, 23], [30, 23]], [[32, 27], [32, 29]], [[34, 22], [37, 22]], [[35, 24], [37, 24]], [[41, 27], [41, 29]], [[43, 27], [43, 29]], [[45, 22], [49, 22]], [[47, 22], [47, 20]],
+          [[4, 35], [8, 35]], [[11, 34], [12, 34], [12, 33], [15, 33]], [[11, 35], [13, 35], [13, 34], [15, 34]], [[11, 36], [15, 36]], [[11, 37], [15, 37]], [[19, 35], [26, 35]], [[30, 35], [33, 35]],
+          [[42, 34], [45, 34]], [[42, 37], [45, 37]], [[52, 34], [55, 34]]],
+        n: [[2, 5, 'IS_ZERO'], [2, 7, 'IS_NOT_ZERO'], [6, 11, 'J'], [10, 6, 'Value'], [15, 11, 'CLK'], [17, 11, 'RST'], [34, 7, 'Value'], [52, 3, 'J'], [52, 4, 'S'], [52, 5, 'L'], [52, 6, 'E'],
+          [4, 17, 'Value'], [14, 27, 'S'], [19, 17, 'ACC'], [28, 21, 'Value'], [28, 23, 'DI'], [32, 29, 'L'], [35, 24, 'E'], [41, 29, 'CLK'], [43, 29, 'RST'], [47, 20, 'ACC'],
+          [4, 35, 'ACC'], [21, 35, 'IS_NOT_ZERO'], [33, 35, 'IS_ZERO'], [45, 34, 'DI'], [45, 37, 'CLK'], [55, 34, 'RST']]
+      }
+    }
+  });
+
   function list(lang) {
     return Object.keys(L).map(k => ({ key: k, title: L[k].t[lang] || L[k].t.en, desc: L[k].d[lang] || L[k].d.en }));
   }
@@ -388,5 +453,5 @@
     c.show = e.show || null;
     return c;
   }
-  DCS.examples = { list, get, make, keys: Object.keys(L) };
+  DCS.examples = { list, get, make, keys: Object.keys(L), digital: (key) => !!(L[key] && L[key].s.kind === 'digital') };
 })(window);

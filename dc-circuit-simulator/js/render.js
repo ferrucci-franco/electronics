@@ -13,7 +13,7 @@
       accent: g('--accent'), sel: g('--sel'), volt: g('--c-volt'), cur: g('--c-cur'), pabs: g('--c-pabs'),
       pgen: g('--c-pgen'), tagBg: g('--tag-bg'), port: g('--c-port'), dot: g('--c-dot'), vpos: g('--c-vpos'),
       vneg: g('--c-vneg'), meterBg: g('--meter-bg'), meterFg: g('--meter-fg'), err: g('--c-err'), hover: g('--hover'),
-      don: g('--c-don'), dmid: g('--c-dmid'), doff: g('--c-doff')
+      don: g('--c-don'), dmid: g('--c-dmid'), doff: g('--c-doff'), dhi: g('--d-hi'), dlo: g('--d-lo')
     };
   }
 
@@ -57,7 +57,7 @@
     };
     const lw = lwPx / s;
     const P = {
-      supplies: !!R.showSupplies, muted: col.muted, fmtV: (v) => (v > 0 ? '+' : '') + U.format(v, 'V', { digits: 3, trim: true }),
+      supplies: !!R.showSupplies, muted: col.muted, hi: col.dhi, s, fmtV: (v) => (v > 0 ? '+' : '') + U.format(v, 'V', { digits: 3, trim: true }),
       // temporary colour (LED light, RGB channels); `force` keeps it also on a selected or ghost symbol
       tint(c, force) { color = c && (force || color0 === col.fg) ? c : color0; },
       line(pts, k) {   // (k: a fraction of the normal line width)
@@ -288,6 +288,7 @@
 
     const lw = Math.max(1.4, Math.min(3, s * 0.1));
     const net = S.net;
+    const dig = S.dig && S.dig.model && net ? S.dig.model : null;
     // voltage colouring of the wires
     let vmax = 0;
     if (res) for (const v of res.v) vmax = Math.max(vmax, Math.abs(v));
@@ -312,8 +313,10 @@
         ctx.strokeStyle = selected ? col.sel : hiNode ? col.port : col.hover; ctx.globalAlpha = selected ? 0.35 : 0.3; ctx.lineWidth = (lw + 7) / s;
         ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke(); ctx.globalAlpha = 1;
       }
-      ctx.strokeStyle = selected ? col.sel : voltColor(node);
-      ctx.lineWidth = lw / s;
+      // digital sheet: one bit in the colour of its value, a bus thick, a width that does not match in red
+      const dn = dig && dig.netOf(node);
+      ctx.strokeStyle = selected ? col.sel : !dig ? voltColor(node) : !dn || !dn.drv ? col.muted : dn.bad ? col.err : dn.w > 1 ? col.wire : dn.val ? col.dhi : col.dlo;
+      ctx.lineWidth = (dn && dn.w > 1 ? lw * 2.3 : lw) / s;
       ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
     }
     if (side) {
@@ -332,7 +335,7 @@
       const hl = S.overlay && S.overlay.hl && S.overlay.hl.has(c.id);
       const onSide = side && side.comps.has(c.id) && c.type !== 'ground';
       if (selected || hov || bad || hl) {
-        const b = C.TYPES[c.type].box;
+        const b = C.boxOf(c);
         const m = localMatrix(c);
         ctx.setTransform(dpr * s * m[0], dpr * s * m[1], dpr * s * m[2], dpr * s * m[3], dpr * (s * m[4] + view.ox), dpr * (s * m[5] + view.oy));
         ctx.fillStyle = bad ? col.err : hl ? col.port : selected ? col.sel : col.hover;
@@ -394,7 +397,8 @@
 
     // node voltage tags (their boxes are kept: the pointer over a tag shows its node, even over a component)
     this.nodeTags = [];
-    if (res && st.showNodes && net) {
+    if (dig) this.drawDigital(S, dig, fontPx);
+    if (res && st.showNodes && net && !dig) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.font = `600 ${fontPx - 1}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
       ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -413,7 +417,7 @@
     // named nodes drawn as a flag (the output Vs of a quiz circuit): the name only, so that a question can
     // refer to it while the values are hidden; with the node tags on (and values shown) the tag already says it
     const named = (S.circuit.nodeNames || []).filter(nn => nn.tag);
-    if (named.length && !(res && st.showNodes)) {
+    if (named.length && !dig && !(res && st.showNodes)) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.font = `700 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
@@ -925,6 +929,85 @@
   }
   const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 
+  /* ---------- digital sheet: the value and the width of the buses, the faults at the pin where they are ---------- */
+  Renderer.prototype.drawDigital = function (S, model, fontPx) {
+    const ctx = this.ctx, dpr = this.dpr, view = S.view, s = view.scale, net = S.net;
+    const D = DCS.digital, radix = S.circuit.radix || 'hex';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (s >= 11) {
+      const byNet = new Map();
+      for (const w of S.circuit.wires) {
+        const n = model.netOf(net.wireNode.get(w.id));
+        if (!n || n.w < 2 || !n.drv) continue;
+        if (!byNet.has(n)) byNet.set(n, []);
+        byNet.get(n).push({ w, len: Math.abs(w.x2 - w.x1) + Math.abs(w.y2 - w.y1) });
+      }
+      const f = Math.max(9, fontPx - 2);
+      ctx.textBaseline = 'middle';
+      for (const [n, list] of byNet) {
+        list.sort((a, b) => b.len - a.len);
+        const txt = D.fmt(n.val, n.w, radix);
+        list.forEach((q, i) => {
+          if (q.len < 2 || (i > 0 && q.len < 9)) return;
+          const w = q.w, hor = w.y1 === w.y2;
+          if (hor && f * 0.62 * txt.length + 8 > q.len * s) return;   // (no room over a short piece)
+          const mx = (w.x1 + w.x2) / 2 * s + view.ox, my = (w.y1 + w.y2) / 2 * s + view.oy;
+          // the value, on a patch of the background, beside the wire
+          ctx.font = `700 ${f}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          const tw = ctx.measureText(txt).width + 6, th = f + 3;
+          const bx = hor ? mx - tw / 2 : mx + 5, by = hor ? my - 4 - th : my - th / 2;
+          ctx.globalAlpha = 0.85; ctx.fillStyle = col.bg; ctx.fillRect(bx, by, tw, th); ctx.globalAlpha = 1;
+          ctx.fillStyle = n.bad ? col.err : col.fg; ctx.textAlign = 'center';
+          ctx.fillText(txt, bx + tw / 2, by + th / 2 + 0.5);
+          // the width: a stroke across the wire and the number of bits
+          if (q.len < 4) return;
+          const k = Math.min(0.9, q.len * 0.2) / q.len;
+          const px = (w.x1 + (w.x2 - w.x1) * k) * s + view.ox, py = (w.y1 + (w.y2 - w.y1) * k) * s + view.oy, r = Math.max(4, s * 0.24);
+          ctx.strokeStyle = col.wire; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(px - r, py + r); ctx.lineTo(px + r, py - r); ctx.stroke();
+          ctx.font = `600 ${Math.max(8, f - 2)}px ui-sans-serif, system-ui, sans-serif`;
+          ctx.fillStyle = col.muted; ctx.textAlign = hor ? 'center' : 'right';
+          ctx.fillText(String(n.w), hor ? px : px - r - 2, hor ? py + r + f * 0.55 : py);
+        });
+      }
+    }
+    // the names of the wires: a small label, past the free end of a wire or over it (wires with the same name
+    // are joined: the label is what shows it)
+    const names = S.circuit.nodeNames || [];
+    if (names.length && s >= 7) {
+      const f = Math.max(9, fontPx - 1), h = f + 6;
+      ctx.font = `700 ${f}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      for (const nn of names) {
+        const ends = S.circuit.wires.filter(w => (w.x1 === nn.x && w.y1 === nn.y) || (w.x2 === nn.x && w.y2 === nn.y));
+        const p = net.points.get(DCS.netlist.key(nn.x, nn.y));
+        let dx = 0, dy = -1;
+        if (ends.length === 1 && !(p && (p.terms.length || p.through))) {
+          const w = ends[0], here = w.x1 === nn.x && w.y1 === nn.y;
+          dx = Math.sign(nn.x - (here ? w.x2 : w.x1)); dy = Math.sign(nn.y - (here ? w.y2 : w.y1));
+        }
+        const sx = nn.x * s + view.ox, sy = nn.y * s + view.oy, tw = ctx.measureText(nn.name).width + 10;
+        const bx = dx > 0 ? sx + 5 : dx < 0 ? sx - 5 - tw : sx - tw / 2, by = dy > 0 ? sy + 5 : dy < 0 ? sy - 5 - h : sy - h / 2;
+        const n = model.netOf(net.nodeOf(nn.x, nn.y));
+        ctx.fillStyle = col.bg; ctx.strokeStyle = n && n.drv && n.w === 1 && n.val ? col.dhi : col.accent; ctx.lineWidth = 1.4;
+        roundRect(ctx, bx, by, tw, h, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = col.fg; ctx.fillText(nn.name, bx + tw / 2, by + h / 2 + 0.5);
+        const nd = net.nodeOf(nn.x, nn.y);
+        if (nd != null) this.nodeTags.push({ node: nd, r: [bx, by, bx + tw, by + h] });
+      }
+    }
+    // faults: an input left open, a width that does not match, two outputs joined
+    ctx.strokeStyle = col.err; ctx.fillStyle = col.err; ctx.lineWidth = 2;
+    ctx.font = `700 ${Math.max(9, fontPx - 2)}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    for (const i of model.issues) {
+      if (!i.at) continue;
+      const x = i.at[0] * s + view.ox, y = i.at[1] * s + view.oy, r = Math.max(5, s * 0.3);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+      if (i.kind === 'width' && s >= 11) ctx.fillText(i.want + ' ≠ ' + i.got, x, y - r - 2);
+    }
+  };
+
   Renderer.prototype.drawAllLabels = function (S, res, fmt, fontPx) {
     const view = S.view, s = view.scale;
     const toS = (x, y) => [x * s + view.ox, y * s + view.oy];
@@ -1106,10 +1189,10 @@
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     const R = { ctx: canvas.getContext('2d'), dpr };
     R.ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const b = C.TYPES[type].box;
-    const bw = b[2] - b[0], bh = b[3] - b[1];
-    const scale = Math.min((w - 4) / bw, (h - 4) / bh);
     const comp = { type, x: 0, y: 0, rot: 0, flip: false, props: props || C.defaults(type) };
+    const b = C.boxOf(comp);
+    const bw = b[2] - b[0], bh = b[3] - b[1];
+    const scale = Math.min((w - 4) / bw, (h - 4) / bh, C.TYPES[type].digital ? 11 : Infinity);
     const view = { scale, ox: w / 2 - (b[0] + bw / 2) * scale, oy: h / 2 - (b[1] + bh / 2) * scale };
     drawSymbol(R, comp, view, color || col.fg, style, Math.max(1.2, scale * 0.11));
   }

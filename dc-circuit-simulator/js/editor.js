@@ -169,7 +169,9 @@
       const ts = C.terminals(c);
       for (let j = 0; j < ts.length; j++) {
         if (ts[j][0] !== p[0] || ts[j][1] !== p[1]) continue;
-        const alongX = c.type === 'ground' ? false : (c.type === 'bjt' || c.type === 'mosfet') ? j === 0 : true;
+        // (a digital block: its pins leave through the left, the right or the bottom of its body)
+        const lt = C.TYPES[c.type].digital ? C.termsOf(c)[j] : null, lb = lt ? DCS.digital.body(c) : null;
+        const alongX = lt ? !(lt[1] > lb[3] || lt[1] < lb[1]) : c.type === 'ground' ? false : (c.type === 'bjt' || c.type === 'mosfet') ? j === 0 : true;
         return (((c.rot || 0) % 2 === 0) === alongX) ? 'h' : 'v';
       }
     }
@@ -249,6 +251,9 @@
     // release or as soon as it is dragged
     // (the second tap of a quick double tap opens the properties instead, as on any element)
     // (a switch worked by a clock is not thrown by hand)
+    // digital sheet: a click on an input gives its next value, a push button is 1 while it is held
+    if (h && h.kind === 'comp' && h.comp.type === 'din' && !g.shift && this.onBody(h, p)) g.digPoke = h.comp;
+    if (h && h.kind === 'comp' && h.comp.type === 'dbtn' && !g.shift && this.onBody(h, p)) { C.pressed.add(h.comp.id); g.press = h.comp; g.operated = true; app.circuitChanged(true); }
     if (h && h.kind === 'comp' && (C.toggles(h.comp) || h.comp.type === 'button') && app.sel.has(h.comp.id) && !g.shift && this.onBody(h, p) && !this.isSecondTap(h.comp.id, p, e.pointerType)) {
       if (C.toggles(h.comp)) g.swToggle = h.comp;
       else { C.pressed.add(h.comp.id); g.press = h.comp; g.operated = true; app.selbarQuiet = h.comp.id; app.ui.update(); app.circuitChanged(true); }
@@ -478,6 +483,7 @@
       case 'move':
         if (!g.moved) {
           if (g.swToggle) { app.checkpoint(); C.throwSwitch(g.swToggle); app.selbarQuiet = g.swToggle.id; app.commit(); }
+          if (g.digPoke && !g.long) { app.selbarQuiet = g.digPoke.id; app.digPoke(g.digPoke); }
           this.tap(g, p, e);
           break;
         }
@@ -1104,7 +1110,7 @@
     }
     // one key takes a component, ready to be dropped where the pointer is
     const take = SHORTCUTS[k.toLowerCase()];
-    if (take && !e.altKey) {
+    if (take && !e.altKey && !app.digital()) {
       // T takes an NPN transistor; T again while placing it switches to PNP and back
       let props;
       if (take === 'bjt') props = { pol: app.tool === 'place' && app.place && app.place.type === 'bjt' && app.place.props.pol === 'npn' ? 'pnp' : 'npn' };

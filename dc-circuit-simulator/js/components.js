@@ -324,7 +324,7 @@
 
   function defaults(type) {
     const p = {};
-    for (const d of TYPES[type].props) p[d.key] = d.def;
+    for (const d of TYPES[type].props) p[d.key] = Array.isArray(d.def) ? d.def.slice() : d.def;
     return p;
   }
 
@@ -393,15 +393,18 @@
     if (c.flip) ly = -ly;
     return [lx, ly];
   }
-  function terminals(c) { return TYPES[c.type].terms.map(([x, y]) => toWorld(c, x, y)); }
+  // pins and box of a component: fixed for most, a function of the properties for the digital blocks (digital.js)
+  function termsOf(c) { const T = TYPES[c.type]; return T.pins ? T.pins(c).map(p => [p.x, p.y]) : T.terms; }
+  function boxOf(c) { const T = TYPES[c.type]; return T.boxOf ? T.boxOf(c) : T.box; }
+  function terminals(c) { return termsOf(c).map(([x, y]) => toWorld(c, x, y)); }
   function hit(c, wx, wy, pad) {
     const [lx, ly] = toLocal(c, wx, wy);
-    const b = TYPES[c.type].box;
+    const b = boxOf(c);
     pad = pad || 0;
     return lx >= b[0] - pad && lx <= b[2] + pad && ly >= b[1] - pad && ly <= b[3] + pad;
   }
   function bounds(c) {
-    const b = TYPES[c.type].box;
+    const b = boxOf(c);
     const pts = [toWorld(c, b[0], b[1]), toWorld(c, b[2], b[3])];
     return [Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1]), Math.max(pts[0][0], pts[1][0]), Math.max(pts[0][1], pts[1][1])];
   }
@@ -741,7 +744,7 @@
     }
   };
 
-  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, terminals, hit, bounds, SYM };
+  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, termsOf, boxOf, terminals, hit, bounds, SYM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).comp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

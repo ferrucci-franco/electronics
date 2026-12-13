@@ -4,7 +4,7 @@
   --scroll-track:#e4ebf7; --scroll-thumb:#a8bbdb;
   --canvas:#ffffff; --grid-dot:#c3cee3; --sym:#1b2236; --wire:#2b3450; --sel:#0b6cff; --hover:#6d9cff;
   --c-volt:#c92a2a; --c-cur:#1864ab; --c-pabs:#c4540b; --c-pgen:#2b8a3e; --c-port:#9c36b5; --c-dot:#f08c00;
-  --c-vpos:#e03131; --c-vneg:#1c7ed6; --c-err:#e03131; --c-don:#1f9d55; --c-dmid:#c98500; --c-doff:#d9480f;
+  --c-vpos:#e03131; --c-vneg:#1c7ed6; --c-err:#e03131; --d-hi:#12a94f; --d-lo:#66728f; --c-don:#1f9d55; --c-dmid:#c98500; --c-doff:#d9480f;
   --tag-bg:#ffffff; --meter-bg:#13212f; --meter-fg:#8ff0a4;
   --shadow:0 6px 20px rgba(20,30,60,.12);
 }
@@ -14,7 +14,7 @@ html.dark{
   --scroll-track:#131b2e; --scroll-thumb:#415374;
   --canvas:#0f1422; --grid-dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --sel:#6d9cff; --hover:#6d9cff;
   --c-volt:#ff8787; --c-cur:#74c0fc; --c-pabs:#ffa94d; --c-pgen:#69db7c; --c-port:#da77f2; --c-dot:#ffd43b;
-  --c-vpos:#ff6b6b; --c-vneg:#4dabf7; --c-err:#ff6b6b; --c-don:#3bbf74; --c-dmid:#f5b82e; --c-doff:#ff8a5c;
+  --c-vpos:#ff6b6b; --c-vneg:#4dabf7; --c-err:#ff6b6b; --d-hi:#4ade80; --d-lo:#5f6c8c; --c-don:#3bbf74; --c-dmid:#f5b82e; --c-doff:#ff8a5c;
   --tag-bg:#151d30; --meter-bg:#060b12; --meter-fg:#8ff0a4;
   --shadow:0 10px 30px rgba(0,0,0,.45);
 }
@@ -943,3 +943,38 @@ html.dark .qs-head .qs-val{background:var(--bg); box-shadow:inset 0 1px 2px rgba
 .upd .upd-x:hover{background:rgba(255,255,255,.18); opacity:1}
 @keyframes updIn{from{transform:translate(-50%, -16px); opacity:0} to{transform:translateX(-50%); opacity:1}}
 @media (prefers-reduced-motion:reduce){ .upd{animation:none} }
+
+/* ---------- digital sheets ---------- */
+/* (an analog circuit or a digital sheet: each shows its own controls) */
+body:not(.digital) .dig-chip, body:not(.digital) #simStep{display:none}
+body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [data-tab=thev], body.digital #palTools [data-tool=port]{display:none}
+.palette button.comp[hidden]{display:none}
+.dig-chip{color:var(--fg); font-variant-numeric:tabular-nums}
+.dig-chip svg{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.sim-step:hover{color:var(--fg)}
+/* tables of the panel: pins, signals, truth table, ROM */
+.dtab{border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums}
+.dtab th, .dtab td{padding:4px 8px; text-align:left; border-bottom:1px solid var(--border); font-weight:500}
+.dtab th{font-weight:600}
+.dtab td.num, .dtab.tt td, .dtab.romtab th, .dtab.romtab input{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+.dtab td.mut{color:var(--muted); font-size:12px}
+.dtab .bad{color:var(--c-err)}
+.dtab.tt th, .dtab.tt td{text-align:center}
+.dtab.tt .sep{border-left:2px solid var(--border)}
+.dtab.tt tbody tr{cursor:pointer}
+.dtab.tt tbody tr:hover{background:var(--btn-hover)}
+.dtab tr.on{background:color-mix(in srgb, var(--d-hi) 22%, transparent)}
+.dtab tr.on th, .dtab tr.on td{font-weight:700}
+.dtab.romtab input{width:100%; min-width:0; padding:3px 6px; border:1px solid var(--border); border-radius:6px; background:var(--btn); color:var(--fg); font-size:13px}
+.dtab.romtab input.bad{border-color:var(--c-err); box-shadow:0 0 0 1px var(--c-err)}
+.dtab.romtab th{width:34%}
+.romcard .seg{display:inline-flex; gap:2px; padding:2px; border:1px solid var(--border); border-radius:999px; margin-bottom:8px}
+.romcard .seg button{border:0; background:none; font:inherit; font-size:13px; color:var(--muted); cursor:pointer; padding:3px 12px; border-radius:999px; min-height:26px}
+.romcard .seg button.on{background:var(--accent); color:#fff}
+.bitrow{display:flex; gap:4px; flex-wrap:wrap; margin:2px 0 8px}
+.bitrow .bit{width:30px; height:32px; border:1px solid var(--border); border-radius:7px; background:var(--btn); color:var(--fg); font:600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; cursor:pointer}
+.bitrow .bit.on{background:color-mix(in srgb, var(--d-hi) 30%, var(--btn)); border-color:var(--d-hi)}
+/* the chronogram */
+.monitor.chrono{left:8px; bottom:52px; width:min(560px, calc(100% - 80px))}
+.chrono-cv{overflow-y:auto; overflow-x:hidden; height:110px}
+.chrono-cv canvas{display:block}

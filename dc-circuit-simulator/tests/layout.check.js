@@ -171,7 +171,9 @@ const SCREENS = [
     for (const [k, props] of kinds) {
       const ok = await pg.evaluate(([k, props]) => {
         const a = DCS.app;
-        try { a.loadCircuit(DCS.examples.make({ c: [[k, 'X1', 6, 4, 0, props], ['ground', '', 6, 9, 0]], w: [] }), { fit: true }); } catch (e) { return false; }
+        // (a logic block goes on a digital sheet)
+        const dig = !!DCS.comp.TYPES[k].digital;
+        try { a.loadCircuit(Object.assign(DCS.examples.make({ c: [[k, 'X1', 6, 4, 0, props]].concat(dig ? [] : [['ground', '', 6, 9, 0]]), w: [] }), dig ? { kind: 'digital' } : {}), { fit: true }); } catch (e) { return false; }
         const c = a.circuit.comps[0];
         if (!c) return false;
         a.select([c.id]); a.ui.showTab('props', true);
@@ -189,7 +191,25 @@ const SCREENS = [
   ['oscilloscope, 3 curves', async (pg) => { await load(pg, scope([['C1', 'v'], ['V1', 'v'], ['L1', 'v']])); }, 'body'],
   ['oscilloscope, V I P', async (pg) => { await load(pg, scope([['C1', 'v'], ['C1', 'i'], ['C1', 'p']])); }, 'body'],
   ['oscilloscope, full screen', async (pg) => { await load(pg, scope([['C1', 'v'], ['C1', 'i'], ['C1', 'p']])); await pg.waitForTimeout(300); await pg.evaluate(() => [...document.querySelectorAll('.swmon .mon-head button')].find(b => b.textContent === '⤢').click()); }, '.swmon'],
-  ['sweep window with its settings', async (pg) => { await example(pg, 'bjtclip'); await pg.evaluate(() => { DCS.app.LS.set('dcs.swCompact', '0'); DCS.app.circuitChanged(); }); }, '.swmon', async (pg) => { await pg.evaluate(() => DCS.app.LS.set('dcs.swCompact', '')); }]
+  ['sweep window with its settings', async (pg) => { await example(pg, 'bjtclip'); await pg.evaluate(() => { DCS.app.LS.set('dcs.swCompact', '0'); DCS.app.circuitChanged(); }); }, '.swmon', async (pg) => { await pg.evaluate(() => DCS.app.LS.set('dcs.swCompact', '')); }],
+  // digital sheets: the microcontroller, the + menu, the panel of a ROM and of a number, the truth table, the
+  // timing diagram, a sheet with faults
+  ['digital sheet, microcontroller', async (pg) => { await example(pg, 'dmicro'); await pg.evaluate(() => document.getElementById('side').classList.remove('open')); }, 'body'],
+  ['digital sheet, + menu', async (pg) => { await click(pg, '#tabAdd'); }, 'body', async (pg) => { await pg.evaluate(() => { document.getElementById('tabMenu').hidden = true; }); }],
+  ['digital element panel, ROM', async (pg) => { await example(pg, 'dmicro'); await select(pg, 'Instructions ROM'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
+  ['digital element panel, number and splitter', async (pg) => {
+    const found = [];
+    for (const [ex, name] of [['dcounter', 'V'], ['dmicro', 'SP2'], ['dmicro', 'MUX1'], ['dmicro', 'REG']]) {
+      await example(pg, ex); await select(pg, name); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); await pg.waitForTimeout(120);
+      for (const f of await pg.evaluate(audit, '#side')) { f.text = '[' + name + '] ' + f.text; found.push(f); }
+    }
+    return found;
+  }, '#side'],
+  ['digital wire panel', async (pg) => { await example(pg, 'dmicro'); await pg.evaluate(() => { const a = DCS.app; a.select([a.circuit.wires[5].id]); a.ui.showTab('props', true); }); }, '#side'],
+  ['digital results, truth table', async (pg) => { await example(pg, 'dfulladd'); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
+  ['digital results, memory', async (pg) => { await example(pg, 'dmicro'); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
+  ['digital timing diagram', async (pg) => { await example(pg, 'dcounter'); await pg.evaluate(() => { document.getElementById('side').classList.remove('open'); for (let k = 0; k < 5; k++) DCS.app.digStep(); }); }, 'body'],
+  ['digital sheet with faults', async (pg) => { await pg.evaluate(() => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make({ c: [['din', 'A', 2, 2, 0, { bits: 4 }], ['dand', 'G1', 10, 3, 0], ['dadd', 'ADD1', 10, 10, 0], ['dout', 'S', 18, 3, 0]], w: [[[4, 2], [8, 2]], [[12, 3], [16, 3]]] }), { kind: 'digital' }), { fit: true }); a.ui.showTab('results', true); }); }, '#side']
 ];
 
 (async () => {

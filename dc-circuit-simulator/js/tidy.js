@@ -136,7 +136,7 @@
   // direction in which the lead of the terminal at (x, y) leaves its component (unit grid step), or null
   function leadDir(circuit, x, y) {
     for (const c of circuit.comps) {
-      const local = C.TYPES[c.type].terms;
+      const local = C.termsOf(c);
       for (let j = 0; j < local.length; j++) {
         const [lx, ly] = local[j], p = C.toWorld(c, lx, ly);
         if (p[0] !== x || p[1] !== y) continue;

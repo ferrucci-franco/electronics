@@ -39,8 +39,9 @@
     /* ---------- palette ---------- */
     const palComps = $('palComps');
     const palButtons = [];
-    for (const it of PALETTE) {
+    for (const it of PALETTE.concat(DCS.digiUI ? DCS.digiUI.PALETTE : [])) {
       const b = el('button', { type: 'button', class: 'comp', 'data-key': it.key });
+      if (it.dig) b.hidden = true;
       const cv = el('canvas');
       const span = el('span');
       b.appendChild(cv); b.appendChild(span);
@@ -68,9 +69,23 @@
     }, { passive: false });
     window.addEventListener('resize', syncPalFade);
     ui.syncPalFade = syncPalFade;
+    // an analog circuit or a digital sheet: each has its palette, and its own controls over the circuit
+    let kindNow = null;
+    ui.syncKind = function () {
+      const dig = app.digital();
+      if (dig === kindNow) return;
+      kindNow = dig;
+      document.body.classList.toggle('digital', dig);
+      for (const p of palButtons) p.b.hidden = !!p.it.dig !== dig;
+      $('palette').scrollLeft = 0; $('palette').scrollTop = 0;
+      drawPalette();
+      syncPalFade();
+      if (dig && tab === 'thev') ui.showTab('props', false);
+    };
     function drawPalette() {
       const col = R.colors().fg;
       for (const p of palButtons) {
+        if (p.b.hidden) continue;
         p.span.innerHTML = t('cs_' + p.it.key);
         const sc = { ground: 'G', resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', opamp: 'A', diode: 'D', zener: 'Z', npn: 'T', pnp: 'T T', switch: 'S' }[p.it.key];
         p.b.title = app.tp('c_' + p.it.key) + (sc ? ` (${sc})` : '');
@@ -87,7 +102,7 @@
     function syncTools() {
       document.querySelectorAll('#palTools .tool').forEach((b) => b.classList.toggle('active', b.dataset.tool === app.tool));
       for (const p of palButtons) {
-        const on = app.tool === 'place' && app.place && app.place.type === p.it.type && (!p.it.props || app.place.props.pol === p.it.props.pol);
+        const on = app.tool === 'place' && app.place && app.place.type === p.it.type && (p.it.dig ? (app.place.props.bits > 1) === !!(p.it.props && p.it.props.bits > 1) || !('bits' in app.place.props) || !/^(din|dout)$/.test(p.it.type) : !p.it.props || app.place.props.pol === p.it.props.pol);
         p.b.classList.toggle('active', !!on);
       }
     }
@@ -278,7 +293,7 @@
     window.addEventListener('resize', syncTabFade);
     // the mouse wheel scrolls the strip sideways
     $('tabbar').addEventListener('wheel', (e) => { const b = $('tabbar'); if (b.scrollWidth > b.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { b.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-    $('tabAdd').addEventListener('click', () => app.newTab());
+    $('tabAdd').addEventListener('click', () => (ui.digi ? ui.digi.addMenu() : app.newTab()));
     const tabMenu = $('tabMenu');
     $('tabList').addEventListener('click', () => {
       if (!tabMenu.hidden) { tabMenu.hidden = true; return; }
@@ -296,7 +311,7 @@
       tabMenu.style.top = (side ? r.top : r.bottom + 6) + 'px';
       tabMenu.style.left = Math.max(8, Math.min(window.innerWidth - tabMenu.offsetWidth - 8, side ? r.left - tabMenu.offsetWidth - 6 : r.right - tabMenu.offsetWidth)) + 'px';
     });
-    document.addEventListener('pointerdown', (e) => { if (!tabMenu.hidden && !tabMenu.contains(e.target) && !$('tabList').contains(e.target)) tabMenu.hidden = true; });
+    document.addEventListener('pointerdown', (e) => { if (!tabMenu.hidden && !tabMenu.contains(e.target) && !$('tabList').contains(e.target) && !$('tabAdd').contains(e.target)) tabMenu.hidden = true; });
 
     // Help: the guide with animated demos (the text reference is a button in it)
     ui.tour = DCS.tour ? DCS.tour.create(app) : null;
@@ -438,6 +453,8 @@
     const speedText = (v) => '×' + (v === 0.25 ? '¼' : v === 0.5 ? '½' : v);
     let simTimeText = '';
     ui.syncWaveChip = function () {
+      if (app.digital()) { if (ui.digi) ui.digi.syncBar(); return; }
+      if ($('simSpeed').hidden) $('simSpeed').hidden = false;
       const b = $('waveBtn'), sim = app.sim, dyn = sim.active, on = dyn ? sim.runs() || (sim.mode() === 'tr') : app.waving();
       if (b.hidden === on) b.hidden = !on;
       const p = C.wave.paused;
@@ -595,9 +612,9 @@
       bar.querySelector('[data-act=cancel]').hidden = !placing;
       for (const a of ['edit', 'slider', 'thev', 'dup', 'del', 'rubber']) bar.querySelector(`[data-act=${a}]`).hidden = placing;
       bar.querySelector('[data-act=rubber]').classList.toggle('off', !app.settings.rubber);
-      bar.querySelector('[data-act=sweep]').hidden = placing || !(ui.sweep && ui.sweep.canMeasure());
+      bar.querySelector('[data-act=sweep]').hidden = placing || app.digital() || !(ui.sweep && ui.sweep.canMeasure());
       // the oscilloscope: against time, in one tap, while a source varies
-      bar.querySelector('[data-act=tplot]').hidden = placing || !app.timed() || !(ui.sweep && ui.sweep.canMeasure());
+      bar.querySelector('[data-act=tplot]').hidden = placing || app.digital() || !app.timed() || !(ui.sweep && ui.sweep.canMeasure());
       if (placing) {
         bar.querySelector('[data-act=rotate]').hidden = false;
         bar.querySelector('[data-act=flip]').hidden = false;
@@ -609,9 +626,9 @@
       bar.querySelector('[data-act=rotate]').hidden = !cs.length;
       bar.querySelector('[data-act=flip]').hidden = !cs.length;
       bar.querySelector('[data-act=edit]').hidden = app.sel.size !== 1;
-      bar.querySelector('[data-act=thev]').hidden = !(one && C.TYPES[one.type].terms.length === 2);
+      bar.querySelector('[data-act=thev]').hidden = !(one && C.TYPES[one.type].terms.length === 2) || app.digital();
       const slb = bar.querySelector('[data-act=slider]');
-      slb.hidden = !(one && app.valueKey(one) && !(app.quizHidden && app.quizHidden()));
+      slb.hidden = !(one && !app.digital() && app.valueKey(one) && !(app.quizHidden && app.quizHidden()));
       slb.classList.toggle('on', !!(one && ui.hasQuick && ui.hasQuick(one)));
       // a selected switch: open / close it (push button: held while the button is pressed)
       const sw = bar.querySelector('[data-act=swop]');
@@ -655,6 +672,7 @@
       if (!h || !p || (!res && h.kind !== 'mark') || !HOVER.matches) { tip.hidden = true; return; }
       let html = '';
       if (h.kind === 'mark') html = esc(app.tp('tip_flip'));
+      else if (res.digital) html = ui.digi ? ui.digi.tip(h) : '';
       else if (h.kind === 'node') html = `${t('node')} ${esc(app.net.nodes[h.node].name)}: <b>${fmt(res.v[h.node], 'V')}</b>`;
       else if (h.kind === 'wire' || h.kind === 'wend') {
         const nd = app.net.wireNode.get(h.wire.id);
@@ -940,6 +958,7 @@
       const issues = app.issues();
       if (!app.circuit.comps.length) { cls = 'empty'; txt = t('st_empty'); }
       else if (!res || !res.ok) { cls = 'err'; const e = issues.find(i => i.level === 'error'); txt = e ? plainText(e.text) : t('st_err'); }
+      else if (res.digital) { cls = issues.length ? 'err' : 'ok'; txt = issues.length ? plainText(issues[0].text) : t('d_st_ok'); }
       else {
         const w = issues.filter(i => i.level === 'warn');
         cls = w.length ? 'warn' : 'ok';
@@ -1890,13 +1909,16 @@
     ui.titleSelects = titleSelects;
     ui.update = function () {
       requestAnimationFrame(() => titleSelects(document));
+      ui.syncKind();
       syncTools();
       syncSelbar();
       syncStatus();
       ui.updateHistory();
-      if (tab === 'props') renderProps();
-      else if (tab === 'results') renderResults();
+      const dig = app.digital() && ui.digi;
+      if (tab === 'props') { if (dig) ui.digi.props(); else renderProps(); }
+      else if (tab === 'results') { if (dig) ui.digi.results(); else renderResults(); }
       else if (tab === 'thev') renderThev();
+      if (ui.digi) ui.digi.update();
       // (the quiz pane draws itself, so that an answer being typed is not lost)
       ui.updateMonitor();
       ui.updateThevMon();
@@ -1906,6 +1928,7 @@
     // light refresh while dragging: status and pinned plot only, the panel follows on release
     let thevRaf = 0, thevLast = 0;
     ui.updateLive = function () {
+      if (app.digital()) { syncStatus(); if (ui.digi) ui.digi.live(); return; }
       syncStatus(); ui.updateMonitor(); ui.updateThevMon(); ui.sweep.update(true); qsCheck(); ivLive();
       // the tip under a still mouse follows the values (a varying source, a value dragged)
       if (lastTip && !$('tip').hidden) { try { app.tip(lastTip[0], lastTip[1]); } catch (e) { $('tip').hidden = true; } }
@@ -2191,6 +2214,7 @@
     for (let k = 0; k < MAXMON; k++) monWins.push(makeMonWin(k));
     ui.dragByHead = dragByHead;
     ui.floats = [];   // other floating windows kept inside the circuit area (DC sweep)
+    ui.extraWins = [];   // other windows that the arrangement places like the plots (the chronogram of a digital sheet)
     ui.sweep = DCS.sweep.init(app, ui);
     // the floating windows stay inside the circuit area when it gets narrower (side panel shown again, window
     // resized): a window that would be covered slides back in
@@ -2205,7 +2229,7 @@
     ui.arrange = function () {
       const st = $('stage'), W = st.clientWidth, H = st.clientHeight;
       let all;
-      try { all = [ui.sweep.win].concat(monWins.map(m => m.mon)); } catch (e) { return; }   // (not all built yet)
+      try { all = [ui.sweep.win].concat(monWins.map(m => m.mon), ui.extraWins); } catch (e) { return; }   // (not all built yet)
       if (!W || !H) return;
       // (the sweep docked in its column: not over the circuit)
       if (ui.sweep.win.classList.contains('pinned')) { all = all.slice(1); if (ui.sizePinned()) requestAnimationFrame(() => ui.sweep.update(false)); }
@@ -2336,7 +2360,7 @@
     // (any: the room they take, even when the circuit as it is now shown is clear of them)
     ui.plotCover = function (any) {
       const st = $('stage'), W = st.clientWidth, H = st.clientHeight;
-      let all = [ui.sweep.win].concat(monWins.map(m => m.mon));
+      let all = [ui.sweep.win].concat(monWins.map(m => m.mon), ui.extraWins);
       if (ui.sweep.win.classList.contains('pinned')) all = all.slice(1);
       const wins = all.filter(w => !w.hidden && !w.classList.contains('max') && !w.dataset.placed && w.offsetWidth);
       const b = app.circuitBounds(app.circuit), v = app.view;
@@ -2514,6 +2538,8 @@
     requestAnimationFrame(syncPalFade);
     ui.syncControls();
     ui.showTab('props', false);
+    // the part of the interface of the digital sheets (dui.js)
+    if (DCS.digiUI) ui.digi = DCS.digiUI(app, ui, { button, issuesInto });
     return ui;
   }
 
