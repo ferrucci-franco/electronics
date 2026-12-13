@@ -729,6 +729,8 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
   html.layout-mobile .side .copyright{padding:6px 12px}
   html.layout-mobile .dock-tab{display:grid}
   html.layout-mobile .app:has(.side.open) #dockShow{display:none}
+  /* (the chips at the top keep clear of that tab: they go to a second row before running under it) */
+  html.layout-mobile .app:not(:has(.side.open)) .viewbar{max-width:calc(100% - 60px)}
   /* the plot window of the DC sweep docked on the right edge: a column of its own (the circuit area is narrower,
      the circuit never under the plot), taking turns with the panel (the panel open: the plot behind a tab) */
   html.layout-mobile .app.plot-pinned{grid-template-areas:"head head" "stage plot" "pal pal"}
