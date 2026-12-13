@@ -29,7 +29,7 @@
     const nets = new Map();
     const netOf = (nd) => {
       const r = find(nd);
-      if (!nets.has(r)) nets.set(r, { id: r, w: 0, drv: null, pins: [], val: 0, name: names.get(r) || '', bad: false });
+      if (!nets.has(r)) nets.set(r, { id: r, w: 0, drv: null, outs: [], pins: [], val: 0, name: names.get(r) || '', bad: false });
       return nets.get(r);
     };
     const comps = [];
@@ -43,7 +43,8 @@
       comps.push(m);
     }
     const drive = (m, p) => {
-      if (p.net.drv) { issues.push({ kind: 'multi', id: m.c.id, at: p.at, other: p.net.drv[0].c.id }); p.net.bad = true; return; }
+      p.net.outs.push([m, p]);
+      if (p.net.drv) { issues.push({ kind: 'multi', id: m.c.id, at: p.at, other: p.net.drv[0].c.id, net: p.net.id }); p.net.bad = true; return; }
       p.net.drv = [m, p]; p.net.w = p.w;
     };
     for (const m of comps) for (const p of m.pins) if (p.d === 'o') drive(m, p);
@@ -80,7 +81,17 @@
       if (!p.net.drv) { p.open = true; if (p.opt == null) issues.push({ kind: 'open', id: m.c.id, at: p.at, name: p.n }); continue; }
       if (p.net.w !== p.w) { issues.push({ kind: 'width', id: m.c.id, at: p.at, name: p.n, want: p.w, got: p.net.w }); p.net.bad = true; }
     }
-    return { comps, nets: Array.from(nets.values()), netOf: (nd) => (nd == null ? null : nets.get(find(nd)) || null), issues, osc: false };
+    /* Outputs joined on a wire that goes to inputs wider than any of them, their bits adding up to that width:
+     * what is missing is a splitter that joins them into a bus (DCS.djoin puts it in). Not on a named wire. */
+    const joins = [];
+    for (const n of nets.values()) {
+      if (n.outs.length < 2 || n.name) continue;
+      const sinks = n.pins.filter(([, p]) => p.d === 'i');
+      if (!sinks.length || sinks.some(([, p]) => p.w !== sinks[0][1].w)) continue;
+      const w = sinks[0][1].w;
+      if (w <= D.MAXW && n.outs.reduce((a, [, p]) => a + p.w, 0) === w) joins.push({ net: n.id, w, outs: n.outs.slice(), sinks });
+    }
+    return { comps, nets: Array.from(nets.values()), netOf: (nd) => (nd == null ? null : nets.get(find(nd)) || null), issues, joins, osc: false };
   }
 
   const newState = () => ({ q: {}, clk: {}, pin: {} });

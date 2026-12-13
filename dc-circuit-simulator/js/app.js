@@ -114,7 +114,8 @@
     for (const id of Array.from(app.sel)) if (!ids.has(id)) app.sel.delete(id);
     syncIds();
     nameByKind();   // (an undo may bring back a sheet of the other kind)
-    app.commit();
+    joinQuiet = true;   // (and what an undo brings back is left as it was)
+    try { app.commit(); } finally { joinQuiet = false; }
   }
 
   /* ---------- solving ---------- */
@@ -234,9 +235,43 @@
     if (m.osc) out.push({ level: 'error', text: app.t('iss_d_osc'), ids: [] });
     if (of('open').length) out.push({ level: 'error', text: app.t('iss_d_open', { ids: uniq(of('open').map(pin)).join(', ') }), ids: uniq(of('open').map(i => i.id)) });
     for (const i of of('width')) out.push({ level: 'error', text: app.t('iss_d_width', { ids: pin(i), want: i.want, got: i.got }), ids: [i.id] });
-    for (const i of of('multi')) out.push({ level: 'error', text: app.t('iss_d_multi', { ids: uniq([name(i.id), name(i.other)]).join(', ') }), ids: [i.id, i.other] });
+    const offered = new Set();
+    for (const i of of('multi')) {
+      const iss = { level: 'error', text: app.t('iss_d_multi', { ids: uniq([name(i.id), name(i.other)]).join(', ') }), ids: [i.id, i.other] };
+      // their bits add up to those of the input they go to: a splitter is missing, and the app can put it in
+      const j = (m.joins || []).find(q => q.net === i.net);
+      if (j && !offered.has(j.net)) { offered.add(j.net); const key = DCS.djoin.keyOf(j); iss.fix = { label: app.t('join_btn', { n: j.w }), run: () => app.digJoin(key) }; }
+      out.push(iss);
+    }
     for (const i of of('range')) out.push({ level: 'error', text: app.t('iss_d_range', { ids: name(i.id), r: i.name, w: i.w }), ids: [i.id] });
     return out;
+  }
+
+  /* Outputs drawn onto one wire that goes to a wider input: the splitter that is missing is put in (DCS.djoin).
+   * It is done by itself on the edit that makes the fault, as a step of its own (one undo takes it away, and it
+   * does not come back by itself), and it is offered on the fault card whenever the fault is there. */
+  let joinSeen = null, joinQuiet = false, joinBusy = false;
+  app.digJoin = function (key, auto) {
+    const p = app.digital() ? DCS.djoin.plan(app.circuit, key) : null;
+    if (!p) { if (!auto) app.toast(app.t('join_fail'), 6000); return false; }
+    app.checkpoint();
+    const gone = new Set(p.remove);
+    app.circuit.wires = app.circuit.wires.filter(w => !gone.has(w.id));
+    for (const id of gone) app.sel.delete(id);
+    const names = p.order.map(id => { const c = app.circuit.comps.find(x => x.id === id); return c ? (c.name || app.tp('c_' + c.type)) : id; });
+    app.circuit.comps.push(Object.assign({ id: newId('c'), name: nameFor('dsplit') }, p.comp));
+    for (const [x1, y1, x2, y2] of p.wires) app.circuit.wires.push({ id: newId('w'), x1, y1, x2, y2 });
+    joinBusy = true;
+    try { app.commit(); } finally { joinBusy = false; }
+    app.toast(app.t('join_done', { ids: names.join(', '), n: p.w, a: names[0] }), 8000);
+    app.requestRender();
+    return true;
+  };
+  function autoJoin() {
+    const keys = ((app.dig.model && app.dig.model.joins) || []).map(DCS.djoin.keyOf);
+    const fresh = joinSeen ? keys.filter(k => !joinSeen.has(k)) : [];
+    joinSeen = new Set(keys);
+    if (fresh.length && !joinQuiet && !joinBusy) app.digJoin(fresh[0], true);
   }
 
   app.circuitChanged = function (live) {
@@ -407,6 +442,7 @@
     }
     app.circuitChanged(false);
     save();
+    if (app.digital()) autoJoin(); else joinSeen = null;
   };
 
   // A wire that has a branch on it (the end of another wire, or a component terminal, in its middle) is cut
@@ -1262,6 +1298,7 @@
   app.loadCircuit = function (circuit, opts) {
     opts = opts || {};
     if (!circuit || !Array.isArray(circuit.comps) || !Array.isArray(circuit.wires)) throw new Error('bad');
+    joinSeen = null;   // (another drawing: what is wrong in it is not put right by itself)
     if (opts.checkpoint) { app.checkpoint(); const k = app.undoStack.length - 1; if (k >= 0 && app.undoStack[k][0] !== WHOLE) app.undoStack[k] = WHOLE + app.undoStack[k]; }
     const clean = { comps: [], wires: [] };
     // a digital sheet keeps only digital blocks, an analog one only analog components

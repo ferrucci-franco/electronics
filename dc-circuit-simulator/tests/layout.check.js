@@ -236,8 +236,21 @@ const SCREENS = [
     });
     if (bad) throw new Error('value slider on a digital sheet: ' + bad);
   }, 'body'],
-  ['digital sheet with faults', async (pg) => { await pg.evaluate(() => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make({ c: [['din', 'A', 2, 2, 0, { bits: 4 }], ['dand', 'G1', 10, 3, 0], ['dadd', 'ADD1', 10, 10, 0], ['dout', 'S', 18, 3, 0]], w: [[[4, 2], [8, 2]], [[12, 3], [16, 3]]] }), { kind: 'digital' }), { fit: true }); a.ui.showTab('results', true); }); }, '#side']
+  ['digital sheet with faults', async (pg) => { await pg.evaluate(() => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make({ c: [['din', 'A', 2, 2, 0, { bits: 4 }], ['dand', 'G1', 10, 3, 0], ['dadd', 'ADD1', 10, 10, 0], ['dout', 'S', 18, 3, 0]], w: [[[4, 2], [8, 2]], [[12, 3], [16, 3]]] }), { kind: 'digital' }), { fit: true }); a.ui.showTab('results', true); }); }, '#side'],
+  // (two outputs drawn onto the wire of a 2-bit input: the fault card offers the splitter; pressed, it is put in)
+  ['digital fault with its repair', async (pg) => {
+    await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'digital' }), { fit: true }); a.ui.showTab('results', true); }, JOIN);
+    if (!await pg.evaluate(() => { const b = document.querySelector('#side .issue-fix .btn'); return !!b && b.checkVisibility(); })) throw new Error('no repair button on the fault card');
+  }, '#side'],
+  ['digital sheet, splitter put in', async (pg) => {
+    await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'digital' }), { fit: true }); document.getElementById('side').classList.remove('open'); }, JOIN);
+    const left = await pg.evaluate(() => { const a = DCS.app; a.issues().find(i => i.fix).fix.run(); a.fit(); return a.issues().map(i => i.text).join(' / ') + (a.circuit.comps.some(c => c.type === 'dsplit') ? '' : ' (no splitter)'); });
+    if (left) throw new Error('splitter not put in: ' + left);
+  }, 'body']
 ];
+
+const JOIN = { c: [['din', 'A', 0, 0, 0, { bits: 2 }], ['din', 'B', 0, 4, 0], ['dbtn', 'BTN1', 0, 8, 0], ['dand', '', 12, 2, 0, { bits: 2 }], ['dout', 'Y', 18, 2, 0, { bits: 2 }]],
+  w: [[[2, 0], [10, 0], [10, 1]], [[2, 4], [6, 4], [6, 3], [10, 3]], [[2, 8], [6, 8], [6, 4]], [[14, 2], [16, 2]]] };
 
 (async () => {
   const args = process.argv.slice(2);

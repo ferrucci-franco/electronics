@@ -222,5 +222,89 @@ for (const [type, fn] of [['dand', (a, b) => a & b], ['dor', (a, b) => a | b], [
   ok('microcontroller reset', cv[acc] === 0 && cv[pc] === 0);
 }
 
+// --- outputs joined on a wire that goes to a wider input: the splitter that is missing (DCS.djoin)
+{
+  DCS.netlist = N; DCS.logic = L;
+  const J = require('../js/djoin.js');
+  const T = (c) => DCS.comp.terminals(c);
+  const apply = (ck, p) => ({ kind: 'digital', nodeNames: ck.nodeNames || [], comps: ck.comps.concat([Object.assign({ id: 'SPX', name: '' }, p.comp)]),
+    wires: ck.wires.filter(w => !p.remove.includes(w.id)).concat(p.wires.map((s, i) => ({ id: 'nw' + i, x1: s[0], y1: s[1], x2: s[2], y2: s[3] }))) });
+  const straight = (p) => p.wires.every(s => s[0] === s[2] || s[1] === s[3]);
+  // two 1-bit signals drawn onto the wire of a 2-bit AND (the drawing of a student)
+  const base = () => { const A = comp('A', 'din', 0, 0, { bits: 2, val: 3 }), B = comp('B', 'din', 0, 4, { val: 1 }), K1 = comp('K', 'dbtn', 0, 8), G = comp('G', 'dand', 12, 2, { bits: 2 }), Y = comp('Y', 'dout', 18, 2, { bits: 2 });
+    return { kind: 'digital', comps: [A, B, K1, G, Y], wires: [].concat(W(2, 0, 10, 0, 10, 1), W(2, 4, 6, 4, 6, 3, 10, 3), W(2, 8, 6, 8, 6, 4), W(14, 2, 16, 2)) }; };
+  let ck = base(), r = run(ck);
+  const asDrawn = JSON.stringify(ck);
+  ok('join: seen', r.m.joins.length === 1 && r.m.joins[0].w === 2 && r.m.issues.some(i => i.kind === 'multi') && r.m.issues.some(i => i.kind === 'width'));
+  let p = J.plan(ck);
+  ok('join: planned', !!p && p.comp.props.ranges === '0, 1' && p.order.join() === 'B,K' && straight(p));
+  ok('join: the plan touches nothing', JSON.stringify(ck) === asDrawn);
+  if (p) {
+    const ck2 = apply(ck, p), env = { t: 0, pressed: new Set() };
+    let r2 = run(ck2, null, env);
+    ok('join: no fault left', !r2.m.issues.length && !r2.m.joins.length && r2.cv.Y === 1);
+    env.pressed.add('K'); r2 = run(ck2, null, env);
+    ok('join: the second output is bit 1', r2.cv.Y === 3);
+    set(ck2, 'B', 0); ok('join: the first output is bit 0', run(ck2, null, env).cv.Y === 2);
+    ok('join: nothing else touched', ck2.wires.filter(w => /^w/.test(w.id)).length === 3);
+  }
+  // their bits do not add up to those of the input: an error it stays
+  ck = base(); ck.comps[3].props.bits = 1; ck.comps[0].props.bits = 1; ck.comps[4].props.bits = 1;
+  ok('join: two outputs on a 1-bit input stay a fault', !run(ck).m.joins.length && J.plan(ck) === null);
+  ck = base(); ck.comps[3].props.bits = 3; ck.comps[0].props.bits = 3;
+  ok('join: 1 + 1 is not 3', !run(ck).m.joins.length && J.plan(ck) === null);
+  // a named wire is left alone
+  ck = base(); ck.nodeNames = [{ x: 6, y: 6, name: 'S' }];
+  ok('join: not on a named wire', !run(ck).m.joins.length);
+  // three outputs, one of 2 bits, into a 4-bit adder input; another wire runs across the place
+  {
+    const A = comp('A', 'din', 0, 0, { bits: 2, val: 2 }), B = comp('B', 'din', 0, 4, { val: 1 }), Cc = comp('C', 'din', 0, 8, { val: 1 }), X = comp('X', 'din', 0, 14, { bits: 4, val: 1 }),
+      S = comp('S', 'dadd', 16, 6, { bits: 4 }), Y = comp('Y', 'dout', 24, 5, { bits: 4 }), Z = comp('Z', 'dout', 8, -6, { bits: 4 });
+    const s = T(S), a = T(A)[0], b = T(B)[0], c = T(Cc)[0], x = T(X)[0];
+    ck = { kind: 'digital', comps: [A, B, Cc, X, S, Y, Z], wires: [].concat(W(a[0], a[1], 5, a[1], 5, s[0][1], s[0][0], s[0][1]), W(b[0], b[1], 5, b[1]), W(c[0], c[1], 5, c[1], 5, b[1], 5, s[0][1]),
+      W(x[0], x[1], s[1][0] - 1, x[1], s[1][0] - 1, s[1][1], s[1][0], s[1][1]), W(s[3][0], s[3][1], T(Y)[0][0], T(Y)[0][1]), W(x[0] + 2, x[1], x[0] + 2, T(Z)[0][1], T(Z)[0][0], T(Z)[0][1])) };
+    r = run(ck);
+    ok('join 3: seen', r.m.joins.length === 1 && r.m.joins[0].w === 4);
+    p = J.plan(ck);
+    ok('join 3: planned', !!p && p.comp.props.ranges === '0:1, 2, 3' && straight(p));
+    if (p) { const r2 = run(apply(ck, p)); ok('join 3: value', !r2.m.issues.length && r2.cv.Y === ((2 | 1 << 2 | 1 << 3) + 1) % 16 && r2.cv.Z === 1); if (r2.m.issues.length) console.log(JSON.stringify(r2.m.issues)); }
+  }
+  // the gate turned (its other input left open: it reads 0), then the bus going to two gates
+  for (const rot of [1, 2, 3]) {
+    const G = comp('G', 'dor', 0, 0, { bits: 2 }, rot), g = T(G),  B = comp('B', 'din', -14, 6, { val: 1 }), K1 = comp('K', 'din', 14, 12, { val: 1 }), Y = comp('Y', 'dout', g[2][0] + 6, g[2][1] + 9, { bits: 2 });
+    const far = [g[1][0] + 7, g[1][1] - 9];
+    ck = { kind: 'digital', comps: [G, B, K1, Y], wires: [].concat(W(T(B)[0][0], T(B)[0][1], far[0], T(B)[0][1], far[0], far[1], g[1][0], far[1], g[1][0], g[1][1]),
+      W(T(K1)[0][0], T(K1)[0][1], T(K1)[0][0] + 2, T(K1)[0][1], T(K1)[0][0] + 2, far[1], far[0], far[1]), W(g[2][0], g[2][1], g[2][0], T(Y)[0][1], T(Y)[0][0], T(Y)[0][1])) };
+    r = run(ck);
+    p = r.m.joins.length === 1 ? J.plan(ck) : null;
+    const r2 = p && run(apply(ck, p));
+    ok('join: gate turned ' + rot, !!p && straight(p) && r2.m.issues.filter(i => i.kind !== 'open').length === 0 && !r2.m.joins.length && (r2.cv.Y === 3));
+    if (!p || r2.cv.Y !== 3) console.log(rot, r.m.joins.length, JSON.stringify(r.m.issues), JSON.stringify(ck.comps.map(c => [c.id, T(c)])), JSON.stringify(ck.wires.map(w => [w.x1, w.y1, w.x2, w.y2])), p && JSON.stringify(r2.m.issues), p && r2.cv);
+  }
+  {
+    ck = base();
+    const G2 = comp('G2', 'dor', 12, 9, { bits: 2 }), Y2 = comp('Y2', 'dout', 18, 9, { bits: 2 }), g2 = T(G2);
+    ck.comps.push(G2, Y2);
+    ck.wires = ck.wires.concat(W(8, 3, 8, g2[1][1], g2[1][0], g2[1][1]), W(10, 0, 9, 0), W(9, 1, 9, g2[0][1], g2[0][0], g2[0][1]), W(9, 1, 10, 1), W(g2[2][0], g2[2][1], T(Y2)[0][0], T(Y2)[0][1]));
+    r = run(ck);
+    p = r.m.joins.length === 1 && r.m.joins[0].sinks.length === 2 ? J.plan(ck) : null;
+    const r2 = p && run(apply(ck, p));
+    ok('join: the bus goes to two inputs', !!p && straight(p) && !r2.m.issues.length && r2.cv.Y === 1 && r2.cv.Y2 === 3);
+    if (p && r2.m.issues.length) console.log(JSON.stringify(r2.m.issues));
+  }
+  // no room in front of the input: nothing is proposed
+  {
+    const A = comp('A', 'din', 0, 0, { bits: 2, val: 3 }), G = comp('G', 'dand', 12, 2, { bits: 2 });
+    const walls = []; for (let k = 0; k < 9; k++) walls.push(comp('N' + k, 'dnot', 6, -6 + 2 * k)); 
+    const B = comp('B', 'din', 7, 6, { val: 1 }, 3), K1 = comp('K', 'din', 9, 6, { val: 1 }, 3);
+    ck = { kind: 'digital', comps: [A, G, B, K1], wires: [].concat(W(2, 0, 10, 0, 10, 1), W(T(B)[0][0], T(B)[0][1], T(B)[0][0], 3, 10, 3), W(T(K1)[0][0], T(K1)[0][1], T(K1)[0][0], 3)) };
+    r = run(ck);
+    p = J.plan(ck);
+    ok('join: tight place', r.m.joins.length === 1 && (p === null || (straight(p) && !run(apply(ck, p)).m.issues.length)));
+  }
+  // the examples of the app need none
+  for (const key of ['dfulladd', 'dsrlatch', 'dcounter', 'dmicro']) ok(key + ': no splitter missing', !run(DCS.examples.get(key)).m.joins.length);
+}
+
 console.log(fails ? fails + ' of ' + count + ' failed' : 'all ' + count + ' logic checks passed');
 process.exit(fails ? 1 : 0);

@@ -1502,7 +1502,10 @@
       for (const iss of app.issues()) {
         if (onlyId && !iss.ids.includes(onlyId)) continue;
         if (iss.level === 'info' && onlyId) continue;
-        pane.appendChild(el('div', { class: 'issue ' + iss.level }, iss.text));
+        const card = el('div', { class: 'issue ' + iss.level }, iss.text);
+        // (a fault the app can put right by itself: one button)
+        if (iss.fix) { const row = el('div', { class: 'issue-fix' }); row.appendChild(button(iss.fix.label, iss.fix.run, 'primary')); card.appendChild(row); }
+        pane.appendChild(card);
       }
     }
 

@@ -206,6 +206,7 @@ table.res .v{color:var(--c-volt)} table.res .i{color:var(--c-cur)} table.res .pa
 .issue{font-size:13px; line-height:1.4; padding:7px 9px; border-radius:8px; border:1px solid var(--border)}
 .issue.error{border-color:var(--c-err); color:var(--c-err)}
 .issue.warn{border-color:#f59f00}
+.issue-fix{margin-top:7px}
 .eq{display:flex; gap:10px; flex-wrap:wrap}
 .eq > div{flex:1 1 140px; min-width:0; display:flex; flex-direction:column; gap:4px}
 .req-cv{width:100%; height:190px; border:1px solid var(--border); border-radius:10px; background:var(--canvas); display:block}
