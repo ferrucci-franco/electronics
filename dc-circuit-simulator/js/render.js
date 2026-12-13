@@ -126,6 +126,13 @@
         ctx.font = `600 ${Math.max(7, size * s)}px ui-sans-serif, system-ui, sans-serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(str, sx, sy + 0.5);
+      },
+      // two short lines, one over the other, centred on (x, y): upright on screen whatever the rotation
+      stack(x, y, top, bottom, size, size2) {
+        const [sx, sy] = screen(x, y), a = Math.max(7, size * s), b = Math.max(7, size2 * s);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `600 ${a}px ui-sans-serif, system-ui, sans-serif`; ctx.fillText(top, sx, sy - b * 0.55 + 0.5);
+        ctx.font = `600 ${b}px ui-sans-serif, system-ui, sans-serif`; ctx.fillText(bottom, sx, sy + a * 0.55 + 0.5);
       }
     };
     return P;

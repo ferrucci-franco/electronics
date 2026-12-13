@@ -246,6 +246,7 @@
   }
   const arc = (rx, ry, a0, a1, cx) => { const o = []; for (let i = 0; i <= 14; i++) { const a = a0 + (a1 - a0) * i / 14; o.push([(cx || 0) + rx * Math.cos(a), ry * Math.sin(a)]); } return o; };
   const quad = (p0, p1, p2) => { const o = []; for (let i = 0; i <= 12; i++) { const u = i / 12, k = 1 - u; o.push([k * k * p0[0] + 2 * k * u * p1[0] + u * u * p2[0], k * k * p0[1] + 2 * k * u * p1[1] + u * u * p2[1]]); } return o; };
+  const GNAME = { dand: 'AND', dor: 'OR', dnand: 'NAND', dnor: 'NOR', dxor: 'XOR' };
   function gate(P, c, us) {
     const G = GATES[c.type], n = nIn(c), h = gateH(n), ys = gateYs(n);
     let xin = (y) => -1.3, xout = 1.3;
@@ -267,7 +268,18 @@
     for (const y of ys) P.line([[-2, y], [xin(y), y]]);
     if (G.inv) { P.circle(xout + 0.22, 0, 0.22); xout += 0.44; }
     P.line([[xout, 0], [2, 0]]);
-    if (bitsOf(c) > 1 && fine(P)) P.text(0, us && G.one ? 0 : h - 0.45, '/' + bitsOf(c), 0.42);
+    // the name of the gate, small, inside its American shape (the IEC box already says what it is: &, ≥1, =1),
+    // not in the palette, where the name is under the icon; a gate on a bus says its number of bits under it
+    const wide = bitsOf(c) > 1 && fine(P), named = us && c.id != null && fine(P), gx = G.or ? 0.2 : -0.1;
+    if (named) {
+      P.tint(P.muted);
+      if (G.one) P.text(-0.4, 0, 'NOT', 0.36);
+      else if (wide) P.stack(gx, 0, GNAME[c.type], '/' + bitsOf(c), 0.46, 0.42);
+      else P.text(gx, 0, GNAME[c.type], 0.46);
+      P.tint(null);
+    }
+    if (wide && us && G.one) P.text(-0.3, 1.05, '/' + bitsOf(c), 0.42);
+    else if (wide && !named) P.text(0, h - 0.45, '/' + bitsOf(c), 0.42);
   }
   const SYM = {
     din(P, c) {
