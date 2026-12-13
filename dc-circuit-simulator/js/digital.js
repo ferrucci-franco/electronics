@@ -215,11 +215,15 @@
   const bitInk = (P, c, v) => { if (c.id != null && v) P.tint('#08240f', true); };
   const bitDot = (P, c, x, y, r, v) => { const f = bitFill(P, c, v); P.circle(x, y, r, f || false, 1); };
   const rect = (P, b, fill, alpha) => P.poly([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], fill, alpha);
+  /* The lead of a pin, from the end of the wire to the body of the block: thick when the pin is a bus (more than
+   * one bit), as the wire that comes to it, so that a bus is seen as a bus all the way into the symbol. */
+  const BUS = 2.3;
+  const lead = (P, pts, w) => P.line(pts, w > 1 ? BUS : 1);
   function leads(P, c, b) {
     for (const p of PINS[c.type](c)) {
-      if (p.y > b[3]) P.line([[p.x, p.y], [p.x, b[3]]]);
-      else if (p.y < b[1]) P.line([[p.x, p.y], [p.x, b[1]]]);
-      else P.line([[p.x, p.y], [p.x < b[0] ? b[0] : b[2], p.y]]);
+      if (p.y > b[3]) lead(P, [[p.x, p.y], [p.x, b[3]]], p.w);
+      else if (p.y < b[1]) lead(P, [[p.x, p.y], [p.x, b[1]]], p.w);
+      else lead(P, [[p.x, p.y], [p.x < b[0] ? b[0] : b[2], p.y]], p.w);
     }
   }
   // (zoomed out: the small texts would run into each other, they are left out; first the names of the pins)
@@ -267,9 +271,9 @@
     } else {
       P.line([[0, -h], [-1.3, -h], [-1.3, h], [0, h]].concat(arc(1.3, h, Math.PI / 2, -Math.PI / 2)));
     }
-    for (const y of ys) P.line([[-2, y], [xin(y), y]]);
+    for (const y of ys) lead(P, [[-2, y], [xin(y), y]], bitsOf(c));
     if (G.inv) { P.circle(xout + 0.22, 0, 0.22); xout += 0.44; }
-    P.line([[xout, 0], [2, 0]]);
+    lead(P, [[xout, 0], [2, 0]], bitsOf(c));
     // the name of the gate, small, inside its American shape (the IEC box already says what it is: &, ≥1, =1),
     // not in the palette, where the name is under the icon; a gate on a bus says its number of bits under it
     const wide = bitsOf(c) > 1 && fine(P), named = us && c.id != null && fine(P), gx = G.or ? 0.2 : -0.1;
@@ -287,7 +291,7 @@
     din(P, c) {
       const b = body(c), w = bitsOf(c), v = (+c.props.val || 0) & mask(w);
       if (w === 1) bitBox(P, c, b, v); else rect(P, b);
-      P.line([[b[2], 0], [2, 0]]);
+      lead(P, [[b[2], 0], [2, 0]], w);
       if (w === 1) bitInk(P, c, v);
       fit(P, (b[0] + b[2]) / 2, 0, fmt(v, w, live.radix), b[2] - b[0] - 0.3, 1.05);
       P.tint(null);
@@ -312,11 +316,11 @@
     dconst(P, c) {
       const b = body(c), w = bitsOf(c);
       P.text((b[0] + b[2]) / 2, 0, bin(+c.props.val || 0, w), 0.9);
-      P.line([[b[2], 0], [1, 0]]);
+      lead(P, [[b[2], 0], [1, 0]], w);
     },
     dout(P, c) {
       const b = body(c), w = bitsOf(c), v = shown(c) & mask(w);
-      P.line([[-2, 0], [b[0], 0]]);
+      lead(P, [[-2, 0], [b[0], 0]], w);
       if (w === 1) bitDot(P, c, 0, 0, 0.8, v);
       else { rect(P, b); fit(P, (b[0] + b[2]) / 2, 0, fmt(v, w, live.radix), b[2] - b[0] - 0.3, 1.05); }
       nameOver(P, c, b);
@@ -324,19 +328,19 @@
     dmux(P, c) {
       const n = muxN(c), h = n === 4 ? 4 : 2, pins = PINS.dmux(c);
       P.poly([[-1, -h], [1, -h + 1], [1, h - 1], [-1, h]]);
-      for (let i = 0; i < n; i++) { P.line([[-2, pins[i].y], [-1, pins[i].y]]); if (fine(P)) P.textOut(-0.85, pins[i].y, 1, 0, pins[i].n, 0.42); }
-      P.line([[0, pins[n].y], [0, h - 0.5]]);
-      P.line([[1, 0], [2, 0]]);
+      for (let i = 0; i < n; i++) { lead(P, [[-2, pins[i].y], [-1, pins[i].y]], pins[i].w); if (fine(P)) P.textOut(-0.85, pins[i].y, 1, 0, pins[i].n, 0.42); }
+      lead(P, [[0, pins[n].y], [0, h - 0.5]], pins[n].w);
+      lead(P, [[1, 0], [2, 0]], bitsOf(c));
       if (bitsOf(c) > 1 && fine(P)) P.text(0.35, -h + 1.1, '/' + bitsOf(c), 0.4);
     },
     dadd(P, c) { block(P, c, { s: '+', size: 1.1 }); },
     dneg(P, c) { block(P, c, { s: tr('d_neg_sym'), size: 0.6 }); },
     dsplit(P, c) {
       const pins = PINS.dsplit(c), b = body(c);
-      P.line([[-1, 0], [0, 0]], 2.2);
-      P.line([[0, b[1]], [0, b[3]]], 2.2);
+      P.line([[-1, 0], [0, 0]], BUS);
+      P.line([[0, b[1]], [0, b[3]]], BUS);
       for (let i = 1; i < pins.length; i++) {
-        P.line([[0, pins[i].y], [2, pins[i].y]], pins[i].w > 1 ? 2.2 : 1);
+        lead(P, [[0, pins[i].y], [2, pins[i].y]], pins[i].w);
         if (fine(P)) P.text(1, pins[i].y - 0.34, pins[i].n, 0.4);
       }
     },
