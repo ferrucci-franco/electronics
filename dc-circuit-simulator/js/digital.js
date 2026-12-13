@@ -210,7 +210,9 @@
    * a lamp are filled with it, so that a 0 is not an empty white box. (In the palette, where a block has no
    * value yet, they stay empty.) */
   const bitFill = (P, c, v) => (c.id == null ? null : v ? P.hi : P.lo);
-  const bitBox = (P, c, b, v) => { const f = bitFill(P, c, v); if (f) rect(P, b, f, v ? 0.6 : 0.7); else rect(P, b); };
+  const bitBox = (P, c, b, v) => { const f = bitFill(P, c, v); if (f) rect(P, b, f, v ? 0.9 : 0.75); else rect(P, b); };
+  // (what is written over the bright green of a 1 is dark, in both themes)
+  const bitInk = (P, c, v) => { if (c.id != null && v) P.tint('#08240f', true); };
   const bitDot = (P, c, x, y, r, v) => { const f = bitFill(P, c, v); P.circle(x, y, r, f || false, 1); };
   const rect = (P, b, fill, alpha) => P.poly([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], fill, alpha);
   function leads(P, c, b) {
@@ -286,7 +288,9 @@
       const b = body(c), w = bitsOf(c), v = (+c.props.val || 0) & mask(w);
       if (w === 1) bitBox(P, c, b, v); else rect(P, b);
       P.line([[b[2], 0], [2, 0]]);
+      if (w === 1) bitInk(P, c, v);
       fit(P, (b[0] + b[2]) / 2, 0, fmt(v, w, live.radix), b[2] - b[0] - 0.3, 1.05);
+      P.tint(null);
       nameOver(P, c, b);
     },
     dbtn(P, c) {
@@ -299,7 +303,9 @@
     dclk(P, c) {
       const b = body(c);
       bitBox(P, c, b, shown(c));
+      bitInk(P, c, shown(c));
       P.line([[-1.5, 0.4], [-1.0, 0.4], [-1.0, -0.4], [-0.5, -0.4], [-0.5, 0.4], [0, 0.4], [0, -0.4], [0.5, -0.4]], 0.8);
+      P.tint(null);
       P.line([[b[2], 0], [2, 0]]);
       nameOver(P, c, b);
     },
