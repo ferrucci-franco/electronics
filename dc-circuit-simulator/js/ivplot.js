@@ -746,6 +746,8 @@
     for (let k = 0; k < n; k++) ts.push(span * k / n);
     // a square wave: the middle of each high and each low stretch, even when it is short
     for (const c of ws) {
+      // (a sawtooth: the top of each tooth, just before it falls)
+      if (c.props.wave === 'saw') { const T = C.wavePeriod(c); for (let m = 1; m * T < span + 1e-9; m++) ts.push(m * T * (1 - 1e-9)); continue; }
       if (c.props.wave !== 'square' && !C.clocked(c)) continue;
       const T = C.wavePeriod(c), d = Math.max(0, Math.min(100, +c.props.duty || 0)) / 100;
       for (let m = 0; m * T < span - 1e-9; m++) ts.push((m + d / 2) * T, (m + (1 + d) / 2) * T);

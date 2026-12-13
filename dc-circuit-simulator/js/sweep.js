@@ -1388,7 +1388,10 @@
       } else if (!app.sim.active || app.sim.mode() !== 'tr') delete yHold[axisU];
       if (!isFinite(lo)) { lo = -1; hi = 1; }
       let dy = hi - lo;
-      if (dy < 1e-12 * Math.max(1, Math.abs(hi))) { const m = Math.abs(hi) * 0.1 || 1; lo -= m; hi += m; dy = hi - lo; }
+      // (a constant: the wobble of the arithmetic, some hundred-thousandths of its value around the edges of a
+      // source, is not a ripple to blow up to the whole plot — the voltage of an inductor whose current rises
+      // in a straight line)
+      if (dy < Math.max(1e-12 * Math.max(1, Math.abs(hi)), 1e-4 * Math.max(Math.abs(hi), Math.abs(lo)))) { const m = Math.max(Math.abs(hi), Math.abs(lo)) * 0.1 || 1; lo -= m; hi += m; dy = hi - lo; }
       // (next to the transfer plot: its vertical axis)
       const yw = yWin || { i0: lo - 0.08 * dy, i1: hi + 0.08 * dy };
       // the impulses (Dirac): an arrow from the value just before, its area written beside it; the largest of

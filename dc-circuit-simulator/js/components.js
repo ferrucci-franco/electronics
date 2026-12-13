@@ -44,11 +44,13 @@
   const WAVE_T = { slow: 20, normal: 8, fast: 3 };      // (the three speeds of the older versions: periods, s)
   const F_DEF = 50;
   const wave = { t: 0, paused: false, scrub: false };   // scrub: the time is held by a finger on the time plot
-  const WAVES = { sine: 1, square: 1, tri: 1 };
+  const WAVES = { sine: 1, square: 1, tri: 1, saw: 1 };
   const waving = (c) => (c.type === 'vsource' || c.type === 'isource') && WAVES[c.props.wave] === 1;
   const srcKey = (c) => (c.type === 'vsource' ? 'V' : 'I');
   // the value of a source now (its constant value, its offset plus the sine or the triangle, or for a square
-  // wave its high value V (I) during the first duty·T of each period and its low value lo for the rest)
+  // wave its high value V (I) during the first duty·T of each period and its low value lo for the rest; a
+  // sawtooth starts each period at its lowest, offset − amplitude, rises in a straight line to offset +
+  // amplitude over the whole period and falls back at once)
   // (t: at another instant than now, for the plot against time)
   const waveFreq = (c) => (c.props.f > 0 ? +c.props.f : c.props.speed && WAVE_T[c.props.speed] ? 1 / WAVE_T[c.props.speed] : F_DEF);
   const wavePeriod = (c) => 1 / waveFreq(c);
@@ -89,23 +91,25 @@
     const ph = (t === undefined ? wave.t : t) * waveFreq(c), x = ph - Math.floor(ph);
     if (c.props.wave === 'square') return x < dutyOf(c) ? v : (+c.props.lo || 0);
     if (c.props.wave === 'tri') return v + (+c.props.amp || 0) * (x < 0.25 ? 4 * x : x < 0.75 ? 2 - 4 * x : 4 * x - 4);
+    if (c.props.wave === 'saw') return v + (+c.props.amp || 0) * (2 * x - 1);
     return v + (+c.props.amp || 0) * Math.sin(2 * Math.PI * ph);
   };
   // the fractions of the period where the wave jumps or bends (the time steps end there)
-  const waveEdges = (c) => (clocked(c) ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'square' ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'tri' ? [0.25, 0.75] : null);
+  const waveEdges = (c) => (clocked(c) ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'square' ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'tri' ? [0.25, 0.75] : c.props.wave === 'saw' ? [0] : null);
   const sine = (c) => c.props.wave === 'sine';
   const square = (c) => c.props.wave === 'square';
   const tri = (c) => c.props.wave === 'tri';
+  const saw = (c) => c.props.wave === 'saw';
   const waveProps = (unit, amp) => [
-    { key: 'wave', type: 'select', options: ['wave_dc', 'wave_sine', 'wave_square', 'wave_tri'], vals: ['dc', 'sine', 'square', 'tri'], def: 'dc', help: 'wave_help' },
-    { key: 'amp', unit, def: amp, min: 0, max: unit === 'V' ? 1e6 : 1e3, show: c => sine(c) || tri(c) },
+    { key: 'wave', type: 'select', options: ['wave_dc', 'wave_sine', 'wave_square', 'wave_tri', 'wave_saw'], vals: ['dc', 'sine', 'square', 'tri', 'saw'], def: 'dc', help: 'wave_help' },
+    { key: 'amp', unit, def: amp, min: 0, max: unit === 'V' ? 1e6 : 1e3, show: c => sine(c) || tri(c) || saw(c) },
     // square wave: the main value (V, I) is the high value; lo the low value, duty the % of the period high
     { key: 'lo', unit, def: 0, min: unit === 'V' ? -1e6 : -1e3, max: unit === 'V' ? 1e6 : 1e3, show: square },
     { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: square },
     { key: 'f', unit: 'Hz', def: F_DEF, min: 1e-3, max: 1e7, show: waving }
   ];
   // the value written on a source, kept short (its symbol already shows the waveform): the constant value; or
-  // "V0 ± amplitude" for a sine or a triangle ("± amplitude" around zero), "low / high" for a square wave (with
+  // "V0 ± amplitude" for a sine, a triangle or a sawtooth ("± amplitude" around zero), "low / high" for a square wave (with
   // its duty cycle when it is not 50 %); and the frequency on a line of its own
   const srcText = (c, f, u) => {
     const main = c.props[u === 'V' ? 'V' : 'I'];
@@ -451,6 +455,8 @@
         const across = (c.rot || 0) % 2 === 1, pts = [];
         if (square(c)) for (const [u, w] of [[-0.6, 0.28], [-0.3, 0.28], [-0.3, -0.28], [0.3, -0.28], [0.3, 0.28], [0.6, 0.28]]) pts.push(across ? [w, u] : [u, w]);
         else if (tri(c)) for (const [u, w] of [[-0.6, 0], [-0.3, -0.3], [0.3, 0.3], [0.6, 0]]) pts.push(across ? [w, u] : [u, w]);
+        // (a sawtooth: two teeth, each rising to the right on screen and falling straight down)
+        else if (saw(c)) for (const [u, w] of [[-0.6, 0.28], [0, -0.28], [0, 0.28], [0.6, -0.28], [0.6, 0.28]]) pts.push(across ? [w, u] : [u, w]);
         else for (let k = 0; k <= 16; k++) { const u = -0.55 + 1.1 * k / 16, w = -0.3 * Math.sin(Math.PI * 2 * k / 16); pts.push(across ? [w, u] : [u, w]); }
         P.line(pts);
         P.plus(-1.45, -0.7, 0.36);

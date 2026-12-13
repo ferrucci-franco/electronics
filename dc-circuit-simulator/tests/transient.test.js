@@ -479,6 +479,22 @@ function run(ckt, t1, hmax, onStep) {
     truthy('impulse: two capacitors', a.ok && !!a.res.imp);
     if (a.res.imp) { near('impulse: charge of C1', a.res.imp.el.C1.i * 1e6, 4, 1e-5); near('impulse: charge of C2', a.res.imp.el.C2.i * 1e6, 4, 1e-5); }
   }
+  // a sawtooth current, ±1 mA at 50 Hz, through 820 mH: a constant L·di/dt = L·2·I_p·f while it rises, and an
+  // impulse of area −L·2·I_p each time it falls
+  {
+    const Tp = 0.02, Ip = 1e-3, L = 0.82;
+    const sawt = (el, off, amp, f) => Object.assign(el, { at: (t) => { const p = t * f; return off + amp * (2 * (p - Math.floor(p)) - 1); }, T: 1 / f, edges: [0] });
+    const ckt = { nodeCount: 2, elements: [sawt(I('I1', 0, 1, 0), 0, Ip, 50), Ind('L1', 1, 0, L)] };
+    const r = T.steady(ckt, Tp, { table: true, hmax: Tp / 100 });
+    truthy('sawtooth into L, steady ' + r.reason, r.ok);
+    if (r.ok) {
+      const im = imps(r.table);
+      truthy('sawtooth: an impulse at each end of the period only', im.length === 2 && Math.abs(im[0].t) < 1e-9 && Math.abs(im[1].t - Tp) < 1e-6);
+      if (im.length === 2) near('sawtooth: area −L·2·I_p', im[0].imp.el.L1.v, -L * 2 * Ip, 1e-5);
+      const mid = r.table.filter(s => s.t > 0.1 * Tp && s.t < 0.9 * Tp);
+      truthy('sawtooth: V_L = L·2·I_p·f in between', mid.length > 10 && mid.every(s => Math.abs(s.res.el.L1.v - L * 2 * Ip * 50) < 1e-4 * L * 2 * Ip * 50));
+    }
+  }
   // nothing jumps where a resistor is in the way: no impulse, in the run or in steady state
   for (const [name, ckt] of [
     ['RC', { nodeCount: 3, elements: [square(V('V1', 1, 0, 0), 5, 0, 100, 0.5), R('R1', 1, 2, 1000), Cap('C1', 2, 0, 1e-6)] }],

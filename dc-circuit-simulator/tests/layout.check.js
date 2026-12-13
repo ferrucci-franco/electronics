@@ -180,7 +180,7 @@ const SCREENS = [
   // (one component of every kind, and the variants that change the panel: its fields, lists and sliders)
   ['element panel, every kind of component', async (pg) => {
     const kinds = await pg.evaluate(() => Object.keys(DCS.comp.TYPES).map(k => [k, {}]));
-    for (const v of [['vsource', { wave: 'sine' }], ['vsource', { wave: 'square' }], ['isource', { wave: 'tri' }], ['switch', { drive: 'clk' }], ['spdt', { drive: 'clk' }]]) kinds.push(v);
+    for (const v of [['vsource', { wave: 'sine' }], ['vsource', { wave: 'square' }], ['isource', { wave: 'tri' }], ['vsource', { wave: 'saw' }], ['switch', { drive: 'clk' }], ['spdt', { drive: 'clk' }]]) kinds.push(v);
     const found = [];
     for (const [k, props] of kinds) {
       const ok = await pg.evaluate(([k, props]) => {

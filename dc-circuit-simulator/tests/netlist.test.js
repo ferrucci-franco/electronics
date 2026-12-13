@@ -64,6 +64,12 @@ ok('junction dot', n2.junctions.some(([x, y]) => x === 4 && y === -2));
   v1.props.wave = 'square'; v1.props.duty = 25;
   const e2 = N.build(circuit).ckt.elements.find(e => e.id === 'V1');
   ok('square wave edges', e2.edges.length === 2 && e2.edges[0] === 0 && e2.edges[1] === 0.25);
+  // a sawtooth: from the lowest at the start of each period, in a straight line to the highest at its end
+  v1.props.wave = 'saw'; v1.props.amp = 4;
+  ok('sawtooth values', Math.abs(C.srcValue(v1, 0) - 6) < 1e-9 && Math.abs(C.srcValue(v1, 1 / 100) - 10) < 1e-9 && Math.abs(C.srcValue(v1, 0.02 * (1 - 1e-9)) - 14) < 1e-6 && Math.abs(C.srcValue(v1, 0.02) - 6) < 1e-6 && Math.abs(C.srcValue(v1, 0.025) - 8) < 1e-9);
+  const e3 = N.build(circuit).ckt.elements.find(e => e.id === 'V1');
+  ok('sawtooth: one edge, at the start of the period', C.waving(v1) && e3.edges.length === 1 && e3.edges[0] === 0 && Math.abs(e3.T - 0.02) < 1e-12 && Math.abs(e3.at(1 / 100) - 10) < 1e-9);
+  ok('sawtooth written on the source', C.TYPES.vsource.valueText(v1, (v, u) => v + ' ' + u).split('\n')[0] === '10 V ± 4 V');
   v1.props.wave = 'dc';
   ok('constant source: no time', !N.build(circuit).ckt.elements.find(e => e.id === 'V1').at);
 }
