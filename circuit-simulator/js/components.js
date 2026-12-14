@@ -647,17 +647,17 @@
     src3(P, c) {
       const d = c && c.props.conn === 'D', ys = d ? [-3, -1, 1] : [-3, -1, 1, 3];
       P.poly([[-2, -3.6], [2, -3.6], [2, 3.6], [-2, 3.6]], false);
-      ys.forEach((y, k) => { P.line([[2, y], [3, y]]); P.text(2.55, y - 0.42, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
+      ys.forEach((y, k) => { P.line([[2, y], [3, y]]); P.text(1.4, y, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
       starOrDelta(P, -0.35, 0.2, 1.05, d, !d);
       const pts = [];
-      for (let k = 0; k <= 12; k++) pts.push([-0.95 + 1.2 * k / 12, -2.55 - 0.32 * Math.sin(Math.PI * 2 * k / 12)]);
+      for (let k = 0; k <= 12; k++) pts.push([-1.25 + 1.2 * k / 12, -2.55 - 0.32 * Math.sin(Math.PI * 2 * k / 12)]);
       P.line(pts, 0.8);
-      P.text(0.75, -2.55, '3~', 0.62);
+      P.text(0.45, -2.55, '3~', 0.62);
     },
     load3(P, c) {
       const d = c && c.props.conn === 'D', ys = d ? [-3, -1, 1] : [-3, -1, 1, 3];
       P.poly([[-2, -3.6], [2, -3.6], [2, 3.6], [-2, 3.6]], false);
-      ys.forEach((y, k) => { P.line([[-3, y], [-2, y]]); P.text(-1.45, y - 0.42, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
+      ys.forEach((y, k) => { P.line([[-3, y], [-2, y]]); P.text(-1.4, y, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
       starOrDelta(P, 0.35, 0.3, 1.05, d, !d, true);
     },
     nlload(P) {
@@ -696,7 +696,7 @@
     bank3(P, c) {
       const d = !c || c.props.conn !== 'Y';
       P.poly([[-2, -2.6], [2, -2.6], [2, 2.6], [-2, 2.6]], false);
-      [-2, 0, 2].forEach((y, k) => { P.line([[-3, y], [-2, y]]); P.text(-1.45, y - 0.42, ['L1', 'L2', 'L3'][k], 0.42); });
+      [-2, 0, 2].forEach((y, k) => { P.line([[-3, y], [-2, y]]); P.text(-1.4, y, ['L1', 'L2', 'L3'][k], 0.42); });
       // two capacitor plates and the connection
       P.line([[0.2, -1.6], [0.2, -0.7]], 1.3); P.line([[0.6, -1.6], [0.6, -0.7]], 1.3);
       P.line([[-0.3, -1.15], [0.2, -1.15]]); P.line([[0.6, -1.15], [1.1, -1.15]]);

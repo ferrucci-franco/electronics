@@ -550,7 +550,8 @@
       if (!b) return;
       switch (b.dataset.act) {
         case 'rotate': if (app.tool === 'place') app.rotatePlace(); else app.rotateSel(); break;
-        case 'flip': if (app.tool === 'place') app.flipPlace(); else app.flipSel(); break;
+        case 'flip': app.mirror('h'); break;
+        case 'flipv': app.mirror('v'); break;
         case 'diag': if (app.tool === 'place') app.diagPlace(); else app.diagSel(); syncSelbar(); break;
         case 'cancel': app.setTool('select'); break;
         case 'rubber':
@@ -654,6 +655,7 @@
       if (placing) {
         bar.querySelector('[data-act=rotate]').hidden = false;
         bar.querySelector('[data-act=flip]').hidden = false;
+        bar.querySelector('[data-act=flipv]').hidden = false;
         return;
       }
       bar.querySelector('[data-act=dup]').hidden = false;
@@ -661,6 +663,7 @@
       const one = cs.length === 1 && app.sel.size === 1 ? cs[0] : null;
       bar.querySelector('[data-act=rotate]').hidden = !cs.length;
       bar.querySelector('[data-act=flip]').hidden = !cs.length;
+      bar.querySelector('[data-act=flipv]').hidden = !cs.length;
       bar.querySelector('[data-act=edit]').hidden = app.sel.size !== 1;
       bar.querySelector('[data-act=thev]').hidden = app.power() ? !cs.some(c => c.type !== 'ground') : !(one && C.TYPES[one.type].terms.length === 2) || app.digital();
       const slb = bar.querySelector('[data-act=slider]');

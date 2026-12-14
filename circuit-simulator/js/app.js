@@ -1143,6 +1143,40 @@
     app.commit();
   };
   app.nodeAt = (p) => nodeAt(p);
+  // mirror on the screen: 'h' left ↔ right, 'v' up ↔ down. Each element takes the orientation (rot, flip, in
+  // diagonal or not) whose matrix is the mirrored one; several elements (or with wires) are mirrored as a
+  // whole, about the middle of the selection.
+  function mirrored(o, ax) {
+    const [a, b, cc, d] = C.matrix(o);
+    const t = ax === 'h' ? [-a, b, -cc, d] : [a, -b, cc, -d];
+    for (let r = 0; r < 4; r++) for (const f of [false, true]) {
+      const m = C.matrix({ rot: r, flip: f, diag: o.diag });
+      if (m.every((v, k) => Math.abs(v - t[k]) < 1e-9)) return { rot: r, flip: f };
+    }
+    return { rot: o.rot || 0, flip: !o.flip };
+  }
+  app.mirrorSel = function (ax) {
+    const cs = app.selectedComps();
+    if (!cs.length) return;
+    app.checkpoint();
+    const ws = app.circuit.wires.filter(w => app.sel.has(w.id)), h = ax === 'h';
+    if (cs.length > 1 || ws.length) {
+      const vs = h ? cs.map(c => c.x).concat(ws.flatMap(w => [w.x1, w.x2])) : cs.map(c => c.y).concat(ws.flatMap(w => [w.y1, w.y2]));
+      const s = Math.min(...vs) + Math.max(...vs);
+      for (const c of cs) { if (h) c.x = s - c.x; else c.y = s - c.y; }
+      for (const w of ws) { if (h) { w.x1 = s - w.x1; w.x2 = s - w.x2; } else { w.y1 = s - w.y1; w.y2 = s - w.y2; } }
+    }
+    for (const c of cs) { const o = mirrored(c, ax); c.rot = o.rot; c.flip = o.flip; app.inserted.add(c.id); }
+    app.commit();
+  };
+  app.mirrorPlace = function (ax) {
+    if (!app.place) return;
+    const o = mirrored(app.place, ax);
+    app.place.rot = o.rot; app.place.flip = o.flip;
+    if (app.overlay.ghost) { app.overlay.ghost.rot = o.rot; app.overlay.ghost.flip = o.flip; }
+    app.requestRender();
+  };
+  app.mirror = (ax) => (app.tool === 'place' ? app.mirrorPlace(ax) : app.mirrorSel(ax));
   app.flipSel = function () {
     const cs = app.selectedComps();
     if (!cs.length) return;

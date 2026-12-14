@@ -1193,7 +1193,7 @@
       if (this.lastMouse) { this.placeGhost(this.lastMouse); app.requestRender(); }
       return;
     }
-    if (k === 'f' || k === 'F') { if (app.tool === 'place') app.flipPlace(); else app.flipSel(); return; }
+    if (k === 'f' || k === 'F') { app.mirror(e.shiftKey ? 'v' : 'h'); return; }
     if (k === 'w' || k === 'W') { app.setTool(app.tool === 'wire' ? 'select' : 'wire'); return; }
     if (k === '+' || k === '=') { app.zoomAt(1.25, app.renderer.w / 2, app.renderer.h / 2); return; }
     if (k === '-' || k === '_') { app.zoomAt(0.8, app.renderer.w / 2, app.renderer.h / 2); return; }
