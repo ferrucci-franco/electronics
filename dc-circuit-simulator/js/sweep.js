@@ -1,11 +1,13 @@
 /* DC sweep (transfer characteristic): the chosen quantities (node voltages, the V, I or P of components) plotted
  * against one value of a component (a source voltage, a resistance, β…) that goes from a value to another.
- * First what is measured: a wire (its node voltage, the node gets a letter A, B… if it has no name) or a
- * component (one of its quantities), from the selection toolbar; then what varies: a tap on a component.
+ * First what is measured: a wire (its node voltage, the node gets a letter A, B… if it has no name, or its
+ * current) or a component (one of its quantities), from the selection toolbar; then what varies: a tap on a
+ * component.
  * Optionally a family (one curve for each of a few values of a second value) and the regions of a nonlinear
  * component (cut-off / active / saturation, on / off…) shaded under the curves.
  * The sweep is part of the circuit (circuit.sweep, kept with the tab, the file and the share link):
- *   { x: { id, key, from, to, log } | null, ys: [{ n: [x, y], c } | { id, q, c }],   (c: colour slot)
+ *   { x: { id, key, from, to, log } | null, ys: [{ n: [x, y], c } | { id, q, c } | { wi: [x1, y1, x2, y2], nm, c }],
+ *     (c: colour slot; wi: the current of a wire, read from (x1, y1) to (x2, y2), named nm: W1, W2…)
  *     f: { id, key, vals: [..] } (family, optional), z: id | '' (regions: a component, none; absent: automatic),
  *     t: 1 (the same quantities against time, over two periods of the varying sources; x may then be null) }
  * Every point is solved from the solution of the previous one (continuation), there and back (hysteresis).
@@ -127,8 +129,43 @@
     if (q === 'p') return r.p;
     return r[q] === undefined ? NaN : r[q];
   }
-  // a curve: its component (or node), name and unit; null when it is gone from the circuit
+  /* the current of a wire: y.wi = [x1, y1, x2, y2], a piece of wire and the direction of the current read
+   * (positive from (x1, y1) to (x2, y2)); the piece of the drawn wires through its middle, now */
+  function wirePiece(net, wi) {
+    const mx = (wi[0] + wi[2]) / 2, my = (wi[1] + wi[3]) / 2, dx = wi[2] - wi[0], dy = wi[3] - wi[1];
+    for (const w of net.wires) {
+      const pts = [[w.x1, w.y1]].concat(net.inner.get(w.id).map(p => [p.x, p.y]), [[w.x2, w.y2]]);
+      for (let k = 0; k + 1 < pts.length; k++) {
+        const [ax, ay] = pts[k], [bx, by] = pts[k + 1], ux = bx - ax, uy = by - ay;
+        if (Math.abs(ux * (my - ay) - uy * (mx - ax)) > 1e-9) continue;
+        const d = (mx - ax) * ux + (my - ay) * uy;
+        if (d < 0 || d > ux * ux + uy * uy) continue;
+        const sg = ux * dx + uy * dy;
+        if (!sg) continue;
+        return { wid: w.id, k, nd: net.wireNode.get(w.id), sg: sg > 0 ? 1 : -1 };
+      }
+    }
+    return null;
+  }
+  // its value in a solution (NaN where the wires make a loop: the current is not set by the circuit)
+  function wireI(cv, res) {
+    if (!res.dressed && DCS.app && DCS.app.dress) DCS.app.dress(res, cv.net);
+    const ps = N.wireCurrents(cv.net, res, S, cv.nd).get(cv.wid), p = ps && ps[cv.k];
+    return !p || p.loop ? NaN : cv.sg * p.i;
+  }
+  // the value of a curve in a solution
+  function cval(cv, res) {
+    if (!cv) return NaN;
+    if (cv.wid) return wireI(cv, res);
+    if (cv.node != null) return cv.node ? res.v[cv.node] : 0;
+    return qval(res, cv.c, cv.q);
+  }
+  // a curve: its component (or node, or wire), name and unit; null when it is gone from the circuit
   function curve(y, circuit, net) {
+    if (y.wi) {
+      const f = net ? wirePiece(net, y.wi) : null;
+      return f ? Object.assign(f, { net, name: 'I_' + (y.nm || 'W'), u: 'A' }) : null;
+    }
     if (y.n) {
       const nd = net ? net.nodeOf(y.n[0], y.n[1]) : null;
       if (nd == null) return null;
@@ -142,8 +179,7 @@
   // what a curve measures, as a function of a solution (for the equation of the curve, DCS.equation)
   function measureOf(y) {
     return (res, net, ckt) => {
-      const cv = curve(y, ckt, net);
-      return !cv ? NaN : cv.node != null ? (cv.node ? res.v[cv.node] : 0) : qval(res, cv.c, cv.q);
+      return cval(curve(y, ckt, net), res);
     };
   }
   // the name of the region of a device: "U1 saturation +" (an element of the solver: the id of its component,
@@ -198,7 +234,7 @@
         sw.ys.forEach((y, j) => {
           const cv = curve(y, ckt, net);
           if (!cv) return;
-          ys[j][k] = cv.node != null ? (cv.node ? res.v[cv.node] : 0) : qval(res, cv.c, cv.q);
+          ys[j][k] = cval(cv, res);
         });
         if (zid && res.el[zid]) zs[k] = res.el[zid].state || null;
       }
@@ -250,8 +286,7 @@
       const res = S.solve(net.ckt, { prevStates: st.states, prevV: st.v && st.v.length === net.ckt.nodeCount ? st.v : null, tempC, budget: 400 });
       if (!res.ok) return { st: { states: {}, v: null }, vals: null, z: null };
       const vals = ys.map((y) => {
-        const cv = curve(y, ckt, net);
-        return !cv ? NaN : cv.node != null ? (cv.node ? res.v[cv.node] : 0) : qval(res, cv.c, cv.q);
+        return cval(curve(y, ckt, net), res);
       });
       return { st: { states: Object.assign({}, st.states, res.states), v: res.v }, vals, z: zid && res.el[zid] ? res.el[zid].state || null : null };
     };
@@ -450,7 +485,7 @@
       // the sweep. Its offset and amplitude only matter for the default range, which is set once)
       const comps = app.circuit.comps.map(c => (c.id === s.x.id ? withVal(c, s.x.key, null) : C.waving(c) ? withVal(c, C.srcKey(c), C.srcValue(c)) : c));
       const z = zcomp();
-      return JSON.stringify([comps, app.circuit.wires, app.circuit.nodeNames, s.x, s.ys.map(y => [y.n, y.id, y.q]), s.f || null, z && z.id, app.settings.tempC, Array.from(C.pressed)]);
+      return JSON.stringify([comps, app.circuit.wires, app.circuit.nodeNames, s.x, s.ys.map(y => [y.n, y.id, y.q, y.wi]), s.f || null, z && z.id, app.settings.tempC, Array.from(C.pressed)]);
     }
 
     /* ---------- what is measured: from the selection toolbar ---------- */
@@ -462,7 +497,8 @@
     // time: against time directly (the oscilloscope button), no value to choose
     function addY(y, time) {
       const s = sw() || { x: null, ys: [] };
-      const same = s.ys.find(o => (y.n && o.n && app.nodeAt(o.n) === app.nodeAt(y.n)) || (y.id && o.id === y.id && o.q === y.q));
+      const piece = (o) => { const f = app.net && wirePiece(app.net, o.wi); return f ? f.wid + ':' + f.k : null; };
+      const same = s.ys.find(o => (y.n && o.n && app.nodeAt(o.n) === app.nodeAt(y.n)) || (y.id && o.id === y.id && o.q === y.q) || (y.wi && o.wi && piece(o) === piece(y)));
       // (the oscilloscope asked for in a circuit simulated in time, where a sweep of a constant value is shown:
       // the plot against time takes its place)
       const timeFirst = () => { if (time && app.sim.active && s.x && !inputComp(s)) { s.x = null; delete s.f; } };
@@ -478,6 +514,8 @@
         if (nd == null || nd === 0) { app.dropCheckpoint(); app.toast(t('sw_ground')); return; }
         if (/^N\d+$/.test(app.net.nodes[nd].name)) (app.circuit.nodeNames = app.circuit.nodeNames || []).push({ x: y.n[0], y: y.n[1], name: letters() });
       }
+      // a wire: its current gets a name, W1, W2… (drawn on the circuit, by the wire)
+      if (y.wi) { const used = new Set(s.ys.map(o => o.nm)); let k = 1; while (used.has('W' + k)) k++; y.nm = 'W' + k; }
       const usedC = new Set(s.ys.map(o => o.c));
       let ci = 0;
       while (usedC.has(ci)) ci++;
@@ -499,19 +537,31 @@
     stage.appendChild(menu);
     const closeMenu = () => { menu.hidden = true; };
     document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('[data-act=sweep]')) closeMenu(); }, true);
+    // (a wire: the voltage of its node, the current in each piece of it whose current the circuit sets; the
+    // direction read is the one of the current now, so that it starts positive, as the arrow on the circuit)
+    function wireChoices(w) {
+      const nd = app.net && app.net.wireNode.get(w.id);
+      const out = nd ? [{ html: sub('V_' + app.net.nodes[nd].name), y: { n: [w.x1, w.y1] } }] : [];
+      const pieces = (app.wireCur && app.wireCur.get(w.id)) || [];
+      pieces.forEach((p, k) => {
+        if (p.loop) return;
+        const fw = !(p.i < -1e-12);
+        out.push({ html: esc(tp('sw_wire_i')) + (pieces.length > 1 ? ' (' + (k + 1) + ')' : ''), y: { wi: fw ? [p.x1, p.y1, p.x2, p.y2] : [p.x2, p.y2, p.x1, p.y1] } });
+      });
+      // (nothing to read: the toast of the node of the ground)
+      return out.length ? out : [{ y: { n: [w.x1, w.y1] } }];
+    }
     function fromSelection(anchor, time) {
       const id = Array.from(app.sel)[0];
       const w = app.circuit.wires.find(q => q.id === id);
-      if (w) { addY({ n: [w.x1, w.y1] }, time); return; }
-      const c = app.circuit.comps.find(q => q.id === id);
-      if (!c) return;
-      const qs = quantities(c);
+      const c = !w && app.circuit.comps.find(q => q.id === id);
+      const qs = w ? wireChoices(w) : c ? quantities(c).map(q => ({ html: sub(q.name), y: { id: c.id, q: q.q } })) : [];
       if (!qs.length) return;
-      if (qs.length === 1) { addY({ id: c.id, q: qs[0].q }, time); return; }
+      if (qs.length === 1) { addY(qs[0].y, time); return; }
       if (!menu.hidden) { closeMenu(); return; }
       menu.innerHTML = '';
       menu.appendChild(el('div', 'swmenu-t', esc(tp('sw_measure'))));
-      for (const q of qs) menu.appendChild(btn('<span>' + sub(q.name) + '</span>', () => { closeMenu(); addY({ id: c.id, q: q.q }, time); }));
+      for (const q of qs) menu.appendChild(btn('<span>' + q.html + '</span>', () => { closeMenu(); addY(q.y, time); }));
       menu.hidden = false;
       const st = stage.getBoundingClientRect(), b = anchor.getBoundingClientRect();
       const mw = menu.offsetWidth, mh = menu.offsetHeight;
@@ -855,7 +905,7 @@
       }
       // curves of components that are gone are dropped; a swept component that is gone: pick another one
       const net = app.net;
-      s.ys = s.ys.filter(y => y.n || app.circuit.comps.some(c => c.id === y.id));
+      s.ys = s.ys.filter(y => y.n || (y.wi ? !net || wirePiece(net, y.wi) : app.circuit.comps.some(c => c.id === y.id)));
       if (!s.ys.length) { delete app.circuit.sweep; win.hidden = true; stopPick(); return; }
       if (s.x && !xcomp()) s.x = null;
       // (a range with equal limits shows nothing: the default one instead)
@@ -926,7 +976,7 @@
       // they come on pause, and they are worked out for the instant reached
       const playing = app.waving() && !C.wave.paused;
       const key = JSON.stringify([playing ? app.circuit.comps : app.circuit.comps.map(c => (C.waving(c) ? withVal(c, C.srcKey(c), C.srcValue(c)) : C.clocked(c) ? held(c) : c)), app.circuit.wires, app.circuit.nodeNames,
-        s.ys.map(y => [y.n, y.id, y.q, y.c]), playing ? 'play' : res && res.states, app.settings.tempC, Array.from(C.pressed), DCS.i18n.getLang(), axisU]);
+        s.ys.map(y => [y.n, y.id, y.q, y.wi, y.c]), playing ? 'play' : res && res.states, app.settings.tempC, Array.from(C.pressed), DCS.i18n.getLang(), axisU]);
       if (key === eqKey && !eqrow.hidden) return;
       if (playing) {
         eqKey = key;
@@ -969,7 +1019,7 @@
     }
     function timeKey(s) {
       const z = zcomp();
-      return JSON.stringify([app.circuit.comps, app.circuit.wires, app.circuit.nodeNames, s.ys.map(y => [y.n, y.id, y.q]), s.x && s.x.id, z && z.id, app.settings.tempC, Array.from(C.pressed), page()]);
+      return JSON.stringify([app.circuit.comps, app.circuit.wires, app.circuit.nodeNames, s.ys.map(y => [y.n, y.id, y.q, y.wi]), s.x && s.x.id, z && z.id, app.settings.tempC, Array.from(C.pressed), page()]);
     }
     function safeTime(s, n) {
       const sp = span(), z = zcomp();
@@ -984,18 +1034,18 @@
     function simData(s) {
       const z = zcomp();
       const wires = s.ys.some(y => { const c = y.id && compById(y.id); return c && C.isSwitch(c); });
-      const cvsOf = (net) => { let v = cvMemo.get(net); if (!v || v.key !== s.ys.length + '|' + s.ys.map(y => y.id + y.q + y.n).join()) { v = { key: s.ys.length + '|' + s.ys.map(y => y.id + y.q + y.n).join(), cvs: s.ys.map(y => curve(y, app.circuit, net)) }; cvMemo.set(net, v); } return v.cvs; };
+      const cvsOf = (net) => { let v = cvMemo.get(net); if (!v || v.key !== s.ys.length + '|' + s.ys.map(y => y.id + y.q + y.n + y.wi).join()) { v = { key: s.ys.length + '|' + s.ys.map(y => y.id + y.q + y.n + y.wi).join(), cvs: s.ys.map(y => curve(y, app.circuit, net)) }; cvMemo.set(net, v); } return v.cvs; };
       let d = null;
       try {
         d = app.sim.series(s.ys.length, (res, net) => {
           net = net || app.net;
           if (wires || !res.dressed) app.dress(res, net, wires);
-          return cvsOf(net).map(cv => (!cv ? NaN : cv.node != null ? (cv.node ? res.v[cv.node] : 0) : qval(res, cv.c, cv.q)));
-        }, z && z.id, JSON.stringify([s.ys.map(y => [y.n, y.id, y.q]), wires]), (imp, net) => {
+          return cvsOf(net).map(cv => cval(cv, res));
+        }, z && z.id, JSON.stringify([s.ys.map(y => [y.n, y.id, y.q, y.wi]), wires]), (imp, net) => {
           // (the impulses of an instant: areas, read as the values are, with the same signs)
           net = net || app.net;
           if (wires || !imp.dressed) app.dress(imp, net, wires);
-          return cvsOf(net).map(cv => { const a = !cv ? 0 : cv.node != null ? (cv.node ? imp.v[cv.node] : 0) : cv.q === 'v' || cv.q === 'i' ? qval(imp, cv.c, cv.q) : 0; return isFinite(a) ? a : 0; });
+          return cvsOf(net).map(cv => { const a = !cv ? 0 : cv.wid ? wireI(cv, imp) : cv.node != null ? (cv.node ? imp.v[cv.node] : 0) : cv.q === 'v' || cv.q === 'i' ? qval(imp, cv.c, cv.q) : 0; return isFinite(a) ? a : 0; });
         });
       } catch (e) { console.error(e); d = null; }
       if (!d) return null;
@@ -1062,7 +1112,7 @@
     let prKey = '', prVal = null;
     function periodRange(s, cvs) {
       if (!app.circuit.comps.some(c => C.varying(c) && c.id !== s.x.id)) return null;
-      const key = JSON.stringify([app.circuit.comps, app.circuit.wires, app.circuit.nodeNames, s.x, s.ys.map(y => [y.n, y.id, y.q]), s.f || null, axisU, app.settings.tempC, Array.from(C.pressed)]);
+      const key = JSON.stringify([app.circuit.comps, app.circuit.wires, app.circuit.nodeNames, s.x, s.ys.map(y => [y.n, y.id, y.q, y.wi]), s.f || null, axisU, app.settings.tempC, Array.from(C.pressed)]);
       if (key === prKey) return prVal;
       const vs = [];
       const t0 = C.wave.t;
@@ -1102,8 +1152,7 @@
       const res = app.result && app.result.ok ? app.result : null;
       return cvs.map(cvv => {
         if (!cvv || !res) return NaN;
-        if (cvv.node != null) return cvv.node ? res.v[cvv.node] : 0;
-        return qval(res, cvv.c, cvv.q);
+        return cval(cvv, res);
       });
     }
     // the values now on the curves against a swept value. With capacitors or inductors these curves are those of
@@ -1114,7 +1163,7 @@
       if (!app.sim.active) return now(cvs);
       const c = xcomp(), s = sw();
       if (!c || !s || !app.net) return now(cvs);
-      const key = valNow(c, s.x.key) + '|' + C.wave.t * (app.circuit.comps.some(C.varying) ? 1 : 0) + '|' + JSON.stringify(s.ys.map(y => [y.n, y.id, y.q]));
+      const key = valNow(c, s.x.key) + '|' + C.wave.t * (app.circuit.comps.some(C.varying) ? 1 : 0) + '|' + JSON.stringify(s.ys.map(y => [y.n, y.id, y.q, y.wi]));
       if (!dcMemo || dcMemo.net !== app.net || dcMemo.key !== key) {
         let vals = null;
         try { vals = valuesAt(valNow(c, s.x.key), cvs); } catch (e) { vals = null; }
@@ -1141,7 +1190,7 @@
         if (!cvs[j]) return NaN;
         const cv2 = curve(y, ckt, net);
         if (!cv2) return NaN;
-        return cv2.node != null ? (cv2.node ? res.v[cv2.node] : 0) : qval(res, cv2.c, cv2.q);
+        return cval(cv2, res);
       });
     }
     // the slope of every curve at the present value: dY/dX by a small step on each side
@@ -1384,7 +1433,7 @@
       // a transient: the vertical scale covers what was seen since it started (it only grows: the curves do not
       // swell and shrink as the pages go by, and a small ripple is not blown up to the whole plot)
       if (app.sim.active && app.sim.mode() === 'tr' && isFinite(lo)) {
-        const hk = app.sim.epoch + '|' + axisU + '|' + s.ys.map(y => y.id + y.q + (y.n || '')).join();
+        const hk = app.sim.epoch + '|' + axisU + '|' + s.ys.map(y => y.id + y.q + (y.n || '') + (y.wi || '')).join();
         const h = yHold[axisU];
         if (h && h.key === hk) { lo = Math.min(lo, h.lo); hi = Math.max(hi, h.hi); }
         yHold[axisU] = { key: hk, lo, hi };
@@ -1590,6 +1639,12 @@
       const out = [];
       const fam = !!fcomp();
       for (const y of s.ys) {
+        // (a wire: an arrow in the middle of the piece, in the direction read, and its name I_W1…)
+        if (y.wi) {
+          if (!wirePiece(app.net, y.wi)) continue;
+          out.push({ pt: [(y.wi[0] + y.wi[2]) / 2, (y.wi[1] + y.wi[3]) / 2], dir: [y.wi[2] - y.wi[0], y.wi[3] - y.wi[1]], name: 'I', sub: y.nm || 'W', color: fam ? DCS.render.colors().fg : DCS.iv.slot(y.c) });
+          continue;
+        }
         if (!y.n) continue;
         const nd = app.net.nodeOf(y.n[0], y.n[1]);
         if (nd == null) continue;

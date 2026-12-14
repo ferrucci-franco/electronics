@@ -221,7 +221,8 @@
    * belongs to a loop of ideal wires carries an indeterminate circulating current, marked `loop` (the value
    * given then is the share of a resistance proportional to the length, used only by the animation).
    * The ground symbols of the reference node are joined through a hidden "earth" vertex. */
-  function wireCurrents(net, res, solver) {
+  // (only: the currents of the wires of that node alone, for a curve against time)
+  function wireCurrents(net, res, solver, only) {
     const out = new Map(); // wire id -> array of {x1, y1, x2, y2, i, loop}; i > 0 from (x1, y1) to (x2, y2)
     out.sw = new Map();    // closed switch id -> its piece (a wire from terminal 1 to terminal 2)
     if (!res || !res.ok) return out;
@@ -229,6 +230,7 @@
     const closed = new Set((net.closedSw || []).map(c => c.id));
     for (const c of net.closedSw || []) {
       const [a, b] = (net.swPair && net.swPair.get(c.id)) || net.compTerms.get(c.id);
+      if (only != null && net.pointNode.get(a.k) !== only) continue;
       const piece = { sw: c, x1: a.x, y1: a.y, x2: b.x, y2: b.y, i: 0, loop: false };
       out.sw.set(c.id, piece);
       const nd = net.pointNode.get(a.k);
@@ -236,6 +238,7 @@
       byNode.get(nd).push(piece);
     }
     for (const w of net.wires) {
+      if (only != null && net.wireNode.get(w.id) !== only) continue;
       const pts = [[w.x1, w.y1]].concat(net.inner.get(w.id).map(p => [p.x, p.y]), [[w.x2, w.y2]]);
       const pieces = [];
       for (let i = 0; i + 1 < pts.length; i++) pieces.push({ w, x1: pts[i][0], y1: pts[i][1], x2: pts[i + 1][0], y2: pts[i + 1][1], i: 0, loop: false });

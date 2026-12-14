@@ -452,6 +452,7 @@
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
       for (const pr of S.probes) {
         const sx = pr.pt[0] * s + view.ox, sy = pr.pt[1] * s + view.oy;
+        if (pr.dir) { this.drawCurrentProbe(pr, sx, sy, fontPx, col); continue; }
         const w = Math.max(fontPx + 6, ctx.measureText(pr.name).width + 10), h = fontPx + 6;
         const fx = sx + 7, fy = sy - 9 - h;
         ctx.strokeStyle = pr.color; ctx.lineWidth = 2;
@@ -804,6 +805,34 @@
 
   /* reference marks of a two-terminal element: + and − of V at the chosen terminals, the arrow of I in the
    * chosen direction (both can be tapped to flip them), and the values with their sign */
+  // the probe of the current of a wire: an arrow on the wire in the direction read and a flag I_W1 beside it,
+  // in the colour of the curve (canvas in screen pixels)
+  Renderer.prototype.drawCurrentProbe = function (pr, sx, sy, fontPx, col) {
+    const ctx = this.ctx, L = Math.hypot(pr.dir[0], pr.dir[1]) || 1, ux = pr.dir[0] / L, uy = pr.dir[1] / L;
+    const a = 7, b = 5.5;
+    const tri = (k) => { ctx.beginPath(); ctx.moveTo(sx + ux * a * k, sy + uy * a * k); ctx.lineTo(sx - ux * a * k - uy * b * k, sy - uy * a * k + ux * b * k); ctx.lineTo(sx - ux * a * k + uy * b * k, sy - uy * a * k - ux * b * k); ctx.closePath(); ctx.fill(); };
+    ctx.fillStyle = col.bg; tri(1.35);
+    ctx.fillStyle = pr.color; tri(1);
+    // the flag on the side of the wire away from the arrow's tip, above or to the right
+    const fs = Math.round(fontPx * 0.75);
+    ctx.font = `700 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
+    const w1 = ctx.measureText(pr.name).width;
+    ctx.font = `700 ${fs}px ui-sans-serif, system-ui, sans-serif`;
+    const w2 = ctx.measureText(pr.sub).width;
+    const w = w1 + w2 + 11, h = fontPx + 6;
+    const vert = Math.abs(uy) > Math.abs(ux);
+    const fx = vert ? sx + 10 : sx - w / 2, fy = vert ? sy - h / 2 : sy - 12 - h;
+    ctx.fillStyle = pr.color;
+    roundRect(ctx, fx, fy, w, h, 5); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.font = `700 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.fillText(pr.name, fx + 5, fy + h / 2 + 0.5);
+    ctx.font = `700 ${fs}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.fillText(pr.sub, fx + 6 + w1, fy + h / 2 + fs * 0.35);
+    ctx.textAlign = 'center';
+    ctx.font = `700 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
+  };
+
   // the node whose tag (voltage tag, sweep probe) is under a screen point, or null
   Renderer.prototype.nodeTagAt = function (sx, sy) {
     for (const t of this.nodeTags || []) if (sx >= t.r[0] - 2 && sx <= t.r[2] + 2 && sy >= t.r[1] - 2 && sy <= t.r[3] + 2) return t.node;
