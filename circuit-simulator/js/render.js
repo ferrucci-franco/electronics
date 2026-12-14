@@ -13,7 +13,8 @@
       accent: g('--accent'), sel: g('--sel'), volt: g('--c-volt'), cur: g('--c-cur'), pabs: g('--c-pabs'),
       pgen: g('--c-pgen'), tagBg: g('--tag-bg'), port: g('--c-port'), dot: g('--c-dot'), vpos: g('--c-vpos'),
       vneg: g('--c-vneg'), meterBg: g('--meter-bg'), meterFg: g('--meter-fg'), err: g('--c-err'), hover: g('--hover'),
-      don: g('--c-don'), dmid: g('--c-dmid'), doff: g('--c-doff'), dhi: g('--d-hi'), dlo: g('--d-lo')
+      don: g('--c-don'), dmid: g('--c-dmid'), doff: g('--c-doff'), dhi: g('--d-hi'), dlo: g('--d-lo'),
+      ph: [g('--c-L1'), g('--c-L2'), g('--c-L3')]
     };
   }
 
@@ -374,6 +375,26 @@
       ctx.globalAlpha = 1;
     }
 
+    // the clamps of an analyser: a thin dotted line from each clamp to its socket on the nearest analyser
+    // (the lead of the clamp, not a wire: it carries no current of the circuit)
+    {
+      const ans = S.circuit.comps.filter(c => c.type === 'analyzer');
+      if (ans.length) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.lineWidth = 1.1; ctx.setLineDash([2, 4]); ctx.globalAlpha = 0.8;
+        for (const k of S.circuit.comps) {
+          if (k.type !== 'clamp') continue;
+          let a = null, bd = Infinity;
+          for (const q of ans) { const d = Math.hypot(q.x - k.x, q.y - k.y); if (d < bd) { bd = d; a = q; } }
+          const n = Math.max(0, Math.min(2, (+k.props.n || 1) - 1));
+          const p = C.toWorld(a, 2.55, -2.2 + 1.2 * n);
+          ctx.strokeStyle = (col.ph && col.ph[n]) || col.muted;
+          ctx.beginPath(); ctx.moveTo(k.x * s + view.ox, k.y * s + view.oy); ctx.lineTo(p[0] * s + view.ox, p[1] * s + view.oy); ctx.stroke();
+        }
+        ctx.setLineDash([]); ctx.globalAlpha = 1;
+      }
+    }
+
     // junction dots and open terminals
     if (net) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -582,6 +603,21 @@
       opts.push({ blocks: [at(mx, y0 - 0.35, 0, -1, all)], marks: [], penalty: 0.5 });
       opts.push({ blocks: [at(mx, y0 - 0.35, 0, -1, nameLines), at(mx, y1 + 0.35, 0, 1, lines)], marks: [], penalty: 1 });
       opts.push({ blocks: [at(xs, y0 + 0.4, away, 0, nameLines), at(xs, y1 - 0.4 - 0.5 * Math.max(0, lines.length - 2), away, 0, lines)], marks: [], penalty: 1 });
+      return opts;
+    }
+
+    // the analyser: on the circuit only a short reading, the total active power (the rest on its screen, in
+    // the panel); a clamp: its name only (its number is on its symbol)
+    if (c.type === 'analyzer' || c.type === 'clamp') {
+      const m = c.type === 'analyzer' && S.pw && S.pw.meters && S.pw.meters[c.id];
+      const lines = m && m.mode ? [{ text: (m.mode === '1' ? 'P ' : 'P\u03a3 ') + fmt(m.total.P, 'W'), color: col.pabs, mono: true, box: true }] : [];
+      const [x0, y0, x1, y1] = T.box, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      const at = (lx, ly, dx, dy, ls) => { const p = C.toWorld(c, lx, ly); return { wx: p[0], wy: p[1], dir: worldDir(c, dx, dy), lines: ls }; };
+      const all = c.type === 'clamp' ? [] : nameLines.concat(lines);
+      opts.push({ blocks: [at(mx, y0 - 0.3, 0, -1, all)], marks: [] });
+      opts.push({ blocks: [at(x1 + 0.3, my, 1, 0, all)], marks: [], penalty: 0.4 });
+      opts.push({ blocks: [at(x0 - 0.3, my, -1, 0, all)], marks: [], penalty: 0.4 });
+      if (c.type === 'clamp') opts.push({ blocks: [at(mx, y1 + 0.3, 0, 1, all)], marks: [], penalty: 0.6 });
       return opts;
     }
 

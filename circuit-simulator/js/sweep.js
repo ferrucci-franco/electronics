@@ -90,7 +90,8 @@
   function quantities(c) {
     const n = c.name, q = (k, lab, u) => ({ q: k, name: lab, u });
     switch (c.type) {
-      case 'ground': return [];
+      // (the analyser and its clamps: instruments, nothing of their own to plot)
+      case 'ground': case 'analyzer': case 'clamp': return [];
       case 'bjt': {
         const p = c.props.pol === 'pnp';
         return [q('vbe', (p ? 'V_EB' : 'V_BE') + ' (' + n + ')', 'V'), q('vce', (p ? 'V_EC' : 'V_CE') + ' (' + n + ')', 'V'),
@@ -322,6 +323,25 @@
   }
 
   /* ---------- the window ---------- */
+  /* The mean (or the RMS value) of a curve over the whole periods T at the end of its samples (ts, ys):
+   * trapezoids; null when the samples cover less than one period. */
+  function levelOf(ts, ys, T, rms) {
+    const n = ts.length;
+    if (n < 2) return null;
+    const np = Math.floor((ts[n - 1] - ts[0]) / T + 1e-6);
+    if (np < 1) return null;
+    const t0 = ts[n - 1] - np * T;
+    let k = n - 1;
+    while (k > 0 && ts[k - 1] >= t0 - 1e-9 * T) k--;
+    let s = 0, w = 0;
+    for (; k < n - 1; k++) {
+      const a = ys[k], b = ys[k + 1], dt = ts[k + 1] - ts[k];
+      if (!isFinite(a) || !isFinite(b) || !(dt > 0)) continue;
+      s += (rms ? a * a + b * b : a + b) * dt / 2; w += dt;
+    }
+    if (!(w > 0)) return null;
+    return rms ? Math.sqrt(s / w) : s / w;
+  }
   function init(app, ui) {
     const t = (k, p) => app.t(k, p), tp = (k, p) => app.tp(k, p);
     const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -366,7 +386,13 @@
     const tzOut = btn('<svg viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>', () => app.simZoom(1), 'sw-tz');
     const tzIn = btn('<svg viewBox="0 0 24 24"><path d="M3 12h6M21 12h-6M6 8l4 4-4 4M18 8l-4 4 4 4"/></svg>', () => app.simZoom(-1), 'sw-tz');
     ghostB.title = tp('mon_ghost');
-    head.appendChild(title); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(pinB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
+    /* the levels of the curves in the periodic steady state: a dashed line at the mean of a power (P) and at the
+     * RMS value of a voltage or a current, one per curve in its colour (by default on the electrotechnics
+     * sheets; kept with the plot) */
+    const levelT = () => (app.sim.active && app.sim.mode() === 'ss' && app.sim.ss && app.sim.ss.T > 0 ? app.sim.ss.T : 0);
+    const levelsOn = (s) => (s && s.lv != null ? !!s.lv : app.power());
+    const lvB = btn('<span class="sw-lv">x̄</span>', () => { const s = sw(); if (!s) return; s.lv = !levelsOn(s); lvB.classList.toggle('on', s.lv); draw(); }, 'sw-lvb');
+    head.appendChild(title); head.appendChild(lvB); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(pinB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
     const xrow = el('div', 'sw-x');
     const orow = el('div', 'sw-x sw-opt');
     const legend = el('div', 'sw-legend');
@@ -940,6 +966,8 @@
       timeB.hidden = !(s.x && inputComp(s));
       timeB.classList.toggle('on', !!s.t); timeB.title = tp('sw_time_tip');
       tzIn.hidden = tzOut.hidden = !s.t || !span();
+      lvB.hidden = !s.t || !levelT();
+      lvB.classList.toggle('on', levelsOn(s)); lvB.title = tp('sw_lv_tip');
       if (!tzIn.hidden) { const sp = U.format(span(), 's', { trim: true }); tzIn.title = tp('sw_tz_in', { t: sp }); tzOut.title = tp('sw_tz_out', { t: sp }); }
       // (the equations are those of the DC circuit: not for a circuit with capacitors or inductors)
       eqB.hidden = app.sim.active;
@@ -1231,7 +1259,7 @@
         if (!s || !s.t) { read.innerHTML = ''; return; }
         // against time only: the instant (the values are on the circuit, next to each component)
         const sp = span();
-        const parts = sp ? ['<b class="sw-it"><i>t</i> = ' + slot(U.format(Math.max(0, C.wave.t - (tdata ? tdata.t0 : page() * sp)), 's', { digits: 3 })) + '</b>'] : [];
+        const parts = sp && app.instants() ? ['<b class="sw-it"><i>t</i> = ' + slot(U.format(Math.max(0, C.wave.t - (tdata ? tdata.t0 : page() * sp)), 's', { digits: 3 })) + '</b>'] : [];
         const zc = zcomp(), res = app.result && app.result.ok ? app.result : null;
         if (zc && res && res.el[zc.id] && zoneSet(zc)[res.el[zc.id].state]) parts.push(esc(zc.name) + ' ' + esc(t(zoneSet(zc)[res.el[zc.id].state][0])));
         read.innerHTML = parts.map((x) => '<span class="sw-p">' + x + '</span>').join('');
@@ -1435,7 +1463,7 @@
         if (!cvs[j] || cvs[j].u !== axisU || !tdata.ys[j]) return;
         const color = fam ? (act >= 0 ? DCS.iv.slot(act) : col.fg) : DCS.iv.slot(y.c);
         add(tdata.ys[j], { name: cvs[j].name, color, dash: fam ? DASHES[dashIdx(s, y)] : null, width: 2 });
-        if (isFinite(vals[j])) points.push({ v: tnow, i: vals[j], small: true, color });
+        if (isFinite(vals[j]) && app.instants()) points.push({ v: tnow, i: vals[j], small: true, color });
       });
       // (steady state, and every curve of this plot is in a part of the circuit that has none: said here, rather
       // than an empty plot)
@@ -1492,9 +1520,21 @@
       }
       const yn = cvs.filter(q => q && q.u === axisU);
       const gv = xc ? guide(s, cvs, vals) : null;
+      // the levels: over the whole periods of the page (mean of a power, RMS value of a voltage or a current)
+      const lv = [], Tl = levelT();
+      if (Tl && !fam && levelsOn(s)) {
+        const D = tdata.full || tdata;
+        s.ys.forEach((y, j) => {
+          if (!cvs[j] || cvs[j].u !== axisU || !D.ys[j]) return;
+          const u = cvs[j].u, v = levelOf(D.ts, D.ys[j], Tl, u !== 'W');
+          if (v == null) return;
+          lv.push({ hz: v, level: true, color: DCS.iv.slot(y.c), label: (u === 'W' ? 'P' : tp(u === 'V' ? 'sw_vrms' : 'sw_irms')) + ' ' + U.format(v, u, { digits: 3, trim: true }) });
+        });
+      }
       const sp1 = {
         win: { v0: 0, v1: tdata.span, i0: yw.i0, i1: yw.i1 }, xlab: 't', ylab: yn.length === 1 ? yn[0].name : axisU, xu: 's', yu: axisU,
-        series, points, lines: gv == null ? [{ vt: tnow, thin: 1 }] : [{ vt: tnow, thin: 1 }, { hz: gv, thin: 1 }], regions, tight: tight(), offMarks: true, impulses
+        // (the instant: not on an electrotechnics sheet with no diode, where only the RMS values count)
+        series, points, lines: (app.instants() ? [{ vt: tnow, thin: 1 }] : []).concat(gv == null ? [] : [{ hz: gv, thin: 1 }], lv), regions, tight: tight(), offMarks: true, impulses
       };
       if (main) tspec = sp1;
       DCS.iv.draw(tcv, sp1, null);

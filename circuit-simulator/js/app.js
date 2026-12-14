@@ -147,6 +147,10 @@
   // an electrotechnics sheet (circuit.kind === 'power'): the analog engine, always in the periodic steady state,
   // read in RMS values and powers (pui.js), with the network of the sheet (circuit.ac: f, V phase, U line)
   app.power = () => !!(app.circuit && app.circuit.kind === 'power');
+  /* the instants: an electrotechnics sheet is in steady state and shows RMS values and mean powers, so neither
+   * the time (its pill, its speed, play / pause) nor the cursor of the oscilloscope; unless a diode is in the
+   * circuit: then the instant tells when it conducts (its colour with the flow, the cursor on the curves) */
+  app.instants = () => !app.power() || app.circuit.comps.some(C.isDiode);
   app.kind = () => (app.digital() ? 'digital' : app.power() ? 'power' : 'analog');
   app.pw = null;
   app.dig = { st: LG.newState(), t: 0, paused: true, model: null, cv: {} };
@@ -728,7 +732,8 @@
       if (sim.mode() === 'ss' && sim.ss && sim.ss.dc && !res.ok) out.push({ level: 'info', text: app.t('iss_ss_dc'), ids: [] });
       if (sim.note) for (const j of sim.note.jumps) out.push({ level: 'info', text: app.t(j.kind === 'L' ? 'iss_jump_l' : 'iss_jump_c', { ids: name(j.id), a: U.format(j.from, j.kind === 'L' ? 'A' : 'V'), b: U.format(j.to, j.kind === 'L' ? 'A' : 'V') }), ids: [j.id] });
     }
-    if (app.net && app.net.openTerms.length) out.push({ level: 'info', text: app.t('iss_openterm'), ids: [] });
+    // (the inputs of an analyser not wired: a use of it, single-phase or without neutral, not a loose end)
+    if (app.net && app.net.openTerms.some(o => { const c = app.circuit.comps.find(q => q.id === o[2]); return !c || c.type !== 'analyzer'; })) out.push({ level: 'info', text: app.t('iss_openterm'), ids: [] });
     return out;
   };
 
@@ -1545,6 +1550,7 @@
       const x = sw.x && ids.has(String(sw.x.id)) && typeof sw.x.key === 'string' && isFinite(sw.x.from) && isFinite(sw.x.to) ? { id: String(sw.x.id), key: sw.x.key, from: +sw.x.from, to: +sw.x.to, log: !!sw.x.log } : null;
       if (ys.length) clean.sweep = { x, ys };
       if (ys.length && sw.t) clean.sweep.t = 1;   // the plot against time
+      if (ys.length && (sw.lv === true || sw.lv === false)) clean.sweep.lv = sw.lv;   // (its levels shown or not)
       const f = sw.f;
       if (ys.length && f && ids.has(String(f.id)) && typeof f.key === 'string' && Array.isArray(f.vals)) {
         const vals = f.vals.map(Number).filter(isFinite).slice(0, 6);
@@ -1593,6 +1599,7 @@
       if (sw.f) o.s.f = [ix(sw.f.id), sw.f.key, sw.f.vals];
       if (sw.z !== undefined) o.s.z = sw.z === '' ? -1 : ix(sw.z);
       if (sw.t) o.s.t = 1;
+      if (sw.lv === true || sw.lv === false) o.s.l = sw.lv ? 1 : 0;
     }
     if (app.circuit.sim) o.m = app.circuit.sim;
     if (app.circuit.kind) { o.k = app.circuit.kind; if (app.circuit.radix) o.x = app.circuit.radix; if (app.circuit.chrono) o.h = 1; }
@@ -1611,6 +1618,7 @@
       if (o.s.f) out.sweep.f = { id: id(o.s.f[0]), key: o.s.f[1], vals: o.s.f[2] };
       if (o.s.z !== undefined) out.sweep.z = o.s.z < 0 ? '' : id(o.s.z);
       if (o.s.t) out.sweep.t = 1;
+      if (o.s.l === 0 || o.s.l === 1) out.sweep.lv = !!o.s.l;
     }
     if (o.m) out.sim = o.m;
     if (o.k) { out.kind = o.k; if (o.x) out.radix = o.x; if (o.h) out.chrono = 1; }

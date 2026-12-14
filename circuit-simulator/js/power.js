@@ -243,8 +243,61 @@
     return str + ' ' + p + unit;
   }
 
+  /* ---------- the power analyser (a Qualistar-like instrument wired by the student) ----------
+   * vL: the potentials of its inputs L1, L2, L3 (null: not connected), vN: that of N (null: not connected),
+   * iL: the currents of its clamps 1, 2, 3 (null: no clamp; arrow = positive direction). What it shows depends on
+   * how it is wired, as the real one:
+   *   '1'  single phase (L1, N, clamp 1): one phase;
+   *   '3N' three phase with neutral: each phase (V to N, its clamp), the totals (P = ΣP, Q = ΣQ₁, S = ΣS);
+   *   '3'  three phase without neutral: line-to-line voltages and the totals only (two-wattmeter method).
+   * The connection errors are not corrected: a clamp turned over gives a negative P on its phase. Each phase also
+   * carries its harmonics 1…25 (V to N, or to the middle of the three lines without N) and its fundamentals. */
+  function meter(vL, vN, iL) {
+    const n = (vL[0] || vN || iL[0] || []).length || N_DEF;
+    const zero = new Float64Array(n), sub = (a, b) => a.map((x, k) => x - b[k]);
+    const has = vL.map(v => !!v), I = iL.map(i => i || zero);
+    let mode;
+    if (has[0] && has[1] && has[2]) mode = vN ? '3N' : '3';
+    else if ((has[0] || has[1] || has[2]) && vN) mode = '1';
+    else return { mode: null };
+    if (mode === '1') {
+      const k = has.indexOf(true), a = analyze(sub(vL[k], vN), I[k], { harm: true });
+      return { mode, k, ph: [a], total: a, U: null };
+    }
+    const v = vL.map(x => x);
+    const U = [0, 1, 2].map(k => rms(sub(v[k], v[(k + 1) % 3])));
+    // (without N: the voltages of the phases to the middle of the three lines, for the phasors and the spectrum)
+    const ref = vN || v[0].map((x, k) => (x + v[1][k] + v[2][k]) / 3);
+    const ph = [0, 1, 2].map(k => analyze(sub(v[k], ref), I[k], { harm: true }));
+    let total;
+    if (mode === '3N') total = totals(ph.reduce((s, a) => s + a.P, 0), ph.reduce((s, a) => s + a.Q, 0), ph.reduce((s, a) => s + a.S, 0));
+    else total = threePhase3W(sub(v[0], v[1]), sub(v[1], v[2]), sub(v[2], v[0]), I[0], I[1], I[2]).total;
+    return { mode, ph, total, U };
+  }
+
+  /* ---------- the loads that deform the current ----------
+   * A non-linear load of two terminals: a small series resistance, a bridge of four diodes, a capacitor and a
+   * resistance on the DC side (an LED lamp, a compact fluorescent lamp, the supply of a PC without power factor
+   * correction), or an incandescent lamp (a resistance). Everything scales with the resistance level R: at the
+   * rated voltage the power is κ·Uₙ²/R, so R = κ·Uₙ²/Pₙ; k = ωRC and rs = Rs/R set the shape of the current
+   * (calibrated on the steady state of the engine: PF and THD of the current at 230 V 50 Hz in the comments). */
+  const NLOAD = {
+    led: { kappa: 1.7893, k: 20, rs: 0.005, Pn: 10 },    // PF 0.56, THD 143 %
+    cfl: { kappa: 1.4204, k: 5, rs: 0.002, Pn: 15 },     // PF 0.62, THD 100 %
+    psu: { kappa: 1.7251, k: 20, rs: 0.02, Pn: 200 },    // PF 0.67, THD 108 %
+    inc: { Pn: 60 }                                      // PF 1, D = 0
+  };
+  // the parts of a non-linear load: { R } (a resistance) or { Rs, R, C }
+  function nlParts(preset, Un, Pn, f) {
+    const q = NLOAD[preset] || NLOAD.led;
+    if (!(Un > 0) || !(Pn > 0)) return null;
+    if (!q.kappa) return { R: Un * Un / Pn };
+    const R = q.kappa * Un * Un / Pn;
+    return { R, Rs: q.rs * R, C: q.k / (2 * Math.PI * f * R) };
+  }
+
   const api = { uniform, mean, rms, meanProd, harmonic, harmonics, thd, analyze, threePhaseN, threePhase3W, totals, boucherot,
-    plateZ, plateZQ, bankC, series, damp, LOSS, motorPQ, motorZ, fmtPow, wrap, N_DEF, NH, D_ZERO, Q0_FRAC };
+    plateZ, plateZQ, bankC, series, damp, LOSS, motorPQ, motorZ, fmtPow, wrap, meter, NLOAD, nlParts, N_DEF, NH, D_ZERO, Q0_FRAC };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).power = api;
 })(typeof window !== 'undefined' ? window : globalThis);

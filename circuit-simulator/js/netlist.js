@@ -260,6 +260,23 @@
           b.z = z; b.U = U;
           break;
         }
+        // a load that deforms the current: a series resistance, a diode bridge, C ∥ R on its DC side (P.nlParts);
+        // an incandescent lamp: a resistance
+        case 'nlload': {
+          const b = addBlock(c, n), q = PW.nlParts(pr.preset, +pr.Un, +pr.Pn, fAC);
+          if (!q) { branch(b, n, c.id + '#0', n[0], { R: 1e12, X: 0 }, n[1], ''); break; }
+          if (!q.C) { branch(b, n, c.id + '#0', n[0], { R: q.R, X: 0 }, n[1], ''); b.z = { R: q.R, X: 0 }; break; }
+          const p = newNode(), hi = newNode(), lo = newNode(), id = c.id + '#';
+          const D = (k, a, kk) => ({ type: 'D', id: id + 'D' + k, n: [a, kk], model: 'cvd', Vf: 0.8, rd: 0.05, Is: 1e-14, N: 1, bv: 0, rz: 0.05 });
+          const els = [{ type: 'R', id: id + 'Rs', n: [n[0], p], R: q.Rs }, D(1, p, hi), D(2, n[1], hi), D(3, lo, p), D(4, lo, n[1]),
+            { type: 'C', id: id + 'C', n: [hi, lo], C: q.C, v0: 0 }, { type: 'R', id: id + 'R', n: [hi, lo], R: q.R }];
+          for (const e of els) { elements.push(e); b.ids.push(e.id); e.n.forEach((m, k) => touch(b, n, m, e.id, k)); }
+          b.br.push({ n: [n[0], n[1]], cur: id + 'Rs', name: '' });
+          b.nl = q;
+          break;
+        }
+        // the power analyser: its inputs of voltage are ideal (no element; the nodes are those of its terminals);
+        // its clamps read the current of the wire they sit on (no element either)
         default: break;
       }
     }
@@ -308,6 +325,23 @@
    * given then is the share of a resistance proportional to the length, used only by the animation).
    * The ground symbols of the reference node are joined through a hidden "earth" vertex. */
   // (only: the currents of the wires of that node alone, for a curve against time)
+  /* The piece of wire a clamp of the analyser sits on, among the pieces of wireCurrents (a Map id -> pieces):
+   * the one through its point along its arrow (rot), and the sign that turns the current of the piece (from
+   * (x1, y1) to (x2, y2)) into the current in the direction of the arrow. null: not on a wire. */
+  function clampPiece(wc, c) {
+    const o = C.toWorld(c, 0, 0), e = C.toWorld(c, 1, 0), dx = e[0] - o[0], dy = e[1] - o[1];
+    let best = null;
+    for (const [id, pieces] of wc) pieces.forEach((p, j) => {
+      const ux = p.x2 - p.x1, uy = p.y2 - p.y1;
+      if (Math.abs(ux * dy - uy * dx) > 1e-9 * Math.hypot(ux, uy)) return;   // (not along the arrow)
+      const cr = (o[0] - p.x1) * uy - (o[1] - p.y1) * ux, t = (o[0] - p.x1) * ux + (o[1] - p.y1) * uy, L2 = ux * ux + uy * uy;
+      if (Math.abs(cr) > 1e-9 || t < 0 || t > L2) return;
+      // (inside a piece rather than at its end, where two pieces meet)
+      const inner = t > 0 && t < L2 ? 1 : 0;
+      if (!best || inner > best.inner) best = { id, j, s: ux * dx + uy * dy > 0 ? 1 : -1, inner };
+    });
+    return best;
+  }
   function wireCurrents(net, res, solver, only) {
     const out = new Map(); // wire id -> array of {x1, y1, x2, y2, i, loop}; i > 0 from (x1, y1) to (x2, y2)
     out.sw = new Map();    // closed switch id -> its piece (a wire from terminal 1 to terminal 2)
@@ -416,7 +450,7 @@
     return out;
   }
 
-  const api = { build, wireCurrents, key, motorU };
+  const api = { build, wireCurrents, clampPiece, key, motorU };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).netlist = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -427,6 +427,74 @@ const SCREENS = [
     });
     if (bad) throw new Error(bad);
   }, 'body'],
+  // the power analyser wired by the student, three LED lamps in Y with the neutral: it reads what the balance
+  // gives, the lamps deform the current (PF 0.5…0.6, THD > 100 %) and the neutral carries more than a line
+  ['power analyser, LED lamps and neutral', async (pg) => {
+    await power(pg, LEDS); await settle(pg);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, id = (n) => a.circuit.comps.find(q => q.name === n).id, m = a.pw && a.pw.meters[id('W1')];
+      if (!m || m.mode !== '3N') return 'analyser: mode ' + (m && m.mode);
+      const z = ['Z1', 'Z2', 'Z3'].map(n => a.pw.el[id(n)]), P = z.reduce((s, q) => s + q.P, 0);
+      if (Math.abs(m.total.P - P) > 0.005 * P) return 'analyser P = ' + m.total.P + ', balance ' + P;
+      if (!(z[0].PF > 0.5 && z[0].PF < 0.6) || !(z[0].thdI > 1)) return 'LED lamp PF ' + z[0].PF + ' THD ' + z[0].thdI;
+      const iN = m.i[0].map((x, k) => x + m.i[1][k] + m.i[2][k]);
+      return DCS.power.rms(iN) > m.ph[0].I ? '' : 'neutral current not larger than a line current';
+    });
+    if (bad) throw new Error(bad);
+    await select(pg, 'W1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true));
+  }, '#side'],
+  ['power analyser, phasors', async (pg) => {
+    await power(pg, LEDS); await settle(pg); await select(pg, 'W1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true));
+    await pg.evaluate(() => document.querySelector('[data-antab=an_tab_phasor]').click());
+  }, '#side'],
+  ['power analyser, spectrum', async (pg) => {
+    await power(pg, LEDS); await settle(pg); await select(pg, 'W1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true));
+    await pg.evaluate(() => document.querySelector('[data-antab=an_tab_spec]').click());
+    if (!(await pg.evaluate(() => !!document.querySelector('[data-anch=I1]')))) throw new Error('no channels on the spectrum');
+  }, '#side'],
+  // a clamp turned over: a negative power on its phase (the error shown, not corrected)
+  ['power analyser, clamp turned over', async (pg) => {
+    const spec = JSON.parse(JSON.stringify(LEDS));
+    spec.c.find(q => q[1] === 'K2')[4] = 2;
+    await power(pg, spec); await settle(pg);
+    const bad = await pg.evaluate(() => { const a = DCS.app, m = a.pw.meters[a.circuit.comps.find(q => q.name === 'W1').id]; return m.ph[1].P < 0 && m.ph[0].P > 0 ? '' : 'P2 = ' + m.ph[1].P; });
+    if (bad) throw new Error(bad);
+    await select(pg, 'W1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true));
+  }, '#side'],
+  // without the neutral input: three wires, the totals only (and they are still those of the balance)
+  ['power analyser, three wires', async (pg) => {
+    const spec = JSON.parse(JSON.stringify(LEDS));
+    spec.w = spec.w.filter(w => !(w[0][0] === 12 && w[0][1] === 17));
+    await power(pg, spec); await settle(pg);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, id = (n) => a.circuit.comps.find(q => q.name === n).id, m = a.pw.meters[id('W1')];
+      if (m.mode !== '3') return 'mode ' + m.mode;
+      const P = ['Z1', 'Z2', 'Z3'].reduce((s, n) => s + a.pw.el[id(n)].P, 0);
+      return Math.abs(m.total.P - P) < 0.005 * P ? '' : 'P = ' + m.total.P + ', balance ' + P;
+    });
+    if (bad) throw new Error(bad);
+    await select(pg, 'W1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true));
+  }, '#side'],
+  // the oscilloscope of a power sheet: the RMS values and the mean power as dashed levels (on by default)
+  ['power oscilloscope, levels', async (pg) => {
+    await power(pg, Object.assign({}, LEDS, { sw: { y: [['Z1', 'v'], ['Z1', 'i'], ['Z1', 'p']], t: 1 } })); await settle(pg);
+    await pg.waitForTimeout(600);
+    const bad = await pg.evaluate(() => { const b = document.querySelector('.sw-lvb'); return b && b.checkVisibility() && b.classList.contains('on') ? '' : 'no levels button, on'; });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  // steady state: RMS values only, no time (pill, speed, play / pause) and no cursor on the oscilloscope; with a
+  // diode the instant counts (when it conducts): all of them come back
+  ['power sheet, no time', async (pg) => {
+    await power(pg, Object.assign({}, RLAC, { sw: { y: [['R1', 'v']], t: 1 } })); await settle(pg); await pg.waitForTimeout(400);
+    const bad = await pg.evaluate(() => ['waveBtn', 'simbar', 'simTime'].filter(id => document.getElementById(id).checkVisibility()).join(', '));
+    if (bad) throw new Error('shown: ' + bad);
+  }, 'body'],
+  ['power sheet with a diode, time', async (pg) => {
+    await power(pg, Object.assign({}, RLAC, { c: RLAC.c.map(q => (q[1] === 'R1' ? ['diode', 'D1', 4, -4, 0] : q)), sw: { y: [['L1', 'i']], t: 1 } })); await settle(pg); await pg.waitForTimeout(400);
+    // (the pill t = … itself is left out on a narrow screen, on any sheet)
+    const bad = await pg.evaluate(() => ['waveBtn', 'simbar'].filter(id => !document.getElementById(id).checkVisibility()).join(', '));
+    if (bad) throw new Error('not shown: ' + bad);
+  }, 'body'],
   // (what has no meaning on such a sheet is not offered: no transistor in the palette, no DC sweep, no
   // transient, no node names; the value slider of the source is)
   ['power sheet, nothing out of place', async (pg) => {
@@ -434,7 +502,7 @@ const SCREENS = [
     await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
     const bad = await pg.evaluate(() => {
       const shown = (e) => !!e && e.checkVisibility(), out = [];
-      for (const b of document.querySelectorAll('#palComps .comp')) if (shown(b) && !['acv', 'src3', 'plate1', 'load3', 'bank3', 'motor', 'resistor', 'inductor', 'capacitor', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'ground'].includes(b.dataset.key)) out.push('palette: ' + b.dataset.key);
+      for (const b of document.querySelectorAll('#palComps .comp')) if (shown(b) && !['acv', 'src3', 'plate1', 'load3', 'bank3', 'motor', 'nlload', 'analyzer', 'clamp', 'resistor', 'inductor', 'capacitor', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'ground'].includes(b.dataset.key)) out.push('palette: ' + b.dataset.key);
       for (const q of ['#selbar [data-act=sweep]', '#viewbar [data-show=showNodes]', '#simMode', '#simReset']) if (shown(document.querySelector(q))) out.push(q);
       if (!shown(document.querySelector('#selbar [data-act=slider]'))) out.push('no value slider for the source');
       return out.join(', ');
@@ -459,6 +527,12 @@ const DIAG_D = { c: [['src3', 'G1', 0, 0, 0, { conn: 'D' }], ['resistor', 'R1', 
     [[3, -3], [9, -3], [9, -8], [20, -8], [20, -6]], [[3, -1], [12, -1], [12, 0], [14, 0]], [[3, 1], [26, 1], [26, 0]]] };
 const DIAG_Y = { c: [['src3', 'G1', 0, 0, 0], ['resistor', 'R1', 20, -3, 1, { R: 50 }], ['resistor', 'R2', 18, 2, 1, { R: 100 }, false, true], ['capacitor', 'C1', 22, 2, 0, { C: 40e-6 }, false, true]],
   w: [[[20, -1], [20, 0]], [[3, -3], [12, -3], [12, -6], [20, -6], [20, -5]], [[3, -1], [10, -1], [10, 6], [16, 6], [16, 4]], [[3, 1], [8, 1], [8, 7], [24, 7], [24, 4]], [[3, 3], [3, 9], [20, 9], [20, 0]]] };
+/* three LED lamps of 100 W in Y with the neutral, a power analyser wired on the lines (L1 L2 L3 N), its three
+ * clamps on the lines, their arrows toward the lamps */
+const LEDS = { c: [['src3', 'G1', 0, 0, 0], ['nlload', 'Z1', 18, 4, 1, { preset: 'led', Pn: 100 }], ['nlload', 'Z2', 22, 4, 1, { preset: 'led', Pn: 100 }], ['nlload', 'Z3', 26, 4, 1, { preset: 'led', Pn: 100 }],
+  ['analyzer', 'W1', 9, 14, 0], ['clamp', 'K1', 7, -3, 0, { n: '1' }], ['clamp', 'K2', 7, -1, 0, { n: '2' }], ['clamp', 'K3', 7, 1, 0, { n: '3' }]],
+  w: [[[12, 17], [12, 18], [14, 18], [14, 8]], [[3, -3], [18, -3], [18, 2]], [[3, -1], [22, -1], [22, 2]], [[3, 1], [26, 1], [26, 2]], [[18, 6], [22, 6], [26, 6]], [[3, 3], [3, 8], [14, 8], [14, 6], [18, 6]],
+    [[10, 17], [10, 19], [17, 19], [17, 1]], [[8, 17], [8, 20], [16, 20], [16, -1]], [[6, 17], [6, 21], [15, 21], [15, -3]]] };
 const power = (pg, spec, ac) => pg.evaluate(([spec, ac]) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'power', ac: ac || { f: 50, V: 230, U: 400 } }), { fit: true }); a.ui.syncControls(); }, [spec, ac]);
 const settle = async (pg) => { for (let k = 0; k < 40 && !(await pg.evaluate(() => !!DCS.app.pw)); k++) await pg.waitForTimeout(100); };
 

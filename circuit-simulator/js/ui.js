@@ -477,6 +477,8 @@
       if (app.digital()) { if (ui.digi) ui.digi.syncBar(); return; }
       if (app.power() && ui.pw) ui.pw.syncBar();
       if ($('simSpeed').hidden) $('simSpeed').hidden = false;
+      // (an electrotechnics sheet with no diode: no time to show)
+      if (!app.instants()) { if (!$('waveBtn').hidden) $('waveBtn').hidden = true; if (!$('simbar').hidden) $('simbar').hidden = true; return; }
       const b = $('waveBtn'), sim = app.sim, dyn = sim.active, on = dyn ? sim.runs() || (sim.mode() === 'tr') : app.waving();
       if (b.hidden === on) b.hidden = !on;
       const p = C.wave.paused;
@@ -2113,7 +2115,8 @@
         if (key === 'k') return C.depKind(c, app.circuit).sym;
         if (key === 'alpha') return 'α';
         if (key === 'beta') return 'β';
-        if (key === 'load') return 'x';
+        // (a motor: the load on its shaft, in % of its rated power)
+        if (key === 'load') return esc(t('qs_load'));
         if (key === 'Vrms') return 'V';
         // a varying source: its offset (the middle of the sine)
         return esc(key) + (C.waving(c) ? '<sub>0</sub>' : '');

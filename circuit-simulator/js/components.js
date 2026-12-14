@@ -274,6 +274,31 @@
       ],
       valueText: (c, f) => f(c.props.Pn, 'W') + ' · ' + f(c.props.Un, 'V') + '\n' + Math.round(+c.props.load) + ' %'
     },
+    /* A load that deforms the current (electrotechnics sheets): presets of usual appliances, calibrated to draw
+     * Pₙ at Uₙ (P.nlParts: a diode bridge with C ∥ R; the incandescent lamp, a resistance) */
+    nlload: {
+      prefix: 'Z', power: true, block: true, terms: [[-2, 0], [2, 0]], box: [-2, -0.75, 2, 0.75],
+      props: [
+        // (another appliance: its usual rated power)
+        { key: 'preset', type: 'select', options: ['nl_led', 'nl_cfl', 'nl_psu', 'nl_inc'], vals: ['led', 'cfl', 'psu', 'inc'], def: 'led',
+          onChange: (c) => { c.props.Pn = { led: 10, cfl: 15, psu: 200, inc: 60 }[c.props.preset] || c.props.Pn; } },
+        { key: 'Pn', unit: 'W', def: 10, min: 0.1, max: 1e6 },
+        { key: 'Un', unit: 'V', def: 230, min: 1, max: 1e6 }
+      ],
+      valueText: (c, f, tr) => (tr ? tr('nls_' + c.props.preset) : c.props.preset) + ' · ' + f(c.props.Pn, 'W')
+    },
+    /* The power analyser (electrotechnics sheets), wired by the student as the real instrument: four inputs of
+     * voltage (L1, L2, L3, N, at the bottom) and three clamps (type clamp) put on the conductors. It draws no
+     * current; what it reads is worked out from one period of the steady state (P.meter). */
+    analyzer: {
+      prefix: 'W', power: true, terms: [[-3, 3], [-1, 3], [1, 3], [3, 3]], termNames: ['L1', 'L2', 'L3', 'N'], box: [-4.2, -3.6, 4.2, 3],
+      props: []
+    },
+    // a clamp of the analyser: on a wire, its arrow along the wire (the positive direction of the current)
+    clamp: {
+      prefix: 'K', power: true, terms: [], box: [-0.75, -1.3, 1.05, 0.65],
+      props: [{ key: 'n', type: 'select', options: ['clamp_1', 'clamp_2', 'clamp_3'], vals: ['1', '2', '3'], def: '1' }]
+    },
     lamp: {
       prefix: 'LP', terms: [[-2, 0], [2, 0]], box: [-2, -2.1, 2, 1.0],
       props: [
@@ -635,6 +660,34 @@
       ys.forEach((y, k) => { P.line([[-3, y], [-2, y]]); P.text(-1.45, y - 0.42, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
       starOrDelta(P, 0.35, 0.3, 1.05, d, !d, true);
     },
+    nlload(P) {
+      P.line([[-2, 0], [-1.2, 0]]); P.line([[1.2, 0], [2, 0]]);
+      P.poly([[-1.2, -0.5], [1.2, -0.5], [1.2, 0.5], [-1.2, 0.5]], false);
+      // (a current in short peaks)
+      P.line([[-0.95, 0.1], [-0.55, 0.1], [-0.42, -0.32], [-0.3, 0.1], [0.3, 0.1], [0.42, 0.32], [0.55, 0.1], [0.95, 0.1]], 0.8);
+    },
+    analyzer(P) {
+      P.poly([[-4, -3.4], [4, -3.4], [4, 2.4], [-4, 2.4]], false);
+      // the screen
+      P.poly([[-3.4, -2.9], [1.4, -2.9], [1.4, 0.7], [-3.4, 0.7]], false);
+      const pts = [];
+      for (let k = 0; k <= 16; k++) pts.push([-3.0 + 2.0 * k / 16, -1.9 - 0.55 * Math.sin(Math.PI * 2 * k / 16)]);
+      P.line(pts, 0.7);
+      [[-0.6, 0.9], [-0.2, 0.5], [0.2, 0.3], [0.6, 0.2], [1.0, 0.12]].forEach(([x, h]) => P.line([[x, 0.35], [x, 0.35 - 1.6 * h]], 1.6));
+      P.text(-2.0, 0.05, 'P Q S', 0.42);
+      // the sockets of the clamps
+      [-2.2, -1.0, 0.2].forEach((y, k) => { P.circle(2.55, y, 0.36, false); P.text(3.4, y, 'I' + (k + 1), 0.42); });
+      // the inputs of voltage
+      [-3, -1, 1, 3].forEach((x, k) => { P.line([[x, 2.4], [x, 3]]); P.circle(x, 1.85, 0.22, false); P.text(x, 1.25, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
+    },
+    clamp(P, c) {
+      // the jaw around the conductor, the arrow along it, the number of the clamp
+      P.circle(0, 0, 0.55, false);
+      P.line([[-0.2, -0.52], [0.2, -0.52]], 1.4);
+      // (the number after the arrow: clamps on wires two steps apart keep clear of each other)
+      P.arrow(-0.7, -0.95, 0.3, -0.95, 0.3);
+      P.text(0.72, -0.95, (c && c.props && c.props.n) || '1', 0.5);
+    },
     plate1(P) {
       P.line([[-2, 0], [-1.2, 0]]); P.line([[1.2, 0], [2, 0]]);
       P.poly([[-1.2, -0.5], [1.2, -0.5], [1.2, 0.5], [-1.2, 0.5]], false);
@@ -651,7 +704,8 @@
     },
     motor(P, c) {
       const one = c && c.props.phs === '1', ys = one ? [-1, 1] : [-2, 0, 2];
-      ys.forEach((y) => P.line([[-3, y], [-2.1 + (Math.abs(y) > 1.5 ? 0.6 : 0), y]]));
+      // (each lead up to the circle)
+      ys.forEach((y) => P.line([[-3, y], [-Math.sqrt(2.1 * 2.1 - y * y), y]]));
       P.circle(0, 0, 2.1, false);
       P.text(0, -0.45, 'M', 1.0);
       P.text(0, 0.7, one ? '1~' : '3~', 0.55);

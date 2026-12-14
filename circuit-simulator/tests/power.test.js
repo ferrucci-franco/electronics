@@ -249,7 +249,7 @@ for (const [name, zs] of [['Δ balanced', [{ R: 30, X: 20 }, { R: 30, X: 20 }, {
   globalThis.DCS = globalThis.DCS || {};
   DCS.power = P;
   DCS.comp = DCS.comp || require('../js/components.js');
-  const CC = DCS.comp, N = require('../js/netlist.js');
+  const CC = DCS.comp, N = require('../js/netlist.js'), S = require('../js/solver.js');
   let k = 0;
   const comp = (type, x, y, rot, props, name) => ({ id: 'c' + (++k), type, name: name || 'X' + k, x, y, rot: rot || 0, flip: false, props: Object.assign(CC.defaults(type), props || {}) });
   const wire = (x1, y1, x2, y2) => ({ id: 'w' + (++k), x1, y1, x2, y2 });
@@ -371,6 +371,89 @@ for (const [name, zs] of [['Δ balanced', [{ R: 30, X: 20 }, { R: 30, X: 20 }, {
     near('motor behind a line keeps P', a.P, Pn / eta, 3e-3);
     truthy('motor behind a line draws more current (' + a.term(0).toFixed(3) + ' > ' + I0.toFixed(3) + ')', a.term(0) > I0 * 1.005);
     N.motorU.clear();
+  }
+  // 5g. the loads that deform the current: at 230 V each preset draws its rated power, with the PF and the THD of
+  // the cahier (§6); the incandescent lamp has PF 1 and D = 0
+  const dress = (r) => { for (const s of r.tab) for (const [id, b] of r.net.blocks) s.res.el[id] = { tc: b.terms.map(l => l.reduce((a, [e, q]) => a + s.res.el[e].tc[q], 0)) }; };
+  const one = (props) => {
+    const v = comp('acv', 0, 0, 1, { Vrms: 230 }), z = comp('nlload', 4, -4, 0, props);
+    const ws = [wire(0, -2, 0, -4), wire(0, -4, 2, -4), wire(6, -4, 8, -4), wire(8, -4, 8, 4), wire(8, 4, 0, 4), wire(0, 4, 0, 2)];
+    const r = run(sheet([v, z], ws));
+    const b = r.net.blocks.get(z.id), cn = r.net.compNodes.get(z.id);
+    const a = P.analyze(nodeV(r.tab, cn[0], cn[1]), P.uniform(r.tab, Tp, 0, (s) => b.terms[0].reduce((x, [e, q]) => x + s.res.el[e].tc[q], 0)), { harm: true });
+    return a;
+  };
+  for (const [pre, Pn, pf, thd] of [['led', 10, [0.5, 0.6], [1, 9]], ['cfl', 15, [0.55, 0.68], [0.85, 1.2]], ['psu', 200, [0.6, 0.7], [0.5, 9]]]) {
+    const a = one({ preset: pre, Pn });
+    near(pre + ' draws its rated power', a.P, Pn, 0.02);
+    truthy(pre + ' PF ' + a.PF.toFixed(3) + ' in ' + pf, a.PF >= pf[0] && a.PF <= pf[1]);
+    truthy(pre + ' THD I ' + a.thdI.toFixed(3) + ' in ' + thd, a.thdI >= thd[0] && a.thdI <= thd[1]);
+    truthy(pre + ' D > 0', a.D > 0.3 * a.S);
+  }
+  {
+    const a = one({ preset: 'inc', Pn: 60 });
+    near('incandescent P', a.P, 60, 1e-3); near('incandescent PF', a.PF, 1, 1e-4); truthy('incandescent D = 0', a.D === 0);
+  }
+  // 5h. three groups of LED lamps in star with the neutral: the harmonics 3, 9… add up in the neutral, whose
+  // current is larger than that of a line. The analyser, wired with its clamps, reads what the balance gives;
+  // a clamp turned over gives a negative P on its phase.
+  {
+    const s = comp('src3', 0, 0, 0, { U: 400 });
+    // three lamps from the lines (x = 17) to a neutral bar at x = 25: lamp k at (21, y)
+    const lamps = [-3, -1, 1].map((y) => comp('nlload', 21, y, 0, { preset: 'led', Pn: 100 }));
+    const an = comp('analyzer', 8, 12, 0);
+    const cl = [-3, -1, 1].map((y, k) => comp('clamp', 6, y, 0, { n: String(k + 1) }));
+    const ws = [wire(3, -3, 19, -3), wire(3, -1, 19, -1), wire(3, 1, 19, 1), wire(23, -3, 25, -3), wire(23, -1, 25, -1), wire(23, 1, 25, 1),
+      wire(25, -3, 25, 6), wire(25, 6, 3, 6), wire(3, 6, 3, 3),
+      // the analyser: L1 L2 L3 N at (5, 15), (7, 15), (9, 15), (11, 15)
+      wire(5, 15, 5, 17), wire(5, 17, 12, 17), wire(12, 17, 12, -3),
+      wire(7, 15, 7, 16), wire(7, 16, 13, 16), wire(13, 16, 13, -1),
+      wire(9, 15, 9, 18), wire(9, 18, 14, 18), wire(14, 18, 14, 1),
+      wire(11, 15, 11, 14), wire(11, 14, 15, 14), wire(15, 14, 15, 6)];
+    const circ = sheet([s, an].concat(lamps, cl), ws);
+    let r = run(circ);
+    dress(r);
+    const a = (z) => { const b = r.net.blocks.get(z.id), cn = r.net.compNodes.get(z.id); return P.analyze(nodeV(r.tab, cn[0], cn[1]), P.uniform(r.tab, Tp, 0, (q) => q.res.el[z.id].tc[0]), { harm: true }); };
+    const la = lamps.map(a);
+    // the currents of the wires at each instant, the clamps on them
+    const wcs = r.tab.map((q) => N.wireCurrents(r.net, q.res, S));
+    const iOf = (c) => { const pc = N.clampPiece(wcs[0], c); return pc ? P.uniform(r.tab.map((q, k) => ({ t: q.t, x: wcs[k].get(pc.id)[pc.j].i * pc.s })), Tp) : null; };
+    const IN = P.rms(P.uniform(r.tab, Tp, 0, (q) => q.res.el[s.id].tc[3]));
+    const IL = la[0].I;
+    truthy('LEDs in Y: I_N ' + IN.toFixed(3) + ' > I line ' + IL.toFixed(3), IN > IL);
+    const cn = r.net.compNodes.get(an.id), vOf = (k) => P.uniform(r.tab, Tp, 0, (q) => q.res.v[cn[k]] || 0);
+    let m = P.meter([vOf(0), vOf(1), vOf(2)], vOf(3), cl.map(iOf));
+    truthy('analyser with N: mode 3N', m.mode === '3N');
+    const Pl = la.reduce((x, q) => x + q.P, 0);
+    near('analyser P = balance', m.total.P, Pl, 2e-3);
+    for (let k = 0; k < 3; k++) near('analyser P' + (k + 1) + ' = lamp ' + (k + 1), m.ph[k].P, la[k].P, 2e-3);
+    near('analyser S = ΣS', m.total.S, la.reduce((x, q) => x + q.S, 0), 2e-3);
+    truthy('analyser THD I1 > 100 %', m.ph[0].thdI > 1);
+    // clamp 2 turned over
+    cl[1].rot = 2;
+    m = P.meter([vOf(0), vOf(1), vOf(2)], vOf(3), cl.map(iOf));
+    truthy('clamp 2 turned over: P2 < 0 (' + m.ph[1].P.toFixed(2) + ')', m.ph[1].P < 0);
+    near('clamp 2 turned over: P2 = −P lamp 2', m.ph[1].P, -la[1].P, 2e-3);
+    cl[1].rot = 0;
+    // without N wired: three wires, the totals only
+    m = P.meter([vOf(0), vOf(1), vOf(2)], null, cl.map(iOf));
+    truthy('analyser without N: mode 3', m.mode === '3');
+  }
+  // 5i. the analyser on a balanced three-wire load (no neutral): P total = balance
+  {
+    const s = comp('src3', 0, 0, 0, { U: 400, conn: 'D' }), l = comp('load3', 20, 0, 0, { conn: 'D', zt: 'RL', R: 40, L: L30 });
+    const an = comp('analyzer', 8, 12, 0);
+    const cl = [-3, -1, 1].map((y, k) => comp('clamp', 6, y, 0, { n: String(k + 1) }));
+    const ws = lines(3).concat([wire(5, 15, 5, 17), wire(5, 17, 12, 17), wire(12, 17, 12, -3), wire(7, 15, 7, 16), wire(7, 16, 13, 16), wire(13, 16, 13, -1), wire(9, 15, 9, 18), wire(9, 18, 14, 18), wire(14, 18, 14, 1)]);
+    const r = run(sheet([s, l, an].concat(cl), ws));
+    dress(r);
+    const wcs = r.tab.map((q) => N.wireCurrents(r.net, q.res, S));
+    const iOf = (c) => { const pc = N.clampPiece(wcs[0], c); return pc ? P.uniform(r.tab.map((q, k) => ({ t: q.t, x: wcs[k].get(pc.id)[pc.j].i * pc.s })), Tp) : null; };
+    const cn = r.net.compNodes.get(an.id), vOf = (k) => P.uniform(r.tab, Tp, 0, (q) => q.res.v[cn[k]] || 0);
+    const m = P.meter([vOf(0), vOf(1), vOf(2)], null, cl.map(iOf));
+    near('analyser 3 wires P', m.total.P, 3 * 400 * 400 / (40 * 40 + 30 * 30) * 40, 3e-3);
+    near('analyser 3 wires Q', m.total.Q, 3 * 400 * 400 / (40 * 40 + 30 * 30) * 30, 3e-3);
+    near('analyser 3 wires U12', m.U[0], 400, 1e-3);
   }
 }
 

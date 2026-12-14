@@ -15,11 +15,12 @@
   const DCS = root.DCS, C = DCS.comp, U = DCS.units, P = DCS.power, N = DCS.netlist;
 
   // the items of the palette that belong to these sheets only (the resistor, the coil… come from the analog one)
-  const PALETTE = ['acv', 'src3', 'load3', 'plate1', 'bank3', 'motor'].map(k => ({ type: k, key: k })).map(p => Object.assign(p, { pw: true }));
+  const PALETTE = ['acv', 'src3', 'load3', 'plate1', 'bank3', 'motor', 'nlload', 'analyzer', 'clamp'].map(k => ({ type: k, key: k })).map(p => Object.assign(p, { pw: true }));
   // their order in the palette of the sheet
-  const ORDER = ['acv', 'src3', 'resistor', 'inductor', 'capacitor', 'plate1', 'load3', 'bank3', 'motor', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'ground'];
+  const ORDER = ['acv', 'src3', 'resistor', 'inductor', 'capacitor', 'plate1', 'load3', 'bank3', 'motor', 'nlload', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'analyzer', 'clamp', 'ground'];
   // the networks offered: phase / line voltage, frequency
-  const NETS = [{ V: 230, U: 400, f: 50 }, { V: 220, U: 380, f: 60 }, { V: 127, U: 220, f: 60 }];
+  // (230/400 V 60 Hz: Tahiti)
+  const NETS = [{ V: 230, U: 400, f: 50 }, { V: 230, U: 400, f: 60 }, { V: 220, U: 380, f: 60 }, { V: 127, U: 220, f: 60 }];
   const NET_DEF = NETS[0];
   const netOf = (circuit) => {
     const n = (circuit && circuit.ac) || {};
@@ -74,9 +75,45 @@
         return Object.assign({}, p, { i: P.rms(x), rms: true, wave: x });
       }));
     }
-    const pw = { ver: ++ver, T: Tp, el, wireCur, wcs, tab, series, pq: (a) => pqText(a) };
+    const meters = meterCalc(app, net, wireCur, series);
+    const pw = { ver: ++ver, T: Tp, el, wireCur, wcs, tab, series, meters, pq: (a) => pqText(a) };
     cache = { ss, net, circuit: app.circuit, pw };
     return pw;
+  }
+  /* The analysers (power sheets): what each one reads, wired as the student wired it (nothing corrected).
+   * Its voltage inputs L1 L2 L3 N: the potentials of the points they are wired to (an input not wired is not
+   * read); its clamps: the clamps of the sheet nearest to it, I1…I3 by their number, each the current of the
+   * wire it sits on in the direction of its arrow. { id → { mode, ph, total, U, wired, clamps: [{ c, on }] } }.
+   * A clamp is the one of a single analyser; two clamps with the same number: the first one counts. */
+  function meterCalc(app, net, wireCur, series) {
+    const ans = app.circuit.comps.filter(c => c.type === 'analyzer');
+    if (!ans.length) return {};
+    const out = {};
+    const open = new Set(net.openTerms.map(o => o[0] + ',' + o[1]));
+    const own = new Map(ans.map(a => [a.id, []]));
+    for (const k of app.circuit.comps) {
+      if (k.type !== 'clamp') continue;
+      let best = null, bd = Infinity;
+      for (const a of ans) { const d = Math.hypot(a.x - k.x, a.y - k.y); if (d < bd) { bd = d; best = a; } }
+      own.get(best.id).push(k);
+    }
+    for (const a of ans) {
+      const cn = net.compNodes.get(a.id) || [];
+      const wired = C.terminals(a).map(p => !open.has(p[0] + ',' + p[1]) && cn.length > 0);
+      const vOf = (k) => (wired[k] ? series((r) => r.v[cn[k]] || 0) : null);
+      const clamps = [], iL = [null, null, null];
+      for (const k of own.get(a.id)) {
+        const n = +k.props.n - 1, pc = N.clampPiece(wireCur, k);
+        const first = n >= 0 && n < 3 && !clamps.some(q => q.n === n && q.on);
+        clamps.push({ c: k, n, on: !!pc, dup: !first && !!pc });
+        if (pc && first) { const w = wireCur.get(pc.id)[pc.j].wave; iL[n] = pc.s > 0 ? w : w.map(x => -x); }
+      }
+      const m = P.meter([vOf(0), vOf(1), vOf(2)], vOf(3), iL);
+      m.wired = wired; m.clamps = clamps; m.has = iL.map(x => !!x);
+      m.v = [0, 1, 2, 3].map(vOf); m.i = iL;
+      out[a.id] = m;
+    }
+    return out;
   }
   /* A block (power sheets): each branch analysed (v across it, i through it; a source in generator convention),
    * then, for three branches, the totals (P = ΣP, Q = ΣQ₁, S = ΣS: arithmetic, as an analyser does with a
@@ -259,8 +296,185 @@
       if (h) card.appendChild(el('dl', 'kv', h));
       if (a.motor) card.appendChild(el('div', 'hint', t('pw_mot_hint')));
     }
+    /* ---------- the analyser: its screen, in tabs ---------- */
+    const PHC = ['--c-L1', '--c-L2', '--c-L3'];
+    const AN_TABS = ['an_tab_table', 'an_tab_tri', 'an_tab_phasor', 'an_tab_spec', 'an_tab_wave'];
+    let anTab = 'an_tab_table', anCh = 'I1';
+    const pct = (x) => (x * 100 < 9.95 ? (x * 100).toFixed(1).replace('.', U.isComma() ? ',' : '.') : Math.round(x * 100)) + ' %';
+    // what is wrong with the way it is wired (shown, not corrected)
+    function meterIssues(m) {
+      const out = [];
+      if (!m.mode) out.push(t('an_unwired'));
+      for (const q of m.clamps) {
+        if (!q.on) out.push(t('an_clamp_off', { n: q.n + 1 }));
+        else if (q.dup) out.push(t('an_clamp_dup', { n: q.n + 1 }));
+      }
+      const need = m.mode === '1' ? [m.k] : m.mode ? [0, 1, 2] : [];
+      for (const k of need) if (!m.has[k]) out.push(t('an_clamp_none', { n: k + 1 }));
+      // (a clamp on a phase whose voltage is not wired: its current is not used)
+      if (m.mode === '1') m.has.forEach((h, k) => { if (h && k !== m.k) out.push(t('an_clamp_unused', { n: k + 1 })); });
+      return out;
+    }
+    function anTable(m) {
+      const tb = el('table', 'res pwres pwph');
+      const T = m.total, one = m.mode === '1', three3 = m.mode === '3';
+      const cols = one ? ['L' + (m.k + 1)] : ['L1', 'L2', 'L3'];
+      const ph = m.ph;
+      let h = `<thead><tr><th></th>${cols.map(x => `<th>${x}</th>`).join('')}${one ? '' : '<th>Σ</th>'}</tr></thead><tbody>`;
+      const row = (lab, f, tot, cls) => `<tr><th>${lab}</th>${ph.map(a => `<td${cls ? ` class="${cls}"` : ''}>${f(a)}</td>`).join('')}${one ? '' : `<td${cls ? ` class="${cls}"` : ''}>${tot == null ? '' : tot}</td>`}</tr>`;
+      const dash = () => '—';
+      if (!one) h += `<tr><th>U</th>${m.U.map((u, k) => `<td class="v" title="U${k + 1}${(k + 1) % 3 + 1}">${fmt(u, 'V')}</td>`).join('')}<td></td></tr>`;
+      // (three wires: the voltages to the middle of the lines are not those of real phases; nothing per phase)
+      if (!three3) h += row('V', a => fmt(a.V, 'V'), null, 'v');
+      h += row('I', a => fmt(a.I, 'A'), null, 'i');
+      // (the neutral: the sum of the three currents, as the instrument works it out)
+      if (m.mode === '3N' && m.i.every(Boolean)) h += `<tr><th>I<sub>N</sub></th><td></td><td></td><td></td><td class="i">${fmt(P.rms(m.i[0].map((x, q) => x + m.i[1][q] + m.i[2][q])), 'A')}</td></tr>`;
+      h += row('P', three3 ? dash : a => fmt(a.P, 'W'), fmt(T.P, 'W'), 'pa');
+      h += row('Q₁', three3 ? dash : a => fmt(a.Q, 'var'), fmt(T.Q, 'var'));
+      h += row('D', three3 ? dash : a => fmt(a.D, 'VA'), three3 ? '' : fmt(T.D, 'VA'));
+      h += row('S', three3 ? dash : a => fmt(a.S, 'VA'), fmt(T.S, 'VA'));
+      h += row(t('an_PF'), three3 ? dash : a => num(a.PF), num(T.PF));
+      h += row('cos φ', three3 ? dash : a => (a.I1 > 0 ? num(a.cosphi) : '—'));
+      if (!three3) h += row('THD V', a => pct(a.thdV));
+      h += row('THD I', a => pct(a.thdI));
+      tb.innerHTML = h + '</tbody>';
+      return tb;
+    }
+    // the fundamentals of the three voltages and the three currents, to their own scales; L1's voltage at 0°
+    function phasorSVG(m) {
+      const W = 250, H = 230, cx = W / 2, cy = H / 2, R = 88;
+      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'tri-svg' });
+      const ks = m.mode === '1' ? [0] : [0, 1, 2];
+      const ph = m.mode === '1' ? [m.ph[0]] : m.ph;
+      const ref = ph[0].V1 > 0 ? ph[0].phV : 0;
+      const vmax = Math.max(...ph.map(a => a.V1), 1e-30), imax = Math.max(...ph.map(a => a.I1), 1e-30);
+      svg.appendChild(svgEl('circle', { cx, cy, r: R, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '0.18' }));
+      svg.appendChild(svgEl('line', { x1: cx - R - 6, y1: cy, x2: cx + R + 6, y2: cy, stroke: 'currentColor', 'stroke-opacity': '0.18' }));
+      svg.appendChild(svgEl('line', { x1: cx, y1: cy - R - 6, x2: cx, y2: cy + R + 6, stroke: 'currentColor', 'stroke-opacity': '0.18' }));
+      const defs = svgEl('defs', {}); svg.appendChild(defs);
+      const uid = 'ph' + Math.random().toString(36).slice(2, 8);
+      ks.forEach((k, j) => {
+        const col = css(PHC[k]);
+        const mk = svgEl('marker', { id: uid + j, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto-start-reverse' });
+        mk.appendChild(svgEl('path', { d: 'M0 0L10 5L0 10z', fill: col })); defs.appendChild(mk);
+        const a = ph[j];
+        const vec = (X, ang, len, dash, lab) => {
+          if (!(X > 0)) return;
+          const r = (ang - ref) / 180 * Math.PI, x = cx + len * Math.cos(r), y = cy - len * Math.sin(r);
+          const ln = svgEl('line', { x1: cx, y1: cy, x2: x, y2: y, stroke: col, 'stroke-width': dash ? '1.8' : '2.4', 'marker-end': `url(#${uid + j})` });
+          if (dash) ln.setAttribute('stroke-dasharray', '4 3');
+          svg.appendChild(ln);
+          const tx = svgEl('text', { x: cx + (len + 11) * Math.cos(r), y: cy - (len + 11) * Math.sin(r), fill: col, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': '11' });
+          tx.textContent = lab; svg.appendChild(tx);
+        };
+        vec(a.V1, a.phV, R * a.V1 / vmax, false, 'V' + (k + 1));
+        vec(a.I1, a.phI, 0.62 * R * a.I1 / imax, true, 'I' + (k + 1));
+      });
+      return svg;
+    }
+    // the harmonics 1…25 of one channel, in % of the fundamental
+    function spectrumSVG(hs, col) {
+      const W = 300, H = 150, x0 = 30, y0 = 10, w = W - x0 - 6, h = H - y0 - 20;
+      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'tri-svg' });
+      const f = hs[0].X || 1e-30, rel = hs.map(q => q.X / f);
+      const top = rel.slice(1).some(x => x > 0.5) ? 1 : Math.max(0.1, Math.ceil(Math.max(...rel.slice(1)) * 10) / 10);
+      const Y = (r) => y0 + h - Math.min(1, r / top) * h;
+      for (const g of [0, 0.5, 1]) {
+        svg.appendChild(svgEl('line', { x1: x0, y1: Y(g * top), x2: x0 + w, y2: Y(g * top), stroke: 'currentColor', 'stroke-opacity': '0.15' }));
+        const tx = svgEl('text', { x: x0 - 4, y: Y(g * top), fill: 'currentColor', 'text-anchor': 'end', 'dominant-baseline': 'middle', 'font-size': '9.5' });
+        tx.textContent = Math.round(g * top * 100) + '%'; svg.appendChild(tx);
+      }
+      const bw = w / hs.length;
+      rel.forEach((r, j) => {
+        const y = Y(r);
+        if (y0 + h - y > 0.3) svg.appendChild(svgEl('rect', { x: x0 + j * bw + bw * 0.15, y, width: bw * 0.7, height: y0 + h - y, fill: col }));
+        if (j % 2 === 0) {
+          const tx = svgEl('text', { x: x0 + (j + 0.5) * bw, y: H - 6, fill: 'currentColor', 'text-anchor': 'middle', 'font-size': '9.5' });
+          tx.textContent = j + 1; svg.appendChild(tx);
+        }
+      });
+      return svg;
+    }
+    // one period of the three voltages (top) and of the three currents (bottom)
+    function wavesSVG(m) {
+      const W = 300, H = 200, x0 = 6, w = W - 12;
+      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'tri-svg' });
+      const ks = m.mode === '1' ? [m.k] : [0, 1, 2];
+      const plot = (arrs, y0, h, dash, lab) => {
+        const mx = Math.max(1e-30, ...arrs.map(a => (a ? Math.max(...a.map(Math.abs)) : 0)));
+        svg.appendChild(svgEl('line', { x1: x0, y1: y0 + h / 2, x2: x0 + w, y2: y0 + h / 2, stroke: 'currentColor', 'stroke-opacity': '0.2' }));
+        const tx = svgEl('text', { x: x0 + 2, y: y0 + 8, fill: 'currentColor', 'font-size': '10' }); tx.textContent = lab; svg.appendChild(tx);
+        arrs.forEach((a, j) => {
+          if (!a) return;
+          const n = a.length, step = Math.max(1, Math.floor(n / 160));
+          let d = '';
+          for (let q = 0; q <= n; q += step) { const v = a[q % n]; d += (q ? 'L' : 'M') + (x0 + w * q / n).toFixed(1) + ' ' + (y0 + h / 2 - v / mx * h * 0.45).toFixed(1); }
+          const pth = svgEl('path', { d, fill: 'none', stroke: css(PHC[ks[j]]), 'stroke-width': '1.6' });
+          svg.appendChild(pth);
+        });
+      };
+      const ref = m.mode === '1' || m.mode === '3N' ? m.v[3] : null;
+      const vv = ks.map(k => m.v[k] ? (ref ? m.v[k].map((x, q) => x - ref[q]) : m.v[k].map((x, q) => x - (m.v[0][q] + m.v[1][q] + m.v[2][q]) / 3)) : null);
+      plot(vv, 2, 96, false, 'v');
+      plot(ks.map(k => m.i[k]), 102, 96, true, 'i');
+      return svg;
+    }
+    function analyzerCard(pane, c, m) {
+      const card = el('div', 'card ancard');
+      card.appendChild(el('h3', null, m.mode ? t('an_mode_' + m.mode, { k: (m.k || 0) + 1 }) : t('an_mode_none')));
+      for (const s of meterIssues(m)) card.appendChild(el('div', 'issue warn', s));
+      if (!m.mode) { card.appendChild(el('div', 'hint', t('an_hint'))); pane.appendChild(card); return; }
+      const seg = el('div', 'seg');
+      for (const k of AN_TABS) {
+        const b = el('button', anTab === k ? 'on' : '', t(k)); b.type = 'button'; b.dataset.antab = k;
+        b.addEventListener('click', () => { anTab = k; ui.update(); });
+        seg.appendChild(b);
+      }
+      card.appendChild(seg);
+      const T = m.total, body = el('div', 'anbody');
+      if (anTab === 'an_tab_table') {
+        body.appendChild(anTable(m));
+        if (m.mode === '3') body.appendChild(el('div', 'hint', t('an_3w_hint')));
+      } else if (anTab === 'an_tab_tri') {
+        const row = el('div', 'tri-row');
+        if (T.S > 0) row.appendChild(triBox(t('pw_tri_pow') + (m.mode === '1' ? '' : ' · Σ'), powerTriangle([{ P: T.P, Q: T.Q }], T)));
+        if (m.mode === '3N') m.ph.forEach((a, k) => { if (a.S > 0) row.appendChild(triBox(t('pw_tri_pow') + ' · L' + (k + 1), powerTriangle([{ P: a.P, Q: a.Q }], a))); });
+        body.appendChild(row);
+        if (T.D > 0) body.appendChild(el('dl', 'kv', kvRow('D', fmt(T.D, 'VA')) + kvRow('S = √(P² + Q² + D²)', fmt(T.S, 'VA'))));
+      } else if (anTab === 'an_tab_phasor') {
+        const row = el('div', 'tri-row'); row.appendChild(triBox(t('an_phasor_t'), phasorSVG(m))); body.appendChild(row);
+        if (m.mode === '3') body.appendChild(el('div', 'hint', t('an_3w_ph')));
+      } else if (anTab === 'an_tab_spec') {
+        const chs = (m.mode === '1' ? [m.k] : [0, 1, 2]).flatMap(k => ['I' + (k + 1), 'V' + (k + 1)]).sort();
+        if (!chs.includes(anCh)) anCh = chs[0];
+        const sg = el('div', 'seg');
+        for (const ch of chs) { const b = el('button', ch === anCh ? 'on' : '', ch); b.type = 'button'; b.dataset.anch = ch; b.addEventListener('click', () => { anCh = ch; ui.update(); }); sg.appendChild(b); }
+        body.appendChild(sg);
+        const k = +anCh[1] - 1, a = m.mode === '1' ? m.ph[0] : m.ph[k], hs = anCh[0] === 'I' ? a.harmI : a.harmV;
+        const row = el('div', 'tri-row');
+        row.appendChild(triBox(t('an_spec_t', { ch: anCh }) + ' · THD ' + pct(anCh[0] === 'I' ? a.thdI : a.thdV), spectrumSVG(hs, css(PHC[k]))));
+        body.appendChild(row);
+      } else {
+        const row = el('div', 'tri-row'); row.appendChild(triBox(t('an_wave_t'), wavesSVG(m))); body.appendChild(row);
+      }
+      card.appendChild(body);
+      pane.appendChild(card);
+    }
+    function clampCard(pane, c) {
+      const pw = app.pw, card = el('div', 'card');
+      card.appendChild(el('h3', null, esc(name(c))));
+      let q = null, m = null;
+      for (const id in pw.meters) { const x = pw.meters[id].clamps.find(z => z.c === c); if (x) { q = x; m = pw.meters[id]; } }
+      if (!q) card.appendChild(el('div', 'issue warn', t('an_clamp_alone')));
+      else if (!q.on) card.appendChild(el('div', 'issue warn', t('an_clamp_off', { n: q.n + 1 })));
+      else if (m.i[q.n] && !q.dup) card.appendChild(el('dl', 'kv', kvRow('I' + (q.n + 1), fmt(P.rms(m.i[q.n]), 'A'), 'i')));
+      card.appendChild(el('div', 'hint', t('an_clamp_hint')));
+      pane.appendChild(card);
+    }
     pwui.elementCard = function (pane, c) {
       const pw = app.pw;
+      if (pw && c.type === 'analyzer' && pw.meters && pw.meters[c.id]) { analyzerCard(pane, c, pw.meters[c.id]); return true; }
+      if (pw && c.type === 'clamp' && pw.meters) { clampCard(pane, c); return true; }
       const a = pw && pw.el[c.id];
       if (!a) return false;
       if (a.three) {
@@ -284,12 +498,14 @@
         pane.appendChild(card);
         return true;
       }
-      card.appendChild(quantities(a));
+      // (a load that deforms the current: no impedance, V/I of the fundamentals would mislead)
+      const nl = c.type === 'nlload' && a.thdI > 0.05;
+      card.appendChild(quantities(a, nl ? { Z: false } : {}));
       extrasCard(card, c, a);
       if (a.src) card.appendChild(el('div', 'hint', t('pw_src_hint')));
       const tri = el('div', 'tri-row');
       if (a.S > 0) tri.appendChild(triBox(t('pw_tri_pow'), powerTriangle([{ P: a.P, Q: a.Q }], a)));
-      if (a.Z && !a.src && c.type !== 'diode' && isFinite(a.Z.mag) && a.Z.mag < 1e9) tri.appendChild(triBox(t('pw_tri_imp'), impedanceTriangle([{ R: a.Z.R, X: a.Z.X }])));
+      if (a.Z && !a.src && !nl && c.type !== 'diode' && isFinite(a.Z.mag) && a.Z.mag < 1e9) tri.appendChild(triBox(t('pw_tri_imp'), impedanceTriangle([{ R: a.Z.R, X: a.Z.X }])));
       if (tri.childNodes.length) card.appendChild(tri);
       pane.appendChild(card);
       return true;
@@ -420,7 +636,8 @@
         if (Math.abs(p.Q) > 1e-12) vecs.push({ x: 0, y: p.Q, col: qc, lab: p.name ? p.name : '' });
       }
       const S1 = Math.hypot(tot.P, tot.Q);
-      return chainSVG(vecs, { col: sc, lab: 'S ' + fmt(parts.length === 1 && tot.S != null && !(tot.D > 0) ? tot.S : S1, 'VA') }, 'φ ' + deg(Math.atan2(tot.Q, tot.P) * 180 / Math.PI));
+      // (with distortion the hypotenuse is not S: S² = P² + Q² + D²)
+      return chainSVG(vecs, { col: sc, lab: (tot.D > 0 ? '√(P²+Q²) ' : 'S ') + fmt(parts.length === 1 && tot.S != null && !(tot.D > 0) ? tot.S : S1, 'VA') }, 'φ ' + deg(Math.atan2(tot.Q, tot.P) * 180 / Math.PI));
     }
     function impedanceTriangle(parts) {
       const vecs = [];
