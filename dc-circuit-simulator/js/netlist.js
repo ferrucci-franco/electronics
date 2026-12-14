@@ -14,6 +14,7 @@
   }
 
   function build(circuit) {
+    C.syncLinks(circuit);   // the switches that follow the clock of another one
     const P = new Map();
     const point = (x, y) => {
       const k = key(x, y);

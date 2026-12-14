@@ -136,5 +136,40 @@ ok('junction dot', n2.junctions.some(([x, y]) => x === 4 && y === -2));
   const sp = comp('S2', 'spdt', 0, 0, 0, { drive: 'clk', f: 1000, duty: 40, start: 'off' });
   ok('clocked spdt starting on B', DCS.comp.spdtPos(sp, 0.0003) === 1 && DCS.comp.spdtPos(sp, 0.0005) === 0 && DCS.comp.clkInv(sp));
 }
+
+// switches that follow the clock of another one: an H-bridge where only S1 has a clock
+{
+  const T = require('../js/transient.js');
+  const hb = {
+    comps: [
+      comp('Vdc', 'vsource', 0, 8, 1, { V: 12 }),
+      comp('S1', 'switch', 8, 4, 1, { drive: 'clk', f: 1000, duty: 75 }), comp('S3', 'switch', 8, 12, 1, { drive: 'sync', link: 'S1', rel: 'inv' }),
+      comp('S2', 'switch', 22, 4, 1, { drive: 'sync', link: 'S1', rel: 'inv' }), comp('S4', 'switch', 22, 12, 1, { drive: 'sync', link: 'S1', rel: 'same' }),
+      comp('R1', 'resistor', 13, 8, 0, { R: 10 }), comp('L1', 'inductor', 17, 8, 0, { L: 0.01 }), comp('G', 'ground', 4, 15, 0)
+    ],
+    wires: [[0, 6, 0, 2], [0, 2, 22, 2], [0, 10, 0, 15], [0, 15, 22, 15], [22, 15, 22, 14], [8, 14, 8, 15], [8, 6, 8, 10], [22, 6, 22, 10], [8, 8, 11, 8], [19, 8, 22, 8]]
+      .map(([x1, y1, x2, y2], k) => ({ id: 'h' + k, x1, y1, x2, y2 }))
+  };
+  const nh = N.build(hb), el = (id) => nh.ckt.elements.find(e => e.id === id);
+  const [s1, s2, s3, s4] = ['S1', 'S2', 'S3', 'S4'].map(el);
+  ok('follower: takes the period and the edges of its leading switch', [s2, s3, s4].every(e => e && e.sw && Math.abs(e.T - 1e-3) < 1e-15 && e.edges[1] === 0.75));
+  ok('follower: the same way, the opposite way', [0.0002, 0.0009].every(t => s4.at(t) === s1.at(t) && s2.at(t) === 1 - s1.at(t) && s3.at(t) === 1 - s1.at(t)));
+  ok('follower: shown as such', DCS.comp.follows(hb.comps[2]) && DCS.comp.clocked(hb.comps[2]) && !DCS.comp.ownClock(hb.comps[2]) && DCS.comp.leaderOf(hb.comps[2], hb) === hb.comps[1]);
+  // the average current of the load in steady state: (2D − 1)·V/R
+  const r = T.steadyParts(nh.ckt, 1e-3, { table: true, hmax: 5e-6, until: Date.now() + 5000 });
+  let q = 0;
+  for (let k = 1; k < r.table.length; k++) q += 0.5 * (r.table[k].res.el.L1.i + r.table[k - 1].res.el.L1.i) * (r.table[k].t - r.table[k - 1].t);
+  ok('H-bridge: average current (2D − 1)·V/R', r.ok && Math.abs(Math.abs(q / 1e-3) - 0.6) < 0.01);
+  // changing the leading switch moves the followers
+  hb.comps[1].props.duty = 50; hb.comps[1].props.f = 2000;
+  const s2b = N.build(hb).ckt.elements.find(e => e.id === 'S2');
+  ok('follower: follows a change of its leading switch', Math.abs(s2b.T - 5e-4) < 1e-15 && s2b.edges[1] === 0.5);
+  // without its leading switch (none chosen, or a name that no switch worked by its own clock bears): it does not move
+  hb.comps[2].props.link = 'S9';
+  const s3b = N.build(hb).ckt.elements.find(e => e.id === 'S3');
+  ok('follower without a leading switch: open, no edge', s3b.at(0.0001) === 0 && s3b.at(0.0004) === 0 && s3b.edges.length === 0);
+  hb.comps[1].props.drive = 'man';
+  ok('follower of a switch by hand: lost', DCS.comp.syncLinks(hb).length === 3);
+}
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

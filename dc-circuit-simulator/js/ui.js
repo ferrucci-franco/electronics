@@ -1122,6 +1122,15 @@
               if (c.props.ctrl === m.name) opt.selected = true;
               s.appendChild(opt);
             }
+          } else if (d.key === 'link') {
+            // the switch to follow: any other switch worked by its own clock, by name
+            const ms = app.circuit.comps.filter(m => m !== c && C.ownClock(m) && m.name);
+            if (!C.leaderOf(c, app.circuit)) s.appendChild(el('option', { value: '' }, esc(t('link_none'))));
+            for (const m of ms) {
+              const opt = el('option', { value: m.name }, esc(m.name));
+              if (c.props.link === m.name) opt.selected = true;
+              s.appendChild(opt);
+            }
           } else d.options.forEach((o, k) => {
             // (d.vals: the stored values, when they differ from the names of the options)
             const v = d.vals ? d.vals[k] : o;
@@ -1133,6 +1142,8 @@
             app.checkpoint();
             c.props[d.key] = s.value;
             if (d.key === 'pol') c.flip = !c.flip;
+            // following another switch: the first one worked by its own clock, until another is chosen
+            if (d.key === 'drive' && C.follows(c) && !C.leaderOf(c, app.circuit)) { const m = app.circuit.comps.find(x => x !== c && C.ownClock(x) && x.name); if (m) c.props.link = m.name; }
             if (d.onChange) d.onChange(c);
             app.commit();
           });
@@ -2052,7 +2063,7 @@
         // a varying source: its offset (the middle of the sine)
         return esc(key) + (C.waving(c) ? '<sub>0</sub>' : '');
       };
-      const defs = C.clocked(c) ? [['f', () => 'f', (x) => C.clocked(x)], ['duty', () => 'D', (x) => C.clocked(x)]]
+      const defs = C.clocked(c) ? [['f', () => 'f', (x) => C.ownClock(x)], ['duty', () => 'D', (x) => C.ownClock(x)]]
         : src ? [[key, mainSym, (x) => !sq(x)], ['amp', () => q + '<sub>p</sub>', (x) => x.props.wave === 'sine'], ['f', () => 'f', sq], ['duty', () => 'D', sq]]
           : [[key, mainSym, () => true]];
       const r = {

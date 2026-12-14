@@ -569,6 +569,7 @@
     const resOnly = app.circuit.comps.every(c => c.type === 'resistor' || c.type === 'pot');
     if (app.net && app.net.noGround && !resOnly) out.push({ level: 'warn', text: app.t('iss_noground'), ids: [] });
     for (const c of app.circuit.comps) if (C.isDep(c) && !C.ctrlOf(c, app.circuit)) out.push({ level: 'warn', text: app.t('iss_noctrl', { ids: c.name }), ids: [c.id] });
+    for (const c of app.circuit.comps) if (C.follows(c) && !C.leaderOf(c, app.circuit)) out.push({ level: 'warn', text: app.t('iss_nolink', { ids: c.name }), ids: [c.id] });
     if (res.ok) for (const c of app.circuit.comps) {
       const r = res.el[c.id];
       if (!r) continue;
@@ -921,7 +922,7 @@
   // (a switch worked by a clock: its duty cycle)
   // (a logic block: only the value of an input or a constant and the frequency of a clock are stepped by the wheel
   // or two fingers; never the number of bits, which a gesture meant to zoom would change by accident)
-  app.valueKey = (c) => (C.TYPES[c.type].digital ? (c.type === 'din' || c.type === 'dconst' ? 'val' : c.type === 'dclk' ? 'f' : null) : C.clocked(c) ? 'duty' : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
+  app.valueKey = (c) => (C.TYPES[c.type].digital ? (c.type === 'din' || c.type === 'dconst' ? 'val' : c.type === 'dclk' ? 'f' : null) : C.ownClock(c) ? 'duty' : C.clocked(c) ? null : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
   // the value that the floating slider moves: none on a digital sheet (a 0 or a 1 is changed by a click, a number
   // by its bits or its field; a slider between the two means nothing)
   app.sliderKey = (c) => (C.TYPES[c.type].digital ? null : app.valueKey(c));
@@ -1022,6 +1023,8 @@
     }
     // a dependent source copied together with its sensor follows the copy of the sensor
     for (const n of added) if (C.isDep(n) && n.props.ctrl && d.comps.some(c => C.meterKind(c) && c.name === n.props.ctrl)) n.props.ctrl = renamed.get(n.props.ctrl);
+    // (and a switch that follows another, copied with it: follows the copy)
+    for (const n of added) if (C.follows(n) && n.props.link && d.comps.some(c => C.ownClock(c) && c.name === n.props.link)) n.props.link = renamed.get(n.props.link);
     for (const w of d.wires) { const n = Object.assign({}, w, { id: newId('w'), x1: w.x1 + off, y1: w.y1 + off, x2: w.x2 + off, y2: w.y2 + off }); app.circuit.wires.push(n); ids.push(n.id); }
     app.sel = new Set(ids);
     for (const id of ids) app.inserted.add(id);
@@ -1036,6 +1039,8 @@
   // renaming a sensor keeps the dependent sources that read it
   app.renameComp = function (c, name) {
     if (C.meterKind(c)) for (const d of app.circuit.comps) if (C.isDep(d) && d.props.ctrl === c.name) d.props.ctrl = name;
+    // (and a switch worked by its clock, the switches that follow it)
+    if (C.ownClock(c)) for (const d of app.circuit.comps) if (C.follows(d) && d.props.link === c.name) d.props.link = name;
     c.name = name;
   };
   app.setTool = function (tool, opts) {

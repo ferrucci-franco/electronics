@@ -62,9 +62,33 @@
    * instant (see netlist.js). props.hold fixes its state (a copy of the circuit taken at one instant).
    * props.start 'off' turns the sequence over: open (on B) during the first duty·T, closed (on A) for the rest,
    * so that two switches with the same frequency and duty cycle, one of each kind, are complementary. */
-  const clocked = (c) => (c.type === 'switch' || c.type === 'spdt') && c.props.drive === 'clk';
+  const clocked = (c) => (c.type === 'switch' || c.type === 'spdt') && (c.props.drive === 'clk' || c.props.drive === 'sync');
+  /* A switch can also follow the clock of another one (props.drive 'sync', props.link: the name of that
+   * switch, props.rel 'same' or 'inv'): one switch sets the frequency and the duty cycle of a whole bridge.
+   * syncLinks copies the frequency, the duty cycle and the sequence of the leading switch into the follower
+   * (inverted for 'inv'), so that everything else reads a follower as any switch worked by a clock; it gives
+   * the followers whose leading switch is missing (a name that no switch worked by its own clock bears). */
+  const ownClock = (c) => (c.type === 'switch' || c.type === 'spdt') && c.props.drive === 'clk';
+  const follows = (c) => (c.type === 'switch' || c.type === 'spdt') && c.props.drive === 'sync';
+  const leaderOf = (c, circuit) => (c.props.link ? circuit.comps.find(m => m !== c && ownClock(m) && m.name === c.props.link) || null : null);
+  // (the followers without their leading switch: open, on B, all the time)
+  const unlinked = new Set();
+  const syncLinks = (circuit) => {
+    const lost = [];
+    for (const c of circuit.comps) {
+      if (!follows(c)) continue;
+      const m = leaderOf(c, circuit);
+      if (!m) { lost.push(c); unlinked.add(c.id); continue; }
+      unlinked.delete(c.id);
+      c.props.f = m.props.f; c.props.duty = m.props.duty;
+      if ('speed' in m.props) c.props.speed = m.props.speed;
+      c.props.start = (m.props.start === 'off') !== (c.props.rel === 'inv') ? 'off' : 'on';
+    }
+    return lost;
+  };
   const clkOn = (c, t) => {
     if (c.props.hold != null) return !!c.props.hold;
+    if (follows(c) && unlinked.has(c.id)) return false;
     const ph = (t === undefined ? wave.t : t) * waveFreq(c);
     return (ph - Math.floor(ph) < dutyOf(c)) !== (c.props.start === 'off');
   };
@@ -78,13 +102,15 @@
   // something of the circuit follows the time by itself: a varying source, a switch worked by a clock
   const varying = (c) => waving(c) || clocked(c);
   const clkProps = (spdt) => [
-    { key: 'drive', type: 'select', options: ['drive_man', 'drive_clk'], vals: ['man', 'clk'], def: 'man', help: 'drive_help' },
-    { key: 'f', unit: 'Hz', def: 1000, min: 1e-3, max: 1e7, show: clocked },
-    { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: clocked },
-    { key: 'start', type: 'select', options: spdt ? ['start_a', 'start_b'] : ['start_on', 'start_off'], vals: ['on', 'off'], def: 'on', show: clocked }
+    { key: 'drive', type: 'select', options: ['drive_man', 'drive_clk', 'drive_sync'], vals: ['man', 'clk', 'sync'], def: 'man', help: 'drive_help' },
+    { key: 'f', unit: 'Hz', def: 1000, min: 1e-3, max: 1e7, show: ownClock },
+    { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: ownClock },
+    { key: 'start', type: 'select', options: spdt ? ['start_a', 'start_b'] : ['start_on', 'start_off'], vals: ['on', 'off'], def: 'on', show: ownClock },
+    { key: 'link', type: 'select', def: '', show: follows },
+    { key: 'rel', type: 'select', options: ['rel_same', 'rel_inv'], vals: ['same', 'inv'], def: 'same', show: follows }
   ];
-  // (inv.: the sequence turned over, see props.start)
-  const clkText = (c, f) => f(waveFreq(c), 'Hz') + ' · ' + Math.round(dutyOf(c) * 100) + ' %' + (clkInv(c) ? ' inv.' : '');
+  // (inv.: the sequence turned over, see props.start; a follower: the name of its leading switch)
+  const clkText = (c, f) => (follows(c) ? (c.props.rel === 'inv' ? '≠ ' : '= ') + (c.props.link || '?') : f(waveFreq(c), 'Hz') + ' · ' + Math.round(dutyOf(c) * 100) + ' %' + (clkInv(c) ? ' inv.' : ''));
   const srcValue = (c, t) => {
     const v = +c.props[srcKey(c)] || 0;
     if (!waving(c)) return v;
@@ -95,7 +121,7 @@
     return v + (+c.props.amp || 0) * Math.sin(2 * Math.PI * ph);
   };
   // the fractions of the period where the wave jumps or bends (the time steps end there)
-  const waveEdges = (c) => (clocked(c) ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'square' ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'tri' ? [0.25, 0.75] : c.props.wave === 'saw' ? [0] : null);
+  const waveEdges = (c) => (clocked(c) ? (follows(c) && unlinked.has(c.id) ? [] : dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'square' ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'tri' ? [0.25, 0.75] : c.props.wave === 'saw' ? [0] : null);
   const sine = (c) => c.props.wave === 'sine';
   const square = (c) => c.props.wave === 'square';
   const tri = (c) => c.props.wave === 'tri';
@@ -750,7 +776,7 @@
     }
   };
 
-  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, termsOf, boxOf, terminals, hit, bounds, SYM };
+  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, ownClock, follows, leaderOf, syncLinks, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, termsOf, boxOf, terminals, hit, bounds, SYM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).comp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

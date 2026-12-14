@@ -176,6 +176,7 @@ const SCREENS = [
   ['results panel, running', async (pg) => { await load(pg, RLC); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
   ['element panel, square source', async (pg) => { await load(pg, RLC); await select(pg, 'V1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
   ['element panel, clocked switch', async (pg) => { await example(pg, 'bucksync'); await select(pg, 'S1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
+  ['element panel, switch that follows another', async (pg) => { await example(pg, 'hbridge'); await select(pg, 'S2'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
   ['element panel, transistor', async (pg) => { await example(pg, 'bjtclip'); await pg.evaluate(() => { const s = DCS.app.circuit.sweep; if (s) delete DCS.app.circuit.sweep; DCS.app.commit && DCS.app.circuitChanged(); }); await select(pg, 'Q1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
   // (one component of every kind, and the variants that change the panel: its fields, lists and sliders)
   ['element panel, every kind of component', async (pg) => {

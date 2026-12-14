@@ -366,6 +366,20 @@
         sim: { tz: 7 }
       }
     },
+    hbridge: {
+      t: { en: 'H-bridge (one switch sets the pace)', fr: 'Pont en H (un interrupteur donne le rythme)', es: 'Puente H (un interruptor marca el ritmo)' },
+      d: { en: 'Only S1 has a clock (1 kHz, duty cycle 50 %). S4 moves the same as S1, S2 and S3 the opposite way: the load sees +12 V, then −12 V. Change the duty cycle of S1 alone: the average current of L1 follows (zero at 50 %).', fr: 'Seul S1 a une horloge (1 kHz, rapport cyclique 50 %). S4 bouge comme S1, S2 et S3 à l’inverse : la charge voit +12 V, puis −12 V. Changez le rapport cyclique de S1 seul : le courant moyen de L1 suit (nul à 50 %).', es: 'Solo S1 tiene reloj (1 kHz, ciclo de trabajo 50 %). S4 se mueve igual que S1, S2 y S3 al revés: la carga ve +12 V y luego −12 V. Cambie el ciclo de trabajo de S1 solamente: la corriente media de L1 lo sigue (nula al 50 %).' },
+      s: {
+        c: [['vsource', 'Vdc', 0, 8, 1, { V: 12 }],
+          ['switch', 'S1', 8, 4, 1, { drive: 'clk', f: 1000, duty: 50 }], ['switch', 'S3', 8, 12, 1, { drive: 'sync', link: 'S1', rel: 'inv' }],
+          ['switch', 'S2', 22, 4, 1, { drive: 'sync', link: 'S1', rel: 'inv' }], ['switch', 'S4', 22, 12, 1, { drive: 'sync', link: 'S1', rel: 'same' }],
+          ['resistor', 'R1', 13, 8, 0, { R: 10 }], ['inductor', 'L1', 17, 8, 0, { L: 0.01 }], ['ground', '', 4, 15, 0]],
+        w: [[[0, 6], [0, 2], [22, 2]], [[0, 10], [0, 15], [22, 15], [22, 14]], [[8, 14], [8, 15]],
+          [[8, 6], [8, 10]], [[22, 6], [22, 10]], [[8, 8], [11, 8]], [[19, 8], [22, 8]]],
+        sw: { y: [['L1', 'i'], ['R1', 'v']], t: 1 },
+        sim: { ss: 1 }
+      }
+    },
     buck: {
       t: { en: 'Buck converter', fr: 'Hacheur série (buck)', es: 'Fuente buck (reductor)' },
       d: { en: 'M1 switches at 20 kHz (gate drive VG, duty cycle D = 50 %); L1 and C1 smooth the pulses: V_out ≈ D·V_in. Transient shows the start-up, Steady state the ripple of the inductor current. Change the duty cycle of VG, or raise RL to 200 Ω: the current of L1 reaches zero (discontinuous conduction).', fr: 'M1 commute à 20 kHz (commande de grille VG, rapport cyclique D = 50 %) ; L1 et C1 lissent les impulsions : V_s ≈ D·V_e. Le transitoire montre le démarrage, le régime permanent l’ondulation du courant de la bobine. Changez le rapport cyclique de VG, ou montez RL à 200 Ω : le courant de L1 s’annule (conduction discontinue).', es: 'M1 conmuta a 20 kHz (excitación de compuerta VG, ciclo de trabajo D = 50 %); L1 y C1 alisan los pulsos: V_o ≈ D·V_i. El transitorio muestra el arranque, el régimen permanente el rizado de la corriente del inductor. Cambie el ciclo de trabajo de VG, o suba RL a 200 Ω: la corriente de L1 llega a cero (conducción discontinua).' },
