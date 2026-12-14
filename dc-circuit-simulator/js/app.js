@@ -1350,7 +1350,7 @@
       // (a node: a point of it; a component: one of its quantities; a wire: its current, wi = the piece read)
       const isWi = (y) => Array.isArray(y.wi) && y.wi.length === 4 && y.wi.every(v => isFinite(v));
       const ys = sw.ys.filter(y => y && ((Array.isArray(y.n) && isFinite(y.n[0]) && isFinite(y.n[1])) || isWi(y) || (ids.has(String(y.id)) && typeof y.q === 'string'))).slice(0, 8)
-        .map((y, k) => Object.assign(y.n ? { n: [Math.round(y.n[0]), Math.round(y.n[1])] } : isWi(y) ? { wi: y.wi.map(v => Math.round(v)), nm: /^W\d{1,2}$/.test(y.nm) ? y.nm : 'W' + (k + 1) } : { id: String(y.id), q: y.q }, { c: isFinite(y.c) ? Math.abs(Math.round(y.c)) % 8 : k }));
+        .map((y, k) => Object.assign(y.n ? { n: [Math.round(y.n[0]), Math.round(y.n[1])] } : isWi(y) ? Object.assign({ wi: y.wi.map(v => Math.round(v)), nm: /^W\d{1,2}$/.test(y.nm) ? y.nm : 'W' + (k + 1) }, y.q === 'p' ? { q: 'p' } : {}) : { id: String(y.id), q: y.q }, { c: isFinite(y.c) ? Math.abs(Math.round(y.c)) % 8 : k }));
       const x = sw.x && ids.has(String(sw.x.id)) && typeof sw.x.key === 'string' && isFinite(sw.x.from) && isFinite(sw.x.to) ? { id: String(sw.x.id), key: sw.x.key, from: +sw.x.from, to: +sw.x.to, log: !!sw.x.log } : null;
       if (ys.length) clean.sweep = { x, ys };
       if (ys.length && sw.t) clean.sweep.t = 1;   // the plot against time
@@ -1398,7 +1398,7 @@
     const sw = app.circuit.sweep;
     if (sw) {
       const ix = (id) => app.circuit.comps.findIndex(c => c.id === id);
-      o.s = { x: sw.x ? [ix(sw.x.id), sw.x.key, sw.x.from, sw.x.to, sw.x.log ? 1 : 0] : null, y: sw.ys.map(y => (y.n ? [y.n[0], y.n[1], y.c] : y.wi ? ['w'].concat(y.wi, [y.nm, y.c]) : [ix(y.id), y.q, y.c])) };
+      o.s = { x: sw.x ? [ix(sw.x.id), sw.x.key, sw.x.from, sw.x.to, sw.x.log ? 1 : 0] : null, y: sw.ys.map(y => (y.n ? [y.n[0], y.n[1], y.c] : y.wi ? ['w'].concat(y.wi, [y.nm, y.c], y.q === 'p' ? [1] : []) : [ix(y.id), y.q, y.c])) };
       if (sw.f) o.s.f = [ix(sw.f.id), sw.f.key, sw.f.vals];
       if (sw.z !== undefined) o.s.z = sw.z === '' ? -1 : ix(sw.z);
       if (sw.t) o.s.t = 1;
@@ -1414,7 +1414,7 @@
       const id = (i) => (out.comps[i] ? out.comps[i].id : null);
       out.sweep = {
         x: o.s.x ? { id: id(o.s.x[0]), key: o.s.x[1], from: o.s.x[2], to: o.s.x[3], log: !!o.s.x[4] } : null,
-        ys: o.s.y.map(a => (a[0] === 'w' ? { wi: a.slice(1, 5), nm: a[5], c: a[6] } : typeof a[1] === 'string' ? { id: id(a[0]), q: a[1], c: a[2] } : { n: [a[0], a[1]], c: a[2] }))
+        ys: o.s.y.map(a => (a[0] === 'w' ? Object.assign({ wi: a.slice(1, 5), nm: a[5], c: a[6] }, a[7] ? { q: 'p' } : {}) : typeof a[1] === 'string' ? { id: id(a[0]), q: a[1], c: a[2] } : { n: [a[0], a[1]], c: a[2] }))
       };
       if (o.s.f) out.sweep.f = { id: id(o.s.f[0]), key: o.s.f[1], vals: o.s.f[2] };
       if (o.s.z !== undefined) out.sweep.z = o.s.z < 0 ? '' : id(o.s.z);

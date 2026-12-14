@@ -821,7 +821,8 @@
     const w2 = ctx.measureText(pr.sub).width;
     const w = w1 + w2 + 11, h = fontPx + 6;
     const vert = Math.abs(uy) > Math.abs(ux);
-    const fx = vert ? sx + 10 : sx - w / 2, fy = vert ? sy - h / 2 : sy - 12 - h;
+    const up = (pr.k || 0) * (h + 3);
+    const fx = vert ? sx + 10 : sx - w / 2, fy = (vert ? sy - h / 2 : sy - 12 - h) - up;
     ctx.fillStyle = pr.color;
     roundRect(ctx, fx, fy, w, h, 5); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';

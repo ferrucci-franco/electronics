@@ -153,10 +153,12 @@
     const ps = N.wireCurrents(cv.net, res, S, cv.nd).get(cv.wid), p = ps && ps[cv.k];
     return !p || p.loop ? NaN : cv.sg * p.i;
   }
+  // (q 'p': the power the wire carries, V·I, its node voltage times its current: the power that goes from one
+  // side of the wire to the other, when the current comes back through the ground)
   // the value of a curve in a solution
   function cval(cv, res) {
     if (!cv) return NaN;
-    if (cv.wid) return wireI(cv, res);
+    if (cv.wid) return cv.q === 'p' ? (cv.nd ? res.v[cv.nd] : 0) * wireI(cv, res) : wireI(cv, res);
     if (cv.node != null) return cv.node ? res.v[cv.node] : 0;
     return qval(res, cv.c, cv.q);
   }
@@ -164,7 +166,7 @@
   function curve(y, circuit, net) {
     if (y.wi) {
       const f = net ? wirePiece(net, y.wi) : null;
-      return f ? Object.assign(f, { net, name: 'I_' + (y.nm || 'W'), u: 'A' }) : null;
+      return f ? Object.assign(f, { net, q: y.q, name: (y.q === 'p' ? 'P_' : 'I_') + (y.nm || 'W'), u: y.q === 'p' ? 'W' : 'A' }) : null;
     }
     if (y.n) {
       const nd = net ? net.nodeOf(y.n[0], y.n[1]) : null;
@@ -498,7 +500,7 @@
     function addY(y, time) {
       const s = sw() || { x: null, ys: [] };
       const piece = (o) => { const f = app.net && wirePiece(app.net, o.wi); return f ? f.wid + ':' + f.k : null; };
-      const same = s.ys.find(o => (y.n && o.n && app.nodeAt(o.n) === app.nodeAt(y.n)) || (y.id && o.id === y.id && o.q === y.q) || (y.wi && o.wi && piece(o) === piece(y)));
+      const same = s.ys.find(o => (y.n && o.n && app.nodeAt(o.n) === app.nodeAt(y.n)) || (y.id && o.id === y.id && o.q === y.q) || (y.wi && o.wi && piece(o) === piece(y) && o.q === y.q));
       // (the oscilloscope asked for in a circuit simulated in time, where a sweep of a constant value is shown:
       // the plot against time takes its place)
       const timeFirst = () => { if (time && app.sim.active && s.x && !inputComp(s)) { s.x = null; delete s.f; } };
@@ -515,7 +517,12 @@
         if (/^N\d+$/.test(app.net.nodes[nd].name)) (app.circuit.nodeNames = app.circuit.nodeNames || []).push({ x: y.n[0], y: y.n[1], name: letters() });
       }
       // a wire: its current gets a name, W1, W2… (drawn on the circuit, by the wire)
-      if (y.wi) { const used = new Set(s.ys.map(o => o.nm)); let k = 1; while (used.has('W' + k)) k++; y.nm = 'W' + k; }
+      // (the current and the power of the same wire: the same name)
+      if (y.wi) {
+        const twin = s.ys.find(o => o.wi && piece(o) === piece(y));
+        if (twin) { y.nm = twin.nm; y.wi = twin.wi.slice(); }   // (and the same direction)
+        else { const used = new Set(s.ys.map(o => o.nm)); let k = 1; while (used.has('W' + k)) k++; y.nm = 'W' + k; }
+      }
       const usedC = new Set(s.ys.map(o => o.c));
       let ci = 0;
       while (usedC.has(ci)) ci++;
@@ -546,7 +553,10 @@
       pieces.forEach((p, k) => {
         if (p.loop) return;
         const fw = !(p.i < -1e-12);
-        out.push({ html: esc(tp('sw_wire_i')) + (pieces.length > 1 ? ' (' + (k + 1) + ')' : ''), y: { wi: fw ? [p.x1, p.y1, p.x2, p.y2] : [p.x2, p.y2, p.x1, p.y1] } });
+        const wi = fw ? [p.x1, p.y1, p.x2, p.y2] : [p.x2, p.y2, p.x1, p.y1], nb = pieces.length > 1 ? ' (' + (k + 1) + ')' : '';
+        out.push({ html: esc(tp('sw_wire_i')) + nb, y: { wi } });
+        // (the power it carries: none on the ground, at 0 V)
+        if (nd) out.push({ html: esc(tp('sw_wire_p')) + nb, y: { wi: wi.slice(), q: 'p' } });
       });
       // (nothing to read: the toast of the node of the ground)
       return out.length ? out : [{ y: { n: [w.x1, w.y1] } }];
@@ -1045,7 +1055,7 @@
           // (the impulses of an instant: areas, read as the values are, with the same signs)
           net = net || app.net;
           if (wires || !imp.dressed) app.dress(imp, net, wires);
-          return cvsOf(net).map(cv => { const a = !cv ? 0 : cv.wid ? wireI(cv, imp) : cv.node != null ? (cv.node ? imp.v[cv.node] : 0) : cv.q === 'v' || cv.q === 'i' ? qval(imp, cv.c, cv.q) : 0; return isFinite(a) ? a : 0; });
+          return cvsOf(net).map(cv => { const a = !cv ? 0 : cv.wid ? (cv.q === 'p' ? 0 : wireI(cv, imp)) : cv.node != null ? (cv.node ? imp.v[cv.node] : 0) : cv.q === 'v' || cv.q === 'i' ? qval(imp, cv.c, cv.q) : 0; return isFinite(a) ? a : 0; });
         });
       } catch (e) { console.error(e); d = null; }
       if (!d) return null;
@@ -1642,7 +1652,10 @@
         // (a wire: an arrow in the middle of the piece, in the direction read, and its name I_W1…)
         if (y.wi) {
           if (!wirePiece(app.net, y.wi)) continue;
-          out.push({ pt: [(y.wi[0] + y.wi[2]) / 2, (y.wi[1] + y.wi[3]) / 2], dir: [y.wi[2] - y.wi[0], y.wi[3] - y.wi[1]], name: 'I', sub: y.nm || 'W', color: fam ? DCS.render.colors().fg : DCS.iv.slot(y.c) });
+          // (the current and the power of the same wire: one flag above the other)
+          const pt = [(y.wi[0] + y.wi[2]) / 2, (y.wi[1] + y.wi[3]) / 2];
+          const k = out.filter(o => o.dir && o.pt[0] === pt[0] && o.pt[1] === pt[1]).length;
+          out.push({ pt, k, dir: [y.wi[2] - y.wi[0], y.wi[3] - y.wi[1]], name: y.q === 'p' ? 'P' : 'I', sub: y.nm || 'W', color: fam ? DCS.render.colors().fg : DCS.iv.slot(y.c) });
           continue;
         }
         if (!y.n) continue;
