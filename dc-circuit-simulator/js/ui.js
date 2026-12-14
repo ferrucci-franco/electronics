@@ -636,12 +636,12 @@
       slb.classList.toggle('on', !!(one && ui.hasQuick && ui.hasQuick(one)));
       // a selected switch: open / close it (push button: held while the button is pressed)
       const sw = bar.querySelector('[data-act=swop]');
-      const hand = one && (C.toggles(one) || one.type === 'button');
+      const hand = one && (C.toggles(one) || one.type === 'button' || one.type === 'dbtn');
       sw.hidden = !hand;
       if (hand) {
         const s = app.tp(one.type === 'spdt' ? 'sw_do_throw' : one.type === 'switch' ? (one.props.closed ? 'sw_do_open' : 'sw_do_close') : 'pb_do_press');
         sw.title = s; sw.setAttribute('aria-label', s);
-        sw.classList.toggle('on', one.type === 'spdt' ? C.spdtPos(one) === 1 : C.isClosed(one));
+        sw.classList.toggle('on', one.type === 'spdt' ? C.spdtPos(one) === 1 : one.type === 'dbtn' ? C.pressed.has(one.id) : C.isClosed(one));
       }
     }
     {
@@ -651,7 +651,7 @@
       const up = () => { if (held) { C.pressed.delete(held); held = null; app.circuitChanged(false); } };
       b.addEventListener('pointerdown', (e) => {
         const c = app.selectedComps()[0];
-        if (!c || c.type !== 'button') return;
+        if (!c || (c.type !== 'button' && c.type !== 'dbtn')) return;
         held = c.id; C.pressed.add(c.id); app.circuitChanged(true);
         try { b.setPointerCapture(e.pointerId); } catch (_) {}
       });

@@ -251,19 +251,11 @@
     // release or as soon as it is dragged
     // (the second tap of a quick double tap opens the properties instead, as on any element)
     // (a switch worked by a clock is not thrown by hand)
-    // digital sheet: a click on an input gives its next value, a push button is 1 while it is held
+    // digital sheet: a click on an input gives its next value; a push button is 1 while it is held
     if (h && h.kind === 'comp' && h.comp.type === 'din' && !g.shift && this.onBody(h, p)) g.digPoke = h.comp;
-    // (a push button is used by holding it: that is no long press, and it brings no toolbar over the circuit.
-    // Its properties open with a double tap. Selected with its toolbar showing, in a selection window, a long
-    // press on it moves it, as any element; with a mouse it is also dragged at once.)
-    // (the second tap of a double tap opens its properties: no second pulse)
-    if (h && h.kind === 'comp' && h.comp.type === 'dbtn' && !g.shift && this.onBody(h, p) && !this.isSecondTap(h.comp.id, p, e.pointerType)) {
-      g.dbtnEdit = app.sel.has(h.comp.id) && app.selbarQuiet !== h.comp.id;
-      C.pressed.add(h.comp.id); g.press = h.comp; g.operated = true; g.dbtn = h.comp;
-      if (!g.dbtnEdit) { app.selbarQuiet = h.comp.id; app.ui.update(); }
-      app.circuitChanged(true);
-    }
-    if (h && h.kind === 'comp' && (C.toggles(h.comp) || h.comp.type === 'button') && app.sel.has(h.comp.id) && !g.shift && this.onBody(h, p) && !this.isSecondTap(h.comp.id, p, e.pointerType)) {
+    // (the push button of a digital sheet works as the one of an analog sheet: selected first, its toolbar then
+    // has the hand to press it, and so does a press on its body)
+    if (h && h.kind === 'comp' && (C.toggles(h.comp) || h.comp.type === 'button' || h.comp.type === 'dbtn') && app.sel.has(h.comp.id) && !g.shift && this.onBody(h, p) && !this.isSecondTap(h.comp.id, p, e.pointerType)) {
       if (C.toggles(h.comp)) g.swToggle = h.comp;
       else { C.pressed.add(h.comp.id); g.press = h.comp; g.operated = true; app.selbarQuiet = h.comp.id; app.ui.update(); app.circuitChanged(true); }
     }
@@ -309,12 +301,6 @@
     if (this.g !== g || g.moved) return;
     const app = this.app;
     const h = g.hit;
-    // a push button held down: it is being used (or, when it was selected for editing, it springs back and
-    // the long press goes on as on any element)
-    if (g.press && g.press.type === 'dbtn') {
-      if (!g.dbtnEdit) return;
-      this.release(g, true);
-    }
     // (no value slider while the component that varies in a DC sweep is being chosen)
     const quick = h && h.kind === 'comp' && g.mode === 'move' && app.tool === 'select' && !app.sweepPicking && app.sliderKey(h.comp);
     // a long press on a switch that is being operated, also with a mouse: no toggle, its toolbar comes back
@@ -499,8 +485,6 @@
         if (!g.moved) {
           if (g.swToggle) { app.checkpoint(); C.throwSwitch(g.swToggle); app.selbarQuiet = g.swToggle.id; app.commit(); }
           if (g.digPoke && !g.long) { app.selbarQuiet = g.digPoke.id; app.digPoke(g.digPoke); }
-          // (pressed and let go: back to being used, its toolbar away)
-          if (g.dbtn && !g.long) app.selbarQuiet = g.dbtn.id;
           this.tap(g, p, e);
           break;
         }
