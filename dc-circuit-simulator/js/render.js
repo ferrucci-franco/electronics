@@ -404,7 +404,7 @@
     if (res && S.wireCur && (st.showI || st.showWireI)) this.drawWireCurrents(S, fmt);
 
     // node voltage tags (their boxes are kept: the pointer over a tag shows its node, even over a component)
-    this.nodeTags = [];
+    this.nodeTags = []; this.probeTags = [];
     if (dig) this.drawDigital(S, dig, fontPx);
     if (res && st.showNodes && net && !dig) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -452,7 +452,7 @@
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
       for (const pr of S.probes) {
         const sx = pr.pt[0] * s + view.ox, sy = pr.pt[1] * s + view.oy;
-        if (pr.dir) { this.drawCurrentProbe(pr, sx, sy, fontPx, col); continue; }
+        if (pr.dir) { this.drawCurrentProbe(pr, sx, sy, fontPx, col); continue; }   // (and this.probeTags)
         const w = Math.max(fontPx + 6, ctx.measureText(pr.name).width + 10), h = fontPx + 6;
         const fx = sx + 7, fy = sy - 9 - h;
         ctx.strokeStyle = pr.color; ctx.lineWidth = 2;
@@ -825,6 +825,8 @@
     const fx = vert ? sx + 10 : sx - w / 2, fy = (vert ? sy - h / 2 : sy - 12 - h) - up;
     ctx.fillStyle = pr.color;
     roundRect(ctx, fx, fy, w, h, 5); ctx.fill();
+    // (a tap on the arrow or on the flag turns the direction read over)
+    this.probeTags.push({ yi: pr.yi, r: [fx, fy, fx + w, fy + h] }, { yi: pr.yi, r: [sx - 10, sy - 10, sx + 10, sy + 10] });
     ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     ctx.font = `700 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
     ctx.fillText(pr.name, fx + 5, fy + h / 2 + 0.5);
@@ -835,6 +837,12 @@
   };
 
   // the node whose tag (voltage tag, sweep probe) is under a screen point, or null
+  // the curve (its index in the sweep) of the probe of a wire under a screen point, or null
+  Renderer.prototype.probeAt = function (sx, sy, pad) {
+    pad = pad || 2;
+    for (const t of this.probeTags || []) if (sx >= t.r[0] - pad && sx <= t.r[2] + pad && sy >= t.r[1] - pad && sy <= t.r[3] + pad) return t.yi;
+    return null;
+  };
   Renderer.prototype.nodeTagAt = function (sx, sy) {
     for (const t of this.nodeTags || []) if (sx >= t.r[0] - 2 && sx <= t.r[2] + 2 && sy >= t.r[1] - 2 && sy <= t.r[3] + 2) return t.node;
     return null;

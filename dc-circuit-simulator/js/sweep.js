@@ -1655,7 +1655,7 @@
           // (the current and the power of the same wire: one flag above the other)
           const pt = [(y.wi[0] + y.wi[2]) / 2, (y.wi[1] + y.wi[3]) / 2];
           const k = out.filter(o => o.dir && o.pt[0] === pt[0] && o.pt[1] === pt[1]).length;
-          out.push({ pt, k, dir: [y.wi[2] - y.wi[0], y.wi[3] - y.wi[1]], name: y.q === 'p' ? 'P' : 'I', sub: y.nm || 'W', color: fam ? DCS.render.colors().fg : DCS.iv.slot(y.c) });
+          out.push({ pt, k, yi: s.ys.indexOf(y), dir: [y.wi[2] - y.wi[0], y.wi[3] - y.wi[1]], name: y.q === 'p' ? 'P' : 'I', sub: y.nm || 'W', color: fam ? DCS.render.colors().fg : DCS.iv.slot(y.c) });
           continue;
         }
         if (!y.n) continue;
@@ -1666,7 +1666,21 @@
       return out;
     }
 
-    return { update, fromSelection, canMeasure, pick, probes, stopPick, win, get spec() { return spec; } };   // (spec: the transfer plot drawn, for the tests)
+    // the direction read in a wire turned over (its current and its power together)
+    function flipWire(yi) {
+      const s = sw(), y = s && s.ys[yi];
+      if (!y || !y.wi || !app.net) return;
+      const f = wirePiece(app.net, y.wi), key = f ? f.wid + ':' + f.k : null;
+      app.checkpoint();
+      for (const o of s.ys) {
+        if (!o.wi) continue;
+        const g = wirePiece(app.net, o.wi);
+        if (o === y || (g && key && g.wid + ':' + g.k === key)) o.wi = [o.wi[2], o.wi[3], o.wi[0], o.wi[1]];
+      }
+      app.commit();
+    }
+
+    return { update, fromSelection, canMeasure, pick, probes, stopPick, flipWire, win, get spec() { return spec; } };   // (spec: the transfer plot drawn, for the tests)
   }
 
   DCS.sweep = { init, params, quantities, run, runAll, runTime, timeSpan, defRange, defFamily, paramName, measureOf, stateName };

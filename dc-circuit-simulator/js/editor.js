@@ -230,6 +230,10 @@
     if (tool === 'erase') { g.mode = 'erase'; g.erased = false; if (e.pointerType === 'mouse') this.eraseAt(p, g); return; }
     if (tool === 'port') { g.mode = 'port'; return; }
 
+    // select tool: a tap on the probe of a wire read by the oscilloscope (its arrow, its flag) flips the
+    // direction read
+    const pb = app.renderer.probeAt ? app.renderer.probeAt(p.sx, p.sy, e.pointerType === 'touch' ? 6 : 2) : null;
+    if (pb != null && !g.shift) { g.mode = 'probe'; g.probe = pb; return; }
     // select tool: a tap on a reference mark (+ / − of V, arrow of I) flips it
     const mk = app.renderer.markAt(p.sx, p.sy, e.pointerType === 'touch' ? 6 : 1);
     // the component body and its terminals win over a nearby mark
@@ -498,6 +502,9 @@
         break;
       case 'mark':
         if (!g.moved) app.flipRef(g.mark.id, g.mark.kind);
+        break;
+      case 'probe':
+        if (!g.moved && app.ui.sweep) app.ui.sweep.flipWire(g.probe);
         break;
       case 'wiper': case 'knob':
         if (g.moved) app.commit(); else this.tap(g, p, e);
@@ -968,6 +975,11 @@
       app.hover = { id: h.comp.id };
       this.cv.style.cursor = TOGGLE_CURSOR;
       app.tip(h, p);
+      app.requestRender();
+      return;
+    } else if (app.renderer.probeAt && app.renderer.probeAt(p.sx, p.sy) != null) {
+      this.cv.style.cursor = 'pointer';
+      app.tip({ kind: 'mark', probe: true }, p);
       app.requestRender();
       return;
     } else if (app.renderer.markAt(p.sx, p.sy, 1) && app.sel.has(app.renderer.markAt(p.sx, p.sy, 1).id) && !this.onBody(h, p)) {

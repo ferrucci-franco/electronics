@@ -675,7 +675,7 @@
       const res = app.result && app.result.ok && !(app.quizHidden && app.quizHidden()) ? app.result : null;
       if (!h || !p || (!res && h.kind !== 'mark') || !HOVER.matches) { tip.hidden = true; return; }
       let html = '';
-      if (h.kind === 'mark') html = esc(app.tp('tip_flip'));
+      if (h.kind === 'mark') html = esc(app.tp(h.probe ? 'tip_flip_i' : 'tip_flip'));
       else if (res.digital) html = ui.digi ? ui.digi.tip(h) : '';
       else if (h.kind === 'node') html = `${t('node')} ${esc(app.net.nodes[h.node].name)}: <b>${fmt(res.v[h.node], 'V')}</b>`;
       else if (h.kind === 'wire' || h.kind === 'wend') {
