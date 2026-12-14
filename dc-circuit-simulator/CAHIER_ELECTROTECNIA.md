@@ -108,7 +108,8 @@ conoce.
 | Motor | L1 L2 L3 (o 2 en monofásico) | placa: Uₙ, Pₙ **mecánica**, ηₙ, cos φₙ; **deslizador de carga mecánica** 0…125 % de Pₙ | **[F]** ver abajo |
 | Batería de capacitores | L1 L2 L3 | Y \| Δ, Qc nominal (kvar) a Uₙ, o C por rama | para compensar el factor de potencia |
 | Carga no lineal | 2 | preajuste + Pₙ | §6 |
-| Analizador de potencia | en línea: mono (L, N) o trifásico (L1 L2 L3, N opcional) | — | §5; no altera el circuito |
+| Vatímetro / analizador (estilo Qualistar C.A 8333) | 4 bornes de tensión L1 L2 L3 N + **3 pinzas de corriente** I1 I2 I3 | — | **[F]** §5.4; lo cablea el estudiante; no altera el circuito |
+| Pinza de corriente | se coloca sobre un conductor (2 terminales en línea, caída nula) | a qué instrumento y a qué canal pertenece (I1, I2, I3); sentido (flecha hacia la carga) | parte del vatímetro |
 
 Carga **de placa** (potencias nominales): Uₙ (entre líneas en trifásico), Pₙ total, cos φ.
 **[D]** Se modela como **impedancia constante** calculada de la placa a la frecuencia de la hoja
@@ -149,9 +150,21 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    Seleccionar la **fuente** da los triángulos de todo lo que ella alimenta (la impedancia vista).
 3. **Panel «Resultados»**: **balance de potencias (Boucherot)**: una fila por carga con P y Q, la suma, y la
    fuente; en trifásico, por fase y total.
-4. **Analizador de potencia** (bloque en línea, estilo Qualistar): tabla por fase y total con U, V, I, P, Q₁,
-   D, S, FP, cos φ, THD; sus pestañas: triángulo de potencias, **diagrama fasorial** (fundamentales de
-   tensiones y corrientes), **espectro de armónicos** de la corriente (barras, 1…25).
+4. **Vatímetro / analizador** **[F]** («hacer el vatímetro, y dibujar uno bien hecho, estilo Qualistar 8333:
+   3 corrientes, 3 tensiones»). Un solo instrumento, **que el estudiante conecta** como el aparato real:
+   - **Dibujo**: el aparato con su pantalla y sus entradas rotuladas: cuatro bornes de tensión (L1, L2, L3,
+     N), que se cablean con cables comunes (impedancia infinita), y tres **pinzas** que se ponen sobre los
+     conductores, cada una con su número y una flecha de sentido. Un trazo fino punteado une cada pinza con
+     el aparato (no es un cable eléctrico). Cuidar el dibujo: es lo que verán después en el laboratorio.
+   - **Usos**: monofásico (L1, N, I1); trifásico con neutro (potencias por fase y total); trifásico sin
+     neutro (tensiones entre líneas y potencia total; las potencias por fase no se muestran).
+   - **Los errores de conexión se ven, no se corrigen**: una pinza al revés da P negativa en esa fase; una
+     pinza en la fase equivocada da un ángulo absurdo. Es parte de lo que se aprende; sin mensaje especial.
+   - **Pantalla** (en el panel o en una ventana, acoplada en teléfono), con las pestañas del aparato: tabla
+     por fase y total con U, V, I, P, Q₁, D, S, FP, cos φ, THD; triángulo de potencias; **diagrama
+     fasorial** de las tres tensiones y las tres corrientes (fundamentales); **espectro de armónicos**
+     (barras, 1…25); formas de onda. Sobre el circuito, el aparato muestra solo una lectura corta (P total).
+   - Para una mirada rápida sin instrumento sigue estando el panel «Elemento» (punto 2).
 5. **Osciloscopio**: sin cambios (v, i, p instantáneos de lo seleccionado, dos períodos). Agregado menor,
    opcional: cuando se grafica la potencia instantánea p(t) = v·i de un elemento (que oscila a 100 Hz), se
    dibuja además una **línea horizontal punteada en su valor medio**, rotulada «P»: muestra que la potencia
@@ -235,7 +248,7 @@ README al día + merge a `main`.
 | 2 | Hoja `power`: selector de tres modos, paleta, 50/60 Hz, fuente en eficaz, lecturas eficaces, panel Elemento con P Q S cos φ y los dos triángulos | un RL serie a 230 V muestra los valores del cálculo a mano; cambiar 50↔60 Hz cambia X y los triángulos; ningún gesto analógico fuera de lugar en teléfono |
 | 3 | Bloques trifásicos (fuente Y/Δ, carga Y/Δ por impedancia o por placa, carga monofásica de placa, batería de capacitores), **motor con deslizador de carga**, red de la hoja (tensión) y balance de Boucherot | P = √3·U·I·cos φ; misma carga de Y a Δ: potencia ×3; la batería calculada a mano lleva cos φ al valor pedido; motor: a x = 1 da la placa, a x = 0 cos φ < 0,25, y detrás de una línea R-L mantiene P mientras sube I |
 | 4 | Componentes y cables en diagonal, solo en esta hoja (§7) | carga en triángulo y en estrella armadas con R y C sueltos y cables a 45°, se guardan, se comparten y se reabren; las hojas analógicas y digitales y los circuitos viejos no cambian |
-| 5 | Analizador, cargas no lineales, D, THD, espectro, diagrama fasorial | lámpara LED: FP y THD en el rango de §6; tres en estrella con neutro: I de neutro > I de línea |
+| 5 | Vatímetro / analizador con sus pinzas (§5.4), cargas no lineales, D, THD, espectro, diagrama fasorial | el vatímetro bien conectado da los mismos P, Q, S que el balance; una pinza invertida da P negativa; lámpara LED: FP y THD en el rango de §6; tres en estrella con neutro: I de neutro > I de línea |
 | 6 | Ejemplos, capítulo de la visita guiada, README | lista de abajo disponible en los tres idiomas |
 
 Ejemplos a incluir: RL monofásico y su compensación con un capacitor; RLC serie (resonancia a 50 Hz
@@ -259,10 +272,6 @@ Respondido el 14/12/2026 **[F]**:
 Abierto (con valor por defecto, no bloquea):
 
 1. Nombre del modo en los tres idiomas (§3).
-2. Diagrama fasorial (Fresnel): propuesto en la fase 5, dentro del analizador.
-3. Vatímetro clásico: **por defecto no se hace**. La pregunta era si los estudiantes deben aprender a
-   **cablear** un vatímetro (instrumento de cuatro bornes: una bobina en serie para la corriente y una en
-   paralelo para la tensión; con dos de ellos se mide la potencia trifásica, «método de los dos
-   vatímetros»), o si alcanza con leer P, Q y S en el analizador, que se intercala en la línea y no hay
-   forma de conectarlo mal.
+2. Diagrama fasorial (Fresnel): en la fase 5, como pestaña del vatímetro.
+3. (Resuelto **[F]**: se hace el vatímetro, estilo Qualistar, conectado por el estudiante; §5.4.)
 4. Línea horizontal del valor medio en p(t) (§5.5): opcional.
