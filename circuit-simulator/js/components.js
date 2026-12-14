@@ -45,7 +45,7 @@
   const F_DEF = 50;
   const wave = { t: 0, paused: false, scrub: false };   // scrub: the time is held by a finger on the time plot
   const WAVES = { sine: 1, square: 1, tri: 1, saw: 1 };
-  const waving = (c) => ((c.type === 'vsource' || c.type === 'isource') && WAVES[c.props.wave] === 1) || c.type === 'acv';
+  const waving = (c) => ((c.type === 'vsource' || c.type === 'isource') && WAVES[c.props.wave] === 1) || c.type === 'acv' || c.type === 'src3';
   const srcKey = (c) => (c.type === 'vsource' || c.type === 'acv' ? 'V' : 'I');
   // the value of a source now (its constant value, its offset plus the sine or the triangle, or for a square
   // wave its high value V (I) during the first duty·T of each period and its low value lo for the rest; a
@@ -204,6 +204,75 @@
         { key: 'f', unit: 'Hz', def: 50, min: 1, max: 1e4, show: () => false }
       ],
       valueText: (c, f) => f(c.props.Vrms, 'V') + (+c.props.ph ? ' ∠' + fmtDeg(c.props.ph) : '')
+    },
+    /* Three-phase blocks and loads given by their plate (electrotechnics sheets). Each is expanded by the netlist
+     * into primitive elements (sources, R, L, C) at the frequency of the sheet; the solver does not know them.
+     * Terminals: L1, L2, L3 (and N for a star with its neutral), 2 apart, on one side of the block. */
+    src3: {
+      prefix: 'G', power: true, block: true, terms: [[3, -3], [3, -1], [3, 1], [3, 3]], termNames: ['L1', 'L2', 'L3', 'N'],
+      pins: (c) => (c.props.conn === 'D' ? [[3, -3], [3, -1], [3, 1]] : [[3, -3], [3, -1], [3, 1], [3, 3]]).map(([x, y]) => ({ x, y })),
+      box: [-2, -3.8, 3, 3.8],
+      props: [
+        { key: 'conn', type: 'select', options: ['conn_Y', 'conn_D'], vals: ['Y', 'D'], def: 'Y' },
+        { key: 'U', unit: 'V', def: 400, min: 0, max: 1e6 },
+        { key: 'seq', type: 'select', options: ['seq_dir', 'seq_inv'], vals: ['dir', 'inv'], def: 'dir' },
+        { key: 'ph', unit: '°', def: 0, min: -360, max: 360 },
+        { key: 'f', unit: 'Hz', def: 50, min: 1, max: 1e4, show: () => false }
+      ],
+      valueText: (c, f) => f(c.props.U, 'V') + ' · ' + (c.props.conn === 'D' ? 'Δ' : 'Y') + (c.props.seq === 'inv' ? ' · L1 L3 L2' : '') + (+c.props.ph ? ' ∠' + fmtDeg(c.props.ph) : '')
+    },
+    load3: {
+      prefix: 'Z', power: true, block: true, terms: [[-3, -3], [-3, -1], [-3, 1], [-3, 3]], termNames: ['L1', 'L2', 'L3', 'N'],
+      pins: (c) => (c.props.conn === 'D' ? [[-3, -3], [-3, -1], [-3, 1]] : [[-3, -3], [-3, -1], [-3, 1], [-3, 3]]).map(([x, y]) => ({ x, y })),
+      box: [-3, -3.8, 2.2, 3.8],
+      props: [
+        { key: 'conn', type: 'select', options: ['conn_Y', 'conn_D'], vals: ['Y', 'D'], def: 'Y' },
+        { key: 'def', type: 'select', options: ['def_Z', 'def_plate'], vals: ['Z', 'plate'], def: 'Z' },
+        { key: 'zt', type: 'select', options: ['zt_R', 'zt_RL', 'zt_RC'], vals: ['R', 'RL', 'RC'], def: 'RL', show: (c) => c.props.def !== 'plate' },
+        { key: 'R', unit: 'Ω', def: 40, min: 0, max: 1e9, show: (c) => c.props.def !== 'plate' },
+        { key: 'L', unit: 'H', def: 0.1, min: 0, max: 1e6, show: (c) => c.props.def !== 'plate' && c.props.zt === 'RL' },
+        { key: 'C', unit: 'F', def: 100e-6, min: 1e-12, max: 1e3, show: (c) => c.props.def !== 'plate' && c.props.zt === 'RC' },
+        { key: 'Un', unit: 'V', def: 400, min: 1, max: 1e6, show: (c) => c.props.def === 'plate' },
+        { key: 'Pn', unit: 'W', def: 3000, min: 0, max: 1e9, show: (c) => c.props.def === 'plate' },
+        { key: 'cos', unit: '', def: 0.8, min: 0.01, max: 1, show: (c) => c.props.def === 'plate' },
+        { key: 'qk', type: 'select', options: ['q_ind', 'q_cap'], vals: ['ind', 'cap'], def: 'ind', show: (c) => c.props.def === 'plate' && +c.props.cos < 1 }
+      ],
+      valueText: (c, f) => (c.props.conn === 'D' ? 'Δ · ' : 'Y · ') + (c.props.def === 'plate' ? f(c.props.Pn, 'W') + ' · ' + f(c.props.Un, 'V') + ' · cos φ ' + (+c.props.cos).toFixed(2) : f(c.props.R, 'Ω') + (c.props.zt === 'RL' ? ' + ' + f(c.props.L, 'H') : c.props.zt === 'RC' ? ' + ' + f(c.props.C, 'F') : ''))
+    },
+    plate1: {
+      prefix: 'Z', power: true, block: true, terms: [[-2, 0], [2, 0]], box: [-2, -0.75, 2, 0.75],
+      props: [
+        { key: 'Un', unit: 'V', def: 230, min: 1, max: 1e6 },
+        { key: 'Pn', unit: 'W', def: 1000, min: 0, max: 1e9 },
+        { key: 'cos', unit: '', def: 0.8, min: 0.01, max: 1 },
+        { key: 'qk', type: 'select', options: ['q_ind', 'q_cap'], vals: ['ind', 'cap'], def: 'ind', show: (c) => +c.props.cos < 1 }
+      ],
+      valueText: (c, f) => f(c.props.Pn, 'W') + ' · ' + f(c.props.Un, 'V') + '\ncos φ ' + (+c.props.cos).toFixed(2) + (+c.props.cos < 1 ? (c.props.qk === 'cap' ? ' cap.' : ' ind.') : '')
+    },
+    bank3: {
+      prefix: 'CB', power: true, block: true, terms: [[-3, -2], [-3, 0], [-3, 2]], termNames: ['L1', 'L2', 'L3'], box: [-3, -2.8, 2.2, 2.8],
+      props: [
+        { key: 'conn', type: 'select', options: ['conn_Y', 'conn_D'], vals: ['Y', 'D'], def: 'D' },
+        { key: 'mode', type: 'select', options: ['bank_Q', 'bank_C'], vals: ['Q', 'C'], def: 'Q' },
+        { key: 'Qc', unit: 'var', def: 2000, min: 0, max: 1e9, show: (c) => c.props.mode !== 'C' },
+        { key: 'Un', unit: 'V', def: 400, min: 1, max: 1e6, show: (c) => c.props.mode !== 'C' },
+        { key: 'C', unit: 'F', def: 10e-6, min: 1e-12, max: 1e3, show: (c) => c.props.mode === 'C' }
+      ],
+      valueText: (c, f) => (c.props.conn === 'D' ? 'Δ · ' : 'Y · ') + (c.props.mode === 'C' ? '3 × ' + f(c.props.C, 'F') : f(c.props.Qc, 'var') + ' · ' + f(c.props.Un, 'V'))
+    },
+    motor: {
+      prefix: 'M', power: true, block: true, terms: [[-3, -2], [-3, 0], [-3, 2]], termNames: ['L1', 'L2', 'L3'],
+      pins: (c) => (c.props.phs === '1' ? [[-3, -1], [-3, 1]] : [[-3, -2], [-3, 0], [-3, 2]]).map(([x, y]) => ({ x, y })),
+      box: [-3, -2.3, 2.3, 2.3],
+      props: [
+        { key: 'phs', type: 'select', options: ['mot_3', 'mot_1'], vals: ['3', '1'], def: '3' },
+        { key: 'Pn', unit: 'W', def: 4000, min: 1, max: 1e9 },
+        { key: 'eta', unit: '%', def: 85, min: 5, max: 99.9 },
+        { key: 'cosn', unit: '', def: 0.82, min: 0.05, max: 0.999 },
+        { key: 'Un', unit: 'V', def: 400, min: 1, max: 1e6 },
+        { key: 'load', unit: '%', def: 100, min: 0, max: 125 }
+      ],
+      valueText: (c, f) => f(c.props.Pn, 'W') + ' · ' + f(c.props.Un, 'V') + '\n' + Math.round(+c.props.load) + ' %'
     },
     lamp: {
       prefix: 'LP', terms: [[-2, 0], [2, 0]], box: [-2, -2.1, 2, 1.0],
@@ -464,6 +533,25 @@
     const w = 0.3, h = inv ? -0.3 : 0.3;
     P.line([[x - 2 * w, y - h / 2], [x - w, y - h / 2], [x - w, y + h / 2], [x, y + h / 2], [x, y - h / 2], [x + w, y - h / 2], [x + w, y + h / 2], [x + 2 * w, y + h / 2]], 0.6);
   }
+  // a small star (Y, with its neutral point marked when it has one) or triangle (Δ) of three branches around
+  // (x, y), of size r; boxes: the branches drawn as small rectangles (impedances)
+  function starOrDelta(P, x, y, r, delta, neutral, boxes) {
+    const pt = (a, k) => [x + k * Math.cos(a), y + k * Math.sin(a)];
+    const ang = [-Math.PI / 2, Math.PI / 6, 5 * Math.PI / 6];
+    // one branch from a to b, with a small rectangle in its middle when boxes
+    const branch = (a, b) => {
+      if (!boxes) { P.line([a, b]); return; }
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.min(0.32, L * 0.3);
+      const u = [(b[0] - a[0]) / L * h, (b[1] - a[1]) / L * h], n = [-u[1] * 0.5, u[0] * 0.5];
+      P.line([a, [m[0] - u[0], m[1] - u[1]]]); P.line([[m[0] + u[0], m[1] + u[1]], b]);
+      P.poly([[m[0] - u[0] + n[0], m[1] - u[1] + n[1]], [m[0] + u[0] + n[0], m[1] + u[1] + n[1]], [m[0] + u[0] - n[0], m[1] + u[1] - n[1]], [m[0] - u[0] - n[0], m[1] - u[1] - n[1]]], false);
+    };
+    if (delta) { const v = ang.map(a => pt(a, r)); for (let k = 0; k < 3; k++) branch(v[k], v[(k + 1) % 3]); }
+    else {
+      for (const a of ang) branch([x, y], pt(a, r));
+      if (neutral) P.circle(x, y, 0.13, true);
+    }
+  }
   const SYM = {
     resistor(P, c, us) {
       if (us) {
@@ -511,6 +599,45 @@
         P.line([[-2, 0], [2, 0]]);
         P.plus(-1.45, -0.7, 0.36);
       }
+    },
+    /* three-phase blocks: a box with its terminals on one side (L1, L2, L3, N), the star or the triangle drawn
+     * inside; a small sine for a source, a rectangle (impedance), capacitor plates or an M for the loads */
+    src3(P, c) {
+      const d = c && c.props.conn === 'D', ys = d ? [-3, -1, 1] : [-3, -1, 1, 3];
+      P.poly([[-2, -3.6], [2, -3.6], [2, 3.6], [-2, 3.6]], false);
+      ys.forEach((y, k) => { P.line([[2, y], [3, y]]); P.text(2.55, y - 0.42, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
+      starOrDelta(P, -0.35, 0.2, 1.05, d, !d);
+      const pts = [];
+      for (let k = 0; k <= 12; k++) pts.push([-0.95 + 1.2 * k / 12, -2.55 - 0.32 * Math.sin(Math.PI * 2 * k / 12)]);
+      P.line(pts, 0.8);
+      P.text(0.75, -2.55, '3~', 0.62);
+    },
+    load3(P, c) {
+      const d = c && c.props.conn === 'D', ys = d ? [-3, -1, 1] : [-3, -1, 1, 3];
+      P.poly([[-2, -3.6], [2, -3.6], [2, 3.6], [-2, 3.6]], false);
+      ys.forEach((y, k) => { P.line([[-3, y], [-2, y]]); P.text(-1.45, y - 0.42, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
+      starOrDelta(P, 0.35, 0.3, 1.05, d, !d, true);
+    },
+    plate1(P) {
+      P.line([[-2, 0], [-1.2, 0]]); P.line([[1.2, 0], [2, 0]]);
+      P.poly([[-1.2, -0.5], [1.2, -0.5], [1.2, 0.5], [-1.2, 0.5]], false);
+      P.text(0, 0, 'P · cos φ', 0.42);
+    },
+    bank3(P, c) {
+      const d = !c || c.props.conn !== 'Y';
+      P.poly([[-2, -2.6], [2, -2.6], [2, 2.6], [-2, 2.6]], false);
+      [-2, 0, 2].forEach((y, k) => { P.line([[-3, y], [-2, y]]); P.text(-1.45, y - 0.42, ['L1', 'L2', 'L3'][k], 0.42); });
+      // two capacitor plates and the connection
+      P.line([[0.2, -1.6], [0.2, -0.7]], 1.3); P.line([[0.6, -1.6], [0.6, -0.7]], 1.3);
+      P.line([[-0.3, -1.15], [0.2, -1.15]]); P.line([[0.6, -1.15], [1.1, -1.15]]);
+      starOrDelta(P, 0.4, 1.15, 0.75, d, false);
+    },
+    motor(P, c) {
+      const one = c && c.props.phs === '1', ys = one ? [-1, 1] : [-2, 0, 2];
+      ys.forEach((y) => P.line([[-3, y], [-2.1 + (Math.abs(y) > 1.5 ? 0.6 : 0), y]]));
+      P.circle(0, 0, 2.1, false);
+      P.text(0, -0.45, 'M', 1.0);
+      P.text(0, 0.7, one ? '1~' : '3~', 0.55);
     },
     // AC source of an electrotechnics sheet: a sine in the circle, as a varying voltage source
     acv(P, c) {

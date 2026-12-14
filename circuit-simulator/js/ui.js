@@ -1038,6 +1038,8 @@
       // capacitor, inductor: the voltage, the current at t = 0
       if (c.type === 'capacitor' && d.key === 'V0') return t('p_ic_v');
       if (c.type === 'inductor' && d.key === 'I0') return t('p_ic_i');
+      // (a motor: its rated power is the one on its shaft)
+      if (c.type === 'motor' && d.key === 'Pn') return t('p_Pmot');
       return t('p_' + d.key);
     }
     let propIcon = null;   // the symbol in the title of the Element tab: { key, cv, done }
@@ -1241,7 +1243,7 @@
           });
           field(propLabel(c, d), inp, typeof d.unit === 'function' ? d.unit(c, app.circuit) : d.unit);
           if (d.help) helpQ(d);
-          if (LIVE_KEYS.has(d.key)) liveSlider(c, d, inp);
+          if (LIVE_KEYS.has(d.key) || (C.TYPES[c.type].block && LIVE_PW.has(d.key))) liveSlider(c, d, inp);
         }
       }
       if (C.isDep(c)) {
@@ -1323,6 +1325,8 @@
      * plot and the drawing follow); a logarithmic range ×1/10 … ×10 for positive values, linear ±2× for the
      * signed ones (sources). The range is centred again on the value each time the panel is drawn. */
     const LIVE_KEYS = new Set(['R', 'C', 'L', 'f', 'V', 'I', 'amp', 'lo', 'duty', 'beta', 'Vf', 'k', 'Vrms']);
+    // (the blocks of the electrotechnics sheets: their main values too)
+    const LIVE_PW = new Set(['U', 'Pn', 'load', 'Qc']);
     // Spring slider (0…1000, centre 500 = the value v0 when the drag starts): logarithmic ×1/10…×10 for positive
     // values, linear v0 ± |v0| when the value may be negative. On release the thumb springs back to the centre and
     // the scale is taken again around the new value, so repeated drags reach any value. The potentiometer
@@ -1332,6 +1336,8 @@
       const nice = (v) => (v === 0 || !isFinite(v) ? 0 : Number(v.toPrecision(3)));
       if (d.key === 'alpha') return { toV: (s) => s / 1000, toS: (v) => Math.round(v * 1000), nice: (v) => Math.round(v * 100) / 100 };
       if (d.key === 'duty') return { toV: (s) => s / 10, toS: (v) => Math.round(v * 10), nice: (v) => Math.round(v) };
+      // (the load of a motor, 0 … 125 %: a plain slider too)
+      if (d.key === 'load') return { toV: (s) => s / 8, toS: (v) => Math.round(v * 8), nice: (v) => Math.round(v) };
       if (d.min < 0) {
         const span = Math.abs(v0) > 0 ? Math.abs(v0) : ({ I: 1e-3, V: 1 }[d.key] || 1);
         return { toV: (s) => v0 + (s - 500) / 500 * span, toS: (v) => Math.round(500 + (v - v0) / span * 500), nice };
@@ -1345,7 +1351,7 @@
     // c: the component, or a function giving it (it is found again by id after an undo)
     function springSlider(c, d, onValue) {
       const comp = typeof c === 'function' ? c : () => c;
-      const spring = d.key !== 'alpha' && d.key !== 'duty';   // (0 … 100 %: a plain slider)
+      const spring = d.key !== 'alpha' && d.key !== 'duty' && d.key !== 'load';   // (0 … 100 %: a plain slider)
       let map = sliderMap(d, comp().props[d.key]), anim = 0, cp = false;
       const lo = d.min != null ? d.min : -Infinity, hi = d.max != null ? d.max : Infinity;
       const setS = (s) => {
@@ -2102,6 +2108,8 @@
         if (key === 'k') return C.depKind(c, app.circuit).sym;
         if (key === 'alpha') return 'α';
         if (key === 'beta') return 'β';
+        if (key === 'load') return 'x';
+        if (key === 'Vrms') return 'V';
         // a varying source: its offset (the middle of the sine)
         return esc(key) + (C.waving(c) ? '<sub>0</sub>' : '');
       };

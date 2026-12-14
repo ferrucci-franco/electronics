@@ -330,6 +330,54 @@ const SCREENS = [
     if (bad) throw new Error(bad);
   }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.thevPinned = false; DCS.app.clearThevenin(); }); }],
   ['power network dialog', async (pg) => { await power(pg, RLAC); await click(pg, '#pwNet'); }, '#modal'],
+  // three-phase: a Y load R = 40 Ω + X = 30 Ω (P = √3·U·I·cos φ = 2560 W), a motor 4 kW η 85 % cos φ 0.82, a bank
+  // of 2 kvar; a network of 220/380 V 60 Hz then: the source follows, the plate of the motor does not
+  ['power three-phase sheet', async (pg) => {
+    await power(pg, THREE); await settle(pg);
+    await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, pw = a.pw, out = [];
+      if (!pw) return 'no RMS values';
+      const id = (n) => a.circuit.comps.find(c => c.name === n).id, near = (x, y, tol) => Math.abs(x - y) <= tol * Math.abs(y);
+      const Z = pw.el[id('Z1')], M = pw.el[id('M1')], B = pw.el[id('B1')], G = pw.el[id('G1')];
+      if (!near(Z.P, 2560, 0.003) || !near(Z.P, Math.sqrt(3) * Z.V * Z.I * 0.8, 0.003)) out.push('load P = ' + Z.P + ', √3·U·I·cos φ = ' + Math.sqrt(3) * Z.V * Z.I * 0.8);
+      if (!near(M.P, 4000 / 0.85, 0.003) || !near(M.cosphi, 0.82, 0.003)) out.push('motor P = ' + M.P + ', cos φ = ' + M.cosphi);
+      if (!near(B.Q, -2000, 0.003)) out.push('bank Q = ' + B.Q);
+      if (!near(G.P, Z.P + M.P, 0.003) || !near(G.Q, Z.Q + M.Q + B.Q, 0.003)) out.push('balance: ' + G.P + ' ' + G.Q);
+      return out.join('; ');
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  ['power three-phase, 220/380 V 60 Hz', async (pg) => {
+    await power(pg, THREE); await settle(pg);
+    await pg.evaluate(() => DCS.app.setNet({ V: 220, U: 380, f: 60 }));
+    await pg.waitForTimeout(300); await settle(pg);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, c = (n) => a.circuit.comps.find(q => q.name === n);
+      if (c('G1').props.U !== 380) return 'the source did not follow the network: ' + c('G1').props.U;
+      if (c('M1').props.Un !== 400) return 'the plate of the motor changed: ' + c('M1').props.Un;
+      const M = a.pw && a.pw.el[c('M1').id];
+      return !M || Math.abs(M.P - 4000 / 0.85) > 0.005 * 4000 / 0.85 ? 'the motor at 380 V draws ' + (M && M.P) : '';
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  ['power element panel, three-phase load', async (pg) => { await power(pg, THREE); await settle(pg); await select(pg, 'Z1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
+  ['power element panel, motor', async (pg) => { await power(pg, THREE); await settle(pg); await select(pg, 'M1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
+  ['power results, three-phase balance', async (pg) => { await power(pg, THREE); await settle(pg); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
+  ['power triangles, three-phase load', async (pg) => { await power(pg, THREE); await settle(pg); await select(pg, 'Z1'); await pg.evaluate(() => DCS.app.ui.showTab('thev', true)); }, '#side'],
+  // the motor behind a line R–L: the same power, more current (the app solves again with the voltage it has)
+  ['power motor behind a line', async (pg) => {
+    await power(pg, MOTLINE); await settle(pg);
+    for (let k = 0; k < 60; k++) { await pg.waitForTimeout(100); }
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, M = a.pw && a.pw.el[a.circuit.comps.find(q => q.name === 'M1').id];
+      if (!M) return 'no RMS values';
+      if (Math.abs(M.P - 4000 / 0.85) > 0.005 * 4000 / 0.85) return 'P = ' + M.P;
+      if (!(M.V < 395)) return 'U = ' + M.V;
+      return M.I > 8.2825 * 1.005 ? '' : 'I = ' + M.I;
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
   // (what has no meaning on such a sheet is not offered: no transistor in the palette, no DC sweep, no
   // transient, no node names; the value slider of the source is)
   ['power sheet, nothing out of place', async (pg) => {
@@ -337,7 +385,7 @@ const SCREENS = [
     await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
     const bad = await pg.evaluate(() => {
       const shown = (e) => !!e && e.checkVisibility(), out = [];
-      for (const b of document.querySelectorAll('#palComps .comp')) if (shown(b) && !['acv', 'resistor', 'inductor', 'capacitor', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'ground'].includes(b.dataset.key)) out.push('palette: ' + b.dataset.key);
+      for (const b of document.querySelectorAll('#palComps .comp')) if (shown(b) && !['acv', 'src3', 'plate1', 'load3', 'bank3', 'motor', 'resistor', 'inductor', 'capacitor', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'ground'].includes(b.dataset.key)) out.push('palette: ' + b.dataset.key);
       for (const q of ['#selbar [data-act=sweep]', '#viewbar [data-show=showNodes]', '#simMode', '#simReset']) if (shown(document.querySelector(q))) out.push(q);
       if (!shown(document.querySelector('#selbar [data-act=slider]'))) out.push('no value slider for the source');
       return out.join(', ');
@@ -349,6 +397,13 @@ const SCREENS = [
 /* an electrotechnics sheet: R = 10 Ω and L = 31.83 mH (X = 10 Ω at 50 Hz) in series on 230 V */
 const RLAC = { c: [['acv', 'V1', 0, 0, 1, { Vrms: 230 }], ['resistor', 'R1', 4, -4, 0, { R: 10 }], ['inductor', 'L1', 8, 0, 1, { L: 0.0318310 }]],
   w: [[[0, -2], [0, -4], [2, -4]], [[6, -4], [8, -4], [8, -2]], [[8, 2], [8, 4], [0, 4], [0, 2]]] };
+/* three-phase: a source, a Y load, a motor and a capacitor bank on the same lines */
+const THREE = { c: [['src3', 'G1', 0, 0, 0], ['load3', 'Z1', 20, 0, 0, { zt: 'RL', R: 40, L: 0.0954930 }], ['motor', 'M1', 20, 12, 0], ['bank3', 'B1', 30, 0, 0, { Qc: 2000 }]],
+  w: [[[3, -3], [17, -3]], [[3, -1], [17, -1]], [[3, 1], [17, 1]], [[3, 3], [17, 3]], [[15, -3], [15, 10], [17, 10]], [[14, -1], [14, 12], [17, 12]], [[13, 1], [13, 14], [17, 14]],
+    [[12, -3], [12, -6], [26, -6], [26, -2], [27, -2]], [[11, -1], [11, -7], [25, -7], [25, 0], [27, 0]], [[10, 1], [10, -8], [24, -8], [24, 2], [27, 2]]] };
+/* the motor behind a line of 2 Ω + j1 Ω per phase */
+const MOTLINE = { c: [['src3', 'G1', 0, 0, 0, { conn: 'D' }], ['motor', 'M1', 20, 0, 0]].concat([-3, -1, 1].map((y, q) => ['resistor', 'R' + (q + 1), 7, y, 0, { R: 2 }]), [-3, -1, 1].map((y, q) => ['inductor', 'L' + (q + 1), 11, y, 0, { L: 1 / (100 * Math.PI) }])),
+  w: [-3, -1, 1].flatMap((y, q) => [[[3, y], [5, y]], [[13, y], [16 - q, y], [16 - q, [-2, 0, 2][q]], [17, [-2, 0, 2][q]]]]) };
 const power = (pg, spec, ac) => pg.evaluate(([spec, ac]) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'power', ac: ac || { f: 50, V: 230, U: 400 } }), { fit: true }); a.ui.syncControls(); }, [spec, ac]);
 const settle = async (pg) => { for (let k = 0; k < 40 && !(await pg.evaluate(() => !!DCS.app.pw)); k++) await pg.waitForTimeout(100); };
 

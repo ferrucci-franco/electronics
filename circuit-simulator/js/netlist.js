@@ -3,6 +3,9 @@
 (function (root) {
   'use strict';
   const C = root.DCS ? root.DCS.comp : require('./components.js');
+  const PW = (root.DCS && root.DCS.power) || require('./power.js');
+  // the voltage measured across each motor (line to line), for its impedance at constant power (see blocks)
+  const motorU = new Map();
   const key = (x, y) => x + ',' + y;
 
   function onSegment(px, py, w) {
@@ -76,9 +79,9 @@
     if (groundRoot === null) {
       // no ground symbol: take the negative terminal of the first voltage source, else any terminal
       noGround = circuit.comps.some(c => c.type !== 'ground');
-      const vs = circuit.comps.find(c => c.type === 'vsource' || c.type === 'acv');
+      const vs = circuit.comps.find(c => c.type === 'vsource' || c.type === 'acv' || c.type === 'src3');
       const any = circuit.comps.find(c => c.type !== 'ground');
-      if (vs) groundRoot = find(compTerms.get(vs.id)[1].idx);
+      if (vs) groundRoot = find(compTerms.get(vs.id)[vs.type === 'src3' ? compTerms.get(vs.id).length - 1 : 1].idx);
       else if (any) groundRoot = find(compTerms.get(any.id)[compTerms.get(any.id).length - 1].idx);
     }
     if (groundRoot !== null) rootNode.set(groundRoot, 0);
@@ -94,6 +97,36 @@
     for (const p of pts) pointNode.set(p.k, nodeOfPoint(p));
 
     const elements = [];
+    /* The blocks of the electrotechnics sheets (three-phase source and loads, loads given by their plate, the
+     * capacitor bank, the motor) are made of primitive elements, ids '<id>#<k>', with internal nodes after
+     * those of the drawing. blocks: id -> { br: the branches [{ n: [a, b], cur: the element whose current is that
+     * of the branch (from a to b), name, src }], terms: for each terminal the [element id, its terminal] that
+     * meet there, ids: every element } */
+    const nPts = nodeCount, blocks = new Map();
+    const newNode = () => nodeCount++;
+    const fAC = circuit.ac && circuit.ac.f > 0 ? +circuit.ac.f : 50, wAC = 2 * Math.PI * fAC;
+    const addBlock = (c, n) => { const b = { br: [], terms: n.map(() => []), ids: [] }; blocks.set(c.id, b); return b; };
+    const touch = (b, n, node, id, k) => { n.forEach((m, j) => { if (m === node) b.terms[j].push([id, k]); }); };
+    // a branch R + jX (series) from node a to node b
+    const branch = (b, n, id, a, z, nb, name) => {
+      const R = Math.max(0, +z.R || 0), X = +z.X || 0, els = [];
+      if (R > 1e-9 || Math.abs(X) < 1e-12) els.push({ type: 'R', R: Math.max(1e-6, R) });
+      if (X > 1e-12) els.push({ type: 'L', L: z.L || X / wAC, i0: 0 });
+      else if (X < -1e-12) els.push({ type: 'C', C: z.C || -1 / (wAC * X), v0: 0 });
+      let from = a;
+      els.forEach((e, k) => {
+        const to = k === els.length - 1 ? nb : newNode();
+        Object.assign(e, { id: id + (els.length > 1 ? '.' + k : ''), n: [from, to] });
+        elements.push(e); b.ids.push(e.id);
+        if (k === 0) touch(b, n, a, e.id, 0);
+        if (k === els.length - 1) touch(b, n, nb, e.id, 1);
+        from = to;
+      });
+      b.br.push({ n: [a, nb], cur: els[0].id, name });
+    };
+    const LN = ['L1', 'L2', 'L3'];
+    const delta = (b, n, c, zOf) => { for (let k = 0; k < 3; k++) branch(b, n, c.id + '#' + k, n[k], zOf(k), n[(k + 1) % 3], LN[k] + LN[(k + 1) % 3].slice(1)); };
+    const star = (b, n, c, zOf, s) => { for (let k = 0; k < 3; k++) branch(b, n, c.id + '#' + k, n[k], zOf(k), s, LN[k]); };
     // a contact worked by a clock: a short circuit (an ammeter, for the solver) while it is closed, an open
     // circuit (a voltmeter) while it is open; at(t), T, edges: for the simulation in time, which throws it
     // (inv: the contact closed during the second part of the period)
@@ -174,6 +207,59 @@
         case 'opamp': elements.push({ type: 'OA', id: c.id, n, sat: !!pr.sat, Vpos: Math.max(pr.Vpos, pr.Vneg), Vneg: Math.min(pr.Vpos, pr.Vneg) }); break;
         case 'mosfet': elements.push({ type: 'M', id: c.id, n, pmos: pr.pol === 'pmos', model: pr.model === 'sq' ? 'sq' : 'sw', Vth: pr.Vth, Ron: pr.Ron, K: pr.K, lambda: pr.lambda }); break;
         case 'bjt': elements.push({ type: 'Q', id: c.id, n, pnp: pr.pol === 'pnp', model: pr.model === 'em' ? 'em' : 'simple', beta: pr.beta, Vbe: pr.Vbe, Vcesat: pr.Vcesat, Is: pr.Is, betaR: pr.betaR, VA: pr.VA }); break;
+        // a three-phase source: three sources from the lines to a star point (the N terminal in Y; for Δ the
+        // equivalent star, its point hidden: three ideal sources in a loop would make a singular matrix)
+        case 'src3': {
+          const b = addBlock(c, n), Y = pr.conn !== 'D', s = Y ? n[3] : newNode();
+          const Vph = (+pr.U || 0) / Math.sqrt(3), sg = pr.seq === 'inv' ? -1 : 1, w = 2 * Math.PI * C.waveFreq(c);
+          // (Δ: the phase of V₁ is that of the star equivalent, as for Y: the line voltages lead it by 30°)
+          for (let k = 0; k < 3; k++) {
+            const phk = ((+pr.ph || 0) - sg * 120 * k) * Math.PI / 180, id = c.id + '#' + k;
+            const at = (t) => Math.SQRT2 * Vph * Math.sin(w * (t === undefined ? C.wave.t : t) + phk);
+            elements.push({ type: 'V', id, n: [n[k], s], V: at(), at, T: 1 / C.waveFreq(c), edges: null });
+            b.ids.push(id);
+            touch(b, n, n[k], id, 0); touch(b, n, s, id, 1);
+            b.br.push({ n: [n[k], s], cur: id, name: LN[k], src: true });
+          }
+          b.src = true;
+          break;
+        }
+        case 'load3': {
+          const b = addBlock(c, n), Y = pr.conn !== 'D';
+          let z;
+          if (pr.def === 'plate') z = PW.plateZ(+pr.Un, +pr.Pn, +pr.cos, pr.qk === 'cap', Y ? 'Y' : 'D', fAC) || { R: 1e9, X: 0 };
+          else z = pr.zt === 'RL' ? { R: +pr.R, X: wAC * pr.L, L: +pr.L } : pr.zt === 'RC' ? { R: +pr.R, X: -1 / (wAC * pr.C), C: +pr.C } : { R: +pr.R, X: 0 };
+          if (Y) star(b, n, c, () => z, n[3]); else delta(b, n, c, () => z);
+          b.z = z;
+          break;
+        }
+        case 'plate1': {
+          const b = addBlock(c, n);
+          const z = PW.plateZ(+pr.Un, +pr.Pn, +pr.cos, pr.qk === 'cap', '1', fAC) || { R: 1e9, X: 0 };
+          branch(b, n, c.id + '#0', n[0], z, n[1], '');
+          b.z = z;
+          break;
+        }
+        case 'bank3': {
+          const b = addBlock(c, n), Y = pr.conn === 'Y';
+          const Cb = pr.mode === 'C' ? +pr.C : PW.bankC(+pr.Qc, +pr.Un, Y ? 'Y' : 'D', fAC);
+          const z = Cb > 0 ? { R: 0, X: -1 / (wAC * Cb), C: Cb } : { R: 1e9, X: 0 };
+          if (Y) star(b, n, c, () => z, newNode()); else delta(b, n, c, () => z);
+          b.z = z; b.C = Cb;
+          break;
+        }
+        // the motor: constant power for its mechanical load. Its branches (a triangle, or one branch in single
+        // phase) are the impedance that draws P(x), Q(x) at the voltage it has across it (motorU, measured on
+        // the steady state and given back until it holds: an outer iteration done by the app)
+        case 'motor': {
+          const b = addBlock(c, n), one = pr.phs === '1';
+          const Uk = motorU.get(c.id);
+          const U = Uk > 0 ? Uk : (circuit.ac ? (one ? +circuit.ac.V : +circuit.ac.U) : +pr.Un) || +pr.Un;
+          const z = PW.motorZ(+pr.Pn, (+pr.eta) / 100, +pr.cosn, Math.max(0, +pr.load) / 100, +pr.Un, U, one ? '1' : 'D', fAC) || { R: 1e9, X: 0 };
+          if (one) branch(b, n, c.id + '#0', n[0], z, n[1], ''); else delta(b, n, c, () => z);
+          b.z = z; b.U = U;
+          break;
+        }
         default: break;
       }
     }
@@ -186,7 +272,7 @@
       if (p.terms.length === 1 && p.ends === 0 && p.through === 0) openTerms.push([p.x, p.y, p.terms[0][0].id]);
     }
     const nodes = [];
-    for (let i = 0; i < nodeCount; i++) nodes.push({ id: i, points: [], best: null, score: -1 });
+    for (let i = 0; i < nPts; i++) nodes.push({ id: i, points: [], best: null, score: -1 });
     for (const p of pts) {
       const nd = nodes[pointNode.get(p.k)];
       nd.points.push(p);
@@ -203,7 +289,7 @@
       for (const w of wires) if (onSegment(x, y, w)) return wireNode.get(w.id);
       return null;
     };
-    const given = new Array(nodeCount).fill(null);
+    const given = new Array(nPts).fill(null);
     for (const nn of circuit.nodeNames || []) {
       const n = nodeOf(nn.x, nn.y);
       if (n != null && n !== 0 && !given[n] && nn.name) given[n] = String(nn.name);
@@ -212,7 +298,7 @@
 
     return {
       ckt: { nodeCount, elements }, compNodes, compTerms, pointNode, wireNode, nodes, junctions, openTerms,
-      noGround, wires, inner, points: P, nodeOf, closedSw, swPair
+      noGround, wires, inner, points: P, nodeOf, closedSw, swPair, blocks
     };
   }
 
@@ -330,7 +416,7 @@
     return out;
   }
 
-  const api = { build, wireCurrents, key };
+  const api = { build, wireCurrents, key, motorU };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).netlist = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -567,6 +567,29 @@
     if (st.showValues && T.valueText) String(T.valueText(c, (v, u) => U.format(v, u, { digits: 4, trim: true }), tr)).split('\n').filter(Boolean).forEach((text, k) => nameLines.push({ text, color: col.muted, hl: !k && !!(S.overlay && S.overlay.live === c.id) }));
     const opts = [];
 
+    // the blocks of the electrotechnics sheets (three-phase source and loads, motor): the readings of the
+    // whole block (line voltage and current, neutral current, P · Q) next to it, away from its terminals
+    if (T.block && T.terms.length > 2) {
+      const pr = S.pw && S.pw.el[c.id];
+      const lines = [];
+      if (pr) {
+        if (st.showV) lines.push({ text: (pr.three ? 'U ' : 'V ') + fmt(pr.V, 'V'), color: col.volt, mono: true });
+        if (st.showI) lines.push({ text: 'I ' + fmt(pr.I, 'A'), color: col.cur, mono: true });
+        if (st.showI && pr.IN != null && pr.IN > 1e-3 * Math.max(pr.I, 1e-12)) lines.push({ text: 'I\u2099 ' + fmt(pr.IN, 'A'), color: col.cur, mono: true });
+        if (st.showP && pr.S > 0) lines.push({ text: S.pw.pq(pr), color: pr.src ? col.pgen : col.pabs, mono: true });
+      }
+      const [x0, y0, x1, y1] = T.box, tx = T.terms[0][0], away = tx > (x0 + x1) / 2 ? -1 : 1;
+      const at = (lx, ly, dx, dy, ls) => { const p = C.toWorld(c, lx, ly); return { wx: p[0], wy: p[1], dir: worldDir(c, dx, dy), lines: ls }; };
+      const xs = away < 0 ? x0 - 0.35 : x1 + 0.35, mx = (x0 + x1) / 2;
+      const all = nameLines.concat(lines);
+      opts.push({ blocks: [at(xs, 0, away, 0, all)], marks: [] });
+      opts.push({ blocks: [at(mx, y1 + 0.35, 0, 1, all)], marks: [], penalty: 0.5 });
+      opts.push({ blocks: [at(mx, y0 - 0.35, 0, -1, all)], marks: [], penalty: 0.5 });
+      opts.push({ blocks: [at(mx, y0 - 0.35, 0, -1, nameLines), at(mx, y1 + 0.35, 0, 1, lines)], marks: [], penalty: 1 });
+      opts.push({ blocks: [at(xs, y0 + 0.4, away, 0, nameLines), at(xs, y1 - 0.4 - 0.5 * Math.max(0, lines.length - 2), away, 0, lines)], marks: [], penalty: 1 });
+      return opts;
+    }
+
     if (T.terms.length === 2) {
       const hw = HALF[c.type] || 0.6;
       // the light arrows of a LED stick out on one side: the labels keep clear of them

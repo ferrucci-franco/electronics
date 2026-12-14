@@ -15,9 +15,9 @@
   const DCS = root.DCS, C = DCS.comp, U = DCS.units, P = DCS.power, N = DCS.netlist;
 
   // the items of the palette that belong to these sheets only (the resistor, the coil… come from the analog one)
-  const PALETTE = [{ type: 'acv', key: 'acv' }].map(p => Object.assign(p, { pw: true }));
+  const PALETTE = ['acv', 'src3', 'load3', 'plate1', 'bank3', 'motor'].map(k => ({ type: k, key: k })).map(p => Object.assign(p, { pw: true }));
   // their order in the palette of the sheet
-  const ORDER = ['acv', 'resistor', 'inductor', 'capacitor', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'ground'];
+  const ORDER = ['acv', 'src3', 'resistor', 'inductor', 'capacitor', 'plate1', 'load3', 'bank3', 'motor', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'ground'];
   // the networks offered: phase / line voltage, frequency
   const NETS = [{ V: 230, U: 400, f: 50 }, { V: 220, U: 380, f: 60 }, { V: 127, U: 220, f: 60 }];
   const NET_DEF = NETS[0];
@@ -34,11 +34,15 @@
     if (cache.ss === ss && cache.net === net && cache.circuit === app.circuit) return cache.pw;
     const Tp = ss.T, tab = ss.table.filter(s => s.res && s.res.ok);
     if (tab.length < 2) return null;
+    // (the blocks: their terminal currents, from the elements they are made of)
+    for (const s of tab) app.dress(s.res, net);
     // (the wire currents of every instant: the wires, and the switches that are closed)
     const wcs = tab.map(s => { try { return N.wireCurrents(net, s.res, DCS.solver); } catch (e) { return null; } });
     const series = (get) => P.uniform(tab.map((s, k) => ({ t: s.t, x: get(s.res, k) })), Tp);
     const el = {};
     for (const c of app.circuit.comps) {
+      const blk = net.blocks && net.blocks.get(c.id);
+      if (blk) { const a = blockCalc(c, blk, net, series); if (a) el[c.id] = a; continue; }
       if (c.type === 'ground' || C.terminals(c).length !== 2) continue;
       const first = tab[0].res.el[c.id];
       let v, i;
@@ -74,6 +78,63 @@
     cache = { ss, net, circuit: app.circuit, pw };
     return pw;
   }
+  /* A block (power sheets): each branch analysed (v across it, i through it; a source in generator convention),
+   * then, for three branches, the totals (P = ΣP, Q = ΣQ₁, S = ΣS: arithmetic, as an analyser does with a
+   * neutral), the line currents and voltages, the neutral current. One branch: that of a two-terminal element. */
+  function blockCalc(c, blk, net, series) {
+    const sg = blk.src ? -1 : 1;
+    // (a branch with no resistance, the capacitor bank: the loss that keeps the steady state defined is not shown)
+    const pure = blk.z && !(blk.z.R > 1e-9);
+    const br = blk.br.map((b) => {
+      const v = series((r) => (r.v[b.n[0]] || 0) - (r.v[b.n[1]] || 0));
+      const i = series((r) => (r.el[b.cur] ? r.el[b.cur].i : 0) * sg);
+      const a = P.analyze(v, i);
+      if (pure && a.Z && Math.abs(a.P) < 1e-3 * a.S) {
+        const s2 = a.Q >= 0 ? 1 : -1;
+        Object.assign(a, { P: 0, P1: 0, PF: 0, cosphi: 0, phi: 90 * s2 });
+        a.Z = { mag: a.Z.mag, ang: 90 * s2, R: 0, X: s2 * a.Z.mag };
+      }
+      return Object.assign(a, { name: b.name, v, i, src: !!blk.src });
+    });
+    let out;
+    if (br.length === 1) out = br[0];
+    else {
+      const cn = net.compNodes.get(c.id);
+      const tot = P.totals(br.reduce((s, a) => s + a.P, 0), br.reduce((s, a) => s + a.Q, 0), br.reduce((s, a) => s + a.S, 0));
+      const IL = [0, 1, 2].map((k) => P.rms(series((r) => (r.el[c.id] ? r.el[c.id].tc[k] : 0))));
+      const UL = [0, 1, 2].map((k) => P.rms(series((r) => (r.v[cn[k]] || 0) - (r.v[cn[(k + 1) % 3]] || 0))));
+      out = Object.assign(tot, { three: true, br, IL, UL, src: !!blk.src, I: (IL[0] + IL[1] + IL[2]) / 3, V: (UL[0] + UL[1] + UL[2]) / 3 });
+      if (cn.length > 3) out.IN = P.rms(series((r) => (r.el[c.id] ? r.el[c.id].tc[3] : 0)));
+      // per phase: the line current and the voltage of the line to the star point (its own neutral, or the
+      // middle of the three lines); the three add up to the totals whatever the point (Σ i = 0, or N counted)
+      const star = (r) => (cn.length > 3 ? r.v[cn[3]] || 0 : ((r.v[cn[0]] || 0) + (r.v[cn[1]] || 0) + (r.v[cn[2]] || 0)) / 3);
+      out.ph = [0, 1, 2].map((k) => P.analyze(series((r) => (r.v[cn[k]] || 0) - star(r)), series((r) => (r.el[c.id] ? r.el[c.id].tc[k] : 0) * sg), { harm: false }));
+      // (a balanced load: the impedance of one branch)
+      if (!blk.src && br.every(a => a.Z) && br.every(a => Math.abs(a.Z.mag - br[0].Z.mag) < 1e-3 * br[0].Z.mag)) out.Zb = br[0].Z;
+    }
+    if (c.type === 'motor') {
+      const x = Math.max(0, +c.props.load) / 100;
+      out.motor = { x, Pmec: x * c.props.Pn, eta: out.P > 0 ? x * c.props.Pn / out.P : 0, Um: br.length === 1 ? out.V : out.V, Uused: blk.U };
+    }
+    if (blk.z && c.type !== 'motor') out.zb = blk.z;
+    if (c.type === 'bank3') out.Cb = blk.C;
+    return out;
+  }
+  // the motors: the voltage they were given against the one they have; true when one must be solved again
+  function motorStep(app) {
+    const pw = app.pw;
+    let again = false;
+    if (!pw) return false;
+    for (const c of app.circuit.comps) {
+      const a = pw.el[c.id];
+      if (c.type !== 'motor' || !a || !a.motor) continue;
+      const { Um, Uused } = a.motor;
+      if (Um > 1e-6 && Math.abs(Um - Uused) > 2e-3 * Uused) { N.motorU.set(c.id, Um); again = true; }
+    }
+    return again;
+  }
+  compute.motorStep = motorStep;
+
   // "800 W · 600 var" (the reactive power left out when it is nothing)
   const fmtU = (v, u) => U.format(v, u, { digits: 3 });
   function pqText(a) {
@@ -145,8 +206,10 @@
     function quantities(a, opts) {
       opts = opts || {};
       let kv = '';
-      if (opts.V !== false) kv += kvRow(t('pw_V'), fmt(a.V, 'V'), 'v');
-      if (opts.I !== false) kv += kvRow(t('pw_I'), fmt(a.I, 'A'), 'i');
+      // (a three-phase block: the line voltage and current, averaged over the three)
+      if (opts.V !== false) kv += kvRow(t(a.three ? 'pw_UL' : 'pw_V'), fmt(a.V, 'V'), 'v');
+      if (opts.I !== false) kv += kvRow(t(a.three ? 'pw_IL' : 'pw_I'), fmt(a.I, 'A'), 'i');
+      if (a.three && a.IN != null) kv += kvRow(t('pw_IN'), fmt(a.IN, 'A'), 'i');
       if (a.Z && opts.phi !== false) kv += kvRow('φ', deg(a.phi) + kindText(a));
       if (a.Z && opts.Z !== false) kv += kvRow('Z', fmt(a.Z.mag, 'Ω') + ' ∠' + deg(a.Z.ang)) + kvRow('R + jX', fmt(a.Z.R, 'Ω') + ' ' + (a.Z.X < 0 ? '− j' : '+ j') + fmt(Math.abs(a.Z.X), 'Ω'));
       kv += kvRow(t('pw_P'), fmt(a.P, 'W'), a.src ? 'pg' : 'pa');
@@ -159,10 +222,60 @@
       if (a.thdI > 0) kv += kvRow('THD I', Math.round(a.thdI * 100) + ' %');
       return el('dl', 'kv', kv);
     }
+    // a three-phase block: a table, one column per branch (Y: the phases, Δ: the pairs of lines)
+    function branchTable(a) {
+      const cols = a.br.map(b => esc(b.name.length === 3 ? b.name.slice(0, 2) + '–' + 'L' + b.name[2] : b.name + (a.ph && a.br.length === 3 && a.IN != null ? '–N' : '')));
+      const row = (lab, f, cls) => `<tr><th>${lab}</th>${a.br.map(b => `<td${cls ? ` class="${cls}"` : ''}>${f(b)}</td>`).join('')}</tr>`;
+      const tb = el('table', 'res pwres pwph');
+      tb.innerHTML = `<thead><tr><th></th>${cols.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>` +
+        row('V', b => fmt(b.V, 'V'), 'v') + row('I', b => fmt(b.I, 'A'), 'i') + row('P', b => fmt(b.P, 'W'), a.src ? 'pg' : 'pa') + row('Q', b => fmt(b.Q, 'var')) +
+        row('S', b => fmt(b.S, 'VA')) + row('cos φ', b => (b.Z || b.src ? num(b.cosphi) : '—')) + '</tbody>';
+      return tb;
+    }
+    function blockCard(card, c, a) {
+      card.appendChild(el('div', 'tri-title', t('pw_ph_title') + (c.props.conn ? ' · ' + (c.props.conn === 'D' ? t('conn_D') : t('conn_Y')) : ' · Δ')));
+      card.appendChild(branchTable(a));
+      let h = kvRow(t('pw_UL'), fmt(a.V, 'V'), 'v') + kvRow(t('pw_IL'), fmt(a.I, 'A'), 'i');
+      if (a.IN != null) h += kvRow(t('pw_IN'), fmt(a.IN, 'A'), 'i');
+      h += kvRow(t('pw_P') + ' = ΣP', fmt(a.P, 'W'), a.src ? 'pg' : 'pa') + kvRow(t('pw_Q') + ' = ΣQ', fmt(a.Q, 'var')) + kvRow(t('pw_S'), fmt(a.S, 'VA')) + kvRow(t('pw_PF'), num(a.PF));
+      // (balanced: the formula of the textbook, with the line values)
+      const bal = a.IL.every(x => Math.abs(x - a.IL[0]) < 2e-3 * Math.max(a.IL[0], 1e-12)) && a.UL.every(x => Math.abs(x - a.UL[0]) < 2e-3 * Math.max(a.UL[0], 1e-12));
+      const cph = a.br[0].cosphi;
+      if (bal && a.br[0].Z) h += kvRow('√3·U·I·cos φ', fmt(Math.sqrt(3) * a.V * a.I * cph, 'W'));
+      card.appendChild(el('dl', 'kv', h));
+      card.appendChild(el('div', 'hint', t(bal ? 'pw_bal' : 'pw_unbal')));
+    }
+    function extrasCard(card, c, a) {
+      let h = '';
+      if (a.zb) {
+        const X = a.zb.X != null ? a.zb.X : 0;
+        h += kvRow(t('pw_zb'), fmt(a.zb.R, 'Ω') + ' ' + (X < 0 ? '− j' : '+ j') + fmt(Math.abs(X), 'Ω'));
+      }
+      if (a.Cb) h += kvRow(t('pw_Cb'), fmt(a.Cb, 'F'));
+      if (a.motor) {
+        const m = a.motor;
+        h += kvRow(t('pw_mot_x'), Math.round(m.x * 100) + ' %') + kvRow(t('pw_mot_Pmec'), fmt(m.Pmec, 'W')) + kvRow(t('pw_mot_eta'), Math.round(m.eta * 1000) / 10 + ' %') + kvRow(t('pw_mot_U'), fmt(m.Um, 'V'), 'v');
+      }
+      if (h) card.appendChild(el('dl', 'kv', h));
+      if (a.motor) card.appendChild(el('div', 'hint', t('pw_mot_hint')));
+    }
     pwui.elementCard = function (pane, c) {
       const pw = app.pw;
       const a = pw && pw.el[c.id];
       if (!a) return false;
+      if (a.three) {
+        const card = el('div', 'card');
+        card.appendChild(el('h3', null, t(a.src ? 'pw_src_title' : 'pw_el_title')));
+        blockCard(card, c, a);
+        extrasCard(card, c, a);
+        if (a.src) card.appendChild(el('div', 'hint', t('pw_src_hint')));
+        const tri = el('div', 'tri-row');
+        if (a.S > 0) tri.appendChild(triBox(t('pw_tri_pow'), powerTriangle([{ P: a.P, Q: a.Q }], a)));
+        if (a.Zb && !a.src) tri.appendChild(triBox(t('pw_tri_imp') + ' · ' + t('pw_branch'), impedanceTriangle([{ R: a.Zb.R, X: a.Zb.X }])));
+        if (tri.childNodes.length) card.appendChild(tri);
+        pane.appendChild(card);
+        return true;
+      }
       const card = el('div', 'card');
       card.appendChild(el('h3', null, t(a.src ? 'pw_src_title' : 'pw_el_title')));
       const meter = C.meterKind(c);
@@ -172,6 +285,7 @@
         return true;
       }
       card.appendChild(quantities(a));
+      extrasCard(card, c, a);
       if (a.src) card.appendChild(el('div', 'hint', t('pw_src_hint')));
       const tri = el('div', 'tri-row');
       if (a.S > 0) tri.appendChild(triBox(t('pw_tri_pow'), powerTriangle([{ P: a.P, Q: a.Q }], a)));
@@ -205,6 +319,23 @@
       card.appendChild(tb);
       card.appendChild(el('div', 'hint', t('pw_balance_hint')));
       pane.appendChild(card);
+      // per phase: the three-phase blocks (loads, then what the sources deliver), L1 L2 L3 and their sum
+      const three = rows.concat(srcs).filter(([, a]) => a.three && a.ph);
+      if (three.length) {
+        const c2 = el('div', 'card');
+        c2.appendChild(el('h3', null, t('pw_bal_ph')));
+        const sum = (list, q, k) => list.reduce((s, [, a]) => s + a.ph[k][q], 0);
+        const ld = three.filter(([, a]) => !a.src), sr = three.filter(([, a]) => a.src);
+        let h2 = `<thead><tr><th></th><th>L1</th><th>L2</th><th>L3</th><th>Σ</th></tr></thead><tbody>`;
+        const r2 = (lab, list, q, u, cls) => { const v = [0, 1, 2].map(k => sum(list, q, k)); return `<tr${cls ? ` class="${cls}"` : ''}><th>${lab}</th>${v.concat([v[0] + v[1] + v[2]]).map(x => `<td>${fmt(x, u)}</td>`).join('')}</tr>`; };
+        if (ld.length) h2 += r2('P', ld, 'P', 'W', '') + r2('Q', ld, 'Q', 'var', '');
+        if (sr.length) h2 += r2('P <span class="muted">' + t('pw_delivers') + '</span>', sr, 'P', 'W', ld.length ? 'sep' : '') + r2('Q <span class="muted">' + t('pw_delivers') + '</span>', sr, 'Q', 'var', '');
+        const tb2 = el('table', 'res pwres pwph');
+        tb2.innerHTML = h2 + '</tbody>';
+        c2.appendChild(tb2);
+        c2.appendChild(el('div', 'hint', t('pw_bal_ph_hint')));
+        pane.appendChild(c2);
+      }
       return true;
     };
 
@@ -403,6 +534,11 @@
       if (row.childNodes.length) card.appendChild(row);
       return card;
     }
+    // a three-phase block: the power triangle of each branch, after the total
+    function phaseBoxes(a, boxes) {
+      if (!a.three) return;
+      for (const b of a.br) if (b.S > 0) boxes.push(triBox(t('pw_tri_pow') + ' · ' + esc(b.name.length === 3 ? b.name.slice(0, 2) + '–L' + b.name[2] : b.name), powerTriangle([{ P: b.P, Q: b.Q }], b)));
+    }
     // what is shown: { title, kv, boxes } for the selection, a source, or A–B
     function current() {
       const pw = app.pw;
@@ -425,6 +561,7 @@
         const a = pw.el[cs[0].id];
         const boxes = [];
         if (a.S > 0) boxes.push(triBox(t('pw_tri_pow'), powerTriangle([{ P: a.P, Q: a.Q }], a)));
+        phaseBoxes(a, boxes);
         return { title: t('tri_src', { name: esc(name(cs[0])) }), kv: quantities(a, { Z: false, phi: true }), boxes, a };
       }
       const sel = ofSelection(cs);
@@ -438,7 +575,7 @@
       }
       let kv;
       let a1 = null;
-      if (sel.parts.length === 1) { a1 = sel.parts[0].a; kv = quantities(a1); }
+      if (sel.parts.length === 1) { a1 = sel.parts[0].a; kv = quantities(a1, a1.three ? { phi: false, Z: false } : {}); phaseBoxes(a1, boxes); }
       else {
         let h = kvRow(t('pw_P') + ' = ΣP', fmt(sel.P, 'W'), 'pa') + kvRow(t('pw_Q') + ' = ΣQ', fmt(sel.Q, 'var')) + kvRow('√(P² + Q²)', fmt(Math.hypot(sel.P, sel.Q), 'VA'));
         if (sel.Z) h += kvRow(t('pw_S') + ' = V·I', fmt(sel.Z.S, 'VA')) + kvRow('Z', fmt(sel.Z.Z.mag, 'Ω') + ' ∠' + deg(sel.Z.Z.ang)) + kvRow('cos φ', num(sel.Z.cosphi) + kindText(sel.Z));

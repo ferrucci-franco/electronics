@@ -1024,4 +1024,7 @@ body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [da
   .pal-kind button svg{display:block}
 }
 table.pwres .muted{color:var(--muted); font-weight:400}
+table.pwres tr.sep th, table.pwres tr.sep td{border-top:2px solid var(--border)}
+table.pwph td.v{color:var(--c-volt)} table.pwph td.i{color:var(--c-cur)}
+.card > .tri-title{margin:2px 0 4px}
 .tmon .pwmon .kv{margin:2px 4px 0}

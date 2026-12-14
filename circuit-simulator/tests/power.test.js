@@ -243,5 +243,136 @@ for (const [name, zs] of [['Δ balanced', [{ R: 30, X: 20 }, { R: 30, X: 20 }, {
   near('rectifier S² = P² + Q² + D²', a.S * a.S, a.P * a.P + a.Q * a.Q + a.D * a.D, 1e-9);
 }
 
+// 5. the blocks of the electrotechnics sheets (netlist.js): three-phase source and load, loads given by their
+// plate, the capacitor bank, the motor at constant power. Each one drawn alone and wired with straight wires.
+{
+  globalThis.DCS = globalThis.DCS || {};
+  DCS.power = P;
+  DCS.comp = DCS.comp || require('../js/components.js');
+  const CC = DCS.comp, N = require('../js/netlist.js');
+  let k = 0;
+  const comp = (type, x, y, rot, props, name) => ({ id: 'c' + (++k), type, name: name || 'X' + k, x, y, rot: rot || 0, flip: false, props: Object.assign(CC.defaults(type), props || {}) });
+  const wire = (x1, y1, x2, y2) => ({ id: 'w' + (++k), x1, y1, x2, y2 });
+  // a source at (0, 0) (its terminals at x = 3, y = −3, −1, 1, 3) and a load at (20, 0) (x = 17, same y)
+  const lines = (n) => [-3, -1, 1, 3].slice(0, n).map((y) => wire(3, y, 17, y));
+  const sheet = (comps, wires, ac) => ({ kind: 'power', ac: ac || { f: 50, V: 230, U: 400 }, comps, wires });
+  function run(circuit) {
+    const net = N.build(circuit);
+    const ss = T.steady(P.damp(net.ckt, f), Tp, { table: true, hmax: Tp / 256 });
+    if (!ss.ok) throw new Error('no steady state: ' + ss.reason);
+    return { net, tab: ss.table };
+  }
+  // a block: each branch (v across it, i through it), the totals, and the current at each terminal
+  function block(r, c, src) {
+    const b = r.net.blocks.get(c.id), sg = src ? -1 : 1;
+    const br = b.br.map((x) => P.analyze(nodeV(r.tab, x.n[0], x.n[1]), P.uniform(r.tab, Tp, 0, (s) => s.res.el[x.cur].i * sg)));
+    const term = (j) => P.rms(P.uniform(r.tab, Tp, 0, (s) => b.terms[j].reduce((a, [e, q]) => a + s.res.el[e].tc[q], 0)));
+    const sum = (q) => br.reduce((a, x) => a + x[q], 0);
+    return { br, P: sum('P'), Q: sum('Q'), S: sum('S'), term, b };
+  }
+  // 5a. Y source 400 V, Y load R = 40 Ω + X = 30 Ω (50 Ω, cos φ = 0.8) with its neutral
+  const L30 = 30 / w;
+  {
+    const s = comp('src3', 0, 0, 0, { U: 400 }), l = comp('load3', 20, 0, 0, { zt: 'RL', R: 40, L: L30 });
+    const r = run(sheet([s, l], lines(4)));
+    const a = block(r, l), g = block(r, s, true), I = 400 / Math.sqrt(3) / 50;
+    near('Y load I line', a.term(0), I);
+    near('Y load P = 3 R I²', a.P, 3 * 40 * I * I);
+    near('Y load P = √3 U I cos φ', a.P, Math.sqrt(3) * 400 * a.term(1) * 0.8);
+    near('Y load Q = 3 X I²', a.Q, 3 * 30 * I * I);
+    nearAbs('Y neutral current = 0', a.term(3), 0, 1e-3);
+    near('Y source delivers P', g.P, a.P);
+    near('Y phase voltage', a.br[0].V, 400 / Math.sqrt(3));
+    near('Y line voltage', P.rms(nodeV(r.tab, r.net.compNodes.get(l.id)[0], r.net.compNodes.get(l.id)[1])), 400);
+    // (direct sequence: V₂ lags V₁ by 120°)
+    nearAbs('Y sequence L1 → L2', P.wrap(g.br[0].phV - g.br[1].phV), 120, 0.3);
+  }
+  // 5b. the same load in Δ: three times the power
+  {
+    const s = comp('src3', 0, 0, 0, { U: 400 }), l = comp('load3', 20, 0, 0, { conn: 'D', zt: 'RL', R: 40, L: L30 });
+    const r = run(sheet([s, l], lines(3)));
+    const a = block(r, l);
+    near('Δ load P = 3 × Y', a.P, 3 * 3 * 40 * (400 / Math.sqrt(3) / 50) ** 2);
+    near('Δ load I line = √3 I branch', a.term(0), Math.sqrt(3) * a.br[0].I);
+    near('Δ load branch voltage = U', a.br[0].V, 400);
+  }
+  // 5c. a Δ source gives the same line voltages; inverse sequence turns the order over
+  {
+    const s = comp('src3', 0, 0, 0, { U: 400, conn: 'D', seq: 'inv' }), l = comp('load3', 20, 0, 0, { conn: 'D', zt: 'R', R: 100 });
+    const r = run(sheet([s, l], lines(3)));
+    const a = block(r, l);
+    near('Δ source line voltage', a.br[1].V, 400);
+    near('Δ source P', a.P, 3 * 400 * 400 / 100);
+    nearAbs('inverse sequence: U₁₂ leads U₂₃ by −120°', P.wrap(a.br[0].phV - a.br[1].phV), -120, 0.3);
+  }
+  // 5d. loads given by their plate: at the rated voltage they draw the plate; elsewhere P goes as U²
+  {
+    const s = comp('src3', 0, 0, 0, { U: 400 }), l = comp('load3', 20, 0, 0, { def: 'plate', Un: 400, Pn: 3000, cos: 0.8 });
+    const a = block(run(sheet([s, l], lines(4))), l);
+    near('plate Y P', a.P, 3000); near('plate Y Q', a.Q, 2250);
+    const l2 = comp('load3', 20, 0, 0, { conn: 'D', def: 'plate', Un: 400, Pn: 3000, cos: 0.9, qk: 'cap' });
+    const a2 = block(run(sheet([s, l2], lines(3))), l2);
+    near('plate Δ P', a2.P, 3000); near('plate Δ Q (capacitive)', a2.Q, -3000 / 0.9 * Math.sqrt(1 - 0.81));
+    // a single-phase plate of 230 V across 230 V, then across 400 V: three times the power
+    const v = comp('acv', 0, 0, 1, { Vrms: 230 }), z = comp('plate1', 4, -4, 0, { Un: 230, Pn: 1000, cos: 0.8 });
+    const w1 = [wire(0, -2, 0, -4), wire(0, -4, 2, -4), wire(6, -4, 8, -4), wire(8, -4, 8, 4), wire(8, 4, 0, 4), wire(0, 4, 0, 2)];
+    const r1 = run(sheet([v, z], w1));
+    const a3 = block(r1, z);
+    near('plate 1φ P', a3.P, 1000); near('plate 1φ Q', a3.Q, 750);
+    v.props.Vrms = 400;
+    near('plate 1φ at 400 V: P × (400/230)²', block(run(sheet([v, z], w1)), z).P, 1000 * (400 / 230) ** 2);
+  }
+  // 5e. the capacitor bank worked out by hand brings cos φ to the value asked: 10 kW at cos φ 0.7 → 0.95
+  {
+    const Qc = 10000 * (Math.tan(Math.acos(0.7)) - Math.tan(Math.acos(0.95)));
+    const s = comp('src3', 0, 0, 0, { U: 400 }), l = comp('load3', 20, 0, 0, { def: 'plate', Un: 400, Pn: 10000, cos: 0.7 });
+    const bk = comp('bank3', 20, 10, 0, { conn: 'D', Qc, Un: 400 });
+    // (the bank at (20, 10): its terminals at x = 17, y = 8, 10, 12, joined to L1, L2, L3)
+    const ws = lines(3).concat([wire(15, -3, 15, 8), wire(15, 8, 17, 8), wire(14, -1, 14, 10), wire(14, 10, 17, 10), wire(13, 1, 13, 12), wire(13, 12, 17, 12)]);
+    const r = run(sheet([s, l, bk], ws));
+    const g = block(r, s, true), b = block(r, bk);
+    near('bank Q', b.Q, -Qc); nearAbs('bank P = 0', b.P, 0, 1e-3 * Qc);
+    near('compensated cos φ', g.P / Math.hypot(g.P, g.Q), 0.95, 1e-3);
+  }
+  // 5f. the motor: the plate at full load, a low cos φ at no load, and behind a line R–L the same power with
+  // more current (outer iteration on the voltage it has, as the app does)
+  {
+    const Pn = 4000, eta = 0.85, cosn = 0.82;
+    const s = comp('src3', 0, 0, 0, { U: 400 }), m = comp('motor', 20, 0, 0, { Pn, eta: 85, cosn, Un: 400, load: 100 });
+    const mw = [wire(3, -3, 15, -3), wire(15, -3, 15, -2), wire(15, -2, 17, -2), wire(3, -1, 14, -1), wire(14, -1, 14, 0), wire(14, 0, 17, 0), wire(3, 1, 13, 1), wire(13, 1, 13, 2), wire(13, 2, 17, 2)];
+    N.motorU.clear();
+    let a = block(run(sheet([s, m], mw)), m);
+    near('motor x = 1: P = Pn/η', a.P, Pn / eta, 3e-3);
+    near('motor x = 1: cos φ = cos φn', a.P / Math.hypot(a.P, a.Q), cosn, 3e-3);
+    m.props.load = 0;
+    a = block(run(sheet([s, m], mw)), m);
+    truthy('motor x = 0: cos φ < 0.25 (' + (a.P / Math.hypot(a.P, a.Q)).toFixed(3) + ')', a.P / Math.hypot(a.P, a.Q) < 0.25);
+    // behind a line of R = 2 Ω + X = 1 Ω per phase
+    m.props.load = 100;
+    const ln = [0, 1, 2].map((q) => comp('resistor', 7, [-3, -1, 1][q], 0, { R: 2 }));
+    const lx = [0, 1, 2].map((q) => comp('inductor', 11, [-3, -1, 1][q], 0, { L: 1 / w }));
+    // (each phase on its row: source (3) → R (5…9) → L (9…13) → down to the motor terminal)
+    const lw = [];
+    [-3, -1, 1].forEach((y, q) => { const x = 16 - q, ym = [-2, 0, 2][q]; lw.push(wire(3, y, 5, y), wire(13, y, x, y), wire(x, y, x, ym), wire(x, ym, 17, ym)); });
+    const circ = sheet([s, m].concat(ln, lx), lw);
+    N.motorU.clear();
+    let r = run(circ), it = 0;
+    const Um = (rr) => { const cn = rr.net.compNodes.get(m.id); return P.rms(nodeV(rr.tab, cn[0], cn[1])); };
+    const I0 = block(r, m).term(0);
+    for (; it < 15; it++) {
+      const u = Um(r), used = r.net.blocks.get(m.id) && N.motorU.get(m.id);
+      if (used && Math.abs(u - used) < 2e-4 * used) break;
+      N.motorU.set(m.id, u);
+      r = run(circ);
+    }
+    a = block(r, m);
+    truthy('motor iteration converges (' + it + ' passes)', it < 15);
+    truthy('motor behind a line: U < 400 (' + Um(r).toFixed(1) + ')', Um(r) < 395);
+    near('motor behind a line keeps P', a.P, Pn / eta, 3e-3);
+    truthy('motor behind a line draws more current (' + a.term(0).toFixed(3) + ' > ' + I0.toFixed(3) + ')', a.term(0) > I0 * 1.005);
+    N.motorU.clear();
+  }
+}
+
 console.log(fails ? fails + ' of ' + count + ' checks FAILED' : count + '/' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

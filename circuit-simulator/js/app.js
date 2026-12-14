@@ -131,7 +131,7 @@
       const res = S.solve(net.ckt, { prevStates: prev.states, tempC: app.settings.tempC, prevV: prev.v && prev.v.length === net.ckt.nodeCount ? prev.v : null });
       if (res.ok) {
         prev.states = Object.assign({}, prev.states, res.states); prev.v = res.v;
-        mergeRGB(res);
+        mergeRGB(res, net);
         const wc = N.wireCurrents(net, res, S);
         for (const [id, s] of wc.sw) res.el[id] = { v: 0, i: s.i, tc: [s.i, -s.i], p: 0, state: null, loop: s.loop };
       }
@@ -373,7 +373,18 @@
     geo = { circuit: c, wires: new Map(c.wires.map(w => [w.id, Object.assign({}, w)])),
       old: { comps: c.comps.map(q => Object.assign({}, q, { props: Object.assign({}, q.props) })), wires: c.wires.map(w => Object.assign({}, w)) } };
   }
+  let motorIter = 0, motorPass = false;
+  function motorAgain() {
+    if (motorIter > 15) return;
+    if (++motorIter > 15) {
+      // (it does not settle: the motors at their rated voltage, and the generic word)
+      for (const c of app.circuit.comps) if (c.type === 'motor') N.motorU.set(c.id, +c.props.Un);
+      if (app.toast) app.toast(app.t('pw_motor_fail'), 6000);
+    }
+    setTimeout(() => { motorPass = true; try { app.circuitChanged(false); } finally { motorPass = false; } }, 0);
+  }
   app.circuitChanged = function (live) {
+    if (!motorPass) motorIter = 0;
     followWires(); keepGeo();
     if (app.digital()) return digitalChanged(live);
     if (app.power()) syncNet();
@@ -409,7 +420,7 @@
     const net = app.net;
     // (the bar of the simulation first: it takes room over the circuit, which may be fitted below)
     if (!tick && app.ui && app.ui.syncWaveChip) app.ui.syncWaveChip();
-    if (res.ok) mergeRGB(res);
+    if (res.ok) mergeRGB(res, net);
     app.result = res;
     const bad = new Set();
     for (const iss of res.issues || []) if (iss.level === 'error') for (const id of iss.ids) bad.add(String(id).split('#')[0]);
@@ -422,6 +433,8 @@
     // (an electrotechnics sheet: the RMS values and the powers of one period of the steady state)
     app.pw = app.power() && res.ok && DCS.pwcalc ? DCS.pwcalc(app) : null;
     if (app.power() && app.thev) powerPort();
+    // (the motors take constant power: solved again with the voltage they really have, until it holds)
+    if (app.pw && !live && !tick && DCS.pwcalc.motorStep(app)) motorAgain();
     if (!live) app.flowPeak = 0;
     buildFlow();
     if (!live) app.ui && app.ui.update();
@@ -447,7 +460,7 @@
   // potentiometers from it)
   app.dress = function (res, net, wires) {
     if (!res || !res.ok) return res;
-    if (!res.dressed) { mergeRGB(res); res.dressed = 1; }
+    if (!res.dressed) { mergeRGB(res, net); res.dressed = 1; }
     if (wires && res.dressed < 2) {
       try { closedSwitches(res, N.wireCurrents(net || app.net, res, S)); } catch (e) { /* (not that netlist) */ }
       res.dressed = 2;
@@ -519,6 +532,7 @@
     const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
     for (const c of app.circuit.comps) {
       if (c.type === 'acv' && near(+c.props.Vrms, old.V)) c.props.Vrms = n.V;
+      if (c.type === 'src3' && near(+c.props.U, old.U)) c.props.U = n.U;
     }
     LS.set('dcs.acnet', JSON.stringify(n));
     app.commit();
@@ -646,7 +660,17 @@
   }
 
   // the three junctions of an RGB LED become one result with four terminal currents
-  function mergeRGB(res) {
+  function mergeRGB(res, net) {
+    // the blocks of an electrotechnics sheet: the currents at their terminals, their power (and across two
+    // terminals, the voltage and the current of a two-terminal element)
+    const blocks = (net || app.net || {}).blocks;
+    if (blocks) for (const [id, b] of blocks) {
+      if (b.ids.some(e => !res.el[e])) continue;
+      const tc = b.terms.map(list => list.reduce((s, [e, k]) => s + res.el[e].tc[k], 0));
+      const o = { tc, p: b.ids.reduce((s, e) => s + res.el[e].p, 0), state: null, block: true };
+      if (tc.length === 2) { const cn = (net || app.net).compNodes.get(id); o.v = (res.v[cn[0]] || 0) - (res.v[cn[1]] || 0); o.i = tc[0]; }
+      res.el[id] = o;
+    }
     for (const c of app.circuit.comps) {
       if (c.type === 'pot') {
         const a = res.el[c.id + '#a'], b = res.el[c.id + '#b'];
@@ -857,6 +881,8 @@
     app.circuitChanged();
   };
   app.portFromComp = function (c) {
+    // (an electrotechnics sheet: the triangles of that element)
+    if (app.power()) { app.thev = null; app.port = null; app.select([c.id]); app.setTool('select'); app.ui.showTab('thev', true); app.requestRender(); return; }
     app.thev = { loadId: c.id };
     app.circuitChanged();
     app.setTool('select');
@@ -1046,7 +1072,7 @@
   // (a switch worked by a clock: its duty cycle)
   // (a logic block: only the value of an input or a constant and the frequency of a clock are stepped by the wheel
   // or two fingers; never the number of bits, which a gesture meant to zoom would change by accident)
-  app.valueKey = (c) => (C.TYPES[c.type].digital ? (c.type === 'din' || c.type === 'dconst' ? 'val' : c.type === 'dclk' ? 'f' : null) : C.ownClock(c) ? 'duty' : C.clocked(c) ? null : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', acv: 'Vrms', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
+  app.valueKey = (c) => (C.TYPES[c.type].digital ? (c.type === 'din' || c.type === 'dconst' ? 'val' : c.type === 'dclk' ? 'f' : null) : C.ownClock(c) ? 'duty' : C.clocked(c) ? null : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', acv: 'Vrms', src3: 'U', plate1: 'Pn', motor: 'load', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
   // the value that the floating slider moves: none on a digital sheet (a 0 or a 1 is changed by a click, a number
   // by its bits or its field; a slider between the two means nothing)
   app.sliderKey = (c) => (C.TYPES[c.type].digital ? null : app.valueKey(c));
@@ -1174,7 +1200,7 @@
     if (tool === 'place') {
       const type = opts.type;
       const dm = app.settings.defModel;
-      const props = Object.assign(C.defaults(type), app.power() && type === 'acv' ? { Vrms: app.net0().V } : {}, (type === 'diode' || type === 'schottky' || type === 'zener') ? { model: dm } : (type === 'led' || type === 'rgbled') && dm === 'exact' ? { model: 'exact' } : {}, opts.props || {});
+      const props = Object.assign(C.defaults(type), app.power() && type === 'acv' ? { Vrms: app.net0().V } : app.power() && type === 'src3' ? { U: app.net0().U } : {}, (type === 'diode' || type === 'schottky' || type === 'zener') ? { model: dm } : (type === 'led' || type === 'rgbled') && dm === 'exact' ? { model: 'exact' } : {}, opts.props || {});
       app.place = { type, props, rot: C.TYPES[type].defRot || 0, flip: (type === 'bjt' && props.pol === 'pnp') || (type === 'mosfet' && props.pol === 'pmos') };
     } else app.place = null;
     if (tool !== 'select') app.sel.clear();
