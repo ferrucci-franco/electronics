@@ -27,7 +27,7 @@
     // capacitors, inductors: steady state rather than transient (ss), the length of time shown (tz, tzs)
     if (spec.sim) out.sim = Object.assign({}, spec.sim);
     // a digital sheet (logic blocks), with its timing diagram open (chrono)
-    if (spec.kind) { out.kind = spec.kind; if (spec.chrono) out.chrono = 1; }
+    if (spec.kind) { out.kind = spec.kind; if (spec.chrono) out.chrono = 1; if (spec.radix) out.radix = spec.radix; }
     return out;
   }
 
@@ -355,13 +355,13 @@
       }
     },
     bucksync: {
-      t: { en: 'Synchronous buck (two complementary switches)', fr: 'Buck synchrone (deux interrupteurs complémentaires)', es: 'Buck síncrono (dos llaves complementarias)' },
-      d: { en: 'S2 takes the place of the diode: it has the same frequency and duty cycle as S1 but starts the period open («inv.»), so it is closed exactly while S1 is open. With no diode drop, V_out = D·V_in, and the current of L1 can go negative: raise RL to 200 Ω and compare with the buck with a diode (discontinuous conduction there, not here). Hold S1 or S2 down to change its duty cycle: keep both the same.', fr: 'S2 remplace la diode : même fréquence et même rapport cyclique que S1, mais il commence la période ouvert (« inv. ») ; il est donc fermé exactement quand S1 est ouvert. Sans chute de diode, V_s = D·V_e, et le courant de L1 peut devenir négatif : montez RL à 200 Ω et comparez avec le buck à diode (conduction discontinue là-bas, pas ici). Maintenez S1 ou S2 appuyé pour changer son rapport cyclique : gardez le même pour les deux.', es: 'S2 ocupa el lugar del diodo: misma frecuencia y mismo ciclo de trabajo que S1, pero empieza el período abierta («inv.»), así que está cerrada exactamente mientras S1 está abierta. Sin caída de diodo, V_o = D·V_i, y la corriente de L1 puede hacerse negativa: suba RL a 200 Ω y compare con el buck con diodo (allá conducción discontinua, acá no). Mantenga apretada S1 o S2 para cambiar su ciclo de trabajo: deje el mismo en las dos.' },
+      t: { en: 'Synchronous buck (a changeover switch)', fr: 'Buck synchrone (un inverseur)', es: 'Buck síncrono (una llave inversora)' },
+      d: { en: 'S1 changes over by itself at 20 kHz: on A (V_in) during the first part of each period, the duty cycle D = 50 %, on B (ground) for the rest. It is the pair of complementary switches of a synchronous buck, in one switch: no diode drop, V_out = D·V_in, and the current of L1 can go negative (raise RL to 200 Ω: no discontinuous conduction, unlike the buck with a diode). Hold S1 down to change its duty cycle.', fr: 'S1 bascule tout seul à 20 kHz : sur A (V_e) pendant la première partie de chaque période, le rapport cyclique D = 50 %, sur B (masse) le reste du temps. C’est la paire d’interrupteurs complémentaires d’un buck synchrone, en un seul inverseur : pas de chute de diode, V_s = D·V_e, et le courant de L1 peut devenir négatif (montez RL à 200 Ω : pas de conduction discontinue, contrairement au buck à diode). Maintenez S1 appuyé pour changer son rapport cyclique.', es: 'S1 conmuta sola a 20 kHz: en A (V_i) durante la primera parte de cada período, el ciclo de trabajo D = 50 %, y en B (masa) el resto. Es el par de llaves complementarias de un buck síncrono en una sola llave: sin caída de diodo, V_o = D·V_i, y la corriente de L1 puede hacerse negativa (suba RL a 200 Ω: no hay conducción discontinua, a diferencia del buck con diodo). Mantenga S1 apretada para cambiar su ciclo de trabajo.' },
       s: {
-        c: [['vsource', 'Vin', 0, 5, 1, { V: 12 }], ['switch', 'S1', 6, 2, 0, { drive: 'clk', f: 20000, duty: 50 }], ['switch', 'S2', 12, 6, 1, { drive: 'clk', f: 20000, duty: 50, start: 'off' }],
-          ['inductor', 'L1', 19, 2, 0, { L: 1e-3 }], ['capacitor', 'C1', 27, 6, 1, { C: 4.7e-5 }], ['resistor', 'RL', 34, 6, 1, { R: 10 }], ['ground', '', 19, 10, 0]],
-        w: [[[0, 3], [0, 2], [4, 2]], [[8, 2], [17, 2]], [[12, 2], [12, 4]], [[21, 2], [34, 2], [34, 4]], [[27, 2], [27, 4]],
-          [[0, 7], [0, 10], [34, 10], [34, 8]], [[12, 8], [12, 10]], [[27, 8], [27, 10]]],
+        c: [['vsource', 'Vin', 0, 5, 1, { V: 12 }], ['spdt', 'S1', 8, 3, 2, { drive: 'clk', f: 20000, duty: 50 }, true],
+          ['inductor', 'L1', 14, 3, 0, { L: 1e-3 }], ['capacitor', 'C1', 21, 6, 1, { C: 4.7e-5 }], ['resistor', 'RL', 26, 6, 1, { R: 10 }], ['ground', '', 13, 10, 0]],
+        w: [[[0, 3], [0, 2], [6, 2]], [[10, 3], [12, 3]], [[16, 3], [26, 3], [26, 4]], [[21, 3], [21, 4]],
+          [[0, 7], [0, 10], [26, 10], [26, 8]], [[6, 4], [6, 10]], [[21, 8], [21, 10]]],
         sw: { y: [['L1', 'i'], ['RL', 'v']], t: 1 },
         sim: { tz: 7 }
       }
@@ -391,6 +391,63 @@
           ['dout', 'S', 26, 5, 0], ['dout', 'Cout', 32, 12, 0]],
         w: [[[4, 2], [6, 2], [6, 3], [8, 3]], [[4, 6], [7, 6], [7, 5], [8, 5]], [[12, 4], [16, 4]], [[4, 12], [14, 12], [14, 6], [16, 6]], [[20, 5], [24, 5]],
           [[6, 3], [6, 9], [8, 9]], [[7, 6], [7, 11], [8, 11]], [[14, 12], [16, 12]], [[13, 4], [13, 14], [16, 14]], [[12, 10], [22, 10], [22, 11], [24, 11]], [[20, 13], [24, 13]], [[28, 12], [30, 12]]]
+      }
+    },
+    dmajority: {
+      t: { en: 'Digital · Majority vote of three', fr: 'Numérique · Vote à la majorité de trois', es: 'Digital · Voto por mayoría de tres' },
+      d: { en: 'Y = 1 when at least two of A, B, C are 1: Y = A·B + A·C + B·C. Click the inputs; the Results tab gives the truth table. Where is it used? Three sensors, one of which may fail.', fr: 'Y = 1 quand au moins deux de A, B, C sont à 1 : Y = A·B + A·C + B·C. Cliquez sur les entrées ; l’onglet Résultats donne la table de vérité. À quoi ça sert ? Trois capteurs, dont un peut tomber en panne.', es: 'Y = 1 cuando al menos dos de A, B, C están en 1: Y = A·B + A·C + B·C. Clic en las entradas; la pestaña Resultados da la tabla de verdad. ¿Para qué sirve? Tres sensores, uno de los cuales puede fallar.' },
+      s: {
+        kind: 'digital',
+        c: [['din', 'A', 2, 2, 0], ['din', 'B', 2, 6, 0], ['din', 'C', 2, 10, 0], ['dand', 'G1', 16, 14, 0], ['dand', 'G2', 16, 18, 0], ['dand', 'G3', 16, 22, 0],
+          ['dor', 'G4', 22, 18, 0, { n: 3 }], ['dout', 'Y', 28, 18, 0]],
+        w: [[[4, 2], [6, 2], [6, 17], [14, 17]], [[4, 6], [8, 6], [8, 21], [14, 21]], [[4, 10], [10, 10], [10, 23], [14, 23]],
+          [[6, 13], [14, 13]], [[8, 15], [14, 15]], [[10, 19], [14, 19]],
+          [[18, 14], [19, 14], [19, 17], [20, 17]], [[18, 18], [20, 18]], [[18, 22], [19, 22], [19, 19], [20, 19]], [[24, 18], [26, 18]]]
+      }
+    },
+    dmux2: {
+      t: { en: 'Digital · 2:1 multiplexer from gates', fr: 'Numérique · Multiplexeur 2:1 en portes', es: 'Digital · Multiplexor 2:1 con compuertas' },
+      d: { en: 'S chooses which input goes to Y: Y = A when S = 0, Y = B when S = 1, that is Y = S̄·A + S·B. Compare it with the MUX block of the palette, which does the same on buses.', fr: 'S choisit l’entrée qui passe vers Y : Y = A quand S = 0, Y = B quand S = 1, soit Y = S̄·A + S·B. Comparez avec le bloc MUX de la palette, qui fait la même chose sur des bus.', es: 'S elige qué entrada pasa a Y: Y = A cuando S = 0, Y = B cuando S = 1, es decir Y = S̄·A + S·B. Compárelo con el bloque MUX de la paleta, que hace lo mismo con buses.' },
+      s: {
+        kind: 'digital',
+        c: [['din', 'A', 2, 2, 0], ['din', 'B', 2, 8, 0], ['din', 'S', 2, 14, 0], ['dnot', 'G1', 8, 5, 0], ['dand', 'G2', 14, 3, 0], ['dand', 'G3', 14, 11, 0],
+          ['dor', 'G4', 20, 7, 0], ['dout', 'Y', 26, 7, 0]],
+        w: [[[4, 2], [12, 2]], [[4, 14], [5, 14], [5, 5], [6, 5]], [[10, 5], [11, 5], [11, 4], [12, 4]], [[4, 8], [9, 8], [9, 10], [12, 10]], [[5, 12], [12, 12]],
+          [[16, 3], [17, 3], [17, 6], [18, 6]], [[16, 11], [17, 11], [17, 8], [18, 8]], [[22, 7], [24, 7]]]
+      }
+    },
+    dsub: {
+      t: { en: 'Digital · Subtraction A − B in two’s complement', fr: 'Numérique · Soustraction A − B en complément à deux', es: 'Digital · Resta A − B en complemento a dos' },
+      d: { en: 'A − B = A + (−B): the NEG block gives the two’s complement of B, the adder does the rest. The values are shown as signed numbers (the radix button: hex, unsigned, signed, binary). Try 3 − 5 = −2, or 7 − (−8): 4 bits only reach +7, the result overflows.', fr: 'A − B = A + (−B) : le bloc NEG donne le complément à deux de B, l’additionneur fait le reste. Les valeurs sont affichées en nombres signés (le bouton de base : hex, non signé, signé, binaire). Essayez 3 − 5 = −2, ou 7 − (−8) : 4 bits ne vont que jusqu’à +7, le résultat déborde.', es: 'A − B = A + (−B): el bloque NEG da el complemento a dos de B y el sumador hace el resto. Los valores se muestran con signo (el botón de base: hex, sin signo, con signo, binario). Pruebe 3 − 5 = −2, o 7 − (−8): con 4 bits solo se llega a +7, el resultado desborda.' },
+      s: {
+        kind: 'digital', radix: 'sdec',
+        c: [['din', 'A', 4, 2, 0, { bits: 4, val: 3 }], ['din', 'B', 4, 8, 0, { bits: 4, val: 5 }], ['dneg', 'NEG1', 11, 8, 0], ['dadd', 'ADD1', 20, 6, 0], ['dout', 'S', 28, 5, 0, { bits: 4 }]],
+        w: [[[6, 2], [15, 2], [15, 5], [17, 5]], [[6, 8], [8, 8]], [[14, 8], [15, 8], [15, 7], [17, 7]], [[23, 5], [26, 5]]]
+      }
+    },
+    ddivider: {
+      t: { en: 'Digital · Frequency divider with flip-flops', fr: 'Numérique · Diviseur de fréquence à bascules', es: 'Digital · Divisor de frecuencia con flip-flops' },
+      d: { en: 'Each D flip-flop takes its own inverted output at every rising edge of its clock: it toggles, at half the frequency. Three in a row divide by 2, 4 and 8. Watch the timing diagram: Play, or one clock edge per click.', fr: 'Chaque bascule D prend sa propre sortie inversée à chaque front montant de son horloge : elle bascule, à la moitié de la fréquence. Trois à la suite divisent par 2, 4 et 8. Regardez le chronogramme : Lecture, ou un front d’horloge par clic.', es: 'Cada flip-flop D toma su propia salida invertida en cada flanco ascendente de su reloj: cambia de estado, a la mitad de la frecuencia. Tres seguidos dividen por 2, 4 y 8. Mire el cronograma: Play, o un flanco de reloj por clic.' },
+      s: {
+        kind: 'digital', chrono: 1,
+        c: [['dclk', 'CLK', 2, 5, 0], ['dff', 'FF1', 10, 4, 0], ['dnot', 'G1', 10, -1, 2], ['dff', 'FF2', 22, 4, 0], ['dnot', 'G2', 22, -1, 2], ['dff', 'FF3', 34, 4, 0], ['dnot', 'G3', 34, -1, 2],
+          ['dout', 'f/2', 18, 9, 0], ['dout', 'f/4', 30, 9, 0], ['dout', 'f/8', 42, 9, 0]],
+        w: [[[4, 5], [7, 5]],
+          [[13, 3], [14, 3], [14, -1], [12, -1]], [[8, -1], [6, -1], [6, 3], [7, 3]], [[14, 3], [16, 3], [16, 5], [19, 5]], [[16, 5], [16, 9]],
+          [[25, 3], [26, 3], [26, -1], [24, -1]], [[20, -1], [18, -1], [18, 3], [19, 3]], [[26, 3], [28, 3], [28, 5], [31, 5]], [[28, 5], [28, 9]],
+          [[37, 3], [38, 3], [38, -1], [36, -1]], [[32, -1], [30, -1], [30, 3], [31, 3]], [[38, 3], [40, 3], [40, 9]]]
+      }
+    },
+    dshift: {
+      t: { en: 'Digital · Shift register (four flip-flops)', fr: 'Numérique · Registre à décalage (quatre bascules)', es: 'Digital · Registro de desplazamiento (cuatro flip-flops)' },
+      d: { en: 'At each rising edge of CLK every flip-flop takes the bit of the one before it: what is set on DIN walks along Q1 → Q4, one place per edge. Set DIN to 1 for one edge, back to 0, and watch the bit travel in the timing diagram.', fr: 'À chaque front montant de CLK, chaque bascule prend le bit de la précédente : ce qui est mis sur DIN avance de Q1 à Q4, d’une place par front. Mettez DIN à 1 pendant un front, remettez-le à 0, et suivez le bit dans le chronogramme.', es: 'En cada flanco ascendente de CLK cada flip-flop toma el bit del anterior: lo que se pone en DIN avanza de Q1 a Q4, un lugar por flanco. Ponga DIN en 1 durante un flanco, vuelva a 0, y siga el bit en el cronograma.' },
+      s: {
+        kind: 'digital', chrono: 1,
+        c: [['din', 'DIN', 2, 3, 0], ['dclk', 'CLK', 2, 7, 0], ['dff', 'FF1', 10, 4, 0], ['dff', 'FF2', 20, 4, 0], ['dff', 'FF3', 30, 4, 0], ['dff', 'FF4', 40, 4, 0],
+          ['dout', 'Q1', 17, 10, 0], ['dout', 'Q2', 27, 10, 0], ['dout', 'Q3', 37, 10, 0], ['dout', 'Q4', 47, 10, 0]],
+        w: [[[4, 3], [7, 3]], [[13, 3], [17, 3]], [[23, 3], [27, 3]], [[33, 3], [37, 3]], [[43, 3], [45, 3], [45, 10]],
+          [[4, 7], [36, 7], [36, 5], [37, 5]], [[6, 7], [6, 5], [7, 5]], [[16, 7], [16, 5], [17, 5]], [[26, 7], [26, 5], [27, 5]],
+          [[15, 3], [15, 10]], [[25, 3], [25, 10]], [[35, 3], [35, 10]]]
       }
     },
     dsrlatch: {
