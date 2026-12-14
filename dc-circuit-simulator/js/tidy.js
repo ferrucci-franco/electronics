@@ -114,16 +114,9 @@
     if (signature(candidate) !== before) return { ok: false };
     const norm = (list) => JSON.stringify(list.map(segKey).sort());
     if (norm(circuit.wires) === norm(wires)) return { ok: true, changed: false };
-    // node names stay with their node: anchor them on a terminal (or a point) of that node
-    const net = app.net && app.net.nodeOf ? app.net : N.build(circuit);
-    const names = (circuit.nodeNames || []).map(nn => {
-      const nd = net.nodeOf(nn.x, nn.y);
-      const p = nd != null && net.nodes[nd] ? net.nodes[nd].points.find(q => q.terms.length) || net.nodes[nd].points[0] : null;
-      return p ? { x: p.x, y: p.y, name: nn.name } : nn;
-    });
+    // (node names, and what the oscilloscope reads, follow the wires: app.circuitChanged)
     const n0 = circuit.wires.length;
     circuit.wires = wires;
-    circuit.nodeNames = names;
     return { ok: true, changed: true, before: n0, after: wires.length };
   }
 

@@ -286,7 +286,90 @@
 
   let ssKeyTold = null;
   app.compName = (id) => { const base = String(id).split('#')[0]; const c = app.circuit.comps.find(x => x.id === base); return c ? (c.name || app.tp('c_' + c.type)) : id; };
+  /* What is pinned to the wires by a point follows the wires when they move: the names of the nodes, the
+   * nodes and the wires read by the oscilloscope. The geometry of the last change is kept; a point that lay on
+   * a wire now moved goes to the same place on that wire (an end to that end, a point inside it to the same
+   * fraction of its length); on a wire that is gone, to a terminal of a component of the same node. */
+  let geo = null;   // { circuit, wires: Map id -> wire, old: a copy of the circuit then }
+  const onSeg = (x, y, w) => Math.abs((w.x2 - w.x1) * (y - w.y1) - (w.y2 - w.y1) * (x - w.x1)) < 1e-9 && (x - w.x1) * (x - w.x2) <= 1e-9 && (y - w.y1) * (y - w.y2) <= 1e-9;
+  const same = (a, b) => a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2;
+  function along(x, y, o, w) {
+    if (x === o.x1 && y === o.y1) return [w.x1, w.y1];
+    if (x === o.x2 && y === o.y2) return [w.x2, w.y2];
+    const L = Math.hypot(o.x2 - o.x1, o.y2 - o.y1), f = L ? Math.hypot(x - o.x1, y - o.y1) / L : 0;
+    let nx = w.x1 + f * (w.x2 - w.x1), ny = w.y1 + f * (w.y2 - w.y1);
+    // (on a wire along the grid, a point of the grid)
+    if (w.y1 === w.y2) nx = Math.round(nx); else if (w.x1 === w.x2) ny = Math.round(ny);
+    return [nx, ny];
+  }
+  function followWires() {
+    const c = app.circuit;
+    if (!geo || geo.circuit !== c) return;
+    const now = new Map(c.wires.map(w => [w.id, w]));
+    if (c.wires.length === geo.wires.size && c.wires.every(w => geo.wires.has(w.id) && same(geo.wires.get(w.id), w))) return;
+    let oldNet = null;
+    // (a terminal of the node of the point, in the circuit as it was, where it is now)
+    const byTerm = (x, y) => {
+      try { oldNet = oldNet || N.build(geo.old); } catch (e) { return null; }
+      const nd = oldNet.nodeOf(x, y);
+      if (nd == null || !oldNet.nodes[nd]) return null;
+      for (const p of oldNet.nodes[nd].points) for (const [k, j] of p.terms) {
+        const cc = c.comps.find(q => q.id === k.id);
+        if (cc && cc.type !== 'ground') { const t = C.terminals(cc)[j]; if (t) return [t[0], t[1]]; }
+      }
+      return null;
+    };
+    // (a point still on a wire along the same line as one it was on: it stays, the wire was cut in two at a
+    // component dropped on it, joined to another, or slid along itself)
+    const par = (a, b) => Math.abs((a.x2 - a.x1) * (b.y2 - b.y1) - (a.y2 - a.y1) * (b.x2 - b.x1)) < 1e-9;
+    const stays = (x, y, on) => on.some(o => now.has(o.id) && same(o, now.get(o.id))) || c.wires.some(w => onSeg(x, y, w) && on.some(o => par(o, w)));
+    // (and whatever the move, the point stays in its node: a node with components keeps one of them)
+    let newNet = null;
+    const sameNode = (x, y, m) => {
+      try { oldNet = oldNet || N.build(geo.old); newNet = newNet || N.build({ comps: c.comps, wires: c.wires }); } catch (e) { return true; }
+      const a = oldNet.nodeOf(x, y);
+      if (a == null || !oldNet.nodes[a]) return true;
+      const key = (k, j) => k.id + ':' + j;
+      const had = new Set();
+      for (const p of oldNet.nodes[a].points) for (const [k, j] of p.terms) had.add(key(k, j));
+      if (!had.size) return true;
+      const b = newNet.nodeOf(m[0], m[1]);
+      if (b == null || !newNet.nodes[b]) return false;
+      return newNet.nodes[b].points.some(p => p.terms.some(([k, j]) => had.has(key(k, j))));
+    };
+    const move = (x, y) => {
+      const on = Array.from(geo.wires.values()).filter(o => onSeg(x, y, o));
+      if (!on.length) return null;
+      const o = on.find(q => now.has(q.id));
+      const m = stays(x, y, on) ? [x, y] : o ? along(x, y, o, now.get(o.id)) : null;
+      if (m && sameNode(x, y, m)) return m[0] === x && m[1] === y ? null : m;
+      return byTerm(x, y);
+    };
+    for (const nn of c.nodeNames || []) { const m = move(nn.x, nn.y); if (m) { nn.x = m[0]; nn.y = m[1]; } }
+    const sw = c.sweep;
+    if (sw && Array.isArray(sw.ys)) for (const y of sw.ys) {
+      if (Array.isArray(y.n)) { const m = move(y.n[0], y.n[1]); if (m) y.n = m; }
+      else if (Array.isArray(y.wi)) {
+        // (a wire read: both ends of the piece with the wire under its middle)
+        const mx = (y.wi[0] + y.wi[2]) / 2, my = (y.wi[1] + y.wi[3]) / 2;
+        const on = Array.from(geo.wires.values()).filter(o => onSeg(mx, my, o));
+        // (the same wire, moved or stretched: the same place along it; a wire cut in two or joined to another
+        // leaves the piece read where it was)
+        const o = on.find(q => now.has(q.id) && !same(q, now.get(q.id)));
+        if (!o) continue;
+        const w = now.get(o.id);
+        if (!onSeg(mx, my, w) && c.wires.some(q => q !== w && onSeg(mx, my, q) && par(o, q))) continue;   // (cut in two: on the other piece)
+        y.wi = along(y.wi[0], y.wi[1], o, w).concat(along(y.wi[2], y.wi[3], o, w));
+      }
+    }
+  }
+  function keepGeo() {
+    const c = app.circuit;
+    geo = { circuit: c, wires: new Map(c.wires.map(w => [w.id, Object.assign({}, w)])),
+      old: { comps: c.comps.map(q => Object.assign({}, q, { props: Object.assign({}, q.props) })), wires: c.wires.map(w => Object.assign({}, w)) } };
+  }
   app.circuitChanged = function (live) {
+    followWires(); keepGeo();
     if (app.digital()) return digitalChanged(live);
     const net = N.build(app.circuit);
     app.net = net;
