@@ -1,6 +1,6 @@
 # Cahier de charges — modo «Electrotecnia» y cambio de nombre de la app
 
-Borrador del 14/12/2026, a validar por Franco. Escrito para que una sesión nueva pueda implementarlo
+Borrador del 14/12/2026; las respuestas de Franco de ese mismo día están incorporadas y marcadas **[F]**. Escrito para que una sesión nueva pueda implementarlo
 **sin haber leído la conversación de origen**: cada fase tiene su criterio de terminado.
 Las decisiones marcadas **[D]** son propuestas mías con un valor por defecto; las preguntas abiertas están en §10.
 
@@ -26,7 +26,8 @@ Pedido de Franco (14/12/2026), textual en lo esencial:
 10. Después: la app pasa a `https://ferrucci-lab.com/circuit-simulator/` (ya no es «dc»), con redirección
     de los enlaces viejos.
 
-Fuera de alcance (primera versión): transformador, máquinas (motor como modelo propio), acoplamiento
+Fuera de alcance (primera versión): transformador, máquinas con modelo propio (el motor de §4 es una
+carga de placa con carga mecánica variable, no un modelo de máquina), acoplamiento
 magnético, componentes simétricas, cortocircuitos y protecciones, por unidad, respuesta en frecuencia,
 frecuencia variable, filtros de armónicos.
 
@@ -70,8 +71,13 @@ integración no lo sea.
   paleta y se desplaza con ella.
 - Una hoja de electrotecnia **es una hoja analógica para el motor** (mismo netlist, mismo solver, mismo
   osciloscopio) con cuatro diferencias de interfaz:
-  1. **Frecuencia de la hoja**: 50 | 60 Hz, un interruptor visible; todas las fuentes de la hoja la siguen
-     (no hay frecuencia por fuente). Se guarda en el circuito y en el enlace compartido.
+  1. **Red de la hoja** **[F]**: frecuencia (50 | 60 Hz) y tensión nominal (por defecto **230/400 V**).
+     No son controles siempre desplegados: una **etiqueta compacta** en la barra muestra el estado
+     («230/400 V · 50 Hz») y al tocarla abre un cuadro con preajustes (230/400 V 50 Hz; 220/380 V 60 Hz;
+     127/220 V 60 Hz) y valores libres. Todas las fuentes siguen la frecuencia de la hoja (no hay frecuencia
+     por fuente). Las fuentes nuevas y las placas nuevas toman la tensión de la hoja; al cambiarla, la siguen
+     las fuentes cuyo valor no fue escrito a mano; **las placas de las cargas no cambian** (una lámpara de
+     230 V sigue siendo de 230 V). Se guarda en el circuito y en el enlace compartido.
   2. Las fuentes se dan en **valor eficaz** (y fase en grados), no en amplitud.
   3. Las lecturas dibujadas sobre el circuito (botones V, I, P) son **valores eficaces y potencias medias**.
      Como no cambian en régimen permanente, se muestran también con el tiempo corriendo, en el circuito y en
@@ -99,6 +105,7 @@ conoce.
 | Fuente trifásica | L1 L2 L3 (+N en estrella) | conexión Y \| Δ, U entre líneas eficaz (def. 400 V), secuencia directa \| inversa | muestra U y V = U/√3. **[D]** La Δ ideal se resuelve por dentro como su estrella equivalente sin neutro accesible (tres fuentes ideales en lazo dan una matriz singular) |
 | Carga trifásica | L1 L2 L3 (+N en Y con neutro) | conexión Y \| Δ; definición **por impedancia** (R, R-L, R-C serie) o **por placa** | equilibrada. El símbolo dibuja la estrella o el triángulo |
 | Carga monofásica de placa | 2 | Uₙ, Pₙ, cos φ ind./cap. (o Qₙ) | «receptor»: calefactor, motor visto como carga, etc. |
+| Motor | L1 L2 L3 (o 2 en monofásico) | placa: Uₙ, Pₙ **mecánica**, ηₙ, cos φₙ; **deslizador de carga mecánica** 0…125 % de Pₙ | **[F]** ver abajo |
 | Batería de capacitores | L1 L2 L3 | Y \| Δ, Qc nominal (kvar) a Uₙ, o C por rama | para compensar el factor de potencia |
 | Carga no lineal | 2 | preajuste + Pₙ | §6 |
 | Analizador de potencia | en línea: mono (L, N) o trifásico (L1 L2 L3, N opcional) | — | §5; no altera el circuito |
@@ -108,6 +115,25 @@ Carga **de placa** (potencias nominales): Uₙ (entre líneas en trifásico), P�
 (Y: |Z| = Uₙ²/Sₙ por fase; Δ: |Z| = 3·Uₙ²/Sₙ; R = |Z|cos φ en serie con X = |Z|sen φ). Fuera de la tensión
 nominal la potencia cambia como U² (una carga de 230 V puesta entre líneas de 400 V consume 3 veces más: es
 el ejercicio estrella–triángulo). La ficha muestra la placa **y** la impedancia equivalente.
+
+**[F] Motor** (pedido: con rendimiento y con un deslizador de potencia mecánica, para ver que sin carga
+consume poco y que cambia la relación entre P y Q). Modelo de curso introductorio, sin deslizamiento ni
+circuito equivalente; con x = P_mec/Pₙ:
+
+- pérdidas nominales pₙ = Pₙ/ηₙ − Pₙ, mitad fijas y mitad en el cobre: **P(x) = x·Pₙ + pₙ/2 + (pₙ/2)·x²**;
+- reactiva: la de magnetización casi no depende de la carga: **Q(x) = Q₀ + (Qₙ − Q₀)·x²**, con
+  Qₙ = (Pₙ/ηₙ)·tan φₙ y **[D]** Q₀ = 0,75·Qₙ;
+- resultado que el estudiante ve al mover el deslizador: en vacío P es chica y Q casi igual → cos φ muy bajo
+  (≈ 0,1–0,2); a plena carga, los valores de placa; el triángulo de potencias «se levanta». La ficha muestra
+  también η(x) = x·Pₙ/P(x) y la corriente.
+- **[D] Potencia constante frente a la tensión**: la carga mecánica fija P. Si la tensión en bornes baja
+  (línea con impedancia), el motor **toma más corriente** para dar la misma potencia; Q₀ sigue a U².
+  Implementación: impedancia equivalente por fase recalculada con la tensión real en bornes (iteración
+  exterior sobre el régimen periódico, pocas vueltas; si no converge, se usa la impedancia a Uₙ y se avisa
+  con el mensaje genérico). Es la diferencia con la carga de placa genérica, que es impedancia constante:
+  **cada modelo es el realista para su tipo de carga** (calefactor, lámpara incandescente, batería de
+  capacitores: impedancia constante; motor con carga mecánica y fuentes electrónicas: potencia constante).
+- El deslizador de carga es el deslizador de valor del bloque (toque largo / botón de la barra), en vivo.
 
 Cargas desequilibradas: **[D]** no en el bloque; se arman con R, L, C sueltos (para eso los componentes en
 diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
@@ -126,8 +152,11 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
 4. **Analizador de potencia** (bloque en línea, estilo Qualistar): tabla por fase y total con U, V, I, P, Q₁,
    D, S, FP, cos φ, THD; sus pestañas: triángulo de potencias, **diagrama fasorial** (fundamentales de
    tensiones y corrientes), **espectro de armónicos** de la corriente (barras, 1…25).
-5. **Osciloscopio**: sin cambios (v, i, p instantáneos de lo seleccionado, dos períodos). Agregado menor: en
-   una curva de potencia p(t), una línea horizontal en su media P.
+5. **Osciloscopio**: sin cambios (v, i, p instantáneos de lo seleccionado, dos períodos). Agregado menor,
+   opcional: cuando se grafica la potencia instantánea p(t) = v·i de un elemento (que oscila a 100 Hz), se
+   dibuja además una **línea horizontal punteada en su valor medio**, rotulada «P»: muestra que la potencia
+   activa es el promedio de p(t). (En R la curva queda toda arriba de cero; en L o C puros la media es 0; en
+   un trifásico equilibrado la p(t) total es una recta.)
 6. En teléfono, las ventanas nuevas van **acopladas**, no flotantes; gráficos según la skill
    `plot-interactions`.
 
@@ -155,10 +184,15 @@ corriente de neutro supera a la de línea. (Atenuador por recorte de fase: segun
   (−2, −2) a (2, 2) (cuerpo del mismo tamaño, patas más largas).
 - **[D]** El botón girar sigue dando cuartos de vuelta (no se duplican los toques de siempre); un botón
   aparte «45°» en la barra de selección (y Mayús+R) pone o saca la diagonal.
-- Vale también en las hojas **analógicas** (puente de Wheatstone en rombo); no en las digitales.
-- **[D]** Los **cables siguen siendo ortogonales** en la primera versión: una estrella o un triángulo se
-  cierran con los terminales que coinciden en un punto de la grilla. (Triángulo con dos lados a 45° y uno
-  horizontal; estrella con una rama vertical y dos a 45°.)
+- **[F]** Diagonales (componentes y cables) **solo en las hojas de electrotecnia por ahora**; las hojas
+  analógicas y digitales no cambian.
+- **[F] Cables en diagonal: sí.** La herramienta de cable admite las 8 direcciones: un tramo arrastrado
+  cerca de 45° queda en diagonal, de punto de grilla a punto de grilla. Dos diagonales que se cruzan fuera
+  de un punto de la grilla **no se conectan** (las uniones existen solo en puntos de la grilla); las reglas
+  de unión, corte y fusión de tramos valen igual que para los ortogonales.
+- Dibujo típico: triángulo con dos lados a 45° y uno horizontal; estrella con una rama vertical y dos a 45°.
+- Cables: `js/netlist.js` ya trata el caso general de un tramo cualquiera; `js/editor.js` supone tramos
+  horizontales o verticales en varios lugares (trazado, arrastre con cables que siguen, fusión de tramos).
 - A revisar en el código, que hoy supone `rot` 0..3: `js/components.js` (transformación local→grilla, cajas,
   `defRot`), `js/editor.js` (selección, arrastre, «h»/«v» de un componente, unión con cables, colocar),
   `js/render.js` (símbolo, etiquetas, flechas de referencia V/I, lecturas), `js/tidy.js` (no «ordenar» un
@@ -199,8 +233,8 @@ README al día + merge a `main`.
 | 0 | Cambio de nombre y redirección (§8) | criterios de §8 |
 | 1 | `js/power.js`: funciones puras sobre un período (eficaz, P, Q₁, S, D, FP, cos φ, THD, armónicos, Z) + `tests/power.test.js` | R, RL, RC, RLC serie y paralelo, trifásico Y y Δ equilibrado y desequilibrado (con y sin neutro) coinciden con el cálculo fasorial (§2); un rectificador con capacitor da D > 0 y balance de P correcto |
 | 2 | Hoja `power`: selector de tres modos, paleta, 50/60 Hz, fuente en eficaz, lecturas eficaces, panel Elemento con P Q S cos φ y los dos triángulos | un RL serie a 230 V muestra los valores del cálculo a mano; cambiar 50↔60 Hz cambia X y los triángulos; ningún gesto analógico fuera de lugar en teléfono |
-| 3 | Bloques trifásicos (fuente Y/Δ, carga Y/Δ por impedancia o por placa, carga monofásica de placa, batería de capacitores) y balance de Boucherot | P = √3·U·I·cos φ; misma carga de Y a Δ: potencia ×3; la batería calculada a mano lleva cos φ al valor pedido |
-| 4 | Componentes en diagonal (§7) | carga en triángulo y en estrella armadas con R y C sueltos, se guardan, se comparten y se reabren; los circuitos viejos no cambian |
+| 3 | Bloques trifásicos (fuente Y/Δ, carga Y/Δ por impedancia o por placa, carga monofásica de placa, batería de capacitores), **motor con deslizador de carga**, red de la hoja (tensión) y balance de Boucherot | P = √3·U·I·cos φ; misma carga de Y a Δ: potencia ×3; la batería calculada a mano lleva cos φ al valor pedido; motor: a x = 1 da la placa, a x = 0 cos φ < 0,25, y detrás de una línea R-L mantiene P mientras sube I |
+| 4 | Componentes y cables en diagonal, solo en esta hoja (§7) | carga en triángulo y en estrella armadas con R y C sueltos y cables a 45°, se guardan, se comparten y se reabren; las hojas analógicas y digitales y los circuitos viejos no cambian |
 | 5 | Analizador, cargas no lineales, D, THD, espectro, diagrama fasorial | lámpara LED: FP y THD en el rango de §6; tres en estrella con neutro: I de neutro > I de línea |
 | 6 | Ejemplos, capítulo de la visita guiada, README | lista de abajo disponible en los tres idiomas |
 
@@ -208,15 +242,27 @@ Ejemplos a incluir: RL monofásico y su compensación con un capacitor; RLC seri
 ajustando C); carga trifásica equilibrada en Y; la misma en Δ; desequilibrada con y sin neutro; compensación
 trifásica con batería; caída de tensión en una línea R-L; lámparas LED y corriente de neutro.
 
-## 10. Preguntas abiertas para Franco
+## 10. Decisiones de Franco y lo que queda abierto
+
+Respondido el 14/12/2026 **[F]**:
+
+- Motor: con rendimiento y deslizador de potencia mecánica (§4).
+- Q y D: no lo enseña hoy, pero lo quiere **ya armado**. Queda la definición de §2 (Q de la fundamental,
+  D = √(S² − P² − Q₁²)); al implementar la fase 5, **verificar las fórmulas contra el manual del C.A 8333**
+  (y si el aparato muestra además N = √(S² − P²), mostrarla también).
+- Cables en diagonal: sí, solo en este modo por ahora (§7).
+- Tensiones por defecto 230/400 V, fáciles de cambiar junto con la frecuencia, sin controles siempre
+  desplegados (§3, «red de la hoja»).
+- Impedancia o potencia constante: no tenía preferencia; se adopta lo realista para cada tipo de carga
+  (§4): carga de placa genérica = impedancia constante; motor = potencia constante.
+
+Abierto (con valor por defecto, no bloquea):
 
 1. Nombre del modo en los tres idiomas (§3).
-2. Tensiones por defecto: 230/400 V. ¿Con 60 Hz se proponen otras (220/380 V, red local)?
-3. Q = Q₁ (fundamental) y D = √(S² − P² − Q₁²): ¿coincide con lo que enseñás y con la configuración que
-   usás en el Qualistar? (El aparato también puede mostrar la potencia no activa N = √(S² − P²).)
-4. Diagrama fasorial (Fresnel): no estaba en el pedido; propuesto en la fase 5. ¿Lo querés antes, ya en el
-   panel Elemento?
-5. ¿Vatímetro clásico de cuatro bornes (método de los dos vatímetros), o alcanza con el analizador?
-6. Carga de placa como impedancia constante (§4): ¿de acuerdo?
-7. Motor con rendimiento (Pₙ mecánica, η, cos φ): propuesto para una segunda versión.
-8. Cables en diagonal: propuesto no hacerlos (§7).
+2. Diagrama fasorial (Fresnel): propuesto en la fase 5, dentro del analizador.
+3. Vatímetro clásico: **por defecto no se hace**. La pregunta era si los estudiantes deben aprender a
+   **cablear** un vatímetro (instrumento de cuatro bornes: una bobina en serie para la corriente y una en
+   paralelo para la tensión; con dos de ellos se mide la potencia trifásica, «método de los dos
+   vatímetros»), o si alcanza con leer P, Q y S en el analizador, que se intercala en la línea y no hay
+   forma de conectarlo mal.
+4. Línea horizontal del valor medio en p(t) (§5.5): opcional.
