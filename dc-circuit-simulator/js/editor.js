@@ -661,20 +661,53 @@
     g.freeBefore = DCS.tidy.freeEnds(app.circuit);
     // a dragged vertex moves alone: no component and no rigid wire, only the wire ends at that point
     const comps = g.vertex ? [] : app.circuit.comps.filter(c => app.sel.has(c.id));
-    const wires = g.vertex ? [] : app.circuit.wires.filter(w => app.sel.has(w.id));
+    let wires = g.vertex ? [] : app.circuit.wires.filter(w => app.sel.has(w.id));
     const moving = g.vertex ? new Set() : app.sel;
+    // rubber band: wires attached to what moves follow it (Alt + drag does the opposite of the setting)
+    const rubber = !!app.settings.rubber !== !!g.alt;
+    // a selected wire whose end sits on something that stays put (the terminal of a component that is not
+    // selected, a wire that is not selected) keeps that end there: the wire is stretched, its other end going
+    // with the selection, instead of being carried whole over what it was attached to (a source, the wire of
+    // the other contact of a switch). A selected component's terminal always moves with it. (A wire held at both
+    // ends, or that another selected wire meets in its middle, is still carried whole.)
+    const held = [];
+    if (rubber && !g.vertex && wires.length) {
+      const selTerms = new Set();
+      for (const c of comps) for (const [x, y] of C.terminals(c)) selTerms.add(x + ',' + y);
+      const fixedTerms = new Set();
+      for (const c of app.circuit.comps) if (!moving.has(c.id)) for (const [x, y] of C.terminals(c)) fixedTerms.add(x + ',' + y);
+      const others = app.circuit.wires.filter(w => !moving.has(w.id));
+      const anchored = (x, y) => {
+        const k = x + ',' + y;
+        if (selTerms.has(k)) return false;
+        return fixedTerms.has(k) || others.some(w => distSeg(x, y, w.x1, w.y1, w.x2, w.y2) < 1e-9);
+      };
+      const inside = (w, x, y) => distSeg(x, y, w.x1, w.y1, w.x2, w.y2) < 1e-9 && !((w.x1 === x && w.y1 === y) || (w.x2 === x && w.y2 === y));
+      for (const w of wires) {
+        const a1 = anchored(w.x1, w.y1), a2 = anchored(w.x2, w.y2);
+        if (a1 === a2) continue;
+        if (wires.some(v => v !== w && (inside(w, v.x1, v.y1) || inside(w, v.x2, v.y2)))) continue;
+        held.push({ w, F: a1 ? [w.x1, w.y1] : [w.x2, w.y2], M: a1 ? [w.x2, w.y2] : [w.x1, w.y1] });
+      }
+      const heldSet = new Set(held.map(h => h.w));
+      wires = wires.filter(w => !heldSet.has(w));
+    }
     g.orig = [];
     for (const c of comps) g.orig.push({ obj: c, pos: { x: c.x, y: c.y } });
     for (const w of wires) g.orig.push({ obj: w, pos: { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 } });
-    // rubber band: wires attached to what moves follow it (Alt + drag does the opposite of the setting)
-    const rubber = !!app.settings.rubber !== !!g.alt;
     const pts = new Set();
     for (const c of comps) for (const [x, y] of C.terminals(c)) pts.add(x + ',' + y);
     for (const w of wires) { pts.add(w.x1 + ',' + w.y1); pts.add(w.x2 + ',' + w.y2); }
+    for (const h of held) pts.add(h.M[0] + ',' + h.M[1]);
     if (g.vertex) pts.add(g.vpt[0] + ',' + g.vpt[1]);
     g.oldPts = pts;   // where dead ends may be left behind, for the clean-up at the end
     g.stretch = [];
     g.temps = [];
+    for (const h of held) {
+      const w = h.w;
+      g.orig.push({ obj: w, pos: { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 } });
+      g.stretch.push({ w, both: false, F: h.F, M: h.M, x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 });
+    }
     // a selection with components moves as one rigid piece: a wire that is not selected and only meets it at the
     // end of a selected wire (where the selection meets the rest) stays put, and a new wire bridges the gap,
     // instead of being dragged along (component terminals keep pulling their wires: rubber band)
@@ -809,7 +842,15 @@
       if (exclude.has(w) || (w.x1 === w.x2 && w.y1 === w.y2)) continue;
       const parallel = alongX ? w.y1 === w.y2 : w.x1 === w.x2;
       const e1 = w.x1 === x && w.y1 === y, e2 = w.x2 === x && w.y2 === y;
-      if (e1 || e2) { if (!parallel) return null; ends.push([w, e1 ? 1 : 2]); continue; }
+      if (e1 || e2) {
+        if (!parallel) return null;
+        // (the end slides along the wire, short of its other end: never past it, folding the wire back over
+        // what it is attached to there)
+        const O = e1 ? [w.x2, w.y2] : [w.x1, w.y1];
+        if ((F2[0] - O[0]) * (x - O[0]) + (F2[1] - O[1]) * (y - O[1]) <= 0) return null;
+        ends.push([w, e1 ? 1 : 2]);
+        continue;
+      }
       if (distSeg(x, y, w.x1, w.y1, w.x2, w.y2) < 1e-9) {
         // F sits in the middle of this wire: it may only slide along it and stay on it
         if (!parallel || distSeg(F2[0], F2[1], w.x1, w.y1, w.x2, w.y2) > 1e-9) return null;
