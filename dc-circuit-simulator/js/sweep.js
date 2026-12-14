@@ -1378,6 +1378,9 @@
         add(tdata.ys[j], { name: cvs[j].name, color, dash: fam ? DASHES[dashIdx(s, y)] : null, width: 2 });
         if (isFinite(vals[j])) points.push({ v: tnow, i: vals[j], small: true, color });
       });
+      // (steady state, and every curve of this plot is in a part of the circuit that has none: said here, rather
+      // than an empty plot)
+      if (!series.length && app.sim.active && app.sim.mode() === 'ss' && app.sim.ss && app.sim.ss.failed) { message(tcv, tp('sw_ss_none')); if (main) tspec = null; return; }
       // a transient: the vertical scale covers what was seen since it started (it only grows: the curves do not
       // swell and shrink as the pages go by, and a small ripple is not blown up to the whole plot)
       if (app.sim.active && app.sim.mode() === 'tr' && isFinite(lo)) {
