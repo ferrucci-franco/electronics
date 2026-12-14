@@ -159,7 +159,23 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    D y THD si no son nulos. Dos dibujos a escala, que se actualizan en vivo:
    - **triángulo de potencias** (P, Q, S, ángulo φ; con D ≠ 0 se indica aparte, no se fuerza en el plano);
    - **triángulo de impedancias** (R, X, |Z|, φ), solo para elementos y bloques lineales.
-   Seleccionar la **fuente** da los triángulos de todo lo que ella alimenta (la impedancia vista).
+   **[F] De qué se piden los triángulos** (el estudiante debe poder elegir «de qué parte»). Pestaña
+   **«Triángulos»**, que en esta hoja ocupa el lugar de «Thévenin y R_eq», con los mismos gestos:
+   - **Selección de uno o varios componentes** (camino principal, sin concepto nuevo): triángulo de
+     potencias de la selección, P = ΣP y Q = ΣQ (Boucherot), dibujado **como cadena**: el aporte de cada
+     elemento puesto a continuación del anterior (R horizontal, L hacia arriba, C hacia abajo) y la
+     resultante S; así la compensación se ve como un tramo que baja. Triángulo de impedancias si la
+     selección es un **dipolo** (se une al resto en dos puntos): Z = V₁/I₁ entre ellos; para elementos en
+     serie, también como cadena (R, X_L, −X_C). Si no es un dipolo, solo el de potencias.
+   - **«Visto desde aquí»: dos puntos A y B**, con las banderitas y el flujo de Thévenin. Dos nodos solos
+     definen una tensión pero no una potencia, así que **A se pone sobre un conductor** (ahí se mide la
+     corriente, con una flecha de sentido que se puede invertir) y B es el conductor de referencia (neutro
+     o retorno): es un vatímetro virtual, P = media de v_AB·i_A. Da los triángulos de todo lo que queda
+     del lado de la flecha; si eso es pasivo, también su impedancia Z = V₁/I₁.
+   - Seleccionar una **fuente**: todo lo que ella alimenta. Un bloque trifásico: total y por fase.
+   - A y B quedan fijados y en vivo, y el botón 📌 deja los triángulos en una ventanita (acoplada en
+     teléfono), como hoy el equivalente de Thévenin: se ven moverse al arrastrar un valor o la carga del
+     motor.
 3. **Panel «Resultados»**: **balance de potencias (Boucherot)**: una fila por carga con P y Q, la suma, y la
    fuente; en trifásico, por fase y total.
 4. **Vatímetro / analizador** **[F]** («hacer el vatímetro, y dibujar uno bien hecho, estilo Qualistar 8333:
@@ -261,7 +277,7 @@ README al día + merge a `main`.
 |---|---|---|
 | 0 | Cambio de nombre y redirección (§8) | criterios de §8 |
 | 1 | `js/power.js`: funciones puras sobre un período (eficaz, P, Q₁, S, D, FP, cos φ, THD, armónicos, Z) + `tests/power.test.js` | R, RL, RC, RLC serie y paralelo, trifásico Y y Δ equilibrado y desequilibrado (con y sin neutro) coinciden con el cálculo fasorial (§2); un rectificador con capacitor da D > 0 y balance de P correcto |
-| 2 | Hoja `power`: selector de tres modos, paleta, 50/60 Hz, fuente en eficaz, lecturas eficaces, panel Elemento con P Q S cos φ y los dos triángulos | un RL serie a 230 V muestra los valores del cálculo a mano; cambiar 50↔60 Hz cambia X y los triángulos; ningún gesto analógico fuera de lugar en teléfono |
+| 2 | Hoja `power`: selector de tres modos, paleta, 50/60 Hz, fuente en eficaz, lecturas eficaces, panel Elemento con P Q S cos φ, pestaña «Triángulos» (selección, A y B, 📌) | un RL serie a 230 V muestra los valores del cálculo a mano; cambiar 50↔60 Hz cambia X y los triángulos; ningún gesto analógico fuera de lugar en teléfono |
 | 3 | Bloques trifásicos (fuente Y/Δ, carga Y/Δ por impedancia o por placa, carga monofásica de placa, batería de capacitores), **motor con deslizador de carga**, red de la hoja (tensión) y balance de Boucherot | P = √3·U·I·cos φ; misma carga de Y a Δ: potencia ×3; la batería calculada a mano lleva cos φ al valor pedido; motor: a x = 1 da la placa, a x = 0 cos φ < 0,25, y detrás de una línea R-L mantiene P mientras sube I |
 | 4 | Componentes y cables en diagonal, solo en esta hoja (§7) | carga en triángulo y en estrella armadas con R y C sueltos y cables a 45°, se guardan, se comparten y se reabren; las hojas analógicas y digitales y los circuitos viejos no cambian |
 | 5 | Vatímetro / analizador con sus pinzas (§5.4), cargas no lineales, D, THD, espectro, diagrama fasorial | el vatímetro bien conectado da los mismos P, Q, S que el balance; una pinza invertida da P negativa; lámpara LED: FP y THD en el rango de §6; tres en estrella con neutro: I de neutro > I de línea |
