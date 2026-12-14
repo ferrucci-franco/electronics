@@ -72,6 +72,7 @@
     <div class="pal-kind" id="palKind" role="group">
       <button type="button" data-kind="analog"><svg viewBox="0 0 24 24"><path d="M2 12c2.5-9 5-9 7.5 0s5 9 7.5 0 2.5-6 5-6"/></svg><span class="kl" data-i18n="kind_a">Analog</span><span class="ks" data-i18n="kind_a_s">Analog</span></button>
       <button type="button" data-kind="digital"><svg viewBox="0 0 24 24"><path d="M2 17h5V7h5v10h5V7h5"/></svg><span class="kl" data-i18n="kind_d">Digital</span><span class="ks" data-i18n="kind_d_s">Digital</span></button>
+      <button type="button" data-kind="power"><svg viewBox="0 0 24 24"><path d="M13.5 2 5 13.5h6.5L10 22l9-12h-6.5z"/></svg><span class="kl" data-i18n="kind_p">AC power</span><span class="ks" data-i18n="kind_p_s">AC</span></button>
     </div>
     <div class="pal-tools" id="palTools">
       <button type="button" class="tool" data-tool="select"><svg viewBox="0 0 24 24"><path d="M5 3l13 7.5-5.8 1.4L9.5 18z"/></svg><span data-i18n="tool_select">Select</span></button>
@@ -90,6 +91,7 @@
       <button type="button" class="chip" data-show="showP"><b class="dot-p"></b><span data-i18n="show_p_s">P</span></button>
       <button type="button" class="chip" data-show="showNodes"><b class="dot-n"></b><span data-i18n="show_nodes_s">Nodes</span></button>
       <button type="button" class="chip" data-show="animate"><b class="dot-f"></b><span data-i18n="animate_s">Flow</span></button>
+      <button type="button" class="chip pw-chip" id="pwNet">230/400 V · 50 Hz</button>
       <button type="button" class="chip dig-chip" id="digRadix">hex</button>
       <button type="button" class="chip dig-chip" id="digChrono"><svg viewBox="0 0 24 24"><path d="M2 17h4V7h5v10h5V7h6"/></svg><span data-i18n="d_chrono_s">Chronogram</span></button>
       <button type="button" class="chip wave-chip" id="waveBtn" hidden><svg class="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg><span>∿</span></button>
@@ -187,6 +189,7 @@
 <script src="js/digital.js"></script>
 <script src="js/solver.js"></script>
 <script src="js/transient.js"></script>
+<script src="js/power.js"></script>
 <script src="js/netlist.js"></script>
 <script src="js/logic.js"></script>
 <script src="js/djoin.js"></script>
@@ -210,6 +213,7 @@
 <script src="js/fullscreen.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/dui.js"></script>
+<script src="js/pui.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/app.js"></script>
 <script src="js/update.js"></script>

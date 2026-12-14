@@ -186,9 +186,9 @@ const SCREENS = [
     for (const [k, props] of kinds) {
       const ok = await pg.evaluate(([k, props]) => {
         const a = DCS.app;
-        // (a logic block goes on a digital sheet)
-        const dig = !!DCS.comp.TYPES[k].digital;
-        try { a.loadCircuit(Object.assign(DCS.examples.make({ c: [[k, 'X1', 6, 4, 0, props]].concat(dig ? [] : [['ground', '', 6, 9, 0]]), w: [] }), dig ? { kind: 'digital' } : {}), { fit: true }); } catch (e) { return false; }
+        // (a logic block goes on a digital sheet, an AC source on an electrotechnics one)
+        const dig = !!DCS.comp.TYPES[k].digital, pw = !!DCS.comp.TYPES[k].power;
+        try { a.loadCircuit(Object.assign(DCS.examples.make({ c: [[k, 'X1', 6, 4, 0, props]].concat(dig ? [] : [['ground', '', 6, 9, 0]]), w: [] }), dig ? { kind: 'digital' } : pw ? { kind: 'power' } : {}), { fit: true }); } catch (e) { return false; }
         const c = a.circuit.comps[0];
         if (!c) return false;
         a.select([c.id]); a.ui.showTab('props', true);
@@ -288,8 +288,69 @@ const SCREENS = [
       return '';
     });
     if (bad) throw new Error(bad);
-  }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.setSweepPin(false)); }]
+  }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.setSweepPin(false)); }],
+  // electrotechnics sheets: the values worked out by hand for R–L in series at 230 V, then at 60 Hz
+  ['power sheet, RL series at 230 V', async (pg) => {
+    await power(pg, RLAC); await settle(pg);
+    await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, pw = a.pw, out = [];
+      if (!pw) return 'no RMS values';
+      const id = (n) => a.circuit.comps.find(c => c.name === n).id, near = (x, y, tol) => Math.abs(x - y) <= tol * Math.abs(y);
+      const L = pw.el[id('L1')], R = pw.el[id('R1')], V = pw.el[id('V1')];
+      // I = 230 / √(10² + 10²) = 16.26 A; P = R·I² = 2645 W; Q = X·I² = 2645 var; cos φ = 0.707
+      if (!near(V.I, 16.263, 0.003)) out.push('I = ' + V.I);
+      if (!near(R.P, 2645.0, 0.003) || !near(L.Q, 2645.0, 0.003) || L.P !== 0) out.push('P, Q = ' + R.P + ', ' + L.Q + ', ' + L.P);
+      if (!near(V.P, 2645.0, 0.003) || !near(V.cosphi, 0.7071, 0.002)) out.push('source ' + V.P + ' ' + V.cosphi);
+      return out.join('; ');
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  ['power sheet, 60 Hz', async (pg) => {
+    await power(pg, RLAC); await settle(pg);
+    await pg.evaluate(() => DCS.app.setNet({ V: 220, U: 380, f: 60 }));
+    await pg.waitForTimeout(200); await settle(pg);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, L = a.pw && a.pw.el[a.circuit.comps.find(c => c.name === 'L1').id], V = a.circuit.comps.find(c => c.name === 'V1');
+      if (!L || Math.abs(L.Z.X - 12) > 0.03) return 'X_L at 60 Hz = ' + (L && L.Z.X);
+      if (V.props.Vrms !== 220 || V.props.f !== 60) return 'the source did not follow the network: ' + JSON.stringify(V.props);
+      return document.getElementById('pwNet').textContent.indexOf('60') < 0 ? 'chip not updated' : '';
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  ['power element panel, inductor', async (pg) => { await power(pg, RLAC); await settle(pg); await select(pg, 'L1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
+  ['power element panel, source', async (pg) => { await power(pg, RLAC); await settle(pg); await select(pg, 'V1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
+  ['power results, balance', async (pg) => { await power(pg, RLAC); await settle(pg); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
+  ['power triangles, selection', async (pg) => { await power(pg, RLAC); await settle(pg); await pg.evaluate(() => { const a = DCS.app; a.select(a.circuit.comps.filter(c => c.type !== 'acv').map(c => c.id)); a.ui.showTab('thev', true); }); }, '#side'],
+  ['power triangles, wattmeter A–B pinned', async (pg) => {
+    await power(pg, RLAC); await settle(pg);
+    await pg.evaluate(() => { const a = DCS.app; a.select([]); a.portPick([1, -4]); a.portPick([4, 4]); a.thevPinned = true; a.ui.updateThevMon(); document.getElementById('side').classList.remove('open'); });
+    await pg.waitForTimeout(250);
+    const bad = await pg.evaluate(() => { const m = document.querySelector('.tmon'); return !m || m.hidden ? 'the pinned triangles are not shown' : !DCS.app.port || !DCS.app.port.look ? 'no arrow at A' : ''; });
+    if (bad) throw new Error(bad);
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.thevPinned = false; DCS.app.clearThevenin(); }); }],
+  ['power network dialog', async (pg) => { await power(pg, RLAC); await click(pg, '#pwNet'); }, '#modal'],
+  // (what has no meaning on such a sheet is not offered: no transistor in the palette, no DC sweep, no
+  // transient, no node names; the value slider of the source is)
+  ['power sheet, nothing out of place', async (pg) => {
+    await power(pg, RLAC); await settle(pg); await select(pg, 'V1');
+    await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
+    const bad = await pg.evaluate(() => {
+      const shown = (e) => !!e && e.checkVisibility(), out = [];
+      for (const b of document.querySelectorAll('#palComps .comp')) if (shown(b) && !['acv', 'resistor', 'inductor', 'capacitor', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'ground'].includes(b.dataset.key)) out.push('palette: ' + b.dataset.key);
+      for (const q of ['#selbar [data-act=sweep]', '#viewbar [data-show=showNodes]', '#simMode', '#simReset']) if (shown(document.querySelector(q))) out.push(q);
+      if (!shown(document.querySelector('#selbar [data-act=slider]'))) out.push('no value slider for the source');
+      return out.join(', ');
+    });
+    if (bad) throw new Error(bad);
+  }, 'body']
 ];
+
+/* an electrotechnics sheet: R = 10 Ω and L = 31.83 mH (X = 10 Ω at 50 Hz) in series on 230 V */
+const RLAC = { c: [['acv', 'V1', 0, 0, 1, { Vrms: 230 }], ['resistor', 'R1', 4, -4, 0, { R: 10 }], ['inductor', 'L1', 8, 0, 1, { L: 0.0318310 }]],
+  w: [[[0, -2], [0, -4], [2, -4]], [[6, -4], [8, -4], [8, -2]], [[8, 2], [8, 4], [0, 4], [0, 2]]] };
+const power = (pg, spec, ac) => pg.evaluate(([spec, ac]) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'power', ac: ac || { f: 50, V: 230, U: 400 } }), { fit: true }); a.ui.syncControls(); }, [spec, ac]);
+const settle = async (pg) => { for (let k = 0; k < 40 && !(await pg.evaluate(() => !!DCS.app.pw)); k++) await pg.waitForTimeout(100); };
 
 const IMPULSE = { c: [['isource', 'I1', 0, 5, 3, { I: 1e-3, wave: 'square', lo: -1e-3, duty: 50, f: 50 }], ['inductor', 'L1', 8, 5, 1, { L: 0.82 }], ['ground', '', 4, 9, 0]],
   w: [[[0, 3], [0, 2], [8, 2], [8, 3]], [[0, 7], [0, 9], [8, 9], [8, 7]]], sw: { y: [['L1', 'v'], ['L1', 'i']], t: 1 }, sim: { ss: 1 } };

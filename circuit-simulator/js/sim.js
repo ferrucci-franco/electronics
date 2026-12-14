@@ -62,7 +62,10 @@
     let sig = '', icSig = '', swSig = '', topoSig = '', spanKey = '', wasMode = '', natKey = '', natVal = null, preKey = '';
     const tempC = () => app.settings.tempC;
     const cfg = () => app.circuit.sim || {};
-    sim.mode = () => (cfg().ss ? 'ss' : 'tr');
+    // (an electrotechnics sheet is always looked at in steady state: RMS values and powers are those of the
+    // periodic regime)
+    const pw = () => !!(app.circuit && app.circuit.kind === 'power');
+    sim.mode = () => (cfg().ss || pw() ? 'ss' : 'tr');
     sim.speed = () => { const v = +app.settings.simSpeed; return SPEEDS.includes(v) ? v : 1; };
     sim.SPEEDS = SPEEDS;
     // the length of time a page shows; without capacitors or inductors: two periods of the slowest source
@@ -259,10 +262,24 @@
     }
 
     /* ---------- steady state ---------- */
+    // (electrotechnics: the solutions of the slightly lossy circuit put back in the terms of the circuit drawn —
+    // see power.js, damp: the voltage of an inductor includes that of its series resistance)
+    function undamp(res, n0) {
+      if (!res || !res.el) return res;
+      for (const id in res.el) {
+        if (id[0] !== '~') continue;
+        if (id.startsWith('~rs:')) { const L = res.el[id.slice(4)]; if (L) L.v += res.el[id].v; }
+        delete res.el[id];
+      }
+      if (res.v && res.v.length > n0) res.v.length = n0;
+      return res;
+    }
     function steadyCalc(net, live, key) {
       if (sim.ss && sim.ss.key === key && (sim.ss.full || live)) return;
-      const ckt = net.ckt;
+      let ckt = net.ckt;
       const Tc = T.periodOf(ckt);
+      const power = pw() && Tc > 0;
+      if (power) ckt = DCS.power.damp(ckt, 1 / Tc);
       let ss;
       if (Tc === null) {
         // (independent parts of the circuit: each its own operating point, or none — see T.parts)
@@ -273,11 +290,14 @@
         // (from the steady state before the change, when there is one: a value dragged moves it little)
         const guess = sim.ss && sim.ss.st && sim.ss.T ? sim.ss.st : null;
         let r;
-        try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), guess, table: true, hmax: Tc / (live ? 100 : 200), until: Date.now() + (live ? 90 : 3000) }); }
+        // (electrotechnics: a finer grid, the period is resampled for the RMS values and the harmonics)
+        const hm = Tc / (power ? (live ? 128 : 256) : (live ? 100 : 200));
+        try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), guess, table: true, hmax: hm, until: Date.now() + (live ? 90 : 3000) }); }
         catch (e) { console.error(e); r = { ok: false, reason: 'nosol' }; }
         if (!r.ok && guess) {
-          try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), table: true, hmax: Tc / (live ? 100 : 200), until: Date.now() + (live ? 90 : 3000) }); } catch (e) { r = { ok: false, reason: 'nosol' }; }
+          try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), table: true, hmax: hm, until: Date.now() + (live ? 90 : 3000) }); } catch (e) { r = { ok: false, reason: 'nosol' }; }
         }
+        if (power) { for (const e of r.table || []) undamp(e.res, net.ckt.nodeCount); if (r.res) undamp(r.res, net.ckt.nodeCount); }
         // (failed: the independent parts that have none, shown without values)
         if (r.ok) ss = { T: Tc, table: r.table, st: r.st, failed: r.failed && r.failed.length ? r.failed : null };
         else if (live && sim.ss && sim.ss.table) { sim.ss.full = false; return; }   // (kept while the value is dragged)
@@ -299,7 +319,8 @@
      * null when the circuit has no capacitor and no inductor (the DC solver does it all) ---------- */
     sim.sync = function (net, live) {
       const ckt = net.ckt;
-      sim.active = ckt.elements.some(T.isDyn);
+      // (an electrotechnics sheet: a periodic regime as soon as a source varies, even with resistors only)
+      sim.active = ckt.elements.some(T.isDyn) || (pw() && ckt.elements.some(el => el.at && el.T > 0));
       if (!sim.active) { if (sim.st || sim.ss) clear(); return null; }
       sim.ckt = ckt; sim.net = net;
       const mode = sim.mode();

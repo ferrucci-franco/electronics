@@ -950,6 +950,27 @@ html.dark .qs-head .qs-val{background:var(--bg); box-shadow:inset 0 1px 2px rgba
 /* ---------- digital sheets ---------- */
 /* (an analog circuit or a digital sheet: each shows its own controls) */
 body:not(.digital) .dig-chip, body:not(.digital) #simStep{display:none}
+/* electrotechnics sheets: the network of the sheet over the circuit; no node names, no transient, no DC sweep */
+body:not(.power) .pw-chip{display:none}
+body.power #viewbar [data-show=showNodes], body.power #simMode, body.power #simReset{display:none}
+.pw-chip{color:var(--fg); font-variant-numeric:tabular-nums; font-weight:600}
+.tri-row{display:flex; flex-wrap:wrap; gap:10px; margin-top:8px}
+.tri-box{flex:1 1 200px; min-width:0; max-width:260px; border:1px solid var(--border); border-radius:10px; padding:4px 6px 2px; background:var(--bg)}
+.tri-title{font-size:11.5px; font-weight:600; color:var(--muted); margin:0 0 2px}
+.tri-svg{display:block; width:100%; height:auto; color:var(--fg); overflow:visible}
+.tri-svg text{font-family:ui-sans-serif, system-ui, sans-serif; font-variant-numeric:tabular-nums}
+table.pwres{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:12.5px}
+table.pwres th, table.pwres td{padding:3px 4px; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap}
+table.pwres th:first-child{text-align:left; font-weight:500; white-space:normal}
+table.pwres thead th{color:var(--muted); font-weight:600}
+table.pwres tr[data-id]:not([data-id=""]){cursor:pointer}
+table.pwres tr.tot th, table.pwres tr.tot td{font-weight:700; border-bottom:2px solid var(--border)}
+table.pwres td.pa{color:var(--c-pabs)} table.pwres td.pg{color:var(--c-pgen)}
+.tmon .tri-row{margin-top:0}
+.tmon .tri-box{flex:0 0 200px; max-width:200px; padding:2px 4px 0; border:0; background:transparent}
+.tmon .tri-title{display:none}
+.netdlg .field{margin-top:8px}
+.netdlg .btnrow{flex-wrap:wrap}
 body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [data-tab=thev], body.digital #palTools [data-tool=port]{display:none}
 .palette button.comp[hidden]{display:none}
 .dig-chip{color:var(--fg); font-variant-numeric:tabular-nums}
@@ -1002,3 +1023,5 @@ body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [da
   .pal-kind button{padding:2px 5px; touch-action:pan-y}
   .pal-kind button svg{display:block}
 }
+table.pwres .muted{color:var(--muted); font-weight:400}
+.tmon .pwmon .kv{margin:2px 4px 0}

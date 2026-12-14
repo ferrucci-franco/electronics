@@ -144,6 +144,11 @@
    * content of the flip-flops, the last values), its time (clocks) and whether the time runs. */
   const DG = DCS.digital, LG = DCS.logic;
   app.digital = () => !!(app.circuit && app.circuit.kind === 'digital');
+  // an electrotechnics sheet (circuit.kind === 'power'): the analog engine, always in the periodic steady state,
+  // read in RMS values and powers (pui.js), with the network of the sheet (circuit.ac: f, V phase, U line)
+  app.power = () => !!(app.circuit && app.circuit.kind === 'power');
+  app.kind = () => (app.digital() ? 'digital' : app.power() ? 'power' : 'analog');
+  app.pw = null;
   app.dig = { st: LG.newState(), t: 0, paused: true, model: null, cv: {} };
   app.digReset = function () {
     app.dig.st = LG.newState(); app.dig.t = 0; app.dig.model = null; app.dig.cv = {};
@@ -371,13 +376,14 @@
   app.circuitChanged = function (live) {
     followWires(); keepGeo();
     if (app.digital()) return digitalChanged(live);
+    if (app.power()) syncNet();
     const net = N.build(app.circuit);
     app.net = net;
     // with capacitors or inductors the solution comes from the simulation in time
     let res = app.sim.sync(net, live);
     // asked for its steady state, a circuit that has none is shown in time again, with a word on why (and the
     // button of the steady state is dimmed as long as the circuit stays the same)
-    if (!live && app.sim.active && app.sim.mode() === 'ss' && app.sim.ssWhy()) {
+    if (!live && app.sim.active && app.sim.mode() === 'ss' && app.sim.ssWhy() && !app.power()) {
       const why = app.sim.ssWhy();
       const o = Object.assign({}, app.circuit.sim);
       delete o.ss;
@@ -410,9 +416,12 @@
     app.badIds = bad;
     // A and B stay while the circuit changes: the analysis follows it (it goes only with the wires under A
     // and B, or with the load element)
-    if (app.thev && !tick) computeThevenin();
+    if (app.thev && !tick && !app.power()) computeThevenin();
     app.wireCur = res.ok ? N.wireCurrents(net, res, S) : new Map();
     if (res.ok) closedSwitches(res, app.wireCur);
+    // (an electrotechnics sheet: the RMS values and the powers of one period of the steady state)
+    app.pw = app.power() && res.ok && DCS.pwcalc ? DCS.pwcalc(app) : null;
+    if (app.power() && app.thev) powerPort();
     if (!live) app.flowPeak = 0;
     buildFlow();
     if (!live) app.ui && app.ui.update();
@@ -492,6 +501,29 @@
     if (C.wave.paused && app.ui) app.ui.update();
   };
   /* the simulation: from t = 0 again; transient ↔ steady state; the length of time of a page (×2, ÷2); speed */
+  /* ---------- the network of an electrotechnics sheet ----------
+   * Every source of the sheet works at the frequency of the sheet; a new source takes its voltage. When the
+   * voltage of the network changes, the sources that were at the voltage of the network follow it (not those
+   * given another value by hand); the loads given by their plate (rated voltage) do not. */
+  app.net0 = () => (DCS.powerUI ? DCS.powerUI.netOf(app.circuit) : { f: 50, V: 230, U: 400 });
+  function syncNet() {
+    const n = app.net0();
+    for (const c of app.circuit.comps) if (C.TYPES[c.type].power && 'f' in c.props) c.props.f = n.f;
+  }
+  app.setNet = function (v) {
+    const old = app.net0();
+    const n = { f: +v.f, V: +v.V, U: +v.U };
+    if (n.f === old.f && n.V === old.V && n.U === old.U) return;
+    app.checkpoint();
+    app.circuit.ac = n;
+    const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+    for (const c of app.circuit.comps) {
+      if (c.type === 'acv' && near(+c.props.Vrms, old.V)) c.props.Vrms = n.V;
+    }
+    LS.set('dcs.acnet', JSON.stringify(n));
+    app.commit();
+  };
+
   app.simReset = function () {
     if (app.digital()) { app.digReset(); app.circuitChanged(false); return; }
     app.sim.reset();
@@ -650,7 +682,7 @@
     for (const iss of res.issues) out.push({ level: iss.level, text: app.t('iss_' + iss.code, { ids: iss.ids.map(name).join(', ') }), ids: iss.ids });
     // (a network of resistors only, e.g. for its equivalent resistance, needs no reference)
     const resOnly = app.circuit.comps.every(c => c.type === 'resistor' || c.type === 'pot');
-    if (app.net && app.net.noGround && !resOnly) out.push({ level: 'warn', text: app.t('iss_noground'), ids: [] });
+    if (app.net && app.net.noGround && !resOnly && !app.power()) out.push({ level: 'warn', text: app.t('iss_noground'), ids: [] });
     for (const c of app.circuit.comps) if (C.isDep(c) && !C.ctrlOf(c, app.circuit)) out.push({ level: 'warn', text: app.t('iss_noctrl', { ids: c.name }), ids: [c.id] });
     for (const c of app.circuit.comps) if (C.follows(c) && !C.leaderOf(c, app.circuit)) out.push({ level: 'warn', text: app.t('iss_nolink', { ids: c.name }), ids: [c.id] });
     if (res.ok) for (const c of app.circuit.comps) {
@@ -810,6 +842,15 @@
     if (r.error) { th.err = r.error === 'samenode' ? 'thev_same' : 'thev_err'; return; }
     th.res = r;
   }
+  // an electrotechnics sheet: A on a conductor, B on the reference one, an arrow at A towards what is measured
+  function powerPort() {
+    const th = app.thev;
+    if (th.loadId || !th.a || !th.b) { app.thev = null; app.port = null; return; }
+    if (nodeAt(th.a) == null || nodeAt(th.b) == null) { app.thev = null; app.port = null; return; }
+    const ar = app.ui && app.ui.pw ? app.ui.pw.abArrow() : null;
+    app.port = { a: th.a, b: th.b, look: ar ? [[ar.dx, ar.dy], null] : null };
+  }
+  app.powerPort = powerPort;
   app.setThevSide = function (k) {
     if (!app.thev || !app.thev.cut) return;
     app.thev.side = k;
@@ -830,7 +871,7 @@
       app.setTool('select');
       app.ui.showTab('thev', true);
     } else {
-      app.hint(app.t('thev_pickB'));
+      app.hint(app.t(app.power() ? 'tri_pickB' : 'thev_pickB'));
       app.ui.update();
       app.requestRender();
     }
@@ -1005,7 +1046,7 @@
   // (a switch worked by a clock: its duty cycle)
   // (a logic block: only the value of an input or a constant and the frequency of a clock are stepped by the wheel
   // or two fingers; never the number of bits, which a gesture meant to zoom would change by accident)
-  app.valueKey = (c) => (C.TYPES[c.type].digital ? (c.type === 'din' || c.type === 'dconst' ? 'val' : c.type === 'dclk' ? 'f' : null) : C.ownClock(c) ? 'duty' : C.clocked(c) ? null : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
+  app.valueKey = (c) => (C.TYPES[c.type].digital ? (c.type === 'din' || c.type === 'dconst' ? 'val' : c.type === 'dclk' ? 'f' : null) : C.ownClock(c) ? 'duty' : C.clocked(c) ? null : { resistor: 'R', capacitor: 'C', inductor: 'L', vsource: 'V', isource: 'I', acv: 'Vrms', pot: 'alpha', bjt: 'beta', mosfet: 'Vth', depv: 'k', depi: 'k' }[c.type] || null);
   // the value that the floating slider moves: none on a digital sheet (a 0 or a 1 is changed by a click, a number
   // by its bits or its field; a slider between the two means nothing)
   app.sliderKey = (c) => (C.TYPES[c.type].digital ? null : app.valueKey(c));
@@ -1099,7 +1140,7 @@
     app.checkpoint();
     const ids = [], renamed = new Map(), added = [];
     for (const c of d.comps) {
-      if (!!C.TYPES[c.type].digital !== app.digital()) continue;   // (copied from the other kind of sheet)
+      if (!C.sheetOK(c.type, app.kind())) continue;   // (copied from another kind of sheet)
       const n = Object.assign({}, c, { id: newId('c'), x: c.x + off, y: c.y + off, props: Object.assign({}, c.props) });
       if (c.type !== 'ground') { n.name = nameFor(c.type); renamed.set(c.name, n.name); }
       app.circuit.comps.push(n); ids.push(n.id); added.push(n);
@@ -1133,13 +1174,13 @@
     if (tool === 'place') {
       const type = opts.type;
       const dm = app.settings.defModel;
-      const props = Object.assign(C.defaults(type), (type === 'diode' || type === 'schottky' || type === 'zener') ? { model: dm } : (type === 'led' || type === 'rgbled') && dm === 'exact' ? { model: 'exact' } : {}, opts.props || {});
+      const props = Object.assign(C.defaults(type), app.power() && type === 'acv' ? { Vrms: app.net0().V } : {}, (type === 'diode' || type === 'schottky' || type === 'zener') ? { model: dm } : (type === 'led' || type === 'rgbled') && dm === 'exact' ? { model: 'exact' } : {}, opts.props || {});
       app.place = { type, props, rot: C.TYPES[type].defRot || 0, flip: (type === 'bjt' && props.pol === 'pnp') || (type === 'mosfet' && props.pol === 'pmos') };
     } else app.place = null;
     if (tool !== 'select') app.sel.clear();
     // phone: get the bottom sheet out of the way while placing, wiring or picking the Thévenin terminals
     if (tool !== 'select' && app.ui && app.ui.closeSheet) app.ui.closeSheet(true);
-    app.hint(tool === 'port' ? app.t((app.thev && app.thev.a && !app.thev.b && !app.thev.loadId) ? 'thev_pickB' : 'thev_pickA') : null);
+    app.hint(tool === 'port' ? app.t(((app.thev && app.thev.a && !app.thev.b && !app.thev.loadId) ? 'thev_pickB' : 'thev_pickA').replace('thev', app.power() ? 'tri' : 'thev')) : null);
     if (tool === 'port') { app.thev = null; app.port = null; }
     app.ui.update();
     app.requestRender();
@@ -1260,7 +1301,9 @@
   function stateForRender() {
     return {
       circuit: app.circuit, view: app.view, settings: app.settings, sel: app.sel, hover: app.hover, net: app.net,
-      result: app.quizHidden && app.quizHidden() ? null : app.result, overlay: app.overlay, port: app.port, flow: app.flow, wireCur: app.wireCur, hiNode: app.hiNode, badIds: app.badIds, tr: app.tp,
+      result: app.quizHidden && app.quizHidden() ? null : app.result, overlay: app.overlay, port: app.port, flow: app.flow,
+      pw: app.quizHidden && app.quizHidden() ? null : app.pw,
+      wireCur: app.pw ? app.pw.wireCur : app.wireCur, hiNode: app.hiNode, badIds: app.badIds, tr: app.tp,
       probes: app.ui && app.ui.sweep ? app.ui.sweep.probes() : null, dig: app.digital() ? app.dig : null
     };
   }
@@ -1320,9 +1363,17 @@
   }
   // a new, empty digital sheet
   app.newDigitalTab = function () { app.newTab({ comps: [], wires: [], kind: 'digital' }, tabName('tab_name_d')); };
+  // a new, empty electrotechnics sheet (the network of the last one, or 230/400 V · 50 Hz)
+  app.newPowerTab = function () { app.newTab({ comps: [], wires: [], kind: 'power', ac: lastNet() }, tabName('tab_name_p')); };
+  function lastNet() {
+    if (app.power() && app.circuit.ac) return Object.assign({}, app.circuit.ac);
+    try { const n = JSON.parse(LS.get('dcs.acnet') || 'null'); if (n && n.f > 0 && n.V > 0 && n.U > 0) return { f: +n.f, V: +n.V, U: +n.U }; } catch (e) { /* (none) */ }
+    return undefined;
+  }
+  const KIND_NAME = { analog: 'tab_name', digital: 'tab_name_d', power: 'tab_name_p' };
   // a name the app gave to a tab ("Circuit 2", "Digital 1", in any language) follows the kind of the sheet
   function autoName(name) {
-    for (const l in I.T) for (const key of ['tab_name', 'tab_name_d']) {
+    for (const l in I.T) for (const key of ['tab_name', 'tab_name_d', 'tab_name_p']) {
       const pat = I.T[l][key];
       if (pat && new RegExp('^' + pat.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{n}', '\\d+') + '$').test(name)) return key;
     }
@@ -1330,7 +1381,7 @@
   }
   function nameByKind() {
     const t = app.tabs && app.tabs[app.tabIdx];
-    const key = app.digital() ? 'tab_name_d' : 'tab_name';
+    const key = KIND_NAME[app.kind()];
     const was = t && autoName(t.name);
     if (was && was !== key) app.renameTab(app.tabIdx, tabName(key));
   }
@@ -1338,18 +1389,18 @@
    * last; with none, the sheet shown changes kind when it is empty, and otherwise a new one opens. Nothing is
    * lost either way, and choosing the other kind comes back. */
   app.setKind = function (kind) {
-    const dig = kind === 'digital';
-    if (app.digital() === dig) return;
+    kind = KIND_NAME[kind] ? kind : 'analog';
+    if (app.kind() === kind) return;
     let best = -1;
     app.tabs.forEach((t, k) => {
       if (k === app.tabIdx) return;
       let c;
       try { c = JSON.parse(t.circuit || EMPTY); } catch (e) { return; }
-      if ((c.kind === 'digital') === dig && (best < 0 || (t.seen || 0) > (app.tabs[best].seen || 0))) best = k;
+      if ((KIND_NAME[c.kind] ? c.kind : 'analog') === kind && (best < 0 || (t.seen || 0) > (app.tabs[best].seen || 0))) best = k;
     });
     if (best >= 0) { app.switchTab(best); return; }
-    if (app.circuit.comps.length || app.circuit.wires.length) { if (dig) app.newDigitalTab(); else app.newTab(); return; }
-    app.loadCircuit(dig ? { comps: [], wires: [], kind: 'digital' } : { comps: [], wires: [] }, { checkpoint: true });
+    if (app.circuit.comps.length || app.circuit.wires.length) { if (kind === 'digital') app.newDigitalTab(); else if (kind === 'power') app.newPowerTab(); else app.newTab(); return; }
+    app.loadCircuit(kind === 'analog' ? { comps: [], wires: [] } : kind === 'power' ? { comps: [], wires: [], kind, ac: lastNet() } : { comps: [], wires: [], kind }, { checkpoint: true });
     nameByKind();
     app.commit();
     app.ui.update(); app.requestRender();
@@ -1410,10 +1461,17 @@
     if (opts.checkpoint) { app.checkpoint(); const k = app.undoStack.length - 1; if (k >= 0 && app.undoStack[k][0] !== WHOLE) app.undoStack[k] = WHOLE + app.undoStack[k]; }
     const clean = { comps: [], wires: [] };
     // a digital sheet keeps only digital blocks, an analog one only analog components
-    const digital = circuit.kind === 'digital';
+    const digital = circuit.kind === 'digital', power = circuit.kind === 'power';
     if (digital) { clean.kind = 'digital'; if (['dec', 'sdec', 'bin'].indexOf(circuit.radix) >= 0) clean.radix = circuit.radix; if (circuit.chrono) clean.chrono = 1; }
+    if (power) {
+      clean.kind = 'power';
+      // the network of the sheet: frequency, phase and line voltages
+      const n = circuit.ac || {}, ok = (x, lo, hi) => isFinite(x) && +x >= lo && +x <= hi;
+      if (ok(n.f, 1, 1e4) && ok(n.V, 0.1, 1e6) && ok(n.U, 0.1, 1e6)) clean.ac = { f: +n.f, V: +n.V, U: +n.U };
+    }
+    const kindOf = digital ? 'digital' : power ? 'power' : 'analog';
     for (const c of circuit.comps) {
-      if (!C.TYPES[c.type] || !!C.TYPES[c.type].digital !== digital) continue;
+      if (!C.TYPES[c.type] || !C.sheetOK(c.type, kindOf)) continue;
       const n = { id: String(c.id), type: c.type, name: String(c.name || ''), x: Math.round(+c.x || 0), y: Math.round(+c.y || 0), rot: ((+c.rot || 0) % 4 + 4) % 4, flip: !!c.flip, props: Object.assign(C.defaults(c.type), c.props || {}) };
       if (c.refV === 0 || c.refV === 1) n.refV = c.refV;
       if (c.refI === 0 || c.refI === 1) n.refI = c.refI;
@@ -1488,6 +1546,7 @@
     }
     if (app.circuit.sim) o.m = app.circuit.sim;
     if (app.circuit.kind) { o.k = app.circuit.kind; if (app.circuit.radix) o.x = app.circuit.radix; if (app.circuit.chrono) o.h = 1; }
+    if (app.circuit.ac) o.a = [app.circuit.ac.f, app.circuit.ac.V, app.circuit.ac.U];
     return JSON.stringify(o);
   }
   function expand(o) {
@@ -1505,6 +1564,7 @@
     }
     if (o.m) out.sim = o.m;
     if (o.k) { out.kind = o.k; if (o.x) out.radix = o.x; if (o.h) out.chrono = 1; }
+    if (Array.isArray(o.a)) out.ac = { f: o.a[0], V: o.a[1], U: o.a[2] };
     return out;
   }
   async function streamBytes(bytes, stream) {

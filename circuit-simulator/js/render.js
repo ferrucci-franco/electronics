@@ -406,7 +406,7 @@
     // node voltage tags (their boxes are kept: the pointer over a tag shows its node, even over a component)
     this.nodeTags = []; this.probeTags = [];
     if (dig) this.drawDigital(S, dig, fontPx);
-    if (res && st.showNodes && net && !dig) {
+    if (res && st.showNodes && net && !dig && !S.pw) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.font = `600 ${fontPx - 1}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
       ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -594,11 +594,21 @@
         const extra = [[mx - ex / 2 - (rd[0] ? 0 : 0), my - ey / 2, mx + ex / 2, my + ey / 2]];
         const marks = [];
         let rb = null;   // the block of readings (or reference marks) on the side rd
-        if (r) {
+        // (an electrotechnics sheet: RMS values and mean powers, which do not change in the steady state)
+        const pr = S.pw && S.pw.el[c.id];
+        if (pr || r) {
           const lines = [];
           let off = hwR + 0.35;
           const meter = C.meterKind(c);
-          if (meter) {
+          if (pr) {
+            const open = S.net && S.net.openTerms.some(t => t[2] === c.id);
+            if (meter) lines.push({ text: open ? '—' : meter === 'A' ? fmt(pr.I, 'A') : fmt(pr.V, 'V'), mono: true, box: true, color: meter === 'A' ? col.cur : col.volt });
+            else {
+              if (st.showV) lines.push({ text: fmt(pr.V, 'V'), color: col.volt, mono: true });
+              if (st.showI) lines.push({ text: fmt(pr.I, 'A'), color: col.cur, mono: true });
+              if (st.showP && (Math.abs(pr.P) > 1e-9 * pr.S || Math.abs(pr.Q) > 1e-9 * pr.S)) lines.push({ text: S.pw.pq(pr), color: pr.src ? col.pgen : col.pabs, mono: true });
+            }
+          } else if (meter) {
             // a meter with a loose terminal has nothing to measure
             const open = S.net && S.net.openTerms.some(t => t[2] === c.id);
             const txt = open ? '—' : meter === 'A' ? fmt(r.i, 'A') : fmt(r.v, 'V');
@@ -1197,7 +1207,7 @@
       }
       if (!pick) continue;
       const { sx, sy, tx, ty } = pick;
-      if (!p.loop) arrowScreen(this, view, mx - ux * h * d + sx * off, my - uy * h * d + sy * off, mx + ux * h * d + sx * off, my + uy * h * d + sy * off, col.cur, 1.6);
+      if (!p.loop && !p.rms) arrowScreen(this, view, mx - ux * h * d + sx * off, my - uy * h * d + sy * off, mx + ux * h * d + sx * off, my + uy * h * d + sy * off, col.cur, 1.6);
       taken.push(pick.ar);
       if (!pick.text && !p.loop) continue;
       taken.push(pick.r);

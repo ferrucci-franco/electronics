@@ -39,9 +39,9 @@
     /* ---------- palette ---------- */
     const palComps = $('palComps');
     const palButtons = [];
-    for (const it of PALETTE.concat(DCS.digiUI ? DCS.digiUI.PALETTE : [])) {
+    for (const it of PALETTE.concat(DCS.digiUI ? DCS.digiUI.PALETTE : [], DCS.powerUI ? DCS.powerUI.PALETTE : [])) {
       const b = el('button', { type: 'button', class: 'comp', 'data-key': it.key });
-      if (it.dig) b.hidden = true;
+      if (it.dig || it.pw) b.hidden = true;
       const cv = el('canvas');
       const span = el('span');
       b.appendChild(cv); b.appendChild(span);
@@ -69,15 +69,32 @@
     }, { passive: false });
     window.addEventListener('resize', syncPalFade);
     ui.syncPalFade = syncPalFade;
-    // an analog circuit or a digital sheet: each has its palette, and its own controls over the circuit
+    // an analog circuit, a digital sheet or an electrotechnics one: each has its palette, and its own controls
+    // over the circuit
     let kindNow = null;
+    const PW_ORDER = DCS.powerUI ? DCS.powerUI.ORDER : [];
+    const inKind = (it, kind) => (kind === 'digital' ? !!it.dig : kind === 'power' ? !!it.pw || (!it.dig && !it.props && C.sheetOK(it.type, 'power')) : !it.dig && !it.pw);
     ui.syncKind = function () {
-      const dig = app.digital();
-      if (dig === kindNow) return;
-      kindNow = dig;
+      const kind = app.kind(), dig = kind === 'digital';
+      if (kind === kindNow) return;
+      kindNow = kind;
       document.body.classList.toggle('digital', dig);
-      document.querySelectorAll('#palKind button').forEach((b) => b.classList.toggle('active', (b.dataset.kind === 'digital') === dig));
-      for (const p of palButtons) p.b.hidden = !!p.it.dig !== dig;
+      document.body.classList.toggle('power', kind === 'power');
+      document.querySelectorAll('#palKind button').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
+      for (const p of palButtons) {
+        p.b.hidden = !inKind(p.it, kind);
+        // (the order of the palette of the electrotechnics sheets: the source, then the loads)
+        p.b.style.order = kind === 'power' && PW_ORDER.indexOf(p.it.key) >= 0 ? String(PW_ORDER.indexOf(p.it.key)) : '';
+      }
+      // the third tab: Thévenin and R_eq, or the triangles of the powers
+      const tb = document.querySelector('.tabs [data-tab=thev]'), tk = kind === 'power' ? 'tab_tri' : 'tab_thev';
+      if (tb.dataset.i18n !== tk) { tb.dataset.i18n = tk; tb.innerHTML = t(tk); }
+      const pt = document.querySelector('#palTools [data-tool=port] span'), pk = kind === 'power' ? 'tool_port_p' : 'tool_port';
+      if (pt && pt.dataset.i18n !== pk) { pt.dataset.i18n = pk; pt.innerHTML = t(pk); }
+      const ptb = document.querySelector('#palTools [data-tool=port]');
+      if (ptb) ptb.title = app.tp(pk + '_tip');
+      const sb = $('selbar').querySelector('[data-act=thev]'), sk = kind === 'power' ? 'tri_seen' : 'thev_seen';
+      if (sb.dataset.i18nTitle !== sk) { sb.dataset.i18nTitle = sk; sb.title = plainText(t(sk)); }
       $('palette').scrollLeft = 0; $('palette').scrollTop = 0;
       drawPalette();
       syncPalFade();
@@ -135,8 +152,8 @@
       document.title = app.tp('title');
       document.querySelectorAll('[data-i18n]').forEach((e) => { e.innerHTML = t(e.dataset.i18n); });
       document.querySelectorAll('[data-i18n-title]').forEach((e) => { const s = app.tp(e.dataset.i18nTitle); e.title = s; e.setAttribute('aria-label', s); });
-      document.querySelectorAll('#palTools .tool').forEach((b) => { b.title = app.tp('tool_' + b.dataset.tool + '_tip'); });
-      document.querySelectorAll('#palKind button').forEach((b) => { const s = app.tp(b.dataset.kind === 'digital' ? 'kind_d_tip' : 'kind_a_tip'); b.title = s; b.setAttribute('aria-label', s); });
+      document.querySelectorAll('#palTools .tool').forEach((b) => { b.title = app.tp('tool_' + b.dataset.tool + (app.power() && b.dataset.tool === 'port' ? '_p' : '') + '_tip'); });
+      document.querySelectorAll('#palKind button').forEach((b) => { const s = app.tp({ digital: 'kind_d_tip', power: 'kind_p_tip' }[b.dataset.kind] || 'kind_a_tip'); b.title = s; b.setAttribute('aria-label', s); });
       if (ui.updateTabs) ui.updateTabs();
       document.querySelectorAll('.app-header [data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === l));
       drawPalette();
@@ -458,6 +475,7 @@
     let simTimeText = '';
     ui.syncWaveChip = function () {
       if (app.digital()) { if (ui.digi) ui.digi.syncBar(); return; }
+      if (app.power() && ui.pw) ui.pw.syncBar();
       if ($('simSpeed').hidden) $('simSpeed').hidden = false;
       const b = $('waveBtn'), sim = app.sim, dyn = sim.active, on = dyn ? sim.runs() || (sim.mode() === 'tr') : app.waving();
       if (b.hidden === on) b.hidden = !on;
@@ -470,8 +488,10 @@
       if (bar.hidden === timed) bar.hidden = !timed;
       if (!timed) return;
       const rs = $('simReset'), md = $('simMode'), sp = $('simSpeed'), tm = $('simTime');
-      if (rs.hidden === dyn) rs.hidden = !dyn;
-      if (md.hidden === dyn) md.hidden = !dyn;
+      // (an electrotechnics sheet: always the steady state, nothing to start again)
+      const fixed = dyn && !app.power();
+      if (rs.hidden === fixed) rs.hidden = !fixed;
+      if (md.hidden === fixed) md.hidden = !fixed;
       const ss = sim.mode() === 'ss';
       // (the steady state dimmed when the circuit is known to have none: its button then says why)
       const why = dyn && !ss ? sim.ssWhy() : null;
@@ -509,7 +529,8 @@
     const paneBusy = () => { const a = document.activeElement; return sideHeld || !!(a && $('side').contains(a) && a.matches('input, select, textarea')); };
     let waveRefresh = false;   // the panel drawn again for the varying sources only (see eqCard)
     ui.refreshPane = function () {
-      if (paneBusy() || (tab !== 'props' && tab !== 'results')) return;
+      // (an electrotechnics sheet: RMS values and powers, the same as the time runs)
+      if (paneBusy() || (tab !== 'props' && tab !== 'results') || app.power()) return;
       const pane = $('pane-' + tab), y = pane.scrollTop;
       waveRefresh = true;
       try { if (tab === 'props') renderProps(); else renderResults(); } finally { waveRefresh = false; }
@@ -546,7 +567,11 @@
         }
         case 'dup': app.duplicateSel(); break;
         case 'del': app.deleteSel(); break;
-        case 'thev': { const c = app.selectedComps()[0]; if (c) app.portFromComp(c); break; }
+        case 'thev': {
+          // (an electrotechnics sheet: the triangles of the selection)
+          if (app.power()) { app.thev = null; app.port = null; ui.showTab('thev', true); app.requestRender(); break; }
+          const c = app.selectedComps()[0]; if (c) app.portFromComp(c); break;
+        }
         case 'sweep': ui.sweep.fromSelection(b); break;
         case 'tplot': ui.sweep.fromSelection(b, true); break;
         case 'swop': {
@@ -616,7 +641,7 @@
       bar.querySelector('[data-act=cancel]').hidden = !placing;
       for (const a of ['edit', 'slider', 'thev', 'dup', 'del', 'rubber']) bar.querySelector(`[data-act=${a}]`).hidden = placing;
       bar.querySelector('[data-act=rubber]').classList.toggle('off', !app.settings.rubber);
-      bar.querySelector('[data-act=sweep]').hidden = placing || app.digital() || !(ui.sweep && ui.sweep.canMeasure());
+      bar.querySelector('[data-act=sweep]').hidden = placing || app.digital() || app.power() || !(ui.sweep && ui.sweep.canMeasure());
       // the oscilloscope: against time, in one tap, while a source varies
       bar.querySelector('[data-act=tplot]').hidden = placing || app.digital() || !app.timed() || !(ui.sweep && ui.sweep.canMeasure());
       if (placing) {
@@ -630,7 +655,7 @@
       bar.querySelector('[data-act=rotate]').hidden = !cs.length;
       bar.querySelector('[data-act=flip]').hidden = !cs.length;
       bar.querySelector('[data-act=edit]').hidden = app.sel.size !== 1;
-      bar.querySelector('[data-act=thev]').hidden = !(one && C.TYPES[one.type].terms.length === 2) || app.digital();
+      bar.querySelector('[data-act=thev]').hidden = app.power() ? !cs.some(c => c.type !== 'ground') : !(one && C.TYPES[one.type].terms.length === 2) || app.digital();
       const slb = bar.querySelector('[data-act=slider]');
       slb.hidden = !(one && !app.digital() && app.valueKey(one) && !(app.quizHidden && app.quizHidden()));
       slb.classList.toggle('on', !!(one && ui.hasQuick && ui.hasQuick(one)));
@@ -677,6 +702,7 @@
       let html = '';
       if (h.kind === 'mark') html = esc(app.tp(h.probe ? 'tip_flip_i' : 'tip_flip'));
       else if (res.digital) html = ui.digi ? ui.digi.tip(h) : '';
+      else if (app.power() && ui.pw) { html = ui.pw.tip(h); if (!html) { tip.hidden = true; return; } }
       else if (h.kind === 'node') html = `${t('node')} ${esc(app.net.nodes[h.node].name)}: <b>${fmt(res.v[h.node], 'V')}</b>`;
       else if (h.kind === 'wire' || h.kind === 'wend') {
         const nd = app.net.wireNode.get(h.wire.id);
@@ -1034,6 +1060,7 @@
         row.appendChild(button(t('del'), () => app.deleteSel(), 'warn'));
         card.appendChild(row);
         pane.appendChild(card);
+        if (app.power() && ui.pw) { card.appendChild(el('div', { class: 'btnrow' })).appendChild(button(t('tri_show'), () => ui.showTab('thev', false), 'primary')); return; }
         ivCard(pane);
         return;
       }
@@ -1051,7 +1078,13 @@
           r.appendChild(inp);
           card.appendChild(r);
         }
-        if (res) {
+        if (res && app.power() && app.pw) {
+          // (RMS currents: no direction)
+          const pieces = app.pw.wireCur.get(w.id) || [];
+          let kv = '';
+          pieces.forEach((p, k) => { kv += `<dt>${t('wire_i')}${pieces.length > 1 ? ' (' + (k + 1) + ')' : ''}</dt><dd class="i">${p.loop ? t('wire_i_loop_s') : fmt(p.i, 'A') + ' ' + t('pw_rms')}</dd>`; });
+          if (kv) card.appendChild(el('dl', { class: 'kv' }, kv));
+        } else if (res) {
           const pieces = (app.wireCur && app.wireCur.get(w.id)) || [];
           let kv = `<dt>${t('node_voltage')} V<sub>${esc(node.name)}</sub></dt><dd class="v">${fmt(res.v[nd], 'V')}</dd>`;
           pieces.forEach((p, k) => {
@@ -1067,7 +1100,7 @@
         card.appendChild(row);
         pane.appendChild(card);
         // the node voltage in terms of the inputs
-        if (nd !== 0 && !quizHidden()) eqCard(pane, [{ y: { n: [w.x1, w.y1] }, name: 'V_' + node.name, u: 'V' }]);
+        if (nd !== 0 && !quizHidden() && !app.power()) eqCard(pane, [{ y: { n: [w.x1, w.y1] }, name: 'V_' + node.name, u: 'V' }]);
         return;
       }
       const c = cs[0];
@@ -1243,6 +1276,8 @@
       pane.appendChild(card);
 
       if (quizHidden()) return;
+      // an electrotechnics sheet: RMS values, powers, triangles (the same as the time runs)
+      if (app.power() && ui.pw) { ui.pw.elementCard(pane, c); issuesInto(pane, c.id); return; }
       // results of this element
       if (res && res.el[c.id] && c.type !== 'ground') pane.appendChild(app.varying() ? liveCard() : resultsCard(c, res.el[c.id], res));
       eqCard(pane, eqItems(c));
@@ -1287,7 +1322,7 @@
     /* a slider under the main value of a component: dragging it solves the circuit at every step (the pinned
      * plot and the drawing follow); a logarithmic range ×1/10 … ×10 for positive values, linear ±2× for the
      * signed ones (sources). The range is centred again on the value each time the panel is drawn. */
-    const LIVE_KEYS = new Set(['R', 'C', 'L', 'f', 'V', 'I', 'amp', 'lo', 'duty', 'beta', 'Vf', 'k']);
+    const LIVE_KEYS = new Set(['R', 'C', 'L', 'f', 'V', 'I', 'amp', 'lo', 'duty', 'beta', 'Vf', 'k', 'Vrms']);
     // Spring slider (0…1000, centre 500 = the value v0 when the drag starts): logarithmic ×1/10…×10 for positive
     // values, linear v0 ± |v0| when the value may be negative. On release the thumb springs back to the centre and
     // the scale is taken again around the new value, so repeated drags reach any value. The potentiometer
@@ -1554,6 +1589,7 @@
       issuesInto(pane);
       const res = app.result && app.result.ok ? app.result : null;
       if (!res) return;
+      if (app.power() && ui.pw && ui.pw.results(pane)) return;
       // the time runs: no values (see liveCard); on pause, the instant they belong to
       const live = app.varying();
       if (live) pane.appendChild(liveCard());
@@ -1723,6 +1759,12 @@
     }
 
     /* ---------- Thévenin pane ---------- */
+    // the Triangles tab of an electrotechnics sheet (drawn again only when what it shows changes)
+    function renderTri() {
+      if (quizHidden()) { hiddenNote($('pane-thev')); return; }
+      if (app.overlay.hl) { app.overlay.hl = null; app.requestRender(); }
+      ui.pw.triangles($('pane-thev'));
+    }
     function renderThev() {
       if (quizHidden()) { hiddenNote($('pane-thev')); return; }
       const pane = $('pane-thev');
@@ -1958,7 +2000,7 @@
       const dig = app.digital() && ui.digi;
       if (tab === 'props') { if (dig) ui.digi.props(); else renderProps(); }
       else if (tab === 'results') { if (dig) ui.digi.results(); else renderResults(); }
-      else if (tab === 'thev') renderThev();
+      else if (tab === 'thev') { if (app.power() && ui.pw) renderTri(); else renderThev(); }
       if (ui.digi) ui.digi.update();
       // (the quiz pane draws itself, so that an answer being typed is not lost)
       ui.updateMonitor();
@@ -1976,11 +2018,11 @@
       // the Thévenin / R_eq tab follows a value being dragged (slider, wheel), once per frame
       // (not under the finger: while something in the panel is held, focused or a varying source runs, a few
       // times a second at most)
-      if (tab === 'thev' && app.thev && !thevRaf && !paneBusy()) {
+      if (tab === 'thev' && (app.thev || app.power()) && !thevRaf && !paneBusy()) {
         const now = performance.now();
         if (app.timed() && !C.wave.paused && now - thevLast < 250) return;
         thevLast = now;
-        thevRaf = requestAnimationFrame(() => { thevRaf = 0; if (!paneBusy()) { const pane = $('pane-thev'), y = pane.scrollTop; renderThev(); pane.scrollTop = y; } });
+        thevRaf = requestAnimationFrame(() => { thevRaf = 0; if (!paneBusy()) { const pane = $('pane-thev'), y = pane.scrollTop; if (app.power() && ui.pw) renderTri(); else renderThev(); pane.scrollTop = y; } });
       }
     };
 
@@ -2470,12 +2512,22 @@
     dragByHead(tmon, tmon);
     ui.updateThevMon = function () {
       requestAnimationFrame(() => document.querySelectorAll('.thev-pin').forEach((b) => {
-        const on = !!(app.thevPinned && app.thev);
+        const on = !!(app.thevPinned && (app.thev || app.power()));
         b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.title = plainText(t(on ? 'thev_unpin' : 'thev_pin'));
+        b.title = plainText(t((on ? 'thev_unpin' : 'thev_pin').replace('thev', app.power() ? 'tri' : 'thev')));
       }));
       if (quizHidden()) { tmon.hidden = true; return; }
+      if (app.power() && ui.pw) {
+        // the triangles of what the Triangles tab shows (the selection, a source, A–B)
+        tflip.hidden = true;
+        if (!app.thevPinned || !ui.pw.has()) { tmon.hidden = true; return; }
+        tmon.hidden = false;
+        tclose.title = t('close');
+        ui.pw.monitor(ttitle, tbody);
+        return;
+      }
       if (!app.thevPinned || !app.thev) { tmon.hidden = true; if (!app.thev) app.thevPinned = false; return; }
+      if (tbody.className !== 'kv') { tbody.className = 'kv'; tbody.dataset.h = ''; }
       const r = app.thev.res;
       tmon.hidden = false;
       tclose.title = t('close');
@@ -2583,6 +2635,7 @@
     ui.showTab('props', false);
     // the part of the interface of the digital sheets (dui.js)
     if (DCS.digiUI) ui.digi = DCS.digiUI(app, ui, { button, issuesInto });
+    if (DCS.powerUI) ui.pw = DCS.powerUI(app, ui, { button, issuesInto, plainText });
     return ui;
   }
 

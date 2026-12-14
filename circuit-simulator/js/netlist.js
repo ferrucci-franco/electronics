@@ -76,7 +76,7 @@
     if (groundRoot === null) {
       // no ground symbol: take the negative terminal of the first voltage source, else any terminal
       noGround = circuit.comps.some(c => c.type !== 'ground');
-      const vs = circuit.comps.find(c => c.type === 'vsource');
+      const vs = circuit.comps.find(c => c.type === 'vsource' || c.type === 'acv');
       const any = circuit.comps.find(c => c.type !== 'ground');
       if (vs) groundRoot = find(compTerms.get(vs.id)[1].idx);
       else if (any) groundRoot = find(compTerms.get(any.id)[compTerms.get(any.id).length - 1].idx);
@@ -111,8 +111,8 @@
           else elements.push({ type: 'R', id: c.id, n, R: Math.max(1e-6, pr.Vn * pr.Vn / pr.Pn) });
           break;
         // (a varying source: its value at the present instant; at(t), T, edges: for the simulation in time)
-        case 'vsource': case 'isource': {
-          const el = c.type === 'vsource' ? { type: 'V', id: c.id, n, V: C.srcValue(c) } : { type: 'I', id: c.id, n, I: C.srcValue(c) };
+        case 'vsource': case 'isource': case 'acv': {
+          const el = c.type !== 'isource' ? { type: 'V', id: c.id, n, V: C.srcValue(c) } : { type: 'I', id: c.id, n, I: C.srcValue(c) };
           if (C.waving(c)) { el.at = (t) => C.srcValue(c, t); el.T = C.wavePeriod(c); el.edges = C.waveEdges(c); }
           elements.push(el);
           break;

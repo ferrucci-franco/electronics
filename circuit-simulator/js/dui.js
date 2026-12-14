@@ -451,7 +451,7 @@
       const menu = $('tabMenu');
       if (!menu.hidden) { menu.hidden = true; return; }
       menu.innerHTML = '';
-      for (const [key, fn] of [['tab_new_a', () => app.newTab()], ['tab_new_d', () => app.newDigitalTab()]]) {
+      for (const [key, fn] of [['tab_new_a', () => app.newTab()], ['tab_new_d', () => app.newDigitalTab()], ['tab_new_p', () => app.newPowerTab()]]) {
         const b = el('button', null, t(key));
         b.type = 'button';
         b.addEventListener('click', () => { menu.hidden = true; fn(); });

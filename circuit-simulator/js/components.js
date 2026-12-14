@@ -45,8 +45,8 @@
   const F_DEF = 50;
   const wave = { t: 0, paused: false, scrub: false };   // scrub: the time is held by a finger on the time plot
   const WAVES = { sine: 1, square: 1, tri: 1, saw: 1 };
-  const waving = (c) => (c.type === 'vsource' || c.type === 'isource') && WAVES[c.props.wave] === 1;
-  const srcKey = (c) => (c.type === 'vsource' ? 'V' : 'I');
+  const waving = (c) => ((c.type === 'vsource' || c.type === 'isource') && WAVES[c.props.wave] === 1) || c.type === 'acv';
+  const srcKey = (c) => (c.type === 'vsource' || c.type === 'acv' ? 'V' : 'I');
   // the value of a source now (its constant value, its offset plus the sine or the triangle, or for a square
   // wave its high value V (I) during the first duty·T of each period and its low value lo for the rest; a
   // sawtooth starts each period at its lowest, offset − amplitude, rises in a straight line to offset +
@@ -112,6 +112,8 @@
   // (inv.: the sequence turned over, see props.start; a follower: the name of its leading switch)
   const clkText = (c, f) => (follows(c) ? (c.props.rel === 'inv' ? '≠ ' : '= ') + (c.props.link || '?') : f(waveFreq(c), 'Hz') + ' · ' + Math.round(dutyOf(c) * 100) + ' %' + (clkInv(c) ? ' inv.' : ''));
   const srcValue = (c, t) => {
+    // (an AC source of an electrotechnics sheet: RMS value and phase in degrees, v = √2·V·sin(2π f t + φ))
+    if (c.type === 'acv') return Math.SQRT2 * (+c.props.Vrms || 0) * Math.sin(2 * Math.PI * (t === undefined ? wave.t : t) * waveFreq(c) + (+c.props.ph || 0) * Math.PI / 180);
     const v = +c.props[srcKey(c)] || 0;
     if (!waving(c)) return v;
     const ph = (t === undefined ? wave.t : t) * waveFreq(c), x = ph - Math.floor(ph);
@@ -121,7 +123,7 @@
     return v + (+c.props.amp || 0) * Math.sin(2 * Math.PI * ph);
   };
   // the fractions of the period where the wave jumps or bends (the time steps end there)
-  const waveEdges = (c) => (clocked(c) ? (follows(c) && unlinked.has(c.id) ? [] : dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'square' ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'tri' ? [0.25, 0.75] : c.props.wave === 'saw' ? [0] : null);
+  const waveEdges = (c) => (c.type === 'acv' ? null : clocked(c) ? (follows(c) && unlinked.has(c.id) ? [] : dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'square' ? (dutyOf(c) > 0 && dutyOf(c) < 1 ? [0, dutyOf(c)] : []) : c.props.wave === 'tri' ? [0.25, 0.75] : c.props.wave === 'saw' ? [0] : null);
   const sine = (c) => c.props.wave === 'sine';
   const square = (c) => c.props.wave === 'square';
   const tri = (c) => c.props.wave === 'tri';
@@ -160,6 +162,8 @@
     return lo === -hi ? ' ±' + f(hi, u) : ' [' + f(lo, u) + ', ' + f(hi, u) + ']';
   };
 
+  // an angle in degrees, short: 0°, −120°, 30,5°
+  const fmtDeg = (d) => { const r = Math.round(d * 10) / 10; return (r < 0 ? '−' : '') + String(Math.abs(r)).replace('.', root.DCS && root.DCS.units && root.DCS.units.isComma && root.DCS.units.isComma() ? ',' : '.') + '°'; };
   const TYPES = {
     resistor: {
       prefix: 'R', terms: [[-2, 0], [2, 0]], box: [-2, -0.75, 2, 0.75],
@@ -188,6 +192,18 @@
       prefix: 'I', terms: [[-2, 0], [2, 0]], box: [-2, -1, 2, 1], defRot: 3,
       props: [{ key: 'I', unit: 'A', def: 1e-3, min: -1e3, max: 1e3 }].concat(waveProps('A', 5e-4)),
       valueText: (c, f) => srcText(c, f, 'A')
+    },
+    /* Electrotechnics sheets (circuit.kind === 'power'): an AC source given by its RMS value and its phase in
+     * degrees. Its frequency is that of the sheet (props.f, kept equal to it by the app); at the voltage of the
+     * sheet, its value follows a change of that voltage. */
+    acv: {
+      prefix: 'V', terms: [[-2, 0], [2, 0]], box: [-2, -1, 2, 1], defRot: 1, power: true,
+      props: [
+        { key: 'Vrms', unit: 'V', def: 230, min: 0, max: 1e6 },
+        { key: 'ph', unit: '°', def: 0, min: -360, max: 360 },
+        { key: 'f', unit: 'Hz', def: 50, min: 1, max: 1e4, show: () => false }
+      ],
+      valueText: (c, f) => f(c.props.Vrms, 'V') + (+c.props.ph ? ' ∠' + fmtDeg(c.props.ph) : '')
     },
     lamp: {
       prefix: 'LP', terms: [[-2, 0], [2, 0]], box: [-2, -2.1, 2, 1.0],
@@ -364,7 +380,7 @@
    * Defaults: passive convention, except the sources (generator convention, positive values when they deliver).
    * Meters keep the reference of their own + terminal. */
   function defRef(type) {
-    if (type === 'vsource' || type === 'depv') return { refV: 0, refI: 1 };
+    if (type === 'vsource' || type === 'depv' || type === 'acv') return { refV: 0, refI: 1 };
     if (type === 'isource' || type === 'depi') return { refV: 1, refI: 0 };
     // a Zener works reverse biased: + on the cathode, so that V_Z and the current read positive
     if (type === 'zener') return { refV: 1, refI: 1 };
@@ -495,6 +511,15 @@
         P.line([[-2, 0], [2, 0]]);
         P.plus(-1.45, -0.7, 0.36);
       }
+    },
+    // AC source of an electrotechnics sheet: a sine in the circle, as a varying voltage source
+    acv(P, c) {
+      P.circle(0, 0, 0.9, false);
+      P.line([[-2, 0], [-0.9, 0]]); P.line([[0.9, 0], [2, 0]]);
+      const across = c && (c.rot || 0) % 2 === 1, pts = [];
+      for (let k = 0; k <= 16; k++) { const u = -0.55 + 1.1 * k / 16, w = -0.3 * Math.sin(Math.PI * 2 * k / 16); pts.push(across ? [w, u] : [u, w]); }
+      P.line(pts);
+      P.plus(-1.45, -0.7, 0.36);
     },
     isource(P, c, us) {
       P.circle(0, 0, 0.9, false);
@@ -776,7 +801,20 @@
     }
   };
 
-  const api = { WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, ownClock, follows, leaderOf, syncLinks, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, termsOf, boxOf, terminals, hit, bounds, SYM };
+  /* The kinds of sheet: an analog circuit (no circuit.kind), a digital sheet ('digital': logic blocks only) and an
+   * electrotechnics sheet ('power': AC sources and the loads of a power network, with the passive components,
+   * the switches, the diode and the meters of the analog sheet). A type flagged power belongs to the
+   * electrotechnics sheets only. */
+  const POWER_TOO = new Set(['resistor', 'capacitor', 'inductor', 'switch', 'button', 'diode', 'ammeter', 'voltmeter', 'ground']);
+  const sheetOK = (type, kind) => {
+    const T = TYPES[type];
+    if (!T) return false;
+    if (kind === 'digital') return !!T.digital;
+    if (kind === 'power') return !!T.power || POWER_TOO.has(type);
+    return !T.digital && !T.power;
+  };
+
+  const api = { POWER_TOO, sheetOK, fmtDeg, WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, ownClock, follows, leaderOf, syncLinks, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, termsOf, boxOf, terminals, hit, bounds, SYM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).comp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

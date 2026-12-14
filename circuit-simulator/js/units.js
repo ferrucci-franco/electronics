@@ -47,7 +47,7 @@
   function parse(str) {
     if (typeof str === 'number') return str;
     let s = String(str || '').trim().replace(/\s+/g, '').replace(/[−–]/g, '-').replace(',', '.');
-    s = s.replace(/(ohms?|Ω|V|A|W|hz)$/i, '').replace(/(F|H)$/, '');   // (F, H: capitals only, f is femto)
+    s = s.replace(/(ohms?|Ω|VA|var|V|A|W|hz|°)$/i, '').replace(/(F|H)$/, '');   // (F, H: capitals only, f is femto)
     s = s.replace(/([munpµμ])[fh]$/, '$1');                             // (…but "10uf", "22pf", "4.7mh" are read)
     if (!s) return NaN;
     // 4k7 style: digits, prefix, digits
@@ -63,7 +63,7 @@
     return v;
   }
 
-  const api = { format, parse, setDecimalComma };
+  const api = { format, parse, setDecimalComma, isComma: () => decimalComma };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).units = api;
 })(typeof window !== 'undefined' ? window : globalThis);
