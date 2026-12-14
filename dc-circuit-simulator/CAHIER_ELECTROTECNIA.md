@@ -271,7 +271,8 @@ Respondido el 14/12/2026 **[F]**:
 
 Abierto (con valor por defecto, no bloquea):
 
-1. Nombre del modo en los tres idiomas (§3).
+1. (Resuelto **[F]**: Electrotecnia / Électrotechnique / AC power; cortos «Electrot.» / «Électrot.» / «AC».
+   La app: Simulador de circuitos / Simulateur de circuits / Circuit simulator.)
 2. Diagrama fasorial (Fresnel): en la fase 5, como pestaña del vatímetro.
 3. (Resuelto **[F]**: se hace el vatímetro, estilo Qualistar, conectado por el estudiante; §5.4.)
 4. Línea horizontal del valor medio en p(t) (§5.5): opcional.
