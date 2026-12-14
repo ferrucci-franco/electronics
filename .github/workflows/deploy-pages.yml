@@ -24,13 +24,13 @@ jobs:
         with:
           fetch-depth: 0   # historique complet : commit du dernier changement de chaque app
 
-      # dc-circuit-simulator: its numerical tests and its layout check (tests/layout.check.js: every screen in a
+      # circuit-simulator: its numerical tests and its layout check (tests/layout.check.js: every screen in a
       # real browser, at the sizes of a phone, a tablet and a desktop, in the three languages). A fault stops
       # the job here: nothing is published, the site stays as it was. Skipped when this very version of the
       # app (its git tree) has already passed, so a change to another app does not pay for it.
       - name: Circuit simulator - version of the app
         id: dcs
-        run: echo "tree=$(git rev-parse HEAD:dc-circuit-simulator)" >> "$GITHUB_OUTPUT"
+        run: echo "tree=$(git rev-parse HEAD:circuit-simulator)" >> "$GITHUB_OUTPUT"
 
       - name: Circuit simulator - has this version already passed its checks?
         id: dcs-passed
@@ -41,7 +41,7 @@ jobs:
 
       - name: Circuit simulator - numerical tests
         if: steps.dcs-passed.outputs.cache-hit != 'true'
-        working-directory: dc-circuit-simulator
+        working-directory: circuit-simulator
         run: |
           for t in tests/*.test.js; do
             echo "== $t"
@@ -55,7 +55,7 @@ jobs:
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
           mkdir -p "$RUNNER_TEMP/layout-shots"
-          cd dc-circuit-simulator
+          cd circuit-simulator
           # (a fault found twice is a fault; once only, the machine was slow)
           node tests/layout.check.js || node tests/layout.check.js --shots "$RUNNER_TEMP/layout-shots"
           mkdir -p ~/.dcs-checks-passed && date > ~/.dcs-checks-passed/ok

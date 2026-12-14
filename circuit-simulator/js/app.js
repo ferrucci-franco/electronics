@@ -1560,7 +1560,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   app.saveFile = function () {
-    const data = JSON.stringify({ app: 'dc-circuit-simulator', version: 1, circuit: app.circuit }, null, 1);
+    const data = JSON.stringify({ app: 'circuit-simulator', version: 1, circuit: app.circuit }, null, 1);
     download(new Blob([data], { type: 'application/json' }), 'circuit.json');
   };
   app.openFile = function (file) {

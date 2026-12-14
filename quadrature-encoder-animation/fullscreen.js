@@ -9,7 +9,7 @@
  *
  * The button's content is replaced by the icon, unless it holds a `.fs-icon` element (the icon goes there)
  * and possibly a `.fs-label` element (the text goes there): for headers whose buttons carry a label shown in
- * a menu on small screens (dc-circuit-simulator).
+ * a menu on small screens (circuit-simulator).
  *
  * texts(): {fullscreen, exitFullscreen, exitPill}. The button gets its icon and title from here; style it as
  * the theme button next to it. Where the browser has no page full screen (iPhone Safari), the button is hidden.
