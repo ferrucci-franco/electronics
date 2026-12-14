@@ -721,7 +721,11 @@
       if (c.type === 'lamp') { const ls = C.lampState(c, r); if (ls.state === 'hot') out.push({ level: 'warn', text: app.t('iss_lamphot', { ids: c.name, v: U.format(Math.abs(r.v), 'V'), vn: U.format(c.props.Vn, 'V', { trim: true }), p: Math.round(ls.b * 100) }), ids: [c.id] }); }
       if (i != null && i > imax * 1.0001) out.push({ level: 'warn', text: app.t('iss_ledmax', { ids: c.name, i: U.format(i, 'A'), imax: U.format(imax, 'A', { trim: true }) }), ids: [c.id] });
     }
-    if (res.ok && res.floating && res.floating.length) out.push({ level: 'warn', text: app.t('iss_floating'), ids: [] });
+    // (an electrotechnics sheet without any source: nothing drives it, and nothing gives it its reference —
+    // the star point of the source, wired to N or not, is the reference of the sheet)
+    const noSrc = app.power() && app.circuit.comps.length && !app.circuit.comps.some(c => ['acv', 'src3', 'vsource', 'isource'].includes(c.type));
+    if (noSrc) out.push({ level: 'warn', text: app.t('iss_nosrc'), ids: [] });
+    else if (res.ok && res.floating && res.floating.length) out.push({ level: 'warn', text: app.t('iss_floating'), ids: [] });
     // the simulation in time: it stopped, it found no steady state, something jumped
     const sim = app.sim;
     if (sim.active) {
@@ -732,8 +736,16 @@
       if (sim.mode() === 'ss' && sim.ss && sim.ss.dc && !res.ok) out.push({ level: 'info', text: app.t('iss_ss_dc'), ids: [] });
       if (sim.note) for (const j of sim.note.jumps) out.push({ level: 'info', text: app.t(j.kind === 'L' ? 'iss_jump_l' : 'iss_jump_c', { ids: name(j.id), a: U.format(j.from, j.kind === 'L' ? 'A' : 'V'), b: U.format(j.to, j.kind === 'L' ? 'A' : 'V') }), ids: [j.id] });
     }
-    // (the inputs of an analyser not wired: a use of it, single-phase or without neutral, not a loose end)
-    if (app.net && app.net.openTerms.some(o => { const c = app.circuit.comps.find(q => q.id === o[2]); return !c || c.type !== 'analyzer'; })) out.push({ level: 'info', text: app.t('iss_openterm'), ids: [] });
+    // (the inputs of an analyser not wired: a use of it, single-phase or without neutral, not a loose end; nor
+    // the N of a three-phase source or load: a network of three wires)
+    const loose = (o) => {
+      const c = app.circuit.comps.find(q => q.id === o[2]);
+      if (!c) return true;
+      if (c.type === 'analyzer') return false;
+      if (c.type === 'src3' || c.type === 'load3') { const t = C.terminals(c)[3]; return !(t && Math.abs(t[0] - o[0]) < 1e-9 && Math.abs(t[1] - o[1]) < 1e-9); }
+      return true;
+    };
+    if (app.net && app.net.openTerms.some(loose)) out.push({ level: 'info', text: app.t('iss_openterm'), ids: [] });
     return out;
   };
 
