@@ -29,6 +29,8 @@
     if (spec.sim) out.sim = Object.assign({}, spec.sim);
     // a digital sheet (logic blocks), with its timing diagram open (chrono)
     if (spec.kind) { out.kind = spec.kind; if (spec.chrono) out.chrono = 1; if (spec.radix) out.radix = spec.radix; }
+    // an electrotechnics sheet: its network (phase / line voltage, frequency)
+    if (spec.ac) out.ac = Object.assign({}, spec.ac);
     return out;
   }
 
@@ -515,6 +517,85 @@
     }
   });
 
+  /* ---------- electrotechnics sheets (kind power): RMS values, powers, triangles ---------- */
+  const PW = { kind: 'power', ac: { f: 50, V: 230, U: 400 } };
+  Object.assign(L, {
+    pwrl: {
+      t: { en: 'AC power · Inductive load and its compensation', fr: 'Électrotechnique · Charge inductive et sa compensation', es: 'Electrotecnia · Carga inductiva y su compensación' },
+      d: { en: 'A coil R = 8 Ω, X = 6 Ω on 230 V: cos φ = 0.8. Close S1: the capacitor supplies part of the reactive power, cos φ rises to about 0.95 and the line current falls, P does not change. The Triangles tab shows it (select the source).', fr: 'Une bobine R = 8 Ω, X = 6 Ω sur 230 V : cos φ = 0,8. Fermez S1 : le condensateur fournit une partie de la puissance réactive, cos φ monte vers 0,95 et le courant de ligne baisse, P ne change pas. L’onglet Triangles le montre (sélectionnez la source).', es: 'Una bobina R = 8 Ω, X = 6 Ω en 230 V: cos φ = 0,8. Cierre S1: el capacitor aporta parte de la potencia reactiva, cos φ sube a cerca de 0,95 y la corriente de línea baja, P no cambia. La pestaña Triángulos lo muestra (seleccione la fuente).' },
+      s: Object.assign({
+        c: [['acv', 'V1', 0, 1, 1, { Vrms: 230 }], ['resistor', 'R1', 10, -2, 1, { R: 8 }], ['inductor', 'L1', 10, 4, 1, { L: 0.0190986 }],
+          ['switch', 'S1', 16, -6, 0, { closed: false }], ['capacitor', 'C1', 18, 1, 1, { C: 110e-6 }]],
+        w: [[[0, -1], [0, -6], [10, -6], [10, -4]], [[10, 0], [10, 2]], [[10, -6], [14, -6]], [[18, -6], [18, -1]], [[10, 6], [10, 8], [0, 8], [0, 3]], [[18, 3], [18, 8], [10, 8]]]
+      }, PW),
+      show: { p: true }
+    },
+    pwres: {
+      t: { en: 'AC power · RLC series resonance at 50 Hz', fr: 'Électrotechnique · Résonance RLC série à 50 Hz', es: 'Electrotecnia · Resonancia RLC serie a 50 Hz' },
+      d: { en: 'R = 10 Ω, L = 0.1 H, C = 70 µF on 230 V. Change C (long press on it) up to 101 µF = 1/(ω²L): the current is largest, cos φ = 1, and the voltages across L and C, equal and opposite, are much higher than the 230 V of the source.', fr: 'R = 10 Ω, L = 0,1 H, C = 70 µF sur 230 V. Changez C (appui long dessus) jusqu’à 101 µF = 1/(ω²L) : le courant est maximal, cos φ = 1, et les tensions aux bornes de L et de C, égales et opposées, dépassent de loin les 230 V de la source.', es: 'R = 10 Ω, L = 0,1 H, C = 70 µF en 230 V. Cambie C (toque largo sobre él) hasta 101 µF = 1/(ω²L): la corriente es máxima, cos φ = 1, y las tensiones en L y en C, iguales y opuestas, superan con mucho los 230 V de la fuente.' },
+      s: Object.assign({
+        c: [['acv', 'V1', 0, 0, 1, { Vrms: 230 }], ['resistor', 'R1', 4, -4, 0, { R: 10 }], ['inductor', 'L1', 10, -4, 0, { L: 0.1 }], ['capacitor', 'C1', 14, 0, 1, { C: 70e-6 }]],
+        w: [[[0, -2], [0, -4], [2, -4]], [[6, -4], [8, -4]], [[12, -4], [14, -4], [14, -2]], [[14, 2], [14, 4], [0, 4], [0, 2]]]
+      }, PW)
+    },
+    pwstar: {
+      t: { en: 'AC power · Balanced three-phase load in star', fr: 'Électrotechnique · Charge triphasée équilibrée en étoile', es: 'Electrotecnia · Carga trifásica equilibrada en estrella' },
+      d: { en: '400 V network, three branches R = 40 Ω + X = 30 Ω in star with the neutral: each sees 230 V, I = 4.6 A, P = √3·U·I·cos φ = 2.56 kW, the neutral carries nothing. Compare with the same load in delta.', fr: 'Réseau 400 V, trois branches R = 40 Ω + X = 30 Ω en étoile avec le neutre : chacune voit 230 V, I = 4,6 A, P = √3·U·I·cos φ = 2,56 kW, le neutre ne porte rien. Comparez avec la même charge en triangle.', es: 'Red de 400 V, tres ramas R = 40 Ω + X = 30 Ω en estrella con el neutro: cada una ve 230 V, I = 4,6 A, P = √3·U·I·cos φ = 2,56 kW, el neutro no lleva nada. Compárelo con la misma carga en triángulo.' },
+      s: Object.assign({
+        c: [['src3', 'G1', 0, 0, 0], ['load3', 'Z1', 20, 0, 0, { conn: 'Y', zt: 'RL', R: 40, L: 0.0954930 }]],
+        w: [[[3, -3], [17, -3]], [[3, -1], [17, -1]], [[3, 1], [17, 1]], [[3, 3], [17, 3]]]
+      }, PW)
+    },
+    pwdelta: {
+      t: { en: 'AC power · The same load in delta', fr: 'Électrotechnique · La même charge en triangle', es: 'Electrotecnia · La misma carga en triángulo' },
+      d: { en: 'The same three branches R = 40 Ω + X = 30 Ω, now in delta: each sees 400 V instead of 230 V, so three times the power (7.68 kW) and a line current √3 times the branch current.', fr: 'Les mêmes trois branches R = 40 Ω + X = 30 Ω, maintenant en triangle : chacune voit 400 V au lieu de 230 V, donc trois fois la puissance (7,68 kW) et un courant de ligne √3 fois le courant de branche.', es: 'Las mismas tres ramas R = 40 Ω + X = 30 Ω, ahora en triángulo: cada una ve 400 V en lugar de 230 V, así que el triple de potencia (7,68 kW) y una corriente de línea √3 veces la de rama.' },
+      s: Object.assign({
+        c: [['src3', 'G1', 0, 0, 0], ['load3', 'Z1', 20, 0, 0, { conn: 'D', zt: 'RL', R: 40, L: 0.0954930 }]],
+        w: [[[3, -3], [17, -3]], [[3, -1], [17, -1]], [[3, 1], [17, 1]]]
+      }, PW)
+    },
+    pwunbal: {
+      t: { en: 'AC power · Unbalanced star, with and without neutral', fr: 'Électrotechnique · Étoile déséquilibrée, avec et sans neutre', es: 'Electrotecnia · Estrella desequilibrada, con y sin neutro' },
+      d: { en: 'Three resistors 50, 100 and 200 Ω in star. With the neutral (S1 closed) each one has its 230 V and the neutral carries the difference of the currents. Open S1: the star point moves, the voltages become unequal (the 200 Ω one gets the most).', fr: 'Trois résistances de 50, 100 et 200 Ω en étoile. Avec le neutre (S1 fermé) chacune a ses 230 V et le neutre porte la différence des courants. Ouvrez S1 : le point étoile se déplace, les tensions deviennent inégales (celle de 200 Ω reçoit le plus).', es: 'Tres resistencias de 50, 100 y 200 Ω en estrella. Con el neutro (S1 cerrado) cada una tiene sus 230 V y el neutro lleva la diferencia de las corrientes. Abra S1: el punto estrella se desplaza y las tensiones quedan desiguales (la de 200 Ω recibe más).' },
+      s: Object.assign({
+        c: [['src3', 'G1', 0, 0, 0], ['resistor', 'R1', 18, 4, 1, { R: 50 }], ['resistor', 'R2', 22, 4, 1, { R: 100 }], ['resistor', 'R3', 26, 4, 1, { R: 200 }],
+          ['switch', 'S1', 12, 9, 0, { closed: true }]],
+        w: [[[3, -3], [18, -3], [18, 2]], [[3, -1], [22, -1], [22, 2]], [[3, 1], [26, 1], [26, 2]], [[18, 6], [22, 6], [26, 6]],
+          [[3, 3], [3, 9], [10, 9]], [[14, 9], [18, 9], [18, 6]]]
+      }, PW)
+    },
+    pwcomp3: {
+      t: { en: 'AC power · Three-phase compensation with a capacitor bank', fr: 'Électrotechnique · Compensation triphasée par une batterie de condensateurs', es: 'Electrotecnia · Compensación trifásica con una batería de condensadores' },
+      d: { en: 'A 4 kW motor (cos φ 0.82) and a bank of 1.75 kvar: the power factor seen by the network rises to about 0.95. Set Qc of the bank to 0 to compare the line current; the Results tab gives the balance (Boucherot).', fr: 'Un moteur de 4 kW (cos φ 0,82) et une batterie de 1,75 kvar : le facteur de puissance vu par le réseau monte vers 0,95. Mettez le Qc de la batterie à 0 pour comparer le courant de ligne ; l’onglet Résultats donne le bilan (Boucherot).', es: 'Un motor de 4 kW (cos φ 0,82) y una batería de 1,75 kvar: el factor de potencia visto por la red sube a cerca de 0,95. Ponga el Qc de la batería en 0 para comparar la corriente de línea; la pestaña Resultados da el balance (Boucherot).' },
+      s: Object.assign({
+        c: [['src3', 'G1', 0, 0, 0, { conn: 'D' }], ['motor', 'M1', 20, 0, 0], ['bank3', 'B1', 30, 8, 0, { Qc: 1750 }]],
+        w: [[[3, -3], [16, -3], [16, -2], [17, -2]], [[3, -1], [15, -1], [15, 0], [17, 0]], [[3, 1], [14, 1], [14, 2], [17, 2]],
+          [[10, -3], [10, 6], [27, 6]], [[11, -1], [11, 8], [27, 8]], [[12, 1], [12, 10], [27, 10]]]
+      }, PW),
+      show: { p: true }
+    },
+    pwdrop: {
+      t: { en: 'AC power · Voltage drop along a line', fr: 'Électrotechnique · Chute de tension dans une ligne', es: 'Electrotecnia · Caída de tensión en una línea' },
+      d: { en: 'A load of 5 kW, cos φ 0.8 at the end of a line R = 0.5 Ω, X = 0.5 Ω: the voltmeter reads less than 230 V. ΔU ≈ (R·P + X·Q)/U. Change cos φ of the load, or its power, and watch the drop.', fr: 'Une charge de 5 kW, cos φ 0,8 au bout d’une ligne R = 0,5 Ω, X = 0,5 Ω : le voltmètre lit moins de 230 V. ΔU ≈ (R·P + X·Q)/U. Changez le cos φ de la charge, ou sa puissance, et regardez la chute.', es: 'Una carga de 5 kW, cos φ 0,8 al final de una línea R = 0,5 Ω, X = 0,5 Ω: el voltímetro lee menos de 230 V. ΔU ≈ (R·P + X·Q)/U. Cambie el cos φ de la carga, o su potencia, y mire la caída.' },
+      s: Object.assign({
+        c: [['acv', 'V1', 0, 0, 1, { Vrms: 230 }], ['resistor', 'Rl', 4, -4, 0, { R: 0.5 }], ['inductor', 'Ll', 10, -4, 0, { L: 0.00159155 }],
+          ['plate1', 'Z1', 14, 0, 1, { Un: 230, Pn: 5000, cos: 0.8 }], ['voltmeter', 'VM1', 19, 0, 1]],
+        w: [[[0, -2], [0, -4], [2, -4]], [[6, -4], [8, -4]], [[12, -4], [14, -4], [14, -2]], [[14, -4], [19, -4], [19, -2]], [[14, 2], [14, 4], [0, 4], [0, 2]], [[14, 4], [19, 4], [19, 2]]]
+      }, PW)
+    },
+    pwled: {
+      t: { en: 'AC power · LED lamps and the neutral current', fr: 'Électrotechnique · Lampes LED et courant de neutre', es: 'Electrotecnia · Lámparas LED y corriente de neutro' },
+      d: { en: 'Three groups of LED lamps in star: the current comes in short peaks (PF ≈ 0.56, THD ≈ 140 %). Their harmonics 3, 9, 15… add up in the neutral, which carries more than a line. The analyser is wired with its clamps: select it (Phasors, Spectrum tabs); turn a clamp over and its phase reads a negative P.', fr: 'Trois groupes de lampes LED en étoile : le courant vient par pointes (FP ≈ 0,56, THD ≈ 140 %). Leurs harmoniques 3, 9, 15… s’ajoutent dans le neutre, qui porte plus qu’une ligne. L’analyseur est branché avec ses pinces : sélectionnez-le (onglets Phaseurs, Spectre) ; retournez une pince et sa phase lit une P négative.', es: 'Tres grupos de lámparas LED en estrella: la corriente llega en picos (FP ≈ 0,56, THD ≈ 140 %). Sus armónicos 3, 9, 15… se suman en el neutro, que lleva más que una línea. El analizador está conectado con sus pinzas: selecciónelo (pestañas Fasores, Espectro); dé vuelta una pinza y su fase lee una P negativa.' },
+      s: Object.assign({
+        c: [['src3', 'G1', 0, 0, 0], ['nlload', 'Z1', 18, 4, 1, { preset: 'led', Pn: 100 }], ['nlload', 'Z2', 22, 4, 1, { preset: 'led', Pn: 100 }], ['nlload', 'Z3', 26, 4, 1, { preset: 'led', Pn: 100 }],
+          ['analyzer', 'W1', 9, 14, 0], ['clamp', 'K1', 7, -3, 0, { n: '1' }], ['clamp', 'K2', 7, -1, 0, { n: '2' }], ['clamp', 'K3', 7, 1, 0, { n: '3' }]],
+        w: [[[12, 17], [12, 18], [14, 18], [14, 8]], [[3, -3], [18, -3], [18, 2]], [[3, -1], [22, -1], [22, 2]], [[3, 1], [26, 1], [26, 2]], [[18, 6], [22, 6], [26, 6]], [[3, 3], [3, 8], [14, 8], [14, 6], [18, 6]],
+          [[10, 17], [10, 19], [17, 19], [17, 1]], [[8, 17], [8, 20], [16, 20], [16, -1]], [[6, 17], [6, 21], [15, 21], [15, -3]]],
+        sw: { y: [['Z1', 'i']], t: 1 }
+      }, PW)
+    }
+  });
+
   function list(lang) {
     return Object.keys(L).map(k => ({ key: k, title: L[k].t[lang] || L[k].t.en, desc: L[k].d[lang] || L[k].d.en }));
   }
@@ -525,5 +606,5 @@
     c.show = e.show || null;
     return c;
   }
-  DCS.examples = { list, get, make, keys: Object.keys(L), digital: (key) => !!(L[key] && L[key].s.kind === 'digital') };
+  DCS.examples = { list, get, make, keys: Object.keys(L), digital: (key) => !!(L[key] && L[key].s.kind === 'digital'), power: (key) => !!(L[key] && L[key].s.kind === 'power') };
 })(window);

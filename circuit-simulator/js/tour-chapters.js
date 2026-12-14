@@ -10,6 +10,7 @@
     see: { en: 'Results', fr: 'Résultats', es: 'Resultados' },
     live: { en: 'Live', fr: 'En direct', es: 'En vivo' },
     analyze: { en: 'Analysis', fr: 'Analyse', es: 'Análisis' },
+    power: { en: 'AC power', fr: 'Électrotechnique', es: 'Electrotecnia' },
     class: { en: 'In class', fr: 'En classe', es: 'En clase' }
   };
 
@@ -421,6 +422,75 @@
     },
 
     /* ---------------- in class ---------------- */
+    /* ---------------- AC power (electrotechnics sheets) ---------------- */
+    {
+      id: 'power', g: 'power', icon: '⚡', est: 21000,
+      t: say('AC power: RMS values and powers', 'Électrotechnique : valeurs efficaces et puissances', 'Electrotecnia: valores eficaces y potencias'),
+      d: say('On an <b>AC power</b> sheet the circuit is read in RMS values: V, I and P · Q on each element, the power triangle in the panel, the balance of the powers (Boucherot) in Results. A capacitor in parallel raises the power factor: less current for the same P.', 'Sur une feuille <b>Électrotechnique</b> le circuit se lit en valeurs efficaces : V, I et P · Q sur chaque élément, le triangle des puissances dans le panneau, le bilan des puissances (Boucherot) dans Résultats. Un condensateur en parallèle relève le facteur de puissance : moins de courant pour la même P.', 'En una hoja de <b>Electrotecnia</b> el circuito se lee en valores eficaces: V, I y P · Q en cada elemento, el triángulo de potencias en el panel, el balance de potencias (Boucherot) en Resultados. Un capacitor en paralelo mejora el factor de potencia: menos corriente para la misma P.'),
+      setup(d) { d.load('pwrl', { showP: true }); },
+      async run(d) {
+        await d.camCircuit(d.mt(1.2, 1), 1.5);
+        d.say(say('RMS values, and P · Q on each element', 'Valeurs efficaces, et P · Q sur chaque élément', 'Valores eficaces, y P · Q en cada elemento'));
+        await d.wait(2400);
+        d.say(say('The source: cos φ = 0.8 and its triangle', 'La source : cos φ = 0,8 et son triangle', 'La fuente: cos φ = 0,8 y su triángulo'));
+        await d.tap({ c: 'V1' }); await d.wait(300);
+        await d.panel('props');
+        const tri = d.$('#pane-props .tri-row');
+        if (tri) await d.scrollTo(tri);
+        await d.cam(tri || '#side', 1.2);
+        await d.wait(2400);
+        await d.cam(null);
+        await d.closePanel();
+        await d.camCircuit(d.mt(1.2, 1), 1.5);
+        d.say(say('Close S1: the capacitor compensates', 'Fermez S1 : le condensateur compense', 'Cierre S1: el capacitor compensa'));
+        await d.tap({ c: 'S1' }); await d.wait(450);
+        await d.tap({ c: 'S1' }); await d.wait(1800);
+        d.say(say('Same P, less current: cos φ ≈ 0.95', 'Même P, moins de courant : cos φ ≈ 0,95', 'Misma P, menos corriente: cos φ ≈ 0,95'));
+        await d.tap({ c: 'V1' }); await d.wait(300);
+        await d.panel('props');
+        const tri2 = d.$('#pane-props .tri-row');
+        if (tri2) await d.scrollTo(tri2);
+        await d.cam(tri2 || '#side', 1.2);
+        await d.wait(2400);
+        d.say(say('Results: the balance of the powers', 'Résultats : le bilan des puissances', 'Resultados: el balance de potencias'));
+        await d.panel('results');
+        await d.cam('#side', 1.1);
+        await d.wait(2400);
+        await d.cam(null);
+      }
+    },
+    {
+      id: 'analyser', g: 'power', icon: '📟', est: 17000,
+      t: say('Power analyser and harmonics', 'Analyseur de puissance et harmoniques', 'Analizador de potencia y armónicos'),
+      d: say('The analyser is wired as the real one: voltage inputs L1 L2 L3 N, and clamps on the wires, their arrow along the current. Its screen: table, triangle, phasors, spectrum, waves. LED lamps draw a current in peaks: the neutral carries more than a line.', 'L’analyseur se branche comme le vrai : entrées de tension L1 L2 L3 N, et pinces sur les fils, leur flèche dans le sens du courant. Son écran : tableau, triangle, phaseurs, spectre, courbes. Les lampes LED absorbent un courant en pointes : le neutre porte plus qu’une ligne.', 'El analizador se conecta como el real: entradas de tensión L1 L2 L3 N, y pinzas sobre los cables, con la flecha en el sentido de la corriente. Su pantalla: tabla, triángulo, fasores, espectro, ondas. Las lámparas LED toman una corriente en picos: el neutro lleva más que una línea.'),
+      setup(d) { d.load('pwled'); },
+      async run(d) {
+        const win = d.$('.swmon');
+        if (win && !win.hidden) { await d.parkWin(win, win.querySelector('.mon-head'), 'br'); await d.clearOf(win); }
+        await d.camCircuit(1.1, 1.5, win && !win.hidden ? [win] : null);
+        d.say(say('Clamps on the lines, inputs on L1 L2 L3 N', 'Pinces sur les lignes, entrées sur L1 L2 L3 N', 'Pinzas en las líneas, entradas en L1 L2 L3 N'));
+        await d.wait(2400);
+        d.say(say('The current of a LED lamp: short peaks', 'Le courant d’une lampe LED : de courtes pointes', 'La corriente de una lámpara LED: picos cortos'));
+        await d.wait(2200);
+        d.say(say('Select the analyser: its screen', 'Sélectionnez l’analyseur : son écran', 'Seleccione el analizador: su pantalla'));
+        await d.tap({ c: 'W1' }); await d.wait(300);
+        await d.panel('props');
+        const card = d.$('#pane-props .ancard');
+        if (card) await d.scrollTo(card);
+        await d.cam(card || '#side', 1.15);
+        await d.wait(2200);
+        const show = async (tab, o, ms) => {
+          d.say(o);
+          await d.tap('#pane-props [data-antab="' + tab + '"]'); await d.wait(250);
+          const sv = d.$('#pane-props .ancard svg');
+          if (sv) { await d.scrollTo(sv); await d.cam(sv, 1.25); }
+          await d.wait(ms);
+          await d.cam(null);
+        };
+        await show('an_tab_phasor', say('Phasors of the fundamentals', 'Phaseurs des fondamentaux', 'Fasores de las fundamentales'), 2400);
+        await show('an_tab_spec', say('Spectrum: harmonics 3, 5, 7…', 'Spectre : harmoniques 3, 5, 7…', 'Espectro: armónicos 3, 5, 7…'), 2600);
+      }
+    },
     {
       id: 'quiz', g: 'class', icon: '🎓', est: 13000,
       t: say('Quiz', 'Quiz', 'Quiz'),

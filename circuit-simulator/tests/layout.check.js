@@ -482,6 +482,38 @@ const SCREENS = [
     const bad = await pg.evaluate(() => { const b = document.querySelector('.sw-lvb'); return b && b.checkVisibility() && b.classList.contains('on') ? '' : 'no levels button, on'; });
     if (bad) throw new Error(bad);
   }, 'body'],
+  // the examples of the electrotechnics sheets: each one solves, and shows what its text says
+  ['power examples', async (pg) => {
+    const keys = await pg.evaluate(() => DCS.examples.keys.filter(DCS.examples.power));
+    if (keys.length < 8) throw new Error('electrotechnics examples: ' + keys.length);
+    const out = [];
+    const run = async (k, before) => {
+      await example(pg, k);
+      if (before) await pg.evaluate(before);
+      for (let q = 0; q < 60 && !(await pg.evaluate(() => !!DCS.app.pw)); q++) await pg.waitForTimeout(100);
+      return pg.evaluate(() => { const a = DCS.app, o = {}; if (!a.pw) return null; for (const c of a.circuit.comps) { const e = a.pw.el[c.id], m = a.pw.meters && a.pw.meters[c.id]; o[c.name] = m ? m : e; } return o; });
+    };
+    for (const k of keys) if (!(await run(k))) out.push(k + ': no RMS values');
+    const flip = (n) => `(() => { const a = DCS.app, c = a.circuit.comps.find(q => q.name === '${n}'); c.props.closed = !c.props.closed; a.circuitChanged(); })()`;
+    let r = await run('pwrl', flip('S1'));
+    if (!r || !(r.V1.cosphi > 0.93 && r.V1.cosphi < 0.97) || !(r.V1.I < 20)) out.push('pwrl compensated: cos φ ' + (r && r.V1.cosphi));
+    r = await run('pwres', `(() => { const a = DCS.app; a.circuit.comps.find(q => q.name === 'C1').props.C = 1 / (Math.pow(100 * Math.PI, 2) * 0.1); a.circuitChanged(); })()`);
+    if (!r || Math.abs(r.V1.I - 23) > 0.3 || !(r.C1.V > 700)) out.push('pwres at resonance: I ' + (r && r.V1.I));
+    r = await run('pwstar');
+    if (!r || Math.abs(r.Z1.P - 2560) > 15) out.push('pwstar P ' + (r && r.Z1.P));
+    r = await run('pwdelta');
+    if (!r || Math.abs(r.Z1.P - 7680) > 40) out.push('pwdelta P ' + (r && r.Z1.P));
+    r = await run('pwunbal', flip('S1'));
+    if (!r || !(r.R3.V > 260 && r.R1.V < 200)) out.push('pwunbal without neutral: ' + (r && [r.R1.V, r.R3.V]));
+    r = await run('pwcomp3');
+    if (!r || !(r.G1.PF > 0.94)) out.push('pwcomp3 PF ' + (r && r.G1.PF));
+    r = await run('pwdrop');
+    if (!r || !(r.VM1.V < 220 && r.VM1.V > 200)) out.push('pwdrop U ' + (r && r.VM1.V));
+    r = await run('pwled');
+    if (!r || r.W1.mode !== '3N' || !(r.G1.IN > r.G1.IL[0])) out.push('pwled');
+    if (out.length) throw new Error(out.join('; '));
+    await example(pg, 'pwled');
+  }, 'body'],
   // steady state: RMS values only, no time (pill, speed, play / pause) and no cursor on the oscilloscope; with a
   // diode the instant counts (when it conducts): all of them come back
   ['power sheet, no time', async (pg) => {

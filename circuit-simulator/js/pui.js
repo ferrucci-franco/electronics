@@ -47,13 +47,14 @@
       if (c.type === 'ground' || C.terminals(c).length !== 2) continue;
       const first = tab[0].res.el[c.id];
       let v, i;
-      if (first) {
-        v = series((r) => (r.el[c.id] ? r.el[c.id].v : 0));
-        i = series((r) => (r.el[c.id] ? r.el[c.id].i : 0));
-      } else if (wcs[0] && wcs[0].sw.has(c.id)) {
+      // (a closed switch first: its two terminals are one node, the current is the one the wire graph gives it)
+      if (wcs[0] && wcs[0].sw.has(c.id)) {
         // a closed switch: a piece of wire, 0 V, the current that the wire graph gives it
         v = new Float64Array(P.N_DEF);
         i = series((r, k) => { const p = wcs[k] && wcs[k].sw.get(c.id); return p ? p.i : 0; });
+      } else if (first) {
+        v = series((r) => (r.el[c.id] ? r.el[c.id].v : 0));
+        i = series((r) => (r.el[c.id] ? r.el[c.id].i : 0));
       } else continue;
       const src = c.type === 'acv';
       // (a source: generator convention, the power it delivers)
