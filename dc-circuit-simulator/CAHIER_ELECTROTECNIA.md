@@ -50,8 +50,20 @@ electrotecnia se obtienen **de un período de las formas de onda** v(t), i(t) de
 | Distorsión | THD = √(X² − X₁²)/X₁, y armónicos 1…25 |
 | Impedancia (elemento lineal) | Z = V₁/I₁ = R + jX = \|Z\|∠φ |
 
-Trifásico: P = ΣPₖ, Q = ΣQ₁ₖ, S = ΣSₖ (suma aritmética por fase, como el analizador; **verificar contra el
-manual del C.A 8333** antes de fijarlo), D = √(S² − P² − Q²).
+Trifásico **con neutro**: P = ΣPₖ, Q₁ = ΣQ₁ₖ, S = ΣSₖ (suma aritmética por fase), D = √(S² − P² − Q₁²).
+
+**Verificado contra el manual del C.A 8333** (§16.1.4 y §16.1.5, que Franco envió el 14/12/2026): son
+exactamente sus fórmulas en el modo «grandeurs non-actives décomposées» (por fase: S = V·I,
+Q₁ de las fundamentales, D = √(S² − P² − Q₁²); totales como arriba). Además, del manual:
+
+- modo «no descompuestas»: en lugar de Q₁ y D el aparato muestra la **potencia no activa N = √(S² − P²)**.
+  **[D]** El vatímetro de la app muestra Q₁ y D, y N como una línea más.
+- trifásico **sin neutro**: solo totales (no hay potencias por fase). P y Q₁ por el método de los dos
+  vatímetros (Aron), y S = (1/√3)·√(U₁₂² + U₂₃² + U₃₁²)·√(I₁² + I₂² + I₃²) (aparente efectiva, IEEE 1459).
+- FP = P/S; factor de desplazamiento DPF = cos φ₁ = P₁/√(P₁² + Q₁²); tan φ; φ es el ángulo de la
+  fundamental de la tensión simple respecto de la fundamental de la corriente.
+
+**Ángulos: siempre en grados** (fases de las fuentes, φ, diagrama fasorial).
 
 Por qué así: (a) con circuitos lineales da exactamente lo mismo que los fasores (D = 0); (b) las cargas
 «feas» salen gratis, sin un segundo motor que no las sabría tratar; (c) el osciloscopio y los números salen
@@ -101,8 +113,8 @@ conoce.
 
 | Bloque | Terminales | Parámetros | Notas |
 |---|---|---|---|
-| Fuente monofásica | 2 | V eficaz (def. 230 V), fase (°) | la fuente senoidal actual, con otra ficha |
-| Fuente trifásica | L1 L2 L3 (+N en estrella) | conexión Y \| Δ, U entre líneas eficaz (def. 400 V), secuencia directa \| inversa | muestra U y V = U/√3. **[D]** La Δ ideal se resuelve por dentro como su estrella equivalente sin neutro accesible (tres fuentes ideales en lazo dan una matriz singular) |
+| Fuente monofásica | 2 | V eficaz (def. 230 V), **fase en grados** (def. 0°) | **[F]** la fuente senoidal actual con otra ficha; hoy **no tiene fase**: hay que agregarla (`waveProps`, valor de la fuente en el tiempo). Con tres de ellas a 0°, −120°, +120° el estudiante arma su propio sistema trifásico |
+| Fuente trifásica | L1 L2 L3 (+N en estrella) | conexión Y \| Δ, U entre líneas eficaz (def. 400 V), secuencia directa \| inversa, **fase de V₁ en grados** (def. 0°) | muestra U y V = U/√3. **[D]** La Δ ideal se resuelve por dentro como su estrella equivalente sin neutro accesible (tres fuentes ideales en lazo dan una matriz singular) |
 | Carga trifásica | L1 L2 L3 (+N en Y con neutro) | conexión Y \| Δ; definición **por impedancia** (R, R-L, R-C serie) o **por placa** | equilibrada. El símbolo dibuja la estrella o el triángulo |
 | Carga monofásica de placa | 2 | Uₙ, Pₙ, cos φ ind./cap. (o Qₙ) | «receptor»: calefactor, motor visto como carga, etc. |
 | Motor | L1 L2 L3 (o 2 en monofásico) | placa: Uₙ, Pₙ **mecánica**, ηₙ, cos φₙ; **deslizador de carga mecánica** 0…125 % de Pₙ | **[F]** ver abajo |
@@ -165,11 +177,15 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
      fasorial** de las tres tensiones y las tres corrientes (fundamentales); **espectro de armónicos**
      (barras, 1…25); formas de onda. Sobre el circuito, el aparato muestra solo una lectura corta (P total).
    - Para una mirada rápida sin instrumento sigue estando el panel «Elemento» (punto 2).
-5. **Osciloscopio**: sin cambios (v, i, p instantáneos de lo seleccionado, dos períodos). Agregado menor,
-   opcional: cuando se grafica la potencia instantánea p(t) = v·i de un elemento (que oscila a 100 Hz), se
-   dibuja además una **línea horizontal punteada en su valor medio**, rotulada «P»: muestra que la potencia
-   activa es el promedio de p(t). (En R la curva queda toda arriba de cero; en L o C puros la media es 0; en
-   un trifásico equilibrado la p(t) total es una recta.)
+5. **Osciloscopio**: sin cambios (v, i, p instantáneos de lo seleccionado, dos períodos), más **[F]** líneas
+   horizontales punteadas con su rótulo corto y su valor:
+   - en una curva de potencia p(t) = v·i (que oscila a 100 Hz), su **valor medio «P»**: la potencia activa
+     es el promedio de p(t) (en R la curva queda toda arriba de cero; en L o C puros la media es 0; en un
+     trifásico equilibrado la p(t) total es una recta);
+   - en una curva de tensión o de corriente, su **valor eficaz** («V ef», «I ef»), para ver dónde queda
+     respecto del pico (pico/√2 en una senoide; otra relación en la corriente de una lámpara LED).
+   Un botón de la ventana las muestra u oculta (encendidas por defecto en esta hoja); con varias curvas, una
+   línea por curva, del color de su curva.
 6. En teléfono, las ventanas nuevas van **acopladas**, no flotantes; gráficos según la skill
    `plot-interactions`.
 
@@ -260,9 +276,9 @@ trifásica con batería; caída de tensión en una línea R-L; lámparas LED y c
 Respondido el 14/12/2026 **[F]**:
 
 - Motor: con rendimiento y deslizador de potencia mecánica (§4).
-- Q y D: no lo enseña hoy, pero lo quiere **ya armado**. Queda la definición de §2 (Q de la fundamental,
-  D = √(S² − P² − Q₁²)); al implementar la fase 5, **verificar las fórmulas contra el manual del C.A 8333**
-  (y si el aparato muestra además N = √(S² − P²), mostrarla también).
+- Q y D: no lo enseña hoy, pero lo quiere **ya armado**. Definición de §2, **verificada contra el manual**.
+- Líneas de valor medio de p(t) y de valor eficaz de v(t), i(t) en el osciloscopio: sí (§5.5).
+- Fase en grados como parámetro de las fuentes (§4); todos los ángulos en grados.
 - Cables en diagonal: sí, solo en este modo por ahora (§7).
 - Tensiones por defecto 230/400 V, fáciles de cambiar junto con la frecuencia, sin controles siempre
   desplegados (§3, «red de la hoja»).
@@ -275,4 +291,3 @@ Abierto (con valor por defecto, no bloquea):
    La app: Simulador de circuitos / Simulateur de circuits / Circuit simulator.)
 2. Diagrama fasorial (Fresnel): en la fase 5, como pestaña del vatímetro.
 3. (Resuelto **[F]**: se hace el vatímetro, estilo Qualistar, conectado por el estudiante; §5.4.)
-4. Línea horizontal del valor medio en p(t) (§5.5): opcional.
