@@ -19,14 +19,7 @@
 
   // local -> world affine matrix [a, b, c, d, e, f] (x' = a x + c y + e, y' = b x + d y + f)
   function localMatrix(c) {
-    let a, b, cc, d;
-    switch (((c.rot || 0) % 4 + 4) % 4) {
-      case 1: a = 0; b = 1; cc = -1; d = 0; break;
-      case 2: a = -1; b = 0; cc = 0; d = -1; break;
-      case 3: a = 0; b = -1; cc = 1; d = 0; break;
-      default: a = 1; b = 0; cc = 0; d = 1;
-    }
-    if (c.flip) { cc = -cc; d = -d; }
+    const [a, b, cc, d] = C.matrix(c);
     return [a, b, cc, d, c.x, c.y];
   }
 
@@ -142,6 +135,8 @@
     const P = makePen(R, comp, view, color, lwPx);
     P.lit = lit;   // brightness of the RGB LED channels (0..1), when solved
     C.SYM[comp.type](P, comp, style !== 'iec');
+    // (in diagonal: the leads go on to the terminals, at ±2√2 along the axis)
+    if (comp.diag) { const e = 2 * Math.SQRT2; P.line([[-e, 0], [-2, 0]]); P.line([[2, 0], [e, 0]]); }
   }
 
   const DIODES = new Set(['diode', 'zener', 'schottky']);
@@ -606,11 +601,14 @@
       const cx = (t0[0] + t1[0]) / 2, cy = (t0[1] + t1[1]) / 2;
       const horiz = t0[1] === t1[1];
       const ax = (t1[0] - t0[0]) / 4, ay = (t1[1] - t0[1]) / 4;
-      const sides = horiz ? [[0, -1], [0, 1]] : [[1, 0], [-1, 0]];
+      // (in diagonal: the two sides across the axis; the text runs level on screen from there)
+      const diag = !!c.diag, L0 = Math.hypot(t1[0] - t0[0], t1[1] - t0[1]) || 1;
+      const sides = diag ? [[-(t1[1] - t0[1]) / L0, (t1[0] - t0[0]) / L0], [(t1[1] - t0[1]) / L0, -(t1[0] - t0[0]) / L0]] : horiz ? [[0, -1], [0, 1]] : [[1, 0], [-1, 0]];
+      const bdir = (d) => (diag ? [d[0] >= 0 ? 1 : -1, 0] : d);
       for (const [nd, gap] of [[sides[0], 0], [sides[1], 0], [sides[0], 0.9], [sides[1], 0.9]]) {
         const rd = [-nd[0], -nd[1]];
         const hwN = hwSide(nd), hwR = hwSide(rd);
-        const blocks = [{ wx: cx + nd[0] * (hwN + 0.35 + gap), wy: cy + nd[1] * (hwN + 0.35 + gap), dir: nd, lines: nameLines }];
+        const blocks = [{ wx: cx + nd[0] * (hwN + 0.35 + gap), wy: cy + nd[1] * (hwN + 0.35 + gap), dir: bdir(nd), lines: nameLines }];
         // the strip next to the body where the reference marks and arrows go
         const ex = Math.abs(ax) * 1.9 + Math.abs(rd[0]) * (hwR + 0.95), ey = Math.abs(ay) * 1.9 + Math.abs(rd[1]) * (hwR + 0.95);
         const mx = cx + rd[0] * (hwR + 0.95) / 2, my = cy + rd[1] * (hwR + 0.95) / 2;
@@ -661,12 +659,12 @@
             if (C.isDep(c) && (r.state === 'sp' || r.state === 'sn')) lines.push({ text: r.state === 'sp' ? 'SAT +' : 'SAT −', color: col.err, bold: true });
             if (c.type === 'lamp' && st.showState) { const ls = C.lampState(c, r); lines.push({ text: tr('lamp_' + ls.state), color: ls.state === 'hot' ? col.err : col.muted, bold: ls.state === 'hot' }); }
           }
-          rb = { wx: cx + rd[0] * ((lines.refOff || off) + gap), wy: cy + rd[1] * ((lines.refOff || off) + gap), dir: rd, lines };
+          rb = { wx: cx + rd[0] * ((lines.refOff || off) + gap), wy: cy + rd[1] * ((lines.refOff || off) + gap), dir: bdir(rd), lines };
           blocks.push(rb);
         } else if (!st.realDir && C.flippable(c)) {
           const lines = [];
           this.refMarks(S, c, null, rd, hwR, cx, cy, ax, ay, marks, lines, fmt);
-          rb = { wx: cx + rd[0] * (lines.refOff + gap), wy: cy + rd[1] * (lines.refOff + gap), dir: rd, lines };
+          rb = { wx: cx + rd[0] * (lines.refOff + gap), wy: cy + rd[1] * (lines.refOff + gap), dir: bdir(rd), lines };
           blocks.push(rb);
         }
         opts.push({ blocks, marks, extra: marks.length ? extra : [], penalty: gap ? 3 : 0 });

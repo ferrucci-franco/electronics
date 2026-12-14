@@ -5,10 +5,11 @@
 
   function make(spec) {
     let k = 0;
-    const comps = spec.c.map(([type, name, x, y, rot, props, flip]) => ({
+    // (an 8th item: in diagonal, an eighth of a turn more; electrotechnics sheets)
+    const comps = spec.c.map(([type, name, x, y, rot, props, flip, diag]) => Object.assign({
       id: 'c' + (++k), type, name: name || '', x, y, rot: rot || 0, flip: !!flip,
       props: Object.assign(DCS.comp.defaults(type), props || {})
-    }));
+    }, diag ? { diag: true } : {}));
     const wires = [];
     for (const path of spec.w) for (let i = 0; i + 1 < path.length; i++) {
       wires.push({ id: 'w' + (++k), x1: path[i][0], y1: path[i][1], x2: path[i + 1][0], y2: path[i + 1][1] });

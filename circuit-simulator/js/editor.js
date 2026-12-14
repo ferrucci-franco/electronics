@@ -117,7 +117,20 @@
   // not run over terminals or component bodies and that leaves / reaches terminals along their leads.
   // the wire being drawn: the L of the user's choice when R flipped it (wireOrient 'h' or 'v' = first piece)
   Editor.prototype.wirePathTo = function (a, b, hFirst) {
+    const d = this.diagEnd(a, b);
+    if (d) return [a, d];
     return this.wireOrient ? this.lPath(a, b, this.wireOrient === 'h', true) : this.lPath(a, b, hFirst);
+  };
+  // an electrotechnics sheet: a piece drawn close to 45° stays in diagonal, from grid point to grid point (the
+  // end taken on the diagonal); elsewhere, and while R chose the corner, the pieces are horizontal and vertical
+  Editor.prototype.diagEnd = function (a, b) {
+    if (!this.app.power() || this.wireOrient) return null;
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    if (!dx || !dy) return null;
+    const r = Math.abs(dx) / Math.abs(dy);
+    if (r < 0.75 || r > 1.34) return null;
+    const n = Math.round((Math.abs(dx) + Math.abs(dy)) / 2);
+    return [a[0] + Math.sign(dx) * n, a[1] + Math.sign(dy) * n];
   };
   Editor.prototype.lPath = function (a, b, hFirst, force) {
     if (a[0] === b[0] || a[1] === b[1]) return [a, b];
@@ -169,6 +182,7 @@
       const ts = C.terminals(c);
       for (let j = 0; j < ts.length; j++) {
         if (ts[j][0] !== p[0] || ts[j][1] !== p[1]) continue;
+      if (c.diag) return null;   // (a lead in diagonal: no preference)
         // (a digital block: its pins leave through the left, the right or the bottom of its body)
         const lt = C.TYPES[c.type].digital ? C.termsOf(c)[j] : null, lb = lt ? DCS.digital.body(c) : null;
         const alongX = lt ? !(lt[1] > lb[3] || lt[1] < lb[1]) : c.type === 'ground' ? false : (c.type === 'bjt' || c.type === 'mosfet') ? j === 0 : true;
@@ -405,8 +419,9 @@
         break;
       }
       case 'wire': {
-        const b = this.endSnap(p, e.pointerType);
+        let b = this.endSnap(p, e.pointerType);
         app.overlay.wirePath = this.wirePathTo(g.a, b, g.hFirst);
+        b = app.overlay.wirePath[app.overlay.wirePath.length - 1];   // (in diagonal: its end on the diagonal)
         app.overlay.snap = b; app.overlay.snapHot = this.isConn(b[0], b[1]);
         break;
       }
@@ -937,6 +952,7 @@
     const app = this.app;
     if (!app.place) return;
     const gh = { type: app.place.type, x: Math.round(p.x), y: Math.round(p.y), rot: app.place.rot, flip: app.place.flip, props: app.place.props };
+    if (app.place.diag) gh.diag = true;
     // keep the terminals on the grid when the pointer is not over the centre of a cell
     app.overlay.ghost = gh;
   };
@@ -1148,6 +1164,10 @@
     }
     // R: while a wire is drawn it flips the corner (horizontal first ↔ vertical first); while placing, or with
     // a selection, it rotates; with nothing selected it takes a resistor
+    // Shift+R on an electrotechnics sheet: in diagonal or not (the element being placed, or the selection)
+    if ((k === 'r' || k === 'R') && e.shiftKey && app.power() && !(this.g && this.g.mode === 'wire') && !this.chain) {
+      if (app.tool === 'place' ? app.diagPlace() : app.diagSel()) return;
+    }
     if (k === 'r' || k === 'R') {
       const g = this.g, drag = g && g.mode === 'wire';
       if (drag || this.chain) {

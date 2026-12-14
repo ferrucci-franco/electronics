@@ -549,6 +549,7 @@
       switch (b.dataset.act) {
         case 'rotate': if (app.tool === 'place') app.rotatePlace(); else app.rotateSel(); break;
         case 'flip': if (app.tool === 'place') app.flipPlace(); else app.flipSel(); break;
+        case 'diag': if (app.tool === 'place') app.diagPlace(); else app.diagSel(); syncSelbar(); break;
         case 'cancel': app.setTool('select'); break;
         case 'rubber':
           app.settings.rubber = !app.settings.rubber;
@@ -644,6 +645,10 @@
       bar.querySelector('[data-act=sweep]').hidden = placing || app.digital() || app.power() || !(ui.sweep && ui.sweep.canMeasure());
       // the oscilloscope: against time, in one tap, while a source varies
       bar.querySelector('[data-act=tplot]').hidden = placing || app.digital() || !app.timed() || !(ui.sweep && ui.sweep.canMeasure());
+      // (an electrotechnics sheet: 45°, for the two-terminal elements)
+      const dg = bar.querySelector('[data-act=diag]');
+      dg.hidden = !(placing ? app.place && app.canDiag(app.place.type) : cs.some(c => app.canDiag(c.type)));
+      dg.classList.toggle('on', placing ? !!(app.place && app.place.diag) : cs.some(c => c.diag));
       if (placing) {
         bar.querySelector('[data-act=rotate]').hidden = false;
         bar.querySelector('[data-act=flip]').hidden = false;

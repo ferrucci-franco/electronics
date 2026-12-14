@@ -485,33 +485,45 @@
     return { v: (f.refV ? -1 : 1) * r.v, i: (f.refI ? -1 : 1) * r.i, passive: f.refV === f.refI };
   }
 
-  /* ---------- frame transform ---------- */
-  function toWorld(c, lx, ly) {
-    if (c.flip) ly = -ly;
-    let x, y;
-    switch (((c.rot || 0) % 4 + 4) % 4) {
-      case 1: x = -ly; y = lx; break;
-      case 2: x = -lx; y = -ly; break;
-      case 3: x = ly; y = -lx; break;
-      default: x = lx; y = ly;
+  /* ---------- frame transform ----------
+   * A quarter turn rot (0..3, clockwise on screen), a mirror flip (y → −y, before the turn) and, on the
+   * electrotechnics sheets, an eighth of a turn more for a two-terminal element (diag: rot·90° + 45°). In
+   * diagonal its body keeps its size and its leads get longer: its terminals, at ±2√2 along its axis, fall on
+   * the grid at (±2, ±2). */
+  const R2 = Math.SQRT1_2;
+  // the linear part [a, b, cc, d]: x' = a·x + cc·y, y' = b·x + d·y
+  function matrix(c) {
+    const r = ((c.rot || 0) % 4 + 4) % 4;
+    let a, b, cc, d;
+    if (c.diag) { a = r === 0 || r === 3 ? R2 : -R2; b = r < 2 ? R2 : -R2; cc = -b; d = a; }
+    else switch (r) {
+      case 1: a = 0; b = 1; cc = -1; d = 0; break;
+      case 2: a = -1; b = 0; cc = 0; d = -1; break;
+      case 3: a = 0; b = -1; cc = 1; d = 0; break;
+      default: a = 1; b = 0; cc = 0; d = 1;
     }
-    return [c.x + x, c.y + y];
+    if (c.flip) { cc = -cc; d = -d; }
+    return [a, b, cc, d];
+  }
+  function toWorld(c, lx, ly) {
+    const [a, b, cc, d] = matrix(c);
+    return [c.x + a * lx + cc * ly, c.y + b * lx + d * ly];
   }
   function toLocal(c, wx, wy) {
-    let x = wx - c.x, y = wy - c.y, lx, ly;
-    switch (((c.rot || 0) % 4 + 4) % 4) {
-      case 1: lx = y; ly = -x; break;
-      case 2: lx = -x; ly = -y; break;
-      case 3: lx = -y; ly = x; break;
-      default: lx = x; ly = y;
-    }
-    if (c.flip) ly = -ly;
-    return [lx, ly];
+    // (an orthogonal matrix: its inverse is its transpose)
+    const [a, b, cc, d] = matrix(c), x = wx - c.x, y = wy - c.y;
+    return [a * x + b * y, cc * x + d * y];
   }
+  // the types that can be put in diagonal (two terminals, electrotechnics sheets)
+  const diagOK = (type) => !!TYPES[type] && TYPES[type].terms.length === 2 && type !== 'ground' && (!!TYPES[type].power || POWER_TOO.has(type));
   // pins and box of a component: fixed for most, a function of the properties for the digital blocks (digital.js)
-  function termsOf(c) { const T = TYPES[c.type]; return T.pins ? T.pins(c).map(p => [p.x, p.y]) : T.terms; }
+  function termsOf(c) {
+    const T = TYPES[c.type];
+    if (c.diag) return T.terms.map(([x, y]) => [x * Math.SQRT2, y]);
+    return T.pins ? T.pins(c).map(p => [p.x, p.y]) : T.terms;
+  }
   function boxOf(c) { const T = TYPES[c.type]; return T.boxOf ? T.boxOf(c) : T.box; }
-  function terminals(c) { return termsOf(c).map(([x, y]) => toWorld(c, x, y)); }
+  function terminals(c) { return termsOf(c).map(([x, y]) => toWorld(c, x, y)).map(p => (c.diag ? [Math.round(p[0]), Math.round(p[1])] : p)); }
   function hit(c, wx, wy, pad) {
     const [lx, ly] = toLocal(c, wx, wy);
     const b = boxOf(c);
@@ -521,6 +533,11 @@
   function bounds(c) {
     const b = boxOf(c);
     const pts = [toWorld(c, b[0], b[1]), toWorld(c, b[2], b[3])];
+    // (in diagonal, the four corners)
+    if (c.diag) {
+      const q = [toWorld(c, b[0], b[3]), toWorld(c, b[2], b[1])].concat(pts);
+      return [Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))];
+    }
     return [Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1]), Math.max(pts[0][0], pts[1][0]), Math.max(pts[0][1], pts[1][1])];
   }
 
@@ -644,7 +661,9 @@
       P.circle(0, 0, 0.9, false);
       P.line([[-2, 0], [-0.9, 0]]); P.line([[0.9, 0], [2, 0]]);
       const across = c && (c.rot || 0) % 2 === 1, pts = [];
-      for (let k = 0; k <= 16; k++) { const u = -0.55 + 1.1 * k / 16, w = -0.3 * Math.sin(Math.PI * 2 * k / 16); pts.push(across ? [w, u] : [u, w]); }
+      // (in diagonal: the sine level on screen, in the local frame)
+      const ex = c && c.diag ? toLocal({ x: 0, y: 0, rot: c.rot, flip: c.flip, diag: true }, 1, 0) : null, ey = ex ? toLocal({ x: 0, y: 0, rot: c.rot, flip: c.flip, diag: true }, 0, 1) : null;
+      for (let k = 0; k <= 16; k++) { const u = -0.55 + 1.1 * k / 16, w = -0.3 * Math.sin(Math.PI * 2 * k / 16); pts.push(ex ? [u * ex[0] + w * ey[0], u * ex[1] + w * ey[1]] : across ? [w, u] : [u, w]); }
       P.line(pts);
       P.plus(-1.45, -0.7, 0.36);
     },
@@ -941,7 +960,7 @@
     return !T.digital && !T.power;
   };
 
-  const api = { POWER_TOO, sheetOK, fmtDeg, WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, ownClock, follows, leaderOf, syncLinks, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, toWorld, toLocal, termsOf, boxOf, terminals, hit, bounds, SYM };
+  const api = { POWER_TOO, sheetOK, fmtDeg, WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, ownClock, follows, leaderOf, syncLinks, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, matrix, diagOK, toWorld, toLocal, termsOf, boxOf, terminals, hit, bounds, SYM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).comp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

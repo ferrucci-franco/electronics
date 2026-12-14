@@ -149,7 +149,8 @@
     let wires = [];
     for (const w of circuit.wires) {
       if (w.x1 === w.x2 && w.y1 === w.y2) continue;
-      if (w.x1 !== w.x2 && w.y1 !== w.y2) {
+      // (an electrotechnics sheet: a wire at 45° is drawn so on purpose and stays)
+      if (w.x1 !== w.x2 && w.y1 !== w.y2 && !(app.power && app.power() && Math.abs(w.x2 - w.x1) === Math.abs(w.y2 - w.y1))) {
         const path = app.editor.lPath([w.x1, w.y1], [w.x2, w.y2], Math.abs(w.x2 - w.x1) >= Math.abs(w.y2 - w.y1));
         for (let i = 0; i + 1 < path.length; i++) wires.push({ x1: path[i][0], y1: path[i][1], x2: path[i + 1][0], y2: path[i + 1][1] });
       } else wires.push({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 });

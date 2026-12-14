@@ -378,6 +378,55 @@ const SCREENS = [
     });
     if (bad) throw new Error(bad);
   }, 'body'],
+  // components and wires at 45°: a Δ load of loose R and C (400 V across each), a Y one with its neutral (230 V);
+  // the same values after a save and after a share link
+  ['power diagonal, Δ and Y loads', async (pg) => {
+    const bad = [];
+    for (const [spec, exp] of [[DIAG_D, { R1: ['P', 4000], C1: ['Q', -2513.3], R2: ['P', 1600] }], [DIAG_Y, { R1: ['P', 1066.7], R2: ['P', 533.3], C1: ['Q', -670.2] }]]) {
+      await power(pg, spec); await settle(pg);
+      const check = (when) => pg.evaluate(([exp, when]) => {
+        const a = DCS.app, out = [];
+        for (const n in exp) {
+          const c = a.circuit.comps.find(q => q.name === n), e = c && a.pw && a.pw.el[c.id];
+          if (!e || Math.abs(e[exp[n][0]] - exp[n][1]) > 0.002 * Math.abs(exp[n][1])) out.push(when + ' ' + n + ' ' + exp[n][0] + ' = ' + (e && e[exp[n][0]]));
+          if (n === 'C1' && c && !c.diag) out.push(when + ' ' + n + ' not in diagonal');
+        }
+        return out.join('; ');
+      }, [exp, when]);
+      bad.push(await check('drawn'));
+      await pg.evaluate(() => { const a = DCS.app; a.loadCircuit(JSON.parse(JSON.stringify(a.circuit)), { fit: true }); });
+      await pg.waitForTimeout(100); await settle(pg);
+      bad.push(await check('saved'));
+      await pg.evaluate(async () => { const a = DCS.app; await a.openShared(await a.shareLink()); });
+      await pg.waitForTimeout(200); await settle(pg);
+      bad.push(await check('shared'));
+    }
+    if (bad.filter(Boolean).length) throw new Error(bad.filter(Boolean).join('; '));
+  }, 'body'],
+  ['power diagonal, 45° button', async (pg) => {
+    await power(pg, DIAG_D); await settle(pg); await select(pg, 'C1');
+    await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
+    const bad = await pg.evaluate(() => {
+      const b = document.querySelector('#selbar [data-act=diag]');
+      if (!b || !b.checkVisibility() || !b.classList.contains('on')) return 'no 45° button, on, for a component in diagonal';
+      b.click();
+      const c = DCS.app.circuit.comps.find(q => q.name === 'C1');
+      if (c.diag) return 'the 45° button did not take it out of the diagonal';
+      DCS.app.undo();
+      return '';
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  // (an analog sheet: no diagonal, whatever the file says, and no 45° button)
+  ['analog sheet, no diagonal', async (pg) => {
+    await pg.evaluate(() => { const a = DCS.app; a.loadCircuit({ comps: [{ id: 'c1', type: 'resistor', name: 'R1', x: 0, y: 0, rot: 5, props: { R: 100 }, diag: true }, { id: 'c2', type: 'ground', name: '', x: 4, y: 2, rot: 0, props: {} }], wires: [{ id: 'w1', x1: 2, y1: 0, x2: 4, y2: 0 }, { id: 'w2', x1: 4, y1: 0, x2: 4, y2: 2 }] }, { fit: true }); a.select(['c1']); });
+    await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
+    const bad = await pg.evaluate(() => {
+      const c = DCS.app.circuit.comps[0], b = document.querySelector('#selbar [data-act=diag]');
+      return c.diag || c.rot !== 1 ? 'in diagonal on an analog sheet' : b.checkVisibility() ? 'a 45° button on an analog sheet' : '';
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
   // (what has no meaning on such a sheet is not offered: no transistor in the palette, no DC sweep, no
   // transient, no node names; the value slider of the source is)
   ['power sheet, nothing out of place', async (pg) => {
@@ -404,6 +453,12 @@ const THREE = { c: [['src3', 'G1', 0, 0, 0], ['load3', 'Z1', 20, 0, 0, { zt: 'RL
 /* the motor behind a line of 2 Ω + j1 Ω per phase */
 const MOTLINE = { c: [['src3', 'G1', 0, 0, 0, { conn: 'D' }], ['motor', 'M1', 20, 0, 0]].concat([-3, -1, 1].map((y, q) => ['resistor', 'R' + (q + 1), 7, y, 0, { R: 2 }]), [-3, -1, 1].map((y, q) => ['inductor', 'L' + (q + 1), 11, y, 0, { L: 1 / (100 * Math.PI) }])),
   w: [-3, -1, 1].flatMap((y, q) => [[[3, y], [5, y]], [[13, y], [16 - q, y], [16 - q, [-2, 0, 2][q]], [17, [-2, 0, 2][q]]]]) };
+/* loads of loose R and C at 45° (cables at 45° too), Δ on a source in Δ and Y with its neutral */
+const DIAG_D = { c: [['src3', 'G1', 0, 0, 0, { conn: 'D' }], ['resistor', 'R1', 17, -3, 1, { R: 40 }, false, true], ['capacitor', 'C1', 23, -3, 0, { C: 50e-6 }, false, true], ['resistor', 'R2', 20, 0, 0, { R: 100 }]],
+  w: [[[20, -6], [19, -5]], [[15, -1], [14, 0]], [[20, -6], [21, -5]], [[25, -1], [26, 0]], [[14, 0], [18, 0]], [[22, 0], [26, 0]],
+    [[3, -3], [9, -3], [9, -8], [20, -8], [20, -6]], [[3, -1], [12, -1], [12, 0], [14, 0]], [[3, 1], [26, 1], [26, 0]]] };
+const DIAG_Y = { c: [['src3', 'G1', 0, 0, 0], ['resistor', 'R1', 20, -3, 1, { R: 50 }], ['resistor', 'R2', 18, 2, 1, { R: 100 }, false, true], ['capacitor', 'C1', 22, 2, 0, { C: 40e-6 }, false, true]],
+  w: [[[20, -1], [20, 0]], [[3, -3], [12, -3], [12, -6], [20, -6], [20, -5]], [[3, -1], [10, -1], [10, 6], [16, 6], [16, 4]], [[3, 1], [8, 1], [8, 7], [24, 7], [24, 4]], [[3, 3], [3, 9], [20, 9], [20, 0]]] };
 const power = (pg, spec, ac) => pg.evaluate(([spec, ac]) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'power', ac: ac || { f: 50, V: 230, U: 400 } }), { fit: true }); a.ui.syncControls(); }, [spec, ac]);
 const settle = async (pg) => { for (let k = 0; k < 40 && !(await pg.evaluate(() => !!DCS.app.pw)); k++) await pg.waitForTimeout(100); };
 

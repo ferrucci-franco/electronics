@@ -283,7 +283,7 @@
   function autoJoin() {
     const keys = ((app.dig.model && app.dig.model.joins) || []).map(DCS.djoin.keyOf);
     const fresh = joinSeen ? keys.filter(k => !joinSeen.has(k)) : [];
-    const drawn = app.circuit.wires.map(w => [w.x1, w.y1, w.x2, w.y2].join()).join(';') + '|' + app.circuit.comps.map(c => [c.id, c.x, c.y, c.rot, c.flip ? 1 : 0].join()).join(';');
+    const drawn = app.circuit.wires.map(w => [w.x1, w.y1, w.x2, w.y2].join()).join(';') + '|' + app.circuit.comps.map(c => [c.id, c.x, c.y, c.rot, c.flip ? 1 : 0, c.diag ? 1 : 0].join()).join(';');
     const edited = drawn !== joinDrawn;
     joinSeen = new Set(keys); joinDrawn = drawn;
     if (fresh.length && edited && !joinQuiet && !joinBusy) app.digJoin(fresh[0], true);
@@ -1168,6 +1168,7 @@
     for (const c of d.comps) {
       if (!C.sheetOK(c.type, app.kind())) continue;   // (copied from another kind of sheet)
       const n = Object.assign({}, c, { id: newId('c'), x: c.x + off, y: c.y + off, props: Object.assign({}, c.props) });
+      if (n.diag && !app.power()) delete n.diag;   // (in diagonal: only on an electrotechnics sheet)
       if (c.type !== 'ground') { n.name = nameFor(c.type); renamed.set(c.name, n.name); }
       app.circuit.comps.push(n); ids.push(n.id); added.push(n);
     }
@@ -1211,6 +1212,26 @@
     app.ui.update();
     app.requestRender();
   };
+  /* An eighth of a turn (electrotechnics sheets, two-terminal elements): the 45° button and Shift+R put the
+   * element in diagonal or take it out; the rotation keeps giving quarter turns. */
+  app.canDiag = (type) => app.power() && C.diagOK(type);
+  app.diagSel = function () {
+    const cs = app.selectedComps().filter(c => app.canDiag(c.type));
+    if (!cs.length) return false;
+    app.checkpoint();
+    const on = !cs.every(c => c.diag);
+    for (const c of cs) { if (on) c.diag = true; else delete c.diag; app.inserted.add(c.id); }
+    app.commit();
+    return true;
+  };
+  app.diagPlace = function () {
+    if (!app.place || !app.canDiag(app.place.type)) return false;
+    app.place.diag = !app.place.diag;
+    if (app.overlay.ghost) app.overlay.ghost.diag = app.place.diag;
+    app.requestRender();
+    if (app.ui) app.ui.update();
+    return true;
+  };
   app.rotatePlace = function () { if (app.place) { app.place.rot = (app.place.rot + 1) % 4; if (app.overlay.ghost) app.overlay.ghost.rot = app.place.rot; app.requestRender(); } };
   app.flipPlace = function () { if (app.place) { app.place.flip = !app.place.flip; if (app.overlay.ghost) app.overlay.ghost.flip = app.place.flip; app.requestRender(); } };
   app.placeGhostNow = function (backToSelect) {
@@ -1218,6 +1239,7 @@
     if (!gh || !app.place) return;
     app.checkpoint();
     const c = { id: newId('c'), type: gh.type, name: gh.type === 'ground' ? '' : nameFor(gh.type), x: gh.x, y: gh.y, rot: gh.rot, flip: gh.flip, props: Object.assign({}, app.place.props) };
+    if (gh.diag && app.canDiag(gh.type)) c.diag = true;
     // a new dependent source takes the last sensor placed (or the last meter) as its control
     if (C.isDep(c) && !c.props.ctrl) {
       const ms = app.circuit.comps.filter(s => C.meterKind(s) && s.name);
@@ -1499,6 +1521,8 @@
     for (const c of circuit.comps) {
       if (!C.TYPES[c.type] || !C.sheetOK(c.type, kindOf)) continue;
       const n = { id: String(c.id), type: c.type, name: String(c.name || ''), x: Math.round(+c.x || 0), y: Math.round(+c.y || 0), rot: ((+c.rot || 0) % 4 + 4) % 4, flip: !!c.flip, props: Object.assign(C.defaults(c.type), c.props || {}) };
+      // (in diagonal: c.diag, or rot 4…7 in a link; only on an electrotechnics sheet, for two-terminal elements)
+      if ((c.diag || +c.rot >= 4) && circuit.kind === 'power' && C.diagOK(c.type)) n.diag = true;
       if (c.refV === 0 || c.refV === 1) n.refV = c.refV;
       if (c.refI === 0 || c.refI === 1) n.refI = c.refI;
       // (a source of an older version: one of three speeds instead of a frequency; its period is kept)
@@ -1560,7 +1584,7 @@
     // short form: comps as arrays, wires as flat arrays
     // (a constant source leaves out the settings of the sine: shorter links)
     const props = (c) => { if (!(c.type === 'vsource' || c.type === 'isource') || C.waving(c)) return c.props; const p = Object.assign({}, c.props); delete p.wave; delete p.amp; delete p.speed; delete p.f; delete p.lo; delete p.duty; return p; };
-    const o = { v: 1, c: app.circuit.comps.map(c => [c.type, c.name, c.x, c.y, c.rot, c.flip ? 1 : 0, props(c), c.refV, c.refI]), w: app.circuit.wires.map(w => [w.x1, w.y1, w.x2, w.y2]), n: (app.circuit.nodeNames || []).map(nn => (nn.tag ? [nn.x, nn.y, nn.name, 1] : [nn.x, nn.y, nn.name])) };
+    const o = { v: 1, c: app.circuit.comps.map(c => [c.type, c.name, c.x, c.y, (c.rot || 0) + (c.diag ? 4 : 0), c.flip ? 1 : 0, props(c), c.refV, c.refI]), w: app.circuit.wires.map(w => [w.x1, w.y1, w.x2, w.y2]), n: (app.circuit.nodeNames || []).map(nn => (nn.tag ? [nn.x, nn.y, nn.name, 1] : [nn.x, nn.y, nn.name])) };
     // the DC sweep, with the components by their place in the list
     const sw = app.circuit.sweep;
     if (sw) {

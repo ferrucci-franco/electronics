@@ -57,8 +57,8 @@
       const src = c.type === 'acv';
       // (a source: generator convention, the power it delivers)
       const a = P.analyze(v, src ? i.map(x => -x) : i, { harm: false });
-      // (an ideal coil: the small loss that keeps the steady state defined, P.damp, is not shown)
-      if (c.type === 'inductor' && a.Z && Math.abs(a.P) < 1e-3 * a.S) {
+      // (an ideal coil or capacitor: the small loss that keeps the steady state defined, P.damp, is not shown)
+      if ((c.type === 'inductor' || c.type === 'capacitor') && a.Z && Math.abs(a.P) < 1e-3 * a.S) {
         const sg = a.Q >= 0 ? 1 : -1;
         Object.assign(a, { P: 0, P1: 0, PF: 0, cosphi: 0, phi: 90 * sg, Q: sg * Math.sqrt(Math.max(0, a.S * a.S - a.D * a.D)) });
         a.Z = { mag: a.Z.mag, ang: 90 * sg, R: 0, X: sg * a.Z.mag };
