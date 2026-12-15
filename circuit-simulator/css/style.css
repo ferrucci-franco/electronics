@@ -810,6 +810,8 @@ html.dark #dockHide:hover{color:#5fd393}
 /* a narrow panel (docked panel made narrow): smaller tab names */
 .side{container-type:inline-size; container-name:side}
 @container side (max-width:330px){ html .side .tabs button{font-size:12px !important; padding-left:3px !important; padding-right:3px !important} }
+/* the electrotechnics sheet has four tabs (Phasors): a docked panel of ordinary width already needs them smaller */
+@container side (max-width:460px){ html body.power .side .tabs{gap:2px} html body.power .side .tabs button{font-size:12px !important; padding-left:3px !important; padding-right:3px !important} }
 
 /* ---------- guide (Help): animated demos of each feature, played by the simulator in a frame ---------- */
 .tour-back{position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(8,12,24,.5); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); opacity:0; transition:opacity .2s}

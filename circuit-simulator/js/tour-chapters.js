@@ -460,6 +460,50 @@
       }
     },
     {
+      id: 'phasors', g: 'power', icon: '🧭', est: 30000,
+      t: say('Phasor diagram', 'Diagramme de Fresnel', 'Diagrama fasorial'),
+      d: say('The <b>Phasors</b> tab draws the fundamentals of what is selected: V and I of an element, the voltages and currents of a three-phase source or load, the voltage of a node. ＋ keeps them in the diagram; each quantity is a chip that shows or hides it. <b>Topographic</b>: each voltage between the potentials of its two points, so the voltages of a loop close up and the star point of an unbalanced load leaves the neutral.', 'L’onglet <b>Phaseurs</b> trace les fondamentaux de ce qui est sélectionné : V et I d’un élément, les tensions et courants d’une source ou d’une charge triphasée, la tension d’un nœud. ＋ les garde dans le diagramme ; chaque grandeur est une pastille qui l’affiche ou la cache. <b>Topographique</b> : chaque tension entre les potentiels de ses deux points ; les tensions d’une maille se referment et le point neutre d’une charge déséquilibrée quitte le neutre.', 'La pestaña <b>Fasores</b> dibuja las fundamentales de lo seleccionado: V e I de un elemento, las tensiones y corrientes de una fuente o carga trifásica, la tensión de un nodo. ＋ las conserva en el diagrama; cada magnitud es una ficha que la muestra u oculta. <b>Topográfico</b>: cada tensión entre los potenciales de sus dos puntos; las tensiones de una malla se cierran y el centro de estrella de una carga desequilibrada se aleja del neutro.'),
+      setup(d) { d.load('pwunbal'); },
+      async run(d) {
+        const diagram = async (scale, ms) => {
+          const sv = d.$('#pane-phasor svg.ph-svg');
+          if (sv) { await d.scrollTo(sv); await d.cam(sv, scale); }
+          await d.wait(ms);
+          await d.cam(null);
+        };
+        await d.camCircuit(d.mt(1.2, 1), 1.5);
+        d.say(say('Phasors tab: with nothing selected, the sources', 'Onglet Phaseurs : sans sélection, les sources', 'Pestaña Fasores: sin selección, las fuentes'));
+        await d.panel('phasor'); await d.wait(300);
+        await diagram(1.25, 2600);
+        // three resistors, kept one after the other
+        let first = true;
+        for (const r of ['R1', 'R2', 'R3']) {
+          await d.closePanel();
+          if (first) await d.camCircuit(d.mt(1.2, 1), 1.5);
+          d.say(first ? say('Select R1: its V and its I', 'Sélectionnez R1 : sa V et son I', 'Seleccione R1: su V y su I') : say('＋ keeps each one: ' + r, '＋ garde chacune : ' + r, '＋ conserva cada una: ' + r));
+          await d.tap({ c: r }); await d.wait(350);
+          await d.panel('phasor'); await d.wait(300);
+          if (first) { await diagram(1.25, 1800); d.say(say('＋ keeps it in the diagram', '＋ la garde dans le diagramme', '＋ la conserva en el diagrama')); }
+          await d.scrollUp('#pane-phasor .phcard', 300);
+          await d.tap('#pane-phasor .btnrow .primary'); await d.wait(first ? 900 : 500);
+          first = false;
+        }
+        d.say(say('With the neutral: three voltages of 230 V', 'Avec le neutre : trois tensions de 230 V', 'Con el neutro: tres tensiones de 230 V'));
+        await diagram(1.25, 2400);
+        // the neutral cut: the star point moves
+        await d.closePanel();
+        await d.camCircuit(d.mt(1.2, 1), 1.5);
+        d.say(say('Open S1: the neutral is cut', 'Ouvrez S1 : le neutre est coupé', 'Abra S1: se corta el neutro'));
+        await d.tap({ c: 'S1' }); await d.wait(450);
+        await d.tap({ c: 'S1' }); await d.wait(1500);
+        await d.panel('phasor'); await d.wait(300);
+        d.say(say('Topographic: the star point leaves the neutral (0); V of S1 is that shift', 'Topographique : le point étoile quitte le neutre (0) ; la V de S1 est ce décalage', 'Topográfico: el centro de estrella se aleja del neutro (0); la V de S1 es ese corrimiento'));
+        await d.scrollUp('#pane-phasor .phcard', 300);
+        await d.tap('#pane-phasor [data-phm="t"]'); await d.wait(500);
+        await diagram(1.3, 3200);
+      }
+    },
+    {
       id: 'analyser', g: 'power', icon: '📟', est: 17000,
       t: say('Power analyser and harmonics', 'Analyseur de puissance et harmoniques', 'Analizador de potencia y armónicos'),
       d: say('The analyser is wired as the real one: voltage inputs L1 L2 L3 N, and clamps on the wires, their arrow along the current. Its screen: table, triangle, phasors, spectrum, waves. LED lamps draw a current in peaks: the neutral carries more than a line.', 'L’analyseur se branche comme le vrai : entrées de tension L1 L2 L3 N, et pinces sur les fils, leur flèche dans le sens du courant. Son écran : tableau, triangle, phaseurs, spectre, courbes. Les lampes LED absorbent un courant en pointes : le neutre porte plus qu’une ligne.', 'El analizador se conecta como el real: entradas de tensión L1 L2 L3 N, y pinzas sobre los cables, con la flecha en el sentido de la corriente. Su pantalla: tabla, triángulo, fasores, espectro, ondas. Las lámparas LED toman una corriente en picos: el neutro lleva más que una línea.'),

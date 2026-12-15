@@ -556,6 +556,8 @@
         tb2.innerHTML = h2 + '</tbody>';
         c2.appendChild(tb2);
         c2.appendChild(el('div', 'hint', t('pw_bal_ph_hint')));
+        // (no neutral: the split between the phases depends on the point chosen, only the total is physical)
+        if (three.some(([, a]) => a.IN == null)) c2.appendChild(el('div', 'hint', t('pw_bal_ph_3w')));
         pane.appendChild(c2);
       }
       return true;
