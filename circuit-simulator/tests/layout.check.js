@@ -166,6 +166,20 @@ const SCREENS = [
   ['header menu', async (pg) => { if (await pg.evaluate(() => getComputedStyle(document.getElementById('moreBtn')).display !== 'none')) await click(pg, '#moreBtn'); }, 'body'],
   ['settings', async (pg) => { await click(pg, '#settingsBtn'); }, '#modal'],
   ['examples', async (pg) => { await click(pg, '#examplesBtn'); }, '#modal'],
+  // (the examples by topic: every topic has its cards, every example is in a topic; one of them chosen)
+  ['examples, a topic', async (pg) => {
+    await click(pg, '#examplesBtn');
+    const bad = await pg.evaluate(() => {
+      const tops = [...document.querySelectorAll('#modalBody [data-exg]')];
+      if (tops.length < 6) return 'topics: ' + tops.length;
+      let n = 0;
+      for (const b of tops) { b.click(); const k = document.querySelectorAll('#modalBody .ex-grid .ex-card').length; if (!k) return 'empty topic ' + b.dataset.exg; n += k; }
+      if (n !== DCS.examples.keys.length) return n + ' cards for ' + DCS.examples.keys.length + ' examples';
+      document.querySelector('#modalBody [data-exg=pwel]').click();
+      return '';
+    });
+    if (bad) throw new Error(bad);
+  }, '#modal'],
   ['quiz chooser', async (pg) => { await click(pg, '#quizBtn'); }, '#modal'],
   ['file menu', async (pg) => { await click(pg, '#fileBtn'); }, 'body'],
   ['help reference', async (pg) => { await pg.evaluate(() => DCS.app.ui.openModal(DCS.app.t('help_title'), DCS.app.t('help_html'))); }, '#modal'],

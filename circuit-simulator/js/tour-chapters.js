@@ -612,8 +612,11 @@
         if (d.menu()) { await d.tap('#moreBtn'); await d.wait(300); }
         await d.tap('#examplesBtn');
         await d.wait(600);
+        // (by topic: one chosen in the menu)
+        const topic = d.$$('#modalBody [data-exg=time]')[0];
+        if (topic) { topic.scrollIntoView({ block: 'nearest', inline: 'center' }); await d.wait(350); await d.tap(topic); await d.wait(600); }
         const cards = d.$$('#modalBody .ex-card');
-        const pick = cards[Math.min(cards.length - 1, 4)];
+        const pick = cards[Math.min(cards.length - 1, 2)];
         if (pick) { await d.scrollTo(pick); await d.tap(pick); }
         await d.wait(1200);
         d.say(say('Switch between circuits with the tabs', 'Passez d’un circuit à l’autre avec les onglets', 'Cambie de circuito con las pestañas'));

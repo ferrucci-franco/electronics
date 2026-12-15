@@ -348,18 +348,50 @@
     });
     // until the guide has been opened once, a small dot on the Help button (and on ⋯ in the touch layout)
     if (!app.demo && !app.LS.get('dcs.tourSeen')) document.documentElement.classList.add('tour-new');
+    /* Examples: by topic. A menu of the topics on the left (on a narrow screen, a row of pills that scrolls
+     * sideways, above), the cards of the topic chosen beside it. It opens on the topic of the sheet in use
+     * (digital, electrotechnics), or on the last analog topic chosen. */
     $('examplesBtn').addEventListener('click', () => {
+      const all = DCS.examples.list(I.getLang()), topics = DCS.examples.topics.filter(q => all.some(e => e.topic === q.id));
+      const kind = app.kind(), last = app.LS.get('dcs.exTopic');
+      let cur = kind === 'digital' ? 'digital' : kind === 'power' ? 'power' : topics.some(q => q.id === last && q.id !== 'digital' && q.id !== 'power') ? last : topics[0].id;
+      const wrap = el('div', { class: 'ex-wrap' });
+      const nav = el('nav', { class: 'ex-nav', role: 'tablist' });
+      const pane = el('div', { class: 'ex-pane' });
+      const head = el('div', { class: 'ex-head' });
       const g = el('div', { class: 'ex-grid' });
-      for (const ex of DCS.examples.list(I.getLang())) {
-        const b = el('button', { type: 'button', class: 'ex-card' }, `<b>${esc(ex.title)}</b><span>${esc(ex.desc)}</span>`);
-        b.addEventListener('click', () => {
-          closeModal();
-          app.openInTab(DCS.examples.get(ex.key), ex.title);
-          if (app.thev) ui.showTab('thev', false);
-        });
-        g.appendChild(b);
+      pane.appendChild(head); pane.appendChild(g);
+      const show = (id) => {
+        cur = id;
+        if (id !== 'digital' && id !== 'power') app.LS.set('dcs.exTopic', id);
+        nav.querySelectorAll('button').forEach(b => { const on = b.dataset.exg === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        const q = topics.find(x => x.id === id), list = all.filter(e => e.topic === id);
+        head.innerHTML = `<span class="ex-ico">${q.icon}</span><b>${esc(t('exg_' + id))}</b><span class="ex-n">${list.length}</span>`;
+        g.innerHTML = '';
+        for (const ex of list) {
+          const b = el('button', { type: 'button', class: 'ex-card' }, `<b>${esc(ex.short)}</b><span>${esc(ex.desc)}</span>`);
+          b.addEventListener('click', () => {
+            closeModal();
+            app.openInTab(DCS.examples.get(ex.key), ex.title);
+            if (app.thev) ui.showTab('thev', false);
+          });
+          g.appendChild(b);
+        }
+        pane.scrollTop = 0;
+        const on = nav.querySelector('button.on');
+        if (on && on.scrollIntoView && nav.scrollWidth > nav.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+      };
+      for (const q of topics) {
+        const n = all.filter(e => e.topic === q.id).length;
+        const b = el('button', { type: 'button', role: 'tab', 'data-exg': q.id }, `<span class="ex-ico">${q.icon}</span><span class="ex-lbl">${esc(t('exg_' + q.id))}</span><span class="ex-n">${n}</span>`);
+        b.addEventListener('click', () => show(q.id));
+        nav.appendChild(b);
       }
-      openModal(t('ex_title'), g);
+      wrap.appendChild(nav); wrap.appendChild(pane);
+      const box = modal.querySelector('.modal');
+      openModal(t('ex_title'), wrap, () => box.classList.remove('ex-modal'));
+      box.classList.add('ex-modal');
+      show(cur);
     });
     // quiz: the decks, and the quiz itself (a tab of the panel)
     ui.quiz = DCS.quiz.create(app);

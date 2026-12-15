@@ -345,7 +345,7 @@
 <li>Each block has its number of <b>bits</b> (Element tab, or the wheel on the selected block); a block placed or wired on a bus takes its width. A <b>red ring</b> marks an input left open or a width that does not match.</li>
 <li>Two wires with the same <b>name</b> (select a wire → Node name) are joined without a wire between them. The <b>splitter</b> takes ranges of bits out of a bus (<code>0:3, 4:7</code>) or joins wires into one. A signal drawn to an input wider than it (1 bit to a 2-bit gate): the splitter that is missing is put in by itself, that signal as bit 0 and a free piece for each bit still to connect (free, it reads 0); the same for several outputs drawn onto the wire of a wider input, the upper one as bit 0. Undo takes it away, and the fault card offers it again.</li>
 <li><b>Results</b> gives the truth table of a circuit without memory. With a clock: Play, or <b>one rising edge per click</b>; the <b>timing diagram</b> shows the signals against time (on a large screen, the button of its title bar docks it on the right edge, beside the circuit; so does dragging it there).</li></ul>`,
-      ex_title: 'Examples', ex_load: 'Load',
+      exg_dc: 'DC circuits', exg_diode: 'Diodes and LEDs', exg_opamp: 'Op-amps', exg_trans: 'Transistors', exg_time: 'RC, RL, RLC in time', exg_pwel: 'Power electronics', exg_digital: 'Digital', exg_power: 'AC power', ex_title: 'Examples', ex_load: 'Load',
       copy_hint: 'Copied', pasted: 'Pasted',
       // capacitors, inductors, the simulation in time
       c_capacitor: 'Capacitor',
@@ -740,7 +740,7 @@
 <li>Chaque bloc a son nombre de <b>bits</b> (onglet Élément, ou la molette sur le bloc sélectionné) ; un bloc posé ou câblé sur un bus prend sa largeur. Un <b>cercle rouge</b> marque une entrée non connectée ou une largeur qui ne correspond pas.</li>
 <li>Deux fils de même <b>nom</b> (sélectionner un fil → Nom du nœud) sont reliés sans fil entre eux. Le <b>séparateur</b> sort des plages de bits d’un bus (<code>0:3, 4:7</code>) ou réunit des fils en un bus. Un signal relié à une entrée plus large que lui (1 bit vers une porte de 2 bits) : le séparateur qui manque est mis tout seul, ce signal en bit 0 et une sortie libre pour chaque bit encore à relier (libre, elle vaut 0) ; de même pour plusieurs sorties reliées sur le fil d’une entrée plus large, celle du haut en bit 0. Annuler l’enlève, et la carte du défaut le propose de nouveau.</li>
 <li><b>Résultats</b> donne la table de vérité d’un circuit sans mémoire. Avec une horloge : lecture, ou <b>un front montant par clic</b> ; le <b>chronogramme</b> montre les signaux en fonction du temps (sur un grand écran, le bouton de sa barre de titre l’ancre au bord droit, à côté du circuit ; le faire glisser jusque-là aussi).</li></ul>`,
-      ex_title: 'Exemples', ex_load: 'Charger',
+      exg_dc: 'Circuits en continu', exg_diode: 'Diodes et LED', exg_opamp: 'Amplificateurs opérationnels', exg_trans: 'Transistors', exg_time: 'RC, RL, RLC dans le temps', exg_pwel: 'Électronique de puissance', exg_digital: 'Numérique', exg_power: 'Électrotechnique', ex_title: 'Exemples', ex_load: 'Charger',
       copy_hint: 'Copié', pasted: 'Collé',
       // capacitors, inductors, the simulation in time
       c_capacitor: 'Condensateur',
@@ -1134,7 +1134,7 @@
 <li>Cada bloque tiene su cantidad de <b>bits</b> (pestaña Elemento, o la rueda sobre el bloque seleccionado); un bloque colocado o cableado sobre un bus toma su ancho. Un <b>círculo rojo</b> marca una entrada sin conectar o un ancho que no coincide.</li>
 <li>Dos cables con el mismo <b>nombre</b> (seleccionar un cable → Nombre del nodo) quedan unidos sin cable entre ellos. El <b>divisor</b> saca rangos de bits de un bus (<code>0:3, 4:7</code>) o junta cables en un bus. Una señal llevada a una entrada más ancha que ella (1 bit hacia una compuerta de 2 bits): el divisor que falta se pone solo, esa señal como bit 0 y un tramo libre para cada bit que falta conectar (libre, vale 0); lo mismo para varias salidas unidas en el cable de una entrada más ancha, la de arriba como bit 0. Deshacer lo quita, y la tarjeta de la falla lo vuelve a ofrecer.</li>
 <li><b>Resultados</b> da la tabla de verdad de un circuito sin memoria. Con un reloj: Play, o <b>un flanco de subida por clic</b>; el <b>cronograma</b> muestra las señales en función del tiempo (en una pantalla grande, el botón de su barra de título lo acopla al borde derecho, al lado del circuito; arrastrarlo hasta allí también).</li></ul>`,
-      ex_title: 'Ejemplos', ex_load: 'Cargar',
+      exg_dc: 'Circuitos de continua', exg_diode: 'Diodos y LED', exg_opamp: 'Amplificadores operacionales', exg_trans: 'Transistores', exg_time: 'RC, RL, RLC en el tiempo', exg_pwel: 'Electrónica de potencia', exg_digital: 'Digital', exg_power: 'Electrotecnia', ex_title: 'Ejemplos', ex_load: 'Cargar',
       copy_hint: 'Copiado', pasted: 'Pegado',
       // capacitors, inductors, the simulation in time
       c_capacitor: 'Capacitor',

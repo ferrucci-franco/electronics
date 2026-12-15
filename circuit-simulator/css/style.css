@@ -242,6 +242,39 @@ table.res .v{color:var(--c-volt)} table.res .i{color:var(--c-cur)} table.res .pa
 .modal-body ul{margin:0; padding-left:20px}
 .modal-body li{margin:3px 0}
 .ex-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px}
+/* examples by topic: a menu of the topics on the left, the cards of the one chosen on the right; the window
+   keeps its height and only the cards scroll (the menu stays in sight) */
+.modal.ex-modal{width:min(1000px, 100%); height:min(760px, 100%)}
+.modal.ex-modal .modal-body{flex:1; min-height:0}
+.ex-wrap{flex:1; min-height:0; display:grid; grid-template-columns:minmax(190px, 230px) minmax(0, 1fr); gap:14px}
+.ex-nav{display:flex; flex-direction:column; gap:3px; overflow:auto; min-height:0; padding-right:12px; border-right:1px solid var(--border)}
+.ex-nav button{display:flex; align-items:center; gap:9px; text-align:left; border:0; background:transparent; color:var(--fg); border-radius:10px; padding:8px 10px; font:inherit; font-size:14px; cursor:pointer; min-height:38px}
+.ex-nav button:hover{background:var(--btn-hover)}
+.ex-nav button.on{background:var(--accent); color:#fff; font-weight:650}
+.ex-ico{flex:none; width:22px; text-align:center; font-size:16px; line-height:1}
+.ex-lbl{flex:1; min-width:0}
+.ex-n{flex:none; font-size:12px; color:var(--muted); background:var(--panel); border-radius:999px; padding:1px 7px; font-variant-numeric:tabular-nums}
+.ex-nav button.on .ex-n{color:var(--accent); background:#fff}
+.ex-pane{min-height:0; overflow:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:10px; padding-right:2px}
+.ex-head{display:flex; align-items:center; gap:9px; font-size:16px}
+.ex-head .ex-ico{font-size:19px; width:auto}
+.ex-pane .ex-card span{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden}
+/* a narrow screen: the window takes the screen, the topics are a row of pills that scrolls sideways */
+@media (max-width:640px){
+  .modal-backdrop:has(.ex-modal){padding:8px}
+  .modal.ex-modal{height:100%; padding:12px; gap:8px; border-radius:16px}
+  .ex-wrap{grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); gap:8px}
+  .ex-nav{flex-direction:row; overflow-x:auto; overflow-y:hidden; padding:0 0 6px; border-right:0; border-bottom:1px solid var(--border); gap:6px; scroll-snap-type:x proximity; scrollbar-width:none; -webkit-overflow-scrolling:touch; -webkit-mask-image:linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image:linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent); padding-left:6px; padding-right:6px}
+  .ex-nav::-webkit-scrollbar{display:none}
+  .ex-nav button{flex:none; scroll-snap-align:center; border:1px solid var(--border); background:var(--paper); border-radius:999px; padding:6px 12px; min-height:36px; gap:6px; font-size:13.5px; white-space:nowrap}
+  .ex-nav button .ex-n{display:none}
+  .ex-head{display:none}
+  .ex-grid{grid-template-columns:minmax(0, 1fr); gap:8px}
+  .ex-pane .ex-card{padding:9px 11px}
+  .ex-pane .ex-card b{font-size:14px}
+  .ex-pane .ex-card span{-webkit-line-clamp:3; font-size:12.5px}
+}
+@media (max-height:500px) and (min-width:641px){ .modal.ex-modal{height:100%} .ex-nav button{min-height:32px; padding:5px 10px} }
 .ex-card{border:1px solid var(--border); background:var(--paper); border-radius:12px; padding:10px 12px; cursor:pointer; text-align:left; display:flex; flex-direction:column; gap:4px}
 .ex-card:hover{border-color:var(--accent)}
 .ex-card b{font-size:14.5px}

@@ -614,8 +614,34 @@
     }
   });
 
+  /* The topics of the menu of examples, in order (icon, examples). An example left out of every topic goes to
+   * the first one (so that a new example is never lost). */
+  const TOPICS = [
+    { id: 'dc', icon: '🔋', keys: ['divider', 'mesh', 'bridge', 'thevenin', 'pot', 'switches', 'depsrc'] },
+    { id: 'diode', icon: '💡', keys: ['diodes', 'diodeor', 'zener', 'leds', 'rectifier'] },
+    { id: 'opamp', icon: '🔺', keys: ['inverting', 'noninverting', 'schmitt', 'integrator', 'differentiator'] },
+    { id: 'trans', icon: '🎚️', keys: ['cebias', 'bjtswitch', 'bjtclip', 'lampswitch', 'mosswitch', 'mosamp', 'pnp'] },
+    { id: 'time', icon: '⏱️', keys: ['rc', 'rcspdt', 'rcsquare', 'rl', 'rlc'] },
+    { id: 'pwel', icon: '🔁', keys: ['bucksw', 'bucksync', 'buck', 'hbridge', 'spwm'] },
+    { id: 'digital', icon: '🔢', keys: [] },
+    { id: 'power', icon: '⚡', keys: [] }
+  ];
+  const topicOf = (k) => {
+    if (L[k].s.kind === 'digital') return 'digital';
+    if (L[k].s.kind === 'power') return 'power';
+    const t = TOPICS.find(q => q.keys.includes(k));
+    return t ? t.id : TOPICS[0].id;
+  };
+  // (the titles of the digital and electrotechnics examples start with the name of their kind: "Digital · …";
+  // short: without it, in their own topic)
   function list(lang) {
-    return Object.keys(L).map(k => ({ key: k, title: L[k].t[lang] || L[k].t.en, desc: L[k].d[lang] || L[k].d.en }));
+    const out = Object.keys(L).map(k => {
+      const title = L[k].t[lang] || L[k].t.en;
+      return { key: k, title, short: title.replace(/^[^·]{2,24} · /, ''), desc: L[k].d[lang] || L[k].d.en, topic: topicOf(k) };
+    });
+    // (in a topic, the order of its list; the others as they come)
+    const rank = (e) => { const t = TOPICS.find(q => q.id === e.topic); const i = t.keys.indexOf(e.key); return i < 0 ? 1e3 : i; };
+    return out.map((e, n) => [e, n]).sort((a, b) => TOPICS.findIndex(q => q.id === a[0].topic) - TOPICS.findIndex(q => q.id === b[0].topic) || rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
   }
   function get(key) {
     const e = L[key];
@@ -624,5 +650,5 @@
     c.show = e.show || null;
     return c;
   }
-  DCS.examples = { list, get, make, keys: Object.keys(L), digital: (key) => !!(L[key] && L[key].s.kind === 'digital'), power: (key) => !!(L[key] && L[key].s.kind === 'power') };
+  DCS.examples = { list, topics: TOPICS.map(q => ({ id: q.id, icon: q.icon })), get, make, keys: Object.keys(L), digital: (key) => !!(L[key] && L[key].s.kind === 'digital'), power: (key) => !!(L[key] && L[key].s.kind === 'power') };
 })(window);
