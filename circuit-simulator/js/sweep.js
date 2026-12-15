@@ -107,9 +107,9 @@
       case 'ammeter': case 'isense': return [q('i', 'I_' + n, 'A')];
       case 'pot': case 'rgbled': return [q('p', 'P_' + n, 'W')];
       // (a closed switch is a wire: no current of its own to read, unless a clock works it)
-      case 'switch': case 'button': return C.clocked(c) ? [q('v', 'V_' + n, 'V'), q('i', 'I_' + n, 'A')] : [q('v', 'V_' + n, 'V')];
+      case 'switch': case 'button': return C.driven(c) ? [q('v', 'V_' + n, 'V'), q('i', 'I_' + n, 'A')] : [q('v', 'V_' + n, 'V')];
       // (changeover switch: the voltage between its two contacts, the current entering its common terminal)
-      case 'spdt': return C.clocked(c) ? [q('v', 'V_AB (' + n + ')', 'V'), q('i', 'I_' + n, 'A')] : [q('v', 'V_AB (' + n + ')', 'V')];
+      case 'spdt': return C.driven(c) ? [q('v', 'V_AB (' + n + ')', 'V'), q('i', 'I_' + n, 'A')] : [q('v', 'V_AB (' + n + ')', 'V')];
       default: return [q('v', 'V_' + n, 'V'), q('i', 'I_' + n, 'A'), q('p', 'P_' + n, 'W')];
     }
   }

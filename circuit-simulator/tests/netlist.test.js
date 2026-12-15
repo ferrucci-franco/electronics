@@ -171,5 +171,35 @@ ok('junction dot', n2.junctions.some(([x, y]) => x === 4 && y === -2));
   hb.comps[1].props.drive = 'man';
   ok('follower of a switch by hand: lost', DCS.comp.syncLinks(hb).length === 3);
 }
+// switches worked by a voltage: elements SW reading their sensor, the threshold halfway between its two levels
+{
+  globalThis.window = globalThis;
+  require('../js/examples.js');
+  const ex = DCS.examples.get('spwm');
+  const by = (n) => ex.comps.find(c => c.name === n);
+  let nt = N.build(ex);
+  const sw = nt.ckt.elements.filter(e => e.type === 'SW');
+  ok('spwm: four switches worked by a voltage', sw.length === 4 && sw.every(e => e.vth === 0));
+  ok('spwm: S2 and S3 close on a low voltage', sw.filter(e => e.inv).map(e => ex.comps.find(c => c.id === e.id).name).sort().join() === 'S2,S3');
+  ok('spwm: the sensor of the comparator', sw.every(e => e.cn[0] === nt.compNodes.get(by('U1').id)[2] && e.cn[1] === 0));
+  const th = DCS.comp.vthOf.get(by('S1').id);
+  ok('spwm: levels ±15 V found', th && th.found && th.lo === -15 && th.hi === 15);
+  // (rails 0 and 5 V: threshold 2.5 V; set by hand: that one; no sensor: not found, 0 V)
+  Object.assign(by('U1').props, { Vpos: 5, Vneg: 0 });
+  nt = N.build(ex);
+  ok('spwm: threshold between 0 and 5 V', nt.ckt.elements.filter(e => e.type === 'SW').every(e => Math.abs(e.vth - 2.5) < 1e-12));
+  Object.assign(by('S1').props, { th: 'set', vth: 3 });
+  nt = N.build(ex);
+  ok('spwm: threshold set by hand', nt.ckt.elements.find(e => e.id === by('S1').id).vth === 3);
+  by('S4').props.ctrl = 'nothing';
+  nt = N.build(ex);
+  ok('spwm: no sensor', !DCS.comp.vthOf.get(by('S4').id).found && nt.ckt.elements.find(e => e.id === by('S4').id).vth === 0);
+  // a changeover switch worked by a voltage: two contacts that take turns
+  const one = { comps: [comp('V1', 'vsource', 0, 0, 1, { V: 2 }), comp('G', 'ground', 0, 4, 0), comp('vx', 'vsense', 6, 0, 1),
+    comp('S', 'spdt', 4, -8, 0, { drive: 'volt', ctrl: 'vx', th: 'set', vth: 1 })], wires: [{ id: 'w1', x1: 0, y1: -2, x2: 6, y2: -2 }, { id: 'w5', x1: 6, y1: -2, x2: 6, y2: -1 }, { id: 'w2', x1: 0, y1: 2, x2: 0, y2: 4 }, { id: 'w3', x1: 6, y1: 1, x2: 6, y2: 4 }, { id: 'w4', x1: 0, y1: 4, x2: 6, y2: 4 }] };
+  one.comps[2].props = DCS.comp.defaults('vsense');
+  const n1 = N.build(one), r1 = S.solve(n1.ckt);
+  ok('spdt worked by a voltage: on A above the threshold', r1.ok && r1.el['S#a'].state === 'on' && r1.el['S#b'].state === 'off');
+}
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

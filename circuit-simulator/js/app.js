@@ -688,7 +688,8 @@
         const a = res.el[c.id + '#a'], b = res.el[c.id + '#b'];
         if (!a || !b) continue;
         // (the closed one has 0 V across it, the open one carries no current; v is V_AB = V(A) − V(B))
-        res.el[c.id] = { v: b.v - a.v, i: a.tc[0] + b.tc[0], tc: [a.tc[0] + b.tc[0], a.tc[1], b.tc[1]], p: 0, state: null };
+        // (worked by a voltage: state 'on' while it rests on A)
+        res.el[c.id] = { v: b.v - a.v, i: a.tc[0] + b.tc[0], tc: [a.tc[0] + b.tc[0], a.tc[1], b.tc[1]], p: 0, state: C.vdriven(c) ? a.state : null };
         continue;
       }
       if (c.type !== 'rgbled') continue;
@@ -713,6 +714,7 @@
     if (app.net && app.net.noGround && !resOnly && !app.power()) out.push({ level: 'warn', text: app.t('iss_noground'), ids: [] });
     for (const c of app.circuit.comps) if (C.isDep(c) && !C.ctrlOf(c, app.circuit)) out.push({ level: 'warn', text: app.t('iss_noctrl', { ids: c.name }), ids: [c.id] });
     for (const c of app.circuit.comps) if (C.follows(c) && !C.leaderOf(c, app.circuit)) out.push({ level: 'warn', text: app.t('iss_nolink', { ids: c.name }), ids: [c.id] });
+    for (const c of app.circuit.comps) if (C.vdriven(c) && !C.vctrlOf(c, app.circuit)) out.push({ level: 'warn', text: app.t('iss_novctrl', { ids: c.name }), ids: [c.id] });
     if (res.ok) for (const c of app.circuit.comps) {
       const r = res.el[c.id];
       if (!r) continue;
@@ -1226,7 +1228,8 @@
       app.circuit.comps.push(n); ids.push(n.id); added.push(n);
     }
     // a dependent source copied together with its sensor follows the copy of the sensor
-    for (const n of added) if (C.isDep(n) && n.props.ctrl && d.comps.some(c => C.meterKind(c) && c.name === n.props.ctrl)) n.props.ctrl = renamed.get(n.props.ctrl);
+    // (and a switch worked by a voltage, copied with its sensor)
+    for (const n of added) if ((C.isDep(n) || C.isSwitch(n) || n.type === 'spdt') && n.props.ctrl && d.comps.some(c => C.meterKind(c) && c.name === n.props.ctrl)) n.props.ctrl = renamed.get(n.props.ctrl);
     // (and a switch that follows another, copied with it: follows the copy)
     for (const n of added) if (C.follows(n) && n.props.link && d.comps.some(c => C.ownClock(c) && c.name === n.props.link)) n.props.link = renamed.get(n.props.link);
     for (const w of d.wires) { const n = Object.assign({}, w, { id: newId('w'), x1: w.x1 + off, y1: w.y1 + off, x2: w.x2 + off, y2: w.y2 + off }); app.circuit.wires.push(n); ids.push(n.id); }
@@ -1242,7 +1245,8 @@
   /* ---------- tools and placing ---------- */
   // renaming a sensor keeps the dependent sources that read it
   app.renameComp = function (c, name) {
-    if (C.meterKind(c)) for (const d of app.circuit.comps) if (C.isDep(d) && d.props.ctrl === c.name) d.props.ctrl = name;
+    // (and the switches worked by its voltage)
+    if (C.meterKind(c)) for (const d of app.circuit.comps) if ((C.isDep(d) || C.isSwitch(d) || d.type === 'spdt') && d.props.ctrl === c.name) d.props.ctrl = name;
     // (and a switch worked by its clock, the switches that follow it)
     if (C.ownClock(c)) for (const d of app.circuit.comps) if (C.follows(d) && d.props.link === c.name) d.props.link = name;
     c.name = name;

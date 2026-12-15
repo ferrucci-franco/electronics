@@ -558,5 +558,27 @@ function run(ckt, t1, hmax, onStep) {
   }
 }
 
+// switches worked by a voltage (SW): a half bridge driven by a comparator, sine against triangle (SPWM). The
+// output is ±100 V as the comparator says, and the fundamental of the load current is m·Vdc / |Z|.
+{
+  const tri = (t, f) => { const x = t * f - Math.floor(t * f); return x < 0.25 ? 4 * x : x < 0.75 ? 2 - 4 * x : 4 * x - 4; };
+  const ckt = { nodeCount: 8, elements: [
+    sine(V('Vs', 1, 0, 0), 0, 0.8, 50), Object.assign(V('Vt', 2, 0, 0), { at: (t) => tri(t, 1050), T: 1 / 1050, edges: [0.25, 0.75] }), OA('U1', 1, 2, 3),
+    V('Vp', 4, 0, 100), V('Vn', 0, 5, 100),
+    { type: 'SW', id: 'S1', n: [4, 6], cn: [3, 0], vth: 0, inv: false }, { type: 'SW', id: 'S2', n: [6, 5], cn: [3, 0], vth: 0, inv: true },
+    R('R1', 6, 7, 10), Ind('L1', 7, 0, 0.01)] };
+  let wrong = 0;
+  const pts = [];
+  const r = run(ckt, 0.1, 2e-5, (t, res) => {
+    const d = 0.8 * Math.sin(2 * Math.PI * 50 * t) - tri(t, 1050), v = res.v[6];
+    if (Math.abs(Math.abs(v) - 100) > 1e-3 || (Math.abs(d) > 0.01 && Math.sign(v) !== Math.sign(d))) wrong++;
+    if (t > 0.08) pts.push([t, res.el.R1.i]);
+  });
+  truthy('spwm: ±100 V as the comparator says (' + wrong + ' wrong)', r.ok !== false && wrong === 0);
+  let a = 0, b = 0;
+  for (let k = 1; k < pts.length; k++) { const [t0, i0] = pts[k - 1], [t1, i1] = pts[k], tm = (t0 + t1) / 2, im = (i0 + i1) / 2; a += im * Math.sin(2 * Math.PI * 50 * tm) * (t1 - t0); b += im * Math.cos(2 * Math.PI * 50 * tm) * (t1 - t0); }
+  near('spwm: fundamental of the load current', 2 / 0.02 * Math.hypot(a, b), 80 / Math.hypot(10, 2 * Math.PI * 50 * 0.01), 2e-3);
+}
+
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

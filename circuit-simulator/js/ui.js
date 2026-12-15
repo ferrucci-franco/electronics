@@ -1048,6 +1048,9 @@
       if ((d.key === 'V' || d.key === 'I') && C.waving(c)) return t('p_' + d.key + (c.props.wave === 'square' ? 'max' : '0'));
       // a switch worked by a clock: the part of the period it is closed (a changeover switch: on contact A)
       // (the sequence turned over: the part it is open, on contact B)
+      // a switch worked by a voltage: closed (on A) when the voltage is high, or low
+      if (d.key === 'when') return t(c.type === 'spdt' ? 'p_when_a' : 'p_when');
+      if (d.key === 'ctrl' && !C.isDep(c)) return t('p_vctrl');
       if (d.key === 'duty' && C.clocked(c)) return t(c.type === 'spdt' ? (C.clkInv(c) ? 'p_duty_b' : 'p_duty_a') : (C.clkInv(c) ? 'p_duty_swo' : 'p_duty_sw'));
       if (d.key === 'lo') return t('p_' + (c.type === 'vsource' ? 'V' : 'I') + 'min');
       if (d.key === 'amp') return t('p_amp') + ' ' + (c.type === 'vsource' ? 'V' : 'I') + '<sub>p</sub>';
@@ -1166,8 +1169,9 @@
           const s = el('select', { 'data-prop': d.key });
           if (d.key === 'ctrl') {
             // the control of a dependent source: any sensor or meter of the circuit, by name
-            const ms = app.circuit.comps.filter(m => C.meterKind(m) && m.name);
-            if (!C.ctrlOf(c, app.circuit)) s.appendChild(el('option', { value: '' }, esc(t('ctrl_none'))));
+            // (a switch worked by a voltage: the voltage sensors and voltmeters only)
+            const sw = !C.isDep(c), ms = app.circuit.comps.filter(m => (sw ? C.meterKind(m) === 'V' : C.meterKind(m)) && m.name);
+            if (!(sw ? C.vctrlOf(c, app.circuit) : C.ctrlOf(c, app.circuit))) s.appendChild(el('option', { value: '' }, esc(t('ctrl_none'))));
             for (const m of ms) {
               const opt = el('option', { value: m.name }, esc((C.meterKind(m) === 'A' ? 'i' : 'v') + ' · ' + m.name));
               if (c.props.ctrl === m.name) opt.selected = true;
@@ -1195,6 +1199,12 @@
             if (d.key === 'pol') c.flip = !c.flip;
             // following another switch: the first one worked by its own clock, until another is chosen
             if (d.key === 'drive' && C.follows(c) && !C.leaderOf(c, app.circuit)) { const m = app.circuit.comps.find(x => x !== c && C.ownClock(x) && x.name); if (m) c.props.link = m.name; }
+            // worked by a voltage: the last voltage sensor placed (or the last voltmeter), until another is chosen
+            if (d.key === 'drive' && C.vdriven(c) && !C.vctrlOf(c, app.circuit)) {
+              const ms = app.circuit.comps.filter(m => C.meterKind(m) === 'V' && m.name);
+              const m = ms.filter(x => x.type === 'vsense').pop() || ms.pop();
+              if (m) c.props.ctrl = m.name;
+            }
             if (d.onChange) d.onChange(c);
             app.commit();
           });
@@ -1268,6 +1278,14 @@
         const x = nm[0].toLowerCase() === k.x && nm.length > 1 ? k.x + '<sub>' + esc(nm.slice(1)) + '</sub>' : k.x + '<sub>' + esc(nm) + '</sub>';
         card.appendChild(el('div', { class: 'hint' }, `${t('dep_' + k.code)}: ${c.type === 'depv' ? 'v' : 'i'} = ${k.sym} · ${x}`));
         if (c.props.sat) card.appendChild(el('div', { class: 'hint' }, t('dep_sat_hint', { y: c.type === 'depv' ? 'v' : 'i' })));
+      }
+      if (C.vdriven(c)) {
+        // the threshold in use, and the two levels it was found from
+        const o = C.vthOf.get(c.id), s = C.vctrlOf(c, app.circuit), f = (v) => U.format(v, 'V', { digits: 3, trim: true });
+        const x = s ? 'v<sub>' + esc(s.name.replace(/^v/, '') || s.name) + '</sub>' : 'v<sub>x</sub>';
+        const th = c.props.th === 'set' ? +c.props.vth || 0 : o ? o.th : 0;
+        const key = (c.type === 'spdt' ? 'vsw_a_' : 'vsw_') + (c.props.when === 'lo' ? 'lo' : 'hi');
+        card.appendChild(el('div', { class: 'hint' }, t(key, { x, th: f(th) }) + (c.props.th === 'set' ? '' : ' ' + (o && o.found ? t('vsw_found', { lo: f(o.lo), hi: f(o.hi) }) : t('vsw_nofound')))));
       }
       if (C.flippable(c) && !app.settings.realDir) {
         const f = C.refs(c);

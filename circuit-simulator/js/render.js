@@ -177,7 +177,7 @@
   const HALF = { switch: 1.0, button: 1.1, resistor: 0.4, capacitor: 0.7, inductor: 0.42, vsource: 0.9, isource: 0.9, ammeter: 0.9, voltmeter: 0.9, depv: 0.95, depi: 0.95, isense: 0.5, vsense: 0.5, diode: 0.6, lamp: 0.95, schottky: 0.6, zener: 0.6, led: 0.6 };
 
   // drawn extent of a few symbols beyond HALF, on the local −y (up) and +y (down) sides
-  const SIDE_EXT = { lamp: (c) => (c.props.look === 'lamp_bulb' ? [2.1, 0.45] : null), button: [1.6, 0.75], switch: (c) => [1.05, C.clocked(c) ? 1.0 : 0.3], isense: [0.98, 0.55], vsense: [0.68, 0.55] };
+  const SIDE_EXT = { lamp: (c) => (c.props.look === 'lamp_bulb' ? [2.1, 0.45] : null), button: [1.6, 0.75], switch: (c) => [1.05, C.driven(c) ? 1.0 : 0.3], isense: [0.98, 0.55], vsense: [0.68, 0.55] };
   function worldDir(comp, dx, dy) {
     const m = localMatrix(comp);
     return [m[0] * dx + m[2] * dy, m[1] * dx + m[3] * dy];
@@ -355,13 +355,15 @@
       let fg = col.fg;
       // (an electrotechnics sheet: always, a diode conducts or not at the instant t of the period shown)
       if ((st.animate || (S.pw && C.isDiode(c))) && res && res.ok && res.el[c.id]) fg = stateColor(c, res.el[c.id], S.flow) || col.fg;
+      // (a switch worked by a voltage: drawn as the solution shown has it, closed or open)
+      if (C.vdriven(c)) { const r = res && res.ok && (c.type === 'spdt' ? res.el[c.id + '#a'] : res.el[c.id]); C.vsw.set(c.id, !!(r && r.state === 'on')); }
       drawSymbol(this, c, view, hl || (onSide && !selected) ? col.port : selected ? col.sel : bad ? col.err : fg, st.style, lw, lit);
     }
 
     // a dependent source and its sensor: a dashed link while one of them is selected or hovered
     for (const c of S.circuit.comps) {
-      if (!C.isDep(c)) continue;
-      const m = C.ctrlOf(c, S.circuit);
+      if (!C.isDep(c) && !C.vdriven(c)) continue;
+      const m = C.isDep(c) ? C.ctrlOf(c, S.circuit) : C.vctrlOf(c, S.circuit);
       if (!m) continue;
       const on = (id) => S.sel.has(id) || (S.hover && S.hover.id === id);
       if (!on(c.id) && !on(m.id)) continue;

@@ -88,7 +88,7 @@
       app.circuit.comps.filter(C.varying).map(c => c.props), tempC()]);
     const icOf = (net) => JSON.stringify(net.ckt.elements.filter(T.isDyn).map(el => [el.id, el.v0 || 0, el.i0 || 0]));
     // (the switches thrown by hand: those worked by a clock are part of the circuit)
-    const hand = (c) => (C.isSwitch(c) || c.type === 'spdt') && !C.clocked(c);
+    const hand = (c) => (C.isSwitch(c) || c.type === 'spdt') && !C.driven(c);
     const swOf = () => JSON.stringify(app.circuit.comps.filter(hand).map(c => [c.id, c.type === 'spdt' ? C.spdtPos(c) : C.isClosed(c)]));
     // (which element is between which nodes: when it changes, the solutions kept no longer read with this netlist)
     const topoOf = (net) => net.ckt.nodeCount + '|' + net.ckt.elements.map(el => el.id + ':' + (el.n || []).join('.')).join(',');

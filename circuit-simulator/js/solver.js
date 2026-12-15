@@ -262,6 +262,20 @@
       stamp() {},
       tc() { return [0, 0]; }
     },
+    // a switch worked by a voltage: closed (a short circuit) while the control voltage v(cn0) − v(cn1) is above
+    // the threshold vth (below it when inv), open (the leakage of an open junction) otherwise
+    SW: {
+      states: () => ['off', 'on'],
+      branches: (el, st) => (st === 'on' ? 1 : 0),
+      stamp(S, el, st, br) { if (st === 'on') S.vbr(el.n[0], el.n[1], br[0], 0, 0); else S.g(el.n[0], el.n[1], GMIN); },
+      check(el, st, sol) {
+        const u = (sol.v[el.cn[0]] - sol.v[el.cn[1]] - el.vth) * (el.inv ? -1 : 1);
+        if (st === 'on' && u < -VTOL) return { next: 'off', mag: -u };
+        if (st === 'off' && u > VTOL) return { next: 'on', mag: u };
+        return null;
+      },
+      tc(el, st, sol, br) { const i = st === 'on' ? sol.x[br[0]] : GMIN * (sol.v[el.n[0]] - sol.v[el.n[1]]); return [i, -i]; }
+    },
     E: {
       states: depStates,
       branches: () => 1,
@@ -559,7 +573,7 @@
       if (skip.has(el)) continue;
       const n = el.n;
       switch (el.type) {
-        case 'R': case 'V': case 'AM': case 'D': case 'VT': case 'E': case 'H': case 'LMP': case 'L': con.union(n[0], n[1]); break;
+        case 'R': case 'V': case 'AM': case 'D': case 'VT': case 'E': case 'H': case 'LMP': case 'L': case 'SW': con.union(n[0], n[1]); break;
         case 'C': if (el.tr) con.union(n[0], n[1]); break;   // (a conductance during a time step, open in DC)
         case 'Q': con.union(n[0], n[2]); con.union(n[1], n[2]); break;
         case 'M': con.union(n[1], n[2]); break;

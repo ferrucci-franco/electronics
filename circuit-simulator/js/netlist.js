@@ -57,10 +57,10 @@
     }
 
     // a closed switch is an ideal wire between its terminals (a changeover switch: between its common terminal
-    // and the contact it rests on). Not the switches worked by a clock: they are elements (see below)
+    // and the contact it rests on). Not the switches worked by a clock or a voltage: they are elements (see below)
     const closedSw = [], swPair = new Map();
     for (const c of circuit.comps) {
-      if (C.clocked(c)) continue;
+      if (C.driven(c)) continue;
       const ts = compTerms.get(c.id);
       if (C.isSwitch(c) && C.isClosed(c)) swPair.set(c.id, [ts[0], ts[1]]);
       else if (c.type === 'spdt') swPair.set(c.id, [ts[0], ts[1 + C.spdtPos(c)]]);
@@ -134,6 +134,8 @@
       const at = (t) => (C.clkOn(c, t) !== inv ? 1 : 0);
       return { type: at() ? 'AM' : 'VM', id, n, sw: true, at, T: C.wavePeriod(c), edges: C.waveEdges(c) };
     };
+    // a contact worked by a voltage: the voltage of its sensor (cn; none: 0) against a threshold (set below)
+    const vsw = (c, id, n, inv) => { const s = C.vctrlOf(c, circuit); return { type: 'SW', id, n, cn: s ? compNodes.get(s.id) : [0, 0], vth: 0, inv: (c.props.when === 'lo') !== inv, vc: c.id }; };
     for (const c of circuit.comps) {
       const n = compNodes.get(c.id), pr = c.props;
       switch (c.type) {
@@ -169,12 +171,14 @@
         // an open switch is an open circuit: a voltmeter gives the voltage across its contacts
         case 'switch': case 'button':
           if (C.clocked(c)) elements.push(clk(c, c.id, n, false));
+          else if (C.vdriven(c)) elements.push(vsw(c, c.id, n, false));
           else if (!C.isClosed(c)) elements.push({ type: 'VM', id: c.id, n });
           break;
         // changeover switch: the voltage across the open contact (common → that contact); by a clock, two
         // contacts that take turns
         case 'spdt':
           if (C.clocked(c)) { elements.push(clk(c, c.id + '#a', [n[0], n[1]], false)); elements.push(clk(c, c.id + '#b', [n[0], n[2]], true)); }
+          else if (C.vdriven(c)) { elements.push(vsw(c, c.id + '#a', [n[0], n[1]], false)); elements.push(vsw(c, c.id + '#b', [n[0], n[2]], true)); }
           else elements.push({ type: 'VM', id: c.id, n: C.spdtPos(c) ? [n[1], n[0]] : [n[0], n[2]] });   // V_AB = V(A) − V(B), whatever the position
           break;
         case 'pot': {
@@ -313,10 +317,53 @@
     }
     for (const nd of nodes) nd.name = nd.id === 0 ? '0' : (given[nd.id] || 'N' + nd.id);
 
+    thresholds(circuit, elements);
+
     return {
       ckt: { nodeCount, elements }, compNodes, compTerms, pointNode, wireNode, nodes, junctions, openTerms,
       noGround, wires, inner, points: P, nodeOf, closedSw, swPair, blocks
     };
+  }
+
+  /* The threshold of the switches worked by a voltage. Set by hand (props.th 'set'), or the middle of the two
+   * levels its sensor can read: the levels of the nodes held by the circuit, followed from the reference node
+   * through the voltage sources (their lowest and highest value over a period), the saturating dependent
+   * sources (their limits) and the outputs of the saturating op-amps (their two saturation voltages). A
+   * sensor whose two levels are not found: threshold 0 V (found: false). Kept in C.vthOf for the panel. */
+  function thresholds(circuit, elements) {
+    const sws = elements.filter(e => e.type === 'SW');
+    if (!sws.length) return;
+    const L = new Map([[0, [0, 0]]]), rel = [];
+    const range = (el) => {
+      if (!el.at) return [el.V, el.V];
+      const T = el.T || 1, ts = [];
+      for (let k = 0; k < 96; k++) ts.push(T * k / 96);
+      for (const f of el.edges || []) ts.push(T * (f + 1e-7), T * (f + 1 - 1e-7));
+      let lo = Infinity, hi = -Infinity;
+      for (const t of ts) { const v = el.at(t); if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+      return lo <= hi ? [lo, hi] : null;
+    };
+    for (const el of elements) {
+      if (el.type === 'V') { const r = range(el); if (r) rel.push([el.n[0], el.n[1], r]); }
+      else if (el.type === 'E' && el.lim) rel.push([el.n[0], el.n[1], el.lim]);
+      else if (el.type === 'OA' && el.sat && !L.has(el.n[2])) L.set(el.n[2], [el.Vneg, el.Vpos]);
+    }
+    for (let pass = 0; pass < 8; pass++) {
+      let more = false;
+      for (const [a, b, [lo, hi]] of rel) {
+        if (L.has(b) && !L.has(a)) { const q = L.get(b); L.set(a, [q[0] + lo, q[1] + hi]); more = true; }
+        else if (L.has(a) && !L.has(b)) { const q = L.get(a); L.set(b, [q[0] - hi, q[1] - lo]); more = true; }
+      }
+      if (!more) break;
+    }
+    const comps = new Map(circuit.comps.map(c => [c.id, c]));
+    for (const e of sws) {
+      const c = comps.get(e.vc), a = L.get(e.cn[0]), b = L.get(e.cn[1]);
+      const lo = a && b ? a[0] - b[1] : null, hi = a && b ? a[1] - b[0] : null;
+      const found = lo != null && hi - lo > 1e-9;
+      e.vth = c && c.props.th === 'set' ? +c.props.vth || 0 : found ? (lo + hi) / 2 : 0;
+      if (c) C.vthOf.set(c.id, { th: e.vth, lo: found ? lo : null, hi: found ? hi : null, found, set: c.props.th === 'set' });
+    }
   }
 
   /* Current in every wire piece. Inside a node the terminal currents must spread over the wire graph:

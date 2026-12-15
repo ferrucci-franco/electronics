@@ -86,6 +86,18 @@
     }
     return lost;
   };
+  /* A switch can also be worked by a voltage (props.drive 'volt'): the voltage read by a sensor v_x
+   * (props.ctrl), compared with a threshold. Closed (on contact A) while v_x is above it, or below it
+   * (props.when 'lo'): the switches of an inverter driven by a comparator (sine against triangle: SPWM).
+   * The threshold is the middle of the two levels the sensor can read (props.th 'auto': the saturation
+   * voltages of the op-amp that drives it, the two values of a square wave, …; see netlist.js), or props.vth
+   * (props.th 'set'). Such a switch is an element with two states that the solver chooses (closed, open);
+   * vsw holds the state of the last solution shown (for the drawing), vthOf the threshold found. */
+  const vdriven = (c) => (c.type === 'switch' || c.type === 'spdt') && c.props.drive === 'volt';
+  const vctrlOf = (c, circuit) => (c.props.ctrl ? circuit.comps.find(s => meterKind(s) === 'V' && s.name === c.props.ctrl) || null : null);
+  const vsw = new Map(), vthOf = new Map();
+  // worked by something else than a hand: an element of the circuit, not a wire that comes and goes
+  const driven = (c) => clocked(c) || vdriven(c);
   const clkOn = (c, t) => {
     if (c.props.hold != null) return !!c.props.hold;
     if (follows(c) && unlinked.has(c.id)) return false;
@@ -93,24 +105,30 @@
     return (ph - Math.floor(ph) < dutyOf(c)) !== (c.props.start === 'off');
   };
   const clkInv = (c) => clocked(c) && c.props.start === 'off';
-  const isClosed = (c, t) => (c.type === 'switch' ? (clocked(c) ? clkOn(c, t) : !!c.props.closed) : c.type === 'button' ? (c.props.nc === 'nc') !== pressed.has(c.id) : false);
+  const isClosed = (c, t) => (c.type === 'switch' ? (clocked(c) ? clkOn(c, t) : vdriven(c) ? !!vsw.get(c.id) : !!c.props.closed) : c.type === 'button' ? (c.props.nc === 'nc') !== pressed.has(c.id) : false);
   // changeover switch: 0 = the common terminal on contact A, 1 = on contact B
-  const spdtPos = (c, t) => (clocked(c) ? (clkOn(c, t) ? 0 : 1) : c.props.pos === 'b' ? 1 : 0);
+  const spdtPos = (c, t) => (clocked(c) ? (clkOn(c, t) ? 0 : 1) : vdriven(c) ? (vsw.get(c.id) ? 0 : 1) : c.props.pos === 'b' ? 1 : 0);
   // a switch that a tap throws (not the push button, held; not one worked by a clock)
-  const toggles = (c) => (c.type === 'switch' || c.type === 'spdt') && !clocked(c);
+  const toggles = (c) => (c.type === 'switch' || c.type === 'spdt') && !driven(c);
   const throwSwitch = (c) => { if (c.type === 'spdt') c.props.pos = c.props.pos === 'b' ? 'a' : 'b'; else c.props.closed = !c.props.closed; };
   // something of the circuit follows the time by itself: a varying source, a switch worked by a clock
   const varying = (c) => waving(c) || clocked(c);
   const clkProps = (spdt) => [
-    { key: 'drive', type: 'select', options: ['drive_man', 'drive_clk', 'drive_sync'], vals: ['man', 'clk', 'sync'], def: 'man', help: 'drive_help' },
+    { key: 'drive', type: 'select', options: ['drive_man', 'drive_clk', 'drive_sync', 'drive_volt'], vals: ['man', 'clk', 'sync', 'volt'], def: 'man', help: 'drive_help' },
     { key: 'f', unit: 'Hz', def: 1000, min: 1e-3, max: 1e7, show: ownClock },
     { key: 'duty', unit: '%', def: 50, min: 0, max: 100, show: ownClock },
     { key: 'start', type: 'select', options: spdt ? ['start_a', 'start_b'] : ['start_on', 'start_off'], vals: ['on', 'off'], def: 'on', show: ownClock },
     { key: 'link', type: 'select', def: '', show: follows },
-    { key: 'rel', type: 'select', options: ['rel_same', 'rel_inv'], vals: ['same', 'inv'], def: 'same', show: follows }
+    { key: 'rel', type: 'select', options: ['rel_same', 'rel_inv'], vals: ['same', 'inv'], def: 'same', show: follows },
+    { key: 'ctrl', type: 'select', def: '', show: vdriven },
+    { key: 'when', type: 'select', options: ['when_hi', 'when_lo'], vals: ['hi', 'lo'], def: 'hi', show: vdriven },
+    { key: 'th', type: 'select', options: ['th_auto', 'th_set'], vals: ['auto', 'set'], def: 'auto', show: vdriven },
+    { key: 'vth', unit: 'V', def: 0, min: -1e6, max: 1e6, show: c => vdriven(c) && c.props.th === 'set' }
   ];
+  // the threshold of a switch worked by a voltage: set by hand, or the one found (undefined: not found yet)
+  const vthText = (c, f) => { const o = vthOf.get(c.id); return c.props.th === 'set' ? f(+c.props.vth || 0, 'V') : o ? f(o.th, 'V') : '?'; };
   // (inv.: the sequence turned over, see props.start; a follower: the name of its leading switch)
-  const clkText = (c, f) => (follows(c) ? (c.props.rel === 'inv' ? '≠ ' : '= ') + (c.props.link || '?') : f(waveFreq(c), 'Hz') + ' · ' + Math.round(dutyOf(c) * 100) + ' %' + (clkInv(c) ? ' inv.' : ''));
+  const clkText = (c, f) => (vdriven(c) ? (c.props.ctrl || '?') + (c.props.when === 'lo' ? ' < ' : ' > ') + vthText(c, f) : follows(c) ? (c.props.rel === 'inv' ? '≠ ' : '= ') + (c.props.link || '?') : f(waveFreq(c), 'Hz') + ' · ' + Math.round(dutyOf(c) * 100) + ' %' + (clkInv(c) ? ' inv.' : ''));
   const srcValue = (c, t) => {
     // (an AC source of an electrotechnics sheet: RMS value and phase in degrees, v = √2·V·sin(2π f t + φ))
     if (c.type === 'acv') return Math.SQRT2 * (+c.props.Vrms || 0) * Math.sin(2 * Math.PI * (t === undefined ? wave.t : t) * waveFreq(c) + (+c.props.ph || 0) * Math.PI / 180);
@@ -331,14 +349,14 @@
     voltmeter: { prefix: 'VM', terms: [[-2, 0], [2, 0]], box: [-2, -1, 2, 1], defRot: 1, props: [] },
     switch: {
       prefix: 'S', terms: [[-2, 0], [2, 0]], box: [-2, -1.15, 2, 0.45],
-      props: [{ key: 'closed', type: 'bool', def: false, show: c => !clocked(c) }].concat(clkProps()),
-      valueText: (c, f, t) => (clocked(c) ? clkText(c, f) : t(c.props.closed ? 'sw_closed' : 'sw_open'))
+      props: [{ key: 'closed', type: 'bool', def: false, show: c => !driven(c) }].concat(clkProps()),
+      valueText: (c, f, t) => (driven(c) ? clkText(c, f) : t(c.props.closed ? 'sw_closed' : 'sw_open'))
     },
     // changeover switch (SPDT): the common terminal goes to contact A or to contact B
     spdt: {
       prefix: 'S', terms: [[-2, 0], [2, -1], [2, 1]], termNames: ['C', 'A', 'B'], box: [-2, -1.85, 2, 1.85],
-      props: [{ key: 'pos', type: 'select', options: ['spdt_a', 'spdt_b'], vals: ['a', 'b'], def: 'a', show: c => !clocked(c) }].concat(clkProps(true)),
-      valueText: (c, f) => (clocked(c) ? clkText(c, f) : '')
+      props: [{ key: 'pos', type: 'select', options: ['spdt_a', 'spdt_b'], vals: ['a', 'b'], def: 'a', show: c => !driven(c) }].concat(clkProps(true)),
+      valueText: (c, f) => (driven(c) ? clkText(c, f) : '')
     },
     button: {
       prefix: 'S', terms: [[-2, 0], [2, 0]], box: [-2, -1.6, 2, 0.75],
@@ -573,6 +591,13 @@
   // P.minus(x, y, s), P.text(x, y, str, size), P.arrow(x1, y1, x2, y2, head). Glyphs stay upright on screen.
   // the small square wave next to a switch worked by a clock
   // (it starts high, closed first; low when the sequence is turned over)
+  // the mark of a switch worked by a voltage: a small comparator (a triangle), with a bubble when it closes
+  // on a low voltage
+  function cmpMark(P, x, y, lo) {
+    const w = 0.28;
+    P.line([[x - w, y - w], [x + w, y], [x - w, y + w], [x - w, y - w]], 0.6);
+    if (lo) P.circle(x + w + 0.09, y, 0.09, false);
+  }
   function clkMark(P, x, y, inv) {
     const w = 0.3, h = inv ? -0.3 : 0.3;
     P.line([[x - 2 * w, y - h / 2], [x - w, y - h / 2], [x - w, y + h / 2], [x, y + h / 2], [x, y - h / 2], [x + w, y - h / 2], [x + w, y + h / 2], [x + 2 * w, y + h / 2]], 0.6);
@@ -911,6 +936,7 @@
         P.line(on ? [[-1, 0], [1.05, -0.2]] : [[-1, 0], [0.75, -0.95]]);
       }
       if (clocked(c)) clkMark(P, 0, 0.72, clkInv(c));
+      else if (vdriven(c)) cmpMark(P, 0, 0.72, c.props.when === 'lo');
     },
     // changeover switch: the blade pivots on the common contact (left) and rests on A (up) or on B (down)
     spdt(P, c, us) {
@@ -927,6 +953,7 @@
       P.text(1.5, -1.52, 'A', 0.5); P.text(1.5, 1.55, 'B', 0.5);
       // (between the two contacts: clear of the blade and of the contacts in both positions)
       if (clocked(c)) clkMark(P, 1.4, 0, clkInv(c));
+      else if (vdriven(c)) cmpMark(P, 1.4, 0, c.props.when === 'lo');
     },
     // push button with its return spring. USA: a bar on a plunger; normally open = bar above the contacts,
     // normally closed = bar under them; pressing pushes the bar down. IEC 60617: a make (NO) or break (NC,
@@ -1015,7 +1042,7 @@
     return !T.digital && !T.power;
   };
 
-  const api = { POWER_TOO, sheetOK, fmtDeg, WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, ownClock, follows, leaderOf, syncLinks, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, matrix, diagOK, toWorld, toLocal, termsOf, boxOf, terminals, hit, bounds, SYM };
+  const api = { POWER_TOO, sheetOK, fmtDeg, WAVE_T, F_DEF, wave, waving, waveFreq, wavePeriod, waveEdges, srcKey, srcValue, isDyn, TYPES, LED_COLORS, opampUp, SUP_END, SUP_X, SUP_Y0, lampState, meterKind, isDep, ctrlOf, depKind, depText, isDiode, pressed, isSwitch, isClosed, clocked, ownClock, follows, leaderOf, vdriven, vctrlOf, vsw, vthOf, driven, syncLinks, clkOn, clkInv, spdtPos, toggles, throwSwitch, varying, passiveOnly, potX, potFrac, ROT, defaults, defRef, refs, signed, flippable, matrix, diagOK, toWorld, toLocal, termsOf, boxOf, terminals, hit, bounds, SYM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).comp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -383,6 +383,23 @@
         sim: { ss: 1 }
       }
     },
+    spwm: {
+      t: { en: 'Sine PWM inverter', fr: 'Onduleur MLI sinus', es: 'Inversor PWM senoidal' },
+      d: { en: 'U1 compares a 50 Hz sine (Vs, 0.8 V) with a 1050 Hz triangle (Vt, 1 V): its output, ±15 V, is read by vx1. The four switches are worked by that voltage (S1 and S4 closed when it is high, S2 and S3 when it is low): the load sees ±100 V pulses whose width follows the sine, and the current of L1 is almost a sine of 80/|Z| ≈ 7.6 A peak. Change the amplitude of Vs (the modulation index).', fr: 'U1 compare une sinusoïde à 50 Hz (Vs, 0,8 V) à un triangle à 1050 Hz (Vt, 1 V) : sa sortie, ±15 V, est lue par vx1. Les quatre interrupteurs sont commandés par cette tension (S1 et S4 fermés quand elle est haute, S2 et S3 quand elle est basse) : la charge voit des impulsions de ±100 V dont la largeur suit la sinusoïde, et le courant de L1 est presque une sinusoïde de 80/|Z| ≈ 7,6 A crête. Changez l’amplitude de Vs (l’indice de modulation).', es: 'U1 compara una senoide de 50 Hz (Vs, 0,8 V) con una triangular de 1050 Hz (Vt, 1 V): su salida, ±15 V, la lee vx1. Las cuatro llaves se manejan con esa tensión (S1 y S4 cerradas cuando es alta, S2 y S3 cuando es baja): la carga ve pulsos de ±100 V cuyo ancho sigue a la senoide, y la corriente de L1 es casi una senoide de 80/|Z| ≈ 7,6 A pico. Cambie la amplitud de Vs (el índice de modulación).' },
+      s: {
+        c: [['vsource', 'Vdc', 4, 8, 1, { V: 100 }],
+          ['switch', 'S1', 12, 4, 1, { drive: 'volt', ctrl: 'vx1', when: 'hi' }], ['switch', 'S3', 12, 12, 1, { drive: 'volt', ctrl: 'vx1', when: 'lo' }],
+          ['switch', 'S2', 26, 4, 1, { drive: 'volt', ctrl: 'vx1', when: 'lo' }], ['switch', 'S4', 26, 12, 1, { drive: 'volt', ctrl: 'vx1', when: 'hi' }],
+          ['resistor', 'R1', 17, 8, 0, { R: 10 }], ['inductor', 'L1', 21, 8, 0, { L: 0.01 }], ['ground', '', 8, 15, 0],
+          ['vsource', 'Vt', 4, 23, 1, { V: 0, wave: 'tri', amp: 1, f: 1050 }], ['vsource', 'Vs', 10, 25, 1, { V: 0, wave: 'sine', amp: 0.8, f: 50 }],
+          ['opamp', 'U1', 17, 20, 0], ['vsense', 'vx1', 23, 23, 1], ['ground', '', 7, 29, 0]],
+        w: [[[4, 6], [4, 2], [26, 2]], [[4, 10], [4, 15], [26, 15], [26, 14]], [[12, 14], [12, 15]],
+          [[12, 6], [12, 10]], [[26, 6], [26, 10]], [[12, 8], [15, 8]], [[23, 8], [26, 8]],
+          [[4, 21], [4, 19], [14, 19]], [[10, 23], [10, 21], [14, 21]], [[4, 25], [4, 29], [10, 29], [10, 27]], [[20, 20], [23, 20], [23, 22]], [[23, 24], [23, 29], [10, 29]]],
+        sw: { y: [['L1', 'i'], ['R1', 'v']], t: 1 },
+        sim: { ss: 1 }
+      }
+    },
     buck: {
       t: { en: 'Buck converter', fr: 'Hacheur série (buck)', es: 'Fuente buck (reductor)' },
       d: { en: 'M1 switches at 20 kHz (gate drive VG, duty cycle D = 50 %); L1 and C1 smooth the pulses: V_out ≈ D·V_in. Transient shows the start-up, Steady state the ripple of the inductor current. Change the duty cycle of VG, or raise RL to 200 Ω: the current of L1 reaches zero (discontinuous conduction).', fr: 'M1 commute à 20 kHz (commande de grille VG, rapport cyclique D = 50 %) ; L1 et C1 lissent les impulsions : V_s ≈ D·V_e. Le transitoire montre le démarrage, le régime permanent l’ondulation du courant de la bobine. Changez le rapport cyclique de VG, ou montez RL à 200 Ω : le courant de L1 s’annule (conduction discontinue).', es: 'M1 conmuta a 20 kHz (excitación de compuerta VG, ciclo de trabajo D = 50 %); L1 y C1 alisan los pulsos: V_o ≈ D·V_i. El transitorio muestra el arranque, el régimen permanente el rizado de la corriente del inductor. Cambie el ciclo de trabajo de VG, o suba RL a 200 Ω: la corriente de L1 llega a cero (conducción discontinua).' },
