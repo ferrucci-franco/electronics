@@ -178,6 +178,53 @@
   }
   compute.motorStep = motorStep;
 
+  /* The flow of active power, for the dots of the flow (instead of the current, which comes and goes): along
+   * each piece of wire the mean of v·i over a period, v the voltage of its node to a reference, i its current
+   * from (x1, y1) to (x2, y2); through a two-terminal element, from each terminal to its middle, the power that
+   * goes in there. Each node passes on what it gets (Σ i = 0 at the same v), an element keeps what it absorbs
+   * (a resistor: P1 in, P2 = P1 − P out) and a source sends out what it delivers. The reference: the ground,
+   * or the neutral of a star source, or the middle of the three lines of a delta source (the power in one wire
+   * depends on it; what crosses a whole cut does not): then the neutral and a wire held at 0 V carry none.
+   * Returns [{ x1, y1, x2, y2, p }] (kept with the period it comes from). */
+  function powerFlow(app) {
+    const pw = app.pw, net = app.net;
+    if (!pw || !net || !pw.tab) return null;
+    if (pw.flow) return pw.flow;
+    const series = pw.series, wcs = pw.wcs, comps = app.circuit.comps;
+    let vref = () => 0;
+    if (!comps.some(c => c.type === 'ground')) {
+      const s3 = comps.find(c => c.type === 'src3');
+      const cn = s3 && net.compNodes.get(s3.id);
+      if (cn && cn.length > 3) vref = (r) => r.v[cn[3]] || 0;
+      else if (cn) vref = (r) => ((r.v[cn[0]] || 0) + (r.v[cn[1]] || 0) + (r.v[cn[2]] || 0)) / 3;
+    }
+    const vcache = new Map();
+    const vOf = (n) => { if (!vcache.has(n)) vcache.set(n, series((r) => (r.v[n] || 0) - vref(r))); return vcache.get(n); };
+    const out = [];
+    if (wcs[0]) for (const [id, pieces] of wcs[0]) {
+      const n = net.wireNode.get(id);
+      if (n == null) continue;
+      const v = vOf(n);
+      pieces.forEach((q, j) => {
+        const i = series((r, k) => { const x = wcs[k] && wcs[k].get(id); return x && x[j] ? x[j].i : 0; });
+        out.push({ x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, p: P.meanProd(v, i) });
+      });
+    }
+    for (const c of comps) {
+      const ts = C.terminals(c), cn = net.compNodes.get(c.id);
+      if (ts.length !== 2 || !cn || (net.blocks && net.blocks.has(c.id))) continue;
+      if (!pw.tab[0].res.el[c.id] || !pw.tab[0].res.el[c.id].tc) continue;
+      const m = [(ts[0][0] + ts[1][0]) / 2, (ts[0][1] + ts[1][1]) / 2];
+      for (let j = 0; j < 2; j++) {
+        const i = series((r) => (r.el[c.id] && r.el[c.id].tc ? r.el[c.id].tc[j] : 0));
+        out.push({ x1: ts[j][0], y1: ts[j][1], x2: m[0], y2: m[1], p: P.meanProd(vOf(cn[j]), i) });
+      }
+    }
+    pw.flow = out;
+    return out;
+  }
+  compute.powerFlow = powerFlow;
+
   // "800 W · 600 var" (the reactive power left out when it is nothing)
   const fmtU = (v, u) => U.format(v, u, { digits: 3 });
   function pqText(a) {

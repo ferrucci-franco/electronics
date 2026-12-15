@@ -995,7 +995,23 @@
     // a varying source: the reference is the largest current seen since the circuit last changed, so that the
     // dots slow down and speed up with the currents instead of always running at full speed
     if (app.timed()) { imax = Math.max(imax, app.flowPeak || 0); app.flowPeak = imax; }
-    const old = app.flow ? app.flow.segs : [];
+    // an electrotechnics sheet: the dots follow the active power (the mean over a period, steady), not the current
+    // that comes and goes: they run from the sources to the loads, the faster the more power
+    const pf = app.power() && app.pw && DCS.pwcalc.powerFlow ? DCS.pwcalc.powerFlow(app) : null;
+    if (pf) {
+      const old = app.flow && app.flow.power ? app.flow.segs : [];
+      let pmax = 0;
+      for (const q of pf) pmax = Math.max(pmax, Math.abs(q.p));
+      const fsegs = pf.map((q, k) => {
+        const a = Math.abs(q.p), f = { x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, i: q.p, len: Math.hypot(q.x2 - q.x1, q.y2 - q.y1) };
+        f.speed = !(pmax > 0) || a < pmax * 1e-4 ? 0 : app.settings.flowScale === 'log' ? Math.sign(q.p) * (1.2 + 4.8 * (Math.log10(a / pmax) + 4) / 4) : Math.sign(q.p) * Math.max(0.6, 6 * a / pmax);
+        f.phase = old[k] ? old[k].phase : 0;
+        return f;
+      });
+      app.flow = { segs: fsegs, imax, power: true, pmax };
+      return;
+    }
+    const old = app.flow && !app.flow.power ? app.flow.segs : [];
     segs.forEach((s, k) => {
       s.len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
       const a = Math.abs(s.i);

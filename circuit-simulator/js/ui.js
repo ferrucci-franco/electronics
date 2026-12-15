@@ -78,6 +78,7 @@
       const kind = app.kind(), dig = kind === 'digital';
       if (kind === kindNow) return;
       kindNow = kind;
+      { const fb = document.querySelector('#viewbar [data-show=animate]'); if (fb) fb.title = t(kind === 'power' ? 'animate_pw' : 'animate'); }
       document.body.classList.toggle('digital', dig);
       document.body.classList.toggle('power', kind === 'power');
       document.querySelectorAll('#palKind button').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
@@ -425,6 +426,9 @@
     }));
     ui.syncControls = function () {
       document.querySelectorAll('#viewbar [data-show]').forEach((b) => b.classList.toggle('on', !!app.settings[b.dataset.show]));
+      // (the flow: of the current, or on an electrotechnics sheet of the active power)
+      const fb = document.querySelector('#viewbar [data-show=animate]');
+      if (fb) fb.title = t(app.power() ? 'animate_pw' : 'animate');
       drawPalette();
     };
 

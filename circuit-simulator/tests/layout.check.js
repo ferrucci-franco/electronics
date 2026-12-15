@@ -386,6 +386,25 @@ const SCREENS = [
   ['power results, three-phase balance', async (pg) => { await power(pg, THREE); await settle(pg); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
   ['power triangles, three-phase load', async (pg) => { await power(pg, THREE); await settle(pg); await select(pg, 'Z1'); await pg.evaluate(() => DCS.app.ui.showTab('thev', true)); }, '#side'],
   // the phasor diagram: a three-phase load (its simple voltages at 0°, −120°, 120°, its currents φ behind them)
+  // (the flow of an electrotechnics sheet: the active power, P of each resistor along its line, none in the neutral)
+  ['power flow, unbalanced star', async (pg) => {
+    await example(pg, 'pwunbal');
+    await pg.evaluate(() => { DCS.app.settings.animate = true; DCS.app.ui.syncControls(); DCS.app.circuitChanged(); });
+    await pg.waitForTimeout(400);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, f = a.flow, pw = a.pw;
+      if (!f || !f.power) return 'no power flow';
+      const P = ['R1', 'R2', 'R3'].map(n => pw.el[a.circuit.comps.find(c => c.name === n).id].P);
+      const top = [-3, -1, 1].map(y => f.segs.find(s => s.y1 === y && s.y2 === y && s.x1 === 3));
+      if (top.some(s => !s)) return 'no segment on a line';
+      for (let k = 0; k < 3; k++) if (Math.abs(top[k].i - P[k]) > 0.01 * P[k] || !(top[k].speed > 0)) return 'line ' + (k + 1) + ': ' + top[k].i + ' W against ' + P[k];
+      const n = f.segs.find(s => s.x1 === 3 && s.y1 === 3);
+      if (!n || Math.abs(n.i) > 1e-6 * P[0] || n.speed) return 'power in the neutral: ' + (n && n.i);
+      if (document.querySelector('#viewbar [data-show=animate]').title !== a.t('animate_pw')) return 'title of the chip';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+  }, '#stage'],
   ['power phasors, three-phase load', async (pg) => {
     await power(pg, THREE); await settle(pg); await select(pg, 'Z1');
     await pg.evaluate(() => DCS.app.ui.showTab('phasor', true));
