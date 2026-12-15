@@ -353,7 +353,8 @@
       if (c.type === 'lamp') { const ls = C.lampState(c, res && res.el[c.id]); lit = ls ? [ls.b, ls.state === 'hot'] : [0, false]; }
       // with the flow on, diodes, transistors and op-amps show their state (a traffic light, stateColor)
       let fg = col.fg;
-      if (st.animate && res && res.ok && res.el[c.id]) fg = stateColor(c, res.el[c.id], S.flow) || col.fg;
+      // (an electrotechnics sheet: always, a diode conducts or not at the instant t of the period shown)
+      if ((st.animate || (S.pw && C.isDiode(c))) && res && res.ok && res.el[c.id]) fg = stateColor(c, res.el[c.id], S.flow) || col.fg;
       drawSymbol(this, c, view, hl || (onSide && !selected) ? col.port : selected ? col.sel : bad ? col.err : fg, st.style, lw, lit);
     }
 
@@ -644,6 +645,8 @@
               if (st.showV) lines.push({ text: fmt(pr.V, 'V'), color: col.volt, mono: true });
               if (st.showI) lines.push({ text: fmt(pr.I, 'A'), color: col.cur, mono: true });
               if (st.showP && (Math.abs(pr.P) > 1e-9 * pr.S || Math.abs(pr.Q) > 1e-9 * pr.S)) lines.push({ text: S.pw.pq(pr), color: pr.src ? col.pgen : col.pabs, mono: true });
+              // (a diode: its state at the instant t, in its colour)
+              if (r && C.isDiode(c) && c.props.model !== 'exact' && st.showState) lines.push({ text: tr('state_' + r.state), color: stateColor(c, r, S.flow) || col.muted, bold: true });
             }
           } else if (meter) {
             // a meter with a loose terminal has nothing to measure
