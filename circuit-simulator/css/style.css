@@ -962,7 +962,7 @@ body.power #viewbar [data-show=showNodes], body.power #simMode, body.power #simR
 .tri-box{flex:1 1 200px; min-width:0; max-width:260px; border:1px solid var(--border); border-radius:10px; padding:4px 6px 2px; background:var(--bg)}
 .tri-title{font-size:11.5px; font-weight:600; color:var(--muted); margin:0 0 2px}
 .tri-svg{display:block; width:100%; height:auto; color:var(--fg); overflow:visible}
-.tri-svg text{font-family:ui-sans-serif, system-ui, sans-serif; font-variant-numeric:tabular-nums}
+.tri-svg text{font-family:ui-sans-serif, system-ui, sans-serif; font-variant-numeric:tabular-nums; stroke:none}
 table.pwres{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:12.5px}
 table.pwres th, table.pwres td{padding:3px 4px; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap}
 table.pwres th:first-child{text-align:left; font-weight:500; white-space:normal}
@@ -1009,8 +1009,8 @@ body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [da
 
 /* analog or digital: the kind of sheet. The first thing of the palette, before the tools (their number changes
    with the kind of sheet, so anything after them would move), and it scrolls away with the rest */
-.pal-kind{flex:none; display:flex; flex-direction:column; justify-content:center; gap:2px; padding:0 6px 0 0; border-right:1px solid var(--border)}
-.pal-kind button{display:flex; align-items:center; justify-content:flex-start; gap:4px; flex:none; min-width:0; min-height:26px; padding:2px 7px; border:0; border-radius:8px; background:transparent; color:var(--muted); font-size:10.5px; font-weight:600; cursor:pointer; white-space:nowrap; touch-action:pan-x}
+.pal-kind{flex:none; display:flex; flex-direction:column; justify-content:center; gap:1px; padding:0 6px 0 0; border-right:1px solid var(--border)}
+.pal-kind button{display:flex; align-items:center; justify-content:flex-start; gap:4px; flex:none; min-width:0; min-height:19px; padding:1px 7px; border:0; border-radius:7px; line-height:1.15; background:transparent; color:var(--muted); font-size:10.5px; font-weight:600; cursor:pointer; white-space:nowrap; touch-action:pan-x}
 .pal-kind button svg{display:none; width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .pal-kind button:hover{background:var(--btn-hover)}
 .pal-kind button.active{background:var(--accent); color:#fff}

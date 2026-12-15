@@ -324,7 +324,12 @@ const SCREENS = [
   ['power triangles, selection', async (pg) => { await power(pg, RLAC); await settle(pg); await pg.evaluate(() => { const a = DCS.app; a.select(a.circuit.comps.filter(c => c.type !== 'acv').map(c => c.id)); a.ui.showTab('thev', true); }); }, '#side'],
   ['power triangles, wattmeter A–B pinned', async (pg) => {
     await power(pg, RLAC); await settle(pg);
-    await pg.evaluate(() => { const a = DCS.app; a.select([]); a.portPick([1, -4]); a.portPick([4, 4]); a.thevPinned = true; a.ui.updateThevMon(); document.getElementById('side').classList.remove('open'); });
+    // (as the person does it: the tool, A, a redraw, then B — A must survive the redraw)
+    await pg.evaluate(() => { const a = DCS.app; a.select([]); a.setTool('port'); a.portPick([1, -4]); });
+    await pg.waitForTimeout(200);
+    const lostA = await pg.evaluate(() => { const a = DCS.app; a.circuitChanged(); return !(a.thev && a.thev.a && a.tool === 'port'); });
+    if (lostA) throw new Error('A lost before B was picked');
+    await pg.evaluate(() => { const a = DCS.app; a.portPick([4, 4]); a.thevPinned = true; a.ui.updateThevMon(); document.getElementById('side').classList.remove('open'); });
     await pg.waitForTimeout(250);
     const bad = await pg.evaluate(() => { const m = document.querySelector('.tmon'); return !m || m.hidden ? 'the pinned triangles are not shown' : !DCS.app.port || !DCS.app.port.look ? 'no arrow at A' : ''; });
     if (bad) throw new Error(bad);
@@ -516,6 +521,26 @@ const SCREENS = [
   }, 'body'],
   // steady state: RMS values only, no time (pill, speed, play / pause) and no cursor on the oscilloscope; with a
   // diode the instant counts (when it conducts): all of them come back
+  // dragging the analyser over a three-phase line: the wires that follow it are re-routed, never along or through
+  // a wire of another node (the lines must stay three separate nodes)
+  ['move keeps the nodes', async (pg) => {
+    const SP = { c: [['src3', 'G1', 0, 0, 0, { conn: 'D' }], ['motor', 'M1', 20, -1, 0], ['analyzer', 'W1', 8, -12, 0]],
+      w: [[[3, -3], [17, -3]], [[3, -1], [17, -1]], [[3, 1], [17, 1]], [[5, -9], [5, -3]], [[7, -9], [7, -1]], [[9, -9], [9, 1]]] };
+    const wide = await pg.evaluate(() => innerWidth >= 900);
+    for (const [dx, dy] of (wide ? [[-2, 0], [-4, 2], [-5, 4], [3, 2]] : [[-2, 0]])) {
+      await power(pg, SP); await settle(pg);
+      const at = await pg.evaluate(() => { const a = DCS.app, v = a.view, r = document.getElementById('cv').getBoundingClientRect(); a.select([]); return { x: r.left + v.ox + 6 * v.scale, y: r.top + v.oy - 13 * v.scale, s: v.scale }; });
+      await pg.mouse.move(at.x, at.y); await pg.mouse.down();
+      for (let k = 1; k <= 6; k++) await pg.mouse.move(at.x + dx * at.s * k / 6, at.y + dy * at.s * k / 6);
+      await pg.mouse.up(); await pg.waitForTimeout(150);
+      const bad = await pg.evaluate(() => {
+        const a = DCS.app, n = DCS.netlist.build(a.circuit), id = (nm) => a.circuit.comps.find(c => c.name === nm).id;
+        const g = n.compNodes.get(id('G1')), w = n.compNodes.get(id('W1'));
+        return new Set(g).size !== 3 || [0, 1, 2].some(k => w[k] !== g[k]) ? 'nodes ' + g.join(',') + ' / ' + w.join(',') : '';
+      });
+      if (bad) throw new Error(`drag (${dx}, ${dy}): ${bad}`);
+    }
+  }, 'body'],
   ['power sheet, no time', async (pg) => {
     await power(pg, Object.assign({}, RLAC, { sw: { y: [['R1', 'v']], t: 1 } })); await settle(pg); await pg.waitForTimeout(400);
     const bad = await pg.evaluate(() => ['waveBtn', 'simbar', 'simTime'].filter(id => document.getElementById(id).checkVisibility()).join(', '));

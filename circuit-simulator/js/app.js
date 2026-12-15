@@ -886,8 +886,10 @@
   // an electrotechnics sheet: A on a conductor, B on the reference one, an arrow at A towards what is measured
   function powerPort() {
     const th = app.thev;
-    if (th.loadId || !th.a || !th.b) { app.thev = null; app.port = null; return; }
-    if (nodeAt(th.a) == null || nodeAt(th.b) == null) { app.thev = null; app.port = null; return; }
+    if (th.loadId || !th.a) { app.thev = null; app.port = null; return; }
+    if (nodeAt(th.a) == null || (th.b && nodeAt(th.b) == null)) { app.thev = null; app.port = null; return; }
+    // (A picked, B not yet: A stays, marked)
+    if (!th.b) { app.port = { a: th.a, b: null }; return; }
     const ar = app.ui && app.ui.pw ? app.ui.pw.abArrow() : null;
     app.port = { a: th.a, b: th.b, look: ar ? [[ar.dx, ar.dy], null] : null };
   }

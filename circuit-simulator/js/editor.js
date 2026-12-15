@@ -665,6 +665,15 @@
   Editor.prototype.startMove = function (g) {
     const app = this.app;
     g.freeBefore = DCS.tidy.freeEnds(app.circuit);
+    // the nodes before the move: a wire re-routed while it follows must not touch another node
+    try {
+      const net0 = DCS.netlist.build(app.circuit);
+      g.wn = new Map();
+      for (const w of app.circuit.wires) g.wn.set(w, net0.wireNode.get(w.id));
+      g.tn = new Map();
+      for (const c of app.circuit.comps) g.tn.set(c, net0.compNodes.get(c.id) || []);
+      g.net0 = net0;
+    } catch (e) { g.wn = null; }
     // a dragged vertex moves alone: no component and no rigid wire, only the wire ends at that point
     const comps = g.vertex ? [] : app.circuit.comps.filter(c => app.sel.has(c.id));
     let wires = g.vertex ? [] : app.circuit.wires.filter(w => app.sel.has(w.id));
@@ -752,6 +761,7 @@
         if (!touchesTerm && !onWire && !bridgeAt.has(k)) continue;
         const w = { id: app.newWireId(), x1: x, y1: y, x2: x, y2: y };
         app.circuit.wires.push(w);
+        if (g.wn) g.wn.set(w, g.net0.nodeOf(x, y));
         g.orig.push({ obj: w, pos: { x1: x, y1: y, x2: x, y2: y }, added: true });
         g.stretch.push({ w, both: false, F: [x, y], M: [x, y], x1: x, y1: y, x2: x, y2: y });
       }
@@ -796,13 +806,65 @@
           if (slid.get(k)) F = slid.get(k);
         }
       }
-      const path = (F[0] === M[0] && F[1] === M[1]) || F[0] === M[0] || F[1] === M[1] ? [F, M] : this.lPath(F, M, horiz);
+      let path = (F[0] === M[0] && F[1] === M[1]) || F[0] === M[0] || F[1] === M[1] ? [F, M] : this.lPath(F, M, horiz);
+      // (a path that would run along, end on or pass through a wire or a terminal of another node: another one)
+      const own = g.wn ? g.wn.get(s.w) : null;
+      if (own != null && this.contacts(g, path, own, s.w, M)) path = this.safePath(g, F, M, path, own, s.w);
       s.w.x1 = path[0][0]; s.w.y1 = path[0][1]; s.w.x2 = path[1][0]; s.w.y2 = path[1][1];
       for (let i = 1; i + 1 < path.length; i++) {
         const t = { id: app.newWireId(), x1: path[i][0], y1: path[i][1], x2: path[i + 1][0], y2: path[i + 1][1] };
         app.circuit.wires.push(t); g.temps.push(t);
+        if (g.wn) g.wn.set(t, own);
       }
     }
+  };
+
+  // How many contacts the path would make with another node than `own`: a wire of that node that it runs
+  // along, ends on or meets at an end, or a terminal on it. (At M, the point that the person drags, a contact is
+  // theirs: a component dropped on a wire joins it.)
+  Editor.prototype.contacts = function (g, path, own, self, M) {
+    const app = this.app;
+    const on = (x, y, p, q) => distSeg(x, y, p[0], p[1], q[0], q[1]) < 1e-9;
+    const atM = typeof M === 'function' ? M : (x, y) => !!M && x === M[0] && y === M[1];
+    let n = 0;
+    for (let i = 0; i + 1 < path.length; i++) {
+      const p = path[i], q = path[i + 1];
+      for (const w of app.circuit.wires) {
+        if (w === self) continue;
+        const nw = g.wn.get(w);
+        if (nw == null || nw === own) continue;
+        const a = [w.x1, w.y1], b = [w.x2, w.y2];
+        if ((on(a[0], a[1], p, q) && !atM(a[0], a[1])) || (on(b[0], b[1], p, q) && !atM(b[0], b[1]))) { n++; continue; }
+        if ((on(p[0], p[1], a, b) && !atM(p[0], p[1])) || (on(q[0], q[1], a, b) && !atM(q[0], q[1]))) n++;
+      }
+      for (const c of app.circuit.comps) {
+        const ns = g.tn.get(c);
+        if (!ns) continue;
+        C.terminals(c).forEach((t, j) => { if (ns[j] != null && ns[j] !== own && !atM(t[0], t[1]) && on(t[0], t[1], p, q)) n++; });
+      }
+    }
+    return n;
+  };
+  // The shortest path from F to M, of two or three straight pieces, that touches no other node; else `path`.
+  Editor.prototype.safePath = function (g, F, M, path, own, self) {
+    const cands = [];
+    const add = (pts) => {
+      const q = [];
+      for (const p of pts) if (!q.length || q[q.length - 1][0] !== p[0] || q[q.length - 1][1] !== p[1]) q.push(p);
+      if (q.length < 2) return;
+      let len = 0;
+      for (let i = 0; i + 1 < q.length; i++) len += Math.abs(q[i + 1][0] - q[i][0]) + Math.abs(q[i + 1][1] - q[i][1]);
+      cands.push({ q, cost: len + 1.5 * q.length });
+    };
+    add([F, [M[0], F[1]], M]); add([F, [F[0], M[1]], M]);
+    const xs = new Set(), ys = new Set();
+    for (let k = -8; k <= 8; k++) for (const v of [F[0], M[0], Math.round((F[0] + M[0]) / 2)]) xs.add(v + k);
+    for (let k = -8; k <= 8; k++) for (const v of [F[1], M[1], Math.round((F[1] + M[1]) / 2)]) ys.add(v + k);
+    for (const x of xs) add([F, [x, F[1]], [x, M[1]], M]);
+    for (const y of ys) add([F, [F[0], y], [M[0], y], M]);
+    cands.sort((a, b) => a.cost - b.cost);
+    for (const c of cands) if (!this.contacts(g, c.q, own, self, M)) return c.q;
+    return path;
   };
 
   // Push the corner F by `ov` (across the wires that leave it): each of those wires is carried along, its far end
@@ -902,6 +964,32 @@
       if (g.cp) app.dropCheckpoint();
       app.circuitChanged();
       return;
+    }
+    // (a wire that follows and still touches another node, which no path avoids: nothing moves, rather than
+    // a connection that was not there)
+    if (g.wn) {
+      const moved = g.stretch.filter(s => !s.both).map(s => s.w).concat(g.temps, Array.from((g.railOrig || new Map()).keys()));
+      // (what the dragged things touch where they are dropped is the person's doing: a terminal dropped on a wire)
+      const [dx, dy] = g.delta, mv = new Set();
+      for (const c of g.comps) for (const [x, y] of C.terminals(c)) mv.add(x + ',' + y);
+      for (const s of g.stretch) mv.add((s.M[0] + dx) + ',' + (s.M[1] + dy));
+      for (const w of g.wires) { mv.add(w.x1 + ',' + w.y1); mv.add(w.x2 + ',' + w.y2); }
+      const bad = moved.some(w => {
+        const own = g.wn.get(w);
+        if (own == null || (w.x1 === w.x2 && w.y1 === w.y2)) return false;
+        const end = (x, y) => ((x === w.x1 && y === w.y1) || (x === w.x2 && y === w.y2)) && mv.has(x + ',' + y);
+        return this.contacts(g, [[w.x1, w.y1], [w.x2, w.y2]], own, w, end) > 0;
+      });
+      if (bad) {
+        for (const [w, pos] of g.railOrig || []) Object.assign(w, pos);
+        for (const o of g.orig) Object.assign(o.obj, o.pos);
+        const tmp = new Set(g.temps.concat(g.orig.filter(o => o.added).map(o => o.obj)));
+        app.circuit.wires = app.circuit.wires.filter(w => !tmp.has(w));
+        if (g.cp) app.dropCheckpoint();
+        app.circuitChanged();
+        app.toast(app.t('move_blocked'));
+        return;
+      }
     }
     app.cleanWires();
     // merge the new pieces with their neighbours and trim what was left dangling behind
