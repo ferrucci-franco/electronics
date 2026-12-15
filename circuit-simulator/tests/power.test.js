@@ -455,6 +455,35 @@ for (const [name, zs] of [['Δ balanced', [{ R: 30, X: 20 }, { R: 30, X: 20 }, {
     near('analyser 3 wires Q', m.total.Q, 3 * 400 * 400 / (40 * 40 + 30 * 30) * 30, 3e-3);
     near('analyser 3 wires U12', m.U[0], 400, 1e-3);
   }
+  // 5j. the same LED lamps in star without a neutral, from a source in delta: their star point floats on the
+  // leakages while no bridge conducts (the engine must not go back and forth there). Three wires: the analyser
+  // reads the balance by the two-wattmeter method, and no harmonic of rank 3 flows in a line.
+  {
+    const s = comp('src3', 0, 0, 0, { U: 400, conn: 'D' });
+    const lamps = [-3, -1, 1].map((y) => comp('nlload', 21, y, 0, { preset: 'led', Pn: 100 }));
+    const an = comp('analyzer', 8, 12, 0);
+    const cl = [-3, -1, 1].map((y, k) => comp('clamp', 6, y, 0, { n: String(k + 1) }));
+    const ws = [wire(3, -3, 19, -3), wire(3, -1, 19, -1), wire(3, 1, 19, 1), wire(23, -3, 25, -3), wire(23, -1, 25, -1), wire(23, 1, 25, 1),
+      wire(25, -3, 25, 1),
+      wire(5, 15, 5, 17), wire(5, 17, 12, 17), wire(12, 17, 12, -3),
+      wire(7, 15, 7, 16), wire(7, 16, 13, 16), wire(13, 16, 13, -1),
+      wire(9, 15, 9, 18), wire(9, 18, 14, 18), wire(14, 18, 14, 1)];
+    const t0 = Date.now();
+    const r = run(sheet([s, an].concat(lamps, cl), ws));
+    truthy('LEDs in Y without N, delta source: steady state in ' + (Date.now() - t0) + ' ms (< 8 s)', Date.now() - t0 < 8000);
+    dress(r);
+    const la = lamps.map((z) => { const cn = r.net.compNodes.get(z.id); return P.analyze(nodeV(r.tab, cn[0], cn[1]), P.uniform(r.tab, Tp, 0, (q) => q.res.el[z.id].tc[0]), { harm: true }); });
+    const wcs = r.tab.map((q) => N.wireCurrents(r.net, q.res, S));
+    const iOf = (c) => { const pc = N.clampPiece(wcs[0], c); return pc ? P.uniform(r.tab.map((q, k) => ({ t: q.t, x: wcs[k].get(pc.id)[pc.j].i * pc.s })), Tp) : null; };
+    const cn = r.net.compNodes.get(an.id), vOf = (k) => P.uniform(r.tab, Tp, 0, (q) => q.res.v[cn[k]] || 0);
+    const m = P.meter([vOf(0), vOf(1), vOf(2)], null, cl.map(iOf));
+    truthy('LEDs without N: mode 3', m.mode === '3');
+    const Pl = la.reduce((x, q) => x + q.P, 0);
+    near('LEDs without N: analyser P = balance', m.total.P, Pl, 3e-3);
+    truthy('LEDs without N: a lamp still takes power (' + la[0].P.toFixed(1) + ' W)', la[0].P > 30);
+    const h3 = m.ph[0].harmI[2].X / m.ph[0].harmI[0].X;
+    truthy('LEDs without N: no 3rd harmonic in a line (' + (100 * h3).toFixed(2) + ' %)', h3 < 0.01);
+  }
 }
 
 console.log(fails ? fails + ' of ' + count + ' checks FAILED' : count + '/' + count + ' checks passed');

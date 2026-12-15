@@ -85,7 +85,7 @@
       }
     }
     setSources(ckt, ts);
-    const so = { prevStates: st.states, prevV: st.v && st.v.length === ckt.nodeCount ? st.v : null, tempC: opts && opts.tempC, budget: (opts && opts.budget) || 120, huge: 1e12, raw: true };
+    const so = { prevStates: st.states, prevV: st.v && st.v.length === ckt.nodeCount ? st.v : null, tempC: opts && opts.tempC, budget: (opts && opts.budget) || 120, huge: 1e12, raw: true, itol: ckt.itol };
     let res;
     try {
       res = S.solve(ckt, so);
@@ -535,7 +535,7 @@
     opts = opts || {};
     const done = [], failed = [];
     for (const pt of ps) {
-      const sub = { nodeCount: ckt.nodeCount, elements: pt.elements };
+      const sub = { nodeCount: ckt.nodeCount, elements: pt.elements, itol: ckt.itol };
       const g = opts.guess && pt.elements.filter(isDyn).every(el => opts.guess.x[el.id]) ? opts.guess : null;
       let r = steady(sub, T, Object.assign({}, opts, { guess: g }));
       if (!r.ok && g) r = steady(sub, T, Object.assign({}, opts, { guess: null }));
@@ -638,7 +638,7 @@
     let states = st.states, vprev = null;
     const f = (x) => {
       src.forEach((e, j) => { if (e.type === 'V') e.V = x[j]; else e.I = x[j]; });
-      const r = S.solve(sh, { prevStates: states, prevV: vprev, tempC: opts && opts.tempC, budget: 120, huge: 1e12 });
+      const r = S.solve(sh, { prevStates: states, prevV: vprev, tempC: opts && opts.tempC, budget: 120, huge: 1e12, itol: ckt.itol });
       if (!r.ok) return null;
       states = Object.assign({}, states, r.states); vprev = r.v;
       return els.map((el, j) => (el.type === 'C' ? r.el[el.id].i / el.C : r.el[el.id].v / el.L));

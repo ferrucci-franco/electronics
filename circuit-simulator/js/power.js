@@ -229,8 +229,10 @@
       } else el.push(e);
     }
     for (let k = 1; k < ckt.nodeCount; k++) el.push({ type: 'R', id: '~rg:' + k, n: [k, 0], R: RG });
-    return Object.assign({}, ckt, { nodeCount: nodes, elements: el });
+    // (itol: the current below which a junction is not taken to conduct backwards, for the parts held by RG)
+    return Object.assign({}, ckt, { nodeCount: nodes, elements: el, itol: ITOL_RG });
   }
+  const ITOL_RG = 1e-8;
 
   /* ---------- formatting helpers (no language: the units W, var, VA are the same in the three) ---------- */
   function fmtPow(x, unit, digits) {

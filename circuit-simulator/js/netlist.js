@@ -273,7 +273,9 @@
           const p = newNode(), hi = newNode(), lo = newNode(), id = c.id + '#';
           const D = (k, a, kk) => ({ type: 'D', id: id + 'D' + k, n: [a, kk], model: 'cvd', Vf: 0.8, rd: 0.05, Is: 1e-14, N: 1, bv: 0, rz: 0.05 });
           const els = [{ type: 'R', id: id + 'Rs', n: [n[0], p], R: q.Rs }, D(1, p, hi), D(2, n[1], hi), D(3, lo, p), D(4, lo, n[1]),
-            { type: 'C', id: id + 'C', n: [hi, lo], C: q.C, v0: 0 }, { type: 'R', id: id + 'R', n: [hi, lo], R: q.R }];
+            // (the capacitor starts charged near the peak of its rated voltage, where its steady state is: the
+            // search for the periodic regime starts close to it)
+            { type: 'C', id: id + 'C', n: [hi, lo], C: q.C, v0: 0.9 * Math.SQRT2 * (+pr.Un || 0) }, { type: 'R', id: id + 'R', n: [hi, lo], R: q.R }];
           for (const e of els) { elements.push(e); b.ids.push(e.id); e.n.forEach((m, k) => touch(b, n, m, e.id, k)); }
           b.br.push({ n: [n[0], n[1]], cur: id + 'Rs', name: '' });
           b.nl = q;

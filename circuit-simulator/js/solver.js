@@ -718,6 +718,11 @@
       const d = DEV[el.type];
       if (!d.check) return;
       const c = d.check(el, states[k], sol, sol.brIndex[k]);
+      // (itol: a junction found conducting backwards by less than this is taken as consistent. A circuit held
+      // by leakages, as the netlists of the power sheets (P.damp), has parts that float on them while no
+      // junction conducts: there a junction carries fractions of a nanoampere one way or the other, and the
+      // search would go back and forth between on and off for nothing)
+      if (c && ctx.itol && el.type === 'D' && states[k] === 'on' && c.next === 'off' && c.mag < ctx.itol * 1e3) return;
       if (c) viol.push({ k, next: c.next, alt: c.alt, mag: c.mag });
     });
     return viol;
@@ -849,7 +854,7 @@
     const N = ckt.nodeCount;
     const Vt = thermalVoltage(opts.tempC);
     const topo = analyseTopology(ckt);
-    const ctx = { noHuge: !!opts.noHuge, huge: opts.huge, raw: !!opts.raw, Vt, skip: topo.skip, floating: topo.floating, hasExact: ckt.elements.some(el => (el.type === 'D' && el.model === 'exact') || (el.type === 'Q' && el.model === 'em') || (el.type === 'M' && el.model === 'sq') || el.type === 'LMP') };
+    const ctx = { noHuge: !!opts.noHuge, huge: opts.huge, raw: !!opts.raw, itol: opts.itol || 0, Vt, skip: topo.skip, floating: topo.floating, hasExact: ckt.elements.some(el => (el.type === 'D' && el.model === 'exact') || (el.type === 'Q' && el.model === 'em') || (el.type === 'M' && el.model === 'sq') || el.type === 'LMP') };
     const result = { ok: false, issues: topo.issues.slice(), Vt };
     if (topo.issues.some(i => i.level === 'error')) return result;
 

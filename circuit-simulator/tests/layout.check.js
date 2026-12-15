@@ -579,6 +579,16 @@ const SCREENS = [
       return Math.abs(m.total.P - P) < 0.005 * P ? '' : 'P = ' + m.total.P + ', balance ' + P;
     });
     if (bad) throw new Error(bad);
+    // (the same from a source in delta: it has no N; three wires, P read by the two-wattmeter method)
+    const sd = JSON.parse(JSON.stringify(spec)); sd.c[0][5] = Object.assign({}, sd.c[0][5], { conn: 'D' });
+    await power(pg, sd); await settle(pg);
+    const badD = await pg.evaluate(() => {
+      const a = DCS.app, id = (n) => a.circuit.comps.find(q => q.name === n).id, m = a.pw.meters[id('W1')];
+      if (m.mode !== '3') return 'delta: mode ' + m.mode;
+      const P = ['Z1', 'Z2', 'Z3'].reduce((s, n) => s + a.pw.el[id(n)].P, 0);
+      return Math.abs(m.total.P - P) < 0.005 * P ? '' : 'delta: P = ' + m.total.P + ', balance ' + P;
+    });
+    if (badD) throw new Error(badD);
     await select(pg, 'W1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true));
   }, '#side'],
   // the oscilloscope of a power sheet: the RMS values and the mean power as dashed levels (on by default)

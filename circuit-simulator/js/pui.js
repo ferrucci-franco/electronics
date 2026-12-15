@@ -115,6 +115,8 @@
         if (pc && first) { const w = wireCur.get(pc.id)[pc.j].wave; iL[n] = pc.s > 0 ? w : w.map(x => -x); }
       }
       const m = P.meter([vOf(0), vOf(1), vOf(2)], vOf(3), iL);
+      // (rounding left over from the engine, nvar beside kW: shown as 0)
+      if (m.mode) for (const a of [m.total].concat(m.ph)) for (const k of ['P', 'Q', 'D']) if (a[k] != null && Math.abs(a[k]) < 1e-7 * Math.max(a.S || 0, 1e-12)) a[k] = 0;
       m.wired = wired; m.clamps = clamps; m.has = iL.map(x => !!x);
       m.v = [0, 1, 2, 3].map(vOf); m.i = iL;
       out[a.id] = m;
