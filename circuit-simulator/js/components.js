@@ -621,6 +621,11 @@
       if (neutral) P.circle(x, y, 0.13, true);
     }
   }
+  // the sockets of the clamps of an analyser (on the right) and its inputs of voltage (at the bottom)
+  function anSockets(P) {
+    [-3, -2, -1].forEach((y, k) => { P.line([[4, y], [5, y]]); P.text(3.3, y, 'I' + (k + 1), 0.42); });
+    [-3, -1, 1, 3].forEach((x, k) => { P.line([[x, 2.4], [x, 3]]); P.circle(x, 1.85, 0.22, false); P.text(x, 1.25, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
+  }
   const SYM = {
     resistor(P, c, us) {
       if (us) {
@@ -696,16 +701,15 @@
     analyzer(P) {
       P.poly([[-4, -3.4], [4, -3.4], [4, 2.4], [-4, 2.4]], false);
       // the screen
+      // (solved: what it reads, on a wide screen; else, or too small to be read, a wave and a spectrum)
+      if (P.lit && P.readout(-3.5, -3.0, 2.6, 0.75, P.lit)) { P.poly([[-3.6, -3.05], [2.75, -3.05], [2.75, 0.8], [-3.6, 0.8]], false); return anSockets(P); }
       P.poly([[-3.4, -2.9], [1.4, -2.9], [1.4, 0.7], [-3.4, 0.7]], false);
       const pts = [];
       for (let k = 0; k <= 16; k++) pts.push([-3.0 + 2.0 * k / 16, -1.9 - 0.55 * Math.sin(Math.PI * 2 * k / 16)]);
       P.line(pts, 0.7);
       [[-0.6, 0.9], [-0.2, 0.5], [0.2, 0.3], [0.6, 0.2], [1.0, 0.12]].forEach(([x, h]) => P.line([[x, 0.35], [x, 0.35 - 1.6 * h]], 1.6));
       P.text(-2.0, 0.05, 'P Q S', 0.42);
-      // the sockets of the clamps, on the right
-      [-3, -2, -1].forEach((y, k) => { P.line([[4, y], [5, y]]); P.text(3.3, y, 'I' + (k + 1), 0.42); });
-      // the inputs of voltage
-      [-3, -1, 1, 3].forEach((x, k) => { P.line([[x, 2.4], [x, 3]]); P.circle(x, 1.85, 0.22, false); P.text(x, 1.25, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
+      anSockets(P);
     },
     clamp(P) {
       // the jaw around the conductor, the arrow along it, and its lead (wired to the analyser)

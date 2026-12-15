@@ -121,6 +121,38 @@
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(str, sx, sy + 0.5);
       },
+      /* rows of readings in the local box (x0, y0)–(x1, y1), upright on screen whatever the rotation: a label on the
+       * left, its value on the right (mono). false when the box is too small on screen to be read */
+      readout(x0, y0, x1, y1, o) {
+        const cs = [screen(x0, y0), screen(x1, y0), screen(x1, y1), screen(x0, y1)];
+        const L = Math.min(...cs.map(p => p[0])), R0 = Math.max(...cs.map(p => p[0])), Tp = Math.min(...cs.map(p => p[1])), B = Math.max(...cs.map(p => p[1]));
+        const pad = Math.max(2, (R0 - L) * 0.05), w = R0 - L - 2 * pad, h = B - Tp - 2 * pad;
+        const n = (o.rows ? o.rows.length : 1) + (o.head ? 1 : 0);
+        let fs = Math.min(h / (n * 1.2), w / 9.5, 13);
+        if (o.msg) fs = Math.min(h / 2.4, w / Math.max(6, o.msg.length * 0.62), 13);
+        if (fs < 6.5) return false;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textBaseline = 'middle';
+        if (o.msg) {
+          ctx.fillStyle = col.muted; ctx.textAlign = 'center'; ctx.font = `600 ${fs * 1.3}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.fillText('– – –', (L + R0) / 2, (Tp + B) / 2 - fs * 0.75);
+          ctx.font = `600 ${fs}px ui-sans-serif, system-ui, sans-serif`; ctx.fillText(o.msg, (L + R0) / 2, (Tp + B) / 2 + fs * 0.8);
+          return true;
+        }
+        const lh = Math.min(fs * 1.5, h / n), top = Tp + pad + (h - lh * n) / 2 + lh / 2;
+        let k = 0;
+        if (o.head) {
+          ctx.fillStyle = col.muted; ctx.textAlign = 'left'; ctx.font = `600 ${fs * 0.9}px ui-sans-serif, system-ui, sans-serif`;
+          ctx.fillText(o.head, L + pad, top);
+          if (o.warn) { ctx.fillStyle = col.err; ctx.textAlign = 'right'; ctx.fillText('⚠', R0 - pad, top); }
+          k = 1;
+        }
+        for (const [lab, val, c] of o.rows) {
+          const y = top + lh * k++;
+          ctx.fillStyle = col.muted; ctx.textAlign = 'left'; ctx.font = `600 ${fs}px ui-sans-serif, system-ui, sans-serif`; ctx.fillText(lab, L + pad, y);
+          ctx.fillStyle = c || color; ctx.textAlign = 'right'; ctx.font = `500 ${fs}px ui-monospace, SFMono-Regular, Menlo, monospace`; ctx.fillText(val, R0 - pad, y);
+        }
+        return true;
+      },
       // two short lines, one over the other, centred on (x, y): upright on screen whatever the rotation
       stack(x, y, top, bottom, size, size2) {
         const [sx, sy] = screen(x, y), a = Math.max(7, size * s), b = Math.max(7, size2 * s);
@@ -138,6 +170,18 @@
     C.SYM[comp.type](P, comp, style !== 'iec');
     // (in diagonal: the leads go on to the terminals, at ±2√2 along the axis)
     if (comp.diag) { const e = 2 * Math.SQRT2; P.line([[-e, 0], [-2, 0]]); P.line([[2, 0], [e, 0]]); }
+  }
+
+  /* what the screen of an analyser shows: the totals it reads (single-phase: also V and I), or that it is not
+   * wired; warn: something about its wiring is wrong (the panel says what) */
+  function anScreen(m, fmt, tr) {
+    const tx = (k) => (tr ? tr(k) : k);
+    if (!m || !m.mode) return { msg: tx('an_mode_none') };
+    const T = m.total, pf = (x) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(3).replace('.', U.isComma() ? ',' : '.');
+    const rows = [];
+    rows.push(['P', fmt(T.P, 'W'), col.pabs], ['Q', fmt(T.Q, 'var')], ['S', fmt(T.S, 'VA')], [tx('an_PF'), T.S > 0 ? pf(T.PF) : '—']);
+    const warn = m.clamps.some(q => !q.on || q.dup) || (m.mode === '1' ? !m.has[m.k] : !m.has.every(Boolean));
+    return { rows, head: m.mode === '1' ? 'L' + (m.k + 1) + '–N' : m.mode === '3N' ? '3~ + N' : '3~', warn };
   }
 
   const DIODES = new Set(['diode', 'zener', 'schottky']);
@@ -351,6 +395,8 @@
       if (c.type === 'rgbled' && res && res.el[c.id] && res.el[c.id].ch) lit = res.el[c.id].ch.map(q => Math.max(0, Math.min(1, q.i / c.props.Imax)));
       if (c.type === 'led') lit = [res && res.el[c.id] ? Math.max(0, Math.min(1, res.el[c.id].i / c.props.Imax)) : 0];
       if (c.type === 'lamp') { const ls = C.lampState(c, res && res.el[c.id]); lit = ls ? [ls.b, ls.state === 'hot'] : [0, false]; }
+      // (the analyser: its readings on its own screen)
+      if (c.type === 'analyzer' && S.pw) lit = anScreen(S.pw.meters && S.pw.meters[c.id], fmt, S.tr);
       // with the flow on, diodes, transistors and op-amps show their state (a traffic light, stateColor)
       let fg = col.fg;
       // (an electrotechnics sheet: always, a diode conducts or not at the instant t of the period shown)
@@ -593,7 +639,8 @@
     // the panel); a clamp: its name only (its number is on its symbol)
     if (c.type === 'analyzer' || c.type === 'clamp') {
       const m = c.type === 'analyzer' && S.pw && S.pw.meters && S.pw.meters[c.id];
-      const lines = m && m.mode ? [{ text: (m.mode === '1' ? 'P ' : 'P\u03a3 ') + fmt(m.total.P, 'W'), color: col.pabs, mono: true, box: true }] : [];
+      // (zoomed out too far for its screen to be read: the total active power beside it)
+      const lines = m && m.mode && S.view.scale < 12 ? [{ text: (m.mode === '1' ? 'P ' : 'P\u03a3 ') + fmt(m.total.P, 'W'), color: col.pabs, mono: true, box: true }] : [];
       const [x0, y0, x1, y1] = T.box, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
       const at = (lx, ly, dx, dy, ls) => { const p = C.toWorld(c, lx, ly); return { wx: p[0], wy: p[1], dir: worldDir(c, dx, dy), lines: ls }; };
       const all = c.type === 'clamp' ? [] : nameLines.concat(lines);
