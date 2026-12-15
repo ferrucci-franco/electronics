@@ -588,9 +588,10 @@
       d: { en: 'Three groups of LED lamps in star: the current comes in short peaks (PF ≈ 0.56, THD ≈ 140 %). Their harmonics 3, 9, 15… add up in the neutral, which carries more than a line. The analyser is wired with its clamps: select it (Phasors, Spectrum tabs); turn a clamp over and its phase reads a negative P.', fr: 'Trois groupes de lampes LED en étoile : le courant vient par pointes (FP ≈ 0,56, THD ≈ 140 %). Leurs harmoniques 3, 9, 15… s’ajoutent dans le neutre, qui porte plus qu’une ligne. L’analyseur est branché avec ses pinces : sélectionnez-le (onglets Phaseurs, Spectre) ; retournez une pince et sa phase lit une P négative.', es: 'Tres grupos de lámparas LED en estrella: la corriente llega en picos (FP ≈ 0,56, THD ≈ 140 %). Sus armónicos 3, 9, 15… se suman en el neutro, que lleva más que una línea. El analizador está conectado con sus pinzas: selecciónelo (pestañas Fasores, Espectro); dé vuelta una pinza y su fase lee una P negativa.' },
       s: Object.assign({
         c: [['src3', 'G1', 0, 0, 0], ['nlload', 'Z1', 18, 4, 1, { preset: 'led', Pn: 100 }], ['nlload', 'Z2', 22, 4, 1, { preset: 'led', Pn: 100 }], ['nlload', 'Z3', 26, 4, 1, { preset: 'led', Pn: 100 }],
-          ['analyzer', 'W1', 9, 14, 0], ['clamp', 'K1', 7, -3, 0, { n: '1' }], ['clamp', 'K2', 7, -1, 0, { n: '2' }], ['clamp', 'K3', 7, 1, 0, { n: '3' }]],
-        w: [[[12, 17], [12, 18], [14, 18], [14, 8]], [[3, -3], [18, -3], [18, 2]], [[3, -1], [22, -1], [22, 2]], [[3, 1], [26, 1], [26, 2]], [[18, 6], [22, 6], [26, 6]], [[3, 3], [3, 8], [14, 8], [14, 6], [18, 6]],
-          [[10, 17], [10, 19], [17, 19], [17, 1]], [[8, 17], [8, 20], [16, 20], [16, -1]], [[6, 17], [6, 21], [15, 21], [15, -3]]],
+          ['analyzer', 'W1', 9, -12, 0], ['clamp', 'K1', 16, -3, 0, {}, true], ['clamp', 'K2', 20, -1, 0, {}, true], ['clamp', 'K3', 24, 1, 0, {}, true]],
+        w: [[[3, -3], [18, -3], [18, 2]], [[3, -1], [22, -1], [22, 2]], [[3, 1], [26, 1], [26, 2]], [[18, 6], [22, 6], [26, 6]], [[3, 3], [3, 8], [14, 8], [14, 6], [18, 6]],
+          [[6, -9], [6, -3]], [[8, -9], [8, -1]], [[10, -9], [10, 1]], [[12, -9], [12, 8]],
+          [[14, -15], [16, -15], [16, -4]], [[14, -14], [20, -14], [20, -2]], [[14, -13], [24, -13], [24, 0]]],
         sw: { y: [['Z1', 'i']], t: 1 }
       }, PW)
     }

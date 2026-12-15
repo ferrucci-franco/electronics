@@ -288,16 +288,18 @@
       valueText: (c, f, tr) => (tr ? tr('nls_' + c.props.preset) : c.props.preset) + ' · ' + f(c.props.Pn, 'W')
     },
     /* The power analyser (electrotechnics sheets), wired by the student as the real instrument: four inputs of
-     * voltage (L1, L2, L3, N, at the bottom) and three clamps (type clamp) put on the conductors. It draws no
-     * current; what it reads is worked out from one period of the steady state (P.meter). */
+     * voltage (L1, L2, L3, N, at the bottom) and three sockets I1, I2, I3 (on the right) for the leads of its
+     * clamps (type clamp) put on the conductors. It draws no current; what it reads is worked out from one period
+     * of the steady state (P.meter). */
     analyzer: {
-      prefix: 'W', power: true, terms: [[-3, 3], [-1, 3], [1, 3], [3, 3]], termNames: ['L1', 'L2', 'L3', 'N'], box: [-4.2, -3.6, 4.2, 3],
+      prefix: 'W', power: true, terms: [[-3, 3], [-1, 3], [1, 3], [3, 3], [5, -3], [5, -2], [5, -1]], termNames: ['L1', 'L2', 'L3', 'N', 'I1', 'I2', 'I3'], box: [-4.2, -3.6, 5, 3],
       props: []
     },
-    // a clamp of the analyser: on a wire, its arrow along the wire (the positive direction of the current)
+    // a clamp of the analyser: on a wire, its arrow along the wire (the positive direction of the current); its
+    // lead (one terminal, a step from the wire) is wired to a socket I1, I2 or I3 of the analyser
     clamp: {
-      prefix: 'K', power: true, terms: [], box: [-0.75, -1.3, 1.05, 0.65],
-      props: [{ key: 'n', type: 'select', options: ['clamp_1', 'clamp_2', 'clamp_3'], vals: ['1', '2', '3'], def: '1' }]
+      prefix: 'K', power: true, terms: [[0, 1]], termNames: ['I'], box: [-0.75, -1.3, 0.75, 1],
+      props: []
     },
     lamp: {
       prefix: 'LP', terms: [[-2, 0], [2, 0]], box: [-2, -2.1, 2, 1.0],
@@ -675,18 +677,17 @@
       P.line(pts, 0.7);
       [[-0.6, 0.9], [-0.2, 0.5], [0.2, 0.3], [0.6, 0.2], [1.0, 0.12]].forEach(([x, h]) => P.line([[x, 0.35], [x, 0.35 - 1.6 * h]], 1.6));
       P.text(-2.0, 0.05, 'P Q S', 0.42);
-      // the sockets of the clamps
-      [-2.2, -1.0, 0.2].forEach((y, k) => { P.circle(2.55, y, 0.36, false); P.text(3.4, y, 'I' + (k + 1), 0.42); });
+      // the sockets of the clamps, on the right
+      [-3, -2, -1].forEach((y, k) => { P.line([[4, y], [5, y]]); P.text(3.3, y, 'I' + (k + 1), 0.42); });
       // the inputs of voltage
       [-3, -1, 1, 3].forEach((x, k) => { P.line([[x, 2.4], [x, 3]]); P.circle(x, 1.85, 0.22, false); P.text(x, 1.25, ['L1', 'L2', 'L3', 'N'][k], 0.42); });
     },
-    clamp(P, c) {
-      // the jaw around the conductor, the arrow along it, the number of the clamp
+    clamp(P) {
+      // the jaw around the conductor, the arrow along it, and its lead (wired to the analyser)
       P.circle(0, 0, 0.55, false);
       P.line([[-0.2, -0.52], [0.2, -0.52]], 1.4);
-      // (the number after the arrow: clamps on wires two steps apart keep clear of each other)
-      P.arrow(-0.7, -0.95, 0.3, -0.95, 0.3);
-      P.text(0.72, -0.95, (c && c.props && c.props.n) || '1', 0.5);
+      P.arrow(-0.5, -0.95, 0.5, -0.95, 0.3);
+      P.line([[0, 0.55], [0, 1]]);
     },
     plate1(P) {
       P.line([[-2, 0], [-1.2, 0]]); P.line([[1.2, 0], [2, 0]]);

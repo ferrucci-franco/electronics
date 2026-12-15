@@ -83,29 +83,34 @@
   }
   /* The analysers (power sheets): what each one reads, wired as the student wired it (nothing corrected).
    * Its voltage inputs L1 L2 L3 N: the potentials of the points they are wired to (an input not wired is not
-   * read); its clamps: the clamps of the sheet nearest to it, I1…I3 by their number, each the current of the
-   * wire it sits on in the direction of its arrow. { id → { mode, ph, total, U, wired, clamps: [{ c, on }] } }.
-   * A clamp is the one of a single analyser; two clamps with the same number: the first one counts. */
+   * read); its clamps: those whose lead is wired to its sockets I1…I3, each the current of the wire it sits on
+   * in the direction of its arrow. { id → { mode, ph, total, U, wired, clamps: [{ c, n, on, dup }] } }.
+   * Two clamps on one socket: the first one counts. */
   function meterCalc(app, net, wireCur, series) {
     const ans = app.circuit.comps.filter(c => c.type === 'analyzer');
     if (!ans.length) return {};
     const out = {};
     const open = new Set(net.openTerms.map(o => o[0] + ',' + o[1]));
+    const isOpen = (p) => open.has(p[0] + ',' + p[1]);
+    // each clamp belongs to the analyser whose socket I1, I2 or I3 its lead is wired to (the node of the lead)
     const own = new Map(ans.map(a => [a.id, []]));
     for (const k of app.circuit.comps) {
       if (k.type !== 'clamp') continue;
-      let best = null, bd = Infinity;
-      for (const a of ans) { const d = Math.hypot(a.x - k.x, a.y - k.y); if (d < bd) { bd = d; best = a; } }
-      own.get(best.id).push(k);
+      const kt = C.terminals(k)[0], kn = (net.compNodes.get(k.id) || [])[0];
+      if (!kt || isOpen(kt) || kn == null) continue;
+      for (const a of ans) {
+        const cn = net.compNodes.get(a.id) || [], ts = C.terminals(a);
+        for (let s = 0; s < 3; s++) if (cn[4 + s] === kn && ts[4 + s] && !isOpen(ts[4 + s])) own.get(a.id).push({ k, n: s });
+      }
     }
     for (const a of ans) {
       const cn = net.compNodes.get(a.id) || [];
-      const wired = C.terminals(a).map(p => !open.has(p[0] + ',' + p[1]) && cn.length > 0);
+      const wired = C.terminals(a).map(p => !isOpen(p) && cn.length > 0);
       const vOf = (k) => (wired[k] ? series((r) => r.v[cn[k]] || 0) : null);
       const clamps = [], iL = [null, null, null];
-      for (const k of own.get(a.id)) {
-        const n = +k.props.n - 1, pc = N.clampPiece(wireCur, k);
-        const first = n >= 0 && n < 3 && !clamps.some(q => q.n === n && q.on);
+      for (const { k, n } of own.get(a.id)) {
+        const pc = N.clampPiece(wireCur, k);
+        const first = !clamps.some(q => q.n === n && q.on);
         clamps.push({ c: k, n, on: !!pc, dup: !first && !!pc });
         if (pc && first) { const w = wireCur.get(pc.id)[pc.j].wave; iL[n] = pc.s > 0 ? w : w.map(x => -x); }
       }

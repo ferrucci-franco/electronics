@@ -460,7 +460,8 @@ const SCREENS = [
   // a clamp turned over: a negative power on its phase (the error shown, not corrected)
   ['power analyser, clamp turned over', async (pg) => {
     const spec = JSON.parse(JSON.stringify(LEDS));
-    spec.c.find(q => q[1] === 'K2')[4] = 2;
+    // (turned over: mirrored left ↔ right, its lead still on the same side)
+    { const k2 = spec.c.find(q => q[1] === 'K2'); k2[4] = 2; k2[6] = false; }
     await power(pg, spec); await settle(pg);
     const bad = await pg.evaluate(() => { const a = DCS.app, m = a.pw.meters[a.circuit.comps.find(q => q.name === 'W1').id]; return m.ph[1].P < 0 && m.ph[0].P > 0 ? '' : 'P2 = ' + m.ph[1].P; });
     if (bad) throw new Error(bad);
@@ -469,7 +470,7 @@ const SCREENS = [
   // without the neutral input: three wires, the totals only (and they are still those of the balance)
   ['power analyser, three wires', async (pg) => {
     const spec = JSON.parse(JSON.stringify(LEDS));
-    spec.w = spec.w.filter(w => !(w[0][0] === 12 && w[0][1] === 17));
+    spec.w = spec.w.filter(w => !(w[0][0] === 12 && w[0][1] === -9));
     await power(pg, spec); await settle(pg);
     const bad = await pg.evaluate(() => {
       const a = DCS.app, id = (n) => a.circuit.comps.find(q => q.name === n).id, m = a.pw.meters[id('W1')];
@@ -587,9 +588,10 @@ const DIAG_Y = { c: [['src3', 'G1', 0, 0, 0], ['resistor', 'R1', 20, -3, 1, { R:
 /* three LED lamps of 100 W in Y with the neutral, a power analyser wired on the lines (L1 L2 L3 N), its three
  * clamps on the lines, their arrows toward the lamps */
 const LEDS = { c: [['src3', 'G1', 0, 0, 0], ['nlload', 'Z1', 18, 4, 1, { preset: 'led', Pn: 100 }], ['nlload', 'Z2', 22, 4, 1, { preset: 'led', Pn: 100 }], ['nlload', 'Z3', 26, 4, 1, { preset: 'led', Pn: 100 }],
-  ['analyzer', 'W1', 9, 14, 0], ['clamp', 'K1', 7, -3, 0, { n: '1' }], ['clamp', 'K2', 7, -1, 0, { n: '2' }], ['clamp', 'K3', 7, 1, 0, { n: '3' }]],
-  w: [[[12, 17], [12, 18], [14, 18], [14, 8]], [[3, -3], [18, -3], [18, 2]], [[3, -1], [22, -1], [22, 2]], [[3, 1], [26, 1], [26, 2]], [[18, 6], [22, 6], [26, 6]], [[3, 3], [3, 8], [14, 8], [14, 6], [18, 6]],
-    [[10, 17], [10, 19], [17, 19], [17, 1]], [[8, 17], [8, 20], [16, 20], [16, -1]], [[6, 17], [6, 21], [15, 21], [15, -3]]] };
+  ['analyzer', 'W1', 9, -12, 0], ['clamp', 'K1', 16, -3, 0, {}, true], ['clamp', 'K2', 20, -1, 0, {}, true], ['clamp', 'K3', 24, 1, 0, {}, true]],
+  w: [[[3, -3], [18, -3], [18, 2]], [[3, -1], [22, -1], [22, 2]], [[3, 1], [26, 1], [26, 2]], [[18, 6], [22, 6], [26, 6]], [[3, 3], [3, 8], [14, 8], [14, 6], [18, 6]],
+    [[6, -9], [6, -3]], [[8, -9], [8, -1]], [[10, -9], [10, 1]], [[12, -9], [12, 8]],
+    [[14, -15], [16, -15], [16, -4]], [[14, -14], [20, -14], [20, -2]], [[14, -13], [24, -13], [24, 0]]] };
 const power = (pg, spec, ac) => pg.evaluate(([spec, ac]) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'power', ac: ac || { f: 50, V: 230, U: 400 } }), { fit: true }); a.ui.syncControls(); }, [spec, ac]);
 const settle = async (pg) => { for (let k = 0; k < 40 && !(await pg.evaluate(() => !!DCS.app.pw)); k++) await pg.waitForTimeout(100); };
 

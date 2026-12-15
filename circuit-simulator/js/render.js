@@ -375,26 +375,6 @@
       ctx.globalAlpha = 1;
     }
 
-    // the clamps of an analyser: a thin dotted line from each clamp to its socket on the nearest analyser
-    // (the lead of the clamp, not a wire: it carries no current of the circuit)
-    {
-      const ans = S.circuit.comps.filter(c => c.type === 'analyzer');
-      if (ans.length) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.lineWidth = 1.1; ctx.setLineDash([2, 4]); ctx.globalAlpha = 0.8;
-        for (const k of S.circuit.comps) {
-          if (k.type !== 'clamp') continue;
-          let a = null, bd = Infinity;
-          for (const q of ans) { const d = Math.hypot(q.x - k.x, q.y - k.y); if (d < bd) { bd = d; a = q; } }
-          const n = Math.max(0, Math.min(2, (+k.props.n || 1) - 1));
-          const p = C.toWorld(a, 2.55, -2.2 + 1.2 * n);
-          ctx.strokeStyle = (col.ph && col.ph[n]) || col.muted;
-          ctx.beginPath(); ctx.moveTo(k.x * s + view.ox, k.y * s + view.oy); ctx.lineTo(p[0] * s + view.ox, p[1] * s + view.oy); ctx.stroke();
-        }
-        ctx.setLineDash([]); ctx.globalAlpha = 1;
-      }
-    }
-
     // junction dots and open terminals
     if (net) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
