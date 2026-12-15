@@ -546,19 +546,24 @@
       }
     }
     if (!done.length) return { ok: false, reason: failed[0].reason };
-    // the solutions of every part at each instant one of them has (the others: their last one before it)
+    // the solutions of every part at each instant one of them has (the others: interpolated between their two
+    // solutions around that instant, linearly as everything between two steps; held over a jump)
     const none = noneOf(failed);
     let table = null;
     if (opts.table) {
       const ev = [];
       done.forEach((d, k) => d.r.table.forEach((e, j) => ev.push({ t: e.t, k, j })));
       ev.sort((a, b) => a.t - b.t || a.k - b.k || a.j - b.j);
-      const cur = done.map(d => d.r.table[0]);
+      const at = done.map(() => 0);
       table = [];
       for (const e of ev) {
-        cur[e.k] = done[e.k].r.table[e.j];
-        const list = cur.map((c, k) => ({ pt: done[k].pt, res: c.res }));
-        table.push({ t: e.t, res: mergeRes(ckt, list, none, cur[e.k].res.imp), st: mergeSt(cur.map(c => c.st)) });
+        at[e.k] = e.j;
+        const list = done.map((d, k) => {
+          const tb = d.r.table, a = tb[at[k]], b = tb[at[k] + 1];
+          if (k === e.k || !b || !(b.t > a.t) || !(e.t > a.t)) return { pt: d.pt, res: a.res };
+          return { pt: d.pt, res: lerpRes(a.res, b.res, Math.min(1, (e.t - a.t) / (b.t - a.t)), d.pt) };
+        });
+        table.push({ t: e.t, res: mergeRes(ckt, list, none, done[e.k].r.table[e.j].res.imp), st: mergeSt(done.map((d, k) => d.r.table[at[k]].st)) });
       }
     }
     return { ok: true, st: mergeSt(done.map(d => d.r.st)), table, failed: failed.map(f => ({ ids: f.ids, dyn: f.dyn, reason: f.reason })), err: Math.max(...done.map(d => d.r.err || 0)) };
@@ -592,6 +597,25 @@
     const fl = [].concat(...list.map(({ pt, res }) => (res.floating || []).filter(n => pt.nodes.has(n))));
     if (fl.length) out.floating = fl; else delete out.floating;
     return out;
+  }
+  // a part's solution between two of its steps: its node voltages and the numbers of its elements, linear in
+  // between (the states, the words: those of the first)
+  function lerpRes(a, b, f, pt) {
+    const mix = (x, y) => (typeof x === 'number' && typeof y === 'number' ? x + (y - x) * f : x);
+    const v = a.v.slice();
+    for (const n of pt.nodes) v[n] = mix(a.v[n], b.v[n]);
+    const el = {};
+    for (const id in a.el) {
+      const p = a.el[id], q = b.el[id];
+      if (!q || typeof p !== 'object') { el[id] = p; continue; }
+      const o = Object.assign({}, p);
+      for (const k in p) {
+        if (typeof p[k] === 'number') o[k] = mix(p[k], q[k]);
+        else if (Array.isArray(p[k]) && Array.isArray(q[k]) && p[k].every(x => typeof x === 'number')) o[k] = p[k].map((x, j) => mix(x, q[k][j]));
+      }
+      el[id] = o;
+    }
+    return Object.assign({}, a, { v, el });
   }
   function mergeSt(sts) {
     const o = Object.assign({}, sts[0], { x: {}, states: {}, eff: {} });

@@ -1405,7 +1405,8 @@
       result: app.quizHidden && app.quizHidden() ? null : app.result, overlay: app.overlay, port: app.port, flow: app.flow,
       pw: app.quizHidden && app.quizHidden() ? null : app.pw,
       wireCur: app.pw ? app.pw.wireCur : app.wireCur, hiNode: app.hiNode, badIds: app.badIds, tr: app.tp,
-      probes: app.ui && app.ui.sweep ? app.ui.sweep.probes() : null, dig: app.digital() ? app.dig : null
+      probes: app.ui && app.ui.sweep ? app.ui.sweep.probes() : null, dig: app.digital() ? app.dig : null,
+      phRefs: app.ui && app.ui.phRefs ? app.ui.phRefs() : null
     };
   }
   app.stateForRender = stateForRender;
@@ -1606,6 +1607,20 @@
       }
       if (ys.length && (sw.z === '' || ids.has(String(sw.z)))) clean.sweep.z = String(sw.z);
     }
+    // the phasor diagram of an electrotechnics sheet: what it draws, and how
+    const ph = circuit.phasor;
+    if (ph && typeof ph === 'object' && clean.kind === 'power') {
+      const ids = new Set(clean.comps.map(c => c.id));
+      const qs = (q) => (Array.isArray(q) ? q.filter(x => typeof x === 'string' && /^[A-Z][A-Z0-9]{0,2}$/.test(x)).slice(0, 12) : undefined);
+      const it = (Array.isArray(ph.it) ? ph.it : []).filter(x => x && (ids.has(String(x.id)) || (Array.isArray(x.n) && isFinite(x.n[0]) && isFinite(x.n[1])))).slice(0, 24)
+        .map(x => Object.assign(Array.isArray(x.n) ? { n: [Math.round(x.n[0]), Math.round(x.n[1])] } : { id: String(x.id) }, qs(x.q) ? { q: qs(x.q) } : {}));
+      const o = {};
+      if (it.length) o.it = it;
+      if (ph.m === 't') o.m = 't';
+      if (ph.nophi) o.nophi = 1;
+      if (Array.isArray(ph.ref) && typeof ph.ref[0] === 'string' && typeof ph.ref[1] === 'string' && ph.ref[0].length < 40) o.ref = [ph.ref[0], ph.ref[1].slice(0, 3)];
+      if (Object.keys(o).length) clean.phasor = o;
+    }
     // the simulation in time: steady state instead of the transient, the length of time of a page
     if (circuit.sim && typeof circuit.sim === 'object') {
       const o = {};
@@ -1650,6 +1665,13 @@
       if (sw.lv === true || sw.lv === false) o.s.l = sw.lv ? 1 : 0;
     }
     if (app.circuit.sim) o.m = app.circuit.sim;
+    // the phasor diagram, with the components by their place in the list
+    const ph = app.circuit.phasor;
+    if (ph) {
+      const ix = (id) => app.circuit.comps.findIndex(c => c.id === id);
+      const rk = (k) => (k.startsWith('n:') ? k : ix(k));
+      o.p = [(ph.it || []).map(x => (x.n ? ['n', x.n[0], x.n[1], x.q || null] : [ix(x.id), x.q || null])), ph.m === 't' ? 1 : 0, ph.nophi ? 1 : 0, ph.ref ? [rk(ph.ref[0]), ph.ref[1]] : null];
+    }
     if (app.circuit.kind) { o.k = app.circuit.kind; if (app.circuit.radix) o.x = app.circuit.radix; if (app.circuit.chrono) o.h = 1; }
     if (app.circuit.ac) o.a = [app.circuit.ac.f, app.circuit.ac.V, app.circuit.ac.U];
     return JSON.stringify(o);
@@ -1669,6 +1691,14 @@
       if (o.s.l === 0 || o.s.l === 1) out.sweep.lv = !!o.s.l;
     }
     if (o.m) out.sim = o.m;
+    if (Array.isArray(o.p)) {
+      const id = (i) => (out.comps[i] ? out.comps[i].id : null);
+      const q = (a) => (Array.isArray(a) ? { q: a } : {});
+      out.phasor = { it: (o.p[0] || []).map(a => (a[0] === 'n' ? Object.assign({ n: [a[1], a[2]] }, q(a[3])) : Object.assign({ id: id(a[0]) }, q(a[1])))).filter(x => x.n || x.id) };
+      if (o.p[1]) out.phasor.m = 't';
+      if (o.p[2]) out.phasor.nophi = 1;
+      if (Array.isArray(o.p[3])) { const k = typeof o.p[3][0] === 'string' ? o.p[3][0] : id(o.p[3][0]); if (k) out.phasor.ref = [k, o.p[3][1]]; }
+    }
     if (o.k) { out.kind = o.k; if (o.x) out.radix = o.x; if (o.h) out.chrono = 1; }
     if (Array.isArray(o.a)) out.ac = { f: o.a[0], V: o.a[1], U: o.a[2] };
     return out;

@@ -99,6 +99,10 @@
       drawPalette();
       syncPalFade();
       if (dig && tab === 'thev') ui.showTab('props', false);
+      // the tab of the phasors: on the electrotechnics sheets only
+      const phb = document.querySelector('.tabs [data-tab=phasor]');
+      if (phb.hidden !== (kind !== 'power')) phb.hidden = kind !== 'power';
+      if (kind !== 'power' && tab === 'phasor') ui.showTab('props', false);
     };
     function drawPalette() {
       const col = R.colors().fg;
@@ -758,7 +762,9 @@
       tab = name;
       if (name !== 'thev' && app.overlay.hl) { app.overlay.hl = null; app.requestRender(); }
       document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
-      for (const n of ['props', 'results', 'thev', 'quiz']) $('pane-' + n).hidden = n !== name;
+      for (const n of ['props', 'results', 'thev', 'phasor', 'quiz']) $('pane-' + n).hidden = n !== name;
+      // (the marks + − and the arrows of the phasor tab: on the circuit while it is open)
+      if (name !== 'phasor' && ui.ph) ui.ph.reset();
       if (open && !$('side').classList.contains('open')) { $('side').classList.add('open'); sideAuto = false; if (ui.isDocked && ui.isDocked()) app.LS.set('dcs.dockOpen', '1'); }
       ui.update();
     };
@@ -1781,6 +1787,11 @@
       if (app.overlay.hl) { app.overlay.hl = null; app.requestRender(); }
       ui.pw.triangles($('pane-thev'));
     }
+    // the Phasors tab of an electrotechnics sheet
+    function renderPh() {
+      if (quizHidden()) { hiddenNote($('pane-phasor')); return; }
+      if (ui.ph) ui.ph.render($('pane-phasor'));
+    }
     function renderThev() {
       if (quizHidden()) { hiddenNote($('pane-thev')); return; }
       const pane = $('pane-thev');
@@ -2017,6 +2028,7 @@
       if (tab === 'props') { if (dig) ui.digi.props(); else renderProps(); }
       else if (tab === 'results') { if (dig) ui.digi.results(); else renderResults(); }
       else if (tab === 'thev') { if (app.power() && ui.pw) renderTri(); else renderThev(); }
+      else if (tab === 'phasor') renderPh();
       if (ui.digi) ui.digi.update();
       // (the quiz pane draws itself, so that an answer being typed is not lost)
       ui.updateMonitor();
@@ -2039,6 +2051,13 @@
         if (app.timed() && !C.wave.paused && now - thevLast < 250) return;
         thevLast = now;
         thevRaf = requestAnimationFrame(() => { thevRaf = 0; if (!paneBusy()) { const pane = $('pane-thev'), y = pane.scrollTop; if (app.power() && ui.pw) renderTri(); else renderThev(); pane.scrollTop = y; } });
+      }
+      // (the phasors follow a value being dragged too)
+      if (tab === 'phasor' && app.power() && !thevRaf && !paneBusy()) {
+        const now = performance.now();
+        if (app.timed() && !C.wave.paused && now - thevLast < 250) return;
+        thevLast = now;
+        thevRaf = requestAnimationFrame(() => { thevRaf = 0; if (!paneBusy()) { const pane = $('pane-phasor'), y = pane.scrollTop; renderPh(); pane.scrollTop = y; } });
       }
     };
 
@@ -2655,6 +2674,9 @@
     // the part of the interface of the digital sheets (dui.js)
     if (DCS.digiUI) ui.digi = DCS.digiUI(app, ui, { button, issuesInto });
     if (DCS.powerUI) ui.pw = DCS.powerUI(app, ui, { button, issuesInto, plainText });
+    if (DCS.phasorUI) ui.ph = DCS.phasorUI(app, ui, { button, plainText });
+    // the elements whose reference marks are drawn on an electrotechnics sheet (those of the phasor tab)
+    ui.phRefs = () => (tab === 'phasor' && app.power() && ui.ph ? ui.ph.refIds() : null);
     return ui;
   }
 

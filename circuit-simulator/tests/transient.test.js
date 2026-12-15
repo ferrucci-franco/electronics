@@ -540,6 +540,22 @@ function run(ckt, t1, hmax, onStep) {
   const ck0 = { nodeCount: 2, elements: [sine(I('I1', 0, 1, 0), 0, 1e-3, 50), Cap('C1', 1, 0, 1e-6), R('R1', 1, 0, 1e5)] };
   const r0 = T.steady(ck0, 0.02, { table: true, hmax: 1e-4, until: Date.now() + 3000 });
   truthy('no drift with a mean of zero', r0.ok);
+  // three parts that step at their own instants (three RL phases on one star point, the reference): at every
+  // instant of the merged table each part is where its own solution is, not where its last step left it
+  {
+    const w = 2 * Math.PI * 50, els = [];
+    for (let k = 0; k < 3; k++) {
+      const ph = -2 * Math.PI / 3 * k;
+      els.push(Object.assign(V('E' + k, 1 + 2 * k, 0, 0), { at: (t) => 325 * Math.sin(w * t + ph), T: 0.02 }));
+      els.push(R('R' + k, 1 + 2 * k, 2 + 2 * k, 40 + 10 * k), Ind('L' + k, 2 + 2 * k, 0, 0.05 + 0.03 * k));
+    }
+    const c3 = { nodeCount: 7, elements: els };
+    truthy('three parts', T.parts(c3).length === 3);
+    const r3 = T.steadyParts(c3, 0.02, { table: true, hmax: 1e-4, until: Date.now() + 5000 });
+    let worst = 0;
+    if (r3.ok) for (const e of r3.table) for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(e.res.v[1 + 2 * k] - 325 * Math.sin(w * e.t - 2 * Math.PI / 3 * k)));
+    truthy('three parts: every source at the instant of the table (' + worst.toExponential(2) + ' V)', r3.ok && worst < 0.05);
+  }
 }
 
 console.log(`${count - fails}/${count} checks passed`);

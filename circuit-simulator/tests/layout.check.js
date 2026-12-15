@@ -370,6 +370,58 @@ const SCREENS = [
   ['power element panel, motor', async (pg) => { await power(pg, THREE); await settle(pg); await select(pg, 'M1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
   ['power results, three-phase balance', async (pg) => { await power(pg, THREE); await settle(pg); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
   ['power triangles, three-phase load', async (pg) => { await power(pg, THREE); await settle(pg); await select(pg, 'Z1'); await pg.evaluate(() => DCS.app.ui.showTab('thev', true)); }, '#side'],
+  // the phasor diagram: a three-phase load (its simple voltages at 0°, −120°, 120°, its currents φ behind them)
+  ['power phasors, three-phase load', async (pg) => {
+    await power(pg, THREE); await settle(pg); await select(pg, 'Z1');
+    await pg.evaluate(() => DCS.app.ui.showTab('phasor', true));
+    const bad = await pg.evaluate(() => {
+      const L = DCS.phasor.list(DCS.app), e = L.ents.find(x => x.name === 'Z1'), out = [];
+      if (!e) return 'Z1 not drawn (' + L.from + ')';
+      const deg = (z) => Math.atan2(z.im, z.re) * 180 / Math.PI, q = (k) => e.qs.find(x => x.q === k);
+      const want = { V1: 0, V2: -120, V3: 120, I1: -36.87, I2: -156.87, I3: 83.13 };
+      for (const k in want) { const x = q(k); if (!x || !x.on || Math.abs(((deg(x.z) - want[k] + 540) % 360) - 180) > 0.15) out.push(k + ' ∠' + (x && deg(x.z))); }
+      if (!document.querySelector('#pane-phasor svg.ph-svg line[marker-end]')) out.push('no diagram');
+      return out.join('; ');
+    });
+    if (bad) throw new Error(bad);
+  }, '#side'],
+  // topographic: three loose resistors in star, the neutral open: their star point leaves the neutral (0)
+  ['power phasors, unbalanced star topographic', async (pg) => {
+    await pg.evaluate(() => DCS.app.loadCircuit(DCS.examples.get('pwunbal'), { fit: true })); await settle(pg);
+    await pg.evaluate(() => { const a = DCS.app, s = a.circuit.comps.find(c => c.type === 'switch'); a.checkpoint(); s.props.closed = false; a.commit(); });
+    for (let k = 0; k < 40 && !(await pg.evaluate(() => !!DCS.app.pw && DCS.app.pw.ver > 0 && !DCS.app.circuit.comps.find(c => c.type === 'switch').props.closed)); k++) await pg.waitForTimeout(100);
+    await pg.waitForTimeout(300);
+    await pg.evaluate(() => { const a = DCS.app; a.select(a.circuit.comps.filter(c => c.type === 'resistor').map(c => c.id)); a.ui.showTab('phasor', true); });
+    await pg.evaluate(() => document.querySelector('#pane-phasor [data-phm=t]').click());
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, L = DCS.phasor.list(a);
+      if (a.circuit.phasor && a.circuit.phasor.m !== 't') return 'not topographic';
+      const rs = L.ents.filter(e => e.c && e.c.type === 'resistor');
+      if (rs.length !== 3) return rs.length + ' resistors drawn';
+      // (each voltage from the star point to its line, or the other way: one end common to the three, not 0)
+      const ends = rs.map(e => { const q = e.qs.find(x => x.q === 'V'); return [q.a, q.b]; });
+      const same = (p, r) => Math.hypot(p.re - r.re, p.im - r.im) < 1e-6 * 230;
+      const star = [0, 1].map(j => ends[0][j]).find(p => ends.every(e => same(e[0], p) || same(e[1], p)));
+      if (!star) return 'no common star point';
+      return Math.hypot(star.re, star.im) > 10 ? '' : 'star point on the neutral: ' + Math.hypot(star.re, star.im);
+    });
+    if (bad) throw new Error(bad);
+  }, '#side'],
+  // what the diagram shows is kept with the circuit (a share link too)
+  ['power phasors, kept in a link', async (pg) => {
+    await power(pg, THREE); await settle(pg); await select(pg, 'Z1');
+    await pg.evaluate(() => DCS.app.ui.showTab('phasor', true));
+    await pg.evaluate(() => [...document.querySelectorAll('#pane-phasor .btnrow button')].find(b => b.classList.contains('primary')).click());
+    await pg.evaluate(() => { const b = [...document.querySelectorAll('#pane-phasor [data-phq]')].find(x => x.dataset.phq.endsWith('|U12')); b.click(); });
+    const bad = await pg.evaluate(async () => {
+      const a = DCS.app, ph = a.circuit.phasor;
+      if (!ph || !ph.it || ph.it.length !== 1 || !ph.it[0].q.includes('U12')) return 'not kept: ' + JSON.stringify(ph);
+      const ok = await a.openShared(await a.shareLink());
+      const p2 = a.circuit.phasor, z = a.circuit.comps.find(c => c.name === 'Z1');
+      return ok && p2 && p2.it && p2.it[0].id === z.id && p2.it[0].q.includes('U12') ? '' : 'link: ' + JSON.stringify(p2);
+    });
+    if (bad) throw new Error(bad);
+  }, '#side'],
   // the motor behind a line R–L: the same power, more current (the app solves again with the voltage it has)
   ['power motor behind a line', async (pg) => {
     await power(pg, MOTLINE); await settle(pg);
