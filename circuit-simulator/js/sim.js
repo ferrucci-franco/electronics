@@ -292,10 +292,13 @@
         let r;
         // (electrotechnics: a finer grid, the period is resampled for the RMS values and the harmonics)
         const hm = Tc / (power ? (live ? 128 : 256) : (live ? 100 : 200));
-        try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), guess, table: true, hmax: hm, until: Date.now() + (live ? 90 : 3000) }); }
+        // (the time allowed: an electrotechnics sheet has finer periods and loads with bridges of diodes (a star of
+        // LED lamps without its neutral takes a couple of seconds on a fast computer): more than an analog one)
+        const budget = live ? 90 : power ? 9000 : 3000;
+        try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), guess, table: true, hmax: hm, until: Date.now() + budget }); }
         catch (e) { console.error(e); r = { ok: false, reason: 'nosol' }; }
         if (!r.ok && guess) {
-          try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), table: true, hmax: hm, until: Date.now() + (live ? 90 : 3000) }); } catch (e) { r = { ok: false, reason: 'nosol' }; }
+          try { r = T.steadyParts(ckt, Tc, { tempC: tempC(), table: true, hmax: hm, until: Date.now() + budget }); } catch (e) { r = { ok: false, reason: 'nosol' }; }
         }
         if (power) { for (const e of r.table || []) undamp(e.res, net.ckt.nodeCount); if (r.res) undamp(r.res, net.ckt.nodeCount); }
         // (failed: the independent parts that have none, shown without values)
