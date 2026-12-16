@@ -97,7 +97,7 @@ Cada pestaña es **analógica o digital**, nunca las dos cosas. El selector **An
 
 | Bloque | Qué hace |
 |---|---|
-| Entrada, Número | un clic cambia el valor (0 ↔ 1; un número: +1); seleccionada, una entrada de 1 bit tiene en la barra de selección el mismo botón encendido/apagado que un interruptor analógico (marcado cuando vale 1); al pasar el ratón sobre ella, seleccionada o no, el cursor es la píldora encendido/apagado de los interruptores; el valor también se escribe en la pestaña Elemento (`12`, `0xC`, `0b1100`) o bit por bit |
+| Entrada, Número | un clic cambia el valor (0 ↔ 1; un número: +1); al pasar el ratón sobre ella, seleccionada o no, el cursor es la píldora encendido/apagado de los interruptores; el valor también se escribe en la pestaña Elemento (`12`, `0xC`, `0b1100`) o bit por bit |
 | Pulsador, Reloj, Constante | 1 mientras se aprieta (seleccionado, el cursor sobre él es la píldora encendido/apagado, como sobre un interruptor analógico); onda cuadrada de la frecuencia elegida (arranca en 0); un número fijo, escrito en binario |
 | Salida, Display | un LED (1 bit) o el número en la base de la hoja |
 | NOT, AND, OR, NAND, NOR, XOR | de 2 a 4 entradas, también sobre buses (bit a bit); símbolos americanos (con el nombre de la compuerta escrito en pequeño adentro) o IEC según el ajuste de estilo |
