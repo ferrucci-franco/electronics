@@ -621,6 +621,7 @@
         case 'swop': {
           const c = app.selectedComps()[0];
           if (c && C.toggles(c)) { app.checkpoint(); C.throwSwitch(c); app.commit(); }
+          else if (c && c.type === 'din') { app.digPoke(c); ui.update(); }
           break;
         }
       }
@@ -711,12 +712,14 @@
       slb.classList.toggle('on', !!(one && ui.hasQuick && ui.hasQuick(one)));
       // a selected switch: open / close it (push button: held while the button is pressed)
       const sw = bar.querySelector('[data-act=swop]');
-      const hand = one && (C.toggles(one) || one.type === 'button' || one.type === 'dbtn');
+      // (a one-bit input of a digital sheet: the same, 0 ↔ 1)
+      const bit = one && one.type === 'din' && DCS.digital.bitsOf(one) === 1;
+      const hand = one && (C.toggles(one) || one.type === 'button' || one.type === 'dbtn' || bit);
       sw.hidden = !hand;
       if (hand) {
-        const s = app.tp(one.type === 'spdt' ? 'sw_do_throw' : one.type === 'switch' ? (one.props.closed ? 'sw_do_open' : 'sw_do_close') : 'pb_do_press');
+        const s = app.tp(bit ? (+one.props.val ? 'din_do_0' : 'din_do_1') : one.type === 'spdt' ? 'sw_do_throw' : one.type === 'switch' ? (one.props.closed ? 'sw_do_open' : 'sw_do_close') : 'pb_do_press');
         sw.title = s; sw.setAttribute('aria-label', s);
-        sw.classList.toggle('on', one.type === 'spdt' ? C.spdtPos(one) === 1 : one.type === 'dbtn' ? C.pressed.has(one.id) : C.isClosed(one));
+        sw.classList.toggle('on', bit ? !!+one.props.val : one.type === 'spdt' ? C.spdtPos(one) === 1 : one.type === 'dbtn' ? C.pressed.has(one.id) : C.isClosed(one));
       }
     }
     {

@@ -299,7 +299,7 @@
   }
 
   const api = { uniform, mean, rms, meanProd, harmonic, harmonics, thd, analyze, threePhaseN, threePhase3W, totals, boucherot,
-    plateZ, plateZQ, bankC, series, damp, LOSS, motorPQ, motorZ, fmtPow, wrap, meter, NLOAD, nlParts, N_DEF, NH, D_ZERO, Q0_FRAC };
+    plateZ, plateZQ, bankC, series, damp, LOSS, RG, motorPQ, motorZ, fmtPow, wrap, meter, NLOAD, nlParts, N_DEF, NH, D_ZERO, Q0_FRAC };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).power = api;
 })(typeof window !== 'undefined' ? window : globalThis);

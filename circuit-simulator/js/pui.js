@@ -212,16 +212,36 @@
         out.push({ x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, p: P.meanProd(v, i) });
       });
     }
+    // each component: from each terminal to its middle, the power that goes in there (a source: out of it). A
+    // block (a load by its plate, a non-linear load, a three-phase load, the motor…) too: its terminal currents
+    // are the sums of those of its elements; a two-terminal one meets at the middle of its terminals, any other at
+    // the middle of its box
+    const res0 = pw.tab[0].res;
     for (const c of comps) {
       const ts = C.terminals(c), cn = net.compNodes.get(c.id);
-      if (ts.length !== 2 || !cn || (net.blocks && net.blocks.has(c.id))) continue;
-      if (!pw.tab[0].res.el[c.id] || !pw.tab[0].res.el[c.id].tc) continue;
-      const m = [(ts[0][0] + ts[1][0]) / 2, (ts[0][1] + ts[1][1]) / 2];
-      for (let j = 0; j < 2; j++) {
-        const i = series((r) => (r.el[c.id] && r.el[c.id].tc ? r.el[c.id].tc[j] : 0));
-        out.push({ x1: ts[j][0], y1: ts[j][1], x2: m[0], y2: m[1], p: P.meanProd(vOf(cn[j]), i) });
+      if (!cn || c.type === 'analyzer' || c.type === 'clamp' || c.type === 'ground') continue;
+      const b = net.blocks && net.blocks.get(c.id);
+      let iOf;
+      if (b && b.terms) {
+        if (!b.terms.some(t => t && t.length)) continue;
+        iOf = (j) => series((r) => (b.terms[j] || []).reduce((a, [e, q]) => a + (r.el[e] && r.el[e].tc ? r.el[e].tc[q] || 0 : 0), 0));
+      } else {
+        if (ts.length !== 2 || !res0.el[c.id] || !res0.el[c.id].tc) continue;
+        iOf = (j) => series((r) => (r.el[c.id] && r.el[c.id].tc ? r.el[c.id].tc[j] : 0));
+      }
+      let m;
+      if (ts.length === 2) m = [(ts[0][0] + ts[1][0]) / 2, (ts[0][1] + ts[1][1]) / 2];
+      else { const bx = C.TYPES[c.type].box; m = C.toWorld(c, (bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2); }
+      for (let j = 0; j < ts.length; j++) {
+        if (cn[j] == null || !ts[j]) continue;
+        out.push({ x1: ts[j][0], y1: ts[j][1], x2: m[0], y2: m[1], p: P.meanProd(vOf(cn[j]), iOf(j)) });
       }
     }
+    // (below what the leakages of the netlist (P.damp, RG to the reference) would carry a hundred times over,
+    // nothing flows: an open circuit shows still dots, not the nanowatts of its leakages at full speed)
+    let vmax = 0;
+    for (const v of vcache.values()) vmax = Math.max(vmax, P.rms(v));
+    out.floor = 100 * vmax * vmax / P.RG;
     pw.flow = out;
     return out;
   }

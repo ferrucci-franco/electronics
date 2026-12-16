@@ -1002,9 +1002,10 @@
       const old = app.flow && app.flow.power ? app.flow.segs : [];
       let pmax = 0;
       for (const q of pf) pmax = Math.max(pmax, Math.abs(q.p));
+      const floor = Math.max(pf.floor || 0, 1e-12);
       const fsegs = pf.map((q, k) => {
         const a = Math.abs(q.p), f = { x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, i: q.p, len: Math.hypot(q.x2 - q.x1, q.y2 - q.y1) };
-        f.speed = !(pmax > 0) || a < pmax * 1e-4 ? 0 : app.settings.flowScale === 'log' ? Math.sign(q.p) * (1.2 + 4.8 * (Math.log10(a / pmax) + 4) / 4) : Math.sign(q.p) * Math.max(0.6, 6 * a / pmax);
+        f.speed = !(pmax > floor) || a < Math.max(pmax * 1e-4, floor) ? 0 : app.settings.flowScale === 'log' ? Math.sign(q.p) * (1.2 + 4.8 * (Math.log10(a / pmax) + 4) / 4) : Math.sign(q.p) * Math.max(0.6, 6 * a / pmax);
         f.phase = old[k] ? old[k].phase : 0;
         return f;
       });

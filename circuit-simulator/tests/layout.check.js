@@ -419,6 +419,27 @@ const SCREENS = [
     });
     if (bad) throw new Error(bad);
   }, '#stage'],
+  // (the power flow into a load given as a block (non-linear load): it goes in at one terminal, what is not
+  // absorbed comes out at the other on to a resistor; the same circuit left open: nothing moves)
+  ['power flow, through a block and open', async (pg) => {
+    const base = [['acv', 'V1', 0, 1, 1, { Vrms: 230 }], ['nlload', 'Z1', 12, -4, 0, { preset: 'led', Pn: 10 }], ['ground', '', 0, 5, 0]];
+    const flow = async (spec) => {
+      await power(pg, spec); await settle(pg);
+      await pg.evaluate(() => { DCS.app.settings.animate = true; DCS.app.ui.syncControls(); DCS.app.circuitChanged(); });
+      await pg.waitForTimeout(400);
+      return pg.evaluate(() => { const a = DCS.app, f = a.flow, pw = a.pw, id = (n) => (a.circuit.comps.find(c => c.name === n) || {}).id;
+        if (!f || !f.power) return null;
+        const seg = (x1, y1) => f.segs.find(s => s.x1 === x1 && s.y1 === y1 && s.y2 === y1 && s.x2 === 12);
+        return { inZ: seg(10, -4), outZ: seg(14, -4), moving: f.segs.filter(s => s.speed).length, PZ: pw.el[id('Z1')] && pw.el[id('Z1')].P, PR: pw.el[id('R1')] && pw.el[id('R1')].P };
+      });
+    };
+    let r = await flow({ c: base.concat([['resistor', 'R1', 20, 1, 1, { R: 1000 }], ['ground', '', 20, 5, 0]]), w: [[[0, -1], [0, -4], [10, -4]], [[14, -4], [20, -4], [20, -1]], [[0, 3], [0, 5]], [[20, 3], [20, 5]]] });
+    if (!r || !r.inZ || !r.outZ) throw new Error('no flow through Z1');
+    if (Math.abs(r.inZ.i - (r.PZ + r.PR)) > 0.01 * (r.PZ + r.PR) || !(r.inZ.speed > 0)) throw new Error('into Z1: ' + r.inZ.i + ' W, P_Z + P_R = ' + (r.PZ + r.PR));
+    if (Math.abs(-r.outZ.i - r.PR) > 0.01 * r.PR || !(r.outZ.speed < 0)) throw new Error('out of Z1: ' + r.outZ.i + ' W, P_R = ' + r.PR);
+    r = await flow({ c: base.concat([['ground', '', 20, 5, 0]]), w: [[[0, -1], [0, -4], [10, -4]], [[14, -4], [20, -4]], [[0, 3], [0, 5]]] });
+    if (!r || r.moving) throw new Error('open circuit: ' + (r ? r.moving + ' moving segments' : 'no flow'));
+  }, '#stage'],
   ['power phasors, three-phase load', async (pg) => {
     await power(pg, THREE); await settle(pg); await select(pg, 'Z1');
     await pg.evaluate(() => DCS.app.ui.showTab('phasor', true));
