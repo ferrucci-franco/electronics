@@ -1074,8 +1074,9 @@
       app.tip({ kind: 'node', node: nd }, p);
       app.requestRender();
       return;
-    } else if (h && h.kind === 'comp' && (C.toggles(h.comp) || h.comp.type === 'button') && app.sel.has(h.comp.id) && this.onBody(h, p)) {
-      // a selected switch: a click changes its state
+    } else if (h && h.kind === 'comp' && this.onBody(h, p) && (((C.toggles(h.comp) || h.comp.type === 'button' || h.comp.type === 'dbtn') && app.sel.has(h.comp.id)) || h.comp.type === 'din')) {
+      // a selected switch or push button (analog or digital): a click changes its state; an input of a digital
+      // sheet, selected or not: a click gives its next value. The cursor says so (the on / off pill)
       app.hover = { id: h.comp.id };
       this.cv.style.cursor = TOGGLE_CURSOR;
       app.tip(h, p);
