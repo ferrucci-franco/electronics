@@ -83,8 +83,9 @@
   }
   function loadAssets(){
     if(!assets) assets=(async()=>{
-      if(!window.PEND3D_LIB) await loadScript('lib/three-pendulum.min.js');
-      if(!window.PENDULUM_GLB_B64) await loadScript('pendulum-model.js');
+      // ?v: the phones keep old copies (GitHub Pages: 10 min); change it when these files change
+      if(!window.PEND3D_LIB) await loadScript('lib/three-pendulum.min.js?v=2');
+      if(!window.PENDULUM_GLB_B64) await loadScript('pendulum-model.js?v=2');
       const T=window.PEND3D_LIB;
       const gltf=await new Promise((res,rej)=>{
         const loader=new T.GLTFLoader();
@@ -106,7 +107,7 @@
       const renderer=new T.WebGLRenderer({antialias:true, alpha:true});
       renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
       renderer.outputColorSpace=T.SRGBColorSpace;
-      renderer.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:'+(opts.panY?'pan-y':'none');
+      renderer.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:'+(opts.panY?'auto':'none');
       host.appendChild(renderer.domElement);
 
       const scene=new T.Scene();
@@ -251,9 +252,10 @@
       v.hideLabel();
     }, {capture:true});
     // Fingers: OrbitControls sets touch-action:none, which blocks the scroll of the page over the
-    // whole box. The page may scroll again (pan-y); a touch that starts on the model cancels the
-    // scroll in touchstart, so that it turns the model instead.
-    v.st.renderer.domElement.style.touchAction='pan-y';
+    // whole box. The page may scroll again ('auto': Safari on iPhone ignores 'pan-y', and then 'none'
+    // stayed); a touch that starts on the model cancels the scroll in touchstart, so that it turns
+    // the model instead.
+    v.st.renderer.domElement.style.touchAction='auto';
     host.addEventListener('touchstart', e=>{
       const t=e.touches[0];
       if(t && v.overModel(t.clientX, t.clientY)) e.preventDefault();
