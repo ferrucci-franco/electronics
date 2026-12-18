@@ -12,6 +12,8 @@
   const MOVING = /^(06a_shaft_hes|08_pendulum_weight|washer_M6_ISO7093_A2|nut_hex_M6_ISO4032_A2:(4|6|8))(:|$)/;
   // The threaded rod is drawn as a plain cylinder (its modelled thread was too heavy for a web page).
   const ROD = { x:-0.0590, y:-0.1124, z0:-0.4440, z1:0.0567, r:0.0030 };
+  // Printed in white PLA but grey in the Fusion export.
+  const WHITE = /^base_only(:|$)/;
   const STEEL = /^(screw_|nut_|washer_|rod_|M6_THREADED|95893A192)/;
 
   let st=null, loading=null, angle=0, active=false, queued=false;
@@ -58,17 +60,21 @@
     const root=gltf.scene.children[0]||gltf.scene;
 
     // Materials: the STEP gives colours only; plastic is matte, the fasteners look like steel.
+    // Parts share materials in the file, so each mesh gets its own copy before it is changed.
     root.traverse(o=>{
       if(!o.isMesh) return;
       let top=o; while(top.parent && top.parent!==root) top=top.parent;
       const nm=(top.userData&&top.userData.name)||top.name||'';
-      const mats=Array.isArray(o.material)?o.material:[o.material];
-      mats.forEach(m=>{
-        if(!m) return;
+      const one=m=>{
+        if(!m) return m;
+        m=m.clone();
         if(/^ref_tabletop/.test(nm)){ m.color.setHex(0xc9a57c); m.metalness=0; m.roughness=0.85; }
         else if(STEEL.test(nm)){ m.metalness=0.55; m.roughness=0.35; }
         else { m.metalness=0.0; m.roughness=0.75; }
-      });
+        if(WHITE.test(nm)) m.color.setRGB(0.92, 0.92, 0.90);   // printed white, like the box
+        return m;
+      };
+      o.material=Array.isArray(o.material)?o.material.map(one):one(o.material);
     });
 
     // Pivot on the shaft axis; the moving parts are re-parented to it without moving.
