@@ -168,8 +168,7 @@
     const onMat=new T.MeshBasicMaterial({color:0xff3420});
     const B=SEG7.box, H=SEG7.h, W=SEG7.w, t=SEG7.t;
     const SEGS={a:[0,H/2-t/2,W-t,t], g:[0,0,W-t,t], d:[0,-H/2+t/2,W-t,t],
-      f:[-W/2+t/2,H/4,t,H/2-t], b:[W/2-t/2,H/4,t,H/2-t], e:[-W/2+t/2,-H/4,t,H/2-t], c:[W/2-t/2,-H/4,t,H/2-t],
-      p:[W/2+0.9,-H/2+t/2,t,t]};
+      f:[-W/2+t/2,H/4,t,H/2-t], b:[W/2-t/2,H/4,t,H/2-t], e:[-W/2+t/2,-H/4,t,H/2-t], c:[W/2-t/2,-H/4,t,H/2-t]};
     const digits=[];
     mods.forEach(mod=>{
       // The meshes are quantized: find the frame of the STEP part (mm) from their bounding box.
@@ -209,17 +208,14 @@
     digits.sort((a,b)=>a.x-b.x);                                       // left to right
     let last=null;
     return function(deg){
-      let txt=deg.toFixed(2);                                           // e.g. -12.34
-      const chars=[], dots=[];
-      for(const ch of txt){ if(ch==='.'&&chars.length) dots[chars.length-1]=true; else chars.push(ch); }
-      while(chars.length>digits.length){ chars.pop(); }
-      const pad=digits.length-chars.length;
-      const key=chars.join('')+'|'+dots.join(',');
+      // whole degrees, no decimal point, as the real box shows it
+      const chars=[...String(Math.round(deg)).replace(/^-0$/,'0')].slice(-digits.length);
+      const key=chars.join('');
       if(key===last) return; last=key;
+      const pad=digits.length-chars.length;
       digits.forEach((d,i)=>{
         const j=i-pad, ch=j>=0?chars[j]:' ', on=GLYPH[ch]||'';
         for(const n of 'abcdefg') d.segs[n].material=on.includes(n)?onMat:offMat;
-        d.segs.p.material=(j>=0&&dots[j])?onMat:offMat;
       });
     };
   }
