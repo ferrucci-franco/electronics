@@ -12,9 +12,20 @@
   const MOVING = /^(06a_shaft_hes|08_pendulum_weight|washer_M6_ISO7093_A2|nut_hex_M6_ISO4032_A2:(4|6|8))(:|$)/;
   // The threaded rod is drawn as a plain cylinder (its modelled thread was too heavy for a web page).
   const ROD = { x:-0.0590, y:-0.1124, z0:-0.4440, z1:0.0567, r:0.0030 };
-  // Printed in white PLA but grey in the Fusion export.
-  const WHITE = /^base_only(:|$)/;
-  const STEEL = /^(screw_|nut_|washer_|rod_|M6_THREADED|95893A192)/;
+  // Colours of the real parts that the Fusion export does not carry.
+  // rule: [top-level part, sub-part (or null), test on the original colour (or null), material settings]
+  const COLOURS = [
+    [/^base_only(:|$)/, null, null, {rgb:[0.92,0.92,0.90]}],                                  // white PLA, like the box
+    [/^M6_THREADED INSERT/, null, null, {hex:0xc9a43e, metal:0.6, rough:0.4}],                // brass inserts
+    [/^DC185-IC185/, null, null, {hex:0x1c2f52, metal:0, rough:0.85}],                         // reset button, dark blue, matte
+    [/^4mm Safety Banana Socket - MC 23\.3060-25:3$/, /Housing/, null, {hex:0x161616, metal:0, rough:0.6}], // GND, black
+    [/^4mm Safety Banana Socket - MC 23\.3060-25:4$/, /Housing/, null, {hex:0xb3201b, metal:0, rough:0.6}], // Serial com, red
+    [/^Encoder_HES/, null, c=>c.r>0.5, {hex:0xc4c8cc, metal:0.6, rough:0.35}],                // aluminium body
+    [/^8DIG_Display_MAX7219/, /^7SEG_Display/, null, {hex:0x121212, metal:0, rough:0.5}]      // display body, black
+  ];
+  const STEEL = /^(screw_|nut_|washer_|rod_|95893A192)/;
+  // 7-segment modules: 30 x 14 mm, 4 digits each; top face at z = 7 mm (frame of the STEP part).
+  const SEG7 = { name:/^7SEG_Display:/, box:{x0:-8.5,x1:21.5,y0:-2,y1:12,z0:-3,z1:7}, pitch:7.6, h:9.0, w:4.6, t:0.9 };
 
   let st=null, loading=null, angle=0, active=false, queued=false;
 
@@ -61,21 +72,33 @@
 
     // Materials: the STEP gives colours only; plastic is matte, the fasteners look like steel.
     // Parts share materials in the file, so each mesh gets its own copy before it is changed.
+    const nameOf=o=>(o.userData&&o.userData.name)||o.name||'';
     root.traverse(o=>{
       if(!o.isMesh) return;
       let top=o; while(top.parent && top.parent!==root) top=top.parent;
-      const nm=(top.userData&&top.userData.name)||top.name||'';
+      const nm=nameOf(top);
+      const subs=[]; for(let q=o; q&&q!==top; q=q.parent) subs.push(nameOf(q));
       const one=m=>{
         if(!m) return m;
         m=m.clone();
         if(/^ref_tabletop/.test(nm)){ m.color.setHex(0xc9a57c); m.metalness=0; m.roughness=0.85; }
         else if(STEEL.test(nm)){ m.metalness=0.55; m.roughness=0.35; }
         else { m.metalness=0.0; m.roughness=0.75; }
-        if(WHITE.test(nm)) m.color.setRGB(0.92, 0.92, 0.90);   // printed white, like the box
+        for(const [part, sub, test, set] of COLOURS){
+          if(!part.test(nm)) continue;
+          if(sub && !subs.some(n=>sub.test(n))) continue;
+          if(test && !test(m.color)) continue;
+          if(set.rgb) m.color.setRGB(set.rgb[0], set.rgb[1], set.rgb[2]);
+          if(set.hex!==undefined) m.color.setHex(set.hex);
+          if(set.metal!==undefined) m.metalness=set.metal;
+          if(set.rough!==undefined) m.roughness=set.rough;
+        }
         return m;
       };
       o.material=Array.isArray(o.material)?o.material.map(one):one(o.material);
     });
+
+    const display=buildDisplay(T, root);
 
     // Pivot on the shaft axis; the moving parts are re-parented to it without moving.
     const pivot=new T.Object3D();
@@ -125,10 +148,80 @@
     resetView();
     host.addEventListener('dblclick', resetView);
 
-    st={T, renderer, scene, camera, controls, pivot, host, refit:()=>{ if(!userMoved) resetView(); }};
+    st={T, renderer, scene, camera, controls, pivot, host, display, refit:()=>{ if(!userMoved) resetView(); }};
     const ro=new ResizeObserver(resize); ro.observe(host);
     resize();
     setAngle(angle);
+  }
+
+  // ── 8-digit display (MAX7219, two 4-digit modules): the STEP has plain blocks, the segments are
+  // drawn here on their top faces and show the angle, as the real box does. ──
+  const GLYPH={'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg',
+    '7':'abc','8':'abcdefg','9':'abcdfg','-':'g',' ':''};
+  function buildDisplay(T, root){
+    const mods=[];
+    root.traverse(o=>{ if(SEG7.name.test((o.userData&&o.userData.name)||o.name||'')) mods.push(o); });
+    if(!mods.length) return null;
+    root.updateMatrixWorld(true);
+    const rootInv=new T.Matrix4().copy(root.matrixWorld).invert();
+    const offMat=new T.MeshStandardMaterial({color:0x3a1512, metalness:0, roughness:0.6});
+    const onMat=new T.MeshBasicMaterial({color:0xff3420});
+    const B=SEG7.box, H=SEG7.h, W=SEG7.w, t=SEG7.t;
+    const SEGS={a:[0,H/2-t/2,W-t,t], g:[0,0,W-t,t], d:[0,-H/2+t/2,W-t,t],
+      f:[-W/2+t/2,H/4,t,H/2-t], b:[W/2-t/2,H/4,t,H/2-t], e:[-W/2+t/2,-H/4,t,H/2-t], c:[W/2-t/2,-H/4,t,H/2-t],
+      p:[W/2+0.9,-H/2+t/2,t,t]};
+    const digits=[];
+    mods.forEach(mod=>{
+      // The meshes are quantized: find the frame of the STEP part (mm) from their bounding box.
+      const box=new T.Box3();
+      mod.traverse(o=>{ if(o.isMesh){ o.geometry.computeBoundingBox(); const bb=o.geometry.boundingBox.clone();
+        if(o!==mod) bb.applyMatrix4(o.matrix); box.union(bb); } });
+      const k=(box.max.x-box.min.x)/(B.x1-B.x0);                       // units per mm
+      const g=new T.Group();
+      g.position.set(box.min.x-B.x0*k, box.min.y-B.y0*k, box.min.z-B.z0*k);
+      g.scale.setScalar(k);
+      mod.add(g); g.updateMatrixWorld(true);
+      // reading directions: right = +X of the assembly, up = +Y (labels of the lid)
+      const toRoot=new T.Matrix4().multiplyMatrices(rootInv, g.matrixWorld);
+      const ax=[new T.Vector3(1,0,0),new T.Vector3(-1,0,0),new T.Vector3(0,1,0),new T.Vector3(0,-1,0)];
+      const dirOf=v=>v.clone().transformDirection(toRoot);
+      const right=ax.reduce((a,v)=>dirOf(v).x>dirOf(a).x?v:a);
+      const up=new T.Vector3(0,0,1).cross(right);                       // upright seen from the top face
+      const cx=(B.x0+B.x1)/2, cy=(B.y0+B.y1)/2;
+      for(let i=0;i<4;i++){
+        const off=(i-1.5)*SEG7.pitch;
+        const dg=new T.Group();
+        dg.matrixAutoUpdate=false;
+        dg.matrix.makeBasis(right, up, new T.Vector3(0,0,1));
+        if(Math.abs(right.y)>0.5) dg.matrix.setPosition(cx, cy+right.y*off, B.z1+0.05);
+        else dg.matrix.setPosition(cx+right.x*off, cy, B.z1+0.05);
+        g.add(dg);
+        const segs={};
+        for(const [n,[x,y,w,h]] of Object.entries(SEGS)){
+          const m=new T.Mesh(new T.PlaneGeometry(w,h), offMat);
+          m.position.set(x,y,0); dg.add(m); segs[n]=m;
+        }
+        dg.updateMatrixWorld(true);
+        const pos=new T.Vector3().setFromMatrixPosition(dg.matrixWorld).applyMatrix4(rootInv);
+        digits.push({segs, x:pos.x});
+      }
+    });
+    digits.sort((a,b)=>a.x-b.x);                                       // left to right
+    let last=null;
+    return function(deg){
+      let txt=deg.toFixed(2);                                           // e.g. -12.34
+      const chars=[], dots=[];
+      for(const ch of txt){ if(ch==='.'&&chars.length) dots[chars.length-1]=true; else chars.push(ch); }
+      while(chars.length>digits.length){ chars.pop(); }
+      const pad=digits.length-chars.length;
+      const key=chars.join('')+'|'+dots.join(',');
+      if(key===last) return; last=key;
+      digits.forEach((d,i)=>{
+        const j=i-pad, ch=j>=0?chars[j]:' ', on=GLYPH[ch]||'';
+        for(const n of 'abcdefg') d.segs[n].material=on.includes(n)?onMat:offMat;
+        d.segs.p.material=(j>=0&&dots[j])?onMat:offMat;
+      });
+    };
   }
 
   function resize(){
@@ -157,6 +250,7 @@
     angle=deg;
     if(!st) return;
     st.pivot.rotation.y=-deg*Math.PI/180;
+    if(st.display) st.display(deg);
     requestRender();
   }
 
