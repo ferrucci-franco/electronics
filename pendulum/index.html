@@ -142,6 +142,11 @@ body{font-family:var(--font-ui);font-size:15px;background:var(--bg);color:var(--
 .setup-photo{display:block;width:100%;height:auto;align-self:start;border-radius:var(--r-md);border:1px solid var(--border)}
 .setup-3d-col{display:flex;flex-direction:column;min-width:0}
 .setup-text{width:100%}
+.setup-sub{margin:22px 0 10px;font-size:15px;color:var(--text)}
+.setup-wiring{display:block;border-radius:var(--r-md);border:1px solid var(--border);overflow:hidden;background:#fff;cursor:zoom-in}
+.setup-wiring img{display:block;width:100%;height:auto}
+.setup-build{margin-top:18px;padding:14px 18px;border-radius:var(--r-md);border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--card));font-size:14px;line-height:1.55;color:var(--text)}
+.setup-build a{color:var(--accent);font-weight:600}
 .setup-3d{position:relative;flex:1;min-height:0;border-radius:var(--r-md);border:1px solid var(--border);background:radial-gradient(ellipse at 50% 35%,var(--bg) 0%,var(--card) 75%);overflow:hidden;cursor:grab}
 .setup-3d:active{cursor:grabbing}
 .setup-3d-hint{position:absolute;left:8px;right:8px;bottom:6px;font-size:11px;color:var(--text3);text-align:center;pointer-events:none}
@@ -577,6 +582,13 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
             <p id="t_hist_sys3" class="hist-p" style="margin-bottom:10px"></p>
             <p id="t_hist_sys4" class="hist-p"></p>
           </div>
+          <!-- wiring (Arduino UNO R3), image in the language of the page: see setLang() -->
+          <h4 class="setup-sub" id="t_hist_sys_wiring_h"></h4>
+          <a class="setup-wiring" id="wiringLink" href="img/wiring_uno_fr.svg" target="_blank" rel="noopener">
+            <img id="wiringImg" src="img/wiring_uno_fr.svg" width="1500" height="1000" loading="lazy" decoding="async" alt="Schéma de câblage : Arduino UNO R3, codeur, afficheur MAX7219, face avant et PC">
+          </a>
+          <div class="setup-3d-hint" style="position:static;margin-top:6px" id="t_hist_sys_wiring_cap"></div>
+          <div class="setup-build" id="t_hist_sys_build"></div>
         </div>
 
         <div class="footer-sb intro-footer">
@@ -1377,6 +1389,8 @@ EN:{
   hist_sys2:'The <strong>sliding mass</strong> can be positioned anywhere along the rod. Moving it toward or away from the pivot simultaneously changes the effective distance to the axis and the moment of inertia of the system. This lets you study how the oscillation period varies with geometry — and verify whether the theoretical model correctly predicts that change.',
   hist_sys3:'The <strong>pivot axis</strong> is directly coupled to a <strong>rotary encoder</strong> with 1000 pulses per revolution. Thanks to quadrature counting, the system distinguishes 4000 positions per revolution, giving an angular resolution of <strong>0.09°</strong>. Every 20 ms, an <strong>Arduino</strong> microcontroller converts those pulses into an angle and a timestamp, and sends that data via USB to this application.',
   hist_sys4:'To study <strong>aerodynamic damping</strong>, the device includes an interchangeable accessory: two plastic pieces that hold a sheet of paper forming a <strong>sail</strong>. You decide the size by cutting the sheet. A larger surface area increases air resistance and makes the pendulum stop faster — without adding significant mass to the system. The effect is directly visible in the decay curve of the recorded data.',
+  hist_sys_wiring_h:'Wiring diagram',hist_sys_wiring_cap:'Arduino UNO R3 — click to enlarge',
+  hist_sys_build:'🛠️ <strong>Want to build your own?</strong> Everything is on <a href="https://github.com/ferrucci-franco/from_galileo_to_arduino" target="_blank" rel="noopener">GitHub</a>: 3D models to print, Arduino code, detailed wiring diagram, bill of materials and price… everything!',
   st_connected:'Connected',st_disconnected:'Disconnected',st_lost:'Connection lost',fit_x:'Fit X',fit_y:'Fit Y',fit_all:'Fit all',zoom_hint:'Drag sideways to zoom on X, up or down to zoom on Y, diagonally for a window',fullscreen:'Full screen',exit_fullscreen:'Exit full screen',exit_pill:'Exit full screen (Esc)',offline_zip:'Offline version (.zip)',offline_tip:'Unzip it, then open index.html: works without Internet.',
   autoscale:'Auto Scale XY ✓',showraw:'Show raw data in console (F12)',showpendulum:'Show pendulum animation',no_data:'No data for the selected source.<br>→ Check that the data source (above) matches where your data came from: <em>Acquisition</em> for Arduino, <em>Simulation</em> for the simulator.<br>→ If you have no data yet, go to Tab 2 to connect the Arduino or run the simulator.',
   lg_data:'Data',lg_fit:'Fit',lg_meas:'Measurement',lg_ode:'ODE (identified)',lg_sin:'Sinusoidal fit',ax_time:'Time (s)',ax_angle:'Angle (°)',ax_anglet:'Angle θ(t) (°)',ax_period:'Period (s)',ax_theta:'θ (°)',ax_dtheta:'dθ/dt (°/s)',ax_omega:'ω(t) (°/s)',
@@ -1434,6 +1448,8 @@ FR:{
   hist_sys2:'La <strong>masse coulissante</strong> peut être positionnée en n\'importe quel point de la tige. En la déplaçant vers l\'axe de rotation ou en l\'en éloignant, vous modifiez simultanément la distance effective au pivot et le moment d\'inertie du système. Cela vous permettra d\'étudier comment la période d\'oscillation varie en fonction de la géométrie — et de vérifier si le modèle théorique prédit correctement ce changement.',
   hist_sys3:'L\'<strong>axe de rotation</strong> est directement couplé à un <strong>encodeur rotatif</strong> de 1000 impulsions par tour. Grâce au comptage en quadrature, le système distingue 4000 positions distinctes par tour, ce qui correspond à une résolution angulaire de <strong>0,09°</strong>. Toutes les 20 ms, un microcontrôleur <strong>Arduino</strong> convertit ces impulsions en angle et en instant de temps, et envoie cette donnée via USB vers cette application.',
   hist_sys4:'Pour étudier l\'<strong>amortissement aérodynamique</strong>, le dispositif comprend un accessoire interchangeable : deux pièces plastiques qui maintiennent une feuille de papier formant une <strong>voile</strong>. Vous décidez de la taille en découpant la feuille. Une surface plus grande augmente la résistance de l\'air et fait s\'arrêter le pendule plus rapidement — sans ajouter de masse significative au système. L\'effet est directement observable dans la courbe de décroissance des données enregistrées.',
+  hist_sys_wiring_h:'Schéma de câblage',hist_sys_wiring_cap:'Arduino UNO R3 — cliquer pour agrandir',
+  hist_sys_build:'🛠️ <strong>Vous voulez construire le vôtre ?</strong> Tout est sur <a href="https://github.com/ferrucci-franco/from_galileo_to_arduino" target="_blank" rel="noopener">GitHub</a> : modèles 3D à imprimer, code Arduino, schéma de câblage détaillé, liste de matériel et prix… tout !',
   st_connected:'Connecté',st_disconnected:'Déconnecté',st_lost:'Connexion perdue',fit_x:'Ajuster X',fit_y:'Ajuster Y',fit_all:'Tout ajuster',zoom_hint:'Glissez sur le côté pour zoomer en X, vers le haut ou le bas pour zoomer en Y, en diagonale pour une fenêtre',fullscreen:'Plein écran',exit_fullscreen:'Quitter le plein écran',exit_pill:'Quitter le plein écran (Échap)',offline_zip:'Version hors ligne (.zip)',offline_tip:'À décompresser, puis ouvrir index.html : fonctionne sans Internet.',
   autoscale:'Échelle Auto XY ✓',showraw:'Données brutes en console (F12)',showpendulum:'Afficher animation du pendule',no_data:'Aucune donnée pour la source sélectionnée.<br>→ Vérifiez que la source de données (ci-dessus) correspond à l\'origine : <em>Acquisition</em> pour l\'Arduino, <em>Simulation</em> pour le simulateur.<br>→ Si vous n\'avez pas encore de données, allez à l\'onglet 2 pour acquérir ou simuler.',
   lg_data:'Données',lg_fit:'Ajustement',lg_meas:'Mesure',lg_ode:'EDO (identifiée)',lg_sin:'Ajustement sinusoïdal',ax_time:'Temps (s)',ax_angle:'Angle (°)',ax_anglet:'Angle θ(t) (°)',ax_period:'Période (s)',ax_theta:'θ (°)',ax_dtheta:'dθ/dt (°/s)',ax_omega:'ω(t) (°/s)',
@@ -1491,6 +1507,8 @@ ES:{
   hist_sys2:'La <strong>masa deslizante</strong> puede posicionarse en cualquier punto de la varilla. Al moverla hacia el eje de rotación o alejándola, cambias simultáneamente la distancia efectiva al pivote y el momento de inercia del sistema. Esto te permitirá estudiar cómo varía el período de oscilación en función de la geometría — y verificar si el modelo teórico predice correctamente ese cambio.',
   hist_sys3:'El <strong>eje de rotación</strong> está acoplado directamente a un <strong>encoder rotatorio</strong> de 1000 pulsos por revolución. Gracias al conteo en cuadratura, el sistema distingue 4000 posiciones distintas por vuelta, lo que equivale a una resolución angular de <strong>0,09°</strong>. Cada 20 ms, un microcontrolador <strong>Arduino</strong> convierte esos pulsos en ángulo e instante de tiempo, y envía ese dato por USB hacia esta aplicación.',
   hist_sys4:'Para estudiar el <strong>amortiguamiento aerodinámico</strong>, el dispositivo incluye un accesorio intercambiable: dos piezas de plástico que sujetan una hoja de papel formando una <strong>vela</strong>. Tú decides el tamaño recortando la hoja. Una superficie mayor aumenta la resistencia del aire y hace que el péndulo se detenga más rápidamente — sin añadir masa significativa al sistema. El efecto es directamente observable en la curva de decaimiento de los datos registrados.',
+  hist_sys_wiring_h:'Diagrama de cableado',hist_sys_wiring_cap:'Arduino UNO R3 — clic para ampliar',
+  hist_sys_build:'🛠️ <strong>¿Quieres construir el tuyo?</strong> Está todo en <a href="https://github.com/ferrucci-franco/from_galileo_to_arduino" target="_blank" rel="noopener">GitHub</a>: modelos 3D para imprimir, código Arduino, diagrama de cableado detallado, lista de materiales y precio… ¡todo!',
   st_connected:'Conectado',st_disconnected:'Desconectado',st_lost:'Conexión perdida',fit_x:'Ajustar X',fit_y:'Ajustar Y',fit_all:'Ajustar todo',zoom_hint:'Arrastra de lado para ampliar en X, arriba o abajo para ampliar en Y, en diagonal para una ventana',fullscreen:'Pantalla completa',exit_fullscreen:'Salir de pantalla completa',exit_pill:'Salir de pantalla completa (Esc)',offline_zip:'Versión sin conexión (.zip)',offline_tip:'Descomprimir y abrir index.html: funciona sin Internet.',
   autoscale:'Auto Escala XY ✓',showraw:'Datos brutos en consola (F12)',showpendulum:'Mostrar animación del péndulo',no_data:'Sin datos para la fuente seleccionada.<br>→ Verificá que la fuente de datos (arriba) coincida con el origen: <em>Adquisición</em> si usaste el Arduino, <em>Simulación</em> si corriste el simulador.<br>→ Si aún no tenés datos, andá a la pestaña 2 y adquirí o simulá primero.',
   lg_data:'Datos',lg_fit:'Ajuste',lg_meas:'Medición',lg_ode:'ODE (identificada)',lg_sin:'Ajuste sinusoidal',ax_time:'Tiempo (s)',ax_angle:'Ángulo (°)',ax_anglet:'Ángulo θ(t) (°)',ax_period:'Período (s)',ax_theta:'θ (°)',ax_dtheta:'dθ/dt (°/s)',ax_omega:'ω(t) (°/s)',
@@ -1509,6 +1527,9 @@ function setLang(l){
     btn.classList.toggle('active',btn.dataset.lang===l);
   });
   const t=LANG[l]||LANG.EN;
+  const WIRING={EN:'img/wiring_uno_en.svg',FR:'img/wiring_uno_fr.svg',ES:'img/wiring_uno_es.svg'};
+  const wImg=document.getElementById('wiringImg'), wLink=document.getElementById('wiringLink');
+  if(wImg){ wImg.setAttribute('src',WIRING[l]||WIRING.EN); wLink.setAttribute('href',WIRING[l]||WIRING.EN); }
   const HTML_KEYS=/^hist_p|^hist_sys|^fit_eq_desc|^fit_r2_note|^fit_ts|^per_intro|^per_ti|^sid_|^sysid_|^cmp_/;
   for(const[k,v]of Object.entries(t)){
     const el=document.getElementById('t_'+k);

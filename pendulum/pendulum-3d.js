@@ -33,12 +33,12 @@
   // ── Names of the parts (labels under the mouse) ──
   const PARTS = [
     [/^06a_shaft_hes/,        {FR:'Axe du pendule (imprimé)', EN:'Pendulum shaft (printed)', ES:'Eje del péndulo (impreso)'}],
-    [/^Encoder_HES/,          {FR:'Codeur incrémental, 1000 impulsions/tour', EN:'Incremental encoder, 1000 pulses/rev', ES:'Encoder incremental, 1000 pulsos/vuelta'}],
+    [/^Encoder_HES/,          {FR:'Codeur incrémental (voies A et B en quadrature)', EN:'Incremental encoder (channels A and B in quadrature)', ES:'Encoder incremental (canales A y B en cuadratura)'}],
     [/^encoder_support|^07a_encoder_mount/, {FR:'Support du codeur (imprimé)', EN:'Encoder mount (printed)', ES:'Soporte del encoder (impreso)'}],
     [/^KP001/,                {FR:'Palier à roulement', EN:'Bearing block', ES:'Soporte con rodamiento'}],
     [/^rod_threaded/,         {FR:'Tige filetée M6', EN:'M6 threaded rod', ES:'Varilla roscada M6'}],
     [/^08_pendulum_weight/,   {FR:'Masse (imprimée)', EN:'Weight (printed)', ES:'Masa (impresa)'}],
-    [/^04_electronics_box/,   {FR:'Boîtier électronique (Arduino Mega 2560)', EN:'Electronics box (Arduino Mega 2560)', ES:'Caja electrónica (Arduino Mega 2560)'}],
+    [/^04_electronics_box/,   {FR:'Boîtier électronique (Arduino UNO)', EN:'Electronics box (Arduino UNO)', ES:'Caja electrónica (Arduino UNO)'}],
     [/^8DIG_Display/,         {FR:'Afficheur 8 chiffres (MAX7219) : angle en degrés', EN:'8-digit display (MAX7219): angle in degrees', ES:'Display de 8 dígitos (MAX7219): ángulo en grados'}],
     [/^DC185-IC185/,          {FR:'Bouton reset', EN:'Reset button', ES:'Botón reset'}],
     [/Banana Socket.*:1$/,    {FR:'Douille banane : voie A du codeur (quadrature)', EN:'Banana socket: encoder channel A (quadrature)', ES:'Ficha banana: canal A del encoder (cuadratura)'}],
