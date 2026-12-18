@@ -250,6 +250,14 @@
       e.stopImmediatePropagation();
       v.hideLabel();
     }, {capture:true});
+    // Fingers: OrbitControls sets touch-action:none, which blocks the scroll of the page over the
+    // whole box. The page may scroll again (pan-y); a touch that starts on the model cancels the
+    // scroll in touchstart, so that it turns the model instead.
+    v.st.renderer.domElement.style.touchAction='pan-y';
+    host.addEventListener('touchstart', e=>{
+      const t=e.touches[0];
+      if(t && v.overModel(t.clientX, t.clientY)) e.preventDefault();
+    }, {passive:false});
   }
 
   // ── Names of the parts under the mouse (or under a tap on a phone) ──
