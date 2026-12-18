@@ -38,7 +38,7 @@
     [/^KP001/,                {FR:'Palier à roulement', EN:'Bearing block', ES:'Soporte con rodamiento'}],
     [/^rod_threaded/,         {FR:'Tige filetée M6', EN:'M6 threaded rod', ES:'Varilla roscada M6'}],
     [/^08_pendulum_weight/,   {FR:'Masse (imprimée)', EN:'Weight (printed)', ES:'Masa (impresa)'}],
-    [/^04_electronics_box/,   {FR:'Boîtier électronique (Arduino Uno)', EN:'Electronics box (Arduino Uno)', ES:'Caja electrónica (Arduino Uno)'}],
+    [/^04_electronics_box/,   {FR:'Boîtier électronique (Arduino Mega 2560)', EN:'Electronics box (Arduino Mega 2560)', ES:'Caja electrónica (Arduino Mega 2560)'}],
     [/^8DIG_Display/,         {FR:'Afficheur 8 chiffres (MAX7219) : angle en degrés', EN:'8-digit display (MAX7219): angle in degrees', ES:'Display de 8 dígitos (MAX7219): ángulo en grados'}],
     [/^DC185-IC185/,          {FR:'Bouton reset', EN:'Reset button', ES:'Botón reset'}],
     [/Banana Socket.*:1$/,    {FR:'Douille banane : voie A du codeur (quadrature)', EN:'Banana socket: encoder channel A (quadrature)', ES:'Ficha banana: canal A del encoder (cuadratura)'}],
