@@ -62,7 +62,8 @@
     EN:{loading:'Loading the 3D model…', hint:'Drag: rotate · wheel: zoom · double-click: initial view', hintIntro:'On the model: drag to rotate, wheel to zoom · point at a part to see its name', error:'The 3D model could not be loaded (WebGL unavailable?).'},
     ES:{loading:'Cargando el modelo 3D…', hint:'Arrastrar: girar · rueda: zoom · doble clic: vista inicial', hintIntro:'Sobre el modelo: arrastrar para girar, rueda para zoom · pasar el mouse sobre una pieza para ver su nombre', error:'No se pudo cargar el modelo 3D (¿WebGL no disponible?).'}
   };
-  const lang=()=>(typeof curLang!=='undefined'&&TXT[curLang])?curLang:'EN';
+  // language of the page: setLang() writes it on <html lang> (the app's curLang is not visible from here)
+  const lang=()=>{ const l=(document.documentElement.lang||'').slice(0,2).toUpperCase(); return TXT[l]?l:'FR'; };
   const txt=k=>TXT[lang()][k];
   const nameOf=o=>(o.userData&&o.userData.name)||o.name||'';
 
