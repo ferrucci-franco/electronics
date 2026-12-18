@@ -41,8 +41,8 @@
     [/^04_electronics_box/,   {FR:'Boîtier électronique (Arduino Uno)', EN:'Electronics box (Arduino Uno)', ES:'Caja electrónica (Arduino Uno)'}],
     [/^8DIG_Display/,         {FR:'Afficheur 8 chiffres (MAX7219) : angle en degrés', EN:'8-digit display (MAX7219): angle in degrees', ES:'Display de 8 dígitos (MAX7219): ángulo en grados'}],
     [/^DC185-IC185/,          {FR:'Bouton reset', EN:'Reset button', ES:'Botón reset'}],
-    [/Banana Socket.*:1$/,    {FR:'Douille banane : codeur A', EN:'Banana socket: encoder A', ES:'Ficha banana: encoder A'}],
-    [/Banana Socket.*:2$/,    {FR:'Douille banane : codeur B', EN:'Banana socket: encoder B', ES:'Ficha banana: encoder B'}],
+    [/Banana Socket.*:1$/,    {FR:'Douille banane : voie A du codeur (quadrature)', EN:'Banana socket: encoder channel A (quadrature)', ES:'Ficha banana: canal A del encoder (cuadratura)'}],
+    [/Banana Socket.*:2$/,    {FR:'Douille banane : voie B du codeur (quadrature)', EN:'Banana socket: encoder channel B (quadrature)', ES:'Ficha banana: canal B del encoder (cuadratura)'}],
     [/Banana Socket.*:3$/,    {FR:'Douille banane : GND', EN:'Banana socket: GND', ES:'Ficha banana: GND'}],
     [/Banana Socket.*:4$/,    {FR:'Douille banane : Serial com', EN:'Banana socket: Serial com', ES:'Ficha banana: Serial com'}],
     [/^base_only|^01_base_plate/, {FR:'Base (imprimée)', EN:'Base plate (printed)', ES:'Base (impresa)'}],
@@ -58,9 +58,9 @@
   ];
 
   const TXT={
-    FR:{loading:'Chargement du modèle 3D…', hint:'Glisser : tourner · molette : zoom · double-clic : vue initiale', hintIntro:'Glisser pour tourner · survoler une pièce pour voir son nom', error:'Le modèle 3D n\u2019a pas pu être chargé (WebGL indisponible ?).'},
-    EN:{loading:'Loading the 3D model…', hint:'Drag: rotate · wheel: zoom · double-click: initial view', hintIntro:'Drag to rotate · point at a part to see its name', error:'The 3D model could not be loaded (WebGL unavailable?).'},
-    ES:{loading:'Cargando el modelo 3D…', hint:'Arrastrar: girar · rueda: zoom · doble clic: vista inicial', hintIntro:'Arrastrar para girar · pasar el mouse sobre una pieza para ver su nombre', error:'No se pudo cargar el modelo 3D (¿WebGL no disponible?).'}
+    FR:{loading:'Chargement du modèle 3D…', hint:'Glisser : tourner · molette : zoom · double-clic : vue initiale', hintIntro:'Sur le modèle : glisser pour tourner, molette pour zoomer · survoler une pièce pour voir son nom', error:'Le modèle 3D n\u2019a pas pu être chargé (WebGL indisponible ?).'},
+    EN:{loading:'Loading the 3D model…', hint:'Drag: rotate · wheel: zoom · double-click: initial view', hintIntro:'On the model: drag to rotate, wheel to zoom · point at a part to see its name', error:'The 3D model could not be loaded (WebGL unavailable?).'},
+    ES:{loading:'Cargando el modelo 3D…', hint:'Arrastrar: girar · rueda: zoom · doble clic: vista inicial', hintIntro:'Sobre el modelo: arrastrar para girar, rueda para zoom · pasar el mouse sobre una pieza para ver su nombre', error:'No se pudo cargar el modelo 3D (¿WebGL no disponible?).'}
   };
   const lang=()=>(typeof curLang!=='undefined'&&TXT[curLang])?curLang:'EN';
   const txt=k=>TXT[lang()][k];
@@ -200,6 +200,7 @@
 
       v.st={T, renderer, scene, camera, controls, pivot, root, display, refit:()=>{ if(!userMoved) resetView(); }};
       if(opts.labels) addLabels(v, host);
+      if(opts.modelOnly) modelOnly(v, host);
       new ResizeObserver(()=>v.resize()).observe(host);
       v.resize();
       v.setAngle(v.angle);
@@ -237,6 +238,19 @@
     return v;
   }
 
+  // ── In a page that scrolls: the wheel and the drag act on the view only over the model itself;
+  // elsewhere the wheel scrolls the page and a press does nothing. ──
+  function modelOnly(v, host){
+    host.addEventListener('wheel', e=>{
+      if(!v.over) e.stopImmediatePropagation();          // OrbitControls never sees it: the page scrolls
+    }, {capture:true, passive:true});
+    host.addEventListener('pointerdown', e=>{
+      if(v.overModel(e.clientX, e.clientY)) return;
+      e.stopImmediatePropagation();
+      v.hideLabel();
+    }, {capture:true});
+  }
+
   // ── Names of the parts under the mouse (or under a tap on a phone) ──
   function addLabels(v, host){
     const {T, camera, root, pivot, renderer}=v.st;
@@ -246,21 +260,31 @@
     let hot=null, down=null, tapTimer=0;
     const partOf=o=>{ while(o && o.parent!==root && o.parent!==pivot) o=o.parent; return o; };
     const labelOf=part=>{ const nm=nameOf(part); const hit=PARTS.find(([re])=>re.test(nm)); return hit?hit[1][lang()]:null; };
+    // highlight: the part turns blue (its own colour is kept to come back to)
+    const ACCENT=new T.Color(0x2f80ff);
     function highlight(part, on){
       if(!part) return;
       part.traverse(o=>{
         if(!o.isMesh||o.userData.seg) return;
-        (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.emissive) m.emissive.setHex(on?0x1d3a66:0x000000); });
+        (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
+          if(!m||!m.color) return;
+          if(!m.userData.base) m.userData.base=m.color.clone();
+          if(on){ m.color.copy(m.userData.base).lerp(ACCENT, 0.65); if(m.emissive) m.emissive.setHex(0x0a2a6e); }
+          else { m.color.copy(m.userData.base); if(m.emissive) m.emissive.setHex(0x000000); }
+        });
       });
     }
-    function pick(x, y){
+    function pick(x, y, any){
       const r=renderer.domElement.getBoundingClientRect();
       ndc.set(((x-r.left)/r.width)*2-1, -((y-r.top)/r.height)*2+1);
       ray.setFromCamera(ndc, camera);
       const hits=ray.intersectObject(root, true);
+      if(any) return hits.length?hits[0]:null;
       for(const h of hits){ const p=partOf(h.object); const l=p&&labelOf(p); if(l) return {part:p, label:l}; }
       return null;
     }
+    v.hideLabel=()=>show(null);
+    v.overModel=(x,y)=>!!pick(x,y,true);
     function show(found, x, y){
       if((found&&found.part)!==hot){ highlight(hot,false); hot=found?found.part:null; highlight(hot,true); v.requestRender(); }
       if(!found){ tag.hidden=true; return; }
@@ -273,9 +297,16 @@
     renderer.domElement.addEventListener('pointermove', e=>{
       if(e.pointerType!=='mouse') return;
       if(e.buttons){ show(null); return; }                // rotating
-      show(pick(e.clientX, e.clientY), e.clientX, e.clientY);
+      const r=renderer.domElement.getBoundingClientRect();
+      ndc.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
+      ray.setFromCamera(ndc, camera);
+      const hits=ray.intersectObject(root, true);
+      v.over=hits.length>0;
+      let found=null;
+      for(const h of hits){ const p=partOf(h.object); const l=p&&labelOf(p); if(l){ found={part:p, label:l}; break; } }
+      show(found, e.clientX, e.clientY);
     });
-    renderer.domElement.addEventListener('pointerleave', ()=>show(null));
+    renderer.domElement.addEventListener('pointerleave', e=>{ if(e.pointerType==='mouse'){ v.over=false; show(null); } });   // a finger also "leaves" after each tap
     renderer.domElement.addEventListener('pointerdown', e=>{ down={x:e.clientX, y:e.clientY}; });
     renderer.domElement.addEventListener('pointerup', e=>{
       if(e.pointerType==='mouse'||!down) return;
@@ -367,7 +398,7 @@
   }
   function introView(host){
     const hint=document.getElementById('setup3dHint');
-    const v=createViewer(host, {frameDeg:SWING.th0+5, dir:[-0.55,0.32,1], labels:true, panY:true});
+    const v=createViewer(host, {frameDeg:SWING.th0+5, dir:[-0.55,0.32,1], labels:true, panY:true, modelOnly:true});
     let th=SWING.th0*Math.PI/180, om=0, phase='swing', t0=0, from=0, last=0, raf=0, visible=false;
     const setHint=()=>{ if(hint) hint.textContent=txt('hintIntro'); };
     function step(now){
