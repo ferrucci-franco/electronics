@@ -1,11 +1,14 @@
-// 3D view of the real pendulum (From Galileo to Arduino, v01) beside the acquisition plot.
-// The model (pendulum-model.js) and Three.js (lib/three-pendulum.min.js) load only the first time
-// the 3D view is chosen. Classic scripts, no fetch: the page also works opened from a file.
-// The page calls Pend3D.setAngle(deg) wherever it draws the 2D pendulum.
+// 3D views of the real pendulum (From Galileo to Arduino, v01):
+//  · Introduction › Dispositif expérimental: always shown, swinging on its own (40°, light damping,
+//    then back slowly to 40° and released again); names of the parts under the mouse.
+//  · Acquisition: 2D / 3D switch in the animation panel; the page calls Pend3D.setAngle(deg)
+//    wherever it draws the 2D pendulum.
+// The model (pendulum-model.js) and Three.js (lib/three-pendulum.min.js) load once, when a view first
+// needs them. Classic scripts, no fetch: the page also works opened from a file.
 (function(){
   'use strict';
 
-  // Geometry of the assembly (model frame: metres, Z up, as exported from Fusion).
+  // ── Geometry of the assembly (model frame: metres, Z up, as exported from Fusion) ──
   // Pivot = axis of the shaft and of the encoder, parallel to Y.
   const PIVOT = { x:-0.0590, z:0.0390 };
   // Parts that turn with the pendulum (names of the Fusion occurrences).
@@ -27,8 +30,44 @@
   // 7-segment modules: 30 x 14 mm, 4 digits each; top face at z = 7 mm (frame of the STEP part).
   const SEG7 = { name:/^7SEG_Display:/, box:{x0:-8.5,x1:21.5,y0:-2,y1:12,z0:-3,z1:7}, pitch:7.6, h:9.0, w:4.6, t:0.9 };
 
-  let st=null, loading=null, angle=0, active=false, queued=false;
+  // ── Names of the parts (labels under the mouse) ──
+  const PARTS = [
+    [/^06a_shaft_hes/,        {FR:'Axe du pendule (imprimé)', EN:'Pendulum shaft (printed)', ES:'Eje del péndulo (impreso)'}],
+    [/^Encoder_HES/,          {FR:'Codeur incrémental, 1000 impulsions/tour', EN:'Incremental encoder, 1000 pulses/rev', ES:'Encoder incremental, 1000 pulsos/vuelta'}],
+    [/^encoder_support|^07a_encoder_mount/, {FR:'Support du codeur (imprimé)', EN:'Encoder mount (printed)', ES:'Soporte del encoder (impreso)'}],
+    [/^KP001/,                {FR:'Palier à roulement', EN:'Bearing block', ES:'Soporte con rodamiento'}],
+    [/^rod_threaded/,         {FR:'Tige filetée M6', EN:'M6 threaded rod', ES:'Varilla roscada M6'}],
+    [/^08_pendulum_weight/,   {FR:'Masse (imprimée)', EN:'Weight (printed)', ES:'Masa (impresa)'}],
+    [/^04_electronics_box/,   {FR:'Boîtier électronique (Arduino Uno)', EN:'Electronics box (Arduino Uno)', ES:'Caja electrónica (Arduino Uno)'}],
+    [/^8DIG_Display/,         {FR:'Afficheur 8 chiffres (MAX7219) : angle en degrés', EN:'8-digit display (MAX7219): angle in degrees', ES:'Display de 8 dígitos (MAX7219): ángulo en grados'}],
+    [/^DC185-IC185/,          {FR:'Bouton reset', EN:'Reset button', ES:'Botón reset'}],
+    [/Banana Socket.*:1$/,    {FR:'Douille banane : codeur A', EN:'Banana socket: encoder A', ES:'Ficha banana: encoder A'}],
+    [/Banana Socket.*:2$/,    {FR:'Douille banane : codeur B', EN:'Banana socket: encoder B', ES:'Ficha banana: encoder B'}],
+    [/Banana Socket.*:3$/,    {FR:'Douille banane : GND', EN:'Banana socket: GND', ES:'Ficha banana: GND'}],
+    [/Banana Socket.*:4$/,    {FR:'Douille banane : Serial com', EN:'Banana socket: Serial com', ES:'Ficha banana: Serial com'}],
+    [/^base_only|^01_base_plate/, {FR:'Base (imprimée)', EN:'Base plate (printed)', ES:'Base (impresa)'}],
+    [/^support_vertical|^support_horizontal|^0[23]_(vertical|horizontal)_support/, {FR:'Bride de fixation à la table (imprimée)', EN:'Table clamp (printed)', ES:'Sujeción a la mesa (impresa)'}],
+    [/^cable_encoder/,        {FR:'Câble du codeur', EN:'Encoder cable', ES:'Cable del encoder'}],
+    [/^M6_THREADED INSERT/,   {FR:'Insert fileté M6 (laiton)', EN:'M6 threaded insert (brass)', ES:'Inserto roscado M6 (latón)'}],
+    [/^screw_SHCS_M6/,        {FR:'Vis CHC M6 × 30', EN:'M6 × 30 socket head screw', ES:'Tornillo Allen M6 × 30'}],
+    [/^screw_HHCS_M6/,        {FR:'Vis tête hexagonale M6 × 25', EN:'M6 × 25 hex head screw', ES:'Tornillo hexagonal M6 × 25'}],
+    [/^nut_hex_M6/,           {FR:'Écrou M6', EN:'M6 nut', ES:'Tuerca M6'}],
+    [/^washer_M6/,            {FR:'Rondelle large M6', EN:'M6 wide washer', ES:'Arandela ancha M6'}],
+    [/^95893A192/,            {FR:'Vis du couvercle', EN:'Lid screw', ES:'Tornillo de la tapa'}],
+    [/^ref_tabletop/,         {FR:'Table', EN:'Table', ES:'Mesa'}]
+  ];
 
+  const TXT={
+    FR:{loading:'Chargement du modèle 3D…', hint:'Glisser : tourner · molette : zoom · double-clic : vue initiale', hintIntro:'Glisser pour tourner · survoler une pièce pour voir son nom', error:'Le modèle 3D n\u2019a pas pu être chargé (WebGL indisponible ?).'},
+    EN:{loading:'Loading the 3D model…', hint:'Drag: rotate · wheel: zoom · double-click: initial view', hintIntro:'Drag to rotate · point at a part to see its name', error:'The 3D model could not be loaded (WebGL unavailable?).'},
+    ES:{loading:'Cargando el modelo 3D…', hint:'Arrastrar: girar · rueda: zoom · doble clic: vista inicial', hintIntro:'Arrastrar para girar · pasar el mouse sobre una pieza para ver su nombre', error:'No se pudo cargar el modelo 3D (¿WebGL no disponible?).'}
+  };
+  const lang=()=>(typeof curLang!=='undefined'&&TXT[curLang])?curLang:'EN';
+  const txt=k=>TXT[lang()][k];
+  const nameOf=o=>(o.userData&&o.userData.name)||o.name||'';
+
+  // ── Assets: loaded and parsed once, shared by the views ──
+  let assets=null;
   function loadScript(src){
     return new Promise((res,rej)=>{
       const s=document.createElement('script');
@@ -36,131 +75,223 @@
       document.head.appendChild(s);
     });
   }
-
   function b64ToBuffer(b64){
     const bin=atob(b64), n=bin.length, out=new Uint8Array(n);
     for(let i=0;i<n;i++) out[i]=bin.charCodeAt(i);
     return out.buffer;
   }
+  function loadAssets(){
+    if(!assets) assets=(async()=>{
+      if(!window.PEND3D_LIB) await loadScript('lib/three-pendulum.min.js');
+      if(!window.PENDULUM_GLB_B64) await loadScript('pendulum-model.js');
+      const T=window.PEND3D_LIB;
+      const gltf=await new Promise((res,rej)=>{
+        const loader=new T.GLTFLoader();
+        loader.setMeshoptDecoder(T.MeshoptDecoder);
+        loader.parse(b64ToBuffer(window.PENDULUM_GLB_B64), '', res, rej);
+      });
+      return {T, gltf};
+    })().catch(err=>{ assets=null; throw err; });
+    return assets;
+  }
 
-  async function init(host){
-    if(!window.PEND3D_LIB) await loadScript('lib/three-pendulum.min.js');
-    if(!window.PENDULUM_GLB_B64) await loadScript('pendulum-model.js');
-    const T=window.PEND3D_LIB;
+  // ── One view: renderer, scene, camera, controls ──
+  // opts.frameDeg: swing (±deg) that the initial frame must hold; opts.dir: direction of the camera;
+  // opts.labels: names under the mouse; opts.panY: vertical finger moves scroll the page (phones).
+  function createViewer(host, opts){
+    const v={ angle:0, active:false, st:null, queued:false };
 
-    const renderer=new T.WebGLRenderer({antialias:true, alpha:true});
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
-    renderer.outputColorSpace=T.SRGBColorSpace;
-    renderer.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:none';
-    host.appendChild(renderer.domElement);
+    v.ready=loadAssets().then(({T, gltf})=>{
+      const renderer=new T.WebGLRenderer({antialias:true, alpha:true});
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+      renderer.outputColorSpace=T.SRGBColorSpace;
+      renderer.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:'+(opts.panY?'pan-y':'none');
+      host.appendChild(renderer.domElement);
 
-    const scene=new T.Scene();
-    scene.add(new T.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
-    const sun=new T.DirectionalLight(0xffffff, 1.6); sun.position.set(-1.2, 2.0, 1.6); scene.add(sun);
-    const fill=new T.DirectionalLight(0xffffff, 0.6); fill.position.set(1.5, 0.5, -1.0); scene.add(fill);
+      const scene=new T.Scene();
+      scene.add(new T.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
+      const sun=new T.DirectionalLight(0xffffff, 1.6); sun.position.set(-1.2, 2.0, 1.6); scene.add(sun);
+      const fill=new T.DirectionalLight(0xffffff, 0.6); fill.position.set(1.5, 0.5, -1.0); scene.add(fill);
 
-    const gltf=await new Promise((res,rej)=>{
-      const loader=new T.GLTFLoader();
-      loader.setMeshoptDecoder(T.MeshoptDecoder);
-      loader.parse(b64ToBuffer(window.PENDULUM_GLB_B64), '', res, rej);
+      // Fusion is Z up, Three.js is Y up. Each view has its own copy of the model.
+      const world=new T.Group(); world.rotation.x=-Math.PI/2;
+      const model=gltf.scene.clone(true);
+      world.add(model); scene.add(world);
+      const root=model.children[0]||model;
+
+      // Materials: the STEP gives colours only; plastic is matte, the fasteners look like steel.
+      // Parts share materials in the file, so each mesh gets its own copy before it is changed.
+      root.traverse(o=>{
+        if(!o.isMesh) return;
+        let top=o; while(top.parent && top.parent!==root) top=top.parent;
+        const nm=nameOf(top);
+        const subs=[]; for(let q=o; q&&q!==top; q=q.parent) subs.push(nameOf(q));
+        const one=m=>{
+          if(!m) return m;
+          m=m.clone();
+          if(/^ref_tabletop/.test(nm)){ m.color.setHex(0xc9a57c); m.metalness=0; m.roughness=0.85; }
+          else if(STEEL.test(nm)){ m.metalness=0.55; m.roughness=0.35; }
+          else { m.metalness=0.0; m.roughness=0.75; }
+          for(const [part, sub, test, set] of COLOURS){
+            if(!part.test(nm)) continue;
+            if(sub && !subs.some(n=>sub.test(n))) continue;
+            if(test && !test(m.color)) continue;
+            if(set.rgb) m.color.setRGB(set.rgb[0], set.rgb[1], set.rgb[2]);
+            if(set.hex!==undefined) m.color.setHex(set.hex);
+            if(set.metal!==undefined) m.metalness=set.metal;
+            if(set.rough!==undefined) m.roughness=set.rough;
+          }
+          return m;
+        };
+        o.material=Array.isArray(o.material)?o.material.map(one):one(o.material);
+      });
+
+      const display=buildDisplay(T, root);
+
+      // Pivot on the shaft axis; the moving parts are re-parented to it without moving.
+      const pivot=new T.Object3D();
+      pivot.position.set(PIVOT.x, 0, PIVOT.z);
+      root.add(pivot);
+      world.updateMatrixWorld(true);
+      root.children.filter(c=>MOVING.test(nameOf(c))).forEach(c=>pivot.attach(c));
+
+      const len=ROD.z1-ROD.z0;
+      const rod=new T.Mesh(new T.CylinderGeometry(ROD.r, ROD.r, len, 20),
+        new T.MeshStandardMaterial({color:0xb8bcc2, metalness:0.55, roughness:0.35}));
+      rod.name='rod_threaded_M6x500'; rod.userData.name='rod_threaded_M6x500';
+      rod.rotation.x=Math.PI/2;                       // cylinder along Z
+      rod.position.set(ROD.x-PIVOT.x, ROD.y, (ROD.z0+ROD.z1)/2-PIVOT.z);
+      pivot.add(rod);
+
+      const camera=new T.PerspectiveCamera(30, 1, 0.01, 20);
+      const controls=new T.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping=false;
+      controls.addEventListener('change', ()=>v.requestRender());
+
+      // Initial view: in front of the pendulum (Fusion −Y), a little from the left and above, so that
+      // a positive angle swings to the right, as in the 2D drawing. The frame holds the assembly and
+      // the bob over ±frameDeg.
+      world.updateMatrixWorld(true);
+      const box=new T.Box3().setFromObject(world);
+      const R=PIVOT.z-ROD.z0;                          // pivot to the end of the rod
+      for(let a=-opts.frameDeg; a<=opts.frameDeg; a+=5){
+        const r=a*Math.PI/180;                        // world: x = model x, y = model z
+        box.expandByPoint(new T.Vector3(PIVOT.x+R*Math.sin(r), PIVOT.z-R*Math.cos(r), (box.min.z+box.max.z)/2));
+      }
+      const center=box.getCenter(new T.Vector3());
+      const size=box.getSize(new T.Vector3());
+      const dir=new T.Vector3(opts.dir[0], opts.dir[1], opts.dir[2]).normalize();
+      let userMoved=false;
+      function homePosition(){
+        const vf=camera.fov*Math.PI/180, hf=2*Math.atan(Math.tan(vf/2)*camera.aspect);
+        const d=Math.max((size.y/2)/Math.tan(vf/2), (size.x/2)/Math.tan(hf/2))*1.04+size.z/2;
+        return center.clone().add(dir.clone().multiplyScalar(d));
+      }
+      function resetView(){
+        userMoved=false;
+        controls.target.copy(center);
+        camera.position.copy(homePosition());
+        camera.up.set(0,1,0);
+        controls.update();
+      }
+      controls.addEventListener('start', ()=>{ userMoved=true; });
+      resetView();
+      host.addEventListener('dblclick', resetView);
+
+      v.st={T, renderer, scene, camera, controls, pivot, root, display, refit:()=>{ if(!userMoved) resetView(); }};
+      if(opts.labels) addLabels(v, host);
+      new ResizeObserver(()=>v.resize()).observe(host);
+      v.resize();
+      v.setAngle(v.angle);
+      return v;
     });
 
-    // Fusion is Z up, Three.js is Y up.
-    const world=new T.Group(); world.rotation.x=-Math.PI/2;
-    world.add(gltf.scene); scene.add(world);
-    const root=gltf.scene.children[0]||gltf.scene;
+    v.resize=function(){
+      const st=v.st; if(!st) return;
+      const w=host.clientWidth, h=host.clientHeight;
+      if(!w||!h) return;
+      st.renderer.setSize(w, h, false);
+      st.camera.aspect=w/h; st.camera.updateProjectionMatrix();
+      st.refit();
+      v.requestRender();
+    };
+    v.requestRender=function(){
+      if(!v.st||v.queued) return;
+      v.queued=true;
+      requestAnimationFrame(()=>{
+        v.queued=false;
+        if(!v.active||!host.clientWidth) return;
+        v.st.renderer.render(v.st.scene, v.st.camera);
+      });
+    };
+    // angle in degrees, 0 = hanging down, positive = bob to the right seen from the front
+    v.setAngle=function(deg){
+      if(typeof deg!=='number'||!isFinite(deg)) return;
+      v.angle=deg;
+      if(!v.st) return;
+      v.st.pivot.rotation.y=-deg*Math.PI/180;
+      if(v.st.display) v.st.display(deg);
+      v.requestRender();
+    };
+    v.setActive=function(on){ v.active=!!on; if(v.active) v.requestRender(); };
+    return v;
+  }
 
-    // Materials: the STEP gives colours only; plastic is matte, the fasteners look like steel.
-    // Parts share materials in the file, so each mesh gets its own copy before it is changed.
-    const nameOf=o=>(o.userData&&o.userData.name)||o.name||'';
-    root.traverse(o=>{
-      if(!o.isMesh) return;
-      let top=o; while(top.parent && top.parent!==root) top=top.parent;
-      const nm=nameOf(top);
-      const subs=[]; for(let q=o; q&&q!==top; q=q.parent) subs.push(nameOf(q));
-      const one=m=>{
-        if(!m) return m;
-        m=m.clone();
-        if(/^ref_tabletop/.test(nm)){ m.color.setHex(0xc9a57c); m.metalness=0; m.roughness=0.85; }
-        else if(STEEL.test(nm)){ m.metalness=0.55; m.roughness=0.35; }
-        else { m.metalness=0.0; m.roughness=0.75; }
-        for(const [part, sub, test, set] of COLOURS){
-          if(!part.test(nm)) continue;
-          if(sub && !subs.some(n=>sub.test(n))) continue;
-          if(test && !test(m.color)) continue;
-          if(set.rgb) m.color.setRGB(set.rgb[0], set.rgb[1], set.rgb[2]);
-          if(set.hex!==undefined) m.color.setHex(set.hex);
-          if(set.metal!==undefined) m.metalness=set.metal;
-          if(set.rough!==undefined) m.roughness=set.rough;
-        }
-        return m;
-      };
-      o.material=Array.isArray(o.material)?o.material.map(one):one(o.material);
+  // ── Names of the parts under the mouse (or under a tap on a phone) ──
+  function addLabels(v, host){
+    const {T, camera, root, pivot, renderer}=v.st;
+    const ray=new T.Raycaster(), ndc=new T.Vector2();
+    const tag=document.createElement('div');
+    tag.className='p3d-label'; tag.hidden=true; host.appendChild(tag);
+    let hot=null, down=null, tapTimer=0;
+    const partOf=o=>{ while(o && o.parent!==root && o.parent!==pivot) o=o.parent; return o; };
+    const labelOf=part=>{ const nm=nameOf(part); const hit=PARTS.find(([re])=>re.test(nm)); return hit?hit[1][lang()]:null; };
+    function highlight(part, on){
+      if(!part) return;
+      part.traverse(o=>{
+        if(!o.isMesh||o.userData.seg) return;
+        (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.emissive) m.emissive.setHex(on?0x1d3a66:0x000000); });
+      });
+    }
+    function pick(x, y){
+      const r=renderer.domElement.getBoundingClientRect();
+      ndc.set(((x-r.left)/r.width)*2-1, -((y-r.top)/r.height)*2+1);
+      ray.setFromCamera(ndc, camera);
+      const hits=ray.intersectObject(root, true);
+      for(const h of hits){ const p=partOf(h.object); const l=p&&labelOf(p); if(l) return {part:p, label:l}; }
+      return null;
+    }
+    function show(found, x, y){
+      if((found&&found.part)!==hot){ highlight(hot,false); hot=found?found.part:null; highlight(hot,true); v.requestRender(); }
+      if(!found){ tag.hidden=true; return; }
+      const r=host.getBoundingClientRect();
+      tag.textContent=found.label; tag.hidden=false;
+      const tw=tag.offsetWidth;
+      tag.style.left=Math.max(4, Math.min(r.width-tw-4, x-r.left+14))+'px';
+      tag.style.top=Math.max(4, y-r.top-30)+'px';
+    }
+    renderer.domElement.addEventListener('pointermove', e=>{
+      if(e.pointerType!=='mouse') return;
+      if(e.buttons){ show(null); return; }                // rotating
+      show(pick(e.clientX, e.clientY), e.clientX, e.clientY);
     });
-
-    const display=buildDisplay(T, root);
-
-    // Pivot on the shaft axis; the moving parts are re-parented to it without moving.
-    const pivot=new T.Object3D();
-    pivot.position.set(PIVOT.x, 0, PIVOT.z);
-    root.add(pivot);
-    world.updateMatrixWorld(true);
-    const moving=root.children.filter(c=>MOVING.test((c.userData&&c.userData.name)||c.name||''));
-    moving.forEach(c=>pivot.attach(c));
-
-    const len=ROD.z1-ROD.z0;
-    const rod=new T.Mesh(new T.CylinderGeometry(ROD.r, ROD.r, len, 20),
-      new T.MeshStandardMaterial({color:0xb8bcc2, metalness:0.55, roughness:0.35}));
-    rod.rotation.x=Math.PI/2;                       // cylinder along Z
-    rod.position.set(ROD.x-PIVOT.x, ROD.y, (ROD.z0+ROD.z1)/2-PIVOT.z);
-    pivot.add(rod);
-
-    const camera=new T.PerspectiveCamera(30, 1, 0.01, 20);
-    const controls=new T.OrbitControls(camera, renderer.domElement);
-    controls.enableDamping=false;
-    controls.addEventListener('change', requestRender);
-
-    // Default view: in front of the pendulum (Fusion −Y), a little from the left and above,
-    // so that a positive angle swings to the right, as in the 2D drawing. As in the 2D drawing,
-    // the frame holds the whole circle of the swing (the simulation goes up to ±180°).
-    world.updateMatrixWorld(true);
-    const box=new T.Box3().setFromObject(world);
-    const R=PIVOT.z-ROD.z0;                          // pivot to the end of the rod
-    box.expandByPoint(new T.Vector3(PIVOT.x-R, PIVOT.z-R, box.min.z));
-    box.expandByPoint(new T.Vector3(PIVOT.x+R, PIVOT.z+R, box.max.z));
-    const center=box.getCenter(new T.Vector3());
-    const size=box.getSize(new T.Vector3());
-    const dir=new T.Vector3(-0.35, 0.30, 1).normalize();
-    let userMoved=false;
-    function homePosition(){
-      const vf=camera.fov*Math.PI/180, hf=2*Math.atan(Math.tan(vf/2)*camera.aspect);
-      const d=Math.max((size.y/2)/Math.tan(vf/2), (size.x/2)/Math.tan(hf/2))*1.02+size.z/2;
-      return center.clone().add(dir.clone().multiplyScalar(d));
-    }
-    function resetView(){
-      userMoved=false;
-      controls.target.copy(center);
-      camera.position.copy(homePosition());
-      camera.up.set(0,1,0);
-      controls.update();
-    }
-    controls.addEventListener('start', ()=>{ userMoved=true; });
-    resetView();
-    host.addEventListener('dblclick', resetView);
-
-    st={T, renderer, scene, camera, controls, pivot, host, display, refit:()=>{ if(!userMoved) resetView(); }};
-    const ro=new ResizeObserver(resize); ro.observe(host);
-    resize();
-    setAngle(angle);
+    renderer.domElement.addEventListener('pointerleave', ()=>show(null));
+    renderer.domElement.addEventListener('pointerdown', e=>{ down={x:e.clientX, y:e.clientY}; });
+    renderer.domElement.addEventListener('pointerup', e=>{
+      if(e.pointerType==='mouse'||!down) return;
+      if(Math.hypot(e.clientX-down.x, e.clientY-down.y)>8) return;   // a drag, not a tap
+      show(pick(e.clientX, e.clientY), e.clientX, e.clientY);
+      clearTimeout(tapTimer); tapTimer=setTimeout(()=>show(null), 2500);
+    });
   }
 
   // ── 8-digit display (MAX7219, two 4-digit modules): the STEP has plain blocks, the segments are
-  // drawn here on their top faces and show the angle, as the real box does. ──
+  // drawn here on their top faces and show the angle in whole degrees, as the real box does. ──
   const GLYPH={'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg',
     '7':'abc','8':'abcdefg','9':'abcdfg','-':'g',' ':''};
   function buildDisplay(T, root){
     const mods=[];
-    root.traverse(o=>{ if(SEG7.name.test((o.userData&&o.userData.name)||o.name||'')) mods.push(o); });
+    root.traverse(o=>{ if(SEG7.name.test(nameOf(o))) mods.push(o); });
     if(!mods.length) return null;
     root.updateMatrixWorld(true);
     const rootInv=new T.Matrix4().copy(root.matrixWorld).invert();
@@ -198,7 +329,7 @@
         const segs={};
         for(const [n,[x,y,w,h]] of Object.entries(SEGS)){
           const m=new T.Mesh(new T.PlaneGeometry(w,h), offMat);
-          m.position.set(x,y,0); dg.add(m); segs[n]=m;
+          m.position.set(x,y,0); m.userData.seg=true; dg.add(m); segs[n]=m;
         }
         dg.updateMatrixWorld(true);
         const pos=new T.Vector3().setFromMatrixPosition(dg.matrixWorld).applyMatrix4(rootInv);
@@ -220,59 +351,59 @@
     };
   }
 
-  function resize(){
-    if(!st) return;
-    const w=st.host.clientWidth, h=st.host.clientHeight;
-    if(!w||!h) return;
-    st.renderer.setSize(w, h, false);
-    st.camera.aspect=w/h; st.camera.updateProjectionMatrix();
-    st.refit();
-    requestRender();
+  // ── Introduction: the pendulum swings on its own ──
+  // θ'' = −(g/L)·sin θ − c·θ' from 40°, light damping; when it has nearly stopped, it goes back
+  // slowly to 40° and is released again.
+  const SWING={ th0:40, w2:9.81/0.43, c:0.16, stopDeg:1.5, back:4.0, hold:0.8 };
+  function startIntro(){
+    const host=document.getElementById('setup3dHost');
+    if(!host) return;
+    // the model (≈ 2 MB) loads only when the section comes near the screen
+    const near=new IntersectionObserver(es=>{
+      if(!es[0].isIntersecting) return;
+      near.disconnect(); introView(host);
+    }, {rootMargin:'400px 0px'});
+    near.observe(host);
   }
-
-  function requestRender(){
-    if(!st||queued) return;
-    queued=true;
-    requestAnimationFrame(()=>{
-      queued=false;
-      if(!active||!st.host.clientWidth) return;
-      st.renderer.render(st.scene, st.camera);
-    });
-  }
-
-  // angle in degrees, 0 = hanging down, positive = bob to the right seen from the front
-  function setAngle(deg){
-    if(typeof deg!=='number'||!isFinite(deg)) return;
-    angle=deg;
-    if(!st) return;
-    st.pivot.rotation.y=-deg*Math.PI/180;
-    if(st.display) st.display(deg);
-    requestRender();
-  }
-
-  async function show(on, host){
-    active=!!on;
-    if(!active) return;
-    if(!st){
-      if(!loading) loading=init(host).catch(err=>{ loading=null; throw err; });
-      await loading;
+  function introView(host){
+    const hint=document.getElementById('setup3dHint');
+    const v=createViewer(host, {frameDeg:SWING.th0+5, dir:[-0.55,0.32,1], labels:true, panY:true});
+    let th=SWING.th0*Math.PI/180, om=0, phase='swing', t0=0, from=0, last=0, raf=0, visible=false;
+    const setHint=()=>{ if(hint) hint.textContent=txt('hintIntro'); };
+    function step(now){
+      raf=0;
+      if(!visible||document.hidden) return;
+      const dt=last?Math.min(0.05,(now-last)/1000):0; last=now;
+      if(phase==='swing'){
+        for(let s=0, n=Math.max(1,Math.ceil(dt/0.002)), h=dt/n; s<n; s++){
+          om+=(-SWING.w2*Math.sin(th)-SWING.c*om)*h;          // semi-implicit Euler
+          th+=om*h;
+        }
+        const amp=Math.acos(Math.max(-1, 1-(0.5*om*om)/SWING.w2-(1-Math.cos(th))));   // amplitude from the energy
+        if(amp*180/Math.PI<SWING.stopDeg){ phase='back'; t0=now; from=th; }
+      }else if(phase==='back'){
+        const u=Math.min(1,(now-t0)/1000/SWING.back), e=(1-Math.cos(Math.PI*u))/2;
+        th=from+(SWING.th0*Math.PI/180-from)*e;
+        if(u>=1){ phase='hold'; t0=now; }
+      }else if(now-t0>SWING.hold*1000){ phase='swing'; om=0; }
+      v.setAngle(th*180/Math.PI);
+      raf=requestAnimationFrame(step);
     }
-    resize();
+    function run(on){
+      visible=on; v.setActive(on);
+      if(on&&!raf){ last=0; raf=requestAnimationFrame(step); }
+    }
+    if(hint) hint.textContent=txt('loading');
+    v.ready.then(()=>{
+      setHint();
+      new IntersectionObserver(es=>run(es[0].isIntersecting), {threshold:0.05}).observe(host);
+      document.addEventListener('visibilitychange', ()=>{ if(!document.hidden&&visible) run(true); });
+    }).catch(err=>{ console.error(err); if(hint) hint.textContent=txt('error'); });
+    document.querySelectorAll('.lang-btn').forEach(b=>b.addEventListener('click', ()=>setTimeout(()=>{ if(v.st) setHint(); },0)));
   }
 
-  window.Pend3D={ setAngle, show, isActive:()=>active };
-
-  // ── 2D / 3D switch in the pendulum panel ──
-  const TXT={
-    FR:{loading:'Chargement du modèle 3D…', hint:'Glisser : tourner · molette : zoom · double-clic : vue initiale', error:'Le modèle 3D n\u2019a pas pu être chargé (WebGL indisponible ?).'},
-    EN:{loading:'Loading the 3D model…', hint:'Drag: rotate · wheel: zoom · double-click: initial view', error:'The 3D model could not be loaded (WebGL unavailable?).'},
-    ES:{loading:'Cargando el modelo 3D…', hint:'Arrastrar: girar · rueda: zoom · doble clic: vista inicial', error:'No se pudo cargar el modelo 3D (¿WebGL no disponible?).'}
-  };
-  function txt(k){
-    const l=(typeof curLang!=='undefined'&&TXT[curLang])?curLang:'EN';
-    return TXT[l][k];
-  }
-  let hintTimer=0;
+  // ── Acquisition: 2D / 3D switch in the pendulum panel ──
+  let acq=null, hintTimer=0;
   function message(k, ms){
     const m=document.getElementById('pend3dMsg'); if(!m) return;
     clearTimeout(hintTimer);
@@ -280,8 +411,7 @@
     m.textContent=txt(k); m.hidden=false;
     if(ms) hintTimer=setTimeout(()=>{ m.hidden=true; }, ms);
   }
-
-  function wire(){
+  function wireAcq(){
     const canvas=document.getElementById('pendulumCanvas');
     const host=document.getElementById('pend3dHost');
     const btns=document.querySelectorAll('.pend-view-btn');
@@ -291,18 +421,25 @@
       btns.forEach(x=>x.classList.toggle('active', x===b));
       canvas.style.visibility=is3d?'hidden':'';
       host.hidden=!is3d;
-      if(!is3d){ message(null); show(false); return; }
-      if(!st) message('loading');
+      if(!is3d){ message(null); if(acq) acq.setActive(false); return; }
+      if(!acq){
+        message('loading');
+        acq=createViewer(host, {frameDeg:180, dir:[-0.35,0.30,1], labels:false, panY:false});
+      }
+      acq.setActive(true);
       try{
-        await show(true, host);
-        if(typeof currentAngle!=='undefined') setAngle(currentAngle);
-        if(active) message('hint', 4000);
+        await acq.ready;
+        acq.resize();
+        if(acq.active) message('hint', 4000);
       }catch(err){
-        console.error(err);
-        message('error');
+        console.error(err); acq=null; message('error');
       }
     }));
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', wire);
-  else wire();
+
+  window.Pend3D={ setAngle:deg=>{ if(acq) acq.setAngle(deg); } };
+
+  function boot(){ wireAcq(); startIntro(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
