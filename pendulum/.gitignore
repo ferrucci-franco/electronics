@@ -13,5 +13,9 @@
 !lib/katex/**
 !chart-interactions.js
 !fullscreen.js
+!pendulum-3d.js
+!pendulum-model.js
+!lib/three-pendulum.min.js
+!lib/three.LICENSE.md
 !lib/chart.min.js
 !lib/chart.LICENSE.md

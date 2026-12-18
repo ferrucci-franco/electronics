@@ -164,6 +164,14 @@ body{font-family:var(--font-ui);font-size:15px;background:var(--bg);color:var(--
 .pendulum-panel.visible{display:flex}
 .pendulum-panel:not(.visible){display:none}
 .pendulum-canvas-wrapper{flex:1;min-height:0;position:relative}
+/* 2D drawing or 3D model of the real pendulum (pendulum-3d.js) */
+#pend3dHost{position:absolute;inset:0;border-radius:var(--r-md);overflow:hidden;cursor:grab}
+#pend3dHost:active{cursor:grabbing}
+.pend-view-toggle{position:absolute;top:6px;right:6px;display:flex;gap:2px;background:var(--bg);border:1px solid var(--border2);border-radius:var(--r-sm);padding:2px;z-index:2;opacity:.85}
+.pend-view-toggle:hover{opacity:1}
+.pend-view-btn{border:0;background:transparent;color:var(--text2);font-size:11px;font-weight:600;padding:3px 8px;border-radius:calc(var(--r-sm) - 2px);cursor:pointer}
+.pend-view-btn.active{background:var(--accent);color:#fff}
+.pend3d-msg{position:absolute;left:8px;right:8px;bottom:8px;font-size:11px;color:var(--text3);text-align:center;pointer-events:none}
 /* The drawing keeps its 450 px bitmap and is scaled to the room the panel has. */
 #pendulumCanvas{border-radius:var(--r-md);position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%}
 .chart-box.with-pendulum{flex:1 1 auto;min-width:0}
@@ -762,6 +770,12 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
           <div class="pendulum-panel" id="pendulum-container" style="margin:14px">
             <div class="pendulum-canvas-wrapper">
               <canvas id="pendulumCanvas" width="450" height="450"></canvas>
+              <div id="pend3dHost" hidden></div>
+              <div class="pend-view-toggle" role="group" aria-label="2D / 3D">
+                <button type="button" class="pend-view-btn active" data-view="2d">2D</button>
+                <button type="button" class="pend-view-btn" data-view="3d">3D</button>
+              </div>
+              <div class="pend3d-msg" id="pend3dMsg" hidden></div>
             </div>
           </div>
         </div>
@@ -1263,6 +1277,7 @@ input[type="range"]:disabled::-webkit-slider-thumb{background:var(--text3)}
 <script src="chart-interactions.js"></script>
 <script src="fullscreen.js"></script>
 <script src="tp-guide.js"></script>
+<script src="pendulum-3d.js"></script>
 <script>
 // ============================================================
 // LIBRARY LOADING — Chart.js from lib/ (works offline), CDN as fallback
@@ -2427,6 +2442,7 @@ function refreshStaleCharts(){
 // ============================================================
 // drawPendulum — L and M affect visual proportions
 function drawPendulum(angle){
+  if(window.Pend3D)Pend3D.setAngle(angle);
   const canvas=_pendCanvas;
   const ctx=pendulumCtx;
   if(!canvas||!ctx)return;
