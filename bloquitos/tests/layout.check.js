@@ -161,13 +161,13 @@ const allBlocks = (pg) => pg.evaluate(() => {
   A.changed({ hard: true }); BQ.editor.fit();
   return ids;
 });
-const closeAll = (pg) => pg.evaluate(() => { BQ.app.closeModal(); document.getElementById('menu').hidden = true; BQ.plots.stop(); });
+const closeAll = (pg) => pg.evaluate(() => { BQ.app.closeModal(); document.getElementById('menu').hidden = true; BQ.plots.stop(); BQ.editor.cancel(); });
 const panelRoot = '#panel', plotsRoot = '#plots';
 
 /* ---- the screens: [name, how to open it, what to look at] ---- */
 const SCREENS = [
   ['main', async () => {}, 'body'],
-  ...[0, 1, 2, 3, 4, 5, 6].map((i) => ['example ' + i, async (pg) => { await ex(pg, i); }, 'body']),
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => ['example ' + i, async (pg) => { await ex(pg, i); }, 'body']),
   ...[0, 3, 4].map((i) => ['example ' + i + ', plots: time', async (pg) => { await ex(pg, i); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body']),
   ['plots: phase plane', async (pg) => { await ex(pg, 3); await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body'],
   ['plots: measurements', async (pg) => { await ex(pg, 0); await tab(pg, 'plots', { plotTab: 'meas' }); }, 'body'],
@@ -186,8 +186,15 @@ const SCREENS = [
   ['several blocks selected', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = BQ.app.S.model.blocks.slice(0, 3).map((b) => ({ b: b.id })); BQ.app.S.tab = 'bloc'; BQ.app.refresh(); }); }, 'body'],
   ['connecting', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = []; BQ.app.S.connect = { from: ['b5', 0] }; BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.connect = null; BQ.app.refresh(); })],
   ['unit search', async (pg) => { await sel(pg, 'b4'); await pg.evaluate(() => { BQ.app.S.ed.unitOpen = true; BQ.app.S.ed.unitQ = 'pres'; BQ.panel.render(); }); }, panelRoot, async (pg) => pg.evaluate(() => { BQ.app.S.ed.unitOpen = false; })],
-  ['menu: file', async (pg) => { await pg.evaluate(() => { const b = document.querySelector('[data-menu=file]'); (b.checkVisibility() ? b : document.querySelector('[data-menu=more]')).click(); }); }, '#menu'],
-  ['menu: settings', async (pg) => { await pg.evaluate(() => { const b = document.querySelector('[data-menu=settings]'); (b.checkVisibility() ? b : document.querySelector('[data-menu=more]')).click(); }); }, '#menu'],
+  ['menu', async (pg) => { await pg.evaluate(() => document.querySelector('[data-menu=main]').click()); }, '#menu'],
+  ['menu, with the page behind', async (pg) => { await pg.evaluate(() => document.querySelector('[data-menu=main]').click()); }, 'body'],
+  ['three tabs', async (pg) => { await pg.evaluate(() => { BQ.app.newTab(BQ.examples.list()[7].build()); BQ.app.newTab(BQ.examples.list()[6].build()); }); }, 'body'],
+  ['closing a tab', async (pg) => { await pg.evaluate(() => BQ.app.closeTab(BQ.app.tabIdx)); }, '#mbox', async (pg) => pg.evaluate(() => { BQ.app.closeModal(); while (BQ.app.tabs.length > 1) { BQ.app.S.model.blocks = []; BQ.app.closeTab(BQ.app.tabIdx); } BQ.app.load(BQ.examples.list()[0].build()); })],
+  ['placing a block', async (pg) => { await pg.evaluate(() => { BQ.app.S.place = { type: 'gain', preset: {}, rot: 1, flip: false }; BQ.app.renderPalette(); BQ.app.refresh(); }); }, 'body'],
+  ['a turned block selected', async (pg) => { await pg.evaluate(() => { BQ.app.block('b3').rot = 1; BQ.app.changed(); BQ.app.select({ b: 'b3' }, { open: true }); }); }, 'body'],
+  ['plots put away', async (pg) => { await pg.evaluate(() => { BQ.app.S.lay.dock = false; BQ.app.S.tab = 'plots'; BQ.app.refresh(); BQ.plots.resize(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.lay.dock = true; BQ.app.S.tab = 'bloc'; BQ.app.refresh(); BQ.plots.resize(); })],
+  ['panel put away', async (pg) => { await pg.evaluate(() => { BQ.app.S.lay.panel = false; BQ.app.refresh(); BQ.plots.resize(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.lay.panel = true; BQ.app.refresh(); BQ.plots.resize(); })],
+  ['hardening spring: the function block', async (pg) => { await ex(pg, 6); await sel(pg, 'b7'); }, 'body'],
   ['window: examples', async (pg) => { await pg.evaluate(() => BQ.app.action('examples')); }, '#mbox'],
   ['window: share', async (pg) => { await pg.evaluate(() => BQ.app.action('share')); await pg.waitForTimeout(400); }, '#mbox'],
   ['style: Laplace', async (pg) => { await pg.evaluate(() => { BQ.app.action('style:laplace'); }); }, 'body'],

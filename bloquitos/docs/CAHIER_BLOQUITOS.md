@@ -694,61 +694,85 @@ Abierto (con valor por defecto, no bloquea):
 21. Cruces de cables sin conexión: sin puente por defecto; opción «ponts aux croisements» en ⚙.
 22. Sumador circular: siete entradas como máximo; con más, rectángulo.
 
-## 16. Estado de la v1 (22/12/2026)
+## 16. Estado de la v1 (22/12/2026, con los cambios pedidos por Franco esa misma noche)
 
 La app está en `electronics/bloquitos/` (https://ferrucci-lab.com/bloquitos/). Se hizo de una vez, sin pasar
-por las fases del §14: lo que sigue reemplaza la columna «Terminado cuando» de esa tabla.
+por las fases del §14: lo que sigue reemplaza la columna «Terminado cuando» de esa tabla. Después de probarla,
+Franco pidió 16 cambios **[F]**; están incorporados y marcados abajo con «(pedido tras la prueba)».
 
 ### 16.1 Hecho
 
-- **Editor** (§5.4): paleta inferior por familias (toque = agrega en el centro; arrastrar = coloca), bloques
-  sobre grilla, conexión por dos toques o arrastrando desde un puerto, sumador que recibe una entrada nueva al
-  soltar un cable sobre él, **«−» automático** cuando el cable cierra un lazo, signo que cambia con un toque,
-  entradas del sumador circular arrastrables de a 45°, sumador rectangular, cables en ángulo recto con un
-  segmento movible a mano y ↺, derivaciones con punto, espejo, selección múltiple (rectángulo con el ratón),
-  duplicar, Supr, flechas, Ctrl+C / X / V con los parámetros que los bloques usan, **una sola historia**
-  (Ctrl+Z, Ctrl+Y, ↶ ↷) para diagrama, parámetros, barrido y ajustes. Dedo: arrastrar el fondo mueve la vista,
-  dos dedos hacen zoom.
+- **Colocar bloques** (pedido tras la prueba, como en circuit-simulator): un toque en la paleta elige el bloque,
+  que sigue al puntero; un clic o un toque en el esquema lo coloca ahí. **R** lo gira (cuartos de vuelta) y **F**
+  lo voltea, antes o después de colocarlo (también ⟳ y ⇋ en la barra del esquema). Arrastrarlo fuera de la
+  paleta lo coloca al soltar.
+- **Cables dibujados por el usuario** (pedido tras la prueba): se arrastra desde una salida hasta una entrada;
+  soltar en el camino hace un codo ahí y el cable sigue, clic a clic. **Arrastrar desde cualquier punto de un
+  cable** (no seleccionado) saca una derivación de la misma señal. Un toque en una salida y otro en un bloque
+  también conecta, con los codos elegidos por la app. Un cable seleccionado se mueve segmento a segmento; ↺ le
+  devuelve el trazado automático. Los extremos siguen a los bloques; los codos quedan donde el usuario los puso.
+  Modelo: `w.via = [x, y, x, …]` (cahier §12), en lugar de `mx` / `my`.
+- **Resto del editor** (§5.4): sumador que recibe una entrada nueva al soltar un cable sobre él, «−» automático
+  cuando el cable cierra un lazo, signo que cambia con un toque, entradas del sumador circular arrastrables de
+  a 45°, sumador rectangular, selección múltiple, duplicar, Supr, flechas, Ctrl+C / X / V con los parámetros que
+  los bloques usan, una sola historia (Ctrl+Z, Ctrl+Y) por esquema. Rueda: mover; **Mayús + rueda: mover de
+  lado**; Ctrl + rueda: zoom; **doble clic o doble toque en el fondo: todo el esquema** (pedidos tras la prueba).
+- **Pestañas de esquemas** (pedido tras la prueba, como en circuit-simulator): varios esquemas abiertos, cada
+  uno con su historia y su vista; «+», doble clic para renombrar, × para cerrar; un ejemplo, un archivo o un
+  enlace se abre en una pestaña nueva si la actual no está vacía. Guardadas en el navegador.
+- **Menú** (pedido tras la prueba): un solo botón ☰ Menu, a la derecha del todo (ejemplos, nuevo, abrir,
+  guardar, renombrar, compartir, CSV, estilo, nombres y valores).
 - **Bloques**: Sources (échelon, rampe, sinus, créneau, trapèze, impulsion, constante, formule; «Un seul
   cycle»; vista previa; instantes donde se detiene el solver; fórmula equivalente y «Modifier comme formule»),
-  Sommateur, Gain, Produit, Division, Fonction (1 a 4 entradas), Détecteur de seuil, Commutateur, Intégrateur
-  (limitado, con remise sur événement), Équations d'état (ecuaciones y matrices), Saturation, Zone morte,
-  Relais à hystérésis, Frottement sec (dos entradas), Table 1D, Signe, Valeur absolue, Min / Max. Los no
-  lineales muestran su característica con el camino recorrido y el punto de funcionamiento.
+  Sommateur, Gain, Produit, Division, Fonction (1 a 4 entradas; con una entrada muestra su curva y = f(u)),
+  Détecteur de seuil, Commutateur, Intégrateur (limitado, con remise sur événement), Équations d'état
+  (ecuaciones y matrices), Saturation, Zone morte, Relais à hystérésis, Frottement sec (dos entradas), Table
+  1D, Signe, Valeur absolue, Min / Max. Los no lineales muestran su característica con el camino recorrido y
+  el punto de funcionamiento.
 - **Paramètres** (§6): vistas Texte y Liste del mismo texto, unidades entre corchetes con verificación de
   dimensión, líneas calculadas, matrices, errores con corrección propuesta, margen con valores, letras griegas
   (botón αβ y autocompletado por nombre), autocompletado de unidades, Alt + arrastrar sobre un número,
-  deslizadores magnéticos, **barrido** (⇄, plage o liste, log, hasta 20 corridas) con deslizador de la curva
-  resaltada.
+  deslizadores magnéticos, **barrido** (plage o liste, log, hasta 20 corridas) con deslizador de la curva
+  resaltada. Tras la prueba: los deslizadores se arrastran de un tirón (antes el panel los reconstruía a cada
+  paso), el barrido tiene una tarjeta cerrada con «Arrêter» en su encabezado, y su signo es un abanico de
+  curvas en lugar de la doble flecha.
 - **Unidades** (§7.1–7.3): catálogo por dominio, unidades compuestas y prefijos, buscador en tres idiomas.
-- **Tracés**: Temps (un gráfico por unidad, hasta tres, eje de tiempo común, clic = instante mostrado), Plan
-  de phase (campo de vectores y clic = nueva trayectoria cuando el sistema tiene dos estados sin modos
-  discretos; equilibrio; punto que se mueve), Mesures / Balayage (dépassement, temps de réponse à 5 %, valeur
-  finale, pseudo-période, maximum, medidos y según las fórmulas del 2.º orden; contra el parámetro barrido).
-  Reproductor ⟲ ▶ con velocidad. Gestos de los gráficos: la skill `plot-interactions`.
+- **Tracés**: Temps (un gráfico por unidad, hasta tres; **lado a lado** cuando la franja es ancha, uno bajo
+  otro si no; clic = instante mostrado), Plan de phase (campo de vectores y clic = nueva trayectoria cuando el
+  sistema tiene dos estados sin modos discretos; equilibrio; punto que se mueve), Mesures / Balayage
+  (dépassement, temps de réponse à 5 %, valeur finale, pseudo-période, maximum, medidos y según las fórmulas
+  del 2.º orden; contra el parámetro barrido). Reproductor ⟲ ▶ con velocidad. Gestos: skill `plot-interactions`.
+  Tras la prueba: cuando el esquema cambia (bloques o cables) y no se puede simular, **las curvas viejas ya no
+  se muestran** (solo se conservan, atenuadas, mientras se escribe un valor).
+- **Disposición** (pedido tras la prueba): en pantalla ancha los tracés están bajo el esquema, en una franja
+  cuya altura se cambia arrastrando su borde y que **se puede ocultar** (pasan a la pestaña Tracés; una
+  pestaña «Tracés» abajo a la izquierda los devuelve). El **panel lateral se oculta** con su botón y vuelve con
+  una pestaña en el borde derecho; su ancho se cambia arrastrando su borde.
 - **Simulation**: durée, Automatique (Dormand–Prince con eventos), RK4, Euler, tarjeta Dynamique
   (linealización, A, valores propios, ω₀, ξ, τ).
 - **Archivos**: guardado automático en el navegador, `.bloquitos.json`, enlace compartible con QR, CSV (formato
-  largo con barrido). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña; `?lang=es` un idioma.
+  largo con barrido). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?lang=es` un idioma.
 - **Estilos** Temporel, Laplace y DIN; claro / oscuro; FR · EN · ES; pantalla completa; sin conexión después
   de la primera visita (service worker).
 - **Ejemplos**: masse-ressort-amortisseur, circuit RC, Équations d'état en dos escrituras, pendule,
-  thermostat, frottement sec, deux masses couplées.
+  thermostat, frottement sec, **ressort à butée** (resorte no lineal F = k·(2·xmax/π)·tan(π·x/(2·xmax)): su
+  rigidez crece y el alargamiento nunca pasa de xmax), **deux masses, trois ressorts** (dos paredes, fuerza en
+  la primera masa, en bloques) (los dos pedidos tras la prueba), deux masses couplées (ecuaciones).
 - **Tests**: `tests/engine.test.js` (124 verificaciones contra soluciones exactas), `tests/examples.test.js`
-  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (40 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (63 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (65 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (72 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 
 ### 16.2 No está en la v1
 
-- Rotación por cuartos de vuelta (§15, punto 6): solo espejo.
 - Propagación de unidades por los cables y sus avisos (§7.4): la dimensión se verifica en Paramètres; la unidad
   de la salida de un bloque es una etiqueta que escribe el usuario.
 - Export `.mat` y «Ouvrir dans unditas» (§12).
 - Visita guiada y quiz (fase 6).
 - Bloques de tiempo discreto, cables vectoriales (§9.3), subsistemas, Fonction de transfert, barrido de dos
   parámetros.
+- Cables sueltos: un cable siempre termina en una entrada (no queda a medio dibujar al cerrar la app).
 - En los tracés: un punto sobre cada curva en el cursor (hay la línea vertical), «Empiler», pestañas de tracés
   creadas por el usuario (hay tres vistas fijas), flechas x→ y dx/dt, superficies de conmutación en el plano de
   fase, barra de color del barrido, «Atténuer», la entrada dibujada en punteado con la respuesta (§15, punto 19).
@@ -761,13 +785,12 @@ por las fases del §14: lo que sigue reemplaza la columna «Terminado cuando» d
 
 - El **nombre y el valor de una señal** se escriben sobre su bloque (no sobre el cable): entre bloques cercanos
   el cable no tiene lugar para el texto.
-- «Valeurs» y «Noms» se encienden en ⚙ (no hay chip sobre el diagrama).
+- «Valeurs» y «Noms» se encienden en el menú (no hay chip sobre el diagrama).
 - El bloque «Comparateur» se llama **Détecteur de seuil** (en francés, «comparateur» nombra al sumador + / −).
-- En computadora ancha (≥ 1100 px) los tracés están **bajo el diagrama** y el panel a la derecha; en las demás
-  pantallas son la pestaña Tracés. El ancho del panel se cambia arrastrando su borde (doble clic: ancho por
-  defecto).
 - En un teléfono acostado la app usa la disposición de dos columnas, no la hoja inferior.
 - La tercera vista de los tracés se llama **Mesures** sin barrido (medido contra teoría para la corrida) y
   **Balayage** con barrido.
 - Estilo DIN: versión simple (sector lleno para el «−» del sumador, respuestas indiciales en el integrador y
   la ganancia).
+- El texto de un bloque no gira con él (queda legible); giran sus puertos, el triángulo de la ganancia en
+  estilo Laplace y el símbolo del conmutador.

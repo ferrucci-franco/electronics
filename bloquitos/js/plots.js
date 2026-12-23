@@ -72,7 +72,7 @@
   // ---------------------------------------------------------------------------------------------------
   plots.init = () => {
     host = $('#plots');
-    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div></div>
+    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><button class="tbtn dockhide" data-act="dock" data-tt="dock_hide"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
       <div class="pviews">
         <div class="pview" id="pvTime">${[0, 1, 2].map((i) => `<div class="cell" id="cT${i}"${i ? ' hidden' : ''}><div class="gd" id="gT${i}"></div></div>`).join('')}</div>
         <div class="pview" id="pvPhase" hidden><div class="cell"><div class="gd" id="gP"></div></div></div>
@@ -253,7 +253,10 @@
     const groups = [];
     for (const q of list) { let g = groups.find((x) => x.unit === q.unit); if (!g) { if (groups.length === 3) g = groups[2]; else { g = { unit: q.unit, sigs: [] }; groups.push(g); } } g.sigs.push(q); }
     if (!groups.length) groups.push({ unit: '', sigs: [] });
-    drawn.ng = groups.length;
+    // on a wide strip the plots stand side by side, each with its own time axis; elsewhere one under the other
+    const row = groups.length > 1 && host.clientWidth >= 330 * groups.length;
+    drawn.ng = groups.length + (row ? 'r' : '');
+    $('#pvTime').classList.toggle('side', row);
     const runs = run.runs ? run.runs.filter((r) => r.res) : null, hi = run.runs ? run.runs[s.hi || 0] : null, one = list.length === 1;
     groups.forEach((g, gi) => {
       const gd = gT[gi], cell = $('#cT' + gi);
@@ -276,7 +279,7 @@
         data.push({ x: res.t, y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(s.hi || 0, run.runs.length, dark) : q.color, width: runs ? 3 : 2.2 }, hovertemplate: '<b>' + esc(D.dispName(q.name)) + '</b><br>t = %{x:.4g} s<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
         corner.push(Object.assign(thin(res.t, Y, 12), { w: 1 }));
       }
-      const last = gi === groups.length - 1, yr = span(lo, hiV, 0.08), xr = [0, te];
+      const last = row || gi === groups.length - 1, yr = span(lo, hiV, 0.08), xr = [0, te];
       lay.xaxis.range = xr.slice(); lay.yaxis.range = yr.slice();
       lay.xaxis.showticklabels = last; lay.margin.b = last ? lay.margin.b : 10;
       if (last) lay.xaxis.title = axTitle('t [s]', th);

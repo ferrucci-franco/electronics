@@ -27,13 +27,13 @@ los tests.
 | `js/engine.js` | Compilación del esquema, integración (Dormand–Prince 5(4), RK4, Euler) con eventos, linealización, medidas |
 | `js/eig.js` | Valores propios (tomado de `circuit-simulator/js/transient.js`) |
 | `js/i18n.js` | Textos FR · EN · ES y formato de los números |
-| `js/draw.js` | Geometría y dibujo de los bloques (Temporel, Laplace, DIN), trazado de los cables |
+| `js/draw.js` | Geometría y dibujo de los bloques (Temporel, Laplace, DIN; giro y espejo), camino de los cables a partir de sus codos (`w.via`) |
 | `js/examples.js` | Los ejemplos |
 | `js/textedit.js` | Editor de texto coloreado, autocompletado de unidades, nombres y letras griegas |
-| `js/editor.js` | El diagrama: dibujo SVG y edición con ratón o dedo |
+| `js/editor.js` | El diagrama: dibujo SVG y edición con ratón o dedo (colocar un bloque, dibujar un cable codo a codo, derivar desde un cable) |
 | `js/plots.js` | Tracés (Plotly) y reproductor |
 | `js/panel.js`, `js/bloc.js` | El panel: Paramètres, Simulation y el editor de cada bloque |
-| `js/app.js` | Modelo, historia, simulación, archivos, enlace, menús |
+| `js/app.js` | Modelo, pestañas de esquemas, historia, simulación, archivos, enlace, menú |
 | `js/plot-interactions.js`, `js/fullscreen.js` | Copias de la skill `plot-interactions` (no modificarlas aquí) |
 | `js/vendor/` | Plotly (basic) y generador de QR |
 | `sw.js` | Service worker: red primero, caché si no hay red |

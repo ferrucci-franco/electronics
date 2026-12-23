@@ -33,24 +33,49 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const drag = async (a, b) => { await pg.mouse.move(a[0], a[1]); await pg.mouse.down(); await pg.mouse.move(b[0], b[1], { steps: 8 }); await pg.mouse.up(); await wait(70); };
   const pal = async (fam, i) => { await pg.click('#palFam [data-fam=' + fam + ']'); await pg.click('#palStrip [data-pal="' + i + '"]'); await wait(60); };
 
-  // ---- a first-order loop built from nothing
+  // ---- a first-order loop built from nothing: each block is chosen in the palette, then put down with a click
   await ev(() => BQ.app.action('new'));
-  await pal('src', 0); await pal('ops', 0); await pal('ops', 1); await pal('cont', 0);
+  ok('« new » opens a tab', await ev(() => BQ.app.tabs.length) === 2);
+  const where = [[200, 250], [360, 250], [480, 250], [640, 250]], kinds = [['src', 0], ['ops', 0], ['ops', 1], ['cont', 0]];
+  for (let i = 0; i < 4; i++) {
+    await pal(kinds[i][0], kinds[i][1]);
+    ok('palette: block ' + i + ' is being placed', await ev(() => !!BQ.app.S.place));
+    await pg.mouse.move(where[i][0] - 30, where[i][1] - 20); await pg.mouse.move(where[i][0], where[i][1]); await wait(40);
+    if (i === 0) ok('it follows the pointer', await pg.locator('.ghostb').count() === 1);
+    await pg.mouse.click(where[i][0], where[i][1]); await wait(60);
+  }
   const ids = await ev(() => BQ.app.S.model.blocks.map((b) => b.id));
-  ok('four blocks added from the palette', ids.length === 4);
-  const where = [[200, 250], [360, 250], [480, 250], [640, 250]];
-  for (let i = 0; i < 4; i++) await drag(await center(ids[i]), where[i]);
-  ok('blocks dragged apart', new Set((await ev(() => BQ.app.S.model.blocks.map((b) => b.x + ',' + b.y)))).size === 4);
+  ok('four blocks put down', ids.length === 4 && !(await ev(() => BQ.app.S.place)));
+  for (let i = 0; i < 4; i++) { const c = await center(ids[i]); ok('block ' + i + ' is where the click was', Math.abs(c[0] - where[i][0]) < 12 && Math.abs(c[1] - where[i][1]) < 12, c); }
+  // R turns the selected block, F flips it
+  await pg.keyboard.press('r'); await wait(40);
+  ok('R turns the selected block', await ev((id) => BQ.app.block(id).rot, ids[3]) === 1);
+  await pg.keyboard.press('r'); await pg.keyboard.press('r'); await pg.keyboard.press('r'); await pg.keyboard.press('f'); await wait(40);
+  ok('three more turns bring it back; F flips it', await ev((id) => (BQ.app.block(id).rot || 0) === 0 && BQ.app.block(id).flip === true, ids[3]));
+  await pg.keyboard.press('f'); await wait(40);
   await drag(await port('out', ids[0], 0), await port('in', ids[1], 0));
   await drag(await port('out', ids[1], 0), await port('in', ids[2], 0));
   let p = await port('out', ids[2], 0); await pg.mouse.click(p[0], p[1]); await wait(50);
-  ok('a tap on an output starts a connection', await ev(() => !!BQ.app.S.connect));
+  ok('a tap on an output starts a wire', await ev(() => !!BQ.app.S.connect));
   p = await center(ids[3]); await pg.mouse.click(p[0], p[1]); await wait(60);
-  p = await port('out', ids[3], 0); await pg.mouse.click(p[0], p[1]); p = await center(ids[1]); await pg.mouse.click(p[0], p[1]); await wait(100);
-  let st = await ev((id) => ({ w: BQ.app.S.model.wires.length, signs: BQ.app.block(id).p.signs, errs: BQ.app.run.errors.map((e) => e.code), res: !!BQ.app.run.res }), ids[1]);
-  ok('four wires; the wire that closes the loop arrives with a minus; the simulation runs', st.w === 4 && st.signs === '+-' && !st.errs.length && st.res, st);
+  // the feedback is drawn by hand: from the output, a turn under the blocks, then the sum
+  p = await port('out', ids[3], 0);
+  await drag(p, [p[0] + 40, p[1] + 90]);
+  ok('letting go on the way makes a turn, and the wire goes on', await ev(() => !!(BQ.app.S.connect && BQ.app.S.connect.via.length === 2)));
+  p = await center(ids[1]); await pg.mouse.move(p[0] + 60, p[1] + 60); await pg.mouse.click(p[0], p[1]); await wait(100);
+  let st = await ev((id) => ({ w: BQ.app.S.model.wires.length, signs: BQ.app.block(id).p.signs, via: BQ.app.S.model.wires[3] && BQ.app.S.model.wires[3].via, errs: BQ.app.run.errors.map((e) => e.code), res: !!BQ.app.run.res }), ids[1]);
+  ok('four wires; the one that closes the loop arrives with a minus and keeps its turn; the simulation runs', st.w === 4 && st.signs === '+-' && Array.isArray(st.via) && st.via.length >= 2 && !st.errs.length && st.res, st);
   const last = await ev((id) => { const r = BQ.app.run, s = r.sys.signals.find((q) => q.block === id); return r.res.Y[s.idx][r.res.t.length - 1]; }, ids[3]);
   ok('the loop settles at 1', Math.abs(last - 1) < 1e-3, last);
+  // a branch: a second gain, fed by a wire pulled out of the middle of an existing wire
+  await pal('ops', 1); await pg.mouse.click(560, 380); await wait(60);
+  const g2 = (await ev(() => BQ.app.S.model.blocks.map((b) => b.id))).pop();
+  await ev(() => BQ.app.select(null));
+  const a = await port('out', ids[2], 0), b = await port('in', ids[3], 0);
+  await drag([(a[0] + b[0]) / 2, a[1]], await port('in', g2, 0));
+  ok('dragging from a wire draws a branch of the same signal', await ev(([g2, src]) => { const w = BQ.app.S.model.wires.find((q) => q.to[0] === g2); return !!w && w.from[0] === src; }, [g2, ids[2]]));
+  ok('still no error', await ev(() => BQ.app.run.errors.length === 0));
+  await ev((id) => { BQ.app.edit('test', () => BQ.app.removeBlocks([id])); }, g2);
   p = await ev((id) => { const r = document.querySelector('[data-sign="' + id + ':1"] circle').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, ids[1]);
   await pg.mouse.click(p[0], p[1]); await wait(60);
   const signs = () => ev((id) => BQ.app.block(id).p.signs, ids[1]);
@@ -58,6 +83,14 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.keyboard.press('Control+z'); await wait(60); ok('Ctrl+Z', await signs() === '+-');
   await pg.keyboard.press('Control+y'); await wait(60); ok('Ctrl+Y', await signs() === '++');
   await pg.keyboard.press('Control+Shift+z'); await pg.keyboard.press('Control+z'); await wait(60); ok('undo once more', await signs() === '+-');
+  // the view: Shift + wheel moves sideways, a double click on the background shows everything
+  const v0 = await ev(() => BQ.editor.view());
+  await pg.mouse.move(300, 420); await pg.keyboard.down('Shift'); await pg.mouse.wheel(0, 120); await pg.keyboard.up('Shift'); await wait(60);
+  const v1 = await ev(() => BQ.editor.view());
+  ok('Shift + wheel moves the diagram sideways', Math.abs(v1.x - v0.x) > 50 && Math.abs(v1.y - v0.y) < 1, [v0, v1]);
+  await ev(() => BQ.editor.zoom(0.4)); await pg.mouse.dblclick(300, 420); await wait(120);
+  const v2 = await ev(() => BQ.editor.view());
+  ok('a double click on the background fits the diagram', v2.k > 0.9, v2);
 
   // ---- a value that is a parameter name
   p = await center(ids[2]); await pg.mouse.click(p[0], p[1]); await wait(80);
@@ -68,6 +101,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('the proposed fix defines it', await ev(() => BQ.app.run.errors.length === 0 && BQ.app.S.model.params.includes('K = 1')));
   const slide = (v, end) => ev(([v, end]) => { const e = document.querySelector('[data-k="pl-k"]'); e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); if (end) e.dispatchEvent(new Event('change', { bubbles: true })); }, [v, end]);
   ok('the slider of the parameter is in the block editor', await pg.locator('[data-k="pl-k"]').count() === 1);
+  // (dragged with the mouse: the slider must stay the same element all along)
+  const sb = await pg.locator('[data-k="pl-k"]').boundingBox();
+  await ev(() => { document.querySelector('[data-k="pl-k"]')._mine = true; });
+  await pg.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await pg.mouse.down();
+  for (let k = 1; k <= 10; k++) { await pg.mouse.move(sb.x + sb.width / 2 + 5 * k, sb.y + sb.height / 2); await wait(25); }
+  await pg.mouse.up(); await wait(80);
+  ok('a slider is dragged in one go', await ev(() => document.querySelector('[data-k="pl-k"]')._mine === true && BQ.app.run.pm.vals.get('K').s > 1.2), await ev(() => BQ.app.run.pm.vals.get('K').s));
   await slide(1.63); await wait(80); ok('magnetic slider: 1.63 sticks to 1.6', Math.abs(await ev(() => BQ.app.run.pm.vals.get('K').s) - 1.6) < 1e-9);
   await slide(1.47, true); await wait(80); ok('free between the marks: 1.47 stays', Math.abs(await ev(() => BQ.app.run.pm.vals.get('K').s) - 1.47) < 0.011);
 
@@ -89,8 +129,20 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   // ---- sweep
   await ev(() => document.querySelector('.gut [data-sweep="K"]').click()); await wait(250);
   ok('⇄ in the margin starts a sweep of 8 runs', await ev(() => !!(BQ.app.run.sw && BQ.app.run.runs.length === 8)));
-  await ev(() => { const e = document.querySelector('[data-k="hl-card"]'); e.value = 7; e.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(150);
-  ok('the slider picks the highlighted run', await ev(() => BQ.app.S.hi) === 7);
+  const hb = await pg.locator('[data-k="hl-card"]').boundingBox(), h0 = await ev(() => BQ.app.S.hi);
+  await ev(() => { document.querySelector('[data-k="hl-card"]')._mine = true; });
+  await pg.mouse.move(hb.x + 13 + (hb.width - 26) * h0 / 7, hb.y + hb.height / 2); await pg.mouse.down();
+  for (let k = 1; k <= 12; k++) { await pg.mouse.move(hb.x + 13 + (hb.width - 26) * (h0 + (7 - h0) * k / 12) / 7 + 4, hb.y + hb.height / 2); await wait(25); }
+  await pg.mouse.up(); await wait(100);
+  ok('the highlight slider is dragged in one go to the last run', await ev(() => BQ.app.S.hi === 7 && document.querySelector('[data-k="hl-card"]')._mine === true), await ev(() => BQ.app.S.hi));
+  await pg.click('[data-pview=liste]'); await wait(100);
+  const lb = await pg.locator('[data-k="hl-list"]').boundingBox();
+  await ev(() => { document.querySelector('[data-k="hl-list"]')._mine = true; });
+  await pg.mouse.move(lb.x + lb.width - 13, lb.y + lb.height / 2); await pg.mouse.down();
+  for (let k = 1; k <= 12; k++) { await pg.mouse.move(lb.x + lb.width - 13 - (lb.width - 26) * k / 12 - 4, lb.y + lb.height / 2); await wait(25); }
+  await pg.mouse.up(); await wait(100);
+  ok('and so is the one of the list', await ev(() => BQ.app.S.hi === 0 && document.querySelector('[data-k="hl-list"]')._mine === true), await ev(() => BQ.app.S.hi));
+  await pg.click('[data-pview=texte]'); await wait(100);
   for (const k of ['meas', 'phase', 'time']) { await pg.click('[data-ptab=' + k + ']'); await wait(250); ok('plots tab ' + k, await ev(() => BQ.app.S.plotTab) === k); }
   const gd = await pg.locator('#gT0').boundingBox();
   await pg.mouse.click(gd.x + gd.width / 2, gd.y + gd.height / 2); await wait(200);
@@ -103,11 +155,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const w = await ev(() => { const id = BQ.app.S.model.wires[3].id, q = document.querySelector('.whit[data-w="' + id + '"]'), L = q.getTotalLength(), z = q.getPointAtLength(L / 2), m = q.getScreenCTM(); return [z.x * m.a + m.e, z.y * m.d + m.f]; });
   await pg.mouse.click(w[0], w[1]); await wait(80); ok('a wire can be selected', await ev(() => !!BQ.app.selWire()));
   await drag(w, [w[0], w[1] + 60]);
-  ok('its free segment is moved by hand', await ev(() => { const q = BQ.app.S.model.wires[3]; return q.my != null || q.mx != null; }));
+  ok('a segment of a selected wire is moved by hand', await ev(() => Array.isArray(BQ.app.S.model.wires[3].via)), await ev(() => BQ.app.S.model.wires[3].via));
   await pg.click('#ctx [data-ctx=auto]'); await wait(60);
-  ok('↺ gives the automatic route back', await ev(() => { const q = BQ.app.S.model.wires[3]; return q.my == null && q.mx == null; }));
+  ok('↺ gives the automatic route back', await ev(() => BQ.app.S.model.wires[3].via === undefined));
   await pg.keyboard.press('Delete'); await wait(80);
   ok('Delete removes it, and the free input is reported', await ev(() => BQ.app.S.model.wires.length === 3 && BQ.app.run.errors[0].code === 'unconnected'));
+  ok('once the diagram changed, the old curves are not shown any more', await ev(() => BQ.app.shown() === null));
   await pg.keyboard.press('Control+z'); await wait(80);
   await ev(() => { BQ.app.S.sel = BQ.app.S.model.blocks.map((b) => ({ b: b.id })); BQ.app.refresh(); });
   await pg.keyboard.press('Control+d'); await wait(120);
@@ -119,14 +172,31 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg2.goto(url); await pg2.waitForTimeout(600);
   ok('the share link opens the same diagram', await pg2.evaluate(() => BQ.app.S.model.blocks.length === 4 && BQ.app.S.model.params.includes('ξ')));
   await pg2.close();
+  // tabs: an example opens in a tab of its own; the first diagram is still there
+  const nt = await ev(() => BQ.app.tabs.length);
   await pg.click('.hdr [data-act=examples]'); await wait(120); await pg.click('[data-example="4"]'); await wait(300);
-  ok('an example opens', await ev(() => BQ.app.S.model.blocks.length === 8 && !BQ.app.run.errors.length));
+  ok('an example opens in a new tab', await ev(() => BQ.app.S.model.blocks.length === 8 && !BQ.app.run.errors.length) && await ev(() => BQ.app.tabs.length) === nt + 1);
+  await pg.click('#tabbar [data-ctab="' + (nt - 1) + '"]'); await wait(200);
+  ok('back to the first tab: its diagram and its history', await ev(() => BQ.app.S.model.blocks.length === 4 && BQ.app.hist.undo.length > 5));
+  await pg.click('#tabbar [data-ctab="' + nt + '"]'); await wait(200);
+  await pg.click('[data-menu=main]'); await wait(80);
+  ok('the menu opens', await pg.locator('#menu [data-act=save]').count() === 1);
+  await pg.keyboard.press('Escape');
+  // plots and panel can be put away
+  await ev(() => BQ.app.action('dock')); await wait(200);
+  ok('plots put away: they are a tab of the panel', await ev(() => !BQ.app.docked() && BQ.app.S.tab === 'plots' && !document.getElementById('dockTab').hidden));
+  await pg.click('#dockTab'); await wait(200);
+  ok('and brought back under the diagram', await ev(() => BQ.app.docked()));
+  await pg.click('#panelHide'); await wait(150);
+  ok('panel put away', await ev(() => document.getElementById('panel').offsetWidth === 0));
+  await pg.click('#panelTab'); await wait(150);
+  ok('and brought back', await ev(() => document.getElementById('panel').offsetWidth > 200));
   for (const l of ['en', 'es', 'fr']) { await pg.click('#langs [data-lang=' + l + ']'); await wait(150); ok('language ' + l, await ev(() => document.documentElement.lang) === l); }
   for (const s of ['laplace', 'din', 'temporel']) { await ev((s) => BQ.app.action('style:' + s), s); await wait(100); }
   // the phase plane of the pendulum: a click starts another trajectory
   await pg.goto(URL + '?ex=pendule'); await wait(900);
-  const g2 = await pg.locator('#gP').boundingBox();
-  await pg.mouse.click(g2.x + g2.width * 0.3, g2.y + g2.height * 0.3); await wait(800);
+  const gph = await pg.locator('#gP').boundingBox();
+  await pg.mouse.click(gph.x + gph.width * 0.3, gph.y + gph.height * 0.3); await wait(800);
   ok('a click in the phase plane adds a trajectory', await pg.locator('[data-pact=clearextra]').count() === 1);
   ok('every text has its translation', (await ev(() => [...BQ.missing])).length === 0, await ev(() => [...BQ.missing]));
   ok('no error in the page', errors.length === 0, errors.slice(0, 4));

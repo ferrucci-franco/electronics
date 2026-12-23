@@ -29,7 +29,7 @@
       else if (via) slider = panel.sliderHTML('pl-' + key, L.numVal, panel.rangeFor('p:' + L.name, L.numVal), L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
       if (!err && !num) {
         const r = P.evalExpr(src, vals());
-        if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(src) ? `<span class="swtag">⇄ ${esc(D.dispName(run.sw.key))}</span>` : ''); }
+        if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(src) ? `<span class="swtag">${panel.SW} ${esc(D.dispName(run.sw.key))}</span>` : ''); }
       }
     }
     if (err) hint = `<span class="e">✕ ${esc(A.errText(err))}</span>` + (err.code === 'undef' && err.args[0] && !run.pm.defs.has(err.args[0]) ? `<button class="fix" data-addparam="${esc(err.args[0])}">${esc(t('fix_add', err.args[0] + ' = 1'))}</button>` : '');
@@ -87,9 +87,19 @@
     const cur = pts.length ? (() => { let k = 0; while (k < pts.length - 1 && pts[k + 1][0] <= now) k++; return pts[k][1]; })() : NaN;
     return { svg: mini({ xr: [0, te], yr, paths: [{ pts, cls: 'mln' }], xt: [0, te / 2, te], yt: [...new Set([lo, hi, 0])], guides: now < te ? [{ x: now }] : [], marks: now < te ? [{ x: now, y: cur }] : [], xl: 't [s]', yl: D.dispName(b.name || 'u') + (b.unit ? ' [' + b.unit + ']' : '') }), breaks };
   }
+  /** The curve y = f(u) of a « Fonction » block with one input (parameters at their current values). */
+  function fnChr(b) {
+    const vs = vals(), E = BQ.expr;
+    let ast;
+    try { ast = E.parse(String(b.p.f)); } catch (e) { return null; }
+    const tt = isFinite(S().t) ? S().t : 0;
+    return { fn: true, kinks: [], f: (u) => { try { const v = E.evalStatic(ast, (name) => { if (name === 'u' || name === 'u1') return { s: u, d: E.D0 }; if (name === 't') return { s: tt, d: E.D0 }; if (!vs.has(name)) throw { code: 'undef' }; return vs.get(name); }, () => {}); return v.m ? NaN : v.s; } catch (e) { return NaN; } } };
+  }
   function charPlot(b) {
     const A = app(), run = A.shown(), def = BL.DEFS[b.type];
-    const ch = def.chr(b, fakeCx(b)), ks = (ch.kinks || []).filter(isFinite);
+    const ch = def.chr ? def.chr(b, fakeCx(b)) : fnChr(b);
+    if (!ch) return '';
+    const ks = (ch.kinks || []).filter(isFinite);
     const ii = inIdx(b, 0), oi = sigIdx(b, 0), res = run && run.res;
     let a = ks.length ? Math.min(...ks) : -1, z = ks.length ? Math.max(...ks) : 1;
     const flat = !(z - a > 0), w = flat ? Math.max(Math.abs(a), 1) * 1.5 : Math.max(z - a, Math.abs(a), Math.abs(z)) * 0.7;
@@ -100,7 +110,8 @@
       let u0 = Infinity, u1 = -Infinity;
       for (let k = 0; k < U.length; k += st) { traj.push([U[k], Yv[k]]); if (U[k] < u0) u0 = U[k]; if (U[k] > u1) u1 = U[k]; }
       const lim = 4 * (hi - lo);
-      if (isFinite(u0) && flat && u1 > u0) { const q = Math.max(Math.abs(u0), Math.abs(u1)) * 1.15; lo = -q; hi = q; }
+      if (isFinite(u0) && ch.fn && u1 > u0) { lo = u0 - 0.03 * (u1 - u0); hi = u1 + 0.03 * (u1 - u0); }       // (a formula is only drawn where the input went)
+      else if (isFinite(u0) && flat && u1 > u0) { const q = Math.max(Math.abs(u0), Math.abs(u1)) * 1.15; lo = -q; hi = q; }
       else if (isFinite(u0)) { lo = Math.min(lo, Math.max(u0 - 0.08 * (u1 - u0), lo - lim)); hi = Math.max(hi, Math.min(u1 + 0.08 * (u1 - u0), hi + lim)); }
     }
     const paths = [], marks = [], guides = [];
@@ -243,8 +254,9 @@
       const head = `<div class="bhead"><svg class="pblk" viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${Math.min(66, g.w + 6)}" height="${Math.min(46, (g.h + 6) * Math.min(1, 66 / (g.w + 6)))}">${D.shapeSVG(Object.assign({}, b, { flip: false }), g, s.model.ui.style)}${D.symbol(Object.assign({}, b, { flip: false }), g, s.model.ui.style)}</svg><div><h3>${esc(typeName(b))}</h3><span class="muted">${esc(t('fam_' + def.fam))}</span></div></div>`;
       const errs = `<div data-live="berr">${es.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
       const desc = ['src', 'sum', 'ss'].includes(b.type) ? '' : `<p class="bdesc">${esc(t('bd_' + b.type))}</p>`;
-      const chr = def.chr ? `<div data-live="chr">${charPlot(b)}</div><p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : 'chr_hint'))}</p>` : '';
-      return `<div class="bloc">${head}${errs}${desc}${b.type === 'fric' ? '' : chr}${EDIT[b.type](b)}${b.type === 'fric' ? chr : ''}${nameUnit(b)}</div>`;
+      const chr = def.chr || (b.type === 'fn' && +b.p.n <= 1) ? `<div data-live="chr">${charPlot(b)}</div><p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : 'chr_hint'))}</p>` : '';
+      const after = b.type === 'fric' || b.type === 'fn';
+      return `<div class="bloc">${head}${errs}${desc}${after ? '' : chr}${EDIT[b.type](b)}${after ? chr : ''}${nameUnit(b)}</div>`;
     }
     if (w) {
       const sb = A.block(w.from[0]), run = A.shown(), i = sb ? sigIdx(sb, w.from[1]) : -1;

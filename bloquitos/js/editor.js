@@ -1,15 +1,19 @@
 /* The diagram: drawing (SVG) and editing with a mouse or a finger (cahier §5.4, §8.2).
- *   - a block of the palette is added in the middle of the view, or dragged from the palette;
- *   - to connect: tap an output then an input (or the block itself; a sum gets a new input), or drag from a port;
- *   - a wire is routed with right angles; its free segment can be dragged; ↺ gives the automatic route back;
- *   - mouse: drag on the background = selection rectangle, wheel = move, Ctrl + wheel = zoom;
- *     finger: drag on the background = move the view, two fingers = zoom. */
+ *   - a block chosen in the palette follows the pointer and is put down where the user clicks (R turns it,
+ *     F flips it); or it is dragged out of the palette;
+ *   - a wire is drawn: drag from an output (or from any point of a wire, to branch) to an input; letting go
+ *     on the way makes a turn there and the wire goes on, click by click. A tap on an output then on a block
+ *     connects them too, and the app chooses the turns;
+ *   - a selected wire: its segments can be dragged; ↺ gives the automatic route back;
+ *   - mouse: drag on the background = selection rectangle, wheel = move (Shift: sideways), Ctrl + wheel = zoom,
+ *     double click on the background = whole diagram; finger: drag = move the view, two fingers = zoom,
+ *     double tap = whole diagram. */
 (function (root) {
   'use strict';
   const BQ = root.BQ, D = BQ.draw, t = (...a) => BQ.t(...a), esc = D.esc;
   const app = () => BQ.app, S = () => BQ.app.S;
   const V = { x: 40, y: 40, k: 1 };
-  let svg, world, lw, lb, lo, G = new Map(), R = new Map(), gest = null, pointers = new Map(), clip = null;
+  let svg, world, lw, lb, lo, G = new Map(), R = new Map(), gest = null, pointers = new Map(), clip = null, ptr = null, over = {}, lastBg = null, hoverRaf = 0;
   const snap = (v) => Math.round(v / 10) * 10;
   const ed = BQ.editor = {};
 
@@ -36,6 +40,8 @@
     applyView();
   };
   ed.resize = () => {};
+  /** The view (offset and scale): read it, or give one back. */
+  ed.view = (v) => { if (v) { V.x = v.x; V.y = v.y; V.k = v.k; applyView(); } return { x: V.x, y: V.y, k: V.k }; };
   ed.freeSpot = () => {
     const r = svg.getBoundingClientRect(), c = ed.toWorld(r.left + r.width / 2, r.top + r.height / 2);
     let x = snap(c.x - 30), y = snap(c.y - 20);
@@ -81,7 +87,7 @@
     for (const w of m.wires) {
       const gs = G.get(w.from[0]), gt = G.get(w.to[0]);
       if (!gs || !gt || !gs.outs[w.from[1]] || !gt.ins[w.to[1]]) continue;
-      const r = D.route(gs.outs[w.from[1]], gt.ins[w.to[1]], box(gs), box(gt), w);
+      const r = D.wirePath(gs.outs[w.from[1]], gt.ins[w.to[1]], box(gs), box(gt), w);
       R.set(w.id, r);
       inUse.add(w.to[0] + ':' + w.to[1]);
       const key = w.from[0] + ':' + w.from[1];
@@ -118,7 +124,7 @@
       }
       const note = blockNote(b, run);
       if (note || err) hb += `<text class="vtxt${err ? ' err' : ''}" x="${b.x + g.w / 2}" y="${b.y + g.h + 14}">${esc(err ? t('err_short') : note)}</text>`;
-      g.outs.forEach((p, k) => { ho += `<circle class="port out" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="4.2"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y}" r="13"/>`; });
+      g.outs.forEach((p, k) => { ho += `<circle class="port out" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="4.2"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y + p.dy * 4}" r="13"/>`; });
       g.ins.forEach((p, i) => {
         const used = inUse.has(b.id + ':' + i);
         if (!used) ho += `<circle class="port in" data-in="${b.id}:${i}" cx="${p.x}" cy="${p.y}" r="4.2"/>`;
@@ -128,11 +134,28 @@
     }
     lb.innerHTML = hb;
     if (gest && gest.rub) ho += `<rect class="rubber" x="${Math.min(gest.rub.x0, gest.rub.x1)}" y="${Math.min(gest.rub.y0, gest.rub.y1)}" width="${Math.abs(gest.rub.x1 - gest.rub.x0)}" height="${Math.abs(gest.rub.y1 - gest.rub.y0)}"/>`;
-    if (gest && gest.line) ho += `<path class="wire ghost" d="M${gest.line.join(' ')}"/>`;
     if (gest && gest.guide) ho += gest.guide.o === 'v' ? `<path class="guide" d="M${gest.guide.v} -5000V5000"/>` : `<path class="guide" d="M-5000 ${gest.guide.v}H5000"/>`;
+    // the wire being drawn: from its output, through the turns already made, to the pointer (or to the input under it)
+    const c = s.connect;
+    if (c && ptr) {
+      if (c.from && G.get(c.from[0])) {
+        const gs = G.get(c.from[0]), Sp = gs.outs[c.from[1]], tin = over.in && G.get(over.in[0]) ? G.get(over.in[0]).ins[over.in[1]] : null;
+        const r = tin ? D.wirePath(Sp, tin, box(gs), box(G.get(over.in[0])), { via: c.via.length ? c.via : null }) : D.wirePath(Sp, { x: snap(ptr.x), y: snap(ptr.y), dx: 0, dy: 0 }, box(gs), null, { via: c.via }, true);
+        ho += `<path class="wire ghost" d="${D.pathD(r.pts)}"/>` + (tin ? `<circle class="snapdot" cx="${tin.x}" cy="${tin.y}" r="7"/>` : '');
+      } else if (c.to && G.get(c.to[0])) {
+        const P = G.get(c.to[0]).ins[c.to[1]];
+        if (P) ho += `<path class="wire ghost" d="M${P.x} ${P.y}L${ptr.x.toFixed(1)} ${ptr.y.toFixed(1)}"/>`;
+      }
+    }
+    // the block being placed
+    if (s.place && ptr) {
+      const gb = ghostBlock();
+      ho += `<g class="blk ghostb" transform="translate(${gb.b.x} ${gb.b.y})">${D.shapeSVG(gb.b, gb.g, style)}${D.symbol(gb.b, gb.g, style)}</g>`;
+    }
     lo.innerHTML = ho;
     svg.classList.toggle('conn-from', !!(s.connect && s.connect.from));
     svg.classList.toggle('conn-to', !!(s.connect && s.connect.to));
+    svg.classList.toggle('placing', !!s.place);
     document.getElementById('empty').innerHTML = m.blocks.length ? '' : `<div>${esc(t('empty_hint'))}</div>`;
     renderStatus();
     renderCtx();
@@ -166,37 +189,47 @@
     const A = app(), s = S(), el = document.getElementById('ctx');
     let h = '';
     const btn = (act, label, title) => `<button data-ctx="${act}" title="${esc(title || label)}">${label}</button>`;
-    if (s.connect) h = `<span>${esc(t(s.connect.from ? 'ctx_conn_from' : 'ctx_conn_to'))}</span>` + btn('cancel', esc(t('cancel')));
-    else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
-    else if (A.selBlock()) h = btn('flip', '⇋ ' + esc(t('ctx_flip'))) + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
+    const turn = btn('rot', '⟳ ' + esc(t('ctx_rot')), t('ctx_rot') + ' (R)') + btn('flip', '⇋ ' + esc(t('ctx_flip')), t('ctx_flip') + ' (F)');
+    if (s.place) h = `<span>${esc(t('ctx_place', t(s.place.type === 'src' ? 'src_' + s.place.preset.kind : 'bt_' + s.place.type)))}</span>` + turn + btn('cancel', '✕', t('cancel'));
+    else if (s.connect) h = `<span>${esc(t(s.connect.from ? 'ctx_conn_from' : 'ctx_conn_to'))}</span>` + btn('cancel', esc(t('cancel')));
+    else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.some((x) => x.b) ? turn : '') + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
+    else if (A.selBlock()) h = turn + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
     else if (A.selWire()) {
-      const w = A.selWire(), man = w.mx != null || w.my != null;
-      h = `<span class="tag ${man ? 'man' : ''}">${esc(t(man ? 'ctx_manual' : 'ctx_autoroute'))}</span>` + (man ? btn('auto', '↺ ' + esc(t('ctx_reroute'))) : '') + btn('plot', '📈 ' + esc(t('ctx_plot'))) + btn('branch', '⑂ ' + esc(t('ctx_branch'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
+      const w = A.selWire(), man = Array.isArray(w.via);
+      h = `<span class="tag ${man ? 'man' : ''}">${esc(t(man ? 'ctx_manual' : 'ctx_autoroute'))}</span>` + (man ? btn('auto', '↺ ' + esc(t('ctx_reroute'))) : '') + btn('plot', '📈 ' + esc(t('ctx_plot'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
     }
-    el.innerHTML = h;
+    if (el.innerHTML !== h) el.innerHTML = h;
     el.classList.toggle('on', !!h);
+  }
+  /** The block that follows the pointer while one is being placed: { b, g } */
+  function ghostBlock() {
+    const pl = S().place, b = Object.assign(BQ.blocks.create(pl.type, pl.preset), { id: 'ghost', x: 0, y: 0, rot: pl.rot, flip: pl.flip });
+    let g = D.geom(b);
+    b.x = snap(ptr.x - g.w / 2); b.y = snap(ptr.y - g.h / 2);
+    g = D.geom(b);
+    return { b, g };
   }
 
   // ---------------------------------------------------------------------------------------------------
   // Editing
   // ---------------------------------------------------------------------------------------------------
   const firstFree = (b) => { const n = BQ.blocks.nin(b), m = S().model; for (let i = 0; i < n; i++) if (!m.wires.some((w) => w.to[0] === b.id && w.to[1] === i)) return i; return -1; };
-  function finishConnect(from, to) {
+  function finishConnect(from, to, via) {
     const A = app();
     if (from[0] === to[0] && BQ.blocks.DEFS[A.block(to[0]).type].fam !== 'cont') { A.toast(t('conn_self')); return; }
-    A.edit(t('act_connect'), () => { A.connect(from, to); S().connect = null; });
+    A.edit(t('act_connect'), () => { const w = A.connect(from, to); if (via && via.length) w.via = via.slice(); S().connect = null; });
   }
   /** A click (or the end of a drag) on something while a connection is being made. */
   function connectTo(hit) {
     const A = app(), s = S(), c = s.connect;
     if (c.from) {
-      if (hit.in) return finishConnect(c.from, hit.in), true;
-      if (hit.b) {
+      if (hit.in) return finishConnect(c.from, hit.in, c.via), true;
+      if (hit.b && hit.b !== c.from[0]) {
         const b = A.block(hit.b);
         let i = firstFree(b);
-        if (i < 0 && b.type === 'sum') { A.checkpoint(t('act_connect')); i = A.sumAddInput(b, A.block(c.from[0])); A.connect(c.from, [b.id, i]); s.connect = null; A.changed({ hard: true }); return true; }
+        if (i < 0 && b.type === 'sum') { A.checkpoint(t('act_connect')); i = A.sumAddInput(b, A.block(c.from[0])); const w = A.connect(c.from, [b.id, i]); if (c.via.length) w.via = c.via.slice(); s.connect = null; A.changed({ hard: true }); return true; }
         if (i < 0 && BQ.blocks.nin(b) === 1) i = 0;
-        if (i >= 0) return finishConnect(c.from, [b.id, i]), true;
+        if (i >= 0) return finishConnect(c.from, [b.id, i], c.via), true;
         A.toast(t('conn_full'));
         return true;
       }
@@ -206,6 +239,51 @@
       if (hit.w) { const w = s.model.wires.find((x) => x.id === hit.w); return finishConnect(w.from, c.to), true; }
     }
     return false;
+  }
+  /** A turn of the wire being drawn, where the pointer is (two values: along, then across). */
+  function addTurn(p) {
+    const s = S(), c = s.connect, Sp = G.get(c.from[0]).outs[c.from[1]], q = Sp.dy !== 0 ? [snap(p.y), snap(p.x)] : [snap(p.x), snap(p.y)];
+    if (c.via.length % 2 === 0) c.via.push(q[0], q[1]); else c.via.push(q[1], q[0]);
+    if (c.via.length > 16) c.via.length = 16;
+  }
+  /** The turns of a new wire that leaves wire w at point p: the same way up to there, then its own. */
+  function branchVia(w, p) {
+    const r = R.get(w.id), sg = r && D.segAt(r.raw, p.x, p.y);
+    if (!sg) return [];
+    const f = (q) => (r.T ? [q[1], q[0]] : q), via = [];
+    for (let i = 1; i <= sg.j; i++) { const c = f(r.raw[i]); via.push(i % 2 === 1 ? c[0] : c[1]); }
+    const q = f([snap(p.x), snap(p.y)]);
+    via.push(sg.j % 2 === 0 ? q[0] : q[1]);
+    return via;
+  }
+  /** Wires that touch the blocks `ids` go back to the automatic route (the block was turned). */
+  const autoWires = (ids) => { for (const w of S().model.wires) if (ids.has(w.from[0]) || ids.has(w.to[0])) delete w.via; };
+  function turnSel(flip) {
+    const A = app(), s = S();
+    if (s.place) { if (flip) s.place.flip = !s.place.flip; else s.place.rot = (s.place.rot + 1) % 4; ed.render(); return; }
+    const bs = s.sel.filter((x) => x.b).map((x) => A.block(x.b));
+    if (!bs.length) return;
+    A.edit(t(flip ? 'ctx_flip' : 'ctx_rot'), () => {
+      for (const b of bs) {
+        const g0 = D.geom(b), cx = b.x + g0.w / 2, cy = b.y + g0.h / 2;
+        if (flip) b.flip = !b.flip; else b.rot = ((b.rot || 0) + 1) % 4;
+        const g1 = D.geom(b);
+        b.x = snap(cx - g1.w / 2); b.y = snap(cy - g1.h / 2);
+      }
+      autoWires(new Set(bs.map((b) => b.id)));
+    });
+  }
+  function placeAt(p, keep) {
+    const A = app(), s = S();
+    ptr = p;
+    const gb = ghostBlock(), pl = s.place;
+    A.checkpoint(t('act_add'));
+    const b = A.addBlock(pl.type, pl.preset, gb.b.x, gb.b.y);
+    b.rot = pl.rot; b.flip = pl.flip;
+    s.sel = [{ b: b.id }]; s.tab = 'bloc';
+    if (!keep) s.place = null;
+    A.renderPalette();
+    A.changed({ hard: true });
   }
   const hitOf = (el) => {
     if (!el || !el.closest) return {};
@@ -247,7 +325,7 @@
         if (nb.name) { let n = nb.name, i = 2; const base = nb.name.replace(/\d+$/, ''); while (used.has(n)) n = base + (i++); nb.name = n; used.add(n); }
         m.blocks.push(nb);
       }
-      for (const w of c.wires) m.wires.push({ id: A.newId('w'), from: [map.get(w.from[0]), w.from[1]], to: [map.get(w.to[0]), w.to[1]] });
+      for (const w of c.wires) m.wires.push(Object.assign({ id: A.newId('w'), from: [map.get(w.from[0]), w.from[1]], to: [map.get(w.to[0]), w.to[1]] }, Array.isArray(w.via) ? { via: w.via.map((v) => v + dx) } : {}));
       const pm = BQ.params.build(m.params);
       let kept = 0;
       for (const raw of c.lines || []) {
@@ -280,6 +358,8 @@
     if (mod && k === 'v') { paste(); return true; }
     if (mod && k === 'd') { pasteClip(clipOf(s.sel.filter((x) => x.b).map((x) => x.b)), 30); return true; }
     if (mod && k === 'a') { s.sel = s.model.blocks.map((b) => ({ b: b.id })); A.refresh(); return true; }
+    if (!mod && k === 'r' && (s.place || s.sel.some((x) => x.b))) { turnSel(false); return true; }
+    if (!mod && k === 'f' && (s.place || s.sel.some((x) => x.b))) { turnSel(true); return true; }
     if (/^Arrow/.test(e.key) && s.sel.some((x) => x.b)) {
       const d = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
       A.edit(t('act_move'), () => { for (const x of s.sel) if (x.b) { const b = A.block(x.b); b.x += d[0]; b.y += d[1]; } }, 'arrows');
@@ -287,22 +367,25 @@
     }
     return false;
   };
+  /** Stop placing a block or drawing a wire. */
+  ed.cancel = () => { const s = S(); if (!s.place && !s.connect) return false; s.place = null; s.connect = null; app().renderPalette(); app().refresh(); return true; };
   function ctxAction(act) {
     const A = app(), s = S();
-    if (act === 'cancel') { s.connect = null; A.refresh(); }
+    if (act === 'cancel') ed.cancel();
     else if (act === 'del') deleteSel();
     else if (act === 'dup') pasteClip(clipOf(s.sel.filter((x) => x.b).map((x) => x.b)), 30);
-    else if (act === 'flip') A.edit(t('ctx_flip'), () => { const b = A.selBlock(); b.flip = !b.flip; });
-    else if (act === 'auto') A.edit(t('ctx_reroute'), () => { const w = A.selWire(); delete w.mx; delete w.my; });
-    else if (act === 'branch') { s.connect = { from: A.selWire().from.slice() }; A.refresh(); }
+    else if (act === 'flip') turnSel(true);
+    else if (act === 'rot') turnSel(false);
+    else if (act === 'auto') A.edit(t('ctx_reroute'), () => { delete A.selWire().via; });
     else if (act === 'plot') BQ.plots.addSignal(A.selWire().from.join(':'));
   }
 
   // ---------------------------------------------------------------------------------------------------
   // Pointer
   // ---------------------------------------------------------------------------------------------------
+  const under = (e) => hitOf(document.elementFromPoint(e.clientX, e.clientY));
   function onDown(e) {
-    if (e.target.closest('.ctx, .zoomb, .stat, .chips')) return;
+    if (e.target.closest('.ctx, .zoomb, .stat, .ftab')) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {                                    // two fingers: zoom and move
       const [a, b] = [...pointers.values()];
@@ -310,30 +393,46 @@
       return;
     }
     const hit = hitOf(e.target), p = ed.toWorld(e.clientX, e.clientY);
+    ptr = p;
     gest = { mode: null, hit, x0: e.clientX, y0: e.clientY, p0: p, touch: e.pointerType === 'touch', btn: e.button, shift: e.shiftKey, id: e.pointerId };
     try { svg.setPointerCapture(e.pointerId); } catch (err) { /* synthetic event */ }
     if (e.button === 1 || e.button === 2) { gest.mode = 'pan'; gest.vx = V.x; gest.vy = V.y; e.preventDefault(); }
   }
-  function startMode(e) {
+  function startMode() {
     const A = app(), s = S(), g = gest, h = g.hit;
-    if (h.out) { g.mode = 'wire'; s.connect = { from: h.out }; }
-    else if (h.in) { g.mode = 'wire'; s.connect = { to: h.in }; }
+    const pan = () => { g.mode = 'pan'; g.vx = V.x; g.vy = V.y; };
+    if (s.place) return pan();
+    if (s.connect && s.connect.from && !h.out) { g.mode = 'draw'; return; }           // the wire goes on from its last turn
+    if (h.out) { g.mode = 'draw'; s.connect = { from: h.out, via: [] }; }
+    else if (h.in) { g.mode = 'draw'; s.connect = { to: h.in }; }
     else if (h.sumport) { g.mode = 'sumport'; A.checkpoint(t('act_port')); }
     else if (h.b && !h.sign) {
       if (!s.sel.some((x) => x.b === h.b)) s.sel = g.shift ? s.sel.concat([{ b: h.b }]) : [{ b: h.b }];
       g.mode = 'move'; A.checkpoint(t('act_move'));
-      g.start = s.sel.filter((x) => x.b).map((x) => { const b = A.block(x.b); return { b, x: b.x, y: b.y }; });
+      const ids = new Set(s.sel.filter((x) => x.b).map((x) => x.b));
+      g.start = [...ids].map((id) => { const b = A.block(id); return { b, x: b.x, y: b.y }; });
+      // (a wire between two of the blocks that move keeps its shape: its turns move with them)
+      g.wires = s.model.wires.filter((w) => Array.isArray(w.via) && ids.has(w.from[0]) && ids.has(w.to[0])).map((w) => ({ w, via: w.via.slice(), T: !!(R.get(w.id) && R.get(w.id).T) }));
     } else if (h.w) {
-      const r = R.get(h.w), w = s.model.wires.find((x) => x.id === h.w);
-      if (r && r.kind && !(g.touch && !s.sel.some((x) => x.w === h.w))) { g.mode = 'seg'; g.w = w; g.kind = r.kind; A.checkpoint(t('act_wire')); s.sel = [{ w: w.id }]; }
-      else { g.mode = 'pan'; g.vx = V.x; g.vy = V.y; }
-    } else if (g.touch) { g.mode = 'pan'; g.vx = V.x; g.vy = V.y; }
+      const w = s.model.wires.find((x) => x.id === h.w), r = R.get(h.w);
+      if (s.sel.some((x) => x.w === h.w)) {
+        // a selected wire: the segment under the pointer is moved
+        const sg = r && D.segAt(r.raw, g.p0.x, g.p0.y);
+        if (sg && sg.j >= 1 && sg.j <= r.via.length) { g.mode = 'seg'; g.w = w; g.j = sg.j; g.vertical = sg.vertical; A.checkpoint(t('act_wire')); w.via = r.via.slice(); }
+        else pan();
+      } else { g.mode = 'draw'; s.sel = []; s.connect = { from: w.from.slice(), via: branchVia(w, g.p0) }; }     // any other wire: a branch leaves from here
+    } else if (g.touch) pan();
     else { g.mode = 'rub'; g.rub = { x0: g.p0.x, y0: g.p0.y, x1: g.p0.x, y1: g.p0.y }; }
   }
+  function hover() { if (hoverRaf) return; hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; ed.render(); }); }
   function onMove(e) {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!gest) return;
     const A = app(), s = S(), g = gest;
+    if (!g) {
+      // the mouse without a button: the block being placed, or the wire being drawn, follows it
+      if (e.pointerType === 'mouse' && (s.place || s.connect)) { ptr = ed.toWorld(e.clientX, e.clientY); over = s.connect ? hitOf(e.target) : {}; hover(); }
+      return;
+    }
     if (g.mode === 'pinch') {
       if (pointers.size < 2) return;
       const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, r = svg.getBoundingClientRect();
@@ -343,31 +442,32 @@
       return;
     }
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
-    if (!g.mode) { if (Math.hypot(dx, dy) < (g.touch ? 9 : 4)) return; startMode(e); }
+    if (!g.mode) { if (Math.hypot(dx, dy) < (g.touch ? 9 : 4)) return; startMode(); }
     const p = ed.toWorld(e.clientX, e.clientY);
+    ptr = p;
     if (g.mode === 'pan') { V.x = g.vx + dx; V.y = g.vy + dy; applyView(); return; }
-    if (g.mode === 'move') { for (const q of g.start) { q.b.x = snap(q.x + dx / V.k); q.b.y = snap(q.y + dy / V.k); } ed.render(); return; }
-    if (g.mode === 'rub') { g.rub.x1 = p.x; g.rub.y1 = p.y; ed.render(); return; }
-    if (g.mode === 'wire') {
-      const c = s.connect, port = c.from ? G.get(c.from[0]).outs[c.from[1]] : G.get(c.to[0]).ins[c.to[1]];
-      g.line = [port.x, port.y, 'L', p.x.toFixed(1), p.y.toFixed(1)];
+    if (g.mode === 'move') {
+      const mx = snap(dx / V.k), my = snap(dy / V.k);
+      for (const q of g.start) { q.b.x = q.x + mx; q.b.y = q.y + my; }
+      for (const q of g.wires) q.w.via = q.via.map((v, i) => v + ((i % 2 === 0) !== q.T ? mx : my));
       ed.render();
       return;
     }
+    if (g.mode === 'rub') { g.rub.x1 = p.x; g.rub.y1 = p.y; ed.render(); return; }
+    if (g.mode === 'draw') { over = under(e); ed.render(); return; }
     if (g.mode === 'seg') {
-      // magnetic: the grid, and the heights / abscissas of the two ports
+      // magnetic: the grid, and the lines of the two ports
       const w = g.w, gs = G.get(w.from[0]).outs[w.from[1]], gt = G.get(w.to[0]).ins[w.to[1]];
-      const raw = g.kind === 'mx' ? p.x : p.y, cands = g.kind === 'mx' ? [gs.x + gs.dx * 20, gt.x + gt.dx * 20] : [gs.y, gt.y];
+      const raw = g.vertical ? p.x : p.y, cands = g.vertical ? [gs.x + gs.dx * D.ST, gt.x + gt.dx * D.ST, gs.x, gt.x] : [gs.y + gs.dy * D.ST, gt.y + gt.dy * D.ST, gs.y, gt.y];
       let v = snap(raw); g.guide = null;
-      for (const c of cands) if (Math.abs(raw - c) < 6) { v = c; g.guide = { o: g.kind === 'mx' ? 'v' : 'h', v: c }; }
-      if (g.kind === 'mx') { w.mx = v; delete w.my; } else { w.my = v; delete w.mx; }
+      for (const c of cands) if (Math.abs(raw - c) < 6) { v = c; g.guide = { o: g.vertical ? 'v' : 'h', v: c }; }
+      w.via[g.j - 1] = v;
       ed.render();
       return;
     }
     if (g.mode === 'sumport') {
       const [bid, i] = g.hit.sumport, b = A.block(bid);
-      let a = Math.atan2((b.y + 20) - p.y, (p.x - (b.x + 20)) * (b.flip ? -1 : 1)) * 180 / Math.PI;
-      a = (Math.round(a / 45) * 45 + 360) % 360;
+      const a = D.baseAngle(b, Math.round(Math.atan2((b.y + 20) - p.y, p.x - (b.x + 20)) * 180 / Math.PI / 45) * 45);
       const pos = D.sumPos(b);
       if (a !== 0 && a !== pos[i] && !pos.some((x, k) => k !== i && x === a)) { pos[i] = a; b.pos = pos; if (navigator.vibrate) navigator.vibrate(8); ed.render(); }
     }
@@ -378,7 +478,9 @@
     if (!g) return;
     if (g.mode === 'pinch') { if (pointers.size === 0) gest = null; return; }
     gest = null;
-    if (!g.mode) return click(g, e);
+    const p = ed.toWorld(e.clientX, e.clientY);
+    ptr = p;
+    if (!g.mode) return click(g, e, p);
     if (g.mode === 'move' || g.mode === 'seg' || g.mode === 'sumport') { A.changed(); return; }
     if (g.mode === 'rub') {
       const x1 = Math.min(g.rub.x0, g.rub.x1), x2 = Math.max(g.rub.x0, g.rub.x1), y1 = Math.min(g.rub.y0, g.rub.y1), y2 = Math.max(g.rub.y0, g.rub.y1);
@@ -386,28 +488,35 @@
       A.refresh();
       return;
     }
-    if (g.mode === 'wire') {
-      const el = document.elementFromPoint(e.clientX, e.clientY), hit = hitOf(el);
-      if (!(s.connect && connectTo(hit))) { s.connect = null; A.refresh(); }
+    if (g.mode === 'draw') {
+      over = {};
+      if (!s.connect) { ed.render(); return; }
+      if (connectTo(under(e))) return;
+      // let go on the way: a turn there, and the wire goes on (a tap on an input ends it)
+      if (s.connect.from) addTurn(p); else s.connect = null;
+      A.refresh();
       return;
     }
     ed.render();
   }
-  function click(g, e) {
+  function click(g, e, p) {
     const A = app(), s = S(), h = g.hit;
-    if (g.btn === 2) return;
-    if (h.sign) {
+    if (g.btn === 2) { ed.cancel(); return; }
+    if (s.place) { placeAt(p, !g.touch && g.shift); return; }
+    if (h.sign && !s.connect) {
       A.edit(t('act_sign'), () => { const b = A.block(h.sign[0]), a = b.p.signs.split(''); a[h.sign[1]] = a[h.sign[1]] === '-' ? '+' : '-'; b.p.signs = a.join(''); if (b.autoNeg) delete b.autoNeg[h.sign[1]]; });
       return;
     }
     if (s.connect) {
-      if (connectTo(h)) return;
-      if (h.out && s.connect.from) { s.connect = { from: h.out }; A.refresh(); return; }
-      s.connect = null; A.refresh();
+      if (connectTo(h.sign ? { in: h.sign } : h)) return;
+      if (s.connect.from && h.out) s.connect = { from: h.out, via: [] };
+      else if (s.connect.from && !h.b) addTurn(p);
+      else if (!s.connect.from) s.connect = null;
+      A.refresh();
       return;
     }
-    if (h.out) { s.connect = { from: h.out }; A.refresh(); return; }
-    if (h.in) { s.connect = { to: h.in }; A.refresh(); return; }
+    if (h.out) { s.connect = { from: h.out, via: [] }; s.sel = []; A.refresh(); return; }
+    if (h.in) { s.connect = { to: h.in }; s.sel = []; A.refresh(); return; }
     if (h.sumport) return;
     if (h.b) {
       if (g.shift) { const k = s.sel.findIndex((x) => x.b === h.b); if (k >= 0) s.sel.splice(k, 1); else s.sel.push({ b: h.b }); A.refresh(); }
@@ -415,6 +524,10 @@
       return;
     }
     if (h.w) { A.select({ w: h.w }, { open: false, keepTab: true }); return; }
+    // the background: a second click or tap at the same place shows the whole diagram
+    const now = Date.now();
+    if (lastBg && now - lastBg.t < 380 && Math.hypot(e.clientX - lastBg.x, e.clientY - lastBg.y) < 30) { lastBg = null; ed.fit(); return; }
+    lastBg = { t: now, x: e.clientX, y: e.clientY };
     if (s.sel.length) A.select(null);
   }
   ed.init = () => {
@@ -425,11 +538,16 @@
     svg.addEventListener('pointermove', onMove);
     svg.addEventListener('pointerup', onUp);
     svg.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (gest && gest.mode && gest.mode !== 'pan' && gest.mode !== 'pinch') { gest = null; app().changed(); } else gest = null; });
+    svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !gest && S().place) { ptr = null; ed.render(); } });
     svg.addEventListener('contextmenu', (e) => e.preventDefault());
+    svg.addEventListener('dblclick', (e) => e.preventDefault());
     svg.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (e.ctrlKey || e.metaKey) ed.zoom(Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
-      else { V.x -= e.deltaX; V.y -= e.deltaY; applyView(); }
+      let dx = e.deltaX, dy = e.deltaY;
+      if (e.deltaMode === 1) { dx *= 16; dy *= 16; } else if (e.deltaMode === 2) { dx *= 400; dy *= 400; }
+      if (e.ctrlKey || e.metaKey) ed.zoom(Math.exp(-dy * 0.01), e.clientX, e.clientY);
+      else if (e.shiftKey && !dx) { V.x -= dy; applyView(); }                    // Shift + wheel: sideways
+      else { V.x -= dx; V.y -= dy; applyView(); }
     }, { passive: false });
     document.getElementById('ctx').addEventListener('click', (e) => { const b = e.target.closest('[data-ctx]'); if (b) ctxAction(b.dataset.ctx); });
   };

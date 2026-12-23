@@ -13,23 +13,24 @@
   // ---------------------------------------------------------------------------------------------------
   // Frame
   // ---------------------------------------------------------------------------------------------------
-  function patch(host, html) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = html;
-    const olds = [...host.querySelectorAll('[data-live]')], news = new Map([...tmp.querySelectorAll('[data-live]')].map((e) => [e.dataset.live, e]));
-    if (olds.length !== news.size || olds.some((o) => !news.has(o.dataset.live))) return false;
-    const oldK = [...host.querySelectorAll('[data-k]')], newK = new Map([...tmp.querySelectorAll('[data-k]')].map((e) => [e.dataset.k, e]));
-    if (oldK.length !== newK.size || oldK.some((o) => !newK.has(o.dataset.k))) return false;
-    for (const o of olds) { const n = news.get(o.dataset.live); if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML; if (o.className !== n.className) o.className = n.className; if (n.hasAttribute('style') || o.hasAttribute('style')) o.setAttribute('style', n.getAttribute('style') || ''); }
-    for (const o of oldK) {
-      const n = newK.get(o.dataset.k);
-      if (o.className !== n.className) o.className = n.className;
-      if (o === document.activeElement) continue;
-      if (o.type === 'checkbox') o.checked = n.hasAttribute('checked');
-      else if (o.tagName === 'TEXTAREA') { if (!o.dataset.edta && o.value !== n.value) o.value = n.value; }
-      else if ('value' in o && o.type !== 'button') { for (const a of ['min', 'max', 'step', 'disabled']) { if (n.hasAttribute(a)) o.setAttribute(a, n.getAttribute(a)); else o.removeAttribute(a); } const v = n.getAttribute('value'); if (v != null && o.value !== v) o.value = v; }
+  /** Make element a look like element b, keeping the nodes that are already there: a field or a slider in use
+   *  is never replaced (its value is left alone), only what differs around it is touched. */
+  function morph(a, b) {
+    if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    const act = document.activeElement;
+    for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+    for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value && !(a === act && at.name === 'value')) a.setAttribute(at.name, at.value);
+    const tag = a.tagName;
+    if (tag === 'INPUT') {
+      if (a !== act) { if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.hasAttribute('checked'); else { const v = b.getAttribute('value'); if (v != null && a.value !== v) a.value = v; } }
+      return;
     }
-    return true;
+    if (tag === 'TEXTAREA') { if (!a.dataset.edta && a !== act && a.value !== b.value) a.value = b.value; return; }
+    const ac = a.childNodes, bc = b.childNodes;
+    let same = ac.length === bc.length;
+    for (let i = 0; same && i < ac.length; i++) { const x = ac[i], y = bc[i]; if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeType === 1 && x.dataset && y.dataset && (x.dataset.k !== y.dataset.k || x.dataset.ed !== y.dataset.ed))) same = false; }
+    if (same) for (let i = 0; i < ac.length; i++) morph(ac[i], bc[i]);
+    else a.innerHTML = b.innerHTML;
   }
   panel.render = (o) => {
     o = o || {};
@@ -45,17 +46,17 @@
     }
     if (!docked) { if (plots.parentNode !== document.getElementById('app')) document.getElementById('app').appendChild(plots); plots.hidden = true; }
     const html = panel.tabs[s.tab]();
-    const focusIn = body.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
-    if (!(body.dataset.tab === s.tab && (o.soft || focusIn) && patch(body, html))) {
-      const ae = document.activeElement, key = focusIn ? ae.dataset.k : null, sel = key && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null, st = body.dataset.tab === s.tab ? body.scrollTop : 0;
-      const edScroll = {};
-      body.querySelectorAll('.ta').forEach((ta) => { edScroll[ta.dataset.edta] = [ta.scrollTop, ta.scrollLeft]; });
-      body.innerHTML = html;
-      body.dataset.tab = s.tab;
-      body.scrollTop = st;
-      body.querySelectorAll('.ta').forEach((ta) => { const q = edScroll[ta.dataset.edta]; if (q) { ta.scrollTop = q[0]; ta.scrollLeft = q[1]; } });
-      if (key) { const el = body.querySelector(`[data-k="${CSS.escape(key)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel && el.setSelectionRange) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* not a text field */ } } } }
-    }
+    const ae = document.activeElement, focusIn = body.contains(ae) && ae.matches('input, textarea, select');
+    const key = focusIn ? ae.dataset.k : null, sel = key && ae.type !== 'range' && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
+    if (body.dataset.tab === s.tab && body.firstChild && !body.contains(plots)) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      const keep = body.getAttribute('data-tab');
+      morph(body, Object.assign(tmp, { id: 'pbody', className: body.className }));
+      body.setAttribute('data-tab', keep);
+    } else { body.innerHTML = html; body.dataset.tab = s.tab; body.scrollTop = 0; }
+    // (a field that was rebuilt while it had the focus gets it back)
+    if (key && !body.contains(document.activeElement)) { const el = body.querySelector(`[data-k="${CSS.escape(key)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel && el.setSelectionRange) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* not a text field */ } } } }
     TE.sync(body, panel.texts ? panel.texts() : null);
     if (panel.after[s.tab]) panel.after[s.tab]();
   };
@@ -152,10 +153,10 @@
     if (!v) return '<div class="g"></div>';
     const rng = sweepRange(run, L.name), w = L.warns.length ? '<span class="gw">⚠</span>' : '';
     if (L.isNum) {
-      if (run.sw && run.sw.key === L.name) return `<div class="g"><span class="gbar"></span><span class="rng">${BQ.fmtC(run.sw.vs[0])} … ${BQ.fmtC(run.sw.vs[run.sw.vs.length - 1])}</span><button class="gsw on" data-sweep="${esc(L.name)}">⇄</button></div>`;
+      if (run.sw && run.sw.key === L.name) return `<div class="g"><span class="gbar"></span><span class="rng">${BQ.fmtC(run.sw.vs[0])} … ${BQ.fmtC(run.sw.vs[run.sw.vs.length - 1])}</span><button class="gsw on" data-sweep="${esc(L.name)}" title="${esc(t('sw_stop'))}">${panel.SW}</button></div>`;
       const u = users.get(L.name);
       const parts = u ? [...u.blocks.map((b) => `<b>${esc(panel.blockLabel(b))}</b>`), ...u.params.map((p) => `<i>${esc(p)}</i>`)] : [];
-      return `<div class="g">${w}${phone ? '' : `<span class="use">${parts.length ? '→ ' + parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ' …' : '') : '<em>' + esc(t('ed_unused')) + '</em>'}</span>`}<button class="gsw" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">⇄</button></div>`;
+      return `<div class="g">${w}${phone ? '' : `<span class="use">${parts.length ? '→ ' + parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ' …' : '') : '<em>' + esc(t('ed_unused')) + '</em>'}</span>`}<button class="gsw" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">${panel.SW}</button></div>`;
     }
     if (v.m) return rng === 'mat' ? `<div class="g"><span class="gbar"></span><span class="v">${v.r}×${v.c}</span></div>` : `<div class="g">${w}<span class="v">${v.r}×${v.c}</span>${!phone && v.r === 2 && v.c === 2 ? `<span class="u">λ = ${eig2(v.m)}</span>` : ''}</div>`;
     if (rng) { const a = P.dispVal(L, { s: rng[0], d: v.d }), b = P.dispVal(L, { s: rng[1], d: v.d }); return `<div class="g"><span class="gbar"></span><span class="rng">${BQ.fmtC(a.x)} … ${BQ.fmtC(b.x)}</span>${phone ? '' : `<span class="u">${esc(a.u)}</span>`}</div>`; }
@@ -180,6 +181,11 @@
     }
     return ['info', `<div class="irow"><span class="muted">${esc(t('ed_syntax'))}</span><code class="mono">nom = valeur [unité]  % commentaire</code></div>`];
   }
+  /** The sign of a sweep: a family of curves. */
+  panel.SW = '<svg class="swi" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M1.5 14V2M1.5 14H14.5" style="stroke-width:1.2;opacity:.5"/><path d="M1.5 14Q3 3.5 14.5 3M1.5 14Q4.5 7.5 14.5 7M1.5 14Q6.5 11 14.5 10.8"/></svg>';
+  /** The card of the sweep: what varies, between which values, and (withSlider) which run is highlighted. */
+  panel.swCard = (run, withSlider) => `<div class="swbox"><div class="swhead">${panel.SW}<b>${esc(t('sw_title', D.dispName(run.sw.key)))}</b><span class="grow"></span><button class="tbtn" data-pact="swoff">✕ ${esc(t('sw_stop'))}</button></div>
+    <div class="swctl">${panel.swControls(run)}</div>${withSlider ? `<div class="hlrow">${panel.hlSlider(run, 'hl-card', true)}</div>` : `<div class="hlhint">${esc(t('sw_listhint'))}</div>`}</div>`;
   panel.swControls = (run) => {
     const sw = S().model.sweep, L = run.pm.defs.get(sw.key), u = L ? L.unitSrc || '' : '';
     const seg = `<div class="seg sm"><button data-swmode="plage" class="${sw.mode === 'plage' ? 'on' : ''}">${esc(t('sw_range'))}</button><button data-swmode="liste" class="${sw.mode === 'liste' ? 'on' : ''}">${esc(t('sw_list'))}</button></div>`;
@@ -191,7 +197,7 @@
     if (!run.sw) return '';
     const n = run.sw.vs.length, i = S().hi || 0, u = run.sw.L.unitSrc || '';
     const ticks = run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (n - 1)).toFixed(2)}%"></i>`).join('');
-    return `${label ? `<span class="muted">${esc(t('sw_highlight'))}</span>` : ''}<span class="hlwrap"><input type="range" class="hlsl" data-k="${k}" data-hl="1" min="0" max="${n - 1}" step="1" value="${i}"><span class="hlticks">${ticks}</span></span><b class="hlv" data-live="hlv-${k}">${esc(D.dispName(run.sw.key))} = ${esc(BQ.fmt(run.sw.vs[i]))} ${esc(u)}</b>`;
+    return `${label ? `<span class="muted">${esc(t('sw_highlight'))}</span>` : ''}<span class="hlwrap"><input type="range" class="hlsl" data-k="${k}" data-hl="1" min="0" max="${n - 1}" step="1" value="${i}"><span class="hlticks">${ticks}</span></span><b class="hlv">${esc(D.dispName(run.sw.key))} = ${esc(BQ.fmt(run.sw.vs[i]))} ${esc(u)}</b>`;
   };
   function listHTML(run, phone) {
     const pm = run.pm, sw = S().model.sweep, rows = [];
@@ -206,8 +212,8 @@
         const slider = on ? `<span class="hlwrap"><input type="range" class="hlsl" data-k="hl-list" data-hl="1" min="0" max="${run.sw.vs.length - 1}" step="1" value="${S().hi || 0}"><span class="hlticks">${run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (run.sw.vs.length - 1)).toFixed(2)}%"></i>`).join('')}</span></span>`
           : panel.sliderHTML('lit-' + L.i, L.numVal, rg, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
         const field = on ? `<input class="num" data-k="hlnum" value="${esc(BQ.fmt(run.sw.vs[S().hi || 0]))}" disabled>` : `<input class="num" data-k="litn-${L.i}" data-litn="${L.i}" value="${esc(BQ.fmt(L.numVal))}" inputmode="decimal">`;
-        rows.push(`<div class="lrow lnum${on ? ' on' : ''}">${nm}${slider}${field}<span class="lu mono">${esc(L.unitSrc || '')}</span><button class="swbtn${on ? ' on' : ''}" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">⇄</button></div>`);
-        if (on) rows.push(`<div class="swcfg">${panel.swControls(run)}<span class="hlhint">${esc(t('sw_listhint'))}</span></div>`);
+        rows.push(`<div class="lrow lnum${on ? ' on' : ''}">${nm}${slider}${field}<span class="lu mono">${esc(L.unitSrc || '')}</span><button class="swbtn${on ? ' on' : ''}" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">${panel.SW}</button></div>`);
+        if (on) rows.push(panel.swCard(run, false));
         continue;
       }
       const v = pm.vals.get(L.name), rng = sweepRange(run, L.name);
@@ -217,7 +223,7 @@
       else if (v) { if (rng) { const a = P.dispVal(L, { s: rng[0], d: v.d }), b = P.dispVal(L, { s: rng[1], d: v.d }); vs = `${esc(BQ.fmt(a.x))} … ${esc(BQ.fmt(b.x))} <span class="muted">${esc(a.u)}</span>`; } else { const d = P.dispVal(L, v); vs = `= ${esc(BQ.fmt(d.x))} <span class="muted">${esc(d.u)}</span>`; } }
       rows.push(`<div class="lrow der">${nm}<span class="lexpr mono">${esc(L.exprSrc || '')}</span><span class="lval">${vs}</span></div>`);
     }
-    return `<div data-live="plist">${rows.join('')}</div><button class="ladd" data-pact="add">＋ ${esc(t('p_add'))}</button>`;
+    return `<div class="plist">${rows.join('')}</div><button class="ladd" data-pact="add">＋ ${esc(t('p_add'))}</button>`;
   }
   panel.tabs.params = () => {
     const A = app(), s = S(), run = A.run, pm = run.pm, view = panel.paramView(), users = panel.users(pm), edS = s.ed;
@@ -228,7 +234,7 @@
     const banners = `<div data-live="banners">${[...new Map(missing.map((e) => [e.args[0], e])).values()].map((e) => `<div class="banner"><span>${esc(t('p_missing', panel.blockLabel(A.block(e.block)), e.args[0]))}</span><button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button></div>`).join('')}</div>`;
     const status = pm.nErr ? ['err', '✕ ' + t('st_nerr', pm.nErr)] : pm.nWarn ? ['warn', '⚠ ' + t('st_nwarn', pm.nWarn)] : ['', '✓ ' + t('st_nparams', pm.defs.size)];
     const stat = `<div class="pstat ${status[0]}" data-live="pstat"><span class="d"></span><span>${esc(status[1])}</span></div>`;
-    const swcard = `<div class="swcard${run.sw ? ' on' : ''}" data-live="swcard">${run.sw ? `<span class="swk">⇄</span><b>${esc(D.dispName(run.sw.key))}</b>${view === 'texte' ? panel.swControls(run) : ''}<span class="grow"></span><button class="tbtn" data-pact="swoff">${esc(t('sw_stop'))}</button><div class="hlrow">${panel.hlSlider(run, 'hl-card', true)}</div>` : ''}</div>`;
+    const swcard = run.sw ? panel.swCard(run, true) : '';
     if (view === 'liste') return tools + banners + `<div class="lview">${listHTML(run, phone)}</div>` + (run.sw ? '' : '') + stat;
     const caret = TE.lineCol(m_text(), Math.min(edS.caret || 0, m_text().length));
     const cur = pm.Ls[caret.line], focusName = cur && cur.kind === 'assign' ? cur.name : null, names = new Set(pm.defs.keys());

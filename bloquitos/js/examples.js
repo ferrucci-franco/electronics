@@ -114,7 +114,7 @@
     const gc = B('gain', { k: '1/C' }, 590, 80);
     const it = B('integ', { x0: 'Ta' }, 710, 80, { name: 'T', unit: '°C' });
     const f = B('fn', { f: '(u - Ta)/R', n: '1' }, 590, 180, { flip: true, name: 'Pp', unit: 'W' });
-    W(c, s1, 0); W(s1, r); W(r, gp); W(gp, s2, 0); W(s2, gc); W(gc, it); W(it, f); W(f, s2, 1); W(it, s1, 1, 0, { my: 280 });
+    W(c, s1, 0); W(s1, r); W(r, gp); W(gp, s2, 0); W(s2, gc); W(gc, it); W(it, f); W(f, s2, 1); W(it, s1, 1, 0, { via: [790, 280] });
     m.plots[0].sigs = [it.id + ':0', r.id + ':0'];
     m.sim.tEnd = '400';
     return done();
@@ -134,9 +134,67 @@
     const iv = B('integ', { x0: '0' }, 350, 80, { name: 'v', unit: 'm/s' });
     const ix = B('integ', { x0: '0' }, 470, 80, { name: 'x', unit: 'm' });
     const fr = B('fric', { Fs: 'Fs', Fc: 'Fc', c: '0' }, 330, 180, { flip: true, name: 'Ff', unit: 'N' });
-    W(u, s, 0); W(s, g); W(g, iv); W(iv, ix); W(iv, fr, 0); W(u, fr, 1, 0, { my: 250 }); W(fr, s, 1);
+    W(u, s, 0); W(s, g); W(g, iv); W(iv, ix); W(iv, fr, 0); W(u, fr, 1, 0, { via: [120, 260, 410] }); W(fr, s, 1);
     m.plots[0].sigs = [u.id + ':0', fr.id + ':0', iv.id + ':0', ix.id + ':0'];
     m.sim.tEnd = '12';
+    return done();
+  }
+  function ressort() {
+    const { m, B, W, done } = mk(L('Ressort à butée', 'Hardening spring', 'Resorte con tope'));
+    m.params = al([
+      ['% ' + L('Masse – amortisseur – ressort dont la raideur augmente', 'Mass – damper – spring whose stiffness grows', 'Masa – amortiguador – resorte cuya rigidez aumenta')],
+      ['F    = 20 [N]', L('force appliquée', 'applied force', 'fuerza aplicada')],
+      ['m    = 2 [kg]', L('masse', 'mass', 'masa')],
+      ['c    = 20 [N·s/m]', L('amortissement', 'damping', 'amortiguamiento')],
+      ['k    = 40 [N/m]', L('raideur près de x = 0', 'stiffness near x = 0', 'rigidez cerca de x = 0')],
+      ['xmax = 0.3 [m]', L('allongement que le ressort ne peut pas dépasser', 'stretch that the spring cannot exceed', 'alargamiento que el resorte no puede superar')],
+      [''],
+      ['xlin = F/k [m]', L('où irait un ressort linéaire', 'where a linear spring would go', 'adónde iría un resorte lineal')],
+    ]);
+    const u = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'F' }, 40, 80, { name: 'F', unit: 'N' });
+    const s = B('sum', { signs: '+--' }, 160, 80, { pos: [180, 270, 225] });
+    const g = B('gain', { k: '1/m' }, 240, 80);
+    const iv = B('integ', { x0: '0' }, 350, 80, { name: 'v', unit: 'm/s' });
+    const ix = B('integ', { x0: '0' }, 470, 80, { name: 'x', unit: 'm' });
+    const gc = B('gain', { k: 'c' }, 350, 170, { flip: true });
+    // the force of the spring: k·x near 0, without bound when x comes close to xmax
+    const fr = B('fn', { f: 'k*(2*xmax/π)*tan(π*u/(2*xmax))', n: '1' }, 350, 260, { flip: true, name: 'Fr', unit: 'N' });
+    W(u, s, 0); W(s, g); W(g, iv); W(iv, ix); W(iv, gc); W(ix, fr); W(gc, s, 1); W(fr, s, 2);
+    m.sweep = { on: true, key: 'F', mode: 'liste', from: 5, to: 40, n: 4, log: false, txt: '5 ; 10 ; 20 ; 40' };
+    m.plots[0].sigs = [ix.id + ':0', fr.id + ':0'];
+    m.sim.tEnd = '6';
+    return done();
+  }
+  function deuxBlocs() {
+    const { m, B, W, done } = mk(L('Deux masses, trois ressorts', 'Two masses, three springs', 'Dos masas, tres resortes'));
+    m.params = al([
+      ['% ' + L('mur – k1 – m1 – k2 – m2 – k3 – mur, force F sur la masse 1', 'wall – k1 – m1 – k2 – m2 – k3 – wall, force F on mass 1', 'pared – k1 – m1 – k2 – m2 – k3 – pared, fuerza F sobre la masa 1')],
+      ['F  = 10 [N]', L('force sur la masse 1', 'force on mass 1', 'fuerza sobre la masa 1')],
+      ['m1 = 1 [kg]', L('masse 1', 'mass 1', 'masa 1')],
+      ['m2 = 1 [kg]', L('masse 2', 'mass 2', 'masa 2')],
+      ['k1 = 40 [N/m]', L('ressort mur – masse 1', 'spring wall – mass 1', 'resorte pared – masa 1')],
+      ['k2 = 10 [N/m]', L('ressort entre les deux masses', 'spring between the two masses', 'resorte entre las dos masas')],
+      ['k3 = 40 [N/m]', L('ressort masse 2 – mur', 'spring mass 2 – wall', 'resorte masa 2 – pared')],
+    ]);
+    const u = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'F' }, 40, 40, { name: 'F', unit: 'N' });
+    const s1 = B('sum', { signs: '+--' }, 160, 40, { pos: [180, 270, 315] });
+    const g1 = B('gain', { k: '1/m1' }, 240, 40);
+    const iv1 = B('integ', { x0: '0' }, 350, 40, { name: 'v1', unit: 'm/s' });
+    const ix1 = B('integ', { x0: '0' }, 470, 40, { name: 'x1', unit: 'm' });
+    const gk1 = B('gain', { k: 'k1' }, 350, 130, { flip: true });
+    // the spring between the masses pulls mass 2 and holds mass 1 back with k2·(x1 − x2)
+    const sc = B('sum', { signs: '+-' }, 560, 220, { flip: true, pos: [90, 270] });
+    const gk2 = B('gain', { k: 'k2' }, 440, 220, { flip: true, name: 'Fc', unit: 'N' });
+    const s2 = B('sum', { signs: '+-' }, 160, 320, { pos: [90, 270] });
+    const g2 = B('gain', { k: '1/m2' }, 240, 320);
+    const iv2 = B('integ', { x0: '0' }, 350, 320, { name: 'v2', unit: 'm/s' });
+    const ix2 = B('integ', { x0: '0' }, 470, 320, { name: 'x2', unit: 'm' });
+    const gk3 = B('gain', { k: 'k3' }, 350, 410, { flip: true });
+    W(u, s1, 0); W(s1, g1); W(g1, iv1); W(iv1, ix1); W(ix1, gk1); W(gk1, s1, 1);
+    W(ix1, sc, 0); W(ix2, sc, 1); W(sc, gk2); W(gk2, s1, 2); W(gk2, s2, 0);
+    W(s2, g2); W(g2, iv2); W(iv2, ix2); W(ix2, gk3); W(gk3, s2, 1);
+    m.plots[0].sigs = [ix1.id + ':0', ix2.id + ':0'];
+    m.sim.tEnd = '20';
     return done();
   }
   function deuxMasses() {
@@ -163,7 +221,9 @@
     { id: 'pendule', build: pendule, title: () => L('Pendule', 'Pendulum', 'Péndulo'), desc: () => L('Non linéaire : plan de phase, champ de vecteurs et balayage de l\'angle de départ.', 'Non-linear: phase plane, vector field and a sweep of the starting angle.', 'No lineal: plano de fase, campo de vectores y barrido del ángulo inicial.') },
     { id: 'thermostat', build: thermostat, title: () => L('Thermostat', 'Thermostat', 'Termostato'), desc: () => L('Chauffage tout ou rien : relais à hystérésis et cycle limite.', 'On-off heating: relay with hysteresis and limit cycle.', 'Calefacción todo o nada: relé con histéresis y ciclo límite.') },
     { id: 'frottement', build: frottement, title: () => L('Frottement sec', 'Dry friction', 'Rozamiento seco'), desc: () => L('Adhérence et glissement : le solide ne démarre que si la force dépasse Fs.', 'Stick and slip: the body starts only if the force exceeds Fs.', 'Adherencia y deslizamiento: el sólido solo arranca si la fuerza supera Fs.') },
-    { id: 'deuxmasses', build: deuxMasses, title: () => L('Deux masses couplées', 'Two coupled masses', 'Dos masas acopladas'), desc: () => L('Quatre états écrits en équations : deux modes propres et des battements.', 'Four states written as equations: two modes and beats.', 'Cuatro estados escritos como ecuaciones: dos modos propios y batidos.') },
+    { id: 'ressort', build: ressort, title: () => L('Ressort à butée', 'Hardening spring', 'Resorte con tope'), desc: () => L('Masse – ressort – amortisseur avec un ressort non linéaire : sa raideur augmente et l\'allongement ne dépasse jamais x_max.', 'Mass – spring – damper with a non-linear spring: its stiffness grows and the stretch never exceeds x_max.', 'Masa – resorte – amortiguador con un resorte no lineal: su rigidez aumenta y el alargamiento nunca supera x_max.') },
+    { id: 'deuxblocs', build: deuxBlocs, title: () => L('Deux masses, trois ressorts', 'Two masses, three springs', 'Dos masas, tres resortes'), desc: () => L('Deux masses entre deux murs, reliées par trois ressorts, une force sur la première : le schéma-bloc complet.', 'Two masses between two walls, joined by three springs, a force on the first one: the full block diagram.', 'Dos masas entre dos paredes, unidas por tres resortes, una fuerza sobre la primera: el diagrama de bloques completo.') },
+    { id: 'deuxmasses', build: deuxMasses, title: () => L('Deux masses couplées (équations)', 'Two coupled masses (equations)', 'Dos masas acopladas (ecuaciones)'), desc: () => L('Quatre états écrits en équations : deux modes propres et des battements.', 'Four states written as equations: two modes and beats.', 'Cuatro estados escritos como ecuaciones: dos modos propios y batidos.') },
   ];
   BQ.examples = { list: () => LIST };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;

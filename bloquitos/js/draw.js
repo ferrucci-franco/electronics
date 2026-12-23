@@ -25,7 +25,12 @@
     for (let i = pos.length; i < n; i++) pos.push(SUM_AUTO.find((a) => !pos.includes(a)) || 180);
     return pos;
   }
-  /** Size and ports of a block, in diagram coordinates. Each port: { x, y, dx, dy } (dx, dy: outward direction). */
+  /** An angle seen on the diagram (degrees, counter-clockwise, multiple of 45) → the same in the unturned sum. */
+  const baseAngle = (b, a) => { a += 90 * (b.rot || 0); if (b.flip) a = 180 - a; return ((a % 360) + 360) % 360; };
+  /** Size and ports of a block, in diagram coordinates. b.flip mirrors it along its signal axis, then b.rot
+   *  turns it by quarter turns (clockwise). Each port: { x, y, dx, dy (outward, ±1 or 0), ux, uy (outward,
+   *  unit), diag }. w, h: the box on the diagram; w0, h0: the block before it is turned; m: the SVG matrix
+   *  that takes a drawing made for the unturned block to its place in the box. */
   function geom(b) {
     const D = BQ.blocks.DEFS[b.type], ni = D.nin(b), no = D.nout(b);
     let w = 60, h = 40, shape = 'rect';
@@ -33,8 +38,8 @@
     if (b.type === 'sum' && b.p.shape !== 'rect') {
       shape = 'circle'; w = h = 40;
       const pos = sumPos(b);
-      for (let i = 0; i < ni; i++) { const a = pos[i] * Math.PI / 180, cx = Math.cos(a), sy = -Math.sin(a); ins.push({ x: 20 + R * cx, y: 20 + R * sy, dx: Math.round(cx), dy: Math.round(sy), diag: pos[i] % 90 !== 0, ang: pos[i] }); }
-      outs.push({ x: 20 + R, y: 20, dx: 1, dy: 0 });
+      for (let i = 0; i < ni; i++) { const a = pos[i] * Math.PI / 180, cx = Math.cos(a), sy = -Math.sin(a); ins.push({ x: 20 + R * cx, y: 20 + R * sy, dx: Math.round(cx), dy: Math.round(sy), ux: cx, uy: sy, diag: pos[i] % 90 !== 0 }); }
+      outs.push({ x: 20 + R, y: 20, dx: 1, dy: 0, ux: 1, uy: 0 });
     } else {
       const L = labelOf(b).length;
       if (b.type === 'sum') w = 40;
@@ -43,11 +48,20 @@
       const np = Math.max(ni, no);
       h = np <= 1 ? 40 : G * (np + 1);
       if (b.type === 'ss') h = Math.max(60, h);
-      for (let i = 0; i < ni; i++) ins.push({ x: 0, y: ni === 1 ? h / 2 : G * (i + 1) + (h - G * (ni + 1)) / 2, dx: -1, dy: 0 });
-      for (let k = 0; k < no; k++) outs.push({ x: w, y: no === 1 ? h / 2 : G * (k + 1) + (h - G * (no + 1)) / 2, dx: 1, dy: 0 });
+      for (let i = 0; i < ni; i++) ins.push({ x: 0, y: ni === 1 ? h / 2 : G * (i + 1) + (h - G * (ni + 1)) / 2, dx: -1, dy: 0, ux: -1, uy: 0 });
+      for (let k = 0; k < no; k++) outs.push({ x: w, y: no === 1 ? h / 2 : G * (k + 1) + (h - G * (no + 1)) / 2, dx: 1, dy: 0, ux: 1, uy: 0 });
     }
-    const fx = (p) => ({ x: b.x + (b.flip ? w - p.x : p.x), y: b.y + p.y, dx: b.flip ? -p.dx : p.dx, dy: p.dy, diag: p.diag, ang: p.ang });
-    return { w, h, shape, ins: ins.map(fx), outs: outs.map(fx), x: b.x, y: b.y };
+    const rot = (((b.rot || 0) % 4) + 4) % 4, fl = !!b.flip;
+    const turn = (x, y) => (rot === 1 ? [-y, x] : rot === 2 ? [-x, -y] : rot === 3 ? [y, -x] : [x, y]);
+    const fx = (p) => {
+      const x0 = fl ? w - p.x : p.x, s = fl ? -1 : 1;
+      const [x, y] = rot === 1 ? [h - p.y, x0] : rot === 2 ? [w - x0, h - p.y] : rot === 3 ? [p.y, w - x0] : [x0, p.y];
+      const [dx, dy] = turn(s * p.dx, p.dy), [ux, uy] = turn(s * p.ux, p.uy);
+      return { x: b.x + x, y: b.y + y, dx, dy, ux, uy, diag: p.diag };
+    };
+    const [ra, rb, rc, rd, re, rf] = rot === 1 ? [0, 1, -1, 0, h, 0] : rot === 2 ? [-1, 0, 0, -1, w, h] : rot === 3 ? [0, -1, 1, 0, 0, w] : [1, 0, 0, 1, 0, 0];
+    const m = fl ? [-ra, -rb, rc, rd, ra * w + re, rb * w + rf] : [ra, rb, rc, rd, re, rf];
+    return { w: rot % 2 ? h : w, h: rot % 2 ? w : h, w0: w, h0: h, rot, m: 'matrix(' + m.join(' ') + ')', mr: 'matrix(' + [ra, rb, rc, rd, re, rf].join(' ') + ')', shape, ins: ins.map(fx), outs: outs.map(fx), x: b.x, y: b.y };
   }
 
   // ---------------------------------------------------------------------------------------------------
@@ -57,7 +71,7 @@
   function symbol(b, g, style) {
     const { w, h } = g, cx = w / 2, cy = h / 2;
     const txt = (s, cls, dy) => `<text class="${cls || 'btxt'}" x="${cx}" y="${cy + (dy || 0)}">${esc(s)}</text>`;
-    const mir = (s) => (b.flip ? `<g transform="translate(${w} 0) scale(-1 1)">${s}</g>` : s);
+    const mir = (s) => `<g transform="${g.m}">${s}</g>`;
     switch (b.type) {
       case 'src': return b.p.kind === 'formule' ? txt('f(t)') : icon(ICON[b.p.kind], w, h, 1.5);
       case 'sum': {
@@ -67,7 +81,7 @@
             let s = '';
             sumPos(b).forEach((a, i) => {
               if (b.p.signs[i] !== '-') return;
-              const am = b.flip ? 180 - a : a, p = (d) => [20 + R * Math.cos((am + d) * Math.PI / 180), 20 - R * Math.sin((am + d) * Math.PI / 180)];
+              const am = (b.flip ? 180 - a : a) - 90 * g.rot, p = (d) => [20 + R * Math.cos((am + d) * Math.PI / 180), 20 - R * Math.sin((am + d) * Math.PI / 180)];
               const [x1, y1] = p(-45), [x2, y2] = p(45);
               s += `<path class="dinsec" d="M20 20L${x1.toFixed(1)} ${y1.toFixed(1)}A${R} ${R} 0 0 0 ${x2.toFixed(1)} ${y2.toFixed(1)}Z"/>`;
             });
@@ -75,7 +89,7 @@
           }
           return style === 'laplace' ? '' : txt('Σ', 'btxt sig');
         }
-        return `<text class="btxt sig" x="${b.flip ? cx - 6 : cx + 6}" y="${cy}">Σ</text>`;
+        return `<text class="btxt sig" x="${cx}" y="${cy}">Σ</text>`;
       }
       case 'gain': return style === 'din' && labelOf(b).length <= 3 ? icon(ICON.gainDin, w, h, 1.1) + `<text class="stxt" x="${cx}" y="12">${esc(labelOf(b))}</text>` : txt(labelOf(b), 'btxt mono');
       case 'prod': return txt('×', 'btxt big');
@@ -84,7 +98,7 @@
       case 'seuil': return txt((b.p.op === '<' ? '< ' : '> ') + exprLabel(b.p.s), 'btxt mono');
       case 'commut': return mir(`<path class="ico" d="M4 20H16M4 60H16M44 40H56M44 40L17 22"/><circle class="dotf" cx="16" cy="20" r="2.5"/><circle class="dotf" cx="16" cy="60" r="2.5"/><circle class="dotf" cx="44" cy="40" r="2.5"/><path class="thin dash" d="M4 40H26"/>`);
       case 'integ': return style === 'laplace' ? `<text class="btxt frac" x="${cx}" y="${cy - 7}">1</text><path class="thin" d="M${cx - 8} ${cy}H${cx + 8}"/><text class="btxt frac" x="${cx}" y="${cy + 9}">s</text>` : style === 'din' ? icon(ICON.integDin, w, h, 1.5) : txt('∫', 'btxt int', 1);
-      case 'ss': return `<text class="btxt mono" x="${cx}" y="${cy - 9}">${b.p.mode === 'lin' ? 'ẋ = Ax + Bu' : 'ẋ = f(x, u)'}</text><text class="btxt mono" x="${cx}" y="${cy + 10}">${b.p.mode === 'lin' ? 'y = Cx + Du' : 'y = g(x, u)'}</text>`;
+      case 'ss': { const s = `<text class="btxt mono" x="${g.w0 / 2}" y="${g.h0 / 2 - 9}">${b.p.mode === 'lin' ? 'ẋ = Ax + Bu' : 'ẋ = f(x, u)'}</text><text class="btxt mono" x="${g.w0 / 2}" y="${g.h0 / 2 + 10}">${b.p.mode === 'lin' ? 'y = Cx + Du' : 'y = g(x, u)'}</text>`; return g.rot % 2 ? `<g transform="${g.rot === 1 ? 'matrix(0 1 -1 0 ' + g.h0 + ' 0)' : 'matrix(0 -1 1 0 0 ' + g.w0 + ')'}">${s}</g>` : s; }
       case 'minmax': return txt(b.p.op === 'max' ? 'max' : 'min', 'btxt mono');
       case 'sat': case 'dz': case 'relay': case 'sign': case 'abs': case 'table': case 'fric':
         return `<path class="axis" d="M${cx} ${cy - 13}V${cy + 13}M${cx - 20} ${cy}H${cx + 20}"/>` + icon(ICON[b.type], w, h, 1.5);
@@ -94,39 +108,36 @@
   function shapeSVG(b, g, style) {
     const { w, h } = g;
     if (g.shape === 'circle') return `<circle class="shape" cx="20" cy="20" r="${R}"/>`;
-    if (b.type === 'gain' && style === 'laplace') return b.flip ? `<path class="shape" d="M${w} 0V${h}L0 ${h / 2}Z"/>` : `<path class="shape" d="M0 0V${h}L${w} ${h / 2}Z"/>`;
+    if (b.type === 'gain' && style === 'laplace') return `<path class="shape" transform="${g.m}" d="M0 0V${g.h0}L${g.w0} ${g.h0 / 2}Z"/>`;
     return `<rect class="shape" x="0" y="0" width="${w}" height="${h}" rx="5"/>`;
   }
   /** Small labels next to the ports (signs of a sum, names of the inputs of a multi-input block). */
   function portLabels(b, g) {
     const D = BQ.blocks.DEFS[b.type];
     let s = '';
+    const inside = (p, txt) => `<text class="plab" x="${(p.x - p.dx * 5).toFixed(1)}" y="${(p.y - p.dy * 8).toFixed(1)}" text-anchor="${p.dx < 0 ? 'start' : p.dx > 0 ? 'end' : 'middle'}">${esc(dispName(txt))}</text>`;
     if (b.type === 'sum') {
       g.ins.forEach((p, i) => {
         const minus = b.p.signs[i] === '-', ch = minus ? '−' : '+';
-        let x, y;
-        if (g.shape === 'circle') {
-          // to the left of the arriving wire, seen in its direction
-          const a = (b.flip ? 180 - p.ang : p.ang) * Math.PI / 180;
-          x = b.x + 20 + (R + 10) * Math.cos(a) + 10 * Math.sin(a) * (b.flip ? -1 : 1); y = b.y + 20 - (R + 10) * Math.sin(a) + 10 * Math.cos(a);
-        } else { x = p.x + (b.flip ? -9 : 9); y = p.y; }
+        // outside the circle, to the left of the arriving wire seen in its direction; inside a rectangle
+        const x = g.shape === 'circle' ? p.x + 10 * p.ux - 10 * p.uy : p.x - 9 * p.ux, y = g.shape === 'circle' ? p.y + 10 * p.uy + 10 * p.ux : p.y - 9 * p.uy;
         s += `<g class="sgn ${minus ? 'm' : 'p'}" data-sign="${b.id}:${i}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11"/><text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${ch}</text></g>`;
       });
     } else if (D.ins) {
       const names = D.ins(b);
-      g.ins.forEach((p, i) => { if (names[i]) s += `<text class="plab" x="${p.x + (b.flip ? -5 : 5)}" y="${p.y}" text-anchor="${b.flip ? 'end' : 'start'}">${esc(dispName(names[i]))}</text>`; });
+      g.ins.forEach((p, i) => { if (names[i]) s += inside(p, names[i]); });
     }
-    if (D.outs && D.nout(b) > 1) { const names = D.outs(b); g.outs.forEach((p, k) => { s += `<text class="plab" x="${p.x + (b.flip ? 5 : -5)}" y="${p.y}" text-anchor="${b.flip ? 'start' : 'end'}">${esc(dispName(names[k] || ''))}</text>`; }); }
+    if (D.outs && D.nout(b) > 1) { const names = D.outs(b); g.outs.forEach((p, k) => { s += inside(p, names[k] || ''); }); }
     return s;
   }
 
   // ---------------------------------------------------------------------------------------------------
-  // Wires: right angles, routed automatically; the user may move the free segment (w.mx / w.my)
+  // Wires. A wire leaves its output along the port, turns at right angles and arrives along the input port.
+  // Its shape is the list of its turns, w.via = [x, y, x, …] when it leaves horizontally ([y, x, y, …] when it
+  // leaves vertically): each value is where the next segment stands. Without w.via the app chooses them. The
+  // two ends follow the blocks, the values in between stay where the user put them.
   // ---------------------------------------------------------------------------------------------------
-  const hitsBox = (a, b2, box, m) => {
-    const x1 = Math.min(a[0], b2[0]), x2 = Math.max(a[0], b2[0]), y1 = Math.min(a[1], b2[1]), y2 = Math.max(a[1], b2[1]);
-    return x2 > box[0] - m && x1 < box[2] + m && y2 > box[1] - m && y1 < box[3] + m;
-  };
+  const ST = 20;
   function simplify(pts) {
     const out = [];
     for (const p of pts) { const q = out[out.length - 1]; if (q && Math.abs(q[0] - p[0]) < 0.5 && Math.abs(q[1] - p[1]) < 0.5) continue; out.push(p); }
@@ -136,54 +147,60 @@
     }
     return out;
   }
-  /** Route from an output port S to an input port P. Returns { pts, kind: 'mx' | 'my' | null, seg } where
-   *  kind tells which coordinate the user moves when dragging segment index seg. */
-  function route(S, P, sBox, tBox, w) {
-    const ST = 20;
-    const A = P.diag ? [P.x + P.dx * 15, P.y + P.dy * 15] : [P.x + P.dx * ST, P.y + P.dy * ST];   // approach point
-    const S1 = [S.x + S.dx * ST, S.y];
-    const end = [[P.x, P.y]];
-    const ok = (pts) => {
-      for (let i = 0; i < pts.length - 1; i++) {
-        if (i > 0 && hitsBox(pts[i], pts[i + 1], sBox, 4)) return false;
-        if (i < pts.length - 2 && hitsBox(pts[i], pts[i + 1], tBox, 4)) return false;
-      }
-      return true;
-    };
-    const fin = (pts, kind, seg) => ({ pts: simplify(pts.concat(end)), kind, seg });
-    const horizIn = P.dy === 0 || P.diag;
-    if (horizIn && !P.diag) {
-      const gap = (P.x - S.x) * S.dx;
-      if (P.dx === -S.dx && gap >= 12) {
-        // forward: one elbow between the two blocks (in the middle when they are close to each other)
-        const roomy = gap >= 2 * ST, lo = Math.min(S.x, P.x) + (roomy ? ST : 6), hi = Math.max(S.x, P.x) - (roomy ? ST : 6);
-        const mx = Math.min(hi, Math.max(lo, w && w.mx != null ? w.mx : roomy ? Math.round((S.x + P.x) / 20) * 10 : (S.x + P.x) / 2));
-        const pts = [[S.x, S.y], [mx, S.y], [mx, P.y]];
-        if (ok(pts.concat([[P.x, P.y]]))) return fin(pts, 'mx', 1);
-      }
-      if (P.dx === S.dx) {
-        // the input looks the same way as the output (a flipped block): go past it, then come back
-        const lim = S.dx > 0 ? Math.max(S1[0], A[0]) : Math.min(S1[0], A[0]);
-        const mx = w && w.mx != null ? (S.dx > 0 ? Math.max(w.mx, lim) : Math.min(w.mx, lim)) : lim;
-        const pts = [[S.x, S.y], [mx, S.y], [mx, A[1]], A];
-        if (ok(pts)) return fin(pts, 'mx', 1);
-      }
-      // feedback: around the blocks, through a horizontal channel
-      const below = Math.max(sBox[3], tBox[3]) + 30, above = Math.min(sBox[1], tBox[1]) - 30;
-      const auto = Math.abs(S.y - below) + Math.abs(A[1] - below) <= Math.abs(S.y - above) + Math.abs(A[1] - above) ? below : above;
-      const my = w && w.my != null ? w.my : auto;
-      return fin([[S.x, S.y], S1, [S1[0], my], [A[0], my], A], 'my', 2);
+  const tr = (p) => ({ x: p.y, y: p.x, dx: p.dy, dy: p.dx });
+  const trBox = (b) => [b[1], b[0], b[3], b[2]];
+  /** The turns the app chooses, in the frame where the wire leaves S horizontally. E: where it arrives. */
+  function autoVia(S, E, horiz, sBox, tBox) {
+    const ax = E.x + E.dx * ST, ay = E.y + E.dy * ST, sx = S.x + S.dx * ST;
+    if (horiz) {
+      const gap = (E.x - S.x) * S.dx;
+      if (E.dx === -S.dx && gap >= 12) return Math.abs(S.y - E.y) < 0.5 ? [] : [gap >= 2 * ST ? Math.round((S.x + E.x) / 20) * 10 : (S.x + E.x) / 2];
+      if (E.dx === S.dx) return [S.dx > 0 ? Math.max(sx, ax) : Math.min(sx, ax)];           // the input looks the same way: go past it and come back
+      const below = Math.max(sBox[3], tBox[3]) + 30, above = Math.min(sBox[1], tBox[1]) - 30;   // the input is behind: around the blocks
+      return [sx, Math.abs(S.y - below) + Math.abs(E.y - below) <= Math.abs(S.y - above) + Math.abs(E.y - above) ? below : above, ax];
     }
-    // arrival from above or below (or at 45°): horizontal first, then vertical
-    const c1 = [[S.x, S.y], [A[0], S.y], A];
-    if ((A[0] - S.x) * S.dx > ST - 1 && ok(c1) && !(w && w.mx != null)) return fin(c1, null, -1);
-    if (w && w.mx != null) {
-      const c2 = [[S.x, S.y], [w.mx, S.y], [w.mx, A[1]], A];
-      if ((w.mx - S.x) * S.dx >= ST - 1 && ok(c2)) return fin(c2, 'mx', 1);
+    if ((E.x - S.x) * S.dx >= ST - 1 && (S.y - E.y) * E.dy >= 0) return [];                   // one turn, above (or below) the input
+    const back = (E.x - S.x) * S.dx < ST - 1;
+    return [sx, E.dy > 0 ? Math.max(ay, back ? sBox[3] + 30 : ay) : Math.min(ay, back ? sBox[1] - 30 : ay)];
+  }
+  /** The same list with the number of turns the two ends ask for. */
+  function fitVia(S, E, horiz, via) {
+    via = via.slice();
+    if (horiz && via.length % 2 === 0) { if (!(via.length === 0 && Math.abs(S.y - E.y) < 0.5)) via.push(E.x + E.dx * ST); }
+    else if (!horiz && via.length % 2 === 1) via.push(E.y + E.dy * ST);
+    return via;
+  }
+  /** Path of a wire from the output port S to the input port P (sBox, tBox: the two blocks; free: P is a free
+   *  end, the pointer while a wire is drawn). Returns { pts (drawn), raw (every turn, raw[j] → raw[j + 1] is
+   *  segment j; segments 1 … via.length can be moved, segment j stands at via[j − 1]), via (the turns used),
+   *  T (true: the wire leaves vertically, the list starts with a y) }. */
+  function wirePath(S, P, sBox, tBox, w, free) {
+    const T = S.dy !== 0;
+    // (a port at 45°: the wire arrives vertically 15 px away, then goes in at an angle)
+    const A = P.diag ? { x: P.x + P.dx * 15, y: P.y + P.dy * 15, dx: 0, dy: P.dy } : P;
+    const s = T ? tr(S) : S, e = T ? tr(A) : A;
+    const horiz = free ? null : e.dy === 0;
+    let via = w && Array.isArray(w.via) && w.via.every(isFinite) ? w.via : null;
+    if (free) via = via || [];
+    else via = fitVia(s, e, horiz, via || autoVia(s, e, horiz, T ? trBox(sBox) : sBox, T ? trBox(tBox || sBox) : tBox || sBox));
+    const raw = [[s.x, s.y]];
+    let cx = s.x, cy = s.y;
+    via.forEach((v, i) => { if (i % 2 === 0) cx = v; else cy = v; raw.push([cx, cy]); });
+    if (free) { if (via.length % 2 === 0) raw.push([e.x, cy]); else raw.push([cx, e.y]); raw.push([e.x, e.y]); }
+    else if (horiz) { if (via.length) raw.push([cx, e.y]); raw.push([e.x, e.y]); }
+    else { raw.push([e.x, cy]); raw.push([e.x, e.y]); }
+    const real = T ? raw.map((p) => [p[1], p[0]]) : raw;
+    return { pts: simplify(P.diag ? real.concat([[P.x, P.y]]) : real), raw: real, via, T };
+  }
+  /** Which segment of a path is nearest to a point: { j, d, vertical } */
+  function segAt(raw, x, y) {
+    let best = null;
+    for (let j = 0; j < raw.length - 1; j++) {
+      const a = raw[j], b2 = raw[j + 1], dx = b2[0] - a[0], dy = b2[1] - a[1], L2 = dx * dx + dy * dy;
+      const u = L2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)) : 0, d = Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy);
+      if (L2 > 0.25 && (!best || d < best.d)) best = { j, d, vertical: Math.abs(dx) < 0.5 };
     }
-    // from further along the diagram (a feedback): through a horizontal channel clear of the source block
-    const my = w && w.my != null ? w.my : P.dy > 0 ? Math.max(A[1], sBox[3] + 30) : P.dy < 0 ? Math.min(A[1], sBox[1] - 30) : A[1];
-    return fin([[S.x, S.y], S1, [S1[0], my], [A[0], my], A], 'my', 2);
+    return best;
   }
   /** Point where the route q leaves the route p (both start at the same port), or null. */
   function divergence(p, q) {
@@ -200,5 +217,5 @@
   }
   const pathD = (pts) => 'M' + pts.map((p) => (+p[0].toFixed(1)) + ' ' + (+p[1].toFixed(1))).join('L');
 
-  BQ.draw = { G, R, geom, symbol, shapeSVG, portLabels, route, divergence, pathD, simplify, dispName, esc, ICON, sumPos, labelOf, SUM_AUTO };
+  BQ.draw = { G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, wirePath, segAt, divergence, pathD, simplify, dispName, esc, ICON, sumPos, labelOf, SUM_AUTO };
 })(typeof window !== 'undefined' ? window : globalThis);

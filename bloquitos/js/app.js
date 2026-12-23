@@ -8,8 +8,8 @@
   const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
 
   const app = BQ.app = {
-    S: { model: null, sel: [], tab: 'bloc', connect: null, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
-    run: null, lastGood: null,
+    S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: true, panel: true, dockH: 0 }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
+    run: null, lastGood: null, tabs: [], tabIdx: 0,
     hist: { undo: [], redo: [], last: null },
   };
   const S = app.S;
@@ -32,6 +32,7 @@
     for (const x of m.blocks) x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.p || {});
     const ids = new Set(m.blocks.map((x) => x.id));
     m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
+    for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }
     if (!m.plots || !m.plots.length) m.plots = [{ id: 'p1', type: 'time', sigs: [] }];
     return m;
   };
@@ -82,7 +83,7 @@
     const g = BQ.draw.geom(sum), gs = BQ.draw.geom(fromBlock), pos = BQ.draw.sumPos(sum);
     const dx = (gs.x + gs.w / 2) - (g.x + 20), dy = (gs.y + gs.h / 2) - (g.y + 20);
     let pref = Math.abs(dy) <= 30 ? (dx < 0 ? 180 : dy >= 0 ? 270 : 90) : (dy < 0 ? 90 : 270);
-    if (sum.flip) pref = (540 - pref) % 360;
+    pref = BQ.draw.baseAngle(sum, pref);
     const order = [0, 45, -45, 90, -90, 135, -135, 180].map((d) => (((pref + d) % 360) + 360) % 360);
     const a = order.find((x) => x !== 0 && !pos.includes(x));
     sum.p.signs += '+';
@@ -163,7 +164,7 @@
       if (!run.res) { run.res = BQ.engine.simulate(c.sys, opt); if (!run.sw) S.hi = null; }
       if (run.res && !run.res.error) run.dyn = BQ.engine.dynamics(run.sys, run.res);
       if (run.res && run.res.error && run.res.error.block) run.blockErr.set(run.res.error.block, { code: 'run_' + run.res.error.code, args: [run.res.error.t], block: run.res.error.block });
-      app.lastGood = run;
+      app.lastGood = run; run.shape = shapeOf(m);
     }
     run.ms = performance.now() - t0;
     app.run = run;
@@ -178,8 +179,10 @@
     if (h.sys && h.res) { run.sys = h.sys; run.res = h.res; run.dyn = h.res.error ? null : BQ.engine.dynamics(h.sys, h.res); }
     BQ.editor.render(); BQ.panel.render({ soft: true }); BQ.plots.render();
   };
-  /** The run whose curves are shown: the current one, or the last valid one while there is an error. */
-  app.shown = () => (app.run && app.run.res ? app.run : app.lastGood);
+  /** The run whose curves are shown: the current one; or, while a value is being typed and does not make sense
+   *  yet, the last valid one of the same diagram. Once blocks or wires changed, old curves are not shown. */
+  const shapeOf = (m) => m.blocks.map((b) => b.id + b.type).join(',') + '|' + m.wires.map((w) => w.from.join(':') + '>' + w.to.join(':')).join(',');
+  app.shown = () => (app.run && app.run.res ? app.run : app.lastGood && app.lastGood.shape === shapeOf(S.model) ? app.lastGood : null);
   /** Signals of the diagram: [{ key, name, unit, idx, block }] in the order of the blocks. */
   app.signals = () => {
     const r = app.shown();
@@ -220,7 +223,7 @@
     BQ.plots.render();
     app.renderHeader();
     clearTimeout(saveT);
-    saveT = setTimeout(() => LS.set('bq.model', JSON.stringify(S.model)), 300);
+    saveT = setTimeout(app.store, 300);
   };
   /** Selection, tab or view changed: nothing to simulate again. */
   app.refresh = (o) => { BQ.editor.render(); BQ.panel.render(o || {}); BQ.plots.render(); app.renderHeader(); };
@@ -240,25 +243,31 @@
     u.disabled = !H.undo.length; r.disabled = !H.redo.length;
     u.title = H.undo.length ? t('undo_what', H.undo[H.undo.length - 1].label) : t('undo_none');
     r.title = H.redo.length ? t('redo_what', H.redo[H.redo.length - 1].label) : t('redo_none');
-    const dn = $('#docName');
-    if (document.activeElement !== dn) dn.value = S.model.name;
     document.title = (S.model.name ? S.model.name + ' — ' : '') + 'Bloquitos';
+    const bar = $('#tabbar'), html = app.tabs.map((tb, k) => { const nm = k === app.tabIdx ? S.model.name : tb.model.name; return `<div class="ctab${k === app.tabIdx ? ' on' : ''}" data-ctab="${k}" role="tab" title="${esc(t('tab_tip'))}"><span class="ctab-name">${esc(nm || t('untitled'))}</span><button class="ctab-x" data-ctabx="${k}" title="${esc(t('tab_close'))}" aria-label="${esc(t('tab_close'))}">×</button></div>`; }).join('');
+    if (bar.dataset.html !== html && !bar.querySelector('input')) { bar.dataset.html = html; bar.innerHTML = html; const on = bar.querySelector('.ctab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    $('#tabAdd').title = t('m_new');
     document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === BQ.lang));
     document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
     $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim'].filter((k) => !(k === 'plots' && app.docked())).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
     $('#app').dataset.sheet = S.sheet;
     $('#app').dataset.paneltab = S.tab;
+    const wide = window.innerWidth >= 1100 && window.innerHeight >= 640;
+    $('#app').classList.toggle('nopanel', !S.lay.panel);
+    $('#dockTab').hidden = !(wide && !S.lay.dock); $('#dockTab').title = t('dock_show'); $('#dockTab').querySelector('span').textContent = t('tab_plots');
+    $('#panelTab').title = t('panel_show'); $('#panelHide').title = t('panel_hide');
+    document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
   };
   app.renderPalette = () => {
     $('#palFam').innerHTML = BQ.blocks.FAMILIES.map((f) => `<button class="${S.family === f ? 'on' : ''}" data-fam="${f}">${t('fam_' + f)}</button>`).join('');
     $('#palStrip').innerHTML = BQ.blocks.PALETTE[S.family].map(([type, preset], i) => {
       const b = Object.assign(BQ.blocks.create(type, preset), { x: 0, y: 0, id: 'pal' });
       const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w);
-      return `<button class="pitem" data-pal="${i}" title="${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}</span></button>`;
+      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}</span></button>`;
     }).join('');
   };
   /** Wide screens show the plots under the diagram, so that the parameters and the curves are seen together. */
-  app.docked = () => window.innerWidth >= 1100 && window.innerHeight >= 640;
+  app.docked = () => S.lay.dock && window.innerWidth >= 1100 && window.innerHeight >= 640;
 
   // ---------------------------------------------------------------------------------------------------
   // Files, link, CSV
@@ -275,19 +284,65 @@
     let m;
     try { m = JSON.parse(text); } catch (e) { app.toast(t('file_bad')); return false; }
     if (!m || m.app !== 'bloquitos' || !Array.isArray(m.blocks)) { app.toast(t('file_bad')); return false; }
-    app.checkpoint(label || t('act_open'));
-    app.load(m);
+    app.openModel(m);
     return true;
   };
   app.load = (m) => {
     S.model = app.normalize(m);
-    S.sel = []; S.connect = null; S.t = Infinity; S.hi = null; S.playing = false; S.plotTab = S.model.ui.plotTab || 'time'; S.msig = null;
+    S.sel = []; S.connect = null; S.place = null; S.t = Infinity; S.hi = null; S.playing = false; S.plotTab = S.model.ui.plotTab || 'time'; S.msig = null;
     BQ.plots.resetViews();
     app.lastGood = null;
     app.renderPalette();
     app.changed({ hard: true });
     BQ.editor.fit();
   };
+  // ---------------------------------------------------------------------------------------------------
+  // Tabs: several diagrams, each with its own history and view. The active one lives in S.model.
+  // ---------------------------------------------------------------------------------------------------
+  app.store = () => LS.set('bq.tabs', JSON.stringify({ active: app.tabIdx, tabs: app.tabs.map((tb, k) => (k === app.tabIdx ? S.model : tb.model)) }));
+  function keepTab() { const tb = app.tabs[app.tabIdx]; if (tb) Object.assign(tb, { model: S.model, undo: H.undo, redo: H.redo, view: BQ.editor.view(), t: S.t, plotTab: S.plotTab }); }
+  function showTab(k) {
+    const tb = app.tabs[k];
+    app.tabIdx = k;
+    S.model = tb.model; H.undo = tb.undo || []; H.redo = tb.redo || []; H.last = null;
+    S.sel = []; S.connect = null; S.place = null; S.hi = null; S.playing = false; S.msig = null;
+    S.t = tb.t == null ? Infinity : tb.t; S.plotTab = tb.plotTab || S.model.ui.plotTab || 'time';
+    app.lastGood = null;
+    BQ.plots.resetViews();
+    app.renderPalette();
+    app.changed({ hard: true });
+    if (tb.view) BQ.editor.view(tb.view); else BQ.editor.fit();
+  }
+  app.switchTab = (k) => { if (k === app.tabIdx || !app.tabs[k]) return; keepTab(); showTab(k); };
+  app.newTab = (m) => { keepTab(); app.tabs.push({ model: app.normalize(m || app.blank()) }); showTab(app.tabs.length - 1); };
+  /** A diagram that arrives (example, file, link): in the current tab when it is empty, in a new one otherwise. */
+  app.openModel = (m) => { if (S.model && !S.model.blocks.length && !S.model.params.trim()) { app.checkpoint(t('act_open')); app.load(m); } else app.newTab(m); };
+  app.closeTab = (k) => {
+    const tb = app.tabs[k], m = k === app.tabIdx ? S.model : tb.model;
+    const go = () => {
+      app.closeModal();
+      keepTab();
+      app.tabs.splice(k, 1);
+      if (!app.tabs.length) app.tabs.push({ model: app.normalize(app.blank()) });
+      let i = app.tabIdx;
+      if (k < i) i--; else if (k === i) i = Math.min(k, app.tabs.length - 1);
+      showTab(i);
+    };
+    if (!m.blocks.length) return go();
+    app.modal(`<div class="mhead"><h2>${esc(t('tab_close_q', m.name || t('untitled')))}</h2></div><p class="muted">${esc(t('tab_close_note'))}</p><div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn danger" id="tabCloseOk">${esc(t('tab_close'))}</button></div>`);
+    $('#tabCloseOk').onclick = go;
+  };
+  app.renameTab = (k) => {
+    const el = document.querySelector(`#tabbar [data-ctab="${k}"] .ctab-name`), tb = app.tabs[k];
+    if (!el || !tb) return;
+    const m = k === app.tabIdx ? S.model : tb.model, inp = document.createElement('input');
+    inp.className = 'ctab-in'; inp.value = m.name || ''; inp.spellcheck = false;
+    el.replaceWith(inp); inp.focus(); inp.select();
+    const done = (keep) => { if (!inp.isConnected) return; const v = inp.value.trim().slice(0, 60); inp.remove(); if (keep && v && v !== m.name) { if (k === app.tabIdx) app.checkpoint(t('act_rename')); m.name = v; app.store(); } $('#tabbar').dataset.html = ''; app.renderHeader(); };
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); });
+    inp.addEventListener('blur', () => done(true));
+  };
+
   const b64u = (bytes) => { let s = ''; for (const c of bytes) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   async function pipe(bytes, stream) { const r = new Response(new Blob([bytes]).stream().pipeThrough(stream)); return new Uint8Array(await r.arrayBuffer()); }
@@ -326,13 +381,11 @@
     const el = $('#menu'), m = S.model;
     const item = (act, label, on) => `<button data-act="${act}" class="${on ? 'on' : ''}">${esc(label)}</button>`;
     const sep = '<hr>';
-    const fileItems = item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + sep + item('share', t('m_share')) + item('csv', t('m_csv'));
-    const setItems = `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((s) => item('style:' + s, t('style_' + s), m.ui.style === s)).join('') + sep
-      + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values'));
-    let html = kind === 'file' ? fileItems : kind === 'settings' ? setItems
-      : item('examples', t('examples')) + sep + fileItems + sep + setItems + sep
-        + `<div class="mrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
-    el.innerHTML = html;
+    el.innerHTML = item('examples', t('examples')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
+      + item('share', t('m_share')) + item('csv', t('m_csv')) + sep
+      + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
+      + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values'))
+      + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
     el.hidden = false;
     const r = anchor.getBoundingClientRect();
     el.style.top = Math.min(r.bottom + 6, window.innerHeight - el.offsetHeight - 8) + 'px';
@@ -364,7 +417,10 @@
     else if (act === 'redo') app.redo();
     else if (act === 'examples') examplesWindow();
     else if (act === 'closemodal') app.closeModal();
-    else if (act === 'new') { app.checkpoint(t('m_new')); app.load(app.blank()); }
+    else if (act === 'new') app.newTab(app.blank());
+    else if (act === 'rename') app.renameTab(app.tabIdx);
+    else if (act === 'dock') { S.lay.dock = !S.lay.dock; saveLay(); if (!S.lay.dock && S.lay.panel) S.tab = 'plots'; app.refresh(); BQ.plots.resize(); BQ.editor.fit(); }
+    else if (act === 'panel') { S.lay.panel = !S.lay.panel; saveLay(); app.refresh(); BQ.plots.resize(); BQ.editor.fit(); }
     else if (act === 'openfile') $('#fileIn').click();
     else if (act === 'save') app.save();
     else if (act === 'share') shareWindow();
@@ -380,7 +436,9 @@
     else return false;
     return true;
   };
-  app.setLang = (l) => { BQ.lang = l; LS.set('bq.lang', l); document.documentElement.lang = l; if (S.model.name === BQ.tIn('untitled', app._lang0)) S.model.name = t('untitled'); app._lang0 = l; app.renderPalette(); app.refresh(); BQ.plots.refreshTexts(); BQ.plots.render(true); if (app.fs) app.fs.refresh && app.fs.refresh(); };
+  const saveLay = () => LS.set('bq.lay', JSON.stringify(S.lay));
+  app.saveLay = saveLay;
+  app.setLang = (l) => { BQ.lang = l; LS.set('bq.lang', l); document.documentElement.lang = l; if (S.model.name === BQ.tIn('untitled', app._lang0)) S.model.name = t('untitled'); app._lang0 = l; $('#tabbar').dataset.html = ''; app.renderPalette(); app.refresh(); BQ.plots.refreshTexts(); BQ.plots.render(true); if (app.fs) app.fs.refresh && app.fs.refresh(); };
 
   // ---------------------------------------------------------------------------------------------------
   // Start
@@ -391,14 +449,15 @@
     if (!['fr', 'en', 'es'].includes(BQ.lang)) BQ.lang = 'fr';
     app._lang0 = BQ.lang;
     document.documentElement.lang = BQ.lang;
-    let m = await app.fromHash();
-    if (m) history.replaceState(null, '', location.pathname + location.search);
-    if (!m) { try { m = JSON.parse(LS.get('bq.model')); } catch (e) { m = null; } }
-    // ?ex=pendule opens an example; ?tab=plots opens a tab of the panel
-    const exq = BQ.examples.list().find((e) => e.id === q.get('ex'));
-    if (exq) m = exq.build();
-    if (!m || m.app !== 'bloquitos') m = BQ.examples.list()[0].build();
-    S.model = app.normalize(m);
+    try { Object.assign(S.lay, JSON.parse(LS.get('bq.lay')) || {}); } catch (e) { /* first visit */ }
+    // the diagrams of the last visit (one tab each); a diagram that comes by link or by ?ex= opens in a tab of its own
+    try { const o = JSON.parse(LS.get('bq.tabs')); if (o && Array.isArray(o.tabs)) { app.tabs = o.tabs.filter((m) => m && m.app === 'bloquitos').map((m) => ({ model: app.normalize(m) })); app.tabIdx = Math.max(0, Math.min(app.tabs.length - 1, +o.active || 0)); } } catch (e) { app.tabs = []; }
+    if (!app.tabs.length) { let old = null; try { old = JSON.parse(LS.get('bq.model')); } catch (e) { /* none */ } app.tabs = [{ model: app.normalize(old && old.app === 'bloquitos' ? old : BQ.examples.list()[0].build()) }]; app.tabIdx = 0; }
+    const linked = await app.fromHash(), exq = BQ.examples.list().find((e) => e.id === q.get('ex'));
+    if (linked) history.replaceState(null, '', location.pathname + location.search);
+    const arrive = linked && linked.app === 'bloquitos' ? linked : exq ? exq.build() : null;
+    if (arrive) { const cur = app.tabs[app.tabIdx].model; if (cur.blocks.length || cur.params.trim()) { app.tabs.push({ model: app.normalize(arrive) }); app.tabIdx = app.tabs.length - 1; } else app.tabs[app.tabIdx].model = app.normalize(arrive); }
+    S.model = app.tabs[app.tabIdx].model;
     S.plotTab = S.model.ui.plotTab || 'time';
     S.sheet = 'half';
     if (['bloc', 'params', 'plots', 'sim'].includes(q.get('tab'))) S.tab = q.get('tab');
@@ -416,24 +475,28 @@
       const lg = e.target.closest('[data-lang]');
       if (lg) { app.setLang(lg.dataset.lang); closeMenu(); return; }
       const ex = e.target.closest('[data-example]');
-      if (ex) { app.checkpoint(t('examples')); app.load(BQ.examples.list()[+ex.dataset.example].build()); app.closeModal(); return; }
+      if (ex) { app.closeModal(); app.openModel(BQ.examples.list()[+ex.dataset.example].build()); return; }
+      const cx = e.target.closest('[data-ctabx]');
+      if (cx) { app.closeTab(+cx.dataset.ctabx); return; }
+      const ct = e.target.closest('[data-ctab]');
+      if (ct && !e.target.closest('input')) { app.switchTab(+ct.dataset.ctab); return; }
       const tab = e.target.closest('#tabs [data-tab]');
       if (tab) { S.tab = tab.dataset.tab; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); return; }
       const fam = e.target.closest('[data-fam]');
       if (fam) { S.family = fam.dataset.fam; app.renderPalette(); return; }
-      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act]');
+      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .ftab[data-act], .pbar [data-act]');
       if (a && app.action(a.dataset.act, a)) { if (inMenu) closeMenu(); return; }
       if (!inMenu) closeMenu();
       if (e.target.id === 'modal') app.closeModal();
     });
-    $('#docName').addEventListener('input', (e) => { app.checkpoint(t('act_rename'), 'docname'); S.model.name = e.target.value; document.title = S.model.name + ' — Bloquitos'; clearTimeout(saveT); saveT = setTimeout(() => LS.set('bq.model', JSON.stringify(S.model)), 300); });
+    $('#tabbar').addEventListener('dblclick', (e) => { const ct = e.target.closest('[data-ctab]'); if (ct && !e.target.closest('.ctab-x, input')) app.renameTab(+ct.dataset.ctab); });
     $('#fileIn').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) f.text().then((txt) => app.open(txt)); e.target.value = ''; });
     $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const id = e ? e.block : app.run && app.run.res && app.run.res.error ? app.run.res.error.block : null; if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } });
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
       if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) app.redo(); else app.undo(); return; }
-      if (e.key === 'Escape') { if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (S.connect) { S.connect = null; app.refresh(); } else if (inField) e.target.blur(); else if (S.sel.length) app.select(null); return; }
+      if (e.key === 'Escape') { if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (inField) e.target.blur(); else if (S.sel.length) app.select(null); return; }
       if (inField) return;
       if (BQ.editor.key(e, mod, k)) e.preventDefault();
     }, true);
@@ -461,11 +524,12 @@
         if (made) { S.tab = 'bloc'; app.changed({ hard: true }); return; }
         // (the finger scrolled the palette, or slid away: nothing is added)
         if (ev.type === 'pointercancel' || Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) return;
-        app.checkpoint(t('act_add'));
-        const c = BQ.editor.freeSpot();
-        const b = app.addBlock(type, preset, c.x, c.y);
-        S.sel = [{ b: b.id }]; S.tab = 'bloc';
-        app.changed({ hard: true });
+        // a tap: the block is chosen; it is put down where the user clicks on the diagram (a second tap lets it go)
+        const same = S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset);
+        S.place = same ? null : { type, preset, rot: 0, flip: false };
+        S.connect = null; S.sel = [];
+        if (S.place && S.sheet !== 'min' && window.innerWidth < 900) S.sheet = 'min';
+        app.renderPalette(); app.refresh();
       };
       window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
@@ -481,6 +545,17 @@
       split.addEventListener('pointermove', mv); split.addEventListener('pointerup', up);
     });
     split.addEventListener('dblclick', () => { setW(0); LS.set('bq.panelw', ''); app.refresh(); });
+    const dock = $('#dock'), dsplit = $('#dockSplit');
+    const setH = (h) => { if (h) dock.style.height = Math.round(h) + 'px'; else dock.style.removeProperty('height'); };
+    setH(S.lay.dockH);
+    dsplit.addEventListener('pointerdown', (e) => {
+      dsplit.setPointerCapture(e.pointerId); dsplit.classList.add('on');
+      const work = dock.parentNode.getBoundingClientRect();
+      const mv = (ev) => { S.lay.dockH = Math.max(150, Math.min(work.height - 190, dock.getBoundingClientRect().bottom - ev.clientY)); setH(S.lay.dockH); BQ.plots.resize(); };
+      const up = () => { dsplit.classList.remove('on'); dsplit.removeEventListener('pointermove', mv); dsplit.removeEventListener('pointerup', up); saveLay(); };
+      dsplit.addEventListener('pointermove', mv); dsplit.addEventListener('pointerup', up);
+    });
+    dsplit.addEventListener('dblclick', () => { S.lay.dockH = 0; setH(0); saveLay(); BQ.plots.resize(); });
     // the sheet of the phone: its bar is dragged up and down
     const grab = $('#grab');
     grab.addEventListener('pointerdown', (e) => {
