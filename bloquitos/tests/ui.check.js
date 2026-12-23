@@ -321,26 +321,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.fill('[data-sim=dt]', '0.001'); await wait(400);
   ok('Δt typed in the Simulation tab is the one of the results (and of the CSV)', await ev(() => { const r = BQ.app.run.res; return r.dt === 0.001 && r.t[1] === 0.001 && r.t.length === Math.round(BQ.app.run.opt.tEnd / 0.001) + 1; }), await ev(() => [BQ.app.run.res.dt, BQ.app.run.res.t.length]));
   await pg.fill('[data-sim=dt]', ''); await wait(300);
-  // measurements: the response with what is measured drawn on it
-  await pg.goto(URL + '?ex=msd'); await wait(900);
-  ok('the measurements are not a tab unless asked for', await pg.locator('[data-ptab=meas]').count() === 0 && await pg.locator('[data-ptab]').count() === 2);
-  await pg.click('[data-menu=main]'); await wait(80); await pg.click('#menu [data-act=meas]'); await wait(400);
-  ok('the menu brings the Mesures tab', await pg.locator('[data-ptab=meas].on').count() === 1);
-  const an = await ev(() => { const g = document.getElementById('gM'); return { w: g.getBoundingClientRect().width, a: (g.layout.annotations || []).length, s: (g.layout.shapes || []).length }; });
-  ok('measurements: a plot beside the table, with its marks', an.w > 300 && an.s >= 2 && an.a >= 2, an);
-  await pg.click('[data-metric=Tp]'); await wait(300);
-  ok('the row chosen in the table is the one in colour on the plot', await ev(() => document.getElementById('gM').layout.annotations.some((a) => /T<sub>p/.test(a.text) && a.font.size === 13)));
-  // the measurements say nothing where they do not hold
-  const mrow = (k) => ev((k) => { const r = document.querySelector('[data-metric=' + k + ']'); return [r.querySelector('b').textContent.trim(), r.querySelector('em').textContent.trim()]; }, k);
-  let mo = await mrow('overshoot');
-  ok('linear second order: measured and theory side by side', /%/.test(mo[0]) && /%/.test(mo[1]), mo);
-  await ev(() => BQ.app.edit('t', (m) => { m.sim.tEnd = '1.6'; })); await wait(500);
-  mo = await mrow('overshoot'); const mf = await mrow('final');
-  ok('no steady state at the end: nothing is measured, and the note says why', mo[0] === '—' && mo[1] === '' && mf[0] === '—' && await pg.locator('#measBox .warnp').count() === 1, [mo, mf]);
-  await pg.goto(URL + '?ex=ressort&plot=meas'); await wait(1000);
-  mo = await mrow('overshoot');
-  ok('non-linear system (hardening spring): no « theory » at all', mo[1] === '' && await ev(() => document.querySelector('#measBox .mhead2 em').textContent === '' && [...document.querySelectorAll('#measBox .mrowb em')].every((e) => !e.textContent.trim())), mo);
-  ok('Plotly\'s own notices are off', await ev(() => document.getElementById('gM')._context.showTips === false));
+  // only two views of the plots: time and phase plane (the measurements were taken out)
+  await pg.goto(URL + '?ex=msd&plot=meas'); await wait(900);
+  ok('no measurements view: two tabs, no menu entry, an old link falls back on the time plots', await pg.locator('[data-ptab]').count() === 2 && await pg.locator('[data-ptab=meas]').count() === 0 && await ev(() => BQ.app.S.plotTab === 'time' && !document.getElementById('pvTime').hidden));
+  await pg.click('[data-menu=main]'); await wait(80);
+  ok('nothing about measurements in the menu', await pg.locator('#menu [data-act=meas]').count() === 0);
+  await pg.keyboard.press('Escape');
+  ok('Plotly\'s own notices are off', await ev(() => document.getElementById('gT0')._context.showTips === false));
   // text view: a long swept range does not push the button of its line out of the margin
   await pg.goto(URL + '?ex=msd'); await wait(900);
   await ev(() => { BQ.app.edit('p', (m) => { m.params = m.params.replace('k  = 40', 'k  = 0.4071'); }); BQ.panel.toggleSweep('k'); BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'texte'; BQ.app.refresh(); }); await wait(400);

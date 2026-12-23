@@ -150,7 +150,7 @@ function audit(rootSel) {
 
 /* ---- how the screens are opened ---- */
 const ex = (pg, i) => pg.evaluate((i) => { BQ.app.load(BQ.examples.list()[i].build()); }, i);
-const tab = (pg, t, more) => pg.evaluate(([t, more]) => { const S = BQ.app.S; if (more && more.plotTab === 'meas') S.lay.meas = true; S.tab = t === 'plots' && BQ.app.docked() ? S.tab : t; if (S.sheet === 'min') S.sheet = 'half'; Object.assign(S, more || {}); BQ.app.refresh(); }, [t, more]);
+const tab = (pg, t, more) => pg.evaluate(([t, more]) => { const S = BQ.app.S; S.tab = t === 'plots' && BQ.app.docked() ? S.tab : t; if (S.sheet === 'min') S.sheet = 'half'; Object.assign(S, more || {}); BQ.app.refresh(); }, [t, more]);
 const sel = (pg, id) => pg.evaluate((id) => BQ.app.select({ b: id }, { open: true }), id);
 /* a diagram with one block of each kind of the palette, so that each editor can be looked at */
 const allBlocks = (pg) => pg.evaluate(() => {
@@ -170,9 +170,8 @@ const SCREENS = [
   ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => ['example ' + i, async (pg) => { await ex(pg, i); }, 'body']),
   ...[0, 3, 4].map((i) => ['example ' + i + ', plots: time', async (pg) => { await ex(pg, i); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body']),
   ['plots: phase plane', async (pg) => { await ex(pg, 3); await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body'],
-  ['plots: measurements', async (pg) => { await ex(pg, 0); await tab(pg, 'plots', { plotTab: 'meas' }); }, 'body'],
-  ['plots: sweep', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.panel.toggleSweep('c')); await tab(pg, 'plots', { plotTab: 'meas' }); }, 'body'],
-  ['plots: time with a sweep', async (pg) => { await tab(pg, 'plots', { plotTab: 'time' }); }, 'body'],
+  ['plots: time with a sweep', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.panel.toggleSweep('c')); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body'],
+  ['plots: phase plane with a sweep', async (pg) => { await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body'],
   ['parameters: list with a sweep', async (pg) => { await tab(pg, 'params', { paramView: 'liste' }); }, panelRoot],
   ['parameters: text with a sweep', async (pg) => { await tab(pg, 'params', { paramView: 'texte' }); }, panelRoot],
   ['parameters: text, Greek letters and help', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const e = BQ.app.S.ed; e.greek = true; e.help = true; }); await tab(pg, 'params', { paramView: 'texte' }); }, panelRoot, async (pg) => pg.evaluate(() => { const e = BQ.app.S.ed; e.greek = false; e.help = false; })],
@@ -197,9 +196,9 @@ const SCREENS = [
   ['animation bar: phase plane with a sweep', async (pg) => { await pg.evaluate(() => BQ.panel.toggleSweep('c')); await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body', async (pg) => pg.evaluate(() => { BQ.panel.toggleSweep('c'); })],
   ['animation bar: phase plane beside the diagram', async (pg) => { await pg.evaluate(() => BQ.app.setDock('side')); await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.setDock('bottom'); BQ.app.setPlayer(false); })],
   ['plots beside the diagram', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.app.setDock('side')); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body'],
-  ['plots beside: measurements', async (pg) => { await tab(pg, 'plots', { plotTab: 'meas' }); }, 'body'],
-  ['plots beside: sweep', async (pg) => { await pg.evaluate(() => BQ.panel.toggleSweep('c')); await tab(pg, 'plots', { plotTab: 'meas' }); }, 'body', async (pg) => pg.evaluate(() => BQ.panel.toggleSweep('c'))],
-  ['plots enlarged: measurements', async (pg) => { await pg.evaluate(() => BQ.app.setDock('max')); await tab(pg, 'plots', { plotTab: 'meas' }); }, 'body'],
+  ['plots beside: phase plane', async (pg) => { await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body'],
+  ['plots beside: sweep', async (pg) => { await pg.evaluate(() => BQ.panel.toggleSweep('c')); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body', async (pg) => pg.evaluate(() => BQ.panel.toggleSweep('c'))],
+  ['plots enlarged: phase plane', async (pg) => { await pg.evaluate(() => BQ.app.setDock('max')); await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body'],
   ['plots enlarged: time', async (pg) => { await tab(pg, 'plots', { plotTab: 'time' }); }, 'body'],
   ['plots hidden', async (pg) => { await pg.evaluate(() => BQ.app.setDock('off')); await tab(pg, 'bloc', {}); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.setDock('bottom'); BQ.plots.resize(); })],
   ['no signal plotted', async (pg) => { await pg.evaluate(() => { const p = BQ.app.S.model.plots[0]; p.sigs = []; p.manual = true; BQ.app.changed(); }); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.load(BQ.examples.list()[0].build()); })],

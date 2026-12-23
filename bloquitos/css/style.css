@@ -471,23 +471,12 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
 .axl select{font:13px system-ui,sans-serif; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:8px; padding:4px 6px; min-height:30px; max-width:150px}
 .pviews{flex:1 1 auto; min-height:150px; position:relative; display:flex; flex-direction:column; transition:opacity .15s}
 .pview{flex:1 1 0; min-height:0; display:flex; flex-direction:column; overflow-y:auto}
-#pvMeas{flex-direction:row}
 .cell{flex:1 0 112px; min-width:0; position:relative}
 #pvTime.side{flex-direction:row}
 #pvTime.side .cell{flex:1 1 0; min-height:0}
-#pvMeas .cell{flex:1 1 0; min-height:0}
-@container (max-width:760px){ #pvMeas{display:block} #pvMeas .cell{height:240px} .meas{overflow:visible; max-width:420px} }
 .pnote .chip{margin-top:10px}
 .gd{position:absolute; inset:0}
 .pnote{flex:1 1 auto; display:flex; align-items:center; justify-content:center; padding:20px; text-align:center; color:var(--muted)}
-.meas{flex:0 1 360px; min-width:0; overflow:auto; padding:4px 10px 8px; display:flex; flex-direction:column; gap:3px}
-#cS[hidden] + .x{display:none}
-.mhead2, .mrowb{display:grid; grid-template-columns:minmax(0,2.1fr) minmax(0,1fr) minmax(0,1fr); gap:8px; align-items:center; text-align:right; font-size:12.5px}
-.mhead2{color:var(--muted); padding:0 9px} .mhead2 b, .mhead2 em{font-weight:600; font-style:normal}
-.mrowb{border:1px solid var(--line); background:var(--card); border-radius:9px; padding:3px 9px; min-height:28px; line-height:1.2}
-.mrowb span{text-align:left; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .mrowb b{font-variant-numeric:tabular-nums} .mrowb em{font-style:normal; font-variant-numeric:tabular-nums; color:var(--muted)}
-.mrowb.on{border-color:var(--accent); background:var(--accent-soft)}
-.meas p{margin:4px 0 0}
 .player{flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:5px 10px 7px; border-top:1px solid var(--grid)}
 .player[hidden]{display:none}
 .player.noanim > .plb, .player.noanim > #plT, .player.noanim > .plv, .player.noanim > .phopts{display:none}

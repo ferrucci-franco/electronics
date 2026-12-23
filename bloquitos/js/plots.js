@@ -1,7 +1,6 @@
-/* The curves (cahier §7): Temps (one plot per unit, same time axis), Plan de phase (trajectory, vector
- * field when the system has two states, moving point) and Mesures / Balayage (overshoot, settling time…
- * measured on the curves and compared with the second-order formulas; against the swept parameter when a
- * sweep is on). Below them, the player: ⟲ ▶ and the instant shown in the diagram.
+/* The curves (cahier §7): Temps (one plot per unit, same time axis) and Plan de phase (trajectory, vector
+ * field when the system has two states, moving point). Below them, on demand, the player: ⟲ ▶ and the
+ * instant shown in the diagram.
  * Plot behaviour (mouse, trackpad, fingers, Fit buttons, legend) comes from plot-interactions.js. */
 (function (root) {
   'use strict';
@@ -10,15 +9,14 @@
   const plots = BQ.plots = {};
   const CFG = { displaylogo: false, displayModeBar: false, responsive: true, scrollZoom: false, doubleClick: false, showTips: false };   // showTips: no « Double-click to zoom back out » notice
   const COL = { light: ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f'], dark: ['#6ea8fe', '#ff8a80', '#4ade80', '#fbbf24', '#b79cff', '#38d6ee', '#f783ac', '#b5e853'] };
-  const METRICS = ['overshoot', 'tr5', 'final', 'Tp', 'max'];
   const SPEEDS = [0.25, 0.5, 1, 2, 4];
-  let host, gT = [], gP, gS, gM, piT, piP, piS, piM, raf = 0, drawn = { tab: null }, extra = [], extraRun = null, extraRes = [], lastTick = 0, playT0 = 0, lastSize = '';
+  let host, gT = [], gP, piT, piP, raf = 0, drawn = { tab: null }, extra = [], extraRun = null, extraRes = [], lastTick = 0, playT0 = 0, lastSize = '';
 
   const theme = () => { const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim(); return { paper: v('--card') || '#fff', grid: v('--grid') || '#e6ebf3', fg: v('--fg') || '#111', muted: v('--muted') || '#667', dark: document.documentElement.classList.contains('dark') }; };
   const colors = () => COL[document.documentElement.classList.contains('dark') ? 'dark' : 'light'];
   const texts = () => ({ fitX: t('fit_x'), fitY: t('fit_y'), fitAll: t('fit_all'), legendShow: t('legend_show'), legendHide: t('legend_hide'), zoomHint: t('zoom_hint') });
   const label = (s) => D.dispName(s.name) + (s.unit ? ' [' + s.unit + ']' : '');
-  const tab = () => { const s = S(); if (!['time', 'phase', 'meas'].includes(s.plotTab) || (s.plotTab === 'meas' && !s.lay.meas)) s.plotTab = 'time'; return s.plotTab; };
+  const tab = () => { const s = S(); if (!['time', 'phase'].includes(s.plotTab)) s.plotTab = 'time'; return s.plotTab; };
   const P0 = () => S().model.plots[0];
 
   // ---------------------------------------------------------------------------------------------------
@@ -79,23 +77,20 @@
       <div class="pviews">
         <div class="pview" id="pvTime">${[0, 1, 2].map((i) => `<div class="cell" id="cT${i}"${i ? ' hidden' : ''}><div class="gd" id="gT${i}"></div></div>`).join('')}</div>
         <div class="pview" id="pvPhase" hidden><div class="cell"><div class="gd" id="gP"></div></div></div>
-        <div class="pview" id="pvMeas" hidden><div class="meas" id="measBox"></div><div class="cell" id="cM"><div class="gd" id="gM"></div></div><div class="cell" id="cS"><div class="gd" id="gS"></div></div></div>
         <div class="pnote" id="pNote" hidden></div>
       </div>
       <div class="player" id="player"><button class="plb" data-pl="reset" id="plReset">⟲</button><button class="plb pri" data-pl="play" id="plPlay">▶</button>
         <input type="range" id="plT" min="0" max="1000" step="1" value="1000"><span class="plv" id="plV"></span><button class="plb sp" data-pl="speed" id="plSpeed"></button><span class="phopts" id="phOpts" hidden></span></div>`;
-    gT = [0, 1, 2].map((i) => $('#gT' + i)); gP = $('#gP'); gS = $('#gS'); gM = $('#gM');
+    gT = [0, 1, 2].map((i) => $('#gT' + i)); gP = $('#gP');
     host.addEventListener('click', (e) => {
       const A = app(), s = S();
       let el;
       if ((el = e.target.closest('[data-ptab]'))) { s.plotTab = el.dataset.ptab; plots.render(true); return; }
       if ((el = e.target.closest('[data-rmsig]'))) { plots.addSignal(el.dataset.rmsig); return; }
       if ((el = e.target.closest('[data-addsig]'))) { e.stopPropagation(); sigMenu(el); return; }
-      if ((el = e.target.closest('[data-metric]'))) { s.metric = el.dataset.metric; plots.render(true); return; }
       if ((el = e.target.closest('[data-pact]'))) {
         if (el.dataset.pact === 'clearextra') { extra = []; extraRes = []; plots.render(true); }
         else if (el.dataset.pact === 'field') { s.noField = !s.noField; plots.render(true); }
-        else if (el.dataset.pact === 'gosweep') { s.tab = 'params'; A.refresh(); }
         return;
       }
       if ((el = e.target.closest('[data-pho]'))) { const o = s.lay.ph; o[el.dataset.pho] = !o[el.dataset.pho]; A.saveLay(); resetView(gP); plots.render(true); return; }
@@ -110,7 +105,6 @@
       const A = app(), el = e.target;
       if (el.id === 'plOn') { A.setPlayer(el.checked); return; }
       if (el.dataset.axis) { A.edit(t('act_axes'), () => { P0()['p' + el.dataset.axis] = el.value; }); extra = []; extraRes = []; resetView(gP); }
-      else if (el.dataset.msig) { S().msig = el.value; plots.render(true); }
     });
     host.addEventListener('input', (e) => {
       const el = e.target;
@@ -148,7 +142,7 @@
   const tEnd = () => { const r = app().shown(); return r ? r.opt.tEnd : 10; };
   function renderBars(run) {
     const s = S(), tb = tab();
-    $('#pTabs').innerHTML = [['time', t('pt_time')], ['phase', t('pt_phase')]].concat(s.lay.meas ? [['meas', t('pt_meas')]] : []).map(([k, l]) => `<button data-ptab="${k}" class="${tb === k ? 'on' : ''}">${esc(l)}</button>`).join('');
+    $('#pTabs').innerHTML = [['time', t('pt_time')], ['phase', t('pt_phase')]].map(([k, l]) => `<button data-ptab="${k}" class="${tb === k ? 'on' : ''}">${esc(l)}</button>`).join('');
     let h = '';
     if (run && run.sys) {
       if (tb === 'time') h = plots.sigList().map((q) => `<span class="chip"><i style="background:${q.color}"></i>${esc(label(q))}<button data-rmsig="${esc(q.key)}" aria-label="${esc(t('pl_remove'))}">✕</button></span>`).join('') + `<button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button>`;
@@ -157,9 +151,6 @@
         h = `<label class="axl">x <select data-axis="x">${opt(ph.x)}</select></label><label class="axl">y <select data-axis="y">${opt(ph.y)}</select></label>`
           + (drawn.fieldPossible ? `<button class="chip${s.noField ? '' : ' on'}" data-pact="field">${esc(t('ph_field'))}</button>` : '')
           + (extra.length ? `<button class="chip" data-pact="clearextra">✕ ${esc(t('ph_clear'))}</button>` : '');
-      } else {
-        const sig = app().signals().filter((q) => q.name), cur = measSig();
-        h = `<label class="axl">${esc(t('ms_signal'))} <select data-msig="1">${sig.map((q) => `<option value="${esc(q.key)}"${cur && cur.key === q.key ? ' selected' : ''}>${esc(label(q))}</option>`).join('')}</select></label>`;
       }
     }
     $('#pChips').innerHTML = h;
@@ -205,7 +196,7 @@
   };
   plots.resize = () => { if (!host) return; plots.render(true); };
   function resetView(gd) { if (gd) gd._bqFit = null; }
-  plots.resetViews = () => { [...gT, gP, gS, gM].forEach(resetView); extra = []; extraRes = []; };
+  plots.resetViews = () => { [...gT, gP].forEach(resetView); extra = []; extraRes = []; };
   const same = (a, b) => a && b && Math.abs(a[0] - b[0]) <= 1e-9 * (1 + Math.abs(b[0]) + Math.abs(b[1])) && Math.abs(a[1] - b[1]) <= 1e-9 * (1 + Math.abs(b[0]) + Math.abs(b[1]));
   /** Keep the view the reader zoomed to: the new layout takes the current ranges when they are not the last fit. */
   function keepView(gd, lay, fit) {
@@ -248,17 +239,16 @@
     renderBars(run);
     if (!visible()) { drawn.force = true; return; }
     const ok = !!(run && run.res && run.sys);
-    $('#pvTime').hidden = !(ok && tb === 'time'); $('#pvPhase').hidden = !(ok && tb === 'phase'); $('#pvMeas').hidden = !(ok && tb === 'meas');
+    $('#pvTime').hidden = !(ok && tb === 'time'); $('#pvPhase').hidden = !(ok && tb === 'phase');
     const note = $('#pNote');
     note.hidden = ok;
     if (!ok) { note.innerHTML = `<div>${esc(t('pl_nothing'))}</div>`; return; }
     host.classList.toggle('stale', A.run !== run);
     const th = theme();
     if (tb === 'time') drawTime(run, th);
-    else if (tb === 'phase') drawPhase(run, th);
-    else drawMeas(run, th);
-    const size = host.clientWidth + 'x' + host.clientHeight + tb + (tb === 'time' ? drawn.ng : '') + (tb === 'meas' ? !$('#cS').hidden : '');
-    if (size !== lastSize || drawn.force) { lastSize = size; [...gT, gP, gS, gM].forEach((gd) => { if (gd.offsetParent !== null && gd.data) root.Plotly.Plots.resize(gd); }); }
+    else drawPhase(run, th);
+    const size = host.clientWidth + 'x' + host.clientHeight + tb + (tb === 'time' ? drawn.ng : '');
+    if (size !== lastSize || drawn.force) { lastSize = size; [...gT, gP].forEach((gd) => { if (gd.offsetParent !== null && gd.data) root.Plotly.Plots.resize(gd); }); }
     drawn.force = false; drawn.tab = tb;
     if (drawn.barsStale) { drawn.barsStale = false; renderBars(run); }
   }
@@ -434,136 +424,6 @@
   }
 
   // ---------------------------------------------------------------------------------------------------
-  // Mesures / Balayage
-  // ---------------------------------------------------------------------------------------------------
-  function measSig() {
-    const A = app(), all = A.signals().filter((q) => q.name), cur = all.find((q) => q.key === S().msig);
-    if (cur) return cur;
-    const list = plots.sigList();
-    if (list[0]) return list[0];
-    const st = all.filter((q) => { const bl = A.block(q.block); return !q.hidden && bl && (bl.type === 'integ' || bl.type === 'ss'); });
-    return st[st.length - 1] || all[all.length - 1] || null;
-  }
-  /** What the model says for a run: second-order formulas when it has one oscillating (or two real) modes. */
-  /** What the formulas of the second order say for a run. They hold for a linear system with two states and
-   *  nothing discrete; elsewhere there is no « theory » to show. */
-  function theoryOf(r) {
-    if (!r || !r.sys || !r.res || r.res.error) return null;
-    if (r._th === undefined) {
-      r._th = null;
-      const dyn = BQ.engine.dynamics(r.sys, r.res);
-      if (dyn && dyn.eig && dyn.linear && dyn.eq && r.sys.nx === 2 && r.sys.d0.length === 0) {
-        const md = BQ.engine.modes(dyn.eig);
-        if (md.length === 1 && md[0].kind === 'pair' && md[0].re < 0) r._th = Object.assign({ xi: md[0].xi, w0: md[0].w0 }, BQ.engine.theory2(md[0].xi, md[0].w0));
-        else if (md.length === 2 && md.every((q) => q.kind === 'real' && q.re < 0)) { const w0 = Math.sqrt(md[0].re * md[1].re), xi = -(md[0].re + md[1].re) / (2 * w0); r._th = { xi, w0, overshoot: 0, Tp: NaN, tr5: NaN }; }
-      }
-    }
-    return r._th;
-  }
-  function measure(r, q) {
-    if (!r || !r.res || r.res.error) return null;
-    const Y = r.res.Y[q.idx], m = BQ.engine.metrics(r.res.t, Y) || { final: NaN, overshoot: NaN, tr5: NaN, Tp: NaN, settled: false, peaks: [] };
-    let mx = -Infinity, im = 0;
-    for (let i = 0; i < Y.length; i++) if (Y[i] > mx) { mx = Y[i]; im = i; }
-    return Object.assign({ max: mx, tMax: r.res.t[im] }, m);
-  }
-  const mUnit = (k, q) => (k === 'overshoot' ? '%' : k === 'tr5' || k === 'Tp' ? 's' : q.unit || '');
-  function drawMeas(run, th) {
-    const s = S(), q = measSig(), box = $('#measBox'), cell = $('#cS'), cellM = $('#cM');
-    if (!q) { box.innerHTML = ''; cell.hidden = true; cellM.hidden = true; return; }
-    if (!METRICS.includes(s.metric)) s.metric = 'overshoot';
-    const cur = run.runs ? run.runs[s.hi || 0] : run, m = measure(cur, q), th2 = theoryOf(cur);
-    const row = (k) => {
-      const ok = m && (m.settled || k === 'max'), v = ok ? m[k] : NaN, tv = th2 && k in th2 && isFinite(v) ? th2[k] : NaN, u = mUnit(k, q);
-      const f = (x) => (isFinite(x) ? BQ.fmt(x, k === 'overshoot' ? 3 : 4) + (u ? ' ' + u : '') : '—');
-      return `<button class="mrowb${s.metric === k ? ' on' : ''}" data-metric="${k}"><span>${esc(t('ms_' + k))}</span><b>${esc(f(v))}</b><em>${isFinite(tv) ? esc(f(tv)) : ''}</em></button>`;
-    };
-    box.innerHTML = `<div class="mhead2"><span></span><b>${esc(t('ms_measured'))}</b><em>${th2 ? esc(t('ms_theory')) : ''}</em></div>` + METRICS.map(row).join('')
-      + (m && !m.settled ? `<p class="warnp small">${esc(t('ms_notsettled'))}</p>` : `<p class="muted small">${esc(th2 ? t('ms_th2', BQ.fmt(th2.xi, 3), BQ.fmt(th2.w0, 4)) : t('ms_noth'))}</p>`)
-      + (run.runs ? '' : `<p class="muted small">${esc(t('ms_sweephint'))} <button class="fix sec" data-pact="gosweep">${esc(t('tab_params'))}</button></p>`);
-    const kk = s.metric, nMeas = run.runs ? run.runs.filter((r) => { const mm = measure(r, q); return mm && (mm.settled || kk === 'max') && isFinite(mm[kk]); }).length : 0;
-    cell.hidden = !(run.runs && nMeas >= 2);
-    cellM.hidden = !(cur && cur.res && !cur.res.error);
-    if (!cellM.hidden) drawMeasCurve(run, cur, q, m, th);
-    if (cell.hidden) return;
-    const k = s.metric, xs = run.sw.vs, runs = run.runs, ys = runs.map((r) => { const mm = measure(r, q); return mm && (mm.settled || k === 'max') && isFinite(mm[k]) ? mm[k] : null; });
-    const tys = runs.map((r, i) => { const tt = theoryOf(r); return ys[i] != null && tt && k in tt && isFinite(tt[k]) ? tt[k] : null; });
-    const narrow = cell.clientWidth < 520, lay = baseLayout(th, narrow), c = colors(), log = S().model.sweep.mode === 'plage' && S().model.sweep.log && xs[0] > 0;
-    const data = [];
-    if (tys.some((v) => v != null)) data.push({ x: xs, y: tys, type: 'scatter', mode: 'lines', name: t('ms_theory'), line: { color: th.muted, width: 1.6, dash: 'dash' }, connectgaps: false, hoverinfo: 'skip' });
-    data.push({ x: xs, y: ys, type: 'scatter', mode: 'lines+markers', name: t('ms_measured'), line: { color: c[0], width: 2 }, connectgaps: false, marker: { color: xs.map((_, i) => swColor(i, xs.length, th.dark)), size: xs.map((_, i) => (i === (s.hi || 0) ? 14 : 8)), line: { color: th.paper, width: 1.5 } }, hovertemplate: esc(D.dispName(run.sw.key)) + ' = %{x:.4g}<br>%{y:.4g} ' + esc(mUnit(k, q)) + '<extra></extra>' });
-    const all = ys.concat(tys).filter((v) => v != null);
-    const yr = span(all.length ? Math.min(...all) : 0, all.length ? Math.max(...all) : 1, 0.12);
-    const xr = log ? span(Math.log10(xs[0]), Math.log10(xs[xs.length - 1]), 0.06) : span(xs[0], xs[xs.length - 1], 0.06);
-    lay.xaxis.type = log ? 'log' : 'linear';
-    lay.xaxis.range = xr.slice(); lay.yaxis.range = yr.slice();
-    lay.xaxis.title = axTitle(D.dispName(run.sw.key) + (run.sw.L.unitSrc ? ' [' + run.sw.L.unitSrc + ']' : ''), th);
-    lay.yaxis.title = axTitle(t('ms_' + k) + ' · ' + D.dispName(q.name) + (mUnit(k, q) ? ' [' + mUnit(k, q) + ']' : ''), th);
-    lay.legend = legend(xr, yr, [{ x: xs, y: ys, w: 1 }, { x: xs, y: tys, w: 1 }], log, th, cell);
-    keepView(gS, lay, { x: xr, y: yr });
-    root.Plotly.react(gS, data, lay, CFG);
-    if (!piS) { piS = root.PlotInteractions.install([gS], { linkX: false, texts }); gS.on('plotly_click', (ev) => { const p = ev && ev.points && ev.points[0]; if (p && p.data.mode === 'lines+markers') app().setHighlight(p.pointNumber); }); }
-    piS.setFitView(gS, { x: xr, y: yr });
-  }
-  /** The measured response with what the table says drawn on it: final value, ±5 % band and the instant the
-   *  curve enters it for good, overshoot, pseudo-period, maximum. The row chosen in the table is the one in colour. */
-  function drawMeasCurve(run, cur, q, m, th) {
-    const s = S(), res = cur.res, T = res.t, Y = res.Y[q.idx], te = run.opt.tEnd, c = colors(), narrow = $('#cM').clientWidth < 520, lay = baseLayout(th, narrow);
-    const hot = th.dark ? '#ffa94d' : '#e8710a', u = q.unit ? ' ' + q.unit : '', sel = s.metric;
-    const col = (k) => (sel === k ? hot : th.muted), wid = (k) => (sel === k ? 2.2 : 1.2), fs = (k) => ({ size: sel === k ? 13 : 11.5, color: sel === k ? hot : th.muted });
-    let lo = Infinity, hi = -Infinity;
-    for (let i = 0; i < Y.length; i++) { if (Y[i] < lo) lo = Y[i]; if (Y[i] > hi) hi = Y[i]; }
-    const d = hi - lo || Math.max(Math.abs(hi), 1e-3), up = !(m.final < m.y0);
-    const data = [{ x: T, y: Y, type: 'scatter', mode: 'lines', name: label(q), line: { color: run.runs ? swColor(s.hi || 0, run.runs.length, th.dark) : c[0], width: 2.4 }, hovertemplate: '<b>' + esc(D.dispName(q.name)) + '</b><br>t = %{x:.4g} s<br>%{y:.4g}' + esc(u) + '<extra></extra>' }];
-    const shapes = [], ann = [];
-    const small = $('#cM').clientWidth < 430 || $('#cM').clientHeight < 150;        // little room: only the chosen row is named
-    const text = (x, y, txt, k, o) => (small && sel !== k) || ann.push(Object.assign({ x, y, xref: 'x', yref: 'y', text: txt, showarrow: false, font: fs(k), bgcolor: th.paper, opacity: 0.94, borderpad: 1 }, o));
-    const arrow = (x0, y0, x1, y1, k) => ann.push({ x: x1, y: y1, ax: x0, ay: y0, xref: 'x', yref: 'y', axref: 'x', ayref: 'y', text: '', showarrow: true, arrowhead: 2, arrowsize: 1, arrowside: 'end+start', arrowwidth: sel === k ? 1.8 : 1.2, arrowcolor: col(k) });
-    let top = hi, bot = lo;
-    const done = m.settled && isFinite(m.overshoot);
-    if (done) {
-      const yf = m.final, band = 0.05 * Math.abs(yf - m.y0);
-      // ±5 % band and the settling time
-      shapes.push({ type: 'rect', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: yf - band, y1: yf + band, fillcolor: col('tr5'), opacity: sel === 'tr5' ? 0.2 : 0.1, line: { width: 0 }, layer: 'below' });
-      if (isFinite(m.tr5) && m.tr5 > 0) {
-        shapes.push({ type: 'line', xref: 'x', x0: m.tr5, x1: m.tr5, yref: 'paper', y0: 0, y1: 1, line: { color: col('tr5'), width: wid('tr5'), dash: 'dash' } });
-        text(m.tr5, 0, 't<sub>r 5 %</sub> = ' + BQ.fmt(m.tr5, 3) + ' s', 'tr5', { yref: 'paper', xanchor: m.tr5 > 0.75 * te ? 'right' : 'left', yanchor: 'bottom', xshift: m.tr5 > 0.75 * te ? -5 : 5, yshift: 3 });
-      }
-      // final value
-      shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: yf, y1: yf, line: { color: col('final'), width: wid('final'), dash: 'dot' } });
-      text(1, yf, t('ms_final') + ' = ' + BQ.fmt(yf, 4) + u, 'final', { xref: 'paper', xanchor: 'right', yanchor: up ? 'top' : 'bottom', yshift: up ? -6 : 6, xshift: -4 });
-      // overshoot
-      if (m.overshoot > 0.05 && isFinite(m.tPeak)) {
-        arrow(m.tPeak, yf, m.tPeak, m.yPeak, 'overshoot');
-        text(m.tPeak, (yf + m.yPeak) / 2, 'D = ' + BQ.fmt(m.overshoot, 3) + ' %', 'overshoot', { xanchor: 'left', xshift: 7 });
-      }
-      // pseudo-period, between the first two crests
-      if (m.peaks && m.peaks.length >= 2 && isFinite(m.Tp)) {
-        const p0 = m.peaks[0], p1 = m.peaks[1], y0 = app().valueAt(res, q.idx, p0), y1 = app().valueAt(res, q.idx, p1);
-        const ya = up ? Math.max(y0, y1) + 0.09 * d : Math.min(y0, y1) - 0.09 * d;
-        if (up) top = Math.max(top, ya + 0.1 * d); else bot = Math.min(bot, ya - 0.1 * d);
-        shapes.push({ type: 'line', xref: 'x', yref: 'y', x0: p0, x1: p0, y0: y0, y1: ya, line: { color: col('Tp'), width: 1, dash: 'dot' } }, { type: 'line', xref: 'x', yref: 'y', x0: p1, x1: p1, y0: y1, y1: ya, line: { color: col('Tp'), width: 1, dash: 'dot' } });
-        arrow(p0, ya, p1, ya, 'Tp');
-        text((p0 + p1) / 2, ya, 'T<sub>p</sub> = ' + BQ.fmt(m.Tp, 3) + ' s', 'Tp', { yanchor: up ? 'bottom' : 'top', yshift: up ? 4 : -4 });
-      }
-    }
-    // maximum: named when it is the row chosen, or when nothing else can be measured
-    if (isFinite(m.max)) {
-      data.push({ x: [m.tMax], y: [m.max], type: 'scatter', mode: 'markers', marker: { color: th.paper, size: sel === 'max' ? 11 : 8, line: { color: col('max'), width: 2.2 } }, showlegend: false, hoverinfo: 'skip' });
-      if (sel === 'max' || !done) text(m.tMax, m.max, t('ms_max') + ' = ' + BQ.fmt(m.max, 4) + u, 'max', { yanchor: 'bottom', yshift: 8, xanchor: m.tMax > 0.7 * te ? 'right' : m.tMax < 0.15 * te ? 'left' : 'center' });
-      top = Math.max(top, hi + 0.1 * d);
-    }
-    const xr = [0, te], yr = span(bot, top, 0.08);
-    lay.xaxis.range = xr.slice(); lay.yaxis.range = yr.slice();
-    lay.xaxis.title = axTitle('t [s]', th); lay.yaxis.title = axTitle(label(q), th);
-    lay.shapes = shapes; lay.annotations = ann; lay.showlegend = false;
-    keepView(gM, lay, { x: xr, y: yr });
-    root.Plotly.react(gM, data, lay, CFG);
-    if (!piM) piM = root.PlotInteractions.install([gM], { linkX: false, texts });
-    piM.setFitView(gM, { x: xr, y: yr });
-  }
-
-  // ---------------------------------------------------------------------------------------------------
   // Player
   // ---------------------------------------------------------------------------------------------------
   /** The instant shown changed: move the cursors and the point, refresh the values of the diagram. */
@@ -605,5 +465,5 @@
   }
   function stop() { const s = S(); if (s.playing) { s.playing = false; renderPlayer(); BQ.editor.render(); if (tab() === 'phase') plots.render(true); } }
   plots.stop = stop;
-  plots.refreshTexts = () => { [piT, piP, piS, piM].forEach((p) => p && p.refresh && p.refresh()); };
+  plots.refreshTexts = () => { [piT, piP].forEach((p) => p && p.refresh && p.refresh()); };
 })(window);

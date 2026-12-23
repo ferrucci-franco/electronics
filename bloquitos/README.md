@@ -5,8 +5,7 @@ physiques» (L2 SPI, UPF). La misma app en teléfono, tableta y computadora, sin
 https://ferrucci-lab.com/bloquitos/
 
 Se arma un esquema con la paleta, se definen los parámetros con nombre y unidad, y la simulación se rehace
-sola con cada cambio: curvas en el tiempo, plano de fase, medidas (dépassement, temps de réponse…) comparadas
-con la teoría, barrido de un parámetro.
+sola con cada cambio: curvas en el tiempo, plano de fase animado, barrido de un parámetro.
 
 - Especificación y estado de la v1: [`docs/CAHIER_BLOQUITOS.md`](docs/CAHIER_BLOQUITOS.md) (el §16 dice qué
   está hecho, qué falta y qué cambió). Los mockups aprobados están en `docs/`.
@@ -56,7 +55,8 @@ Los dos últimos necesitan Playwright (`npm i playwright && npx playwright insta
 `.github/workflows/deploy-pages.yml` antes de cada publicación: una falla de los dos primeros detiene la
 publicación de todo el sitio; los dos de navegador por ahora solo avisan (`continue-on-error`, a quitar cuando
 hayan pasado varias veces en la CI). Los gestos de los gráficos se verifican con
-`.claude/skills/plot-interactions/scripts/check-plot-interactions.js <url>/bloquitos/?tab=plots gT0 gT1`.
+`.claude/skills/plot-interactions/scripts/check-plot-interactions.js <url>/bloquitos/?tab=plots gT0 gT1`
+(y `…/?tab=plots&plot=phase&ex=pendule gP` para el plano de fase).
 
 Lo que solo se puede juzgar con un teléfono real (suavidad del desplazamiento, teclado de iOS sobre el editor
 de texto) no está cubierto por estos tests.

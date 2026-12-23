@@ -749,25 +749,21 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   corrige ahí mismo. «Ajouter un paramètre» deja el nombre listo para escribir. En la vista Texte, un rango de
   barrido largo ya no empuja el botón de su línea fuera del margen.
 - **Unidades** (§7.1–7.3): catálogo por dominio, unidades compuestas y prefijos, buscador en tres idiomas.
-- **Tracés**: Temps (un gráfico por unidad, hasta tres; **lado a lado** cuando la franja es ancha, uno bajo
-  otro si no; clic = instante mostrado), Plan de phase (campo de vectores y clic = nueva trayectoria cuando el
-  sistema tiene dos estados sin modos discretos; equilibrio; punto que se mueve), Mesures / Balayage
-  (dépassement, temps de réponse à 5 %, valeur finale, pseudo-période, maximum, medidos y según las fórmulas
-  del 2.º orden; contra el parámetro barrido). Reproductor ⟲ ▶ con velocidad. Gestos: skill `plot-interactions`.
+- **Tracés**: dos vistas. Temps (un gráfico por unidad, hasta tres; **lado a lado** cuando la franja es ancha,
+  uno bajo otro si no; con la animación encendida, clic = instante mostrado) y Plan de phase (campo de
+  vectores y clic = nueva trayectoria cuando el sistema tiene dos estados sin modos discretos; equilibrio;
+  punto que se mueve; sin leyenda, pedido). Gestos: skill `plot-interactions`; los avisos propios de Plotly
+  («Double-click to zoom back out») están apagados.
   Tras la prueba: cuando el esquema cambia (bloques o cables) y no se puede simular, **las curvas viejas ya no
   se muestran** (solo se conservan, atenuadas, mientras se escribe un valor). **Cerrar todas las curvas deja el
   gráfico vacío**, con un botón «+ signal» (antes volvía la elección automática y reaparecían curvas).
-  **Mesures muestra la respuesta con las medidas dibujadas encima**: valor final, banda de ±5 % y el instante en
-  que la curva entra para quedarse, dépassement D, pseudo-período T_p entre las dos primeras crestas, máximo; la
-  fila elegida en la tabla es la que va en color. Con barrido, al lado va la medida contra el parámetro.
-  Después Franco juzgó la vista confusa donde no se aplica (ejemplo del resorte con tope: «ni habría que
-  poner las medidas»), así que **Mesures ya no es una pestaña por defecto**: se enciende en el menú («Onglet
-  Mesures») o con `?plot=meas`. Y no dice nada donde no vale: sin régimen permanente al final (último décimo
-  dentro del 2 % de la excursión y último cuarto dentro del 5 %) no mide nada y lo dice; la columna «théorie»
-  solo aparece para un sistema lineal de dos estados (misma matriz A lejos del equilibrio) y solo junto a una
-  medida; el gráfico contra el parámetro, solo con dos corridas medidas o más.
-  El **plano de fase no lleva leyenda** (pedido), y los avisos propios de Plotly («Double-click to zoom back
-  out») están apagados.
+  **La vista Mesures / Balayage se quitó** (23/12, a pedido de Franco: «Borrar mesure»). Mostraba dépassement,
+  temps de réponse à 5 %, valeur finale, pseudo-période y máximo, medidos sobre una curva y comparados con las
+  fórmulas del 2.º orden, y esas medidas contra el parámetro barrido. Solo tenía sentido para la respuesta a
+  un escalón de un sistema lineal de 2.º orden que llega a su régimen permanente; en los demás casos (resorte
+  no lineal, simulación demasiado corta) confundía. Un barrido se lee ahora en Temps y en Plan de phase, con
+  el deslizador de la curva resaltada. El motor conserva `metrics` y `theory2` (y sus tests), sin uso en la
+  interfaz, por si la vista vuelve acotada a ese caso.
 - **Disposición** (pedido tras la prueba; segunda versión, la primera con pestañitas flotantes confundía): tres
   botones **en el encabezado, siempre en el mismo lugar**, junto a pantalla completa: tracés bajo el esquema,
   tracés al costado del esquema, panel. Cada uno es un dibujito de la ventana, ancho y en color: la parte que
@@ -799,8 +795,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   algo salta, la muestra es el valor después del salto. El solver sigue deteniéndose exactamente en cada
   discontinuidad; los instantes de los eventos quedan aparte. El CSV sale con ese mismo Δt.
 - **Archivos**: guardado automático en el navegador, `.bloquitos.json`, enlace compartible con QR, CSV (formato
-  largo con barrido). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?plot=meas` una
-  vista de los tracés; `?lang=es` un idioma.
+  largo con barrido). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?plot=phase` el
+  plano de fase; `?lang=es` un idioma.
 - **Estilos** Temporel, Laplace y DIN; claro / oscuro; FR · EN · ES; pantalla completa; sin conexión después
   de la primera visita (service worker).
 - **Ejemplos**: masse-ressort-amortisseur, circuit RC, Équations d'état en dos escrituras, pendule,
@@ -808,13 +804,14 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   rigidez crece y el alargamiento nunca pasa de xmax), **deux masses, trois ressorts** (dos paredes, fuerza en
   la primera masa, rozamiento viscoso c1 y c2 para que se detenga, en bloques) (los dos pedidos tras la prueba), deux masses couplées (ecuaciones).
 - **Tests**: `tests/engine.test.js` (128 verificaciones contra soluciones exactas), `tests/examples.test.js`
-  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (116 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (84 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (111 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (83 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 
 ### 16.2 No está en la v1
 
+- La vista Mesures / Balayage del §5.7 (hecha y luego quitada a pedido de Franco: ver 16.1, Tracés).
 - Propagación de unidades por los cables y sus avisos (§7.4): la dimensión se verifica en Paramètres; la unidad
   de la salida de un bloque es una etiqueta que escribe el usuario.
 - Export `.mat` y «Ouvrir dans unditas» (§12).
@@ -837,8 +834,6 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
 - «Valeurs» y «Noms» se encienden en el menú (no hay chip sobre el diagrama).
 - El bloque «Comparateur» se llama **Détecteur de seuil** (en francés, «comparateur» nombra al sumador + / −).
 - En un teléfono acostado la app usa la disposición de dos columnas, no la hoja inferior.
-- La tercera vista de los tracés se llama **Mesures** sin barrido (medido contra teoría para la corrida) y
-  **Balayage** con barrido.
 - Estilo DIN: versión simple (sector lleno para el «−» del sumador, respuestas indiciales en el integrador y
   la ganancia).
 - El texto de un bloque no gira con él (queda legible); giran sus puertos, el triángulo de la ganancia en
