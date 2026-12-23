@@ -698,7 +698,8 @@ Abierto (con valor por defecto, no bloquea):
 
 La app está en `electronics/bloquitos/` (https://ferrucci-lab.com/bloquitos/). Se hizo de una vez, sin pasar
 por las fases del §14: lo que sigue reemplaza la columna «Terminado cuando» de esa tabla. Después de probarla,
-Franco pidió 16 cambios **[F]**; están incorporados y marcados abajo con «(pedido tras la prueba)».
+Franco pidió 16 cambios y, una vez publicados, 5 más **[F]**; están incorporados y marcados abajo con
+«(pedido tras la prueba)».
 
 ### 16.1 Hecho
 
@@ -715,8 +716,10 @@ Franco pidió 16 cambios **[F]**; están incorporados y marcados abajo con «(pe
 - **Resto del editor** (§5.4): sumador que recibe una entrada nueva al soltar un cable sobre él, «−» automático
   cuando el cable cierra un lazo, signo que cambia con un toque, entradas del sumador circular arrastrables de
   a 45°, sumador rectangular, selección múltiple, duplicar, Supr, flechas, Ctrl+C / X / V con los parámetros que
-  los bloques usan, una sola historia (Ctrl+Z, Ctrl+Y) por esquema. Rueda: mover; **Mayús + rueda: mover de
-  lado**; Ctrl + rueda: zoom; **doble clic o doble toque en el fondo: todo el esquema** (pedidos tras la prueba).
+  los bloques usan, una sola historia (Ctrl+Z, Ctrl+Y) por esquema. **La rueda del ratón hace zoom** alrededor
+  del puntero, como en circuit-simulator (en un touchpad, dos dedos mueven la vista y el pellizco hace zoom);
+  botón derecho o central: mover la vista; **doble clic o doble toque en el fondo: todo el esquema** (pedidos
+  tras la prueba; el «Mayús + rueda» de la primera tanda se quitó a pedido de Franco).
 - **Pestañas de esquemas** (pedido tras la prueba, como en circuit-simulator): varios esquemas abiertos, cada
   uno con su historia y su vista; «+», doble clic para renombrar, × para cerrar; un ejemplo, un archivo o un
   enlace se abre en una pestaña nueva si la actual no está vacía. Guardadas en el navegador.
@@ -743,15 +746,23 @@ Franco pidió 16 cambios **[F]**; están incorporados y marcados abajo con «(pe
   (dépassement, temps de réponse à 5 %, valeur finale, pseudo-période, maximum, medidos y según las fórmulas
   del 2.º orden; contra el parámetro barrido). Reproductor ⟲ ▶ con velocidad. Gestos: skill `plot-interactions`.
   Tras la prueba: cuando el esquema cambia (bloques o cables) y no se puede simular, **las curvas viejas ya no
-  se muestran** (solo se conservan, atenuadas, mientras se escribe un valor).
-- **Disposición** (pedido tras la prueba): en pantalla ancha los tracés están bajo el esquema, en una franja
-  cuya altura se cambia arrastrando su borde y que **se puede ocultar** (pasan a la pestaña Tracés; una
-  pestaña «Tracés» abajo a la izquierda los devuelve). El **panel lateral se oculta** con su botón y vuelve con
-  una pestaña en el borde derecho; su ancho se cambia arrastrando su borde.
+  se muestran** (solo se conservan, atenuadas, mientras se escribe un valor). **Cerrar todas las curvas deja el
+  gráfico vacío**, con un botón «+ signal» (antes volvía la elección automática y reaparecían curvas).
+  **Mesures muestra la respuesta con las medidas dibujadas encima**: valor final, banda de ±5 % y el instante en
+  que la curva entra para quedarse, dépassement D, pseudo-período T_p entre las dos primeras crestas, máximo; la
+  fila elegida en la tabla es la que va en color. Con barrido, al lado va la medida contra el parámetro.
+- **Disposición** (pedido tras la prueba): en pantalla ancha (≥ 1100 px) los tracés tienen cuatro lugares,
+  que se eligen con los cuatro botones a la derecha de su barra: **bajo el esquema** (su altura se cambia
+  arrastrando el borde; los gráficos van lado a lado), **al costado del esquema** (su ancho se cambia igual; los
+  gráficos van uno bajo otro, con el tiempo alineado), **en grande** (cubren el esquema; Esc los devuelve) y
+  **ocultos** (no aparecen en ningún otro lado; una pestaña «Tracés» abajo a la izquierda los devuelve). En las
+  pantallas más chicas los tracés siguen siendo una pestaña del panel. El **panel lateral se oculta** con su
+  botón y vuelve con una pestaña en el borde derecho; su ancho se cambia arrastrando su borde.
 - **Simulation**: durée, Automatique (Dormand–Prince con eventos), RK4, Euler, tarjeta Dynamique
   (linealización, A, valores propios, ω₀, ξ, τ).
 - **Archivos**: guardado automático en el navegador, `.bloquitos.json`, enlace compartible con QR, CSV (formato
-  largo con barrido). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?lang=es` un idioma.
+  largo con barrido). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?plot=meas` una
+  vista de los tracés; `?lang=es` un idioma.
 - **Estilos** Temporel, Laplace y DIN; claro / oscuro; FR · EN · ES; pantalla completa; sin conexión después
   de la primera visita (service worker).
 - **Ejemplos**: masse-ressort-amortisseur, circuit RC, Équations d'état en dos escrituras, pendule,
@@ -759,8 +770,8 @@ Franco pidió 16 cambios **[F]**; están incorporados y marcados abajo con «(pe
   rigidez crece y el alargamiento nunca pasa de xmax), **deux masses, trois ressorts** (dos paredes, fuerza en
   la primera masa, en bloques) (los dos pedidos tras la prueba), deux masses couplées (ecuaciones).
 - **Tests**: `tests/engine.test.js` (124 verificaciones contra soluciones exactas), `tests/examples.test.js`
-  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (65 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (72 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (76 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (78 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 
@@ -794,3 +805,4 @@ Franco pidió 16 cambios **[F]**; están incorporados y marcados abajo con «(pe
   la ganancia).
 - El texto de un bloque no gira con él (queda legible); giran sus puertos, el triángulo de la ganancia en
   estilo Laplace y el símbolo del conmutador.
+- El signo ∫ del integrador es un trazo dibujado, no un carácter: cada fuente lo ponía a otra altura.
