@@ -129,6 +129,12 @@ jobs:
             ./ ./site/
           touch site/.nojekyll
 
+      # bloquitos: the published copy says which version it is (commit of the last change to the app), so that
+      # a tab left open can tell that a newer one has been published and offer to reload (js/update.js).
+      # The script checks the page before it writes anything; tests/stamp.test.js runs it on a copy.
+      - name: Bloquitos - write its version in the published copy
+        run: node bloquitos/tools/stamp.js site/bloquitos "$(git log -1 --format=%h --abbrev=7 -- bloquitos)"
+
       - name: Offline copy of dsp-with-arduino-and-esp32 (zip named after its last commit)
         run: |
           APP=dsp-with-arduino-and-esp32

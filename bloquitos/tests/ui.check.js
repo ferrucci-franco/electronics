@@ -452,6 +452,34 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await ev(() => { BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'texte'; BQ.app.edit('p', (m) => { m.params = '\n' + m.params; }); BQ.app.refresh(); }); await wait(250);
   await pg.click('#pbody .ta'); await pg.keyboard.press('Control+Home'); await wait(250);
   ok('the card of an empty line takes a line apart: name, value, unit, comment', await pg.locator('#pbody .synx > code').count() === 4 && await pg.locator('#pbody .synl').count() === 1 && await ev(() => !/nom = valeur/.test(document.getElementById('pbody').textContent)));
+  // ---- a newer version has been published: a notice offers to reload (js/update.js)
+  await pg.goto(URL + '?ex=msd&lang=fr'); await wait(900);
+  ok('from the source (no version written, file://) nothing is looked for and nothing is shown', await ev(async () => BQ.update.build() === '' && !BQ.update.supported() && (await BQ.update.check({ force: true })) === null && !document.getElementById('upd')));
+  await ev(() => {
+    const W = window; W._pub = 'abc1234'; W._asked = []; W._went = null;
+    document.documentElement.dataset.build = 'abc1234';
+    BQ.update.supported = () => true; BQ.update.go = (u) => { W._went = u; };
+    W.fetch = (u, o) => { W._asked.push([String(u), o && o.cache]); return Promise.resolve({ ok: true, json: () => Promise.resolve({ build: W._pub, date: '' }), arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) }); };
+  });
+  ok('the published version is the one running: nothing', await ev(async () => (await BQ.update.check({ force: true })) === 'none' && !document.getElementById('upd') && /version\.json\?t=\d+$/.test(_asked[0][0]) && _asked[0][1] === 'no-store'), await ev(() => _asked));
+  ok('a second look within the quarter of an hour is not made', await ev(async () => (await BQ.update.check()) === null && _asked.length === 1));
+  await ev(() => { _pub = 'def5678'; }); 
+  ok('another version is published: the notice, with « Recharger » and « Plus tard »', await ev(async () => { const r = await BQ.update.check({ force: true }); await new Promise((f) => setTimeout(f, 300)); const el = document.getElementById('upd'), b = el && el.getBoundingClientRect(); return r === 'notice' && !!el && b.width > 200 && b.right <= innerWidth && b.top >= 0 && getComputedStyle(el).opacity === '1' && /nouvelle version/.test(el.textContent) && el.querySelector('[data-upd=reload]').textContent === 'Recharger' && el.querySelectorAll('.upda [data-upd=later]').length === 1 && document.elementFromPoint(b.left + 20, b.top + 14).closest('#upd') === el; }));
+  await ev(() => document.querySelector('[data-lang=es]').click()); await wait(300);
+  ok('the notice follows the language', await ev(() => /nueva versión/.test(document.getElementById('upd').textContent) && document.querySelector('#upd [data-upd=reload]').textContent === 'Recargar'));
+  await ev(() => document.querySelector('[data-lang=fr]').click()); await wait(200);
+  await pg.click('#upd .upda [data-upd=later]'); await wait(200);
+  ok('« Plus tard » puts it away, and it is not offered again for that version', await ev(async () => !document.getElementById('upd') && (await BQ.update.check({ force: true })) === 'none' && !document.getElementById('upd')));
+  await ev(() => { _pub = '1111111'; });
+  ok('a still newer version is offered anew', await ev(async () => (await BQ.update.check({ force: true })) === 'notice' && document.getElementById('upd').dataset.build === '1111111'));
+  await ev(() => { BQ.app.edit('n', (m) => { m.name = 'avant rechargement'; }); try { localStorage.removeItem('bq.tabs'); } catch (e) { /* none */ } });
+  await pg.click('#upd [data-upd=reload]'); await wait(500);
+  ok('« Recharger » stores the diagrams, then opens the page at its address plus the version', await ev(() => { const u = new URL(_went), kept = JSON.parse(localStorage.getItem('bq.tabs')); return u.searchParams.get('build') === '1111111' && u.searchParams.get('ex') === 'msd' && u.pathname === location.pathname && kept.tabs.some((m) => m.name === 'avant rechargement') && JSON.parse(sessionStorage.getItem('bq.reload')).build === '1111111' && _asked.some((a) => a[1] === 'reload'); }), await ev(() => [_went, sessionStorage.getItem('bq.reload')]));
+  ok('if the page that comes back is still the old one, no loop and no notice for now', await ev(async () => { BQ.update.hide(); return (await BQ.update.check({ force: true })) === 'none' && !document.getElementById('upd'); }));
+  ok('once the running version is the published one, the trace of the reload is cleared', await ev(async () => { document.documentElement.dataset.build = '1111111'; return (await BQ.update.check({ force: true })) === 'none' && sessionStorage.getItem('bq.reload') === null; }));
+  ok('an answer that cannot be read (offline, a 404 page) is not an error', await ev(async () => { document.documentElement.dataset.build = 'abc1234'; window.fetch = () => Promise.reject(new Error('offline')); const a = await BQ.update.check({ force: true }); window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('html')) }); const b = await BQ.update.check({ force: true }); window.fetch = () => Promise.resolve({ ok: false }); const c = await BQ.update.check({ force: true }); return a === 'none' && b === 'none' && c === 'none' && !document.getElementById('upd'); }));
+  await pg.goto(URL + '?ex=msd&build=def5678&lang=fr'); await wait(900);
+  ok('the version in the address of a reloaded page is taken out of it', await ev(() => !/build=/.test(location.search) && /ex=msd/.test(location.search) && /lang=fr/.test(location.search)), await ev(() => location.search));
   ok('every text has its translation', (await ev(() => [...BQ.missing])).length === 0, await ev(() => [...BQ.missing]));
   ok('no error in the page', errors.length === 0, errors.slice(0, 4));
   await browser.close(); server.close();

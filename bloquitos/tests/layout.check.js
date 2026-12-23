@@ -214,6 +214,7 @@ const SCREENS = [
   ['state equations: empty, fields', async (pg) => { await pg.evaluate(() => { BQ.app.S.ed.ssView = 'form'; BQ.panel.render(); }); }, panelRoot],
   ['linear system: empty', async (pg) => { await pg.evaluate(() => { const b = BQ.app.selBlock(); BQ.app.edit('test', () => { b.p.mode = 'lin'; b.p.lin = ''; }); }); }, panelRoot],
   ['parameters: text, how a line is written', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { BQ.app.edit('test', (m) => { m.params = '\n' + m.params; }); BQ.app.S.ed.caret = 0; }); await tab(pg, 'params', { paramView: 'texte' }); }, panelRoot],
+  ['notice: a new version is available', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.update.show('def5678')); await pg.waitForTimeout(300); }, 'body', async (pg) => pg.evaluate(() => BQ.update.hide())],
   ['menu of a tab', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const el = document.querySelector('#tabbar [data-ctab]'), r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.top + 8 })); }); }, '#menu'],
   ['window: examples', async (pg) => { await pg.evaluate(() => BQ.app.action('examples')); }, '#mbox'],
   ['window: share', async (pg) => { await pg.evaluate(() => BQ.app.action('share')); await pg.waitForTimeout(400); }, '#mbox'],

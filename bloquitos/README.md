@@ -36,6 +36,8 @@ los tests.
 | `js/plot-interactions.js`, `js/fullscreen.js` | Copias de la skill `plot-interactions` (no modificarlas aquí) |
 | `js/vendor/` | Plotly (basic) y generador de QR |
 | `sw.js` | Service worker: red primero, caché si no hay red |
+| `js/update.js` | Aviso «hay una versión nueva» con Recargar / Más tarde (compara `<html data-build>` con `version.json`) |
+| `tools/stamp.js` | Escribe la versión (commit) en la copia publicada: lo llama `deploy-pages.yml`; el código del repo no lleva versión |
 
 Agregar un bloque: su entrada en `DEFS` y en `PALETTE` (`js/blocks.js`), su dibujo en `symbol` (`js/draw.js`),
 su editor en `EDIT` (`js/bloc.js`), sus textos `bt_…` y `bd_…` en `js/i18n.js`, un test en
@@ -46,6 +48,7 @@ su editor en `EDIT` (`js/bloc.js`), sus textos `bt_…` y `bd_…` en `js/i18n.j
 ```bash
 node tests/engine.test.js       # motor numérico contra soluciones exactas
 node tests/examples.test.js     # ejemplos en los tres idiomas, textos de la interfaz
+node tests/stamp.test.js        # versión escrita en la copia publicada, decisión del aviso de versión nueva
 node tests/ui.check.js          # armar, conectar, escribir, barrer, deshacer… en un navegador
 node tests/layout.check.js      # cada pantalla en 5 tamaños y 3 idiomas
 ```

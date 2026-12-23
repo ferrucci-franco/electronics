@@ -587,6 +587,15 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
 .btn.danger{background:var(--err); border-color:var(--err); color:#fff}
 .qr{display:flex; justify-content:center; background:#fff; border-radius:10px; padding:6px}
 .qr svg{width:min(260px, 70vw); height:auto}
+/* a newer version has been published (js/update.js) */
+.upd{position:fixed; top:calc(62px + env(safe-area-inset-top, 0px)); right:14px; z-index:70; display:flex; align-items:flex-start; gap:10px; width:min(430px, calc(100vw - 28px)); padding:12px 12px 12px 14px; border:1.5px solid var(--accent); border-radius:12px; background:var(--card); color:var(--fg); box-shadow:0 12px 28px rgba(0,0,0,.2); opacity:0; transform:translateY(-6px); transition:opacity .18s, transform .18s}
+.upd.on{opacity:1; transform:none}
+.updc{min-width:0; flex:1} .updc b{display:block; font-size:14.5px}
+.updc p{margin:3px 0 0; font-size:13px; line-height:1.4; color:var(--muted)}
+.upda{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+.updx{flex:none; width:30px; height:30px; border:1px solid transparent; background:none; color:var(--muted); border-radius:8px; font-size:13px; line-height:1}
+@media (hover:hover){ .updx:hover{border-color:var(--line); color:var(--fg)} }
+@media (pointer:coarse){ .updx{width:36px; height:36px} }
 .toast{position:fixed; left:50%; bottom:92px; transform:translate(-50%, 20px); z-index:50; max-width:min(520px, calc(100vw - 24px)); background:#1c2333; color:#fff; border-radius:11px; padding:9px 14px; font-size:13.5px; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; text-align:center}
 .toast.on{opacity:1; transform:translate(-50%, 0)}
 
