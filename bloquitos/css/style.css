@@ -305,7 +305,8 @@ table.mat{border-collapse:collapse; font-family:var(--mono); font-size:12px; dis
 .simtab{display:flex; flex-direction:column; gap:6px; padding-top:8px}
 .simtab p{margin:0}
 .row3{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,150px) 22px; align-items:center; gap:8px}
-.row3 > label{font-weight:600; font-size:13px}
+.row3 > label{font-weight:600; font-size:13px; min-width:0; overflow-wrap:anywhere}
+@media (max-width:380px){ .row3{grid-template-columns:minmax(0,1fr) minmax(0,104px) 18px} }
 .row3 .seg{grid-column:2 / 4; justify-self:end}
 .row3:has(.seg){grid-template-columns:auto 1fr; }
 .row3:has(.seg) .seg{grid-column:2; overflow-x:auto}
