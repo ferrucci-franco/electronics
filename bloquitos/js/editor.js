@@ -124,10 +124,10 @@
       }
       const note = blockNote(b, run);
       if (note || err) hb += `<text class="vtxt${err ? ' err' : ''}" x="${b.x + g.w / 2}" y="${b.y + g.h + 14}">${esc(err ? t('err_short') : note)}</text>`;
-      g.outs.forEach((p, k) => { ho += `<circle class="port out" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="4.2"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y + p.dy * 4}" r="13"/>`; });
+      g.outs.forEach((p, k) => { ho += `<circle class="port out" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="3.1"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y + p.dy * 4}" r="13"/>`; });
       g.ins.forEach((p, i) => {
         const used = inUse.has(b.id + ':' + i);
-        if (!used) ho += `<circle class="port in" data-in="${b.id}:${i}" cx="${p.x}" cy="${p.y}" r="4.2"/>`;
+        if (!used) ho += `<circle class="port in" data-in="${b.id}:${i}" cx="${p.x}" cy="${p.y}" r="3.1"/>`;
         ho += `<circle class="phit${used ? ' used' : ''}" data-in="${b.id}:${i}" cx="${p.x + p.dx * 6}" cy="${p.y + p.dy * 6}" r="${used ? 9 : 13}"/>`;
         if (b.type === 'sum' && g.shape === 'circle' && selB.has(b.id) && s.sel.length === 1) ho += `<circle class="sumport" data-sumport="${b.id}:${i}" cx="${p.x + p.dx * 3}" cy="${p.y + p.dy * 3}" r="6"/>`;
       });

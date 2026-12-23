@@ -210,7 +210,12 @@
       return ['info', `<div class="irow"><b class="big">${esc(D.dispName(L.name))}</b>${TE.hasGreek(L.name) ? `<span class="muted">(${esc(TE.spell(L.name))})</span>` : ''}${L.comment ? `<span class="muted">· ${esc(L.comment)}</span>` : ''}<span class="grow"></span><b class="mono">${esc(val)}</b></div>
         <div class="irow">${chips ? `<span class="muted">${esc(t('ed_usedby'))}</span>${chips}` : `<span class="muted">${esc(t('ed_usedbynone'))}</span>`}</div>`];
     }
-    return ['info', `<div class="irow"><span class="muted">${esc(t('ed_syntax'))}</span><code class="mono">nom = valeur [unité]  % commentaire</code></div>`];
+    // an empty line, or a comment: how a line is written, part by part
+    const com = '% ' + t('syn_ex_com'), part = (cls, code, k) => `<code class="${cls}">${esc(code)}</code><span>${esc(t(k))}</span>`;
+    return ['info', `<div class="irow"><span class="muted">${esc(t('ed_syntax'))}</span></div>
+      <div class="synl"><span class="n">m</span> = 2 <span class="u">[kg]</span>  <span class="c">${esc(com)}</span></div>
+      <div class="synx">${part('n', 'm', 'syn_name')}${part('', '2', 'syn_value')}${part('u', '[kg]', 'syn_unit')}${part('c', com, 'syn_com')}</div>
+      <div class="irow"><span class="muted small">${esc(t('syn_more'))}</span></div>`];
   }
   /** The sign of a sweep: a family of curves. */
   panel.SW = '<svg class="swi" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M1.5 14V2M1.5 14H14.5" style="stroke-width:1.2;opacity:.5"/><path d="M1.5 14Q3 3.5 14.5 3M1.5 14Q4.5 7.5 14.5 7M1.5 14Q6.5 11 14.5 10.8"/></svg>';

@@ -73,7 +73,7 @@
   // ---------------------------------------------------------------------------------------------------
   plots.init = () => {
     host = $('#plots');
-    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><label class="animck" data-tt="pl_anim_tip"><input type="checkbox" id="plOn"><span class="lg" data-t="pl_anim"></span><span class="sm" aria-hidden="true">▶</span></label><div class="dockctl" id="dockCtl"><button data-dockpos="max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19.500 4.500l-6 6M4.500 19.500l6-6"/></svg></button></div></div>
+    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><label class="animck" data-tt="pl_anim_tip"><input type="checkbox" id="plOn"><span class="lg" data-t="pl_anim"></span><span class="sm" aria-hidden="true">▶</span></label><div class="dockctl" id="dockCtl"><button data-dockpos="max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19.500 4.500l-6 6M4.500 19.500l6-6"/></svg></button><button data-dockpos="off"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div></div>
       <div class="pviews">
         <div class="pview" id="pvTime">${[0, 1, 2].map((i) => `<div class="cell" id="cT${i}"${i ? ' hidden' : ''}><div class="gd" id="gT${i}"></div></div>`).join('')}</div>
         <div class="pview" id="pvPhase" hidden><div class="cell"><div class="gd" id="gP"></div></div></div>
@@ -82,6 +82,7 @@
       <div class="player" id="player"><button class="plb" data-pl="reset" id="plReset">⟲</button><button class="plb pri" data-pl="play" id="plPlay">▶</button>
         <input type="range" id="plT" min="0" max="1000" step="1" value="1000"><span class="plv" id="plV"></span><button class="plb sp" data-pl="speed" id="plSpeed"></button><span class="phopts" id="phOpts" hidden></span></div>`;
     gT = [0, 1, 2].map((i) => $('#gT' + i)); gP = $('#gP');
+    [...gT, gP].forEach(pinchZoom);
     host.addEventListener('click', (e) => {
       const A = app(), s = S();
       let el;
@@ -196,6 +197,22 @@
   };
   plots.resize = () => { if (!host) return; plots.render(true); };
   function resetView(gd) { if (gd) gd._bqFit = null; }
+  /** Two fingers spread on a trackpad arrive as Ctrl + wheel, which the browser takes for a zoom of the whole
+   *  page: over a plot they zoom that plot, about the pointer (the time plots follow each other in x). */
+  function pinchZoom(gd) {
+    gd.addEventListener('wheel', (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      const fl = gd._fullLayout;
+      if (!fl || !fl.xaxis || !fl.yaxis || !fl._size) return;
+      let dy = e.deltaY; if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= 400;
+      const f = Math.exp(Math.max(-60, Math.min(60, dy)) * 0.01), r = gd.getBoundingClientRect(), z = fl._size;
+      const fx = Math.max(0, Math.min(1, (e.clientX - r.left - z.l) / z.w)), fy = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - z.t) / z.h));
+      const about = (rg, q) => { const c = rg[0] + q * (rg[1] - rg[0]); return [c + (rg[0] - c) * f, c + (rg[1] - c) * f]; };
+      const xr = about(fl.xaxis.range, fx), yr = about(fl.yaxis.range, fy);
+      root.Plotly.relayout(gd, { 'xaxis.range[0]': xr[0], 'xaxis.range[1]': xr[1], 'yaxis.range[0]': yr[0], 'yaxis.range[1]': yr[1] });
+    }, { passive: false });
+  }
   plots.resetViews = () => { [...gT, gP].forEach(resetView); extra = []; extraRes = []; };
   const same = (a, b) => a && b && Math.abs(a[0] - b[0]) <= 1e-9 * (1 + Math.abs(b[0]) + Math.abs(b[1])) && Math.abs(a[1] - b[1]) <= 1e-9 * (1 + Math.abs(b[0]) + Math.abs(b[1]));
   /** Keep the view the reader zoomed to: the new layout takes the current ranges when they are not the last fit. */

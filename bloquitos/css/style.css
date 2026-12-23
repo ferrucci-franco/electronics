@@ -49,7 +49,8 @@ button:disabled{opacity:.4; cursor:default}
 .ctab-x{flex:none; border:0; background:transparent; color:inherit; padding:0; width:20px; height:20px; border-radius:6px; font-size:15px; line-height:1; opacity:.6}
 .ctab-x:hover{opacity:1; background:rgba(127,127,127,.28)}
 .ctab-in{width:130px; min-width:0; border:0; border-radius:5px; padding:2px 5px; font:inherit; background:var(--card); color:var(--fg)}
-.ctab-add{flex:none; min-height:34px; width:34px; padding:0; border:1.5px dashed var(--line); border-radius:9px; background:transparent; color:var(--muted); font-size:19px; line-height:1}
+.ctab-add{flex:none; min-height:34px; width:34px; padding:0; border:1.5px dashed var(--line); border-radius:9px; background:transparent; color:var(--muted); display:inline-flex; align-items:center; justify-content:center}
+.ctab-add svg path, .lico path{fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .ctab-add:hover{border-color:var(--accent); color:var(--accent)}
 .menub{display:inline-flex; align-items:center; gap:7px; font-weight:600}
 .menub svg{display:block}
@@ -163,7 +164,7 @@ svg.diag{position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .port{fill:var(--canvas); stroke:var(--sym); stroke-width:1.5; pointer-events:none}
 .port.out{fill:var(--sym)}
 .phit{fill:transparent; cursor:crosshair}
-svg.conn-from .port.in, svg.conn-to .port.out{stroke:var(--sel); fill:var(--sel); r:5.5px; animation:pulse 1s ease-in-out infinite}
+svg.conn-from .port.in, svg.conn-to .port.out{stroke:var(--sel); fill:var(--sel); r:4.6px; animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
 .sumport{fill:var(--sel); opacity:.4; cursor:grab}
 .sumport:hover{opacity:.8}
@@ -330,6 +331,49 @@ table.mat{border-collapse:collapse; font-family:var(--mono); font-size:12px; dis
 .fxi span{font-size:13px; color:var(--muted)}
 button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:var(--accent); background:var(--accent-soft)} }
 .fxbtn{margin-top:6px}
+/* how to write it, one kind of line after the other: the code, then what it is */
+.hguide{border:1px solid var(--line); border-radius:11px; background:var(--card); padding:9px 11px; margin-top:8px}
+.hguide h4{margin:0 0 6px; font-size:13px}
+.hguide .gi{display:grid; grid-template-columns:minmax(118px, auto) 1fr; gap:10px; align-items:baseline; padding:4px 0; border-top:1px solid var(--grid)}
+.hguide .gi:first-of-type{border-top:0}
+.hguide code{font-family:var(--mono); font-size:12.5px; font-weight:600; color:var(--accent); white-space:nowrap}
+.hguide .gi span, .hguide p{font-size:12.5px; color:var(--muted); line-height:1.4}
+.hguide p{margin:6px 0 0}
+.hguide .btn{margin-top:8px}
+.hguide.start{border-color:var(--accent); background:var(--accent-soft)}
+/* state-space equations as a form */
+.ssmode{margin:2px 0 4px; font-size:12.5px; color:var(--muted); line-height:1.4}
+.ssview{display:flex; justify-content:flex-end; margin:2px 0 4px}
+.ssf{display:flex; flex-direction:column; gap:10px; margin-top:6px}
+.ssf section{display:flex; flex-direction:column; border:1px solid var(--line); border-radius:11px; background:var(--card); padding:9px 11px}
+.ssf h4{margin:0; font-size:13.5px} .ssf h4 small{font-weight:500; color:var(--muted)}
+.ssf .hint{margin:2px 0 7px; font-size:12.5px; color:var(--muted); line-height:1.4}
+.ssf > .hint{margin:0}
+.ssf .fld{min-width:0; width:100%}
+.ssf .fld.bad{border-color:var(--err); background:var(--err-bg)}
+.ssst{border-top:1px solid var(--grid); padding:7px 0 8px; display:flex; flex-direction:column; gap:5px}
+.ssst:first-child{border-top:0; padding-top:0}
+.ssh{display:flex; align-items:center; gap:8px}
+.ssh span{font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted)}
+.ssf .fld.ssn{flex:0 0 74px; width:74px; font-weight:700; color:var(--accent)}
+.ssh .ssx{margin-left:auto}
+.ssg{display:grid; grid-template-columns:fit-content(45%) minmax(0,1fr) minmax(0,92px); align-items:center; gap:5px 6px}
+.ssg .ssd{grid-column:2 / 4}
+.ssg label, .ssr label{font-family:var(--mono); font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right}
+.ssr{display:grid; align-items:center; gap:6px}
+.ssr.ssa{grid-template-columns:74px auto minmax(0,1fr) auto; margin-bottom:5px}
+.ssf .berr{margin:5px 0 0} [data-live="ssinfo"]:empty{display:none}
+.ssf .fld.ssu{font-family:var(--sans)}
+.ssx{flex:none; width:30px; height:30px; border:1px solid transparent; background:none; color:var(--muted); border-radius:8px; font-size:13px; line-height:1}
+@media (hover:hover){ .ssx:hover{color:var(--err); border-color:var(--err)} }
+@media (pointer:coarse){ .ssx{width:36px; height:36px} }
+@container (max-width:420px){ .hguide .gi{grid-template-columns:1fr; gap:1px} .hguide code{white-space:normal; overflow-wrap:anywhere} }
+/* a line of Paramètres, taken apart: the whole line, then each of its parts */
+.synl{display:inline-block; font-family:var(--mono); font-size:14px; font-weight:600; background:var(--edit); border:1px solid var(--line); border-radius:8px; padding:5px 10px; margin:4px 0 6px; white-space:pre-wrap}
+.synl .n, .synx .n{color:var(--accent)} .synl .u, .synx .u{color:var(--ok)} .synl .c, .synx .c{color:var(--muted); font-style:italic}
+.synx{display:grid; grid-template-columns:auto 1fr; gap:3px 12px; align-items:baseline; margin-bottom:6px}
+.synx code{font-family:var(--mono); font-size:13px; font-weight:600; white-space:nowrap}
+.synx span{font-size:12.5px; color:var(--muted)}
 @media (max-width:520px){ .fxg{grid-template-columns:1fr} .fxi{grid-template-columns:1fr; gap:1px} .fxi code{white-space:normal; overflow-wrap:anywhere} }
 .shelp h3{margin:14px 0 4px; font-size:15px} .shelp h3:first-child{margin-top:0}
 .shelp p{margin:0 0 6px; line-height:1.45}

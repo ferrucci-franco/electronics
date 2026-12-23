@@ -377,6 +377,81 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('the window lists variables, operators, constants, every function and examples', await ev(() => { const fn = Object.keys(BQ.expr.FN).filter((k) => k !== 'log'), txt = [...document.querySelectorAll('#mbox .fxi code')].map((c) => c.textContent); return document.querySelectorAll('#mbox .fxw h3').length === 5 && fn.every((k) => txt.some((x) => x.startsWith(k + '('))); }));
   await pg.click('#mbox [data-fxins="tanh()"]'); await wait(250);
   ok('a click on a function wraps what was selected and leaves the caret inside', await ev(() => { const b = BQ.app.selBlock(), f = document.activeElement; return b.p.f === 'k*tanh(u)' && f.dataset.k === 'bp-f' && f.selectionStart === 8; }), await ev(() => [BQ.app.selBlock().p.f, document.activeElement.dataset.k, document.activeElement.selectionStart]));
+  // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
+  await pg.goto(URL + '?ex=msd'); await wait(900);
+  const pz = (id, dy) => ev(([id, dy]) => { const g = document.getElementById(id), r = g.getBoundingClientRect(), z = g._fullLayout._size, x0 = g._fullLayout.xaxis.range.slice(), y0 = g._fullLayout.yaxis.range.slice(); const px = r.left + z.l + 0.25 * z.w, py = r.top + z.t + 0.5 * z.h; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: dy, clientX: px, clientY: py }); g.dispatchEvent(e); return { stopped: e.defaultPrevented, x0, y0, x1: g._fullLayout.xaxis.range.slice(), y1: g._fullLayout.yaxis.range.slice() }; }, [id, dy]);
+  const z1 = await pz('gT0', -30); await wait(200);
+  const xAt = (r) => r[0] + 0.25 * (r[1] - r[0]);
+  ok('pinch on a time plot: it zooms in about the pointer, the browser does not zoom the page', z1.stopped && (z1.x1[1] - z1.x1[0]) < 0.8 * (z1.x0[1] - z1.x0[0]) && (z1.y1[1] - z1.y1[0]) < 0.8 * (z1.y0[1] - z1.y0[0]) && Math.abs(xAt(z1.x1) - xAt(z1.x0)) < 0.02, z1);
+  ok('the other time plot follows in x', await ev(() => { const a = document.getElementById('gT0')._fullLayout.xaxis.range, b = document.getElementById('gT1')._fullLayout.xaxis.range; return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9; }));
+  ok('an ordinary wheel over a plot is left to the page', await ev(() => { const g = document.getElementById('gT0'), e = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100 }); g.dispatchEvent(e); return !e.defaultPrevented; }));
+  // ---- the plots are closed from their own bar too
+  ok('the bar of the plots has « enlarge » and « close »', await pg.locator('#dockCtl [data-dockpos]').count() === 2);
+  await pg.click('#dockCtl [data-dockpos=off]'); await wait(250);
+  ok('« close » hides the plots; the header button is no longer pressed', await ev(() => !BQ.app.docked() && document.getElementById('plots').offsetParent === null && !document.querySelector('#layCtl [data-lay=bottom]').classList.contains('on')));
+  await pg.click('#layCtl [data-lay=bottom]'); await wait(250);
+  // ---- header icons are drawn (a typed glyph sits a little low in its button)
+  const off = await ev(() => ['#tabAdd', '#btnUndo', '#btnRedo'].map((q) => { const b = document.querySelector(q), g = b.querySelector('svg'); if (!g) return 99; const r = b.getBoundingClientRect(), k = g.getBoundingClientRect(); return Math.max(Math.abs((r.top + r.bottom) / 2 - (k.top + k.bottom) / 2), Math.abs((r.left + r.right) / 2 - (k.left + k.right) / 2)); }));
+  ok('« + », undo and redo are centred in their buttons', off.every((d) => d <= 0.6), off);
+  // ---- output dots of the blocks are small
+  ok('the output dot of a block is small beside the block', await ev(() => { const c = document.querySelector('#diag circle.port.out'); return +c.getAttribute('r') <= 3.5; }));
+  // ---- state equations: inputs, states and outputs each have their field; the text stays what is stored
+  await pg.goto(URL + '?ex=ss'); await wait(900);
+  await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'ss' && x.p.mode === 'nl'); BQ.app.select({ b: b.id }, { open: true }); }); await wait(300);
+  const nl = () => ev(() => BQ.app.selBlock().p.nl), berr = () => ev(() => BQ.app.run.errors.filter((e) => e.block === BQ.app.selBlock().id).length);
+  const nl0 = await nl();
+  ok('state equations open as fields: inputs, one card per state, outputs', await ev(() => { const q = (s) => document.querySelector('#pbody ' + s); return q('[data-ssf="in"]').value === 'F' && document.querySelectorAll('#pbody .ssst').length === 2 && q('[data-ssn="s:0"]').value === 'x' && q('[data-ssf="sd:1"]').value === '(F - c*v - k*x)/m' && q('[data-ssf="s0:0"]').value === '0' && q('[data-ssf="su:1"]').value === 'm/s' && q('[data-ssf="out"]').value === 'x, v' && !q('.ta'); }));
+  ok('the two modes say what they are (general case / linear system)', await ev(() => /lin/i.test(document.querySelector('#pbody [data-bpo="mode:lin"]').textContent) && !!document.querySelector('#pbody .ssmode').textContent.trim()));
+  await pg.setViewportSize({ width: 375, height: 760 }); await wait(350);
+  ok('on a phone every field of the form is there, wide enough to type in', await ev(() => [...document.querySelectorAll('#pbody [data-ssf], #pbody [data-ssn]')].every((f) => f.offsetParent !== null && f.getBoundingClientRect().width >= 60) && document.querySelector('#pbody [data-ssf="sd:0"]').getBoundingClientRect().width > 150), await ev(() => [...document.querySelectorAll('#pbody [data-ssf], #pbody [data-ssn]')].map((f) => [f.dataset.ssf || f.dataset.ssn, Math.round(f.getBoundingClientRect().width)])));
+  await pg.setViewportSize(vp0); await wait(350);
+  await ev(() => { BQ.app.select({ b: BQ.app.S.model.blocks.find((x) => x.type === 'ss' && x.p.mode === 'nl').id }, { open: true }); }); await wait(250);
+  await pg.fill('#pbody [data-ssf="sd:1"]', '(F - c*v - k*x)/m - g'); await wait(250);
+  ok('a derivative typed in its field rewrites its line only; an unknown name is said under that field', (await nl()) === nl0.replace('(F - c*v - k*x)/m', '(F - c*v - k*x)/m - g') && await ev(() => { const st = document.querySelectorAll('#pbody .ssst')[1]; return !!st.querySelector('.berr') && st.querySelector('[data-ssf="sd:1"]').classList.contains('bad') && document.querySelectorAll('#pbody .berr').length === 1; }), await nl());
+  await pg.click('#pbody [data-ssact="adda"]'); await wait(250);
+  await pg.fill('#pbody [data-ssn="a:0"]', 'g'); await pg.keyboard.press('Enter'); await wait(250);
+  await pg.fill('#pbody [data-ssf="ae:0"]', '9.81'); await wait(250);
+  ok('an intermediate computation is added, named and used', /\ng = 9\.81\n/.test(await nl()) && (await berr()) === 0, await nl());
+  await pg.fill('#pbody [data-ssf="sd:0"]', ''); await wait(250);
+  ok('an emptied derivative keeps its state and says what is missing', await ev(() => document.querySelectorAll('#pbody .ssst').length === 2 && document.activeElement.dataset.ssf === 'sd:0' && /=/.test(document.querySelector('#pbody .ssst .berr').textContent)) && /\nx' = \n/.test(await nl()), await nl());
+  await pg.fill('#pbody [data-ssf="sd:0"]', 'v'); await wait(200);
+  await pg.fill('#pbody [data-ssn="s:0"]', 'pos'); await pg.keyboard.press('Enter'); await wait(250);
+  ok('a state renamed in its field is renamed in every equation and in the outputs', await ev(() => { const s = BQ.app.selBlock().p.nl; return /pos' = v/.test(s) && /k\*pos\)/.test(s) && /pos\(0\) = 0 \[m\]/.test(s) && /: pos, v/.test(s) && !/\bx\b/.test(s); }) && (await berr()) === 0, await nl());
+  await pg.fill('#pbody [data-ssn="s:0"]', 'v'); await pg.keyboard.press('Enter'); await wait(250);
+  ok('a name already taken is refused and the field shows the name again', await ev(() => document.querySelector('#pbody [data-ssn="s:0"]').value === 'pos' && /pos' = v/.test(BQ.app.selBlock().p.nl)));
+  await pg.fill('#pbody [data-ssf="s0:0"]', '0.2'); await pg.fill('#pbody [data-ssf="su:0"]', 'mm'); await pg.fill('#pbody [data-ssf="out"]', 'pos'); await pg.fill('#pbody [data-ssf="in"]', 'F [N]'); await wait(250);
+  ok('initial value, unit, outputs and inputs go to their own lines', await ev(() => { const s = BQ.app.selBlock().p.nl, P = BQ.blocks.parseSS(s); return /pos\(0\) = 0\.2 \[mm\]/.test(s) && P.outputs.join() === 'pos' && P.inputs.join() === 'F' && P.unit.F === 'N' && P.errs.length === 0; }), await nl());
+  await pg.fill('#pbody [data-ssf="out"]', ''); await wait(200);
+  ok('outputs left empty: every state comes out', await ev(() => { const P = BQ.blocks.parseSS(BQ.app.selBlock().p.nl); return P.outLines.length === 0 && P.outputs.join() === 'pos,v'; }));
+  await pg.fill('#pbody [data-ssf="out"]', 'pos, v'); await wait(200);
+  await pg.click('#pbody [data-ssact="adds"]'); await wait(250);
+  ok('« add a state » adds a card with a free name', await ev(() => document.querySelectorAll('#pbody .ssst').length === 3 && document.querySelector('#pbody [data-ssn="s:2"]').value === 'x') && (await berr()) === 0, await nl());
+  await pg.click('#pbody [data-ssact="dels:1"]'); await wait(250);
+  ok('deleting a state removes its lines and takes it out of the outputs', await ev(() => { const s = BQ.app.selBlock().p.nl, P = BQ.blocks.parseSS(s); return P.states.map((q) => q.name).join() === 'pos,x' && !/v\(0\)/.test(s) && P.outputs.join() === 'pos'; }), await nl());
+  await ev(() => BQ.app.action('undo')); await wait(250);
+  ok('undo brings the state back', await ev(() => BQ.blocks.parseSS(BQ.app.selBlock().p.nl).states.length === 3));
+  await pg.click('#pbody [data-ssview="text"]'); await wait(300);
+  ok('« Text » shows the same system as lines, with the guide of the lines', await ev(() => { const ta = document.querySelector('#pbody .ta'); return !!ta && ta.value === BQ.app.selBlock().p.nl && document.querySelectorAll('#pbody .hguide .gi').length === 5 && !document.querySelector('#pbody .ssf'); }));
+  await ev(() => BQ.app.edit('e', () => { BQ.app.selBlock().p.nl = "% un commentaire\nentrées: u  % la force\nx' = -x + u  % premier ordre\n"; })); await wait(200);
+  await pg.click('#pbody [data-ssview="form"]'); await wait(300);
+  await pg.fill('#pbody [data-ssf="sd:0"]', '-2*x + u'); await pg.fill('#pbody [data-ssf="in"]', 'w'); await wait(250);
+  ok('comments written in the text survive an edit made in the fields', (await nl()) === "% un commentaire\nentrées: w  % la force\nx' = -2*x + u  % premier ordre\n", await nl());
+  // an empty block says how to start
+  await ev(() => BQ.app.edit('e', () => { BQ.app.selBlock().p.nl = ''; })); await wait(300);
+  ok('empty state-space block: no red error, a card that says where to start, the fields ready', await pg.locator('#pbody .hguide.start [data-ssex]').count() === 1 && await pg.locator('#pbody .berr').count() === 0 && await pg.locator('#pbody [data-ssact="adds"]').count() === 1);
+  await pg.click('#pbody [data-ssact="adds"]'); await wait(250);
+  ok('from nothing, « add a state » starts the system', /^x' = 0$/.test(await nl()) && (await berr()) === 0 && await pg.locator('#pbody .hguide.start').count() === 0, await nl());
+  await ev(() => BQ.app.edit('e', () => { BQ.app.selBlock().p.nl = ''; })); await wait(300);
+  await pg.click('#pbody [data-ssex]'); await wait(400);
+  ok('« write an example » gives equations that run', await ev(() => { const b = BQ.app.selBlock(); return /x' = v/.test(b.p.nl) && BQ.app.run.errors.filter((e) => e.block === b.id).length === 0 && !document.querySelector('#pbody .hguide.start') && document.querySelectorAll('#pbody .ssst').length === 2; }), await ev(() => [BQ.app.selBlock().p.nl, JSON.stringify(BQ.app.run.errors)]));
+  await ev(() => { const b = BQ.app.selBlock(); BQ.app.edit('m', () => { b.p.mode = 'lin'; b.p.lin = ''; }); }); await wait(300);
+  ok('empty linear system: the card, and a guide with one line per matrix', await pg.locator('#pbody .hguide.start [data-ssex]').count() === 1 && await pg.locator('#pbody .berr').count() === 0 && await pg.locator('#pbody .hguide:not(.start) .gi').count() === 5);
+  await pg.click('#pbody [data-ssex]'); await wait(400);
+  ok('the same for the matrices', await ev(() => { const b = BQ.app.selBlock(); return /^A\s+=/.test(b.p.lin) && BQ.app.run.errors.filter((e) => e.block === b.id).length === 0; }));
+  // ---- parameters as a text: an empty line shows how a line is made, in the language shown
+  await ev(() => { BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'texte'; BQ.app.edit('p', (m) => { m.params = '\n' + m.params; }); BQ.app.refresh(); }); await wait(250);
+  await pg.click('#pbody .ta'); await pg.keyboard.press('Control+Home'); await wait(250);
+  ok('the card of an empty line takes a line apart: name, value, unit, comment', await pg.locator('#pbody .synx > code').count() === 4 && await pg.locator('#pbody .synl').count() === 1 && await ev(() => !/nom = valeur/.test(document.getElementById('pbody').textContent)));
   ok('every text has its translation', (await ev(() => [...BQ.missing])).length === 0, await ev(() => [...BQ.missing]));
   ok('no error in the page', errors.length === 0, errors.slice(0, 4));
   await browser.close(); server.close();

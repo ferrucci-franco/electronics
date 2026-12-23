@@ -272,6 +272,8 @@
     }
     const mx = document.querySelector('[data-dockpos=max]');
     if (mx) { mx.classList.toggle('on', S.lay.dock === 'max'); mx.title = t(S.lay.dock === 'max' ? 'dock_restore' : 'dock_max'); }
+    const cl = document.querySelector('#dockCtl [data-dockpos=off]');
+    if (cl) cl.title = t('dock_close');
     document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
   };
   app.renderPalette = () => {

@@ -437,6 +437,16 @@ errores por línea y autocompletado.
 
 ### 9.1 Modo no lineal (ecuaciones)
 
+**Dos vistas del mismo sistema (pedido de Franco, 23/12/2026: «ahora está todo mezclado en el mismo texto»).**
+Por defecto, **Champs**: una tarjeta para las *entradas* (nombres separados por comas), una por *estado*
+(nombre, `dx/dt =`, `x(0) =` y unidad), una para los *cálculos intermedios* (opcional) y una para las
+*salidas* (vacío: todos los estados), cada una con una frase que dice qué va ahí. La otra vista, **Texte**, es
+el editor de líneas de abajo. Lo que se guarda sigue siendo el texto: un campo reescribe su línea y nada más
+(los comentarios `%` escritos en la vista Texte se conservan); un nombre se toma al salir del campo y se cambia
+en todas las ecuaciones del bloque; borrar un estado lo quita también de las salidas. El mensaje de un error
+aparece bajo el campo al que se refiere. Una derivada vacía (`x' =`) conserva su estado y dice «falta la
+expresión». El modo lineal queda como texto (cinco líneas con nombre fijo: A, B, C, D, x0).
+
 ```
 Entrées :   u [N]
 États :     x [m]     x(0) = 0
@@ -813,9 +823,24 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   thermostat, frottement sec, **ressort à butée** (resorte no lineal F = k·(2·xmax/π)·tan(π·x/(2·xmax)): su
   rigidez crece y el alargamiento nunca pasa de xmax), **deux masses, trois ressorts** (dos paredes, fuerza en
   la primera masa, rozamiento viscoso c1 y c2 para que se detenga, en bloques) (los dos pedidos tras la prueba), deux masses couplées (ecuaciones).
+- **Ronda del 23/12/2026, 10:47–10:54** (pedidos de Franco tras la prueba):
+  - *Pellizco sobre un tracé*: en el trackpad (Ctrl + rueda) hace zoom de ese tracé alrededor del puntero, en
+    los dos ejes, y la página ya no se agranda; los tracés temporales siguen con la x enlazada. Está en
+    `plots.js` (`pinchZoom`), no en el módulo compartido `plot-interactions.js`, que ya trata el pellizco con
+    dos dedos en pantalla táctil. La rueda sola sigue sin hacer zoom sobre un tracé.
+  - *Puntos de salida de los bloques*: radio 3,1 en vez de 4,2.
+  - *Équations d'état*: vista **Champs** (§9.1); un bloque vacío ya no muestra un error en rojo sino una
+    tarjeta «Le bloc est vide» con el botón «Écrire un exemple»; en la vista Texte, la guía es una tabla con una
+    fila por tipo de línea, en vez de un párrafo. El segundo modo se llama **«Système linéaire (A, B, C, D)»**
+    y cada modo tiene una frase que dice qué es (caso general / ẋ = A·x + B·u, y = C·x + D·u).
+  - *Paramètres, vista Texte*: la ayuda de una línea vacía muestra la línea de ejemplo `m = 2 [kg]  % masse` y,
+    debajo, cada parte con su nombre (su nombre, su valor, su unidad, un comentario).
+  - *Barra de los tracés*: botón **✕** junto al de agrandar; se vuelven a mostrar con los botones del encabezado.
+  - *Iconos «+», deshacer y rehacer*: dibujados (SVG) en vez de caracteres de la fuente, que quedaban un poco
+    por debajo del centro del botón.
 - **Tests**: `tests/engine.test.js` (128 verificaciones contra soluciones exactas), `tests/examples.test.js`
-  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (126 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (85 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (154 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (92 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

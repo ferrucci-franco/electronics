@@ -207,11 +207,97 @@
       info = (e ? `<div class="berr">✕ ${esc(t('ed_line', (e.line || 0) + 1))} : ${esc(A.errText(e))}${e.code === 'undef' && !pm.defs.has(e.args[0]) ? ` <button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : ''}</div>` : '')
         + `<div class="kv"><span>${esc(t('ss_states'))}</span><b>${esc(xs)}</b></div><div class="kv"><span>${esc(t('ss_inputs'))}</span><b>${esc(R.inputs.map(D.dispName).join(', ') || '—')}</b></div><div class="kv"><span>${esc(t('ss_outputs'))}</span><b>${esc(R.outputs.map(D.dispName).join(', ') || '—')}</b></div>`;
     }
-    const edS = S().ed, comp = edS.comp && edS.compFor === 'ss' ? edS.comp : null;
-    return `<p class="bdesc">${esc(t('bd_ss'))}</p>${seg(b, 'mode', [['nl', t('ss_nl')], ['lin', t('ss_lin')]])}
+    const edS = S().ed, comp = edS.comp && edS.compFor === 'ss' ? edS.comp : null, empty = !text.trim(), form = !lin && edS.ssView !== 'text';
+    // Nothing written yet: not an error in red, but where to start.
+    const start = empty ? `<div class="hguide start"><h4>${esc(t('ss_empty'))}</h4><p>${esc(t(lin ? 'ss_empty_lin' : form ? 'ss_empty_form' : 'ss_empty_nl'))}</p><button class="btn" data-ssex="${lin ? 'lin' : 'nl'}">${esc(t('ss_ex_btn'))}</button></div>` : '';
+    const head = `<p class="bdesc">${esc(t('bd_ss'))}</p>${seg(b, 'mode', [['nl', t('ss_nl')], ['lin', t('ss_lin')]])}<p class="ssmode">${esc(t(lin ? 'ss_mode_lin' : 'ss_mode_nl'))}</p>`;
+    if (form) return head + ssForm(b, cerr, start);
+    if (empty) info = start;
+    const G = lin ? [['A = [0 1; -20 -2]', 'ss_g_A'], ['B = [0; 0.5]', 'ss_g_B'], ['C = [1 0]', 'ss_g_C'], ['D = 0', 'ss_g_D'], ['x0 = [0; 0]', 'ss_g_x0']]
+      : [[ssWord('in') + ': u', 'ss_g_in'], ["x' = v", 'ss_g_der'], ['x(0) = 0.1', 'ss_g_ic'], ['F = k*x', 'ss_g_aux'], [ssWord('out') + ': x, v', 'ss_g_out']];
+    const guide = `<div class="hguide"><h4>${esc(t(lin ? 'ss_g_title_lin' : 'ss_g_title'))}</h4>${G.map(([c, k]) => `<div class="gi"><code>${esc(c)}</code><span>${esc(t(k))}</span></div>`).join('')}<p>${esc(t('ss_g_params'))}</p></div>`;
+    return `${head}${lin ? '' : ssViews(false)}
       ${TE.html({ id: 'ss', cls: lin ? 'ssed' : 'ssed nogut', text, rows, noGut: !lin, label: t('bt_ss') })}
-      <div data-live="ssinfo">${info}</div><p class="muted small">${esc(t(lin ? 'ss_help_lin' : 'ss_help_nl'))}</p>
+      <div data-live="ssinfo">${info}</div>${guide}
       <div class="pop${comp ? ' on' : ''}" data-live="pop">${comp ? TE.popupHTML(comp, edS.compSel || 0, t) : ''}</div>`;
+  }
+  const ssViews = (form) => `<div class="ssview"><div class="seg sm" data-live="ssview"><button data-ssview="form" class="${form ? 'on' : ''}">${esc(t('ss_v_form'))}</button><button data-ssview="text" class="${form ? '' : 'on'}">${esc(t('ss_v_text'))}</button></div></div>`;
+  // The equations as a form: inputs, states and outputs each have their place. What is stored stays the text (the
+  // « Texte » view shows it, comments included); a field rewrites its own line and nothing else.
+  function ssForm(b, cerr, start) {
+    const A = app(), R = BL.parseSS(b.p.nl), pm = A.run.pm, dn = D.dispName;
+    const all = start ? [] : R.errs.concat(cerr.map((e) => ({ line: e.pos ? e.pos.line : 0, code: e.code, args: e.args })));
+    const where = (ln) => {
+      let i = R.states.findIndex((q) => q.line === ln); if (i >= 0) return ['sd:' + i, 'd' + dn(R.states[i].name) + '/dt'];
+      i = R.states.findIndex((q) => q.x0line === ln); if (i >= 0) return ['s0:' + i, dn(R.states[i].name) + '(0)'];
+      i = R.aux.findIndex((q) => q.line === ln); if (i >= 0) return ['ae:' + i, dn(R.aux[i].name)];
+      if (R.inLines.includes(ln)) return ['in', t('ss_inputs')];
+      if (R.outLines.includes(ln)) return ['out', t('ss_outputs')];
+      return [null, t('ed_line', (ln || 0) + 1)];
+    };
+    const e = all[0], at = e ? where(e.line) : null, bad = (k) => (at && at[0] === k ? ' bad' : '');
+    // the message sits under the field it is about; one that belongs to no field goes on top
+    const msg = e ? `<div class="berr">✕ ${at[0] ? '' : esc(at[1]) + ' : '}${esc(A.errText(e))}${e.code === 'undef' && !pm.defs.has(e.args[0]) ? ` <button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : ''}</div>` : '';
+    const err = (...ks) => (at && ks.includes(at[0]) ? msg : '');
+    const f = (k, v, ph, cls) => `<input class="fld mono${cls ? ' ' + cls : ''}${bad(k)}" data-k="ssf-${k}" data-ssf="${k}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph || '')}" spellcheck="false" autocomplete="off" autocapitalize="off">`;
+    const nm = (k, v, lab) => `<input class="fld mono ssn" data-k="ssn-${k}" data-ssn="${k}" value="${esc(v)}" aria-label="${esc(lab)}" title="${esc(lab)}" spellcheck="false" autocomplete="off" autocapitalize="off">`;
+    const x = (k, lab) => `<button class="ssx" data-ssact="${k}" aria-label="${esc(lab)}" title="${esc(lab)}">✕</button>`;
+    const st = R.states.map((q, i) => `<div class="ssst">
+        <div class="ssh"><span>${esc(t('ss_f_state'))}</span>${nm('s:' + i, q.name, t('ss_f_name'))}${x('dels:' + i, t('ss_f_dels', dn(q.name)))}</div>
+        <div class="ssg"><label>d${esc(dn(q.name))}/dt =</label>${f('sd:' + i, q.src.trim(), '', 'ssd')}<label>${esc(dn(q.name))}(0) =</label>${f('s0:' + i, q.x0, '0')}${f('su:' + i, R.unit[q.name], t('ss_f_unit'), 'ssu')}</div>${err('sd:' + i, 's0:' + i)}
+      </div>`).join('');
+    const ax = R.aux.map((q, i) => `<div class="ssr ssa">${nm('a:' + i, q.name, t('ss_f_name'))}<label>=</label>${f('ae:' + i, q.src.trim(), '')}${x('dela:' + i, t('ss_f_dela', dn(q.name)))}</div>${err('ae:' + i)}`).join('');
+    const sec = (title, hint, opt) => `<h4>${esc(t(title))}${opt ? ` <small>${esc(t('ss_f_opt'))}</small>` : ''}</h4><p class="hint">${esc(t(hint))}</p>`;
+    const text = (k) => R[k === 'in' ? 'inLines' : 'outLines'].map((ln) => { const m = /:\s*(.*)$/.exec(BQ.params.splitComment(b.p.nl.split('\n')[ln])[0]); return m ? m[1].trim() : ''; }).filter(Boolean).join(', ');
+    return `${ssViews(true)}<div data-live="ssinfo">${start}${at && !at[0] ? msg : ''}</div><div class="ssf">
+      <section>${sec('ss_inputs', 'ss_f_in')}${f('in', text('in'), 'u')}${err('in')}</section>
+      <section>${sec('ss_states', 'ss_f_st')}<div data-live="ssst">${st}</div><button class="ladd" data-ssact="adds">＋ ${esc(t('ss_f_adds'))}</button></section>
+      <section>${sec('ss_f_aux', 'ss_f_auxh', true)}<div data-live="ssax">${ax}</div><button class="ladd" data-ssact="adda">＋ ${esc(t('ss_f_adda'))}</button></section>
+      <section>${sec('ss_outputs', 'ss_f_out')}${f('out', text('out'), R.states.map((q) => q.name).join(', '))}${err('out')}</section>
+      <p class="hint">${esc(t('ss_g_params'))}</p></div>`;
+  }
+  // One change of the form, written into the text. Lines are found again from the parsed text at each change.
+  function ssEdit(b, part, val) {
+    const R = BL.parseSS(b.p.nl), ls = b.p.nl.split('\n'), [k, is] = part.split(':'), i = +is;
+    const SC = BQ.params.splitComment, com = (ln) => { const c = SC(ls[ln])[1]; return c ? '  ' + c : ''; };
+    const drop = (lines) => lines.filter((n) => n != null).sort((p, q) => q - p).forEach((n) => ls.splice(n, 1));
+    const lastOf = (arr) => arr.filter((n) => n != null).reduce((m, n) => Math.max(m, n), -1);
+    const stEnd = () => lastOf(R.states.flatMap((q) => [q.line, q.x0line]));
+    const IDC = BQ.expr.IDC, clean = (v) => String(v).trim().replace(/µ/g, 'μ');
+    const used = new Set([...R.states.map((q) => q.name), ...R.inputs, ...R.aux.map((q) => q.name), ...app().run.pm.defs.keys(), 't', 'pi', 'e']);
+    const fresh = (base) => { let n = base, j = 1; while (used.has(n)) n = base + (j++); return n; };
+    const rename = (old, nn) => {
+      const re = new RegExp('(^|[^' + IDC + '0-9])' + old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![' + IDC + '0-9])', 'g');
+      return ls.map((raw) => { const [code, c] = SC(raw); return code.replace(/µ/g, 'μ').replace(re, '$1' + nn) + (c || ''); });
+    };
+    if (k === 'in' || k === 'out') {
+      const lines = k === 'in' ? R.inLines : R.outLines, v = String(val).trim();
+      if (k === 'out' && !v) drop(lines);   // no « sorties » line: every state comes out
+      else if (lines.length) { const kw = /^\s*[^:]*/.exec(ls[lines[0]])[0]; ls[lines[0]] = kw + ': ' + v + com(lines[0]); drop(lines.slice(1)); }
+      else if (k === 'in') { if (v) { const at = ls.findIndex((raw) => SC(raw)[0].trim()); ls.splice(at < 0 ? ls.length : at, 0, ssWord('in') + ': ' + v); } } else ls.push(ssWord('out') + ': ' + v);
+    } else if (k === 'sd') { const q = R.states[i]; if (!q) return null; ls[q.line] = /^[^=]*=/.exec(ls[q.line])[0] + ' ' + String(val).trim() + com(q.line); }
+    else if (k === 'ae') { const q = R.aux[i]; if (!q) return null; ls[q.line] = /^[^=]*=/.exec(ls[q.line])[0] + ' ' + String(val).trim() + com(q.line); }
+    else if (k === 's0' || k === 'su') {
+      const q = R.states[i]; if (!q) return null;
+      const v0 = String(k === 's0' ? val : q.x0 || '').trim(), u = String(k === 'su' ? val : R.unit[q.name] || '').trim().replace(/^\[|\]$/g, '');
+      const line = v0 || u ? q.name + '(0) = ' + (v0 || '0') + (u ? ' [' + u + ']' : '') : null;
+      if (q.x0line != null) { if (line) ls[q.x0line] = line + com(q.x0line); else ls.splice(q.x0line, 1); } else if (line) ls.splice(stEnd() + 1, 0, line);
+    } else if (k === 'sn' || k === 'an') {
+      const q = (k === 'sn' ? R.states : R.aux)[i], nn = clean(val);
+      if (!q || nn === q.name || !BQ.expr.RE_NAME.test(nn) || used.has(nn) || BQ.expr.FN[nn]) return null;
+      return rename(q.name, nn).join('\n');
+    } else if (k === 'adds') { const n = fresh('x'), at = stEnd(); if (at < 0 && R.outLines.length) ls.splice(R.outLines[0], 0, n + "' = 0"); else ls.splice(at < 0 ? ls.length : at + 1, 0, n + "' = 0"); }
+    else if (k === 'adda') { const n = fresh('z'), at = Math.max(lastOf(R.aux.map((q) => q.line)), stEnd()); if (at < 0 && R.outLines.length) ls.splice(R.outLines[0], 0, n + ' = 0'); else ls.splice(at < 0 ? ls.length : at + 1, 0, n + ' = 0'); }
+    else if (k === 'dels') {
+      const q = R.states[i]; if (!q) return null;
+      // the state leaves the outputs too, or the block would ask for a signal that no longer exists
+      const items = R.outLines.flatMap((ln) => { const m = /:\s*(.*)$/.exec(SC(ls[ln])[0]); return m ? m[1].split(',').map((x) => x.trim()).filter(Boolean) : []; }).filter((x) => x.replace(/\s*\[.*$/, '').replace(/µ/g, 'μ') !== q.name);
+      if (R.outLines.length && items.length) { const ln = R.outLines[0]; ls[ln] = /^\s*[^:]*/.exec(ls[ln])[0] + ': ' + items.join(', ') + com(ln); }
+      drop([q.line, q.x0line].concat(R.outLines.slice(1), items.length ? [] : R.outLines.slice(0, 1)));
+    } else if (k === 'dela') { const q = R.aux[i]; if (!q) return null; ls.splice(q.line, 1); }
+    else return null;
+    while (ls.length > 1 && !ls[0].trim()) ls.shift();
+    return ls.join('\n');
   }
   const EDIT = {
     src: srcEditor, sum: sumEditor, ss: ssEditor,
@@ -286,6 +372,11 @@
   // ---------------------------------------------------------------------------------------------------
   // Events
   // ---------------------------------------------------------------------------------------------------
+  /** The words « inputs » and « outputs » of the equations, in the language shown (the three are understood). */
+  const ssWord = (k) => ({ in: { fr: 'entrées', en: 'inputs', es: 'entradas' }, out: { fr: 'sorties', en: 'outputs', es: 'salidas' } })[k][BQ.lang] || (k === 'in' ? 'entrées' : 'sorties');
+  /** An example to start from: a mass, a spring and a damper, with numbers (so that it runs whatever the parameters). */
+  const ssExample = (mode) => (mode === 'lin' ? 'A  = [0 1; -20 -2]\nB  = [0; 0.5]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]'
+    : ssWord('in') + ": u\nx' = v\nv' = (u - 4*v - 40*x)/2\nx(0) = 0\nv(0) = 0\n" + ssWord('out') + ': x');
   // Everything an expression may hold, in a window; a click on a line writes it in the field, at the caret.
   const FX = [
     ['fx_g_var', [['u', 'u'], ['u1, u2…', 'u1'], ['t', 't']]],
@@ -318,6 +409,9 @@
   });
   panel.on('click', (e) => {
     { const fh = e.target.closest('[data-fxhelp]'); if (fh) { fxWindow(fh.dataset.fxhelp); return true; } }
+    { const sv = e.target.closest('[data-ssview]'); if (sv) { S().ed.ssView = sv.dataset.ssview; S().ed.comp = null; panel.render(); return true; } }
+    { const sa = e.target.closest('[data-ssact]'), b = app().selBlock(); if (sa && b && b.type === 'ss') { const nt = ssEdit(b, sa.dataset.ssact, ''); if (nt != null) app().edit(t('act_edit'), () => { b.p.nl = nt; }, null, { hard: true }); return true; } }
+    { const sx = e.target.closest('[data-ssex]'), b = app().selBlock(); if (sx && b) { const k = sx.dataset.ssex; app().edit(t('act_edit'), () => { b.p[k] = ssExample(k); }, null, { hard: true }); return true; } }
     const A = app(), s = S(), b = A.selBlock(), q = (sel) => e.target.closest(sel);
     if (!b || s.tab !== 'bloc') return;
     let el;
@@ -350,6 +444,7 @@
       }, 'bp:' + b.id + ':' + key);
       return true;
     }
+    if (el.dataset.ssf && b.type === 'ss') { const nt = ssEdit(b, el.dataset.ssf, el.value); if (nt != null && nt !== b.p.nl) A.edit(t('act_edit'), () => { b.p.nl = nt; }, 'ssf:' + b.id + ':' + el.dataset.ssf); return true; }
     if (el.dataset.bname) { A.edit(t('act_name'), () => { b.name = el.value.trim().replace(/\s+/g, '_'); }, 'bname:' + b.id); return true; }
     if (el.dataset.bunit) { s.ed.unitQ = el.value; s.ed.unitOpen = true; A.edit(t('act_unit'), () => { b.unit = el.value.trim(); }, 'bunit:' + b.id); return true; }
     if (el.dataset.edta === 'ss' || el.dataset.edta === 'fx') {
@@ -364,6 +459,12 @@
     const A = app(), s = S(), el = e.target, b = A.selBlock();
     if (!b || s.tab !== 'bloc') return;
     if (el.dataset.bps) { A.endGesture(); return true; }
+    if (el.dataset.ssn && b.type === 'ss') {   // a name is taken when the field is left (or Enter), and changed everywhere in the block
+      const [w, i] = el.dataset.ssn.split(':'), nt = ssEdit(b, (w === 's' ? 'sn' : 'an') + ':' + i, el.value);
+      if (nt != null) A.edit(t('act_edit'), () => { b.p.nl = nt; }, null, { hard: true });
+      else { const R = BL.parseSS(b.p.nl), q = (w === 's' ? R.states : R.aux)[+i]; if (q) el.value = q.name; panel.render(); }
+      return true;
+    }
     if (el.dataset.bpc) {
       const key = el.dataset.bpc;
       A.edit(t('act_edit'), (m) => { b.p[key] = el.checked; if (b.type === 'integ' && key === 'reset' && !el.checked) m.wires = m.wires.filter((w) => !(w.to[0] === b.id && w.to[1] === 1)); }, null, { hard: true });
