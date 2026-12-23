@@ -5,7 +5,7 @@
  *     on the way makes a turn there and the wire goes on, click by click. A tap on an output then on a block
  *     connects them too, and the app chooses the turns;
  *   - a selected wire: its segments can be dragged; ↺ gives the automatic route back;
- *   - mouse: drag on the background = selection rectangle, wheel = move (Shift: sideways), Ctrl + wheel = zoom,
+ *   - mouse: drag on the background = selection rectangle, wheel = zoom about the pointer (touchpad: two fingers move, pinch zooms), right or middle button = move the view,
  *     double click on the background = whole diagram; finger: drag = move the view, two fingers = zoom,
  *     double tap = whole diagram. */
 (function (root) {
@@ -541,13 +541,21 @@
     svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !gest && S().place) { ptr = null; ed.render(); } });
     svg.addEventListener('contextmenu', (e) => e.preventDefault());
     svg.addEventListener('dblclick', (e) => e.preventDefault());
+    let wheelG = null;
     svg.addEventListener('wheel', (e) => {
       e.preventDefault();
+      // As in the circuit simulator: a mouse wheel zooms about the pointer; on a touchpad two fingers move the
+      // view and a pinch (it arrives as Ctrl + wheel, in small steps) zooms. A touchpad gesture keeps its kind
+      // until a pause; each notch of a mouse wheel is decided on its own.
       let dx = e.deltaX, dy = e.deltaY;
       if (e.deltaMode === 1) { dx *= 16; dy *= 16; } else if (e.deltaMode === 2) { dx *= 400; dy *= 400; }
-      if (e.ctrlKey || e.metaKey) ed.zoom(Math.exp(-dy * 0.01), e.clientX, e.clientY);
-      else if (e.shiftKey && !dx) { V.x -= dy; applyView(); }                    // Shift + wheel: sideways
-      else { V.x -= dx; V.y -= dy; applyView(); }
+      const pinch = e.ctrlKey || e.metaKey, mouse = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
+      const now = performance.now();
+      if (!wheelG || now - wheelG.t > 250 || mouse) wheelG = { kind: pinch || mouse ? 'zoom' : 'pan' };
+      wheelG.t = now;
+      if (pinch) wheelG.kind = 'zoom';
+      if (wheelG.kind === 'pan') { V.x -= dx; V.y -= dy; applyView(); return; }
+      if (dy) ed.zoom(Math.exp(-Math.max(-240, Math.min(240, dy)) * (pinch ? 0.01 : 0.0018)), e.clientX, e.clientY);
     }, { passive: false });
     document.getElementById('ctx').addEventListener('click', (e) => { const b = e.target.closest('[data-ctx]'); if (b) ctxAction(b.dataset.ctx); });
   };

@@ -8,7 +8,7 @@
   const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
 
   const app = BQ.app = {
-    S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: true, panel: true, dockH: 0 }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
+    S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0 }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
     run: null, lastGood: null, tabs: [], tabIdx: 0,
     hist: { undo: [], redo: [], last: null },
   };
@@ -57,7 +57,7 @@
     const m = S.model, set = new Set(ids);
     m.blocks = m.blocks.filter((b) => !set.has(b.id));
     m.wires = m.wires.filter((w) => !set.has(w.from[0]) && !set.has(w.to[0]));
-    for (const p of m.plots) { for (const k of ['sigs']) if (p[k]) p[k] = p[k].filter((s) => !set.has(s.split(':')[0])); }
+    for (const p of m.plots) { for (const k of ['sigs']) if (p[k]) { const n = p[k].length; p[k] = p[k].filter((s) => !set.has(s.split(':')[0])); if (n && !p[k].length) delete p.manual; } }
   };
   /** Does the output of block `from` come after block `to` (so that a wire from → to closes a loop)? */
   app.closesLoop = (from, to) => {
@@ -249,12 +249,13 @@
     $('#tabAdd').title = t('m_new');
     document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === BQ.lang));
     document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
-    $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim'].filter((k) => !(k === 'plots' && app.docked())).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
+    $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim'].filter((k) => !(k === 'plots' && app.wide())).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
     $('#app').dataset.sheet = S.sheet;
     $('#app').dataset.paneltab = S.tab;
-    const wide = window.innerWidth >= 1100 && window.innerHeight >= 640;
+    const wide = app.wide();
     $('#app').classList.toggle('nopanel', !S.lay.panel);
-    $('#dockTab').hidden = !(wide && !S.lay.dock); $('#dockTab').title = t('dock_show'); $('#dockTab').querySelector('span').textContent = t('tab_plots');
+    $('#dockTab').hidden = !(wide && S.lay.dock === 'off'); $('#dockTab').title = t('dock_show'); $('#dockTab').querySelector('span').textContent = t('tab_plots');
+    document.querySelectorAll('[data-dockpos]').forEach((b) => b.classList.toggle('on', b.dataset.dockpos === S.lay.dock));
     $('#panelTab').title = t('panel_show'); $('#panelHide').title = t('panel_hide');
     document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
   };
@@ -266,8 +267,19 @@
       return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}</span></button>`;
     }).join('');
   };
-  /** Wide screens show the plots under the diagram, so that the parameters and the curves are seen together. */
-  app.docked = () => S.lay.dock && window.innerWidth >= 1100 && window.innerHeight >= 640;
+  /** Wide screens show the plots beside the diagram, so that the parameters and the curves are seen together:
+   *  under it ('bottom'), to its right ('side'), over it ('max') or not at all ('off'). On the other screens
+   *  the plots are a tab of the panel. */
+  app.wide = () => window.innerWidth >= 1100 && window.innerHeight >= 640;
+  app.docked = () => app.wide() && S.lay.dock !== 'off';
+  app.setDock = (pos) => {
+    const L = S.lay;
+    if (pos === 'show') pos = L.last || 'bottom';
+    if (pos === 'max' && L.dock === 'max') pos = L.last || 'bottom';            // the button of the enlarged plots puts them back
+    if (!['bottom', 'side', 'max', 'off'].includes(pos) || pos === L.dock) return;
+    if (pos === 'bottom' || pos === 'side') L.last = pos;
+    L.dock = pos; saveLay(); app.refresh(); BQ.plots.resize(); BQ.editor.fit();
+  };
 
   // ---------------------------------------------------------------------------------------------------
   // Files, link, CSV
@@ -419,7 +431,7 @@
     else if (act === 'closemodal') app.closeModal();
     else if (act === 'new') app.newTab(app.blank());
     else if (act === 'rename') app.renameTab(app.tabIdx);
-    else if (act === 'dock') { S.lay.dock = !S.lay.dock; saveLay(); if (!S.lay.dock && S.lay.panel) S.tab = 'plots'; app.refresh(); BQ.plots.resize(); BQ.editor.fit(); }
+    else if (act === 'dock') app.setDock(S.lay.dock === 'off' ? 'show' : 'off');
     else if (act === 'panel') { S.lay.panel = !S.lay.panel; saveLay(); app.refresh(); BQ.plots.resize(); BQ.editor.fit(); }
     else if (act === 'openfile') $('#fileIn').click();
     else if (act === 'save') app.save();
@@ -450,6 +462,9 @@
     app._lang0 = BQ.lang;
     document.documentElement.lang = BQ.lang;
     try { Object.assign(S.lay, JSON.parse(LS.get('bq.lay')) || {}); } catch (e) { /* first visit */ }
+    if (S.lay.dock === true) S.lay.dock = 'bottom'; else if (S.lay.dock === false) S.lay.dock = 'off';                // the first version kept yes / no
+    if (!['bottom', 'side', 'max', 'off'].includes(S.lay.dock)) S.lay.dock = 'bottom';
+    if (S.lay.dock === 'max') S.lay.dock = S.lay.last === 'side' ? 'side' : 'bottom';                               // a visit never starts with the diagram covered
     // the diagrams of the last visit (one tab each); a diagram that comes by link or by ?ex= opens in a tab of its own
     try { const o = JSON.parse(LS.get('bq.tabs')); if (o && Array.isArray(o.tabs)) { app.tabs = o.tabs.filter((m) => m && m.app === 'bloquitos').map((m) => ({ model: app.normalize(m) })); app.tabIdx = Math.max(0, Math.min(app.tabs.length - 1, +o.active || 0)); } } catch (e) { app.tabs = []; }
     if (!app.tabs.length) { let old = null; try { old = JSON.parse(LS.get('bq.model')); } catch (e) { /* none */ } app.tabs = [{ model: app.normalize(old && old.app === 'bloquitos' ? old : BQ.examples.list()[0].build()) }]; app.tabIdx = 0; }
@@ -461,6 +476,7 @@
     S.plotTab = S.model.ui.plotTab || 'time';
     S.sheet = 'half';
     if (['bloc', 'params', 'plots', 'sim'].includes(q.get('tab'))) S.tab = q.get('tab');
+    if (['time', 'phase', 'meas'].includes(q.get('plot'))) S.plotTab = q.get('plot');                  // ?plot=meas opens that view of the plots
     BQ.editor.init();
     BQ.panel.init();
     BQ.plots.init();
@@ -486,6 +502,8 @@
       if (fam) { S.family = fam.dataset.fam; app.renderPalette(); return; }
       const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .ftab[data-act], .pbar [data-act]');
       if (a && app.action(a.dataset.act, a)) { if (inMenu) closeMenu(); return; }
+      const dp = e.target.closest('[data-dockpos]');
+      if (dp) { app.setDock(dp.dataset.dockpos); return; }
       if (!inMenu) closeMenu();
       if (e.target.id === 'modal') app.closeModal();
     });
@@ -496,13 +514,13 @@
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
       if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) app.redo(); else app.undo(); return; }
-      if (e.key === 'Escape') { if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (inField) e.target.blur(); else if (S.sel.length) app.select(null); return; }
+      if (e.key === 'Escape') { if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (inField) e.target.blur(); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); return; }
       if (inField) return;
       if (BQ.editor.key(e, mod, k)) e.preventDefault();
     }, true);
     document.addEventListener('beforeinput', (e) => { if (e.inputType === 'historyUndo') { e.preventDefault(); app.undo(); } else if (e.inputType === 'historyRedo') { e.preventDefault(); app.redo(); } }, true);
-    let wasDocked = app.docked();
-    window.addEventListener('resize', () => { const d = app.docked(); if (d !== wasDocked) { wasDocked = d; if (d && S.tab === 'plots') S.tab = 'bloc'; app.refresh(); } BQ.editor.resize(); BQ.plots.resize(); });
+    let wasDocked = app.wide();
+    window.addEventListener('resize', () => { const d = app.wide(); if (d !== wasDocked) { wasDocked = d; if (d && S.tab === 'plots') S.tab = 'bloc'; app.refresh(); } BQ.editor.resize(); BQ.plots.resize(); });
     if (root.AppFullscreen) app.fs = root.AppFullscreen.install({ button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen'), exitFullscreen: t('exit_fullscreen'), exitPill: t('exit_pill') }) });
     // palette: a tap adds the block in the middle of the view; dragging it out of the palette places it
     $('#pal').addEventListener('pointerdown', (e) => {
@@ -547,15 +565,21 @@
     split.addEventListener('dblclick', () => { setW(0); LS.set('bq.panelw', ''); app.refresh(); });
     const dock = $('#dock'), dsplit = $('#dockSplit');
     const setH = (h) => { if (h) dock.style.height = Math.round(h) + 'px'; else dock.style.removeProperty('height'); };
-    setH(S.lay.dockH);
+    const setDW = (w) => { if (w) $('#app').style.setProperty('--dock-w', Math.round(w) + 'px'); else $('#app').style.removeProperty('--dock-w'); };
+    setH(S.lay.dockH); setDW(S.lay.dockW);
+    // the bar between the diagram and the plots: their height when they are under it, their width when beside it
     dsplit.addEventListener('pointerdown', (e) => {
       dsplit.setPointerCapture(e.pointerId); dsplit.classList.add('on');
-      const work = dock.parentNode.getBoundingClientRect();
-      const mv = (ev) => { S.lay.dockH = Math.max(150, Math.min(work.height - 190, dock.getBoundingClientRect().bottom - ev.clientY)); setH(S.lay.dockH); BQ.plots.resize(); };
+      const work = dock.parentNode.getBoundingClientRect(), side = S.lay.dock === 'side';
+      const mv = (ev) => {
+        if (side) { S.lay.dockW = Math.max(280, Math.min(work.width - 260, dock.getBoundingClientRect().right - ev.clientX)); setDW(S.lay.dockW); }
+        else { S.lay.dockH = Math.max(150, Math.min(work.height - 190, dock.getBoundingClientRect().bottom - ev.clientY)); setH(S.lay.dockH); }
+        BQ.editor.resize(); BQ.plots.resize();
+      };
       const up = () => { dsplit.classList.remove('on'); dsplit.removeEventListener('pointermove', mv); dsplit.removeEventListener('pointerup', up); saveLay(); };
       dsplit.addEventListener('pointermove', mv); dsplit.addEventListener('pointerup', up);
     });
-    dsplit.addEventListener('dblclick', () => { S.lay.dockH = 0; setH(0); saveLay(); BQ.plots.resize(); });
+    dsplit.addEventListener('dblclick', () => { if (S.lay.dock === 'side') { S.lay.dockW = 0; setDW(0); } else { S.lay.dockH = 0; setH(0); } saveLay(); BQ.editor.resize(); BQ.plots.resize(); });
     // the sheet of the phone: its bar is dragged up and down
     const grab = $('#grab');
     grab.addEventListener('pointerdown', (e) => {

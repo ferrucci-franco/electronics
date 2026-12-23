@@ -83,11 +83,20 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.keyboard.press('Control+z'); await wait(60); ok('Ctrl+Z', await signs() === '+-');
   await pg.keyboard.press('Control+y'); await wait(60); ok('Ctrl+Y', await signs() === '++');
   await pg.keyboard.press('Control+Shift+z'); await pg.keyboard.press('Control+z'); await wait(60); ok('undo once more', await signs() === '+-');
-  // the view: Shift + wheel moves sideways, a double click on the background shows everything
+  // the view: the mouse wheel zooms about the pointer, a touchpad moves it, a double click on the background shows everything
   const v0 = await ev(() => BQ.editor.view());
-  await pg.mouse.move(300, 420); await pg.keyboard.down('Shift'); await pg.mouse.wheel(0, 120); await pg.keyboard.up('Shift'); await wait(60);
-  const v1 = await ev(() => BQ.editor.view());
-  ok('Shift + wheel moves the diagram sideways', Math.abs(v1.x - v0.x) > 50 && Math.abs(v1.y - v0.y) < 1, [v0, v1]);
+  const under = () => ev(([v, x, y]) => { const r = document.getElementById('diag').getBoundingClientRect(), w = BQ.editor.view(); return [(x - r.left - w.x) / w.k, (y - r.top - w.y) / w.k]; }, [0, 300, 200]);
+  const w0 = await under();
+  await pg.mouse.move(300, 200); await pg.mouse.wheel(0, -100); await wait(60);
+  const v1 = await ev(() => BQ.editor.view()), w1 = await under();
+  ok('the mouse wheel zooms in, the point under the pointer stays', v1.k > v0.k * 1.1 && Math.abs(w1[0] - w0[0]) < 0.5 && Math.abs(w1[1] - w0[1]) < 0.5, [v0, v1, w0, w1]);
+  await pg.keyboard.down('Shift'); await pg.mouse.wheel(0, 100); await pg.keyboard.up('Shift'); await wait(60);
+  const v1b = await ev(() => BQ.editor.view());
+  ok('with Shift too: nothing special, it zooms back', Math.abs(v1b.k - v0.k) < 1e-6 * v0.k + 1e-9, [v0, v1b]);
+  await wait(300); await pg.mouse.wheel(12.5, 7.5); await wait(60);
+  const v1c = await ev(() => BQ.editor.view());
+  ok('a touchpad (small steps, sideways too) moves the view', v1c.k === v1b.k && Math.abs(v1c.x - v1b.x + 12.5) < 0.01 && Math.abs(v1c.y - v1b.y + 7.5) < 0.01, [v1b, v1c]);
+  await wait(300);
   await ev(() => BQ.editor.zoom(0.4)); await pg.mouse.dblclick(300, 420); await wait(120);
   const v2 = await ev(() => BQ.editor.view());
   ok('a double click on the background fits the diagram', v2.k > 0.9, v2);
@@ -183,10 +192,30 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('the menu opens', await pg.locator('#menu [data-act=save]').count() === 1);
   await pg.keyboard.press('Escape');
   // plots and panel can be put away
-  await ev(() => BQ.app.action('dock')); await wait(200);
-  ok('plots put away: they are a tab of the panel', await ev(() => !BQ.app.docked() && BQ.app.S.tab === 'plots' && !document.getElementById('dockTab').hidden));
-  await pg.click('#dockTab'); await wait(200);
-  ok('and brought back under the diagram', await ev(() => BQ.app.docked()));
+  const box = (q) => ev((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, q);
+  await pg.click('[data-dockpos=side]'); await wait(250);
+  let cvB = await box('#cv'), dkB = await box('#dock');
+  ok('plots beside the diagram', dkB.x >= cvB.r - 1 && dkB.h > cvB.h && dkB.w > 250 && await ev(() => document.querySelector('[data-dockpos=side]').classList.contains('on')), [cvB, dkB]);
+  ok('there the time plots stand one under the other', await ev(() => !document.getElementById('pvTime').classList.contains('side')));
+  await pg.click('[data-dockpos=max]'); await wait(250);
+  cvB = await box('#cv'); dkB = await box('#dock');
+  ok('plots enlarged: they cover the diagram', dkB.x <= cvB.x && dkB.r >= cvB.r && dkB.y <= cvB.y && dkB.b >= cvB.b, [cvB, dkB]);
+  await pg.keyboard.press('Escape'); await wait(250);
+  ok('Esc puts them back where they were', await ev(() => BQ.app.S.lay.dock === 'side'));
+  await pg.click('[data-dockpos=bottom]'); await wait(250);
+  cvB = await box('#cv'); dkB = await box('#dock');
+  ok('plots under the diagram', dkB.y >= cvB.b - 1 && Math.abs(dkB.w - cvB.w) < 2, [cvB, dkB]);
+  await pg.click('[data-dockpos=off]'); await wait(250);
+  ok('plots hidden: nowhere on the page, the panel keeps its tab, a tab brings them back', await ev(() => !BQ.app.docked() && document.getElementById('plots').offsetParent === null && BQ.app.S.tab !== 'plots' && !document.querySelector('#tabs [data-tab=plots]') && !document.getElementById('dockTab').hidden));
+  await pg.click('#dockTab'); await wait(250);
+  ok('and brought back under the diagram', await ev(() => BQ.app.docked() && BQ.app.S.lay.dock === 'bottom'));
+  // closing every curve leaves no curve (the automatic choice does not come back)
+  const nsig = () => ev(() => document.querySelectorAll('#pChips [data-rmsig]').length);
+  const n0 = await nsig();
+  for (let i = 0; i < n0; i++) { await pg.click('#pChips [data-rmsig]'); await wait(150); }
+  ok('every curve closed: none is left, and a note says so', n0 > 0 && await nsig() === 0 && await ev(() => !document.getElementById('pNote').hidden && document.getElementById('pvTime').hidden), n0);
+  await pg.click('#pNote [data-addsig]'); await wait(120); await pg.click('#menu [data-sig]'); await wait(250);
+  ok('a signal chosen from the note is plotted', await nsig() === 1 && await ev(() => !document.getElementById('pvTime').hidden));
   await pg.click('#panelHide'); await wait(150);
   ok('panel put away', await ev(() => document.getElementById('panel').offsetWidth === 0));
   await pg.click('#panelTab'); await wait(150);
@@ -198,6 +227,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const gph = await pg.locator('#gP').boundingBox();
   await pg.mouse.click(gph.x + gph.width * 0.3, gph.y + gph.height * 0.3); await wait(800);
   ok('a click in the phase plane adds a trajectory', await pg.locator('[data-pact=clearextra]').count() === 1);
+  // measurements: the response with what is measured drawn on it
+  await pg.goto(URL + '?ex=msd'); await wait(900);
+  await pg.click('[data-ptab=meas]'); await wait(400);
+  const an = await ev(() => { const g = document.getElementById('gM'); return { w: g.getBoundingClientRect().width, a: (g.layout.annotations || []).length, s: (g.layout.shapes || []).length }; });
+  ok('measurements: a plot beside the table, with its marks', an.w > 300 && an.s >= 2 && an.a >= 2, an);
+  await pg.click('[data-metric=Tp]'); await wait(300);
+  ok('the row chosen in the table is the one in colour on the plot', await ev(() => document.getElementById('gM').layout.annotations.some((a) => /T<sub>p/.test(a.text) && a.font.size === 13)));
   ok('every text has its translation', (await ev(() => [...BQ.missing])).length === 0, await ev(() => [...BQ.missing]));
   ok('no error in the page', errors.length === 0, errors.slice(0, 4));
   await browser.close(); server.close();

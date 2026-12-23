@@ -435,15 +435,17 @@
     const n = t.length;
     if (n < 3) return null;
     const y0 = y[0], yf = y[n - 1], span = yf - y0, tEnd = t[n - 1];
-    const R = { final: yf, overshoot: NaN, tr5: NaN, Tp: NaN, settled: false };
+    const R = { final: yf, y0, overshoot: NaN, tr5: NaN, Tp: NaN, settled: false, tPeak: NaN, yPeak: NaN, peaks: [] };
     // settled: the last 10 % of the run stays within 2 % of the total excursion
     let mn = Infinity, mx = -Infinity, lo = Infinity, hi = -Infinity;
-    for (let i = 0; i < n; i++) { if (y[i] < mn) mn = y[i]; if (y[i] > mx) mx = y[i]; if (t[i] >= 0.9 * tEnd) { if (y[i] < lo) lo = y[i]; if (y[i] > hi) hi = y[i]; } }
+    let imn = 0, imx = 0;
+    for (let i = 0; i < n; i++) { if (y[i] < mn) { mn = y[i]; imn = i; } if (y[i] > mx) { mx = y[i]; imx = i; } if (t[i] >= 0.9 * tEnd) { if (y[i] < lo) lo = y[i]; if (y[i] > hi) hi = y[i]; } }
     const exc = mx - mn;
     R.settled = exc === 0 || (hi - lo) <= 0.02 * exc;
     if (!(Math.abs(span) > 1e-12 * (1 + Math.abs(yf))) || !R.settled) return R;
     const peak = span > 0 ? mx : mn;
     R.overshoot = Math.max(0, (peak - yf) / span * 100);
+    R.tPeak = t[span > 0 ? imx : imn]; R.yPeak = peak;
     const band = 0.05 * Math.abs(span);
     let k = n - 1;
     while (k > 0 && Math.abs(y[k] - yf) <= band) k--;
@@ -461,6 +463,7 @@
         i++;
       }
     }
+    R.peaks = peaks;
     if (peaks.length >= 2) R.Tp = (peaks[peaks.length - 1] - peaks[0]) / (peaks.length - 1);
     return R;
   }

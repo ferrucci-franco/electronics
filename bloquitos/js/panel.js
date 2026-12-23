@@ -34,11 +34,13 @@
   }
   panel.render = (o) => {
     o = o || {};
-    const A = app(), s = S(), docked = A.docked(), plots = document.getElementById('plots');
-    document.getElementById('app').classList.toggle('docked', docked);
+    const A = app(), s = S(), wide = A.wide(), docked = A.docked(), plots = document.getElementById('plots'), root = document.getElementById('app');
+    root.classList.toggle('docked', docked);
+    root.classList.toggle('dock-side', docked && s.lay.dock === 'side');
+    root.classList.toggle('dock-max', docked && s.lay.dock === 'max');
     const dock = document.getElementById('dock');
     if (docked) { if (plots.parentNode !== dock) dock.appendChild(plots); plots.hidden = false; }
-    if (s.tab === 'plots' && docked) s.tab = 'bloc';
+    if (s.tab === 'plots' && wide) s.tab = 'bloc';
     if (s.tab === 'plots') {
       if (plots.parentNode !== body) { body.innerHTML = ''; body.appendChild(plots); }
       plots.hidden = false; body.dataset.tab = 'plots';
