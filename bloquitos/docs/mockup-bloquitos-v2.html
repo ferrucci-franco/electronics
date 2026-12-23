@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Mockup v2 — Bloquitos, simulateur de diagrammes de blocs (DS 4.6)</title>
+<style>
+/* ===================== Página de revisión ===================== */
+:root{--page:#e6eaf0;--ink:#1d2433;--rv:#2f343c}
+body.dark{--page:#080b12;--ink:#e6ecf8;--rv:#1a1f29}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.review{position:sticky;top:0;z-index:50;height:44px;background:var(--rv);color:#e8ecf2;display:flex;align-items:center;gap:10px;padding:0 14px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.review strong{background:#2196F3;color:#fff;padding:2px 8px;border-radius:4px;font-size:12px;letter-spacing:.4px}
+.review .t{font-weight:600;white-space:nowrap}
+.review .grow{flex:1}
+.review .views{display:flex;background:#454b55;border-radius:8px;padding:2px;gap:2px}
+.review .views button,.review .rb{background:transparent;border:0;color:#dfe5ee;padding:5px 11px;border-radius:6px;font-size:13px;white-space:nowrap}
+.review .views button.on{background:#2196F3;color:#fff}
+.review .rb{background:#454b55}
+.review .rb.on{background:#5c6470}
+.stage{padding:22px 18px 10px;display:flex;flex-direction:column;align-items:center;gap:26px}
+.row{display:flex;gap:24px;align-items:flex-start;justify-content:center;flex-wrap:nowrap}
+.dev{display:flex;flex-direction:column;align-items:center;gap:7px}
+.dev .lab{font-size:12.5px;color:color-mix(in srgb,var(--ink) 65%,transparent);white-space:nowrap}
+.dev .lab b{color:var(--ink)}
+.holder{position:relative}
+.screen{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:#000;box-shadow:0 18px 50px rgba(15,25,45,.28),0 0 0 1px rgba(0,0,0,.25)}
+.screen.desk{border-radius:10px}
+.screen.phone{border-radius:34px;box-shadow:0 18px 50px rgba(15,25,45,.3),0 0 0 9px #1b1e24,0 0 0 10px #444a54}
+.notes{max-width:1100px;margin:6px auto 60px;padding:0 18px;display:grid;grid-template-columns:1.25fr 1fr;gap:26px}
+.notes h3{font-size:15px;margin:4px 0 8px}
+.notes ol,.notes ul{padding-left:0;list-style:none;display:grid;gap:7px}
+.notes li{font-size:13.5px}
+.notes .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#e8590c;color:#fff;font-size:11.5px;font-weight:700;margin-right:6px;vertical-align:1px}
+.notes .card{background:color-mix(in srgb,var(--page) 40%,#fff);border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+body.dark .notes .card{background:#121826}
+.notes .sub{margin-top:14px}
+.notes ul li::before{content:"·";margin-right:6px;font-weight:700}
+.hide-notes .ann{display:none}
+
+/* ===================== La app (UI en francés) ===================== */
+.app{--bg:#ffffff;--bg2:#f4f6f9;--bg3:#e8edf4;--fg:#1d2433;--muted:#6b7585;--border:#d6dde8;
+  --accent:#2196F3;--accent-h:#1976D2;--accent-soft:#e3f1fd;--canvas:#ffffff;--dot:#d3dbe7;
+  --wire:#3a4458;--sym:#1d2433;--sel:#2196F3;--grid:#edf1f6;--axis:#a3adbb;--field:#8f9bad;
+  --chip:#ffffff;--ok:#2f9e44;--warn:#e8590c;--shadow:0 6px 20px rgba(20,30,60,.13);
+  position:absolute;inset:0;background:var(--bg2);color:var(--fg);display:grid;overflow:hidden;
+  font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+body.dark .app{--bg:#111624;--bg2:#0d121e;--bg3:#1a2238;--fg:#e6ecf8;--muted:#9aa5bd;--border:#27324f;
+  --accent:#5aa9f5;--accent-h:#7dbcf7;--accent-soft:#16304d;--canvas:#0f1422;--dot:#26314a;
+  --wire:#a9b6d6;--sym:#dce4f7;--sel:#6db3ff;--grid:#182035;--axis:#4f5b76;--field:#5d6a86;
+  --chip:#151d30;--ok:#51cf66;--warn:#ff922b;--shadow:0 10px 30px rgba(0,0,0,.5)}
+.app .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.app .muted{color:var(--muted)}
+.app .grow{flex:1}
+.app :where(button){background:none;border:0}
+
+/* --- rejillas por modo --- */
+.m-desk{grid-template-columns:minmax(0,1fr) 470px;grid-template-rows:56px minmax(0,1fr) 88px;grid-template-areas:"hdr hdr" "cv panel" "pal pal"}
+.m-port{grid-template-columns:minmax(0,1fr);grid-template-rows:58px minmax(0,1fr) 96px;grid-template-areas:"hdr" "cv" "pal"}
+.m-land{grid-template-columns:86px minmax(0,1fr) 384px 50px;grid-template-rows:minmax(0,1fr);grid-template-areas:"pal cv panel hdr"}
+.hdr{grid-area:hdr}.cv{grid-area:cv}.panel{grid-area:panel}.pal{grid-area:pal}
+
+/* --- encabezado --- */
+.hdr{display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--bg);border-bottom:1px solid var(--border);min-width:0}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;white-space:nowrap}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#26c6da,#1e88e5);display:grid;place-items:center}
+.dtab{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:9px;background:var(--accent);color:#fff;font-weight:600;white-space:nowrap}
+.dtab i{font-style:normal;opacity:.8}
+.dtab.add{background:transparent;color:var(--muted);border:1.5px dashed var(--border);padding:5px 11px}
+.hbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--border);border-radius:9px;background:var(--bg);white-space:nowrap}
+.hbtn.sq{width:36px;height:36px;justify-content:center;padding:0}
+.langs{display:flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.langs span{padding:7px 10px;font-weight:600;font-size:12.5px}
+.langs span.on{background:var(--accent);color:#fff}
+.m-port .hdr{padding:0 10px;margin:8px 8px 0;border:1px solid var(--border);border-radius:14px}
+.m-land .hdr{flex-direction:column;justify-content:flex-start;padding:10px 0;gap:10px;border-bottom:0;border-left:1px solid var(--border)}
+.only-desk,.only-port,.only-land,.only-phone{display:none!important}
+.m-desk .only-desk,.m-port .only-port,.m-land .only-land{display:inline-flex!important}
+.m-port .only-phone,.m-land .only-phone{display:inline-flex!important}
+
+/* --- lienzo del diagrama --- */
+.cv{position:relative;min-width:0;min-height:0;background:var(--canvas);background-image:radial-gradient(var(--dot) 1.1px,transparent 1.2px);background-size:20px 20px;overflow:hidden}
+.m-desk .cv{margin:8px 0 8px 8px;border:1px solid var(--border);border-radius:12px}
+.m-port .cv{margin:8px 8px 8px;border:1px solid var(--border);border-radius:14px}
+.m-land .cv{margin:8px 4px 8px 0;border:1px solid var(--border);border-radius:12px}
+.diag{position:absolute;inset:0;width:100%;height:100%}
+.m-port.sheet .diag{height:48%}
+.chips{position:absolute;left:10px;top:10px;display:flex;gap:6px;z-index:2}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:var(--chip);font-weight:600;font-size:12.5px}
+.chip .d{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.chip.on{border-color:var(--accent)}.chip.on .d{background:var(--accent)}
+.btl{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:2;align-items:center}
+.ibox{width:38px;height:38px;border:1px solid var(--border);border-radius:10px;background:var(--chip);display:grid;place-items:center;color:var(--muted);font-size:17px}
+.status{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--chip);font-weight:600;font-size:12.5px;white-space:nowrap}
+.status .d{width:9px;height:9px;border-radius:50%;background:var(--ok)}
+.status.bad .d{background:var(--warn)}
+.zoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.m-port .zoom{flex-direction:row}
+.m-port.sheet .btl,.m-port.sheet .zoom,.m-port.sheet .openbtn{display:none}
+.openbtn{position:absolute;right:10px;bottom:56px;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;background:var(--accent);color:#fff!important;font-weight:700;box-shadow:var(--shadow)}
+.m-desk .openbtn,.m-land .openbtn{display:none}
+
+/* elementos del diagrama (SVG) */
+.diag .shape{fill:var(--canvas);stroke:var(--sym);stroke-width:1.7}
+.diag .btxt{fill:var(--sym);font-size:14px;font-weight:600;text-anchor:middle}
+.diag .ptxt{fill:var(--muted);font-size:11.5px;text-anchor:middle}
+.diag .wire{fill:none;stroke:var(--wire);stroke-width:1.8;stroke-linejoin:round}
+.diag .wire.wsel{stroke:var(--sel);stroke-width:3.2}
+.diag .hit{fill:none;stroke:transparent;stroke-width:16;cursor:pointer;pointer-events:stroke}
+.diag .wl{font-size:12.5px;text-anchor:middle;font-weight:600}
+.diag .wl .u{font-weight:400;fill:var(--muted)}
+.diag .sgn{fill:var(--sym);font-size:14px;font-weight:700;text-anchor:middle}
+.diag .blk{cursor:pointer}
+.diag .blk.bsel .shape{stroke:var(--sel);stroke-width:3}
+.diag .blk.bsel .halo{display:block}
+.diag .halo{display:none;fill:none;stroke:var(--accent-soft);stroke-width:12}
+.diag .dot{fill:var(--wire)}
+.diag .vchip{fill:var(--chip);stroke:var(--border);stroke-width:1}
+
+.tool{position:absolute;z-index:4;display:flex;align-items:center;gap:4px;padding:5px;background:var(--bg);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);white-space:nowrap;font-size:12.5px}
+.tool .tt{padding:0 6px 0 4px;font-weight:700}
+.tool .tt .u{font-weight:400;color:var(--muted)}
+.tool button{padding:6px 9px;border-radius:8px;background:var(--bg2);font-weight:600}
+.tool button.pri{background:var(--accent);color:#fff}
+.tool .sep{width:1px;align-self:stretch;background:var(--border);margin:0 2px}
+.tool .lbl{color:var(--muted);padding:0 2px}
+.m-port .tool,.m-land .tool{flex-wrap:wrap;max-width:calc(100% - 16px);row-gap:5px}
+
+/* --- paleta de bloques --- */
+.pal{display:flex;align-items:stretch;gap:0;background:var(--bg);border-top:1px solid var(--border);min-width:0;min-height:0}
+.fams{display:flex;flex-direction:column;justify-content:center;gap:0;padding:4px 8px;border-right:1px solid var(--border);flex:0 0 auto}
+.fam{display:flex;align-items:center;gap:6px;padding:1px 9px;border-radius:7px;font-size:12px;line-height:14px;font-weight:600;color:var(--muted);white-space:nowrap;text-align:left}
+.fam.on{background:var(--accent);color:#fff}
+.tools,.blocks{display:flex;align-items:center;gap:4px;padding:6px 8px}
+.tools{border-right:1px solid var(--border);flex:0 0 auto}
+.blocks{overflow-x:auto;overflow-y:hidden;flex:1;scrollbar-width:thin}
+.pb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:76px;height:70px;padding:4px 6px;border-radius:10px;color:var(--fg);flex:0 0 auto}
+.pb svg{width:30px;height:30px;color:var(--sym)}
+.pb span{font-size:11.5px;white-space:nowrap}
+.pb.on{outline:2px solid var(--accent);background:var(--accent-soft)}
+.pb:hover{background:var(--bg3)}
+.m-port .pal{margin:0 8px 8px;border:1px solid var(--border);border-radius:16px}
+.m-port .fams{padding:4px 6px}
+.m-port .fam{font-size:10.5px;padding:1px 7px;line-height:13px}
+.m-port .pb{min-width:62px;height:72px}
+.m-port .pb span{font-size:10.5px}
+.m-port .tools .pb span{display:none}
+.m-port .tools .pb{min-width:46px}
+.m-land .pal{flex-direction:column;border-top:0;border-right:1px solid var(--border)}
+.m-land .fams{border-right:0;border-bottom:1px solid var(--border);padding:6px 5px}
+.m-land .fam{font-size:9.5px;padding:2px 5px;white-space:normal;line-height:1.15}
+.m-land .tools{display:none}
+.m-land .blocks{flex-direction:column;overflow-x:hidden;overflow-y:auto;padding:6px 4px}
+.m-land .pb{min-width:0;width:74px;height:58px}
+.m-land .pb svg{width:24px;height:24px}
+.m-land .pb span{font-size:9.5px}
+
+/* --- panel / hoja --- */
+.panel{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg);border-left:1px solid var(--border)}
+.m-desk .panel{margin:8px 8px 8px 8px;border:1px solid var(--border);border-radius:12px}
+.m-land .panel{margin:8px 0;border:1px solid var(--border);border-radius:12px}
+.m-port .panel{position:absolute;left:0;right:0;bottom:0;height:57%;z-index:6;border:1px solid var(--border);border-radius:18px 18px 0 0;box-shadow:0 -8px 28px rgba(15,25,45,.18);transform:translateY(104%);transition:transform .25s}
+.m-port.sheet .panel{transform:none}
+.grab{display:none;height:16px;place-items:center}
+.grab::before{content:"";width:42px;height:5px;border-radius:3px;background:var(--border)}
+.m-port .grab{display:grid}
+.ptabs{display:flex;align-items:center;gap:8px;padding:8px 10px 6px}
+.seg{display:flex;background:var(--bg3);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:6px 14px;border-radius:8px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button.on{background:var(--accent);color:#fff}
+.m-land .seg button{padding:5px 10px;font-size:12px}
+.pbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.pbody.scroll{overflow-y:auto;padding:4px 12px 14px}
+.player{display:flex;flex-direction:column;gap:6px;margin:2px 10px 6px;padding:6px 8px;border:1px solid var(--border);border-radius:12px;background:var(--bg2)}
+.prow1,.prow2{display:flex;align-items:center;gap:8px;min-width:0}
+.prow2{border-top:1px dashed var(--border);padding-top:6px}
+.prow2 input[type=range]{flex:1;min-width:40px;accent-color:var(--accent)}
+.swk{width:34px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(90deg,#1565c0,#ae3ec9,#f76707)}
+.m-land .prow2{gap:5px}.m-land .prow2 .ck{display:none}
+.diag .ptxt.swept{fill:var(--accent);font-weight:700}
+.diag .blk.swept:not(.bsel) .shape{stroke:var(--accent);stroke-dasharray:5 3;stroke-width:2.2}
+.swbox{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent);font-size:12.5px}
+.seg.two{display:grid;grid-template-columns:1fr 1fr}
+.ptable{display:grid;gap:6px}
+.prr{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(50px,1fr) 70px 46px 34px;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:10px}
+.prr.on{border-color:var(--accent);background:var(--accent-soft)}
+.prn{display:flex;flex-direction:column;min-width:0}
+.prn b{font-size:14px}.prn span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prr .num{width:70px}
+.prr input[type=range]{width:100%;accent-color:var(--accent)}
+.prr input:disabled{opacity:.45}
+.swbtn{width:32px;height:30px;border-radius:8px;border:1px solid var(--border)!important;font-size:15px;font-weight:700;color:var(--muted)}
+.swbtn.on{background:linear-gradient(90deg,#1565c0,#ae3ec9,#f76707)!important;color:#fff;border-color:transparent!important}
+.swcfg{display:grid;gap:8px;margin:-2px 0 4px 12px;padding:8px 10px;border-left:3px solid var(--accent);background:var(--bg2);border-radius:0 10px 10px 0}
+.swsum.on{border-color:var(--accent)}
+.m-port .prr{grid-template-columns:minmax(0,1fr) 64px 40px 32px;gap:6px}
+.m-port .prr input[type=range]{display:none}
+.m-land .prr{grid-template-columns:minmax(0,1fr) 62px 40px 32px;gap:5px}
+.m-land .prr input[type=range]{display:none}
+.m-land .seg button{padding:5px 7px;font-size:11.5px}
+.swk{border:0;cursor:pointer}
+select.axsel{background:var(--bg);color:var(--fg)}
+.player .ib{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:var(--bg);border:1px solid var(--border)}
+.player .ib.play{background:var(--accent);color:#fff;border-color:var(--accent);font-size:13px}
+.player input[type=range]{flex:1;min-width:40px;accent-color:var(--accent)}
+.player .tread{min-width:78px;text-align:right;font-weight:600;font-size:12.5px}
+.player select{border:1px solid var(--border);border-radius:8px;background:var(--bg);padding:5px 4px;font-size:12.5px}
+.m-land .player{margin:2px 8px 4px;gap:5px;padding:4px 6px}
+.m-land .player .ib{width:30px;height:30px}
+.m-land .player .tread{min-width:66px;font-size:12px}
+.plottabs{display:flex;align-items:center;gap:6px;padding:0 10px 6px}
+.pt{padding:5px 11px;border-radius:999px;border:1px solid var(--border);font-weight:600;font-size:12.5px;white-space:nowrap;color:var(--muted)}
+.pt.on{background:var(--accent-soft);border-color:var(--accent);color:var(--fg)}
+.pt.add{width:30px;padding:5px 0;text-align:center}
+.tg{padding:5px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.tg.on{border-color:var(--accent);color:var(--accent)}
+.plots{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 10px 10px}
+.cell{flex:1;min-height:0;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--bg)}
+.cellhead{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+.ctype{font-weight:700;font-size:12px;letter-spacing:.3px;text-transform:uppercase;color:var(--muted);white-space:nowrap;margin-right:2px}
+.sch{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid var(--border);font-size:12px;white-space:nowrap;font-weight:600}
+.sch::before{content:"";width:10px;height:3px;border-radius:2px;background:var(--c,transparent)}
+.sch.add::before{display:none}
+.sch i{font-style:normal;color:var(--muted);cursor:pointer;margin-left:1px}
+.sch.add{color:var(--accent);border-style:dashed}
+.axsel{padding:3px 8px;border-radius:7px;border:1px solid var(--border);font-weight:600;font-size:12px;white-space:nowrap}
+.ck{display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;color:var(--fg)}
+.ck input{accent-color:var(--accent)}
+.pbox{position:relative;flex:1;min-height:0}
+.pbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fit{position:absolute;right:8px;top:6px;display:flex;gap:4px;opacity:.55}
+.fit button{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:var(--bg);font-size:13px;display:grid;place-items:center}
+.m-port .fit button,.m-land .fit button{width:32px;height:32px}
+.hint{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--bg) 88%,transparent);border:1px solid var(--border);font-size:11.5px;color:var(--muted);white-space:nowrap;pointer-events:none}
+.badge{position:absolute;left:62px;top:8px;padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--fg);font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none}
+
+/* pestañas Bloc y Simulation */
+.sec{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:10px}
+.sec h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:8px}
+.bhead{display:flex;align-items:center;gap:12px;margin-top:8px}
+.bico{width:48px;height:48px;border-radius:12px;background:var(--accent-soft);display:grid;place-items:center;color:var(--sym)}
+.bico svg{width:34px;height:34px}
+.bhead b{font-size:16px}
+.fld{display:grid;gap:4px;margin-top:10px}
+.fld label{font-size:12px;color:var(--muted);font-weight:600}
+.prow{display:flex;align-items:center;gap:8px}
+.prow input[type=range]{flex:1;accent-color:var(--accent)}
+.num,.txt{width:84px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);text-align:right}
+.txt{width:100%;text-align:left}
+.unit{color:var(--muted);min-width:44px}
+.io{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.io div{border:1px solid var(--border);border-radius:10px;padding:7px 9px;background:var(--bg2)}
+.io .muted{display:block;font-size:11px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.btn{padding:7px 12px;border-radius:9px;border:1px solid var(--border);background:var(--bg);font-weight:600;white-space:nowrap}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn[disabled]{opacity:.55;cursor:default}
+.small{font-size:12px}
+.seg.wide{display:grid;grid-template-columns:repeat(4,1fr)}
+.seg.wide button{padding:6px 4px}
+.dyn dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px}
+.dyn dt{color:var(--muted)}
+.empty{margin:16px 4px;color:var(--muted)}
+.empty b{color:var(--fg)}
+
+/* anotaciones de la maqueta */
+.ann{position:absolute;z-index:20;width:26px;height:26px;border-radius:50%;background:#e8590c;color:#fff;font:700 13px/26px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 3px rgba(232,89,12,.25),0 3px 8px rgba(0,0,0,.3);pointer-events:none}
+</style>
+</head>
+<body>
+
+<div class="review">
+  <strong>MAQUETA v2</strong>
+  <span class="t">Bloquitos · simulateur de diagrammes de blocs · DS 4.6</span>
+  <span class="grow"></span>
+  <div class="views" id="views">
+    <button data-v="all" class="on">Las tres vistas</button>
+    <button data-v="desk">Computadora</button>
+    <button data-v="port">Teléfono vertical</button>
+    <button data-v="land">Teléfono horizontal</button>
+  </div>
+  <button class="rb on" id="notesBtn">Anotaciones ①–⑦</button>
+  <button class="rb" id="themeBtn">Tema oscuro</button>
+</div>
+
+<div class="stage" id="stage"></div>
+
+<div class="notes">
+  <div class="card">
+    <h3>Decisiones que muestra la maqueta</h3>
+    <ol>
+      <li><span class="n">1</span><b>Barra de bloques por familias</b> (Sources, Opérations, Continu, Non linéaire, Discret), con las herramientas Sélection / Fil / Effacer, como circuit-simulator. En pantalla ancha, el nombre bajo cada ícono.</li>
+      <li><span class="n">2</span><b>Sin bloques Scope.</b> La app guarda todas las señales. Tocar un cable abre «Tracer dans…» y «Renommer» (nombre y unidad, que llegan a los ejes, al CSV y al .mat).</li>
+      <li><span class="n">3</span><b>Panel Bloc · Paramètres · Tracés · Simulation.</b> Computadora: acoplado a la derecha, y «Empiler» muestra dos tracés a la vez. Teléfono: hoja inferior, un tracé por vez.</li>
+      <li><span class="n">4</span><b>Reproductor común</b> (⟲, ▶, tiempo, velocidad). Mueve a la vez el cursor de los temporales, el punto del plano de fases y los valores sobre los cables.</li>
+      <li><span class="n">5</span><b>Plano de fases</b> con campo de vectores (2 estados, entrada constante) y flechas x→ y dx/dt. Tocar el plano lanza una trayectoria desde ese punto.</li>
+      <li><span class="n">6</span><b>Valores en vivo sobre los cables</b> (chip «Valeurs»), como los rótulos de circuit-simulator. Con un barrido, muestran la curva resaltada.</li>
+      <li><span class="n">7</span><b>Barrido en un solo lugar: pestaña «Paramètres».</b> Todos los parámetros del esquema (F, m, c, k, v₀, x₀) en una tabla, con su valor y su deslizador; ⇄ en una línea elige el parámetro barrido y despliega ahí mismo plage (de, à, nombre, lineal o log) o lista. No hace falta recorrer los bloques: «Balayer» en un bloque y la insignia del reproductor solo llevan a esa pestaña. Las curvas se superponen en todos los tracés con un degradé de color; un segundo deslizador en el reproductor resalta una (las demás se atenúan) y los valores del diagrama la siguen. El tracé «3 · Balayage» da una magnitud en función del parámetro (dépassement, temps de réponse à 5 %, pseudo-période, valeur finale), con la curva teórica del 2.º orden superpuesta.</li>
+    </ol>
+    <h3 class="sub">Qué probar</h3>
+    <ul>
+      <li>Tocar un bloque (k, c, 1/m, un integrador): pestaña Bloc, mover el deslizador y ver cambiar las tres vistas.</li>
+      <li>Simulation → Euler con h = 0,1 s: la espiral del plano de fases se abre. Verlet o RK4: vuelve.</li>
+      <li>Pestaña Paramètres (abierta en el teléfono vertical de la izquierda): ⇄ en k, luego Liste o Échelle log.</li>
+      <li>Barrido (activo al abrir): mover el deslizador «c» del reproductor; tocar un punto del tracé Balayage; cambiar la magnitud (Dépassement, Pseudo-période…).</li>
+      <li>Simulation → Euler con h = 0,1 s y mirar el tracé Balayage: los puntos se separan de la teoría.</li>
+      <li>Tocar el plano de fases (varias veces), «Empiler», un cable del diagrama → «Tracer dans».</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>A decidir</h3>
+    <ul>
+      <li>Dominio propio (bloquitos.com) o solo ferrucci-lab.com/bloquitos/.</li>
+      <li>Valores sobre los cables: ¿siempre o solo con el chip / en pausa?</li>
+      <li>¿Un bloc «Afficheur» (valor numérico en el diagrama) además de los tracés?</li>
+      <li>Reproductor en computadora: ¿dentro del panel (como aquí) o sobre el diagrama?</li>
+      <li>Orientación de los bloques: ¿libre, o solo izquierda→derecha y derecha→izquierda (retroalimentación)?</li>
+      <li>Tema por defecto: claro (unditas) u oscuro (circuit-simulator).</li>
+      <li>Barrido de dos parámetros (familia de curvas × color): ¿hace falta en el curso?</li>
+      <li>Máximo de corridas por barrido (aquí 20).</li>
+    </ul>
+    <h3 class="sub">Límites de la maqueta</h3>
+    <ul>
+      <li>Un solo modelo (masse-ressort-amortisseur); la paleta no agrega bloques.</li>
+      <li>«Auto» es RK4 de paso fino, no Dormand–Prince.</li>
+      <li>CSV funciona; .mat, .mo y «Ouvrir dans unditas» están inactivos.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ====================================================================
+   Modelo compartido por las cuatro pantallas:  m·ẍ = F − c·ẋ − k·x
+   ==================================================================== */
+const M = {
+  p: { F: 10, m: 1, c: 1.5, k: 20, x0: 0, v0: 0 },
+  T: 8, method: 'auto', h: 0.1,
+  sweep: { on: true, key: 'c', mode: 'range', from: 0.5, to: 6, n: 8, log: false, txt: '0,5 ; 1,5 ; 4', sel: 3, dim: true, metric: 'D', theory: true, ms: 0 },
+  extra: [], run: null, sweepRuns: [],
+  t: 0, playing: true, speed: 1, hold: 0,
+  timeSignals: ['x', 'v'],
+  showValues: true, showField: true, showX: true, showDx: true,
+};
+const SIG = {
+  F:  { n: 'F',   u: 'N' },
+  sF: { n: 'ΣF',  u: 'N' },
+  a:  { n: 'a',   u: 'm/s²' },
+  v:  { n: 'v',   u: 'm/s' },
+  x:  { n: 'x',   u: 'm' },
+  cv: { n: 'c·v', u: 'N' },
+  kx: { n: 'k·x', u: 'N' },
+};
+const SIG_ORDER = ['x', 'v', 'a', 'F', 'sF', 'cv', 'kx'];
+const COL = {
+  light: { x: '#1e88e5', v: '#e8590c', a: '#2f9e44', F: '#7048e8', sF: '#c2255c', cv: '#0c8599', kx: '#d9480f',
+           grad: ['#1565c0', '#5f3dc4', '#ae3ec9', '#e64980', '#f76707'], extra: ['#7950f2', '#e64980', '#12b886', '#f59f00', '#868e96', '#15aabf'] },
+  dark:  { x: '#64b5f6', v: '#ff922b', a: '#69db7c', F: '#9775fa', sF: '#f783ac', cv: '#3bc9db', kx: '#ffa94d',
+           grad: ['#74c0fc', '#9775fa', '#e599f7', '#faa2c1', '#ffa94d'], extra: ['#b197fc', '#f783ac', '#63e6be', '#ffd43b', '#adb5bd', '#66d9e8'] },
+};
+const isDark = () => document.body.classList.contains('dark');
+const pal = () => (isDark() ? COL.dark : COL.light);
+const hex2 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function gradCol(u) {
+  const g = pal().grad, x = Math.max(0, Math.min(1, u)) * (g.length - 1), i = Math.min(g.length - 2, Math.floor(x)), f = x - i;
+  const a = hex2(g[i]), b = hex2(g[i + 1]);
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')})`;
+}
+const sweepCol = (i, n) => gradCol(n > 1 ? i / (n - 1) : 0.5);
+/* todos los parámetros del esquema, en un solo lugar (pestaña Paramètres) */
+const PARAMS = [
+  { key: 'F',  sym: 'F',  blk: 'F',    bn: 'Échelon',     what: 'amplitude',          u: 'N',     lo: 0,    hi: 30, st: 0.5,  sw: [2, 20, 5, false] },
+  { key: 'm',  sym: 'm',  blk: 'm',    bn: 'Gain 1/m',    what: 'masse',              u: 'kg',    lo: 0.2,  hi: 5,  st: 0.1,  sw: [0.25, 4, 7, true] },
+  { key: 'c',  sym: 'c',  blk: 'c',    bn: 'Gain c',      what: 'amortissement',      u: 'N·s/m', lo: 0,    hi: 10, st: 0.1,  sw: [0.5, 6, 8, false] },
+  { key: 'k',  sym: 'k',  blk: 'k',    bn: 'Gain k',      what: 'raideur',            u: 'N/m',   lo: 1,    hi: 80, st: 1,    sw: [5, 80, 7, true] },
+  { key: 'v0', sym: 'v₀', blk: 'int1', bn: 'Intégrateur', what: 'condition initiale', u: 'm/s',   lo: -5,   hi: 5,  st: 0.1,  sw: [-2, 2, 5, false] },
+  { key: 'x0', sym: 'x₀', blk: 'int2', bn: 'Intégrateur', what: 'condition initiale', u: 'm',     lo: -2,   hi: 2,  st: 0.05, sw: [-0.5, 1, 7, false] },
+];
+const PK = Object.fromEntries(PARAMS.map((q) => [q.key, q]));
+const SWU = Object.fromEntries(PARAMS.map((q) => [q.key, q.u]));
+const SWBLK = Object.fromEntries(PARAMS.map((q) => [q.key, q.blk]));
+const symOf = (k) => PK[k].sym;
+
+const fmt = (v, d = 3) => {
+  if (!isFinite(v)) return '—';
+  if (Math.abs(v) < 1e-9) return '0';
+  let s = Math.abs(v) < 1e-3 ? v.toExponential(Math.max(0, d - 2)) : String(Number(v.toPrecision(d)));
+  if (s.includes('e')) s = Number(v).toExponential(1);
+  return s.replace('.', ',').replace('-', '−');
+};
+const fmtT = (t) => t.toFixed(2).replace('.', ',') + ' s';
+const parseNum = (s) => Number(String(s).replace(',', '.').replace('−', '-'));
+
+/* ---------- integración ---------- */
+function simulate(p, x0, v0) {
+  const T = M.T, meth = M.method, auto = meth === 'auto';
+  const h = auto ? 0.002 : Math.max(1e-3, M.h);
+  const n = Math.ceil(T / h - 1e-9), every = auto ? 5 : 1;
+  const f = (x, v) => (p.F - p.c * v - p.k * x) / p.m;
+  const t = [0], X = [x0], V = [v0];
+  let x = x0, v = v0, div = false;
+  for (let i = 1; i <= n; i++) {
+    const hh = Math.min(h, T - (i - 1) * h);
+    if (meth === 'euler') { const a = f(x, v); x += hh * v; v += hh * a; }
+    else if (meth === 'verlet') { const vh = v + 0.5 * hh * f(x, v); x += hh * vh; v = vh + 0.5 * hh * f(x, vh); }
+    else {
+      const k1x = v, k1v = f(x, v);
+      const k2x = v + 0.5 * hh * k1v, k2v = f(x + 0.5 * hh * k1x, v + 0.5 * hh * k1v);
+      const k3x = v + 0.5 * hh * k2v, k3v = f(x + 0.5 * hh * k2x, v + 0.5 * hh * k2v);
+      const k4x = v + hh * k3v, k4v = f(x + hh * k3x, v + hh * k3v);
+      x += hh / 6 * (k1x + 2 * k2x + 2 * k3x + k4x); v += hh / 6 * (k1v + 2 * k2v + 2 * k3v + k4v);
+    }
+    if (!isFinite(x) || Math.abs(x) > 1e6) { div = true; break; }
+    if (i % every === 0 || i === n) { t.push(Math.min(T, i * h)); X.push(x); V.push(v); }
+  }
+  // ¿la amplitud crece? (método explícito con un paso demasiado grande)
+  const xe = p.F / p.k, w0 = Math.sqrt(p.k / p.m), N = X.length;
+  const dev = (i) => Math.hypot(X[i] - xe, V[i] / w0);
+  const avg = (a, b) => { let s = 0, c = 0; for (let i = Math.floor(a * N); i < Math.floor(b * N); i++) { s += dev(i); c++; } return c ? s / c : 0; };
+  const grow = !div && N > 20 && avg(0.8, 1) > 1.05 * avg(0.2, 0.4);
+  return { p: { ...p }, t, x: X, v: V, div, grow, steps: n };
+}
+function sigVal(run, key, i) {
+  const p = run.p, x = run.x[i], v = run.v[i];
+  switch (key) {
+    case 'x': return x; case 'v': return v; case 'F': return p.F;
+    case 'a': return (p.F - p.c * v - p.k * x) / p.m;
+    case 'sF': return p.F - p.c * v - p.k * x;
+    case 'cv': return p.c * v; case 'kx': return p.k * x;
+  }
+  return NaN;
+}
+function sigAt(run, key, t) {
+  const T = run.t, n = T.length;
+  if (t > T[n - 1] + 1e-12) return NaN;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid] <= t) lo = mid; else hi = mid; }
+  const span = T[hi] - T[lo], f = span > 0 ? (t - T[lo]) / span : 0;
+  return sigVal(run, key, lo) * (1 - f) + sigVal(run, key, hi) * f;
+}
+function sweepVals() {
+  const s = M.sweep;
+  const pos = !['v0', 'x0'].includes(s.key);
+  if (s.mode === 'list') return s.txt.split(/[;\s]+/).map(parseNum).filter((v) => isFinite(v) && (!pos || v > 0)).slice(0, 20);
+  const n = Math.max(2, Math.min(20, Math.round(s.n) || 2)), a = s.from, b = s.to, out = [];
+  if (!isFinite(a) || !isFinite(b) || (pos && !(a > 0 && b > 0))) return [];
+  if (s.log && !(a > 0 && b > 0)) s.log = false;
+  for (let i = 0; i < n; i++) { const u = i / (n - 1); out.push(s.log ? a * Math.pow(b / a, u) : a + (b - a) * u); }
+  return out;
+}
+/* magnitudes de una corrida (sobre x); valeur finale = régimen permanente calculado (x = F/k) */
+function metrics(r) {
+  const X = r.x, T = r.t, N = X.length, x0 = X[0], xf = r.p.F / r.p.k, span = xf - x0;
+  let mx = -Infinity; for (const v of X) if (v > mx) mx = v;
+  const D = Math.abs(span) > 1e-9 ? Math.max(0, (mx - xf) / span * 100) : NaN;
+  let last = -1; const tol = 0.05 * Math.abs(span);
+  for (let i = 0; i < N; i++) if (Math.abs(X[i] - xf) > tol) last = i;
+  const tr = last < 0 ? 0 : last < N - 1 ? T[last + 1] : NaN;
+  const pk = []; for (let i = 1; i < N - 1 && pk.length < 2; i++) if (X[i] > X[i - 1] && X[i] >= X[i + 1] && X[i] > xf) pk.push(T[i]);
+  return { D, tr, Tp: pk.length === 2 ? pk[1] - pk[0] : NaN, xf };
+}
+/* teoría del 2.º orden, con el parámetro barrido reemplazado */
+function theo(metric, val) {
+  if (['v0', 'x0'].includes(M.sweep.key)) return NaN;   // las fórmulas suponen salida desde el reposo
+  const p = { ...M.p, [M.sweep.key]: val }, w0 = Math.sqrt(p.k / p.m), xi = p.c / (2 * Math.sqrt(p.k * p.m));
+  if (metric === 'D') return xi < 1 ? 100 * Math.exp(-Math.PI * xi / Math.sqrt(1 - xi * xi)) : 0;
+  if (metric === 'Tp') return xi < 1 ? 2 * Math.PI / (w0 * Math.sqrt(1 - xi * xi)) : NaN;
+  if (metric === 'tr') return xi < 0.7 ? 3 / (xi * w0) : NaN;
+  return p.F / p.k;
+}
+const METRIC = {
+  D:  { n: 'Dépassement', u: '%', th: 'théorie : 100·exp(−πξ/√(1−ξ²))' },
+  tr: { n: 'Temps de réponse à 5 %', u: 's', th: 'théorie (approx.) : 3/(ξω₀)' },
+  Tp: { n: 'Pseudo-période', u: 's', th: 'théorie : 2π/(ω₀√(1−ξ²))' },
+  xf: { n: 'Valeur finale de x', u: 'm', th: 'théorie : F/k' },
+};
+function resim() {
+  const t0 = performance.now();
+  M.run = simulate(M.p, M.p.x0, M.p.v0);
+  M.sweepRuns = M.sweep.on ? sweepVals().map((val) => { const q = { ...M.p, [M.sweep.key]: val }; return Object.assign(simulate(q, q.x0, q.v0), { sv: val }); }) : [];
+  for (const r of M.sweepRuns) r.met = metrics(r);
+  M.sweep.sel = Math.max(0, Math.min(M.sweepRuns.length - 1, M.sweep.sel));
+  for (const e of M.extra) e.run = simulate(M.p, e.x0, e.v0);
+  M.sweep.ms = performance.now() - t0;
+  computeExtents();
+}
+const sweeping = () => M.sweep.on && M.sweepRuns.length > 0;
+function plotRuns() { return sweeping() ? M.sweepRuns : [M.run]; }
+function liveRun() { return sweeping() ? M.sweepRuns[M.sweep.sel] : M.run; }
+function computeExtents() {
+  const runs = plotRuns();
+  // por unidad, para los temporales
+  M.ext = {};
+  for (const key of SIG_ORDER) {
+    let lo = Infinity, hi = -Infinity;
+    for (const r of runs) for (let i = 0; i < r.t.length; i += 2) { const y = sigVal(r, key, i); if (y < lo) lo = y; if (y > hi) hi = y; }
+    M.ext[key] = [lo, hi];
+  }
+  // plano de fases
+  let x0 = Infinity, x1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  const all = runs.concat(M.extra.map((e) => e.run));
+  for (const r of all) for (let i = 0; i < r.t.length; i += 2) {
+    const x = r.x[i], v = r.v[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (v < v0) v0 = v; if (v > v1) v1 = v;
+  }
+  const xe = M.p.F / M.p.k;
+  x0 = Math.min(x0, 0, xe); x1 = Math.max(x1, 0, xe); v0 = Math.min(v0, 0); v1 = Math.max(v1, 0);
+  const px = (x1 - x0) * 0.12 || 0.1, pv = (v1 - v0) * 0.12 || 0.1;
+  M.phase = { x: [x0 - px, x1 + px], v: [v0 - pv, v1 + pv] };
+}
+
+/* ====================================================================
+   Íconos de la paleta
+   ==================================================================== */
+function wave(fn, n = 40) {
+  let d = '';
+  for (let i = 0; i <= n; i++) { const u = i / n; d += (i ? 'L' : 'M') + (3 + 22 * u).toFixed(1) + ' ' + (14 - 7 * fn(u)).toFixed(1); }
+  return d;
+}
+const TX = (s, size = 9, y = 17.5) => `<text x="14" y="${y}" text-anchor="middle" font-size="${size}" font-weight="700" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">${s}</text>`;
+const BOX = '<rect x="3.5" y="6" width="21" height="16" rx="3"/>';
+const CIR = '<circle cx="14" cy="14" r="9"/>';
+const ICON = {
+  select: '<path d="M8 4l12 9-5.5 1.2L18 21l-2.6 1.2-3-6.6L8 19z" fill="currentColor" stroke="none"/>',
+  wire: '<path d="M5 21V12h18"/><circle cx="5" cy="21" r="2.2" fill="currentColor"/><circle cx="23" cy="12" r="2.2" fill="currentColor"/>',
+  erase: '<path d="M6 18l9-10 7 6-7 8H9z"/><path d="M12 22h11"/>',
+  step: '<path d="M3 21h8V7h14"/>',
+  const: BOX + TX('C', 10),
+  sine: `<path d="${wave((u) => Math.sin(2 * Math.PI * u * 1.25))}"/>`,
+  ramp: '<path d="M3 21L25 7"/>',
+  square: '<path d="M3 19h5V9h6v10h6V9h5"/>',
+  chirp: `<path d="${wave((u) => Math.sin(2 * Math.PI * (0.6 * u + 2.4 * u * u)), 70)}"/>`,
+  noise: '<path d="M3 15l2-5 2 9 2-7 2 4 2-8 2 11 2-6 2 3 2-7 2 9 2-4"/>',
+  sum: CIR + TX('Σ', 10.5, 17.8),
+  gain: '<path d="M5 5v18l18-9z"/>' + `<text x="11.5" y="17.3" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" stroke="none">K</text>`,
+  prod: CIR + TX('×', 12, 18.3),
+  div: CIR + TX('÷', 12, 18.3),
+  fn: BOX + TX('f(u)', 8),
+  abs: BOX + TX('|u|', 9),
+  minmax: BOX + TX('max', 7.5),
+  int: BOX + TX('1/s', 9),
+  der: BOX + TX('d/dt', 7.5),
+  tf: BOX + '<path d="M9 14h10" />' + TX('N', 6.5, 12.3) + TX('D', 6.5, 20.3),
+  ss: BOX + TX('ẋ=Ax', 6.5),
+  delay: BOX + TX('e<tspan font-size="6" dy="-3">−sT</tspan>', 8.5),
+  sat: '<path d="M3 20h7l8-12h7"/>',
+  dead: '<path d="M3 22l7-7h8l7-7"/>',
+  relay: '<path d="M3 20h13V8h9"/><path d="M11 20V8h5"/>',
+  sign: BOX + TX('sgn', 8),
+  table: '<path d="M4 22l5-7 5 2 5-8 5-3"/><circle cx="9" cy="15" r="1.6" fill="currentColor"/><circle cx="14" cy="17" r="1.6" fill="currentColor"/><circle cx="19" cy="9" r="1.6" fill="currentColor"/>',
+  cmp: BOX + TX('a&gt;b', 8),
+  zoh: '<path d="M3 21h5v-4h5v-4h5V9h5V6"/>',
+  z1: BOX + TX('z<tspan font-size="6" dy="-3">−1</tspan>', 9),
+  pid: BOX + TX('PID', 8),
+  quant: '<path d="M3 23h4v-3h4v-3h4v-3h4v-3h4V8h2"/>',
+  samp: '<path d="M4 18v-6M9 18v-9M14 18v-7M19 18v-3M24 18v2" /><circle cx="4" cy="12" r="1.7" fill="currentColor"/><circle cx="9" cy="9" r="1.7" fill="currentColor"/><circle cx="14" cy="11" r="1.7" fill="currentColor"/><circle cx="19" cy="15" r="1.7" fill="currentColor"/><circle cx="24" cy="20" r="1.7" fill="currentColor"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
+
+const FAMS = [
+  { id: 'src',  n: 'Sources',      b: [['step', 'Échelon'], ['const', 'Constante'], ['sine', 'Sinus'], ['ramp', 'Rampe'], ['square', 'Créneau'], ['chirp', 'Chirp'], ['noise', 'Bruit']] },
+  { id: 'ops',  n: 'Opérations',   b: [['sum', 'Somme'], ['gain', 'Gain'], ['prod', 'Produit'], ['div', 'Division'], ['fn', 'Fonction f(u)'], ['abs', 'Valeur abs.'], ['minmax', 'Min / Max']] },
+  { id: 'cont', n: 'Continu',      b: [['int', 'Intégrateur'], ['der', 'Dérivée'], ['tf', 'Transfert'], ['ss', 'Espace d’état'], ['delay', 'Retard pur']] },
+  { id: 'nl',   n: 'Non linéaire', b: [['sat', 'Saturation'], ['dead', 'Zone morte'], ['relay', 'Relais'], ['sign', 'Signe'], ['table', 'Table 1D'], ['cmp', 'Comparateur']] },
+  { id: 'disc', n: 'Discret',      b: [['zoh', 'Bloqueur'], ['z1', 'Retard z⁻¹'], ['pid', 'PID discret'], ['quant', 'Quantificateur'], ['samp', 'Échantillonneur']] },
+];
+
+/* ====================================================================
+   Diagrama (SVG) — coordenadas en unidades de la rejilla
+   ==================================================================== */
+const BLK = {
+  F:    { t: 'Échelon',     fam: 'Sources',    ico: 'step', prm: [['F', 'Amplitude F', 'N', 0, 30, 0.5]], ins: [], out: 'F' },
+  sum:  { t: 'Somme',       fam: 'Opérations', ico: 'sum', prm: [], ins: ['F', 'cv', 'kx'], out: 'sF', signs: '+ − −' },
+  m:    { t: 'Gain 1/m',    fam: 'Opérations', ico: 'gain', prm: [['m', 'Masse m', 'kg', 0.2, 5, 0.1]], ins: ['sF'], out: 'a' },
+  int1: { t: 'Intégrateur', fam: 'Continu',    ico: 'int', prm: [['v0', 'Condition initiale v₀', 'm/s', -5, 5, 0.1]], ins: ['a'], out: 'v' },
+  int2: { t: 'Intégrateur', fam: 'Continu',    ico: 'int', prm: [['x0', 'Condition initiale x₀', 'm', -2, 2, 0.05]], ins: ['v'], out: 'x' },
+  c:    { t: 'Gain c',      fam: 'Opérations', ico: 'gain', prm: [['c', 'Amortissement c', 'N·s/m', 0, 10, 0.1]], ins: ['v'], out: 'cv' },
+  k:    { t: 'Gain k',      fam: 'Opérations', ico: 'gain', prm: [['k', 'Raideur k', 'N/m', 1, 80, 1]], ins: ['x'], out: 'kx' },
+};
+const PLAB = {
+  F: () => `F = ${fmt(M.p.F)} N`, m: () => `m = ${fmt(M.p.m)} kg`, int1: () => `v₀ = ${fmt(M.p.v0)} m/s`,
+  int2: () => `x₀ = ${fmt(M.p.x0)} m`, c: () => `c = ${fmt(M.p.c)} N·s/m`, k: () => `k = ${fmt(M.p.k)} N/m`,
+};
+function plabel(id) {
+  if (sweeping() && SWBLK[M.sweep.key] === id) {
+    const v = M.sweepRuns.map((r) => r.sv), k = M.sweep.key;
+    return [`${symOf(k)} : ${fmt(Math.min(...v))} → ${fmt(Math.max(...v))} ${SWU[k]} (${v.length})`, true];
+  }
+  return [PLAB[id](), false];
+}
+const WIRES = [
+  { s: 'F',  d: 'M100 150H184', lx: 142, ly: 139 },
+  { s: 'sF', d: 'M216 150H316', lx: 266, ly: 139 },
+  { s: 'a',  d: 'M370 150H480', lx: 425, ly: 139 },
+  { s: 'v',  d: 'M540 150H700', lx: 645, ly: 139 },
+  { s: 'v',  d: 'M580 150V62H500' },
+  { s: 'x',  d: 'M760 150H970', lx: 893, ly: 139 },
+  { s: 'x',  d: 'M810 150V240H650' },
+  { s: 'cv', d: 'M440 62H200V134', lx: 320, ly: 52 },
+  { s: 'kx', d: 'M590 240H200V166', lx: 395, ly: 230 },
+];
+function diagramSVG(idx, viewBox) {
+  const mk = `ar${idx}`;
+  let s = `<svg class="diag" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet">
+  <defs><marker id="${mk}" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--wire)"/></marker>
+  <marker id="${mk}s" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--sel)"/></marker></defs>
+  <rect data-act="bg" x="-2000" y="-2000" width="5000" height="5000" fill="transparent"/>`;
+  for (const w of WIRES) s += `<path class="wire" data-w="${w.s}" d="${w.d}" marker-end="url(#${mk})"/>`;
+  s += `<circle class="dot" cx="580" cy="150" r="4"/><circle class="dot" cx="810" cy="150" r="4"/>`;
+  // bloques
+  s += `<g class="blk" data-blk="F"><rect class="halo" x="20" y="125" width="80" height="50" rx="8"/><rect class="shape" x="20" y="125" width="80" height="50" rx="8"/>
+        <path d="M36 164H54V137H84" fill="none" stroke="var(--sym)" stroke-width="2" stroke-linejoin="round"/>
+        <text class="ptxt" x="60" y="117">Échelon</text><text class="ptxt" data-plabel="F" x="60" y="194"></text></g>`;
+  s += `<g class="blk" data-blk="sum"><circle class="halo" cx="200" cy="150" r="16"/><circle class="shape" cx="200" cy="150" r="16"/>
+        <text class="btxt" x="200" y="155.5" style="font-size:15px">Σ</text></g>
+        <text class="sgn" x="176" y="170">+</text><text class="sgn" x="214" y="128">−</text><text class="sgn" x="214" y="184">−</text>`;
+  s += `<g class="blk" data-blk="m"><path class="halo" d="M316 122V178L370 150Z"/><path class="shape" d="M316 122V178L370 150Z"/>
+        <text class="btxt" x="336" y="155" style="font-size:13px">1/m</text><text class="ptxt" data-plabel="m" x="343" y="196"></text></g>`;
+  s += `<g class="blk" data-blk="int1"><rect class="halo" x="480" y="125" width="60" height="50" rx="7"/><rect class="shape" x="480" y="125" width="60" height="50" rx="7"/>
+        <text class="btxt" x="510" y="155.5">1/<tspan font-style="italic">s</tspan></text><text class="ptxt" data-plabel="int1" x="510" y="194"></text></g>`;
+  s += `<g class="blk" data-blk="int2"><rect class="halo" x="700" y="125" width="60" height="50" rx="7"/><rect class="shape" x="700" y="125" width="60" height="50" rx="7"/>
+        <text class="btxt" x="730" y="155.5">1/<tspan font-style="italic">s</tspan></text><text class="ptxt" data-plabel="int2" x="730" y="194"></text></g>`;
+  s += `<g class="blk" data-blk="c"><path class="halo" d="M500 36V88L440 62Z"/><path class="shape" d="M500 36V88L440 62Z"/>
+        <text class="btxt" x="479" y="67">c</text><text class="ptxt" data-plabel="c" x="470" y="27"></text></g>`;
+  s += `<g class="blk" data-blk="k"><path class="halo" d="M650 214V266L590 240Z"/><path class="shape" d="M650 214V266L590 240Z"/>
+        <text class="btxt" x="629" y="245">k</text><text class="ptxt" data-plabel="k" x="620" y="284"></text></g>`;
+  // rótulos de los cables (valores en vivo)
+  for (const w of WIRES) if (w.lx) s += `<text class="wl" data-wl="${w.s}" x="${w.lx}" y="${w.ly}"></text>`;
+  // zonas de toque de los cables
+  for (const w of WIRES) s += `<path class="hit" data-sig="${w.s}" d="${w.d}"/>`;
+  return s + '</svg>';
+}
+
+/* ====================================================================
+   Pantallas
+   ==================================================================== */
+const SCREENS = [
+  { key: 'desk',     mode: 'desk', w: 1440, h: 900, vb: '0 8 990 292',   lab: '<b>Computadora</b> · 1440 × 900',
+    ui: { tab: 'traces', plotTab: 'time', stack: true, fam: 'ops', sel: null, wsel: 'v', sheet: false } },
+  { key: 'portEdit', mode: 'port', w: 390,  h: 844, vb: '470 8 505 292', lab: '<b>Teléfono vertical</b> · paramètres (hoja abierta)',
+    ui: { tab: 'params', plotTab: 'time', stack: false, fam: 'cont', sel: null, wsel: null, sheet: true } },
+  { key: 'portPlot', mode: 'port', w: 390,  h: 844, vb: '470 8 505 292', lab: '<b>Teléfono vertical</b> · tracés (hoja abierta)',
+    ui: { tab: 'traces', plotTab: 'phase', stack: false, fam: 'src', sel: null, wsel: null, sheet: true } },
+  { key: 'land',     mode: 'land', w: 844,  h: 390, vb: '330 8 520 292', lab: '<b>Teléfono horizontal</b> · 844 × 390',
+    ui: { tab: 'traces', plotTab: 'sweep', stack: false, fam: 'ops', sel: null, wsel: null, sheet: false } },
+];
+const INST = [];
+
+function appHTML(sc, idx) {
+  const fam = FAMS.find((f) => f.id === sc.ui.fam);
+  return `
+  <header class="hdr">
+    <span class="brand only-desk"><span class="logo">${'<svg width="20" height="20" viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 14h5"/><rect x="8" y="9" width="8" height="10" rx="2"/><path d="M16 14h4"/><path d="M20 9v10l6-5z" fill="#fff"/></svg>'}</span>Bloquitos</span>
+    <span class="only-land" style="flex-direction:column;gap:10px;align-items:center">
+      <button class="hbtn sq">⋯</button><button class="hbtn sq" title="Onglets">▾</button><button class="hbtn sq" title="Nouveau schéma">＋</button></span>
+    <span class="dtab only-desk only-port" style="display:none">Masse-ressort <i>×</i></span>
+    <span class="dtab add only-desk only-port" style="display:none">＋</span>
+    <span class="grow only-desk only-port" style="display:none"></span>
+    <span class="only-desk" style="gap:8px;align-items:center">
+      <button class="hbtn">⤨ Ordonner</button><button class="hbtn">▤ Exemples</button><button class="hbtn">◫ Fichier</button>
+      <button class="hbtn sq">⚙</button><button class="hbtn sq">?</button>
+      <span class="langs"><span class="on">FR</span><span>EN</span><span>ES</span></span>
+      <button class="hbtn sq" data-act="theme" title="Thème"><svg width="17" height="17" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg></button><button class="hbtn sq" title="Plein écran"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button></span>
+    <button class="hbtn sq only-port">⋯</button>
+  </header>
+  <main class="cv">
+    <div class="chips"><button class="chip ${M.showValues ? 'on' : ''}" data-act="vals"><span class="d"></span>Valeurs</button></div>
+    ${diagramSVG(idx, sc.vb)}
+    <div class="tool" data-tool style="display:none"></div>
+    <div class="btl"><span class="ibox">↶</span><span class="ibox">↷</span><span class="status" data-status><span class="d"></span><span data-stxt></span></span></div>
+    <div class="zoom"><span class="ibox">＋</span><span class="ibox">−</span><span class="ibox">⤢</span></div>
+    <button class="openbtn" data-act="open">▴ Tracés</button>
+  </main>
+  <aside class="panel">
+    <div class="grab" data-act="close"></div>
+    <div class="ptabs">
+      <div class="seg" data-ann="3">${[['bloc', 'Bloc'], ['params', 'Paramètres'], ['traces', 'Tracés'], ['sim', 'Simulation']].map(([k, n]) => `<button data-tab="${k}">${n}</button>`).join('')}</div>
+      <span class="grow"></span>
+      <button class="hbtn sq only-port" data-act="close" title="Fermer">⌄</button>
+      <button class="hbtn sq only-desk" title="Masquer le panneau">⇥</button>
+    </div>
+    <div class="pbody"></div>
+  </aside>
+  <nav class="pal">
+    <div class="fams" data-ann="1">${FAMS.map((f) => `<button class="fam" data-fam="${f.id}">${f.n}</button>`).join('')}</div>
+    <div class="tools">${[['select', 'Sélection'], ['wire', 'Fil'], ['erase', 'Effacer']].map(([k, n], i) => `<button class="pb ${i === 0 ? 'on' : ''}">${icon(k)}<span>${n}</span></button>`).join('')}</div>
+    <div class="blocks"></div>
+  </nav>`;
+}
+
+function build() {
+  const stage = document.getElementById('stage');
+  stage.innerHTML = '';
+  const rowTop = document.createElement('div'); rowTop.className = 'row'; rowTop.dataset.r = 'top';
+  const rowBot = document.createElement('div'); rowBot.className = 'row'; rowBot.dataset.r = 'bot';
+  stage.append(rowTop, rowBot);
+  SCREENS.forEach((sc, idx) => {
+    const dev = document.createElement('div'); dev.className = 'dev'; dev.dataset.key = sc.key;
+    dev.innerHTML = `<div class="lab">${sc.lab}</div><div class="holder"><div class="screen ${sc.mode === 'desk' ? 'desk' : 'phone'}" style="width:${sc.w}px;height:${sc.h}px"><div class="app m-${sc.mode}" lang="fr"></div></div></div>`;
+    (sc.mode === 'desk' ? rowTop : rowBot).append(dev);
+    const root = dev.querySelector('.app');
+    root.innerHTML = appHTML(sc, idx);
+    const inst = { sc, idx, root, dev, ui: { ...sc.ui } };
+    INST.push(inst);
+    wire(inst);
+    renderPanel(inst); renderPalette(inst); renderSelection(inst);
+  });
+  syncValues();
+}
+
+/* ---------- paleta ---------- */
+function renderPalette(inst) {
+  const fam = FAMS.find((f) => f.id === inst.ui.fam);
+  inst.root.querySelectorAll('.fam').forEach((b) => b.classList.toggle('on', b.dataset.fam === inst.ui.fam));
+  inst.root.querySelector('.blocks').innerHTML = fam.b.map(([k, n]) => `<button class="pb" title="${n}">${icon(k)}<span>${n}</span></button>`).join('');
+}
+
+/* ---------- panel ---------- */
+function renderPanel(inst) {
+  const ui = inst.ui, body = inst.root.querySelector('.pbody');
+  inst.root.querySelectorAll('.seg [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  inst.root.classList.toggle('sheet', !!ui.sheet);
+  body.classList.toggle('scroll', ui.tab !== 'traces');
+  if (ui.tab === 'traces') body.innerHTML = tracesHTML(inst);
+  else if (ui.tab === 'bloc') body.innerHTML = blocHTML(inst);
+  else if (ui.tab === 'params') body.innerHTML = paramsHTML();
+  else body.innerHTML = simHTML();
+  syncValues();
+  requestAnimationFrame(placeAnnotations);
+}
+function tracesHTML(inst) {
+  const desk = inst.sc.mode === 'desk', stack = desk && inst.ui.stack, sw = sweeping();
+  if (inst.ui.plotTab === 'sweep' && !sw) inst.ui.plotTab = 'time';
+  const pair = ['time', sw ? 'sweep' : 'phase'];
+  const on = (k) => ((stack ? pair.includes(k) : inst.ui.plotTab === k) ? 'on' : '');
+  const cell = (k) => (k === 'time' ? cellTime() : k === 'phase' ? cellPhase() : cellSweep());
+  const key = M.sweep.key;
+  return `
+  <div class="player" data-ann="4">
+    <div class="prow1">
+      <button class="ib" data-act="reset" title="Recommencer">⟲</button>
+      <button class="ib play" data-act="play" data-play></button>
+      <input type="range" min="0" max="${M.T}" step="0.001" data-act="scrub" data-scrub>
+      <span class="tread mono" data-tread></span>
+      <select data-act="speed" title="Vitesse">${[0.25, 0.5, 1, 2, 4].map((s) => `<option value="${s}" ${s === M.speed ? 'selected' : ''}>× ${s === 0.25 ? '¼' : s === 0.5 ? '½' : s}</option>`).join('')}</select>
+    </div>
+    ${sw ? `<div class="prow2" data-ann="7">
+      <button class="swk" data-act="tab-par" title="Régler le balayage (Paramètres)">${symOf(key)}</button>
+      <input type="range" min="0" max="${M.sweepRuns.length - 1}" step="1" data-act="swsel" data-swsel title="Courbe en surbrillance">
+      <span class="tread mono" data-swread></span>
+      <label class="ck" title="Atténuer les autres courbes"><input type="checkbox" data-act="dim" ${M.sweep.dim ? 'checked' : ''}>Atténuer</label>
+    </div>` : ''}
+  </div>
+  <div class="plottabs">
+    <button class="pt ${on('time')}" data-pt="time">1 · Temporel</button>
+    <button class="pt ${on('phase')}" data-pt="phase">2 · Phase</button>
+    ${sw ? `<button class="pt ${on('sweep')}" data-pt="sweep">3 · Balayage</button>` : ''}
+    <button class="pt add" title="Nouveau tracé">＋</button>
+    <span class="grow"></span>
+    ${desk ? `<button class="tg ${stack ? 'on' : ''}" data-act="stack" title="Deux tracés à la fois">⊟ Empiler</button>` : ''}
+  </div>
+  <div class="plots">${stack ? pair.map(cell).join('') : cell(inst.ui.plotTab)}</div>`;
+}
+function cellSweep() {
+  const m = METRIC[M.sweep.metric];
+  return `<div class="cell" data-ann="7b">
+    <div class="cellhead"><span class="ctype">Balayage</span>
+      <select class="axsel" data-act="metric">${Object.entries(METRIC).map(([k, v]) => `<option value="${k}" ${k === M.sweep.metric ? 'selected' : ''}>${v.n} [${v.u}]</option>`).join('')}</select>
+      <label class="ck"><input type="checkbox" data-act="theory" ${M.sweep.theory ? 'checked' : ''}>Théorie (2ᵉ ordre)</label></div>
+    <div class="pbox"><canvas data-plot="sweep"></canvas>${FIT}
+      <span class="hint">Touchez un point : courbe en surbrillance</span></div></div>`;
+}
+const FIT = '<div class="fit"><button title="Ajuster X">↔</button><button title="Ajuster Y">↕</button><button title="Tout ajuster">⤢</button></div>';
+function cellTime() {
+  const c = pal();
+  return `<div class="cell">
+    <div class="cellhead"><span class="ctype">Temporel</span>
+      ${M.timeSignals.map((s) => `<span class="sch" style="--c:${c[s]}">${SIG[s].n} <span class="muted">[${SIG[s].u}]</span><i data-rm="${s}" title="Retirer">×</i></span>`).join('')}
+      <button class="sch add" data-act="addsig">＋ Signal</button></div>
+    <div class="pbox"><canvas data-plot="time"></canvas>${FIT}</div></div>`;
+}
+function cellPhase() {
+  return `<div class="cell" data-ann="5">
+    <div class="cellhead"><span class="ctype">Plan de phase</span>
+      <span class="axsel">x ▾</span><span class="muted">·</span><span class="axsel">v ▾</span>
+      <label class="ck"><input type="checkbox" data-act="field" ${M.showField ? 'checked' : ''}>Champ</label>
+      <label class="ck"><input type="checkbox" data-act="ax" ${M.showX ? 'checked' : ''}>x→</label>
+      <label class="ck"><input type="checkbox" data-act="adx" ${M.showDx ? 'checked' : ''}>dx/dt</label>
+      ${M.extra.length ? `<button class="sch add" data-act="clrx">Effacer (${M.extra.length})</button>` : ''}</div>
+    <div class="pbox"><canvas data-plot="phase"></canvas>${FIT}
+      <span class="badge">2 états · entrée constante → champ de vecteurs</span>
+      <span class="hint">Touchez le plan : nouvelle trajectoire</span></div></div>`;
+}
+function blocHTML(inst) {
+  const id = inst.ui.sel;
+  if (!id) return `<div class="empty"><b>Aucun bloc sélectionné.</b><br>Touchez un bloc du schéma pour voir et régler ses paramètres, ou un fil pour le tracer.</div>`;
+  const B = BLK[id];
+  const io = (arr) => arr.map((s) => `${SIG[s].n} <span class="muted" style="display:inline">[${SIG[s].u}]</span>`).join(', ');
+  return `
+  <div class="bhead"><span class="bico">${icon(B.ico)}</span><div><b>${B.t}</b><div class="muted">${B.fam}</div></div></div>
+  <div class="fld"><label>Nom</label><input class="txt" value="${id === 'int1' ? 'intV' : id === 'int2' ? 'intX' : id}"></div>
+  ${B.prm.map(([k, lab, u, lo, hi, st]) => `
+  <div class="fld"><label>${lab}</label><div class="prow">
+    <input type="range" min="${lo}" max="${hi}" step="${st}" data-param="${k}">
+    <input class="num" data-param="${k}"><span class="unit">${u}</span></div></div>`).join('')}
+  ${B.signs ? `<div class="fld"><label>Signes des entrées</label><input class="txt mono" value="${B.signs}"></div>` : ''}
+  <div class="io"><div><span class="muted">Entrée${B.ins.length > 1 ? 's' : ''}</span>${B.ins.length ? io(B.ins) : '—'}</div><div><span class="muted">Sortie</span>${io([B.out])}</div></div>
+  ${B.prm.length && sweeping() && M.sweep.key === B.prm[0][0] ? `<div class="swbox"><b>Paramètre balayé</b> : ${plabel(id)[0].split(' : ')[1]}.<br>Courbe en surbrillance : <span class="mono" data-swread></span>.
+    <div class="btns" style="margin-top:8px"><button class="btn" data-act="tab-par">Régler dans Paramètres</button><button class="btn" data-act="sweepoff">Arrêter le balayage</button></div></div>` : ''}
+  <div class="btns">${B.prm.length && !(sweeping() && M.sweep.key === B.prm[0][0]) && B.prm[0][0] in SWU ? `<button class="btn" data-act="tosweep" data-k="${B.prm[0][0]}">Balayer (onglet Paramètres)</button>` : ''}<button class="btn" data-act="plotout" data-s="${B.out}">Tracer la sortie</button><button class="btn">Supprimer</button></div>
+  <p class="muted small" style="margin-top:10px">La simulation suit le curseur en direct.</p>`;
+}
+function paramsHTML() {
+  const S = M.sweep, sw = sweeping();
+  const rows = PARAMS.map((q) => {
+    const on = S.on && S.key === q.key;
+    let h = `<div class="prr ${on ? 'on' : ''}">
+      <div class="prn"><b>${q.sym}</b><span class="muted">${q.bn} · ${q.what}</span></div>
+      <input type="range" min="${q.lo}" max="${q.hi}" step="${q.st}" data-param="${q.key}" ${on ? 'disabled' : ''}>
+      <input class="num" data-param="${q.key}" ${on ? 'disabled' : ''}><span class="unit">${q.u}</span>
+      <button class="swbtn ${on ? 'on' : ''}" data-swkey="${q.key}" title="${on ? 'Arrêter le balayage' : 'Balayer ce paramètre'}">⇄</button></div>`;
+    if (on) h += `<div class="swcfg">
+      <div class="seg two">${[['range', 'Plage'], ['list', 'Liste']].map(([k, n]) => `<button data-swmode="${k}" class="${S.mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      ${S.mode === 'range'
+        ? `<div class="prow"><span class="muted">de</span><input class="num" data-sw="from" value="${fmt(S.from)}"><span class="muted">à</span><input class="num" data-sw="to" value="${fmt(S.to)}"><span class="unit">${q.u}</span></div>
+           <div class="prow"><span class="muted">nombre</span><input class="num" data-sw="n" value="${S.n}" style="width:60px"><label class="ck"><input type="checkbox" data-act="swlog" ${S.log ? 'checked' : ''} ${S.from > 0 && S.to > 0 ? '' : 'disabled'}>Échelle log</label></div>`
+        : `<div class="prow"><input class="txt mono" data-act="sweepvals" value="${S.txt}"><span class="unit">${q.u}</span></div>`}
+      </div>`;
+    return h;
+  }).join('');
+  const vals = M.sweepRuns.map((r) => r.sv);
+  return `
+  <div class="sec" data-ann="7p"><h4>Paramètres du schéma</h4>
+    <p class="muted small" style="margin:-2px 0 8px">Toutes les valeurs au même endroit. ⇄ choisit le paramètre balayé (un à la fois).</p>
+    <div class="ptable">${rows}</div>
+  </div>
+  <div class="sec swsum ${sw ? 'on' : ''}">
+    ${sw ? `<b>Balayage : ${symOf(S.key)} de ${fmt(Math.min(...vals))} à ${fmt(Math.max(...vals))} ${SWU[S.key]}</b>, ${vals.length} valeurs${S.log ? ' (log)' : ''} · ${vals.length} simulations · ${Math.max(1, Math.round(S.ms))} ms
+      <div class="btns"><button class="btn pri" data-act="see-sweep">Voir le tracé Balayage</button><button class="btn" data-act="sweepoff">Arrêter</button></div>`
+    : `<span class="muted">Aucun balayage. Touchez ⇄ sur une ligne pour faire varier ce paramètre : les courbes se superposent dans tous les tracés.</span>`}
+  </div>`;
+}
+function simHTML() {
+  const note = { auto: 'Dormand–Prince 5(4) : pas adaptatif et détection des événements (relais, signe…).', rk4: 'Runge–Kutta d’ordre 4, pas fixe.',
+    euler: 'Euler explicite, pas fixe. Avec h = 0,1 s, la spirale s’ouvre : l’énergie croît.', verlet: 'Verlet, pas fixe : conserve l’énergie d’un système sans frottement.' }[M.method];
+  const su = SWU[M.sweep.key], S = M.sweep;
+  return `
+  <div class="sec"><h4>Simulation</h4>
+    <div class="fld"><label>Durée</label><div class="prow"><input class="num" data-sim="T" value="${fmt(M.T)}"><span class="unit">s</span></div></div>
+    <div class="fld"><label>Méthode</label><div class="seg wide">${[['auto', 'Auto'], ['rk4', 'RK4'], ['euler', 'Euler'], ['verlet', 'Verlet']].map(([k, n]) => `<button data-meth="${k}" class="${M.method === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <span class="muted small">${note}</span></div>
+    ${M.method !== 'auto' ? `<div class="fld"><label>Pas h</label><div class="prow"><input class="num" data-sim="h" value="${fmt(M.h)}"><span class="unit">s</span></div></div>` : ''}
+  </div>
+  <div class="sec"><h4>Balayage</h4><span class="muted small">Se règle dans l’onglet <b>Paramètres</b> (⇄ sur la ligne du paramètre).</span>
+    <div class="btns"><button class="btn" data-act="tab-par">Ouvrir Paramètres</button></div></div>
+  <div class="sec dyn"><h4>Dynamique (système linéarisé)</h4><dl data-dyn></dl></div>
+  <div class="sec"><h4>Exporter</h4><div class="btns" style="margin-top:0">
+    <button class="btn" data-act="csv">CSV</button><button class="btn" disabled>.mat</button><button class="btn" disabled>.mo (OpenModelica)</button>
+    <button class="btn pri" disabled>Ouvrir dans unditas ↗</button></div></div>`;
+}
+
+/* ---------- selección y barra flotante ---------- */
+function renderSelection(inst) {
+  const r = inst.root, ui = inst.ui;
+  r.querySelectorAll('.blk').forEach((g) => g.classList.toggle('bsel', g.dataset.blk === ui.sel));
+  r.querySelectorAll('.wire').forEach((p) => {
+    const on = p.dataset.w === ui.wsel;
+    p.classList.toggle('wsel', on);
+    p.setAttribute('marker-end', `url(#ar${inst.idx}${on ? 's' : ''})`);
+  });
+  const tool = r.querySelector('[data-tool]');
+  if (ui.wsel) {
+    const s = SIG[ui.wsel];
+    tool.innerHTML = `<span class="tt">${s.n} <span class="u">[${s.u}]</span></span><span class="sep"></span><span class="lbl">Tracer dans</span>
+      <button class="pri" data-wt="time">1 · Temporel</button><button data-wt="phase">2 · Plan de phase</button><button data-wt="new">＋ Nouveau</button><span class="sep"></span><button>Renommer</button>`;
+    tool.style.display = 'flex';
+    tool.dataset.ann = '2';
+  } else if (ui.sel) {
+    tool.innerHTML = `<span class="tt">${BLK[ui.sel].t}</span><span class="sep"></span><button title="Tourner">⟳</button><button title="Dupliquer">⧉</button><button title="Supprimer">✕</button><span class="sep"></span><button class="pri" data-act="props">Propriétés</button>`;
+    tool.style.display = 'flex';
+    delete tool.dataset.ann;
+  } else tool.style.display = 'none';
+  requestAnimationFrame(() => placeTool(inst));
+}
+function scaleOf(inst) { const r = inst.root.getBoundingClientRect(); return r.width / inst.root.offsetWidth || 1; }
+function placeTool(inst) {
+  const tool = inst.root.querySelector('[data-tool]');
+  if (tool.style.display === 'none') return;
+  const cv = inst.root.querySelector('.cv'), sc = scaleOf(inst);
+  const ui = inst.ui;
+  let target = ui.wsel ? inst.root.querySelector(`[data-wl="${ui.wsel}"]`) : inst.root.querySelector(`.blk[data-blk="${ui.sel}"] .shape`);
+  if (!target) return;
+  const cw = cv.clientWidth, tw = tool.offsetWidth;
+  if (inst.sc.mode === 'desk') { tool.style.left = Math.max(130, (cw - tw) / 2) + 'px'; tool.style.top = '10px'; }
+  else { tool.style.left = '8px'; tool.style.top = '50px'; }
+  placeAnnotations();
+}
+
+/* ---------- valores que cambian con los parámetros ---------- */
+function syncValues() {
+  const act = document.activeElement;
+  for (const inst of INST) {
+    const r = inst.root;
+    r.querySelectorAll('[data-param]').forEach((el) => { el.disabled = sweeping() && M.sweep.key === el.dataset.param && !!el.closest('.prr'); });
+    r.querySelectorAll('[data-plabel]').forEach((t) => { const [txt, sw] = plabel(t.dataset.plabel); t.textContent = txt; t.classList.toggle('swept', sw); });
+    r.querySelectorAll('.blk').forEach((g) => g.classList.toggle('swept', sweeping() && SWBLK[M.sweep.key] === g.dataset.blk));
+    r.querySelectorAll('[data-param]').forEach((el) => { if (el !== act) el.value = el.type === 'range' ? M.p[el.dataset.param] : fmt(M.p[el.dataset.param]); });
+    r.querySelectorAll('[data-scrub]').forEach((el) => { el.max = M.T; });
+    const st = r.querySelector('[data-status]'), stx = r.querySelector('[data-stxt]');
+    const meth = { auto: 'Auto', rk4: 'RK4', euler: 'Euler', verlet: 'Verlet' }[M.method];
+    const bad = M.run.div || M.run.grow;
+    st.classList.toggle('bad', bad);
+    stx.textContent = M.run.div ? `Divergence · ${meth} h = ${fmt(M.h)} s`
+      : M.run.grow ? (inst.sc.mode === 'desk' ? `Instable : l’énergie croît · ${meth} h = ${fmt(M.h)} s` : `Instable · ${meth}`)
+      : inst.sc.mode === 'desk'
+      ? `Simulé · 0 → ${fmt(M.T)} s · ${meth}${M.method !== 'auto' ? ` h = ${fmt(M.h)} s` : ''}` : `Simulé · ${meth}`;
+    const dl = r.querySelector('[data-dyn]');
+    if (dl) {
+      const { m, c, k } = M.p, s = c / (2 * m), w0 = Math.sqrt(k / m), xi = c / (2 * Math.sqrt(k * m));
+      let rows = `<dt>États</dt><dd>x, v (2 intégrateurs)</dd>`;
+      if (xi < 1) {
+        const wd = Math.sqrt(w0 * w0 - s * s);
+        rows += `<dt>Valeurs propres</dt><dd class="mono">λ = ${fmt(-s)} ± ${fmt(wd)} j s⁻¹</dd>
+                 <dt>Oscillation</dt><dd>f = ${fmt(wd / 2 / Math.PI)} Hz, enveloppe τ = ${s > 0 ? fmt(1 / s) + ' s' : '∞'}</dd>`;
+      } else {
+        const d = Math.sqrt(s * s - w0 * w0);
+        rows += `<dt>Valeurs propres</dt><dd class="mono">λ₁ = ${fmt(-s + d)}, λ₂ = ${fmt(-s - d)} s⁻¹</dd><dt>Constantes de temps</dt><dd>τ = ${fmt(1 / (s - d))} s et ${fmt(1 / (s + d))} s</dd>`;
+      }
+      rows += `<dt>ω₀ · ξ</dt><dd>${fmt(w0)} rad/s · ${fmt(xi, 2)}</dd><dt>Équilibre</dt><dd>x = F/k = ${fmt(M.p.F / M.p.k)} m</dd>`;
+      dl.innerHTML = rows;
+    }
+  }
+}
+
+/* ---------- eventos ---------- */
+function wire(inst) {
+  const r = inst.root, ui = inst.ui;
+  r.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act],[data-tab],[data-pt],[data-fam],[data-blk],[data-sig],[data-rm],[data-wt],[data-meth],[data-swkey],[data-swmode]');
+    if (!t || !r.contains(t)) return;
+    const d = t.dataset;
+    if (d.tab) { ui.tab = d.tab; renderPanel(inst); return; }
+    if (d.pt) { if (inst.sc.mode === 'desk' && ui.stack) ui.stack = false; ui.plotTab = d.pt; renderPanel(inst); return; }
+    if (d.fam) { ui.fam = d.fam; renderPalette(inst); return; }
+    if (d.blk) { ui.sel = d.blk; ui.wsel = null; ui.tab = 'bloc'; if (inst.sc.mode === 'port') ui.sheet = true; renderPanel(inst); renderSelection(inst); return; }
+    if (d.sig) { ui.wsel = d.sig; ui.sel = null; renderSelection(inst); return; }
+    if (d.rm) { M.timeSignals = M.timeSignals.filter((s) => s !== d.rm); if (!M.timeSignals.length) M.timeSignals = ['x']; renderAllPanels(); return; }
+    if (d.wt) {
+      if (d.wt === 'time' && !M.timeSignals.includes(ui.wsel)) M.timeSignals = SIG_ORDER.filter((s) => s === ui.wsel || M.timeSignals.includes(s));
+      ui.tab = 'traces'; ui.plotTab = d.wt === 'phase' ? 'phase' : 'time';
+      if (inst.sc.mode === 'port') ui.sheet = true;
+      ui.wsel = null; renderSelection(inst); renderAllPanels(); return;
+    }
+    if (d.swmode) { M.sweep.mode = d.swmode; resim(); renderAllPanels(); return; }
+    if (d.swkey) {
+      if (M.sweep.on && M.sweep.key === d.swkey) M.sweep.on = false; else { setSweepKey(d.swkey); M.sweep.on = true; }
+      resim(); renderAllPanels(); return;
+    }
+    if (d.meth) { M.method = d.meth; if (d.meth === 'euler') M.h = 0.1; if (d.meth === 'rk4' || d.meth === 'verlet') M.h = 0.05; resim(); renderAllPanels(); return; }
+    switch (d.act) {
+      case 'bg': ui.sel = null; ui.wsel = null; renderSelection(inst); break;
+      case 'vals': M.showValues = !M.showValues; document.querySelectorAll('[data-act="vals"]').forEach((b) => b.classList.toggle('on', M.showValues)); break;
+      case 'play': if (!M.playing && M.t >= M.T - 1e-6) M.t = 0; M.playing = !M.playing; M.hold = 0; break;
+      case 'reset': M.t = 0; M.hold = 0; break;
+      case 'stack': ui.stack = !ui.stack; renderPanel(inst); break;
+      case 'open': ui.sheet = true; renderPanel(inst); break;
+      case 'close': ui.sheet = false; renderPanel(inst); break;
+      case 'props': ui.tab = 'bloc'; renderPanel(inst); break;
+      case 'theme': toggleTheme(); break;
+      case 'addsig': { const nx = SIG_ORDER.find((s) => !M.timeSignals.includes(s)); if (nx) M.timeSignals = SIG_ORDER.filter((s) => s === nx || M.timeSignals.includes(s)); renderAllPanels(); break; }
+      case 'clrx': M.extra = []; resim(); renderAllPanels(); break;
+      case 'tosweep': setSweepKey(d.k in SWU ? d.k : 'k'); M.sweep.on = true; resim(); ui.tab = 'params'; renderAllPanels(); break;
+      case 'plotout': if (!M.timeSignals.includes(d.s)) M.timeSignals = SIG_ORDER.filter((s) => s === d.s || M.timeSignals.includes(s)); ui.tab = 'traces'; ui.plotTab = 'time'; renderAllPanels(); break;
+      case 'csv': downloadCSV(); break;
+      case 'tab-sim': ui.tab = 'sim'; renderPanel(inst); break;
+      case 'tab-par': ui.tab = 'params'; if (inst.sc.mode === 'port') ui.sheet = true; renderPanel(inst); break;
+      case 'see-sweep': ui.tab = 'traces'; ui.plotTab = 'sweep'; if (inst.sc.mode === 'desk') ui.stack = true; renderPanel(inst); break;
+      case 'sweepoff': M.sweep.on = false; resim(); renderAllPanels(); break;
+    }
+  });
+  r.addEventListener('input', (e) => {
+    const el = e.target, d = el.dataset;
+    if (d.param) { const v = parseNum(el.value); if (isFinite(v)) { M.p[d.param] = v; resim(); syncValues(); } return; }
+    if (d.act === 'scrub') { M.t = Number(el.value); M.playing = false; M.hold = 0; return; }
+    if (d.act === 'swsel') { M.sweep.sel = Number(el.value); return; }
+  });
+  r.addEventListener('change', (e) => {
+    const el = e.target, d = el.dataset;
+    if (d.act === 'speed') M.speed = Number(el.value);
+    else if (d.act === 'field') M.showField = el.checked;
+    else if (d.act === 'ax') M.showX = el.checked;
+    else if (d.act === 'adx') M.showDx = el.checked;
+    else if (d.act === 'sweep') { M.sweep.on = el.checked; resim(); renderAllPanels(); }
+    else if (d.act === 'sweepkey') { setSweepKey(el.value); resim(); renderAllPanels(); }
+    else if (d.act === 'swlog') { M.sweep.log = el.checked; resim(); renderAllPanels(); }
+    else if (d.act === 'dim') M.sweep.dim = el.checked;
+    else if (d.act === 'metric') { M.sweep.metric = el.value; renderAllPanels(); }
+    else if (d.act === 'theory') M.sweep.theory = el.checked;
+    else if (d.sw) { const v = parseNum(el.value); if (isFinite(v) && v > 0) { M.sweep[d.sw] = d.sw === 'n' ? Math.min(20, Math.max(2, Math.round(v))) : v; resim(); renderAllPanels(); } }
+    else if (d.act === 'sweepvals') { M.sweep.txt = el.value; resim(); renderAllPanels(); }
+    else if (d.sim) { const v = parseNum(el.value); if (isFinite(v) && v > 0) { M[d.sim] = d.sim === 'T' ? Math.min(60, v) : Math.min(1, v); M.t = Math.min(M.t, M.T); resim(); renderAllPanels(); } }
+    else return;
+    if (d.act === 'metric') document.querySelectorAll('[data-act="metric"]').forEach((c) => { c.value = el.value; });
+    document.querySelectorAll(`[data-act="${d.act}"][type=checkbox]`).forEach((c) => { if (c !== el) c.checked = el.checked; });
+  });
+  r.addEventListener('pointerdown', (e) => {
+    const cs = e.target.closest('canvas[data-plot="sweep"]');
+    if (cs && cs._pts) {
+      const rc = cs.getBoundingClientRect(), k = cs.clientWidth / rc.width, px = (e.clientX - rc.left) * k;
+      let best = 0, bd = Infinity; cs._pts.forEach((x, i) => { const d = Math.abs(x - px); if (d < bd) { bd = d; best = i; } });
+      M.sweep.sel = best; return;
+    }
+    const cvs = e.target.closest('canvas[data-plot="phase"]');
+    if (!cvs || !cvs._map) return;
+    const rc = cvs.getBoundingClientRect(), k = cvs.clientWidth / rc.width;
+    const px = (e.clientX - rc.left) * k, py = (e.clientY - rc.top) * k, mp = cvs._map;
+    if (px < mp.L || px > mp.R || py < mp.T || py > mp.B) return;
+    const x0 = mp.x0 + (px - mp.L) / (mp.R - mp.L) * (mp.x1 - mp.x0), v0 = mp.v1 - (py - mp.T) / (mp.B - mp.T) * (mp.v1 - mp.v0);
+    M.extra.push({ x0, v0 }); if (M.extra.length > 6) M.extra.shift();
+    resim(); M.t = 0; M.playing = true; M.hold = 0;
+    INST.forEach((i) => { const h = i.root.querySelector('[data-act="clrx"]'); if (!h) renderPanel(i); else h.textContent = `Effacer (${M.extra.length})`; });
+  });
+}
+const defaultSweep = (k) => ({ k: '10 ; 20 ; 40', c: '0,5 ; 1,5 ; 4', m: '0,5 ; 1 ; 2', F: '5 ; 10 ; 20', v0: '−1 ; 0 ; 1', x0: '0 ; 0,25 ; 0,5' }[k]);
+function setSweepKey(k) {
+  const R = PK[k].sw;
+  Object.assign(M.sweep, { key: k, mode: 'range', from: R[0], to: R[1], n: R[2], log: R[3], txt: defaultSweep(k), sel: Math.floor(R[2] / 2) });
+}
+function renderAllPanels() { INST.forEach((i) => renderPanel(i)); }
+function downloadCSV() {
+  const r = M.run, keys = SIG_ORDER;
+  let s = 'time [s],' + keys.map((k) => `${SIG[k].n} [${SIG[k].u}]`).join(',') + '\n';
+  for (let i = 0; i < r.t.length; i += 5) s += r.t[i].toFixed(4) + ',' + keys.map((k) => sigVal(r, k, i).toPrecision(6)).join(',') + '\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = 'masse-ressort.csv'; a.click();
+}
+
+/* ====================================================================
+   Dibujo de los tracés (canvas)
+   ==================================================================== */
+function ticks(lo, hi, n) {
+  const span = hi - lo; if (!(span > 0)) return [lo];
+  const st0 = span / n, mag = 10 ** Math.floor(Math.log10(st0)), r = st0 / mag;
+  const st = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag;
+  const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + span * 1e-9; v += st) out.push(Math.abs(v) < st * 1e-9 ? 0 : v);
+  return out;
+}
+function prep(cvs) {
+  const w = cvs.clientWidth, h = cvs.clientHeight; if (!w || !h) return null;
+  const dpr = 2; if (cvs.width !== w * dpr || cvs.height !== h * dpr) { cvs.width = w * dpr; cvs.height = h * dpr; }
+  const ctx = cvs.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+function cssv(root) {
+  const cs = getComputedStyle(root);
+  const g = (n) => cs.getPropertyValue(n).trim();
+  return { fg: g('--fg'), muted: g('--muted'), grid: g('--grid'), axis: g('--axis'), field: g('--field'), accent: g('--accent'), bg: g('--bg'), border: g('--border') };
+}
+function arrow(ctx, x1, y1, x2, y2, col, lw = 2, head = 8) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  if (L < 1) return;
+  const hh = Math.min(head, L * 0.6);
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - hh * 0.7 * Math.cos(a), y2 - hh * 0.7 * Math.sin(a)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - hh * Math.cos(a - 0.42), y2 - hh * Math.sin(a - 0.42));
+  ctx.lineTo(x2 - hh * Math.cos(a + 0.42), y2 - hh * Math.sin(a + 0.42)); ctx.closePath(); ctx.fill();
+}
+const FONT = (s, w = 400) => `${w} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;
+
+function drawTime(cvs, inst) {
+  const P = prep(cvs); if (!P) return;
+  const { ctx, w, h } = P, C = cssv(inst.root), pc = pal();
+  const sweep = M.sweep.on && M.sweepRuns.length, runs = plotRuns();
+  const groups = [];
+  for (const s of M.timeSignals) { const u = SIG[s].u; let g = groups.find((x) => x.u === u); if (!g) groups.push(g = { u, sigs: [] }); g.sigs.push(s); }
+  const L = 56, R = 10, Tm = 8, B = 26, gap = 14;
+  const ph = (h - Tm - B - gap * (groups.length - 1)) / groups.length;
+  const X = (t) => L + (t / M.T) * (w - L - R);
+  groups.forEach((g, gi) => {
+    const top = Tm + gi * (ph + gap), bot = top + ph;
+    let lo = Infinity, hi = -Infinity;
+    for (const s of g.sigs) { lo = Math.min(lo, M.ext[s][0]); hi = Math.max(hi, M.ext[s][1]); }
+    if (!(hi > lo)) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    const Y = (y) => bot - ((y - lo) / (hi - lo)) * ph;
+    ctx.font = FONT(10.5); ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const v of ticks(lo, hi, Math.max(2, Math.round(ph / 42)))) {
+      const y = Y(v); ctx.strokeStyle = C.grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke();
+      ctx.fillText(fmt(v, 3), L - 6, y);
+    }
+    for (const t of ticks(0, M.T, Math.round((w - L - R) / 70))) {
+      const x = X(t); ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bot); ctx.stroke();
+      if (gi === groups.length - 1) { ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(fmt(t, 3), x, bot + 6); }
+    }
+    ctx.strokeStyle = C.axis; ctx.lineWidth = 1; ctx.strokeRect(L, top, w - L - R, ph);
+    ctx.save(); ctx.translate(13, (top + bot) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = FONT(11, 600); ctx.fillStyle = C.fg; ctx.fillText(`${g.sigs.map((s) => SIG[s].n).join(', ')} [${g.u}]`, 0, 0); ctx.restore();
+    // curvas
+    ctx.save(); ctx.beginPath(); ctx.rect(L, top, w - L - R, ph); ctx.clip();
+    const sel = M.sweep.sel, order = runs.map((_, i) => i).filter((i) => !sweep || i !== sel).concat(sweep ? [sel] : []);
+    order.forEach((ri) => {
+      const run = runs[ri], hi = !sweep || ri === sel;
+      g.sigs.forEach((s, si) => {
+        ctx.strokeStyle = sweep ? sweepCol(ri, runs.length) : pc[s];
+        ctx.globalAlpha = sweep && !hi && M.sweep.dim ? 0.35 : 1;
+        ctx.lineWidth = sweep ? (hi ? 3 : 1.5) : 2; ctx.setLineDash(sweep && si > 0 ? [6, 4] : []);
+        ctx.beginPath();
+        const step = Math.max(1, Math.floor(run.t.length / 900));
+        for (let i = 0; i < run.t.length; i += step) { const x = X(run.t[i]), y = Y(sigVal(run, s, i)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke();
+      });
+    });
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+    // cursor de tiempo
+    const xc = X(M.t);
+    ctx.strokeStyle = C.fg; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(xc, top); ctx.lineTo(xc, bot); ctx.stroke(); ctx.globalAlpha = 1;
+    runs.forEach((run, ri) => g.sigs.forEach((s) => {
+      if (sweep && ri !== M.sweep.sel && M.sweep.dim) return;
+      const y = sigAt(run, s, M.t); if (!isFinite(y)) return;
+      ctx.fillStyle = sweep ? sweepCol(ri, runs.length) : pc[s];
+      ctx.beginPath(); ctx.arc(xc, Y(y), sweep && ri !== M.sweep.sel ? 3 : 4.5, 0, 7); ctx.fill(); ctx.strokeStyle = C.bg; ctx.lineWidth = 1.5; ctx.stroke();
+    }));
+    ctx.restore();
+    if (sweep) { if (gi === 0) colorbar(ctx, L + 8, top + 6, Math.min(210, (w - L - R) * 0.5), C); return; }
+    // leyenda (dentro, semitransparente)
+    const items = g.sigs.map((s) => [pc[s], SIG[s].n]);
+    ctx.font = FONT(11, 600);
+    const lw = Math.max(...items.map((it) => ctx.measureText(it[1]).width)) + 34, lh = items.length * 17 + 8;
+    const lx = L + 8, ly = top + 6;
+    ctx.globalAlpha = 0.86; ctx.fillStyle = C.bg; ctx.strokeStyle = C.border; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(lx, ly, lw, lh, 6); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+    items.forEach(([col, txt], i) => {
+      const yy = ly + 12 + i * 17; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(lx + 8, yy); ctx.lineTo(lx + 24, yy); ctx.stroke();
+      ctx.fillStyle = C.fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, lx + 30, yy);
+    });
+  });
+  // eje t y lectura del cursor
+  ctx.font = FONT(11, 600); ctx.fillStyle = C.fg; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('t [s]', w - R - 2, h - 1);
+  const xc = X(M.t), txt = `t = ${fmtT(M.t)}`; ctx.font = FONT(11, 700);
+  const tw = ctx.measureText(txt).width + 12, bx = Math.min(w - R - tw - 70, Math.max(L, xc - tw / 2));
+  ctx.fillStyle = C.fg; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.roundRect(bx, h - B + 3, tw, 19, 5); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = C.bg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + tw / 2, h - B + 12.5);
+}
+
+function drawPhase(cvs, inst) {
+  const P = prep(cvs); if (!P) return;
+  const { ctx, w, h } = P, C = cssv(inst.root), pc = pal();
+  const L = 56, R = 10, Tm = 8, B = 30;
+  const [x0, x1] = M.phase.x, [v0, v1] = M.phase.v;
+  const X = (x) => L + (x - x0) / (x1 - x0) * (w - L - R), Y = (v) => h - B - (v - v0) / (v1 - v0) * (h - Tm - B);
+  cvs._map = { L, R: w - R, T: Tm, B: h - B, x0, x1, v0, v1 };
+  ctx.font = FONT(10.5); ctx.fillStyle = C.muted;
+  for (const v of ticks(v0, v1, Math.max(3, Math.round((h - Tm - B) / 46)))) {
+    const y = Y(v); ctx.strokeStyle = C.grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(v, 3), L - 6, y);
+  }
+  for (const x of ticks(x0, x1, Math.max(3, Math.round((w - L - R) / 70)))) {
+    const xx = X(x); ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(xx, Tm); ctx.lineTo(xx, h - B); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(fmt(x, 3), xx, h - B + 6);
+  }
+  // ejes por el origen
+  ctx.strokeStyle = C.axis; ctx.lineWidth = 1;
+  if (v0 < 0 && v1 > 0) { ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(w - R, Y(0)); ctx.stroke(); }
+  if (x0 < 0 && x1 > 0) { ctx.beginPath(); ctx.moveTo(X(0), Tm); ctx.lineTo(X(0), h - B); ctx.stroke(); }
+  ctx.strokeRect(L, Tm, w - L - R, h - Tm - B);
+  ctx.font = FONT(11, 600); ctx.fillStyle = C.fg; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('x [m]', w - R - 2, h - 1);
+  ctx.save(); ctx.translate(13, Tm + (h - Tm - B) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('v [m/s]', 0, 0); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(L, Tm, w - L - R, h - Tm - B); ctx.clip();
+  const p = M.p, f = (x, v) => [v, (p.F - p.c * v - p.k * x) / p.m];
+  const sx = (w - L - R) / (x1 - x0), sy = (h - Tm - B) / (v1 - v0);
+  // campo de vectores
+  if (M.showField) {
+    const nx = Math.max(8, Math.round((w - L - R) / 34)), ny = Math.max(6, Math.round((h - Tm - B) / 34));
+    const cw = (w - L - R) / nx, ch = (h - Tm - B) / ny, len = Math.min(cw, ch) * 0.62;
+    const mags = []; const pts = [];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const px = L + (i + 0.5) * cw, py = Tm + (j + 0.5) * ch;
+      const xx = x0 + (px - L) / sx, vv = v1 - (py - Tm) / sy;
+      const [fx, fv] = f(xx, vv); const dx = fx * sx, dy = -fv * sy, m = Math.hypot(dx, dy);
+      pts.push([px, py, dx, dy, m]); mags.push(m);
+    }
+    const mmax = Math.max(...mags) || 1;
+    for (const [px, py, dx, dy, m] of pts) {
+      if (m === 0) continue;
+      ctx.globalAlpha = 0.28 + 0.5 * Math.sqrt(m / mmax);
+      const ux = dx / m * len / 2, uy = dy / m * len / 2;
+      arrow(ctx, px - ux, py - uy, px + ux, py + uy, C.field, 1.2, 5);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // trayectorias
+  const sweep = M.sweep.on && M.sweepRuns.length, runs = plotRuns();
+  const drawRun = (run, col, lw) => {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+    const step = Math.max(1, Math.floor(run.t.length / 1200));
+    for (let i = 0; i < run.t.length; i += step) { const xx = X(run.x[i]), yy = Y(run.v[i]); i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
+    ctx.stroke();
+    ctx.lineWidth = 1.8; ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(X(run.x[0]), Y(run.v[0]), 4.2, 0, 7); ctx.fill(); ctx.stroke();
+  };
+  M.extra.forEach((e, i) => drawRun(e.run, pc.extra[i % pc.extra.length], 1.8));
+  const sel = M.sweep.sel;
+  runs.forEach((run, ri) => {
+    if (sweep && ri === sel) return;
+    ctx.globalAlpha = sweep && M.sweep.dim ? 0.35 : 1;
+    drawRun(run, sweep ? sweepCol(ri, runs.length) : C.accent, sweep ? 1.5 : 2.4);
+    ctx.globalAlpha = 1;
+  });
+  if (sweep) drawRun(runs[sel], sweepCol(sel, runs.length), 3);
+  // equilibrio
+  const xe = X(p.F / p.k), ye = Y(0);
+  ctx.strokeStyle = C.fg; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xe - 5, ye - 5); ctx.lineTo(xe + 5, ye + 5); ctx.moveTo(xe + 5, ye - 5); ctx.lineTo(xe - 5, ye + 5); ctx.stroke();
+  ctx.font = FONT(10.5); ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('équilibre', xe - 7, ye + 5);
+  // estado animado: punto, flecha x (desde el origen) y dx/dt
+  let fmax = 0;
+  const lr = liveRun(), fl = (x, v) => [v, (lr.p.F - lr.p.c * v - lr.p.k * x) / lr.p.m];
+  for (let i = 0; i < lr.t.length; i += 10) { const [fx, fv] = fl(lr.x[i], lr.v[i]); fmax = Math.max(fmax, Math.hypot(fx * sx, fv * sy)); }
+  const dscale = fmax > 0 ? 0.2 * Math.min(w - L - R, h - Tm - B) / fmax : 0;
+  const state = (run, col, main) => {
+    const xx = sigAt(run, 'x', M.t), vv = sigAt(run, 'v', M.t); if (!isFinite(xx)) return;
+    const px = X(xx), py = Y(vv);
+    if (main && M.showX) {
+      ctx.setLineDash([5, 4]); arrow(ctx, X(0), Y(0), px, py, C.muted, 1.4, 7); ctx.setLineDash([]);
+      ctx.font = FONT(11, 700); ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText('x', (X(0) + px) / 2 - 6, (Y(0) + py) / 2 - 4);
+    }
+    if (main && M.showDx) {
+      const [fx, fv] = fl(xx, vv);
+      const ex = px + fx * sx * dscale, ey = py - fv * sy * dscale;
+      arrow(ctx, px, py, ex, ey, pc.v, 2.4, 9);
+      ctx.font = FONT(11, 700); ctx.fillStyle = pc.v; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('dx/dt', ex + 5, ey);
+    }
+    ctx.fillStyle = col; ctx.strokeStyle = C.bg; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, main ? 6.5 : 5, 0, 7); ctx.fill(); ctx.stroke();
+  };
+  M.extra.forEach((e, i) => state(e.run, pc.extra[i % pc.extra.length], false));
+  runs.forEach((run, ri) => { if (sweep && ri !== sel && M.sweep.dim) return; if (!sweep || ri !== sel) state(run, sweep ? sweepCol(ri, runs.length) : C.accent, !sweep); });
+  if (sweep) state(runs[sel], sweepCol(sel, runs.length), true);
+  ctx.restore();
+  if (sweep) colorbar(ctx, L + 8, Tm + 30, Math.min(200, (w - L - R) * 0.5), C);
+}
+
+function colorbar(ctx, x, y, w, C) {
+  const runs = M.sweepRuns, n = runs.length, key = M.sweep.key;
+  ctx.globalAlpha = 0.9; ctx.fillStyle = C.bg; ctx.strokeStyle = C.border; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(x, y, w + 16, 42, 6); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+  const bx = x + 8, by = y + 21, bw = w, bh = 8;
+  for (let i = 0; i < bw; i++) { ctx.fillStyle = gradCol(i / (bw - 1)); ctx.fillRect(bx + i, by, 1.2, bh); }
+  ctx.font = FONT(10.5, 600); ctx.fillStyle = C.fg; ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left'; ctx.fillText(`${key} [${SWU[key]}]`, bx, y + 15);
+  ctx.font = FONT(10); ctx.fillStyle = C.muted;
+  ctx.textAlign = 'left'; ctx.fillText(fmt(runs[0].sv), bx, by + bh + 11);
+  ctx.textAlign = 'right'; ctx.fillText(fmt(runs[n - 1].sv), bx + bw, by + bh + 11);
+  const u = n > 1 ? M.sweep.sel / (n - 1) : 0.5, mx = bx + u * bw;
+  ctx.fillStyle = C.fg; ctx.beginPath(); ctx.moveTo(mx, by - 1); ctx.lineTo(mx - 5, by - 7); ctx.lineTo(mx + 5, by - 7); ctx.closePath(); ctx.fill();
+  ctx.font = FONT(10.5, 700); ctx.textAlign = 'right'; ctx.fillStyle = C.fg;
+  ctx.fillText(`${key} = ${fmt(runs[M.sweep.sel].sv)}`, bx + bw, y + 15);
+}
+function logTicks(lo, hi) {
+  const out = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const m of [1, 2, 5]) { const v = m * 10 ** e; if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
+  return out;
+}
+function drawSweep(cvs, inst) {
+  const P = prep(cvs); if (!P) return;
+  const { ctx, w, h } = P, C = cssv(inst.root), S = M.sweep, runs = M.sweepRuns, mk = S.metric, met = METRIC[mk];
+  if (!runs.length) return;
+  const L = 56, R = 12, Tm = 10, B = 32;
+  const vals = runs.map((r) => r.sv), ys = runs.map((r) => r.met[mk]);
+  let a = Math.min(...vals), b = Math.max(...vals); if (a === b) { a *= 0.9; b *= 1.1; }
+  const lg = S.log && a > 0;
+  const fx = (v) => (lg ? Math.log(v / a) / Math.log(b / a) : (v - a) / (b - a));
+  const X = (v) => L + 14 + fx(v) * (w - L - R - 28);
+  const th = []; if (S.theory) for (let i = 0; i <= 160; i++) { const u = i / 160, v = lg ? a * Math.pow(b / a, u) : a + (b - a) * u; th.push([v, theo(mk, v)]); }
+  const fin = ys.concat(th.map((p) => p[1])).filter(isFinite);
+  let lo = Math.min(...fin, mk === 'D' ? 0 : Infinity), hi = Math.max(...fin);
+  if (!(hi > lo)) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.1; lo -= mk === 'D' && lo === 0 ? 0 : pad; hi += pad;
+  const Y = (y) => h - B - (y - lo) / (hi - lo) * (h - Tm - B);
+  ctx.font = FONT(10.5); ctx.fillStyle = C.muted;
+  for (const v of ticks(lo, hi, Math.max(3, Math.round((h - Tm - B) / 44)))) {
+    const y = Y(v); ctx.strokeStyle = C.grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(v, 3), L - 6, y);
+  }
+  for (const v of lg ? logTicks(a, b) : ticks(a, b, Math.max(3, Math.round((w - L - R) / 70)))) {
+    const x = X(v); ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(x, Tm); ctx.lineTo(x, h - B); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(fmt(v, 3), x, h - B + 6);
+  }
+  ctx.strokeStyle = C.axis; ctx.strokeRect(L, Tm, w - L - R, h - Tm - B);
+  ctx.font = FONT(11, 600); ctx.fillStyle = C.fg; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.fillText(`${S.key} [${SWU[S.key]}]${lg ? ' · log' : ''}`, w - R - 2, h - 1);
+  ctx.save(); ctx.translate(13, Tm + (h - Tm - B) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(`${met.n} [${met.u}]`, 0, 0); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(L, Tm, w - L - R, h - Tm - B); ctx.clip();
+  if (th.length) {
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]); ctx.beginPath(); let pen = false;
+    for (const [v, y] of th) { if (!isFinite(y)) { pen = false; continue; } const px = X(v), py = Y(y); pen ? ctx.lineTo(px, py) : ctx.moveTo(px, py); pen = true; }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  const xs = vals.map(X); cvs._pts = xs;
+  const xsel = xs[S.sel];
+  ctx.strokeStyle = C.fg; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xsel, Tm); ctx.lineTo(xsel, h - B); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = C.fg; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.4; ctx.beginPath(); let pen = false;
+  ys.forEach((y, i) => { if (!isFinite(y)) { pen = false; return; } pen ? ctx.lineTo(xs[i], Y(y)) : ctx.moveTo(xs[i], Y(y)); pen = true; }); ctx.stroke(); ctx.globalAlpha = 1;
+  ys.forEach((y, i) => {
+    const col = sweepCol(i, runs.length);
+    if (!isFinite(y)) { ctx.strokeStyle = col; ctx.lineWidth = 2; const px = xs[i], py = Tm + 12; ctx.beginPath(); ctx.moveTo(px - 4, py - 4); ctx.lineTo(px + 4, py + 4); ctx.moveTo(px + 4, py - 4); ctx.lineTo(px - 4, py + 4); ctx.stroke(); return; }
+    ctx.fillStyle = col; ctx.strokeStyle = C.bg; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(xs[i], Y(y), i === S.sel ? 7.5 : 5, 0, 7); ctx.fill(); ctx.stroke();
+    if (i === S.sel) { ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(xs[i], Y(y), 11, 0, 7); ctx.stroke(); }
+  });
+  ctx.restore();
+  // lectura del punto resaltado y leyenda de la teoría
+  const ysel = ys[S.sel], txt = `${S.key} = ${fmt(vals[S.sel])} → ${isFinite(ysel) ? fmt(ysel) + ' ' + met.u : 'non atteint en ' + fmt(M.T) + ' s'}`;
+  ctx.font = FONT(11, 700); const tw = ctx.measureText(txt).width + 14;
+  ctx.globalAlpha = 0.9; ctx.fillStyle = C.bg; ctx.strokeStyle = C.border; ctx.beginPath(); ctx.roundRect(L + 8, Tm + 6, tw, 22, 6); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.fillStyle = C.fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, L + 15, Tm + 17);
+  if (th.length) {
+    ctx.font = FONT(10.5); ctx.fillStyle = C.muted; ctx.textAlign = 'left'; ctx.fillText(`- - ${met.th}`, L + 9, Tm + 40);
+  }
+  const miss = ys.filter((y) => !isFinite(y)).length;
+  if (miss) { ctx.font = FONT(10.5); ctx.fillStyle = C.muted; ctx.textAlign = 'left'; ctx.fillText(`× non atteint en ${fmt(M.T)} s (${miss})`, L + 9, Tm + (th.length ? 56 : 40)); }
+}
+
+/* ====================================================================
+   Bucle de animación
+   ==================================================================== */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (M.playing) {
+    M.t += dt * M.speed;
+    if (M.t >= M.T) { M.t = M.T; M.hold += dt; if (M.hold > 1.2) { M.t = 0; M.hold = 0; } }
+  }
+  for (const inst of INST) {
+    const r = inst.root;
+    r.querySelectorAll('[data-play]').forEach((b) => { b.textContent = M.playing ? '❚❚' : '▶'; });
+    r.querySelectorAll('[data-scrub]').forEach((s) => { if (document.activeElement !== s) s.value = M.t; });
+    r.querySelectorAll('[data-tread]').forEach((s) => { s.textContent = 't = ' + fmtT(M.t); });
+    r.querySelectorAll('[data-wl]').forEach((tx) => {
+      const k = tx.dataset.wl, s = SIG[k];
+      const col = pal()[k];
+      if (M.showValues) tx.innerHTML = `<tspan fill="${col}">${s.n} = ${fmt(sigAt(liveRun(), k, M.t))}</tspan><tspan class="u"> ${s.u}</tspan>`;
+      else tx.innerHTML = `<tspan fill="${col}">${s.n}</tspan><tspan class="u"> [${s.u}]</tspan>`;
+    });
+    r.querySelectorAll('[data-swsel]').forEach((s) => { if (document.activeElement !== s) s.value = M.sweep.sel; });
+    if (sweeping()) r.querySelectorAll('[data-swread]').forEach((s) => { s.textContent = `${M.sweep.key} = ${fmt(M.sweepRuns[M.sweep.sel].sv)} ${SWU[M.sweep.key]}`; });
+    r.querySelectorAll('canvas[data-plot]').forEach((c) => (c.dataset.plot === 'time' ? drawTime(c, inst) : c.dataset.plot === 'phase' ? drawPhase(c, inst) : drawSweep(c, inst)));
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ====================================================================
+   Página de revisión: vistas, escala, anotaciones, tema
+   ==================================================================== */
+let VIEW = 'all';
+function layout() {
+  const stage = document.getElementById('stage');
+  const avail = Math.max(320, stage.clientWidth - 36);
+  const availH = window.innerHeight - 44 - 70;
+  for (const inst of INST) inst.dev.style.display = VIEW === 'all' || VIEW === inst.sc.mode ? '' : 'none';
+  const shown = INST.filter((i) => i.dev.style.display !== 'none');
+  const bot = shown.filter((i) => i.sc.mode !== 'desk');
+  const gaps = 24 * Math.max(0, bot.length - 1) + 20 * bot.length;
+  const botW = bot.reduce((s, i) => s + i.sc.w, 0);
+  for (const inst of shown) {
+    const sc = inst.sc;
+    let s;
+    if (sc.mode === 'desk') s = Math.min(1, avail / sc.w, VIEW === 'desk' ? availH / sc.h : 1);
+    else if (VIEW === 'all') s = Math.min(1, (avail - gaps) / botW);
+    else s = Math.min(1, (avail - gaps) / botW, availH / sc.h);
+    const scr = inst.dev.querySelector('.screen'), hold = inst.dev.querySelector('.holder');
+    scr.style.transform = `scale(${s})`;
+    const pad = sc.mode === 'desk' ? 0 : 10;
+    hold.style.width = sc.w * s + 'px'; hold.style.height = sc.h * s + 'px'; hold.style.margin = pad + 'px';
+  }
+  INST.forEach((i) => requestAnimationFrame(() => placeTool(i)));
+  placeAnnotations();
+}
+function placeAnnotations() {
+  const inst = INST.find((i) => i.sc.mode === 'desk'); if (!inst) return;
+  inst.root.querySelectorAll('.ann').forEach((a) => a.remove());
+  if (inst.dev.style.display === 'none') return;
+  const sc = scaleOf(inst), rr = inst.root.getBoundingClientRect();
+  const spots = [
+    ['1', inst.root.querySelector('[data-ann="1"]'), 'tr'],
+    ['2', inst.root.querySelector('[data-tool][data-ann="2"]'), 'tl'],
+    ['3', inst.root.querySelector('[data-ann="3"]'), 'tl'],
+    ['4', inst.root.querySelector('[data-ann="4"]'), 'tl'],
+    ['5', inst.root.querySelector('.cell[data-ann="5"]'), 'tl'],
+    ['6', inst.root.querySelector('.chips'), 'tr'],
+    ['7', inst.root.querySelector('[data-ann="7"]'), 'tl'],
+    ['7', inst.root.querySelector('.cell[data-ann="7b"]'), 'tl'],
+    ['7', inst.root.querySelector('[data-ann="7p"]'), 'tl'],
+    ['7', inst.root.querySelector('.seg [data-tab="params"]'), 'tr'],
+  ];
+  for (const [n, el, pos] of spots) {
+    if (!el || el.offsetParent === null || getComputedStyle(el).display === 'none') continue;
+    const b = el.getBoundingClientRect();
+    const a = document.createElement('span'); a.className = 'ann'; a.textContent = n;
+    const x = ((pos === 'tr' ? b.right : b.left) - rr.left) / sc - 13 + (pos === 'tr' ? 6 : -6);
+    const y = (b.top - rr.top) / sc - 13 - 4;
+    a.style.left = Math.max(2, x) + 'px'; a.style.top = Math.max(2, y) + 'px';
+    inst.root.append(a);
+  }
+}
+function toggleTheme() {
+  document.body.classList.toggle('dark');
+  document.getElementById('themeBtn').textContent = isDark() ? 'Tema claro' : 'Tema oscuro';
+  renderAllPanels();
+}
+document.getElementById('views').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  VIEW = b.dataset.v;
+  document.querySelectorAll('#views button').forEach((x) => x.classList.toggle('on', x === b));
+  layout();
+});
+document.getElementById('notesBtn').addEventListener('click', (e) => {
+  document.body.classList.toggle('hide-notes');
+  e.currentTarget.classList.toggle('on', !document.body.classList.contains('hide-notes'));
+});
+document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+window.addEventListener('resize', layout);
+
+resim();
+build();
+layout();
+requestAnimationFrame(frame);
+setTimeout(layout, 300);
+</script>
+</body>
+</html>

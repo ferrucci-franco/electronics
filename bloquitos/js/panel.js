@@ -1,0 +1,451 @@
+/* The panel: Bloc · Paramètres · Tracés · Simulation (cahier §5.5).
+ * A tab is rendered as HTML. While the user types in one of its fields the panel is only patched: the
+ * regions marked data-live are replaced, the other fields get their new value, and the field being typed in
+ * is left alone. This file holds the frame, the Paramètres tab (Texte and Liste: two views of the same
+ * text, §6) and the Simulation tab; bloc.js holds the editors of the blocks. */
+(function (root) {
+  'use strict';
+  const BQ = root.BQ, TE = BQ.textedit, P = BQ.params, D = BQ.draw, esc = D.esc, t = (...a) => BQ.t(...a);
+  const app = () => BQ.app, S = () => BQ.app.S;
+  const panel = BQ.panel = { tabs: {}, handlers: [] };
+  let body;
+
+  // ---------------------------------------------------------------------------------------------------
+  // Frame
+  // ---------------------------------------------------------------------------------------------------
+  function patch(host, html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    const olds = [...host.querySelectorAll('[data-live]')], news = new Map([...tmp.querySelectorAll('[data-live]')].map((e) => [e.dataset.live, e]));
+    if (olds.length !== news.size || olds.some((o) => !news.has(o.dataset.live))) return false;
+    const oldK = [...host.querySelectorAll('[data-k]')], newK = new Map([...tmp.querySelectorAll('[data-k]')].map((e) => [e.dataset.k, e]));
+    if (oldK.length !== newK.size || oldK.some((o) => !newK.has(o.dataset.k))) return false;
+    for (const o of olds) { const n = news.get(o.dataset.live); if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML; if (o.className !== n.className) o.className = n.className; if (n.hasAttribute('style') || o.hasAttribute('style')) o.setAttribute('style', n.getAttribute('style') || ''); }
+    for (const o of oldK) {
+      const n = newK.get(o.dataset.k);
+      if (o.className !== n.className) o.className = n.className;
+      if (o === document.activeElement) continue;
+      if (o.type === 'checkbox') o.checked = n.hasAttribute('checked');
+      else if (o.tagName === 'TEXTAREA') { if (!o.dataset.edta && o.value !== n.value) o.value = n.value; }
+      else if ('value' in o && o.type !== 'button') { for (const a of ['min', 'max', 'step', 'disabled']) { if (n.hasAttribute(a)) o.setAttribute(a, n.getAttribute(a)); else o.removeAttribute(a); } const v = n.getAttribute('value'); if (v != null && o.value !== v) o.value = v; }
+    }
+    return true;
+  }
+  panel.render = (o) => {
+    o = o || {};
+    const A = app(), s = S(), docked = A.docked(), plots = document.getElementById('plots');
+    document.getElementById('app').classList.toggle('docked', docked);
+    const dock = document.getElementById('dock');
+    if (docked) { if (plots.parentNode !== dock) dock.appendChild(plots); plots.hidden = false; }
+    if (s.tab === 'plots' && docked) s.tab = 'bloc';
+    if (s.tab === 'plots') {
+      if (plots.parentNode !== body) { body.innerHTML = ''; body.appendChild(plots); }
+      plots.hidden = false; body.dataset.tab = 'plots';
+      return;
+    }
+    if (!docked) { if (plots.parentNode !== document.getElementById('app')) document.getElementById('app').appendChild(plots); plots.hidden = true; }
+    const html = panel.tabs[s.tab]();
+    const focusIn = body.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
+    if (!(body.dataset.tab === s.tab && (o.soft || focusIn) && patch(body, html))) {
+      const ae = document.activeElement, key = focusIn ? ae.dataset.k : null, sel = key && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null, st = body.dataset.tab === s.tab ? body.scrollTop : 0;
+      const edScroll = {};
+      body.querySelectorAll('.ta').forEach((ta) => { edScroll[ta.dataset.edta] = [ta.scrollTop, ta.scrollLeft]; });
+      body.innerHTML = html;
+      body.dataset.tab = s.tab;
+      body.scrollTop = st;
+      body.querySelectorAll('.ta').forEach((ta) => { const q = edScroll[ta.dataset.edta]; if (q) { ta.scrollTop = q[0]; ta.scrollLeft = q[1]; } });
+      if (key) { const el = body.querySelector(`[data-k="${CSS.escape(key)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel && el.setSelectionRange) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* not a text field */ } } } }
+    }
+    TE.sync(body, panel.texts ? panel.texts() : null);
+    if (panel.after[s.tab]) panel.after[s.tab]();
+  };
+  panel.after = {};
+  panel.on = (type, fn) => panel.handlers.push([type, fn]);
+  panel.init = () => {
+    body = document.getElementById('pbody');
+    for (const type of ['click', 'input', 'change', 'keydown', 'keyup', 'pointerdown', 'focusin', 'focusout', 'mousedown', 'mousemove']) {
+      body.addEventListener(type, (e) => { for (const [ty, fn] of panel.handlers) if (ty === type && fn(e) === true) return; });
+    }
+    body.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('ta')) { TE.sync(body); placePop(); } }, true);
+  };
+
+  // ---------------------------------------------------------------------------------------------------
+  // Magnetic sliders (cahier §5.8): free between the marks, they stick to the round values
+  // ---------------------------------------------------------------------------------------------------
+  const niceStep = (r) => { const p = Math.pow(10, Math.floor(Math.log10(r))), q = r / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; };
+  panel.niceStep = niceStep;
+  function magnets(mn, mx, unit) {
+    const step = unit === '°' ? 45 : niceStep((mx - mn) / 8), out = new Set();
+    for (let v = Math.ceil(mn / step - 1e-9) * step; v <= mx + 1e-9 * Math.abs(mx); v += step) out.add(+v.toPrecision(10));
+    if (mn <= 0 && mx >= 0) out.add(0);
+    return [...out].sort((a, b) => a - b);
+  }
+  let noSnap = false;
+  window.addEventListener('keydown', (e) => { if (e.key === 'Shift') noSnap = true; });
+  window.addEventListener('keyup', (e) => { if (e.key === 'Shift') noSnap = false; });
+  window.addEventListener('blur', () => { noSnap = false; });
+  /** The value a slider stands for, given where it was dragged: on a mark if it passes close to one. */
+  panel.magnetize = (sl) => {
+    const mn = +sl.min, mx = +sl.max, st = +sl.dataset.st || (mx - mn) / 200, raw = +sl.value;
+    const fine = +(Math.round(raw / st) * st).toPrecision(10);
+    if (noSnap) return { v: fine, snap: false };
+    let best = null, bd = (mx - mn) * 0.025;
+    for (const m of magnets(mn, mx, sl.dataset.u)) { const d = Math.abs(raw - m); if (d < bd) { bd = d; best = m; } }
+    if (best == null) return { v: fine, snap: false };
+    if (sl._snap !== best) { if (navigator.vibrate) navigator.vibrate(8); const row = sl.closest('.row, .lrow'); if (row) { row.classList.add('snapped'); clearTimeout(sl._tm); sl._tm = setTimeout(() => row.classList.remove('snapped'), 260); } }
+    sl._snap = best;
+    return { v: best, snap: true };
+  };
+  const ranges = new Map();
+  /** A stable range for the slider of a value: it does not move while the value stays inside. */
+  panel.rangeFor = (key, v, hint) => {
+    let r = ranges.get(key);
+    if (hint) { if (v > hint[1] || v < hint[0]) { const sp = niceStep(Math.abs(v)); hint = [Math.min(hint[0], -sp * Math.ceil(-v * 1.25 / sp)), Math.max(hint[1], sp * Math.ceil(v * 1.25 / sp)), hint[2]]; } return hint; }
+    if (r && v >= r[0] && v <= r[1] && !(r[1] > 0 && v > 0 && v < r[1] / 50 && r[0] === 0)) return r;
+    if (v > 0) { const top = niceStep(v * 2.5); r = [0, top, top / 100]; }
+    else if (v < 0) { const top = niceStep(-v * 2.5); r = [-top, 0, top / 100]; }
+    else r = [-1, 1, 0.01];
+    ranges.set(key, r);
+    return r;
+  };
+  panel.sliderHTML = (k, v, r, unit, dis) => {
+    const ticks = magnets(r[0], r[1], unit).map((m) => `<i class="${m === 0 ? 'z' : ''}" style="left:${((m - r[0]) / (r[1] - r[0]) * 100).toFixed(2)}%"></i>`).join('');
+    return `<span class="slw"><input type="range" data-k="${k}" data-sl="1" min="${r[0]}" max="${r[1]}" step="any" value="${v}" data-st="${r[2]}" data-u="${esc(unit || '')}" ${dis ? 'disabled' : ''}><span class="slt" data-live="tk-${k}">${ticks}</span></span>`;
+  };
+  panel.fmtNum = (v, st) => P.fmtLit(v, st);
+
+  // ---------------------------------------------------------------------------------------------------
+  // Paramètres
+  // ---------------------------------------------------------------------------------------------------
+  const typingOn = (L) => { const ty = S().ed.typing; return !!ty && ty.line === L.i && Date.now() < ty.until; };
+  panel.paramView = () => { const s = S(); if (!s.paramView) { let v = null; try { v = localStorage.getItem('bq.pview'); } catch (e) { /* */ } s.paramView = v === 'texte' || v === 'liste' ? v : (window.innerWidth < 900 ? 'liste' : 'texte'); } return s.paramView; };
+  /** name -> { blocks: [block], params: [names] } : who uses each parameter */
+  panel.users = (pm) => {
+    const u = new Map(), use = (n) => { if (!u.has(n)) u.set(n, { blocks: [], params: [] }); return u.get(n); };
+    for (const L of pm.defs.values()) for (const d of L.deps || []) use(d).params.push(L.name);
+    for (const b of S().model.blocks) {
+      const seen = new Set();
+      for (const k in b.p) { if (typeof b.p[k] !== 'string' || !b.p[k]) continue; const re = new RegExp('[' + BQ.expr.IDC + '][' + BQ.expr.IDC + '0-9]*', 'g'); let m; while ((m = re.exec(b.p[k]))) { const n = m[0].replace(/µ/g, 'μ'); if (pm.defs.has(n) && !seen.has(n)) { seen.add(n); use(n).blocks.push(b); } } }
+    }
+    return u;
+  };
+  panel.blockLabel = (b) => (b.name ? D.dispName(b.name) + ' · ' : '') + t(b.type === 'src' ? 'src_' + b.p.kind : 'bt_' + b.type);
+  const eig2 = (m) => {
+    const [a, b] = m[0], [c, d] = m[1], tr = a + d, det = a * d - b * c, disc = tr * tr / 4 - det;
+    return disc < 0 ? `${BQ.fmtC(tr / 2)} ± ${BQ.fmtC(Math.sqrt(-disc))}j` : `${BQ.fmtC(tr / 2 + Math.sqrt(disc))} ; ${BQ.fmtC(tr / 2 - Math.sqrt(disc))}`;
+  };
+  function sweepRange(run, name) {
+    if (!run.sw || !run.runs) return null;
+    const xs = run.runs.map((r) => r.vals.get(name));
+    if (xs.some((x) => !x)) return null;
+    if (xs[0].m) return JSON.stringify(xs[0].m) !== JSON.stringify(xs[xs.length - 1].m) ? 'mat' : null;
+    const a = xs[0].s, b = xs[xs.length - 1].s;
+    return Math.abs(a - b) > 1e-12 * Math.max(1, Math.abs(a)) ? [a, b] : null;
+  }
+  function gutterRow(L, run, users, phone) {
+    const pm = run.pm;
+    if (L.kind !== 'assign' && L.kind !== 'bad') return '<div class="g"></div>';
+    if (L.errs.length && typingOn(L)) return `<div class="g pend">… ${esc(t('ed_typing'))}</div>`;
+    if (L.errs.length) return `<div class="g err" title="${esc(app().errText(L.errs[0]))}">✕ ${esc(BQ.errShort(L.errs[0].code))}</div>`;
+    if (L.pending) return `<div class="g pend">⋯ ${esc(t('ed_waits', L.pending))}</div>`;
+    const v = pm.vals.get(L.name);
+    if (!v) return '<div class="g"></div>';
+    const rng = sweepRange(run, L.name), w = L.warns.length ? '<span class="gw">⚠</span>' : '';
+    if (L.isNum) {
+      if (run.sw && run.sw.key === L.name) return `<div class="g"><span class="gbar"></span><span class="rng">${BQ.fmtC(run.sw.vs[0])} … ${BQ.fmtC(run.sw.vs[run.sw.vs.length - 1])}</span><button class="gsw on" data-sweep="${esc(L.name)}">⇄</button></div>`;
+      const u = users.get(L.name);
+      const parts = u ? [...u.blocks.map((b) => `<b>${esc(panel.blockLabel(b))}</b>`), ...u.params.map((p) => `<i>${esc(p)}</i>`)] : [];
+      return `<div class="g">${w}${phone ? '' : `<span class="use">${parts.length ? '→ ' + parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ' …' : '') : '<em>' + esc(t('ed_unused')) + '</em>'}</span>`}<button class="gsw" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">⇄</button></div>`;
+    }
+    if (v.m) return rng === 'mat' ? `<div class="g"><span class="gbar"></span><span class="v">${v.r}×${v.c}</span></div>` : `<div class="g">${w}<span class="v">${v.r}×${v.c}</span>${!phone && v.r === 2 && v.c === 2 ? `<span class="u">λ = ${eig2(v.m)}</span>` : ''}</div>`;
+    if (rng) { const a = P.dispVal(L, { s: rng[0], d: v.d }), b = P.dispVal(L, { s: rng[1], d: v.d }); return `<div class="g"><span class="gbar"></span><span class="rng">${BQ.fmtC(a.x)} … ${BQ.fmtC(b.x)}</span>${phone ? '' : `<span class="u">${esc(a.u)}</span>`}</div>`; }
+    const d = P.dispVal(L, v);
+    return `<div class="g">${w}<span class="v">= ${BQ.fmtC(d.x)}</span><span class="u">${esc(d.u)}</span>${d.chk && !L.warns.length ? '<span class="ok">✓</span>' : ''}</div>`;
+  }
+  const fixBtn = (L, e, w) => (e.fix ? `<button class="fix" data-fix="${L.i}:${w}">${esc(e.fix.kind === 'del' ? t('fix_del') : e.fix.kind === 'insert' ? t('fix_add', e.fix.label) : t('fix_write', e.fix.label))}</button>` : '');
+  function infoHTML(run, users, caretLine) {
+    const pm = run.pm, L = pm.Ls[caretLine];
+    if (!L) return ['info', ''];
+    if (L.errs.length && typingOn(L)) return ['info', `<div class="irow"><b>${esc(t('ed_line', L.i + 1))}</b><span class="muted">${esc(t('ed_typing_long'))}</span></div>`];
+    if (L.errs.length) return ['info err', `<div class="irow"><b>${esc(t('ed_line', L.i + 1))}</b><span>${esc(app().errText(L.errs[0]))}</span></div><div class="irow">${fixBtn(L, L.errs[0], 'e')}</div>`];
+    if (L.pending) { const Q = pm.defs.get(L.pending); return ['info', `<div class="irow"><b>${esc(t('ed_line', L.i + 1))}</b><span>${esc(t('ed_pending', L.pending))}</span></div>${Q ? `<div class="irow"><button class="fix sec" data-goto="${Q.i}">${esc(t('ed_goto', Q.i + 1))}</button></div>` : ''}`]; }
+    if (L.warns.length) return ['info warn', `<div class="irow"><b>${esc(t('ed_line', L.i + 1))}</b><span>${esc(app().errText(L.warns[0]))}</span></div><div class="irow">${fixBtn(L, L.warns[0], 'w')}<span class="muted">${esc(t('ed_warnonly'))}</span></div>`];
+    if (L.kind === 'assign') {
+      const v = pm.vals.get(L.name), u = users.get(L.name) || { blocks: [], params: [] };
+      let val = '';
+      if (v && !v.m) { const d = P.dispVal(L, v); val = '= ' + BQ.fmtC(d.x) + ' ' + d.u; } else if (v) val = v.r + '×' + v.c;
+      const chips = [...u.blocks.map((b) => `<span class="bchip" data-selblock="${b.id}">▭ ${esc(panel.blockLabel(b))}</span>`), ...u.params.map((p) => `<span class="pchip">${esc(D.dispName(p))}</span>`)].join('');
+      return ['info', `<div class="irow"><b class="big">${esc(D.dispName(L.name))}</b>${TE.hasGreek(L.name) ? `<span class="muted">(${esc(TE.spell(L.name))})</span>` : ''}${L.comment ? `<span class="muted">· ${esc(L.comment)}</span>` : ''}<span class="grow"></span><b class="mono">${esc(val)}</b></div>
+        <div class="irow">${chips ? `<span class="muted">${esc(t('ed_usedby'))}</span>${chips}` : `<span class="muted">${esc(t('ed_usedbynone'))}</span>`}</div>`];
+    }
+    return ['info', `<div class="irow"><span class="muted">${esc(t('ed_syntax'))}</span><code class="mono">nom = valeur [unité]  % commentaire</code></div>`];
+  }
+  panel.swControls = (run) => {
+    const sw = S().model.sweep, L = run.pm.defs.get(sw.key), u = L ? L.unitSrc || '' : '';
+    const seg = `<div class="seg sm"><button data-swmode="plage" class="${sw.mode === 'plage' ? 'on' : ''}">${esc(t('sw_range'))}</button><button data-swmode="liste" class="${sw.mode === 'liste' ? 'on' : ''}">${esc(t('sw_list'))}</button></div>`;
+    if (sw.mode === 'liste') return `${seg}<input class="num wide" data-k="sw-txt" data-swf="txt" value="${esc(sw.txt)}"><span class="muted mono">${esc(u)}</span><span class="muted">${esc(t('sw_sep'))}</span>`;
+    const lg = sw.from > 0 && sw.to > 0;
+    return `${seg}<span class="muted">${esc(t('sw_from'))}</span><input class="num" data-k="sw-from" data-swf="from" value="${esc(BQ.fmt(sw.from))}"><span class="muted">${esc(t('sw_to'))}</span><input class="num" data-k="sw-to" data-swf="to" value="${esc(BQ.fmt(sw.to))}"><span class="muted mono">${esc(u)}</span><span class="muted">·</span><input class="num n" data-k="sw-n" data-swf="n" value="${sw.n}"><span class="muted">${esc(t('sw_values'))}</span><label class="chk"><input type="checkbox" data-k="sw-log" data-swlog="1" ${sw.log ? 'checked' : ''} ${lg ? '' : 'disabled'}>log</label>`;
+  };
+  panel.hlSlider = (run, k, label) => {
+    if (!run.sw) return '';
+    const n = run.sw.vs.length, i = S().hi || 0, u = run.sw.L.unitSrc || '';
+    const ticks = run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (n - 1)).toFixed(2)}%"></i>`).join('');
+    return `${label ? `<span class="muted">${esc(t('sw_highlight'))}</span>` : ''}<span class="hlwrap"><input type="range" class="hlsl" data-k="${k}" data-hl="1" min="0" max="${n - 1}" step="1" value="${i}"><span class="hlticks">${ticks}</span></span><b class="hlv" data-live="hlv-${k}">${esc(D.dispName(run.sw.key))} = ${esc(BQ.fmt(run.sw.vs[i]))} ${esc(u)}</b>`;
+  };
+  function listHTML(run, phone) {
+    const pm = run.pm, sw = S().model.sweep, rows = [];
+    for (const L of pm.Ls) {
+      if (L.kind === 'section') { rows.push(`<div class="lsec">${esc(L.comment)}</div>`); continue; }
+      if (L.kind === 'blank') continue;
+      if (L.kind === 'bad') { rows.push(`<div class="lrow err"><div class="lnm"><b>?</b></div><span class="lmsg">${esc(t('ed_line', L.i + 1))} : ${esc(app().errText(L.errs[0]))}</span></div>`); continue; }
+      const nm = `<div class="lnm" title="${esc(TE.spell(L.name))}"><b>${esc(D.dispName(L.name))}</b><span class="muted">${esc(L.comment || '')}</span></div>`;
+      if (L.errs.length) { rows.push(`<div class="lrow err">${nm}<span class="lmsg">${esc(app().errText(L.errs[0]))}</span></div>`); continue; }
+      if (L.isNum) {
+        const on = !!(run.sw && run.sw.key === L.name), rg = panel.rangeFor('p:' + L.name, L.numVal);
+        const slider = on ? `<span class="hlwrap"><input type="range" class="hlsl" data-k="hl-list" data-hl="1" min="0" max="${run.sw.vs.length - 1}" step="1" value="${S().hi || 0}"><span class="hlticks">${run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (run.sw.vs.length - 1)).toFixed(2)}%"></i>`).join('')}</span></span>`
+          : panel.sliderHTML('lit-' + L.i, L.numVal, rg, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
+        const field = on ? `<input class="num" data-k="hlnum" value="${esc(BQ.fmt(run.sw.vs[S().hi || 0]))}" disabled>` : `<input class="num" data-k="litn-${L.i}" data-litn="${L.i}" value="${esc(BQ.fmt(L.numVal))}" inputmode="decimal">`;
+        rows.push(`<div class="lrow lnum${on ? ' on' : ''}">${nm}${slider}${field}<span class="lu mono">${esc(L.unitSrc || '')}</span><button class="swbtn${on ? ' on' : ''}" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">⇄</button></div>`);
+        if (on) rows.push(`<div class="swcfg">${panel.swControls(run)}<span class="hlhint">${esc(t('sw_listhint'))}</span></div>`);
+        continue;
+      }
+      const v = pm.vals.get(L.name), rng = sweepRange(run, L.name);
+      let vs = '';
+      if (L.pending) vs = `<span class="muted">${esc(t('ed_waits', L.pending))}</span>`;
+      else if (v && v.m) vs = `${v.r}×${v.c}${rng === 'mat' ? '' : v.r === 2 && v.c === 2 && !phone ? ` <span class="muted">λ = ${esc(eig2(v.m))}</span>` : ''}`;
+      else if (v) { if (rng) { const a = P.dispVal(L, { s: rng[0], d: v.d }), b = P.dispVal(L, { s: rng[1], d: v.d }); vs = `${esc(BQ.fmt(a.x))} … ${esc(BQ.fmt(b.x))} <span class="muted">${esc(a.u)}</span>`; } else { const d = P.dispVal(L, v); vs = `= ${esc(BQ.fmt(d.x))} <span class="muted">${esc(d.u)}</span>`; } }
+      rows.push(`<div class="lrow der">${nm}<span class="lexpr mono">${esc(L.exprSrc || '')}</span><span class="lval">${vs}</span></div>`);
+    }
+    return `<div data-live="plist">${rows.join('')}</div><button class="ladd" data-pact="add">＋ ${esc(t('p_add'))}</button>`;
+  }
+  panel.tabs.params = () => {
+    const A = app(), s = S(), run = A.run, pm = run.pm, view = panel.paramView(), users = panel.users(pm), edS = s.ed;
+    const phone = body.clientWidth < 600;
+    const tools = `<div class="ptool"><div class="seg sm"><button data-pview="liste" class="${view === 'liste' ? 'on' : ''}">${esc(t('p_list'))}</button><button data-pview="texte" class="${view === 'texte' ? 'on' : ''}">${esc(t('p_text'))}</button></div><span class="grow"></span>
+      ${view === 'texte' ? `<button class="tbtn${edS.greek ? ' on' : ''}" data-pact="greek" title="${esc(t('p_greek'))}">αβ</button><button class="tbtn${edS.help ? ' on' : ''}" data-pact="help">?</button>` : ''}<button class="tbtn" data-pact="copy">⧉ ${esc(t('copy'))}</button></div>`;
+    const missing = run.errors.filter((e) => e.code === 'undef' && e.param && !pm.defs.has(e.args[0]));
+    const banners = `<div data-live="banners">${[...new Map(missing.map((e) => [e.args[0], e])).values()].map((e) => `<div class="banner"><span>${esc(t('p_missing', panel.blockLabel(A.block(e.block)), e.args[0]))}</span><button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button></div>`).join('')}</div>`;
+    const status = pm.nErr ? ['err', '✕ ' + t('st_nerr', pm.nErr)] : pm.nWarn ? ['warn', '⚠ ' + t('st_nwarn', pm.nWarn)] : ['', '✓ ' + t('st_nparams', pm.defs.size)];
+    const stat = `<div class="pstat ${status[0]}" data-live="pstat"><span class="d"></span><span>${esc(status[1])}</span></div>`;
+    const swcard = `<div class="swcard${run.sw ? ' on' : ''}" data-live="swcard">${run.sw ? `<span class="swk">⇄</span><b>${esc(D.dispName(run.sw.key))}</b>${view === 'texte' ? panel.swControls(run) : ''}<span class="grow"></span><button class="tbtn" data-pact="swoff">${esc(t('sw_stop'))}</button><div class="hlrow">${panel.hlSlider(run, 'hl-card', true)}</div>` : ''}</div>`;
+    if (view === 'liste') return tools + banners + `<div class="lview">${listHTML(run, phone)}</div>` + (run.sw ? '' : '') + stat;
+    const caret = TE.lineCol(m_text(), Math.min(edS.caret || 0, m_text().length));
+    const cur = pm.Ls[caret.line], focusName = cur && cur.kind === 'assign' ? cur.name : null, names = new Set(pm.defs.keys());
+    const rows = pm.Ls.map((L) => ({ html: TE.paramLineHTML(L, names, typingOn(L)), gut: gutterRow(L, run, users, phone), err: L.errs.length > 0 && !typingOn(L), cur: L.i === caret.line, dep: !!(focusName && L.deps && L.deps.has(focusName) && L.name !== focusName) }));
+    const [icls, ihtml] = infoHTML(run, users, caret.line);
+    const greek = `<div class="gstrip${edS.greek ? ' on' : ''}" data-live="gstrip">${edS.greek ? TE.GREEK.map((g) => `<button class="gk" data-greek="${g[0]}" title="${g[1]}"><b>${g[0]}</b><span>${g[1]}</span></button>`).join('') + `<span class="ghint">${esc(t('p_greekhint'))}</span>` : ''}</div>`;
+    const help = `<div class="help${edS.help ? ' on' : ''}" data-live="phelp">${edS.help ? `<pre>m  = 2 [kg]           % ${esc(t('h_param'))}\nω0 = sqrt(k/m)        % ${esc(t('h_calc'))}\nA  = [0 1; -k/m -c/m] % ${esc(t('h_matrix'))}\n% ${esc(t('h_title'))}</pre><div>${esc(t('h_more'))}</div>` : ''}</div>`;
+    const touch = window.innerWidth < 900 || (window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+    const keys = touch ? `<div class="acc" data-live="acc">${edS.greekRow ? `<button class="key w on" data-pact="accsym">=[ ]</button>` + TE.GREEK.map((g) => `<button class="key g" data-greek="${g[0]}"><b>${g[0]}</b><span>${g[1]}</span></button>`).join('') : `<button class="key w" data-pact="accgr">αβ</button>` + ['=', '[ ]', '( )', ';', '*', '/', '^', '.', '%', '-', '+'].map((k) => `<button class="key" data-key="${k}">${k}</button>`).join('')}</div>` : '';
+    const comp = edS.comp && edS.compFor === 'params' ? edS.comp : null;
+    return tools + greek + help + `<div class="tview">${TE.html({ id: 'params', text: m_text(), rows, label: t('tab_params') })}${keys}</div>`
+      + banners + `<div class="${icls}" data-live="pinfo">${ihtml}</div>` + swcard + stat
+      + `<div class="pop${comp ? ' on' : ''}" data-live="pop">${comp ? TE.popupHTML(comp, edS.compSel || 0, t) : ''}</div>`;
+  };
+  const m_text = () => S().model.params;
+  panel.texts = () => { const o = { params: m_text() }; const b = app().selBlock(); if (b && b.type === 'ss') o.ss = b.p.mode === 'lin' ? b.p.lin : b.p.nl; if (b && b.type === 'src' && b.p.kind === 'formule') o.fx = b.p.fx; return o; };
+  function placePop() {
+    const pop = body.querySelector('.pop.on'), edS = S().ed;
+    if (!pop || !edS.comp) return;
+    const w = body.querySelector(`.edwrap[data-ed="${edS.compFor}"]`);
+    if (w) TE.placePopup(pop, w, body, w.querySelector('.ta').value, edS.comp.from);
+  }
+  panel.placePop = placePop;
+  panel.after.params = placePop;
+  /** names offered by the completion in the parameters text */
+  panel.compNames = () => { const pm = app().run.pm; return [...pm.defs.values()].map((L) => { const v = pm.vals.get(L.name); let val = ''; if (v && !v.m) { const d = P.dispVal(L, v); val = BQ.fmtC(d.x) + ' ' + d.u; } else if (v) val = v.r + '×' + v.c; return { name: L.name, desc: L.comment || '', val }; }); };
+  function updateComp(ta, id) {
+    const edS = S().ed;
+    const names = id === 'params' ? panel.compNames() : panel.compNames().concat((panel.extraNames ? panel.extraNames(id) : []));
+    edS.comp = document.activeElement === ta ? TE.complete(ta.value, ta.selectionStart, names, { lang: BQ.langIndex(), recent: edS.recentUnits, units: id !== 'fx', anywhere: id === 'fx' }) : null;
+    edS.compFor = id;
+    if (!edS.comp || (edS.compSel || 0) >= edS.comp.items.length) edS.compSel = 0;
+  }
+  panel.updateComp = updateComp;
+  function setParams(text, label, key, caret) {
+    const A = app(), s = S();
+    A.edit(label, (m) => { m.params = text; }, key);
+    if (caret != null) { s.ed.caret = caret; const ta = body.querySelector('[data-edta="params"]'); if (ta && document.activeElement === ta) ta.setSelectionRange(caret, caret); panel.render({ soft: true }); }
+  }
+  panel.setParams = setParams;
+  function insertAtCaret(ins, back) {
+    const s = S(), ta = body.querySelector('[data-edta="params"]');
+    const p = ta ? ta.selectionStart : (s.ed.caret || 0), p2 = ta ? ta.selectionEnd : p, txt = m_text();
+    const nt = txt.slice(0, p) + ins + txt.slice(p2);
+    if (ta) { ta.value = nt; ta.focus(); ta.setSelectionRange(p + ins.length - (back || 0), p + ins.length - (back || 0)); }
+    s.ed.caret = p + ins.length - (back || 0);
+    setParams(nt, t('act_type'), 'type:params');
+  }
+  function toggleSweep(name) {
+    const A = app(), sw = S().model.sweep, L = A.run.pm.defs.get(name);
+    A.edit(t('act_sweep'), () => {
+      if (sw.on && sw.key === name) { sw.on = false; return; }
+      if (!L || !L.isNum) return;
+      const v = L.numVal;
+      sw.on = true; sw.key = name; sw.n = 8; sw.log = false; sw.mode = 'plage';
+      if (v > 0) { sw.from = +(v / 4).toPrecision(3); sw.to = +(v * 2).toPrecision(3); } else if (v < 0) { sw.from = +(v * 2).toPrecision(3); sw.to = +(v / 4).toPrecision(3); } else { sw.from = -1; sw.to = 1; }
+      sw.txt = [v / 2, v, 2 * v].map((x) => BQ.fmt(x)).join(' ; ');
+      S().hi = null;
+    }, null, { hard: true });
+  }
+  panel.toggleSweep = toggleSweep;
+  panel.on('click', (e) => {
+    const A = app(), s = S(), q = (sel) => e.target.closest(sel);
+    let el;
+    if ((el = q('[data-pview]'))) { s.paramView = el.dataset.pview; try { localStorage.setItem('bq.pview', s.paramView); } catch (err) { /* */ } panel.render(); return true; }
+    if ((el = q('[data-sweep]'))) { toggleSweep(el.dataset.sweep); return true; }
+    if ((el = q('[data-swmode]'))) { A.edit(t('act_sweepcfg'), (m) => { m.sweep.mode = el.dataset.swmode; s.hi = null; }, null, { hard: true }); return true; }
+    if ((el = q('[data-fix]'))) {
+      const [i, w] = el.dataset.fix.split(':'), L = A.run.pm.Ls[+i], f = (w === 'w' ? L.warns[0] : L.errs[0]).fix, ls = m_text().split('\n');
+      if (f.kind === 'del') ls.splice(+i, 1); else if (f.kind === 'insert') ls.splice(Math.max(0, A.run.pm.Ls.findIndex((x) => x.kind === 'assign')), 0, f.line); else ls[+i] = f.newLine;
+      s.ed.typing = null;
+      setParams(ls.join('\n'), t('act_fix'));
+      return true;
+    }
+    if ((el = q('[data-addparam]'))) { setParams((m_text().replace(/\s*$/, '') + '\n' + el.dataset.addparam + ' = 1').trimStart(), t('fix_add', el.dataset.addparam)); return true; }
+    if ((el = q('[data-goto]'))) { const p = TE.posOf(m_text(), +el.dataset.goto, 0); s.ed.caret = p; const ta = body.querySelector('[data-edta="params"]'); if (ta) { ta.focus(); ta.setSelectionRange(p, p); } panel.render({ soft: true }); return true; }
+    if ((el = q('[data-selblock]'))) { A.select({ b: el.dataset.selblock }); return true; }
+    if ((el = q('[data-greek]'))) { if (s.tab === 'params') { insertAtCaret(el.dataset.greek); return true; } }
+    if ((el = q('[data-key]'))) { const k = el.dataset.key; insertAtCaret(k === '[ ]' ? '[]' : k === '( )' ? '()' : k === '=' ? ' = ' : k, k === '[ ]' || k === '( )' ? 1 : 0); return true; }
+    if ((el = q('.pop [data-ci]'))) { acceptComp(+el.dataset.ci); return true; }
+    if ((el = q('[data-pact]'))) {
+      const a = el.dataset.pact;
+      if (a === 'greek') s.ed.greek = !s.ed.greek;
+      else if (a === 'help') s.ed.help = !s.ed.help;
+      else if (a === 'accgr' || a === 'accsym') s.ed.greekRow = a === 'accgr';
+      else if (a === 'copy') { try { navigator.clipboard.writeText(m_text()); } catch (err) { /* */ } A.toast(t('copied')); }
+      else if (a === 'swoff') { A.edit(t('act_sweep'), (m) => { m.sweep.on = false; }, null, { hard: true }); return true; }
+      else if (a === 'add') { let k = 1; while (A.run.pm.defs.has('p' + k)) k++; setParams((m_text().replace(/\s*$/, '') + '\np' + k + ' = 1').trimStart(), t('p_add')); return true; }
+      panel.render();
+      return true;
+    }
+  });
+  function acceptComp(k) {
+    const s = S(), edS = s.ed, id = edS.compFor, ta = body.querySelector(`[data-edta="${id}"]`);
+    if (!edS.comp || !ta) return;
+    const it = edS.comp.items[k == null ? edS.compSel || 0 : k], r = TE.accept(ta.value, edS.comp, k == null ? edS.compSel || 0 : k);
+    if (!r) return;
+    if (edS.comp.kind === 'unit') edS.recentUnits = [it.ins].concat((edS.recentUnits || []).filter((x) => x !== it.ins)).slice(0, 6);
+    ta.value = r.text; ta.focus(); ta.setSelectionRange(r.caret, r.caret);
+    edS.comp = null; edS.caret = r.caret;
+    ta.dispatchEvent(new CustomEvent('bq-accept', { bubbles: true }));
+    if (id === 'params') app().edit(t('act_complete'), (m) => { m.params = r.text; });
+    else if (panel.setText) panel.setText(id, r.text, t('act_complete'));
+  }
+  panel.on('mousedown', (e) => { if (e.target.closest('.pop .it, .gk, .key')) { e.preventDefault(); return true; } });
+  panel.on('input', (e) => {
+    const A = app(), s = S(), el = e.target;
+    if (el.dataset.edta === 'params') {
+      const line = TE.lineCol(el.value, el.selectionStart).line;
+      s.ed.caret = el.selectionStart; s.ed.compSel = 0;
+      s.ed.typing = { line, until: Date.now() + 1000 };
+      clearTimeout(s.ed.typingT);
+      s.ed.typingT = setTimeout(() => { s.ed.typing = null; panel.render({ soft: true }); }, 1040);
+      updateComp(el, 'params');
+      A.edit(t('act_type'), (m) => { m.params = el.value; }, 'type:params:' + line);
+      return true;
+    }
+    if (el.dataset.lit) {
+      const r = panel.magnetize(el), i = +el.dataset.lit, L = A.run.pm.Ls[i];
+      el.value = r.v;
+      A.edit(t('act_slider', L.name), (m) => { m.params = P.setLiteral(A.run.pm, i, r.v, +el.dataset.st); }, 'lit:' + i);
+      return true;
+    }
+    if (el.dataset.hl) {
+      A.setHighlight(+el.value);
+      return true;
+    }
+  });
+  panel.on('change', (e) => {
+    const A = app(), s = S(), el = e.target;
+    if (el.dataset.lit) { A.endGesture(); return true; }
+    if (el.dataset.litn) { const v = parseFloat(el.value.replace(',', '.')), i = +el.dataset.litn; if (isFinite(v)) { el.blur(); A.edit(t('act_value', A.run.pm.Ls[i].name), (m) => { m.params = P.setLiteral(A.run.pm, i, v, null); }, null, { hard: true }); } return true; }
+    if (el.dataset.swlog) { A.edit(t('act_sweepcfg'), (m) => { m.sweep.log = el.checked; s.hi = null; }, null, { hard: true }); return true; }
+    if (el.dataset.swf) {
+      A.edit(t('act_sweepcfg'), (m) => {
+        const sw = m.sweep, f = el.dataset.swf;
+        if (f === 'txt') sw.txt = el.value;
+        else { const v = parseFloat(el.value.replace(',', '.')); if (isFinite(v)) { if (f === 'n') sw.n = Math.max(2, Math.min(20, Math.round(v))); else sw[f] = v; } }
+        s.hi = null;
+      }, null, { hard: true });
+      el.blur();
+      return true;
+    }
+  });
+  const caretMoved = (el, id) => {
+    const s = S(), ty = s.ed.typing;
+    s.ed.caret = el.selectionStart;
+    if (ty && id === 'params' && TE.lineCol(el.value, el.selectionStart).line !== ty.line) s.ed.typing = null;
+    updateComp(el, id);
+    panel.render({ soft: true });
+  };
+  panel.on('keyup', (e) => { const id = e.target.dataset && e.target.dataset.edta; if (id && !['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key) || (id && !S().ed.comp)) { caretMoved(e.target, id); return true; } });
+  panel.on('click', (e) => { const id = e.target.dataset && e.target.dataset.edta; if (id) { caretMoved(e.target, id); return true; } });
+  panel.on('focusout', (e) => { if (e.target.dataset && e.target.dataset.edta) setTimeout(() => { if (!body.contains(document.activeElement) || !document.activeElement.dataset.edta) { S().ed.comp = null; panel.render({ soft: true }); } }, 160); });
+  panel.on('keydown', (e) => {
+    const edS = S().ed, id = e.target.dataset && e.target.dataset.edta;
+    if (!id) return;
+    if (edS.comp && edS.compFor === id) {
+      const n = edS.comp.items.length;
+      if (e.key === 'ArrowDown') { e.preventDefault(); edS.compSel = ((edS.compSel || 0) + 1) % n; panel.render({ soft: true }); return true; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); edS.compSel = ((edS.compSel || 0) + n - 1) % n; panel.render({ soft: true }); return true; }
+      if ((e.key === 'Enter' || e.key === 'Tab') && n) { e.preventDefault(); acceptComp(); return true; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); edS.comp = null; panel.render({ soft: true }); return true; }
+    }
+    if (e.key === 'Tab') { e.preventDefault(); const ta = e.target, p = ta.selectionStart; ta.setRangeText('  ', p, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); return true; }
+  });
+  // Alt + drag on a number of the text: the value follows the mouse
+  panel.on('mousedown', (e) => {
+    const ta = e.target;
+    if (!e.altKey || ta.dataset.edta !== 'params') return;
+    const A = app(), w = ta.closest('.edwrap'), { cw, lh } = TE.metrics(w), r = ta.getBoundingClientRect();
+    const col = Math.floor((e.clientX - r.left + ta.scrollLeft - 10) / cw), L = A.run.pm.Ls[Math.floor((e.clientY - r.top + ta.scrollTop - 8) / lh)];
+    if (!L || !L.isNum || col < L.numS - 1 || col > L.numE) return;
+    e.preventDefault();
+    const decs = (L.raw.slice(L.numS, L.numE).split('.')[1] || '').length, step = decs ? Math.pow(10, -decs) : Math.abs(L.numVal) >= 10 ? 1 : 0.1, x0 = e.clientX, v0 = L.numVal, i = L.i;
+    A.checkpoint(t('act_scrub', L.name));
+    document.body.style.cursor = 'ew-resize';
+    const mv = (ev) => { let nv = v0 + Math.round((ev.clientX - x0) / 4) * step; if (v0 > 0 && nv <= 0) nv = step; nv = +nv.toFixed(6); if (nv !== A.run.pm.Ls[i].numVal) { S().model.params = P.setLiteral(A.run.pm, i, nv, step); A.changed(); } };
+    const up = () => { document.body.style.cursor = ''; document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
+    document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+    return true;
+  });
+
+  // ---------------------------------------------------------------------------------------------------
+  // Simulation
+  // ---------------------------------------------------------------------------------------------------
+  panel.tabs.sim = () => {
+    const A = app(), m = S().model, run = A.run, res = run.res, opt = run.opt;
+    const meth = ['auto', 'rk4', 'euler'].map((k) => `<button data-method="${k}" class="${m.sim.method === k ? 'on' : ''}">${esc(t('meth_' + k))}</button>`).join('');
+    let dyn = '';
+    if (run.dyn && run.dyn.eig) {
+      const d = run.dyn, md = BQ.engine.modes(d.eig), n = d.A.length;
+      const mat = n <= 6 ? `<table class="mat"><tr><th></th>${d.states.map((x) => `<th>${esc(D.dispName(x || '·'))}</th>`).join('')}</tr>${d.A.map((r, i) => `<tr><th>${esc(D.dispName(d.states[i] || '·'))}′</th>${r.map((v) => `<td>${esc(BQ.fmt(Math.abs(v) < 1e-12 ? 0 : v, 4))}</td>`).join('')}</tr>`).join('')}</table>` : `<p class="muted">${n} × ${n}</p>`;
+      dyn = `<div class="card"><h3>${esc(t('dyn_title'))}</h3><p class="muted">${esc(t(d.eq ? 'dyn_eq' : 'dyn_noeq'))}</p>
+        <div class="kv"><span>${esc(t('dyn_states'))}</span><b>${d.states.map((x, i) => esc(D.dispName(x || 'x' + (i + 1))) + ' = ' + esc(BQ.fmt(Math.abs(d.x[i]) < 1e-9 * (1 + Math.max(...d.x.map(Math.abs))) ? 0 : d.x[i], 4))).join(' · ')}</b></div>
+        <h4>${esc(t('dyn_A'))}</h4>${mat}<h4>${esc(t('dyn_eig'))}</h4>
+        ${md.map((q) => (q.kind === 'pair' ? `<div class="eig"><b class="mono">λ = ${esc(BQ.fmt(q.re, 4))} ± ${esc(BQ.fmt(q.im, 4))} j</b><span>${esc(t('dyn_pair', BQ.fmt(q.w0, 4), BQ.fmt(q.xi, 3), BQ.fmt(q.f, 3)))}${q.re < 0 ? ' · τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : ''}</span></div>`
+          : `<div class="eig"><b class="mono">λ = ${esc(BQ.fmt(q.re, 4))}</b><span>${q.re < 0 ? 'τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : q.re > 0 ? esc(t('dyn_unstable')) : esc(t('dyn_integr'))}</span></div>`)).join('')}
+        ${md.some((q) => q.re > 1e-9) ? `<p class="warnp">${esc(t('dyn_unstable_long'))}</p>` : ''}</div>`;
+    }
+    const errs = run.errors.map((e) => `<button class="errrow" data-selblock="${e.block || ''}">✕ ${e.block && A.block(e.block) ? '<b>' + esc(panel.blockLabel(A.block(e.block))) + '</b> : ' : ''}${esc(A.errText(e))}</button>`).join('')
+      + (res && res.error ? `<button class="errrow" data-selblock="${res.error.block || ''}">✕ ${esc(t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4)))}</button>` : '');
+    return `<div class="simtab">
+      <div data-live="simerr">${errs}</div>
+      <div class="row3"><label>${esc(t('sim_tend'))}</label><input class="fld" data-k="sim-tEnd" data-sim="tEnd" value="${esc(m.sim.tEnd)}"><span class="un">s</span></div>
+      <div class="row3"><label>${esc(t('sim_method'))}</label><div class="seg sm" data-live="meth">${meth}</div><span></span></div>
+      <div data-live="simh">${m.sim.method !== 'auto' ? `<div class="row3"><label>${esc(t('sim_h'))}</label><input class="fld" data-k="sim-h" data-sim="h" value="${esc(m.sim.h)}"><span class="un">s</span></div><p class="muted small">${esc(t('sim_hnote'))}</p>` : `<p class="muted small">${esc(t('sim_autonote'))}</p>`}</div>
+      <div class="kv" data-live="simstats">${res ? `<span>${esc(t('sim_stats'))}</span><b>${esc(t('sim_statsv', res.stats.steps, res.events.length, BQ.fmt(run.ms, 2)))}</b>` : ''}</div>
+      <div data-live="dyn">${dyn}</div>
+      <div class="card"><h3>${esc(t('sim_export'))}</h3><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button><button class="btn" data-act="save">${esc(t('m_save'))}</button><button class="btn" data-act="share">${esc(t('m_share'))}</button></div></div>
+    </div>`;
+  };
+  panel.on('click', (e) => {
+    const A = app(), el = e.target.closest('[data-method]');
+    if (el) { A.edit(t('sim_method'), (m) => { m.sim.method = el.dataset.method; }); return true; }
+    const a = e.target.closest('.simtab [data-act]');
+    if (a) { A.action(a.dataset.act); return true; }
+  });
+  panel.on('input', (e) => { const el = e.target; if (el.dataset.sim) { app().edit(t('act_simcfg'), (m) => { m.sim[el.dataset.sim] = el.value; }, 'sim:' + el.dataset.sim); return true; } });
+})(window);

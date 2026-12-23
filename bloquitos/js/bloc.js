@@ -1,0 +1,338 @@
+/* The « Bloc » tab of the panel: the editor of the selected block (cahier §8–§10).
+ * Every block: what it does in one sentence, its values (a field that accepts a number, a parameter name or an
+ * expression; a magnetic slider when the value is a number), the name and the unit of its output.
+ * Sources: type, values, preview, instants where the solver stops, equivalent formula.
+ * Non-linear blocks: their characteristic, with the operating point at the instant shown.
+ * Équations d'état: a text, in two flavours (equations / matrices). */
+(function (root) {
+  'use strict';
+  const BQ = root.BQ, panel = BQ.panel, TE = BQ.textedit, P = BQ.params, D = BQ.draw, BL = BQ.blocks, esc = D.esc, t = (...a) => BQ.t(...a);
+  const app = () => BQ.app, S = () => BQ.app.S;
+  const vals = () => { const r = app().run; return r.runs && r.runs[S().hi || 0] ? r.runs[S().hi || 0].vals : r.pm.vals; };
+  const errsOf = (b) => app().run.errors.filter((e) => e.block === b.id || (e.blocks && e.blocks.includes(b.id)));
+  const numP = (b, key) => { const r = P.evalExpr(b.p[key], vals()); return r.err || r.v.m ? NaN : r.v.s; };
+  const fakeCx = (b) => ({ vals: vals(), P: (k) => numP(b, k), err: () => {} });
+  const typeName = (b) => t(b.type === 'src' ? 'src_' + b.p.kind : 'bt_' + b.type);
+
+  // ---------------------------------------------------------------------------------------------------
+  // Rows
+  // ---------------------------------------------------------------------------------------------------
+  /** One value of a block. o: { label, unit, range: [min, max, step], expr: true (not a number: no slider, no value) } */
+  function row(b, key, o) {
+    const A = app(), run = A.run, src = String(b.p[key] == null ? '' : b.p[key]);
+    const err = errsOf(b).find((e) => e.param === key);
+    let slider = '', hint = '';
+    if (!o.expr) {
+      const num = BL.isNum(src), name = src.trim().replace(/µ/g, 'μ');
+      const L = !num ? run.pm.defs.get(name) : null, via = L && L.isNum && !L.errs.length && !(run.sw && run.sw.key === L.name);
+      if (num) slider = panel.sliderHTML('bs-' + key, +src, panel.rangeFor(b.id + ':' + key, +src, o.range), o.unit || '').replace('data-sl="1"', `data-sl="1" data-bps="${key}"`);
+      else if (via) slider = panel.sliderHTML('pl-' + key, L.numVal, panel.rangeFor('p:' + L.name, L.numVal), L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
+      if (!err && !num) {
+        const r = P.evalExpr(src, vals());
+        if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(src) ? `<span class="swtag">⇄ ${esc(D.dispName(run.sw.key))}</span>` : ''); }
+      }
+    }
+    if (err) hint = `<span class="e">✕ ${esc(A.errText(err))}</span>` + (err.code === 'undef' && err.args[0] && !run.pm.defs.has(err.args[0]) ? `<button class="fix" data-addparam="${esc(err.args[0])}">${esc(t('fix_add', err.args[0] + ' = 1'))}</button>` : '');
+    return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf"><input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"><span class="un">${esc(o.unit || '')}</span></div>${slider}<div class="rhint" data-live="rh-${key}">${hint}</div></div>`;
+  }
+  const check = (b, key, label, note) => `<label class="chk row"><input type="checkbox" data-k="bc-${key}" data-bpc="${key}" ${b.p[key] ? 'checked' : ''}><span>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span></label>`;
+  const seg = (b, key, opts, label) => `<div class="row seg-row">${label ? `<label>${esc(label)}</label>` : ''}<div class="seg sm" data-live="sg-${key}">${opts.map(([v, l]) => `<button data-bpo="${key}:${v}" class="${String(b.p[key]) === String(v) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>`;
+
+  // ---------------------------------------------------------------------------------------------------
+  // Small plots drawn in SVG (preview of a source, characteristic of a non-linear block)
+  // ---------------------------------------------------------------------------------------------------
+  function mini(o) {
+    const W = 320, H = o.h || 168, l = 44, r = 12, tp = 10, bt = 22, xr = o.xr, yr = o.yr;
+    const X = (x) => l + (x - xr[0]) / (xr[1] - xr[0]) * (W - l - r), Y = (y) => H - bt - (y - yr[0]) / (yr[1] - yr[0]) * (H - tp - bt);
+    const cl = (v, a, b2) => Math.max(a, Math.min(b2, v));
+    const path = (pts) => { let d = '', pen = false; for (const p of pts) { if (!p || !isFinite(p[0]) || !isFinite(p[1])) { pen = false; continue; } d += (pen ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + cl(Y(p[1]), -20, H + 20).toFixed(1); pen = true; } return d; };
+    let s = `<svg class="mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><rect class="mbg" x="${l}" y="${tp}" width="${W - l - r}" height="${H - tp - bt}"/>`;
+    if (yr[0] < 0 && yr[1] > 0) s += `<path class="max" d="M${l} ${Y(0).toFixed(1)}H${W - r}"/>`;
+    if (xr[0] < 0 && xr[1] > 0) s += `<path class="max" d="M${X(0).toFixed(1)} ${tp}V${H - bt}"/>`;
+    for (const v of o.xt || []) if (v >= xr[0] && v <= xr[1]) s += `<path class="mtk" d="M${X(v).toFixed(1)} ${H - bt}v4"/><text class="mtx" x="${X(v).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(BQ.fmt(v, 3))}</text>`;
+    for (const v of o.yt || []) if (v >= yr[0] && v <= yr[1]) s += `<path class="mtk" d="M${l - 4} ${Y(v).toFixed(1)}h4"/><text class="mtx" x="${l - 7}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${esc(BQ.fmt(v, 3))}</text>`;
+    for (const g of o.guides || []) s += g.x != null ? `<path class="mgd" d="M${X(g.x).toFixed(1)} ${tp}V${H - bt}"/>` : `<path class="mgd" d="M${l} ${Y(g.y).toFixed(1)}H${W - r}"/>`;
+    for (const p of o.paths || []) s += `<path class="${p.cls || 'mln'}" d="${path(p.pts)}"${p.arrow ? ' marker-mid="url(#marw)"' : ''}/>`;
+    for (const m of o.marks || []) if (isFinite(m.x) && isFinite(m.y)) s += `<circle class="${m.cls || 'mpt'}" cx="${cl(X(m.x), l, W - r).toFixed(1)}" cy="${cl(Y(m.y), tp, H - bt).toFixed(1)}" r="${m.r || 5}"/>`;
+    if (o.xl) s += `<text class="mlb" x="${W - r}" y="${H - bt - 5}" text-anchor="end">${esc(o.xl)}</text>`;
+    if (o.yl) s += `<text class="mlb" x="${l + 14}" y="${tp + 13}">${esc(o.yl)}</text>`;
+    return s + '</svg>';
+  }
+  const pad = (a, b2, f) => { let d = b2 - a; if (!(d > 1e-12 * Math.max(1, Math.abs(a), Math.abs(b2)))) d = Math.max(Math.abs(a) * 0.5, 1); else d *= f; return [a - d, b2 + d]; };
+  const sigIdx = (b, k) => { const r = app().shown(); if (!r || !r.sys) return -1; const q = r.sys.signals.find((x) => x.block === b.id && x.k === (k || 0) && !x.hidden); return q ? q.idx : -1; };
+  const inIdx = (b, i) => { const w = S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === i), src = w && app().block(w.from[0]); return src ? sigIdx(src, w.from[1]) : -1; };
+
+  function srcPreview(b) {
+    const A = app(), run = A.run, te = run.opt.tEnd, pts = [];
+    let breaks = [];
+    const kind = b.p.kind, i = run.res && !run.res.error ? sigIdx(b, 0) : -1;
+    if (kind !== 'formule') {
+      const Pn = {};
+      for (const [k] of BL.SRC_FIELDS[kind]) { if (k === 'one') continue; if (k === 'fT') Pn.per = b.p.mode === 'T' ? numP(b, 'T') : 1 / numP(b, 'f'); else Pn[k] = numP(b, k); }
+      const sh = Object.values(Pn).every(isFinite) ? BL.srcShape(kind, Pn, !!b.p.one) : { err: 1 };
+      if (!sh.err) {
+        let tt = 0;
+        for (let n = 0; n < 400 && tt < te; n++) { const nx = sh.next(tt); if (!(nx < te)) break; breaks.push(nx); tt = nx; }
+        const ts = new Set();
+        for (let k = 0; k <= 480; k++) ts.add(te * k / 480);
+        for (const q of breaks.slice(0, 200)) { ts.add(Math.max(0, q - 1e-9 * te)); ts.add(q); }
+        for (const x of [...ts].sort((a, c) => a - c)) pts.push([x, sh.f(x)]);
+      }
+    }
+    if (!pts.length && i >= 0 && A.run.res) { const R = A.run.res, st = Math.max(1, Math.floor(R.t.length / 700)); for (let k = 0; k < R.t.length; k++) if (k % st === 0 || (k > 0 && R.t[k] === R.t[k - 1]) || (k + 1 < R.t.length && R.t[k] === R.t[k + 1])) pts.push([R.t[k], R.Y[i][k]]); if (kind === 'formule') breaks = R.events.filter((e) => e.time).map((e) => e.t); }
+    if (!pts.length) return { svg: `<div class="mini none">${esc(t('src_nopreview'))}</div>`, breaks: [] };
+    let lo = Infinity, hi = -Infinity;
+    for (const p of pts) { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
+    const yr = pad(Math.min(lo, 0), Math.max(hi, 0), 0.12), now = Math.min(S().t, te);
+    const cur = pts.length ? (() => { let k = 0; while (k < pts.length - 1 && pts[k + 1][0] <= now) k++; return pts[k][1]; })() : NaN;
+    return { svg: mini({ xr: [0, te], yr, paths: [{ pts, cls: 'mln' }], xt: [0, te / 2, te], yt: [...new Set([lo, hi, 0])], guides: now < te ? [{ x: now }] : [], marks: now < te ? [{ x: now, y: cur }] : [], xl: 't [s]', yl: D.dispName(b.name || 'u') + (b.unit ? ' [' + b.unit + ']' : '') }), breaks };
+  }
+  function charPlot(b) {
+    const A = app(), run = A.shown(), def = BL.DEFS[b.type];
+    const ch = def.chr(b, fakeCx(b)), ks = (ch.kinks || []).filter(isFinite);
+    const ii = inIdx(b, 0), oi = sigIdx(b, 0), res = run && run.res;
+    let a = ks.length ? Math.min(...ks) : -1, z = ks.length ? Math.max(...ks) : 1;
+    const flat = !(z - a > 0), w = flat ? Math.max(Math.abs(a), 1) * 1.5 : Math.max(z - a, Math.abs(a), Math.abs(z)) * 0.7;
+    let lo = Math.min(a - w, -w * 0.4), hi = Math.max(z + w, w * 0.4);
+    const traj = [];
+    if (res && ii >= 0 && oi >= 0) {
+      const U = res.Y[ii], Yv = res.Y[oi], st = Math.max(1, Math.floor(U.length / 500));
+      let u0 = Infinity, u1 = -Infinity;
+      for (let k = 0; k < U.length; k += st) { traj.push([U[k], Yv[k]]); if (U[k] < u0) u0 = U[k]; if (U[k] > u1) u1 = U[k]; }
+      const lim = 4 * (hi - lo);
+      if (isFinite(u0) && flat && u1 > u0) { const q = Math.max(Math.abs(u0), Math.abs(u1)) * 1.15; lo = -q; hi = q; }
+      else if (isFinite(u0)) { lo = Math.min(lo, Math.max(u0 - 0.08 * (u1 - u0), lo - lim)); hi = Math.max(hi, Math.min(u1 + 0.08 * (u1 - u0), hi + lim)); }
+    }
+    const paths = [], marks = [], guides = [];
+    let y0 = Infinity, y1 = -Infinity;
+    const ext = (v) => { if (isFinite(v)) { if (v < y0) y0 = v; if (v > y1) y1 = v; } };
+    if (ch.relay) {
+      const { uh, ul, yh, yl } = ch.relay;
+      paths.push({ pts: [[lo, yl], [(lo + uh) / 2, yl], [uh, yl], [uh, (yl + yh) / 2], [uh, yh], [hi, yh]], cls: 'mln', arrow: true });
+      paths.push({ pts: [[hi, yh], [(hi + ul) / 2, yh], [ul, yh], [ul, (yl + yh) / 2], [ul, yl], [lo, yl]], cls: 'mln b', arrow: true });
+      ext(yl); ext(yh);
+    } else {
+      const xs = new Set();
+      for (let k = 0; k <= 240; k++) xs.add(lo + (hi - lo) * k / 240);
+      for (const q of ks) { xs.add(q); xs.add(q - 1e-9 * (hi - lo)); xs.add(q + 1e-9 * (hi - lo)); }
+      const pts = [...xs].sort((p, q) => p - q).map((u) => [u, ch.f(u)]);
+      if (ch.fric) {
+        const { Fs } = ch.fric;
+        paths.push({ pts: pts.filter((p) => p[0] < 0), cls: 'mln' }, { pts: pts.filter((p) => p[0] > 0), cls: 'mln' }, { pts: [[0, -Fs], [0, Fs]], cls: 'mln stick' });
+        ext(-Fs); ext(Fs);
+        for (const p of pts) if (p[0] !== 0) ext(p[1]);
+      } else { paths.push({ pts, cls: 'mln' }); for (const p of pts) ext(p[1]); }
+    }
+    for (const p of traj) ext(p[1]);
+    if (traj.length) paths.unshift({ pts: traj, cls: 'mtr' });
+    if (res && ii >= 0 && oi >= 0) marks.push({ x: A.valueAt(res, ii, S().t), y: A.valueAt(res, oi, S().t) });
+    const yr = pad(Math.min(y0, 0), Math.max(y1, 0), 0.14);
+    const names = def.ins ? def.ins(b) : [''], src = S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === 0), sb = src && A.block(src.from[0]);
+    return mini({ h: 190, xr: [lo, hi], yr, paths, marks, guides, xt: [...new Set(ks.concat([0]))].slice(0, 5), yt: [...new Set((ch.relay ? [ch.relay.yl, ch.relay.yh] : ch.fric ? [ch.fric.Fs, -ch.fric.Fs, ch.fric.Fc] : ks.map((q) => ch.f(q))).concat([0]))].slice(0, 5), xl: D.dispName(names[0] || (sb && sb.name) || 'u'), yl: D.dispName(b.name || 'y') });
+  }
+
+  // ---------------------------------------------------------------------------------------------------
+  // Editors
+  // ---------------------------------------------------------------------------------------------------
+  const SRC_RANGE = { r: [1, 99, 1], phi: [-180, 180, 1] };
+  function srcEditor(b) {
+    const kind = b.p.kind, U = b.unit || '';
+    const chips = `<div class="kinds">${BL.SRC_KINDS.map((k) => `<button data-kind="${k}" class="${k === kind ? 'on' : ''}" title="${esc(t('src_' + k))}">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="30" height="20"><path d="${D.ICON[k]}"/></svg>`}<span>${esc(t('src_' + k))}</span></button>`).join('')}</div>`;
+    let rows = '';
+    if (kind === 'formule') {
+      const run = app().run, names = new Set([...run.pm.defs.keys(), 't']), err = errsOf(b).find((e) => e.param === 'fx');
+      const lines = String(b.p.fx).split('\n');
+      rows = `<div class="row"><label>${D.dispName(b.name || 'u')}(t) =</label></div>` + TE.html({ id: 'fx', cls: 'small nogut', text: b.p.fx, noGut: true, label: t('src_formule'), rows: lines.map((raw, i) => ({ html: TE.exprLineHTML(raw, err && err.pos && lines.length === 1 ? err.pos : null, names), err: !!err && i === 0 })) })
+        + `<div class="rhint" data-live="rh-fx">${err ? `<span class="e">✕ ${esc(app().errText(err))}</span>` : ''}</div><p class="muted small">${esc(t('fx_help'))}</p>`
+        + `<div class="pop${S().ed.comp && S().ed.compFor === 'fx' ? ' on' : ''}" data-live="pop">${S().ed.comp && S().ed.compFor === 'fx' ? TE.popupHTML(S().ed.comp, S().ed.compSel || 0, t) : ''}</div>`;
+    } else {
+      for (const [k, u] of BL.SRC_FIELDS[kind]) {
+        const unit = u === 'U' ? U : u === 'U/s' ? (U ? U + '/s' : '') : u;
+        if (k === 'one') rows += check(b, 'one', t('sf_one'), t('sf_one_note'));
+        else if (k === 'fT') rows += seg(b, 'mode', [['f', t('sf_f')], ['T', t('sf_T')]]) + (b.p.mode === 'T' ? row(b, 'T', { label: esc(t('sf_T')), unit: 's' }) : row(b, 'f', { label: esc(t('sf_f')), unit: 'Hz' }));
+        else if (k === 'T' && b.p.one && kind !== 'creneau') continue;
+        else rows += row(b, k, { label: esc(t('sf_' + k)), unit, range: SRC_RANGE[k] });
+      }
+    }
+    const pv = srcPreview(b), fm = kind === 'formule' ? '' : BL.srcFormula(kind, b.p);
+    const br = pv.breaks.length ? `<div class="kv left"><span>${esc(t('src_breaks'))}</span><b>${pv.breaks.slice(0, 6).map((x) => esc(BQ.fmt(x, 4))).join(' ; ')}${pv.breaks.length > 6 ? ' …' : ''} s</b></div>` : '';
+    return `<p class="bdesc">${esc(t('srcd_' + kind))}</p>${chips}<div data-live="srcpv">${pv.svg}${br}</div>${rows}`
+      + (fm ? `<div class="formula"><div data-live="srcfm"><span class="muted">${esc(t('src_equiv'))}</span><code>${esc(D.dispName(b.name || 'u'))}(t) = ${esc(fm)}</code></div><button class="fix sec" data-bact="toformula">${esc(t('src_toformula'))}</button></div>` : '');
+  }
+  function sumEditor(b) {
+    const A = app(), m = S().model, n = b.p.signs.length;
+    const ins = Array.from({ length: n }, (_, i) => {
+      const w = m.wires.find((x) => x.to[0] === b.id && x.to[1] === i), sb = w && A.block(w.from[0]);
+      const auto = b.autoNeg && b.autoNeg[i] && b.p.signs[i] === '-';
+      return `<div class="sumrow"><button class="sgnb ${b.p.signs[i] === '-' ? 'm' : 'p'}" data-sgn="${i}" title="${esc(t('sum_toggle'))}">${b.p.signs[i] === '-' ? '−' : '+'}</button><span class="grow">${sb ? esc(panel.blockLabel(sb)) : `<i class="muted">${esc(t('sum_free'))}</i>`}${auto ? ` <small class="tagauto">${esc(t('sum_auto'))}</small>` : ''}</span>${n > 1 ? `<button class="tbtn" data-rmin="${i}" title="${esc(t('sum_rm'))}">✕</button>` : ''}</div>`;
+    }).join('');
+    return `<p class="bdesc">${esc(t('bd_sum'))}</p>${seg(b, 'shape', [['cercle', t('sum_circle')], ['rect', t('sum_rect')]], t('sum_shape'))}
+      <div class="row"><label>${esc(t('sum_signs'))}</label><div class="rf"><input class="fld mono" data-k="bp-signs" data-bp="signs" value="${esc(b.p.signs)}" spellcheck="false" autocomplete="off"><span class="un"></span></div><div class="rhint"></div></div>
+      <div data-live="sumins">${ins}</div><button class="ladd" data-bact="addin">＋ ${esc(t('sum_add'))}</button>
+      <p class="muted small">${esc(t(b.p.shape === 'rect' ? 'sum_hint_rect' : 'sum_hint'))}</p>`;
+  }
+  function ssEditor(b) {
+    const A = app(), lin = b.p.mode === 'lin', text = lin ? b.p.lin : b.p.nl, raws = text.split('\n'), pm = A.run.pm;
+    const cerr = errsOf(b).filter((e) => e.param === (lin ? 'lin' : 'nl'));
+    let rows, info = '';
+    if (lin) {
+      const R = BL.ssLin(text, vals()), names = new Set([...pm.defs.keys(), ...R.pm.defs.keys()]);
+      rows = R.pm.Ls.map((L) => {
+        const v = R.pm.vals.get(L.name);
+        return { html: TE.paramLineHTML(L, names, false), err: L.errs.length > 0 || R.errs.some((e) => e.line === L.i), gut: `<div class="g">${L.errs.length ? `<span class="e">✕</span>` : v ? `<span class="v">${v.m ? v.r + '×' + v.c : '= ' + esc(BQ.fmtC(v.s))}</span>` : ''}</div>` };
+      });
+      if (R.A && !R.errs.length) {
+        const md = BQ.engine.modes(BQ.eigenvalues(R.A));
+        info = `<div class="kv"><span>${esc(t('ss_sizes'))}</span><b>${esc(t('ss_sizesv', R.n, R.nin, R.nout))}</b></div><h4>${esc(t('ss_eig'))}</h4>`
+          + md.map((q) => (q.kind === 'pair' ? `<div class="eig"><b class="mono">λ = ${esc(BQ.fmt(q.re, 4))} ± ${esc(BQ.fmt(q.im, 4))} j</b><span>${esc(t('dyn_pair', BQ.fmt(q.w0, 4), BQ.fmt(q.xi, 3), BQ.fmt(q.f, 3)))}</span></div>` : `<div class="eig"><b class="mono">λ = ${esc(BQ.fmt(q.re, 4))}</b><span>${q.re < 0 ? 'τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : q.re > 0 ? esc(t('dyn_unstable')) : esc(t('dyn_integr'))}</span></div>`)).join('');
+      }
+      const e = R.errs[0] || cerr[0];
+      if (e) info = `<div class="berr">✕ ${e.line != null ? esc(t('ed_line', e.line + 1)) + ' : ' : ''}${esc(A.errText(e))}</div>` + info;
+    } else {
+      const R = BL.parseSS(text), names = new Set([...pm.defs.keys(), ...R.states.map((s) => s.name), ...R.inputs, ...R.aux.map((a) => a.name), 't']);
+      const all = R.errs.concat(cerr.map((e) => Object.assign({ line: e.pos ? e.pos.line : 0, s: e.pos && e.pos.s, e: e.pos && e.pos.e }, { code: e.code, args: e.args })));
+      rows = raws.map((raw, i) => { const e = all.find((x) => x.line === i); return { html: TE.ssLineHTML(raw, e ? { s: e.s == null ? 0 : e.s, e: e.e == null ? raw.length : e.e } : null, names), err: !!e }; });
+      const e = all[0], xs = R.states.map((s) => D.dispName(s.name)).join(', ') || '—';
+      info = (e ? `<div class="berr">✕ ${esc(t('ed_line', (e.line || 0) + 1))} : ${esc(A.errText(e))}${e.code === 'undef' && !pm.defs.has(e.args[0]) ? ` <button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : ''}</div>` : '')
+        + `<div class="kv"><span>${esc(t('ss_states'))}</span><b>${esc(xs)}</b></div><div class="kv"><span>${esc(t('ss_inputs'))}</span><b>${esc(R.inputs.map(D.dispName).join(', ') || '—')}</b></div><div class="kv"><span>${esc(t('ss_outputs'))}</span><b>${esc(R.outputs.map(D.dispName).join(', ') || '—')}</b></div>`;
+    }
+    const edS = S().ed, comp = edS.comp && edS.compFor === 'ss' ? edS.comp : null;
+    return `<p class="bdesc">${esc(t('bd_ss'))}</p>${seg(b, 'mode', [['nl', t('ss_nl')], ['lin', t('ss_lin')]])}
+      ${TE.html({ id: 'ss', cls: lin ? 'ssed' : 'ssed nogut', text, rows, noGut: !lin, label: t('bt_ss') })}
+      <div data-live="ssinfo">${info}</div><p class="muted small">${esc(t(lin ? 'ss_help_lin' : 'ss_help_nl'))}</p>
+      <div class="pop${comp ? ' on' : ''}" data-live="pop">${comp ? TE.popupHTML(comp, edS.compSel || 0, t) : ''}</div>`;
+  }
+  const EDIT = {
+    src: srcEditor, sum: sumEditor, ss: ssEditor,
+    gain: (b) => row(b, 'k', { label: esc(t('lab_gain')) }),
+    prod: () => '', div: () => '',
+    fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true }) + `<p class="muted small">${esc(t('fn_help'))}</p>`,
+    seuil: (b) => seg(b, 'op', [['>', t('seuil_gt')], ['<', t('seuil_lt')]]) + row(b, 's', { label: esc(t('lab_seuil')) }),
+    commut: (b) => row(b, 's', { label: esc(t('lab_seuil')) }),
+    integ: (b) => row(b, 'x0', { label: esc(t('lab_x0', D.dispName(b.name || 'x'))), unit: b.unit })
+      + check(b, 'lim', t('integ_lim'), t('integ_lim_note')) + (b.p.lim ? row(b, 'lo', { label: esc(t('lab_lo')), unit: b.unit }) + row(b, 'hi', { label: esc(t('lab_hi')), unit: b.unit }) : '')
+      + check(b, 'reset', t('integ_reset'), t('integ_reset_note')) + (b.p.reset ? row(b, 'rv', { label: esc(t('lab_rv')), expr: true }) : ''),
+    sat: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_lim' : 'lab_hi')) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_lo')) })),
+    dz: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_dzw' : 'lab_dzhi')) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_dzlo')) })),
+    sign: () => '', abs: () => '',
+    minmax: (b) => seg(b, 'op', [['min', 'min'], ['max', 'max']]),
+    relay: (b) => row(b, 'uh', { label: esc(t('lab_uh')) }) + row(b, 'ul', { label: esc(t('lab_ul')) }) + row(b, 'yh', { label: esc(t('lab_yh')), unit: b.unit }) + row(b, 'yl', { label: esc(t('lab_yl')), unit: b.unit }) + seg(b, 'init', [['low', t('relay_low')], ['high', t('relay_high')]], t('relay_init')),
+    table: (b) => row(b, 'pts', { label: esc(t('lab_pts')), expr: true }) + `<p class="muted small">${esc(t('table_help'))}</p>` + seg(b, 'extrap', [['const', t('table_const')], ['slope', t('table_slope')]], t('table_extrap')),
+    fric: (b) => row(b, 'Fs', { label: esc(t('lab_Fs')), unit: b.unit }) + row(b, 'Fc', { label: esc(t('lab_Fc')), unit: b.unit }) + row(b, 'c', { label: esc(t('lab_cv')) }),
+  };
+  function unitPop(b) {
+    const edS = S().ed;
+    if (!edS.unitOpen) return '';
+    const li = BQ.langIndex(), list = BQ.units.search(edS.unitQ == null ? '' : edS.unitQ, { lang: li, dom: edS.unitDom || null, recent: edS.recentUnits, limit: 8 });
+    return `<div class="udoms">${[null, ...BQ.units.DOMAINS].map((d) => `<button data-udom="${d || ''}" class="${(edS.unitDom || null) === d ? 'on' : ''}">${esc(t('dom_' + (d || 'all')))}</button>`).join('')}</div>`
+      + (list.length ? list.map((u) => `<button class="uit" data-usym="${esc(u.sym)}"><b>${esc(u.sym)}</b><span>${esc(u.name[li])} · ${esc(u.mag[li])}</span><em>${u.ds && u.ds !== u.sym ? '= ' + esc(u.ds) : ''}</em></button>`).join('') : `<div class="muted small">${esc(t('unit_none'))}</div>`);
+  }
+  function nameUnit(b) {
+    const def = BL.DEFS[b.type];
+    if (b.type === 'ss' || def.nout(b) !== 1) return '';
+    const uerr = b.unit && BQ.units.parse(b.unit).err;
+    return `<div class="row2"><div class="f"><label>${esc(t('b_name'))}</label><input class="fld" data-k="b-name" data-bname="1" value="${esc(b.name || '')}" spellcheck="false" autocapitalize="off" autocomplete="off"></div>
+      <div class="f"><label>${esc(t('b_unit'))}</label><input class="fld" data-k="b-unit" data-bunit="1" value="${esc(b.unit || '')}" placeholder="${esc(t('b_unit_ph'))}" spellcheck="false" autocapitalize="off" autocomplete="off"></div></div>
+      <div class="upop${S().ed.unitOpen ? ' on' : ''}" data-live="upop">${unitPop(b)}</div><div class="rhint" data-live="uh">${uerr ? `<span class="w">⚠ ${esc(t('unit_unknown', b.unit))}</span>` : ''}</div>`;
+  }
+  panel.tabs.bloc = () => {
+    const A = app(), s = S(), b = A.selBlock(), w = A.selWire();
+    if (b) {
+      const def = BL.DEFS[b.type], g = D.geom(Object.assign({}, b, { x: 0, y: 0, flip: false }));
+      const es = errsOf(b).filter((e) => !e.param), runErr = A.run.res && A.run.res.error && A.run.res.error.block === b.id ? A.run.res.error : null;
+      const head = `<div class="bhead"><svg class="pblk" viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${Math.min(66, g.w + 6)}" height="${Math.min(46, (g.h + 6) * Math.min(1, 66 / (g.w + 6)))}">${D.shapeSVG(Object.assign({}, b, { flip: false }), g, s.model.ui.style)}${D.symbol(Object.assign({}, b, { flip: false }), g, s.model.ui.style)}</svg><div><h3>${esc(typeName(b))}</h3><span class="muted">${esc(t('fam_' + def.fam))}</span></div></div>`;
+      const errs = `<div data-live="berr">${es.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
+      const desc = ['src', 'sum', 'ss'].includes(b.type) ? '' : `<p class="bdesc">${esc(t('bd_' + b.type))}</p>`;
+      const chr = def.chr ? `<div data-live="chr">${charPlot(b)}</div><p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : 'chr_hint'))}</p>` : '';
+      return `<div class="bloc">${head}${errs}${desc}${b.type === 'fric' ? '' : chr}${EDIT[b.type](b)}${b.type === 'fric' ? chr : ''}${nameUnit(b)}</div>`;
+    }
+    if (w) {
+      const sb = A.block(w.from[0]), run = A.shown(), i = sb ? sigIdx(sb, w.from[1]) : -1;
+      let v = '', mm = '';
+      if (run && run.res && i >= 0) { const Y = run.res.Y[i]; let lo = Infinity, hi = -Infinity; for (let k = 0; k < Y.length; k++) { if (Y[k] < lo) lo = Y[k]; if (Y[k] > hi) hi = Y[k]; } v = BQ.fmt(A.valueAt(run.res, i, s.t)) + (sb.unit ? ' ' + sb.unit : ''); mm = BQ.fmt(lo) + ' … ' + BQ.fmt(hi) + (sb.unit ? ' ' + sb.unit : ''); }
+      return `<div class="bloc"><div class="bhead"><div><h3>${esc(t('wire_title'))} ${esc(D.dispName(sb && sb.name || ''))}</h3><span class="muted">${esc(t('wire_from', sb ? panel.blockLabel(sb) : '?', panel.blockLabel(A.block(w.to[0]))))}</span></div></div>
+        <div data-live="winfo"><div class="kv"><span>${esc(t('wire_at', BQ.fmt(s.t, 3)))}</span><b>${esc(v || '—')}</b></div><div class="kv"><span>${esc(t('wire_range'))}</span><b>${esc(mm || '—')}</b></div></div>
+        <p class="muted small">${esc(t('wire_hint'))}</p></div>`;
+    }
+    if (s.sel.length > 1) return `<div class="bloc"><p class="bdesc">${esc(t('ctx_multi', s.sel.length))}</p><p class="muted small">${esc(t('multi_hint'))}</p></div>`;
+    return `<div class="bloc none"><h3>${esc(t('none_title'))}</h3><ul class="hints"><li>${esc(t('none_1'))}</li><li>${esc(t('none_2'))}</li><li>${esc(t('none_3'))}</li><li>${esc(t('none_4'))}</li></ul></div>`;
+  };
+  panel.after.bloc = () => panel.placePop();
+  panel.extraNames = (id) => {
+    const b = app().selBlock();
+    if (id === 'fx' || !b) return [{ name: 't', desc: t('n_time'), val: '' }];
+    if (b.p.mode === 'lin') return [];
+    const R = BL.parseSS(b.p.nl);
+    return R.states.map((s) => ({ name: s.name, desc: t('n_state'), val: '' })).concat(R.inputs.map((n) => ({ name: n, desc: t('n_input'), val: '' })), R.aux.map((a) => ({ name: a.name, desc: '', val: '' })), [{ name: 't', desc: t('n_time'), val: '' }]);
+  };
+  panel.setText = (id, text, label) => {
+    const A = app(), b = A.selBlock();
+    if (!b) return;
+    A.edit(label, () => { if (id === 'fx') b.p.fx = text; else b.p[b.p.mode === 'lin' ? 'lin' : 'nl'] = text; }, 'type:' + id + ':' + b.id);
+  };
+
+  // ---------------------------------------------------------------------------------------------------
+  // Events
+  // ---------------------------------------------------------------------------------------------------
+  panel.on('click', (e) => {
+    const A = app(), s = S(), b = A.selBlock(), q = (sel) => e.target.closest(sel);
+    if (!b || s.tab !== 'bloc') return;
+    let el;
+    if ((el = q('[data-kind]'))) { if (el.dataset.kind !== b.p.kind) A.edit(t('act_kind'), () => BL.setSrcKind(b, el.dataset.kind), null, { hard: true }); return true; }
+    if ((el = q('[data-bpo]'))) { const [k, v] = el.dataset.bpo.split(':'); A.edit(t('act_edit'), () => { b.p[k] = v; if (b.type === 'fn' && k === 'n') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= +v)); if (b.type === 'ss') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); }, null, { hard: true }); return true; }
+    if ((el = q('[data-sgn]'))) { const i = +el.dataset.sgn; A.edit(t('act_sign'), () => { const a = b.p.signs.split(''); a[i] = a[i] === '-' ? '+' : '-'; b.p.signs = a.join(''); if (b.autoNeg) delete b.autoNeg[i]; }, null, { hard: true }); return true; }
+    if ((el = q('[data-rmin]'))) { A.edit(t('sum_rm'), () => A.sumRemoveInput(b, +el.dataset.rmin), null, { hard: true }); return true; }
+    if ((el = q('[data-udom]'))) { s.ed.unitDom = el.dataset.udom || null; panel.render({ soft: true }); return true; }
+    if ((el = q('[data-usym]'))) { const u = el.dataset.usym; s.ed.recentUnits = [u].concat((s.ed.recentUnits || []).filter((x) => x !== u)).slice(0, 6); s.ed.unitOpen = false; A.edit(t('act_unit'), () => { b.unit = u; }, null, { hard: true }); return true; }
+    if ((el = q('[data-bact]'))) {
+      const a = el.dataset.bact;
+      if (a === 'toformula') A.edit(t('src_toformula'), () => BL.setSrcKind(b, 'formule'), null, { hard: true });
+      else if (a === 'addin') { if (b.p.signs.length < (b.p.shape === 'rect' ? 8 : 7)) A.edit(t('sum_add'), () => { b.p.signs += '+'; b.pos = D.sumPos(b); }, null, { hard: true }); }
+      return true;
+    }
+  });
+  panel.on('mousedown', (e) => { if (e.target.closest('.upop button')) { e.preventDefault(); return true; } });
+  panel.on('input', (e) => {
+    const A = app(), s = S(), el = e.target, b = A.selBlock();
+    if (!b || s.tab !== 'bloc') return;
+    if (el.dataset.bps) {
+      const r = panel.magnetize(el), key = el.dataset.bps;
+      el.value = r.v;
+      A.edit(t('act_slider', key), () => { b.p[key] = panel.fmtNum(r.v, +el.dataset.st); }, 'bps:' + b.id + ':' + key);
+      return true;
+    }
+    if (el.dataset.bp) {
+      const key = el.dataset.bp;
+      A.edit(t('act_edit'), (m) => {
+        if (b.type === 'sum' && key === 'signs') {
+          const sg = el.value.replace(/−/g, '-').replace(/[^+-]/g, '').slice(0, b.p.shape === 'rect' ? 8 : 7);
+          if (!sg) return;
+          m.wires = m.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= sg.length));
+          b.p.signs = sg; b.pos = D.sumPos(b); b.autoNeg = null;
+        } else b.p[key] = el.value;
+      }, 'bp:' + b.id + ':' + key);
+      return true;
+    }
+    if (el.dataset.bname) { A.edit(t('act_name'), () => { b.name = el.value.trim().replace(/\s+/g, '_'); }, 'bname:' + b.id); return true; }
+    if (el.dataset.bunit) { s.ed.unitQ = el.value; s.ed.unitOpen = true; A.edit(t('act_unit'), () => { b.unit = el.value.trim(); }, 'bunit:' + b.id); return true; }
+    if (el.dataset.edta === 'ss' || el.dataset.edta === 'fx') {
+      const id = el.dataset.edta;
+      s.ed.caret = el.selectionStart; s.ed.compSel = 0;
+      panel.updateComp(el, id);
+      panel.setText(id, el.value, t('act_type'));
+      return true;
+    }
+  });
+  panel.on('change', (e) => {
+    const A = app(), s = S(), el = e.target, b = A.selBlock();
+    if (!b || s.tab !== 'bloc') return;
+    if (el.dataset.bps) { A.endGesture(); return true; }
+    if (el.dataset.bpc) {
+      const key = el.dataset.bpc;
+      A.edit(t('act_edit'), (m) => { b.p[key] = el.checked; if (b.type === 'integ' && key === 'reset' && !el.checked) m.wires = m.wires.filter((w) => !(w.to[0] === b.id && w.to[1] === 1)); }, null, { hard: true });
+      return true;
+    }
+  });
+  panel.on('focusin', (e) => { if (e.target.dataset && e.target.dataset.bunit) { const s = S(); s.ed.unitOpen = true; s.ed.unitQ = ''; panel.render({ soft: true }); return true; } });
+  panel.on('focusout', (e) => { if (e.target.dataset && e.target.dataset.bunit) { setTimeout(() => { const s = S(); if (s.ed.unitOpen && !(document.activeElement && document.activeElement.dataset.bunit)) { s.ed.unitOpen = false; BQ.panel.render({ soft: true }); } }, 180); } });
+})(window);

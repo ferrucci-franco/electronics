@@ -1,0 +1,773 @@
+# Cahier de charges — Bloquitos, simulador de diagramas de bloques
+
+**Versión 2.3 — 22/12/2026.** La v1 de la app está hecha y publicada: **el §16 dice qué contiene, qué
+falta y en qué se apartó de este cahier**. Versión 2.2 (15/12/2026): reemplaza las versiones anteriores (la 1 preveía Modelica
+como referencia y puente). La 2.1 agrega el editor de los bloques no lineales (§10.5, mockup
+`docs/mockup-bloquitos-nonlineaires-v2.html`) y las respuestas de Franco sobre el frotamiento y el relé. La 2.2
+agrega las dos vistas de la pestaña Paramètres, Texte y Liste, y las letras griegas (§6.1–6.3, mockup
+`docs/mockup-bloquitos-parametres-texte-v4.html`) y el editor de las entradas (§8.1, mockup
+`docs/mockup-bloquitos-entrees-v2.html`) y el sumador (§8.2, mockup `docs/mockup-bloquitos-sommateurs-v2.html`).
+Escrito para que una sesión nueva pueda implementarlo **sin haber leído la conversación de
+origen**: cada fase tiene su criterio de terminado.
+
+- **[F]**: pedido o decisión de Franco (14 y 15/12/2026).
+- **[M]**: decisión mostrada en el mockup `docs/mockup-bloquitos-v2.html` (adjunto), aprobado por Franco.
+- **[D]**: propuesta con un valor por defecto, que Franco puede cambiar. Lo abierto está en §15.
+
+## 1. Objetivo
+
+Curso **DS 4.6 — Modélisation des systèmes physiques** (L2 SPI, UPF). Hasta 2025-2026 los estudiantes
+implementaban sus modelos como **diagramas de bloques causales en OMEdit**. No usaban lo que distingue a
+Modelica (modelado acausal, conectores físicos) y sí pagaban su costo: instalación, navegación en la MSL,
+tipos Real/Boolean (`BooleanToReal`), diferencias entre versiones de la MSL, errores de compilación oscuros.
+
+**Bloquitos reemplaza a OMEdit por completo [F]**: una app web, la misma en teléfono, tableta y
+computadora, sin instalación, para construir un diagrama de bloques, simularlo y entender el resultado. No
+hay exportación a Modelica ni comparación con OpenModelica [F]: la app debe bastar sola para el curso.
+
+El nombre forma familia con **unditas** (unditas.com): unditas para las señales, Bloquitos para los
+diagramas de bloques [F]. En francés se lee «blo-ki-tos»; «bloc» se reconoce enseguida.
+
+Pedido de Franco **[F]**, en lo esencial:
+
+1. Una **barra inferior con todos los bloques**, como la paleta de circuit-simulator.
+2. Un **panel lateral con pestañas para los tracés**: temporal, 2D, y 2D animado (el vector de estado
+   moviéndose).
+3. Una interfaz **tan cuidada como unditas, en versión para teléfono**; la misma app en todas las pantallas.
+4. **Barridos de parámetros configurados en un solo lugar**, sin recorrer bloque por bloque.
+5. Nombre **Bloquitos**.
+6. **Olvidar Modelica**: agregar a Bloquitos lo que haga falta en lugar de depender de OMEdit.
+7. **Estilo de los bloques elegible**; el integrador debe poder dibujarse con **∫** (1/s supone saber de
+   funciones de transferencia).
+8. Parámetros **con nombre**, como en un script (§6).
+9. **PID discreto**: no al inicio, pero el motor debe estar pensado para mezclar tiempo continuo y discreto.
+10. Una **biblioteca de unidades por dominio** con un buscador excelente (§7).
+11. Un bloque **«Équations d'état»**: estados y ecuaciones escritos a mano, y matrices como en MATLAB (§9).
+12. **Sin importación de mediciones**: el TP del péndulo ya lo hace con la app del péndulo.
+
+Fuera de alcance de la v1: Modelica [F], importación de mediciones [F], cables vectoriales, subsistemas,
+bloques discretos (fase posterior, con el motor ya preparado: §11.3), barrido de dos parámetros a la vez.
+
+## 2. Calendario del curso 2026-2027 (iCal de Franco, hora de Tahití)
+
+| Fecha | Sesión | Lo que necesita de Bloquitos |
+|---|---|---|
+| lun 18/01, 13:30–16:30 | CM + TD: masse-ressort-amortisseur, équations d'état | (ver §15, punto 1) |
+| jue 28/01, 09:00–12:00 | CM + TD: masse-ressort, **diagramme de blocs** | fases 0–2 |
+| lun 01/02, 13:30–16:30 | TD: barre chauffée par une résistance, refroidie par un ventilateur | fase 3 |
+| lun 08/02, 13:30–16:30 | TP1: pendule au banc (équations, modèle, mesures) | fase 3 (Fonction sin) |
+| lun 15/02 | CC1 | — |
+| mar 23/02, 09:00–12:00 | TP2: 2 masses 3 ressorts, système thermique ouvert (vanne en √P) | fase 4 |
+| mar 02/03, 13:30–16:30 | TP3: projets, préparation de l'oral | fase 5 |
+| vie 12/03 | CC2 oral + rapport | — |
+
+## 3. Decisiones de fondo
+
+| Tema | Decisión |
+|---|---|
+| Dónde vive | **[D]** Carpeta `bloquitos/` del repo `ferrucci-franco/electronics`, publicada en `https://ferrucci-lab.com/bloquitos/`. |
+| Tecnología | **[D]** Como circuit-simulator: HTML/CSS/JS sin compilación, abre en `file://`, scripts con un espacio global, funciona sin conexión (`sw.js`). Motor propio en JavaScript, sin Pyodide. |
+| Idiomas | Francés (idioma principal para los estudiantes de la UPF), inglés y español. |
+| Estilo visual | **[M]** El de unditas (tema claro, azul `#2196F3`, oscuro opcional); mecánica responsive de circuit-simulator. |
+| Señales | **[M]** Sin bloques Scope: se guardan todas las señales; tocar un cable → «Tracer dans…». **[D]** Cables escalares en la v1. **[D]** Sin tipo booleano: comparaciones y lógica dan 0 o 1 reales (nada de `BooleanToReal`). |
+| Expresiones | **[D]** Una sola sintaxis, tipo MATLAB, en toda la app (parámetros, bloque Fonction, Équations d'état): `+ - * / ^`, `sin cos tan exp log sqrt abs sign min max`, `pi`, `[a b; c d]`, `'` (traspuesta). Base: el motor de fórmulas de unditas (`expr/`), ampliado a matrices. |
+| Unidades | **[F]** Biblioteca por dominio con buscador (§7). **[D]** Propagación y verificación de homogeneidad, como aviso (no bloquea la simulación). |
+| Gráficos | **[D]** Plotly 2.x con la skill `plot-interactions` para ejes, gestos y botones de ajuste; lo que se anima en cada cuadro (cursor, punto del estado, flechas) en un canvas superpuesto con la escala de Plotly. |
+| Validación | **[D]** Soluciones analíticas y una solución de referencia de alta precisión calculada en los tests (§13). Sin OpenModelica [F]. |
+
+## 4. Qué se reutiliza
+
+### 4.1 De circuit-simulator (`electronics/circuit-simulator/js/`)
+
+Tal cual o casi: `units.js` (prefijos SI), `keypad.js` (teclado numérico del teléfono), `share.js` (enlace
++ QR + lector), `fullscreen.js`, `update.js`, `tour.js` (motor), `quiz.js` (motor), `eigenvalues(A)` de
+`transient.js` y la idea de `modes()` (matriz A por perturbación), `tests/layout.check.js` con su paso en
+`.github/workflows/deploy-pages.yml`.
+
+Esqueleto a adaptar: `editor.js` (depende del catálogo solo por `terminals`, `hit`, `bounds`, `toLocal`,
+`ROT`), `render.js`, `ui.js`, `app.js`, `tidy.js` (Ordonner), `sim.js` (interacción con el tiempo), `i18n.js`,
+`examples.js`. La **hoja digital** (`digital.js`, `logic.js`) es el antecedente más cercano: dibujo →
+bloques con pines orientados → evaluación en orden.
+
+No sirve: `solver.js`, `netlist.js`, la integración de `transient.js`, los componentes de circuito.
+
+### 4.2 De unditas (`timeseries-explorer/src/`, módulos ES a convertir al formato sin compilación)
+
+- `expr/parse.js`, `expr/compile.js`, `expr/noise.js`: base del motor de expresiones (§3).
+- `generator/signals.js` (+ `axis.js`, `rhythm.js`, `numbers.js`): catálogo de señales para las fuentes.
+- `ui/guide-om-result.js`: escribe un `.mat` v4 que unditas y `read_mat.py` leen (exportación hacia unditas,
+  §12; no tiene relación con Modelica en Bloquitos).
+- `ui/mini-plot.js`: gráfico chico en canvas; `docs/phone-web-specification.md`: modelo de especificación.
+- `plots/methods/state-methods.js`: referencia de diseño para el estado animado (flechas x y dx/dt).
+
+No se toma `plot-manager.js` (acoplado a unditas). El `CLAUDE.md` de unditas pide no alinear su código con
+la skill `plot-interactions`: aquí sí se usa la skill.
+
+## 5. Interfaz (referencia: mockup v2)
+
+### 5.1 Disposición por pantalla **[M]**
+
+- **Computadora** (≥ 900 px): encabezado; diagrama a la izquierda; panel acoplado a la derecha (ancho
+  ajustable); paleta abajo a todo lo ancho; nombres bajo los íconos desde 1100 px.
+- **Teléfono vertical**: encabezado de una fila; diagrama; paleta abajo; panel como **hoja** que sube desde
+  abajo y se aparta al elegir un bloque.
+- **Teléfono horizontal**: paleta en columna a la izquierda, diagrama al centro, panel a la derecha,
+  encabezado en una columna angosta a la derecha.
+
+### 5.2 Paleta **[F][M]**
+
+Selector de familia (Sources · Opérations · Continu · Non linéaire · Discret) y los bloques en una tira que se
+desplaza; herramientas Sélection / Fil / Effacer.
+
+### 5.3 Estilo de los bloques **[F]**
+
+Ajuste en ⚙ (por usuario, guardado). Cambia solo el dibujo, nunca el modelo.
+
+| Estilo | Integrador | Ganancia | Otros | Para |
+|---|---|---|---|---|
+| **Temporel** (por defecto) | rectángulo con **∫** | rectángulo con su expresión (`k`, `1/m`) | Σ en círculo, `d/dt`, `f(u)`, gráfico de la característica en los no lineales | DS 4.6 (L2: conocen la integral, no Laplace) |
+| **DIN** | rectángulo con la **rampa** (su respuesta al escalón) | rectángulo con el escalón y K | cada bloque lineal con su respuesta al escalón | tradición alemana (DIN 19226, retirada en 2009, hoy DIN IEC 60050-351) |
+| **Laplace** | **1/s** | triángulo | funciones de transferencia | cursos de control en L3 |
+
+### 5.4 Edición del diagrama
+
+- **[D]** Conectar en el teléfono: tocar un puerto de salida y luego uno de entrada; los puertos atraen el
+  dedo en ~24 px. Con mouse: arrastrar desde un puerto.
+- **[D]** Cables en ángulo recto trazados solos; botón Ordonner.
+- **[D]** **Mover un cable a mano**: se arrastra un tramo (no el último, que entra al puerto); un tramo
+  horizontal sube o baja, uno vertical va a los lados. Si el tramo toca un extremo fijo se agrega un codo (con
+  un tramito en el sentido de salida del bloque), así los ángulos siguen rectos. Se pega a la grilla y se alinea
+  con una guía punteada (fuente, puerto, otros tramos); los codos que sobran desaparecen. Un punto de derivación
+  se desliza sobre su cable cuando se arrastra el tramo que sale de él. En el teléfono, pulsación larga y luego
+  arrastrar (arrastrar de entrada mueve la vista, como en circuit-simulator). Barra del cable: «tracé à la main»
+  o «automatique», ↺ Tracé automatique; Ordonner vuelve todos al trazado automático. Si se mueve un bloque o un
+  puerto, el cable se adapta conservando lo hecho a mano. Mockup `docs/mockup-bloquitos-sommateurs-v2.html`.
+- **Tamaño de los bloques [F]**: fijo por defecto, sobre la grilla. Ancho estándar (≈ 64 × 48 px) para todos;
+  si la expresión no entra, el bloque se alarga solo de a una celda, hasta dos celdas más; más larga → «…», con
+  la expresión completa al tocar el bloque y en la pestaña Bloc (§6). El alto crece con el número de puertos,
+  una celda por puerto, para que los puertos caigan sobre la grilla (Somme rectangular, Équations d'état,
+  Fonction con varias entradas); los bloques de una entrada y una salida tienen todos el mismo alto, con el
+  puerto al centro, así la cadena principal sale alineada. La tipografía no se achica para entrar. Sin
+  redimensionar a mano en la v1 (después, si hace falta: una poignée que avanza de a una celda). Los íconos (∫,
+  escalón, característica, respuesta al escalón DIN) se escalan dentro de ese tamaño; si el estilo DIN queda
+  apretado, su ancho estándar es una celda más.
+- **[M]** Barra contextual arriba del diagrama: cable → «Tracer dans 1 · Temporel | 2 · Phase | ＋ Nouveau ·
+  Renommer»; bloque → «Tourner · Dupliquer · Supprimer · Propriétés».
+- **[M]** Chip «Valeurs»: valor de cada señal sobre su cable, en vivo.
+- **[M]** Bloque barrido: borde punteado y rango en su rótulo.
+- **[D]** Rotación por cuartos de vuelta y espejo.
+- **[D]** **Historial único** para el diagrama, los parámetros (Texte y Liste) y el barrido: ↶ ↷ en el
+  encabezado, también en el teléfono; Ctrl+Z, Ctrl+Shift+Z o Ctrl+Y, también dentro del editor de texto. Un
+  paso por gesto: lo escrito se agrupa por línea hasta una pausa de 1,5 s; un deslizador, un arrastre o un
+  Alt+arrastrar es un paso; una autocompletación, una corrección o un pegado, un paso cada uno. ↶ dice qué va
+  a deshacer («Annuler : curseur de m») y un aviso lo confirma. La manera de mirar (zoom, pestaña, curva en
+  evidencia) no se deshace. Base: el historial de circuit-simulator (`app.js`: instantáneas JSON, 200 pasos).
+  Mockup `docs/mockup-bloquitos-parametres-texte-v4.html`.
+- **[D]** **Portapapeles**: Ctrl+C, Ctrl+X, Ctrl+V y Dupliquer para bloques y cables, como circuit-simulator
+  (`app.copySel`, `app.paste`), pero por el portapapeles del sistema, para pasar de una pestaña o de un archivo
+  a otro. Los bloques copiados llevan las líneas de parámetros que usan: al pegar, las que faltan se agregan al
+  texto; un nombre que ya existe con otro valor conserva el del destino, con un aviso. En el editor de texto,
+  el copiar y pegar del sistema.
+
+### 5.5 Panel: Bloc · Paramètres · Tracés · Simulation **[M]**
+
+- **Bloc**: el bloque seleccionado (ícono, familia, nombre, expresiones de sus parámetros con su valor
+  calculado, entradas y salidas con unidad). Los no lineales tienen el editor del §10.5; Équations d'état,
+  el del §9.
+- **Paramètres [F]**: la lista de **parámetros con nombre** (§6), con ⇄ para elegir el parámetro barrido y su
+  configuración en la misma fila (Plage: de, à, nombre, échelle log; o Liste), y el resumen del barrido.
+  Dos vistas del mismo contenido, **Liste** y **Texte** (§6.1).
+- **Tracés**: reproductor (§5.6), pestañas de tracés (1 · Temporel, 2 · Phase, 3 · Balayage si hay barrido,
+  ＋), «Empiler» en computadora.
+- **Simulation**: durée, méthode (Auto, RK4, Euler), pas h si es fijo, «Avancé» (tolerancias), tarjeta
+  **Dynamique** (estados, matriz A linealizada, valores propios, f y τ, ω₀ y ξ si hay un par complejo,
+  equilibrio, bloques no lineales en tope en ese punto), exportes (§12).
+
+### 5.6 Reproductor común **[M]**
+
+⟲, ▶/❚❚, tiempo, `t = 2,35 s`, velocidad (× ¼ … × 4). Mueve a la vez el cursor de los temporales, el punto
+del plano de fases, el punto de funcionamiento de los bloques no lineales y los valores sobre los cables.
+Con barrido, una segunda fila: insignia del parámetro (abre Paramètres), deslizador de la curva resaltada,
+su valor, «Atténuer». Los valores del diagrama siguen a la curva resaltada.
+
+### 5.7 Tracés **[F][M]**
+
+- **Temporel**: señales elegidas; **un gráfico por unidad** con eje de tiempo compartido; cursor con un punto
+  en cada curva; las señales discretas se dibujan en escalera.
+- **Phase**: dos señales cualesquiera (por defecto los dos primeros estados). Con **exactamente dos estados
+  y entradas constantes**: campo de vectores y **toque = nueva trayectoria** (hasta 6, botón Effacer). Con más
+  estados: proyección, sin campo, y una etiqueta lo dice. Estado animado con flechas **x→** y **dx/dt**.
+  Equilibrio marcado. **[D]** Las **superficies de conmutación** de los bloques no lineales se dibujan en el
+  plano cuando dependen de las dos señales del plano (§10.4).
+- **Balayage**: magnitud de una señal en función del parámetro barrido (Dépassement [%], Temps de réponse à
+  5 % [s], Pseudo-période [s], Valeur finale); un punto por corrida, toque = resaltar; «non atteint» con ✕.
+  Curva **«Théorie (2ᵉ ordre)»** cuando el sistema linealizado tiene dos estados con un par complejo: ξ y ω₀
+  salen de los valores propios; D = 100·exp(−πξ/√(1−ξ²)), Tp = 2π/(ω₀√(1−ξ²)), tr5 % ≈ 3/(ξω₀) (solo ξ < 0,7,
+  «approx.»).
+- **Barrido en todos los tracés**: degradé de color y barra de color como leyenda.
+
+### 5.8 Deslizadores magnéticos **[D]**
+
+Todos los deslizadores de la app (Réglages de un bloque, vista Liste, editores de los no lineales):
+
+- Se mueven libres, redondeados al paso del campo, pero **se pegan a las graduaciones** dibujadas bajo la
+  barra (valores redondos: 0, 5, 10… N; segundos enteros; múltiplos de 45° en una fase) cuando pasan a
+  menos de 2,5 % del ancho.
+- Al pegarse, el campo se ilumina un instante y, en Android, el teléfono vibra (8 ms). Maj (Shift)
+  mantenido: sin imán.
+- Las poignées de las vistas previas también: instantes enteros, valores múltiplos de 5.
+- Un valor escrito fuera del rango agranda el deslizador para contenerlo.
+
+## 6. Parámetros con nombre (la pestaña Paramètres como «script») **[F]**
+
+- Cada parámetro: **nombre** (`m`, `c`, `k`, `L`, `g`, `A`…), **valor o expresión** (`20`, `2*pi*f`,
+  `[0 1; -k/m -c/m]`), **unidad** (§7), descripción opcional. Se definen una sola vez para todo el diagrama.
+- Los bloques usan **expresiones** de esos nombres: ganancia `1/m`, `c`, `k/m`; condición inicial `x0`;
+  amplitud `F`. Un número suelto también vale.
+- **Visualización en el bloque**: la expresión si es corta (≤ ~6 caracteres con el ancho estándar: `k`, `1/m`, `c/m`; hasta ~11 con el
+  ensanche automático de §5.4); si no, `…`
+  (como el `-K-` de Simulink), con la expresión completa en la pestaña Bloc. El valor calculado en gris
+  debajo del bloque (`= 20 N/m`), con el chip «Valeurs».
+- Errores claros: nombre inexistente (bloque en rojo y el nombre subrayado), definición circular entre
+  parámetros, tamaño de matriz incompatible.
+- **El barrido se aplica a un parámetro con nombre**: barrer `m` cambia todos los bloques que lo usan. Solo
+  parámetros escalares.
+- Nombres reservados: `t`, `pi`, `e` y las funciones de §3.
+
+### 6.1 Dos vistas: Texte y Liste **[F]**
+
+Referencia: `docs/mockup-bloquitos-parametres-texte-v4.html`.
+
+- Selector **Liste | Texte** en la pestaña Paramètres; las dos vistas muestran el mismo contenido.
+- **El texto es la referencia**: es lo único que se guarda (§12). La Liste se calcula a partir del texto;
+  mover un deslizador o escribir un valor en la Liste reescribe el número en su línea, sin tocar la
+  alineación ni el comentario.
+- Correspondencia: una línea `% …` sola → título de sección en la Liste; el comentario al final de una línea
+  → descripción del parámetro; una línea con un número → fila con deslizador, campo, unidad y ⇄; una línea
+  calculada → fila gris con la expresión y su valor; una matriz → su tamaño (y valores propios si es 2×2).
+- **«Copier»** copia el texto: para pegarlo en un compte rendu, o para dar los parámetros de un TD en el
+  énoncé y que los estudiantes los peguen tal cual.
+- **[D]** El lenguaje se limita a una hoja de parámetros: asignaciones, comentarios, expresiones y matrices.
+  Sin `if`, `for` ni funciones propias.
+- El mismo editor sirve para el bloque Équations d'état (§9): misma sintaxis, mismos mensajes.
+
+### 6.2 Sintaxis del texto **[D]**
+
+```
+% Données de l'énoncé
+m  = 2    [kg]     % masse
+k  = 40   [N/m]    % raideur
+ω0 = sqrt(k/m) [rad/s]
+ξ  = c/(2*sqrt(k*m))
+A  = [0 1; -k/m -c/m]
+```
+
+- `nom = valeur [unité]  % commentaire`. La unidad va entre corchetes: sin ellos, en `x0 = 0.1 m` la «m» se
+  confunde con el parámetro `m`. Un `[…]` después de un valor completo es una unidad; al comienzo de la
+  expresión, una matriz. Dentro de corchetes, `%` es una unidad, no un comentario.
+- En una línea con un número, o con una expresión sin nombres (`2*pi*50 [rad/s]`), la unidad da la
+  magnitud. En una línea calculada, la unidad se verifica (✓) y sirve para mostrar el resultado; si no
+  coincide, aviso con corrección, sin bloquear (§7.4).
+- Punto decimal (`2.5`). Matrices como en MATLAB: espacio o coma entre elementos, `;` entre filas;
+  `[a -b]` son dos elementos, `[a - b]` uno solo.
+- Orden libre de las líneas, como en una hoja de cálculo; un ciclo es un error que nombra la cadena
+  (`k → ω0 → k`). `t` no se puede usar en un parámetro.
+- **Letras griegas [F]** como nombres de verdad: `ξ = c/(2*sqrt(k*m))`. `π` es la constante (igual que
+  `pi`). La `µ` del teclado francés (signo micro) vale `μ` fuera de las unidades. Fuera del texto, la cifra
+  final de un nombre va en subíndice (`ω0` → ω₀ en la Liste, el diagrama y los tracés); en el texto queda
+  como se escribió.
+
+### 6.3 Margen, errores y ayudas a la escritura **[D]**
+
+- **Margen derecho**, por línea: para un número, a quién alimenta (bloques en azul, parámetros en violeta) y
+  ⇄; para una línea calculada, `= valor unidad` con la unidad deducida (`xf = F/k` → m); para una matriz, su
+  tamaño y los valores propios si es 2×2. Con barrido, el rango de cada línea que depende del parámetro
+  barrido.
+- **Línea del cursor**: el recuadro bajo el editor dice qué es, a quién alimenta y de qué depende; el
+  diagrama resalta los bloques que la usan y el editor marca las líneas que dependen de ella.
+- **Errores por línea**, en francés, con corrección en un clic cuando la hay: virgule décimale (`2,5` →
+  «Écrire 2.5»), crochet oublié, unité sans crochets, nom inconnu («Vouliez-vous dire m ?»), matrice mal
+  formée, définition circulaire, nom défini deux fois, bloc qui utilise un nom absent (bandeau «Ajouter F = 1»).
+- Una línea que depende de un error se muestra en gris («attend m»), sin repetir el error.
+- Un error **detiene la simulación solo si toca un bloque**; mientras tanto el tracé muestra la última versión
+  válida, atenuada, con un aviso. Un error en una grandeur déduite que ningún bloque usa no la detiene.
+- **Mientras se escribe**, la línea en curso no se marca en rojo: se verifica tras una pausa de 1 s o al
+  cambiar de línea.
+- **Autocompletado**: unidades del catálogo (§7.3) al escribir `[` (por símbolo, nombre o grandeur, con la
+  dimensión: `N·s/m = kg/s`); nombres de parámetros y funciones al escribir una letra.
+- **Escribir una letra griega [F]**, de dos maneras:
+  - botón **αβ**: una tira con 23 letras y su nombre debajo (α alpha … Ω Omega; sin ο, ι ni υ, que se
+    confunden con letras latinas). En el teléfono, la tecla αβ cambia la fila de símbolos por las letras;
+  - por el nombre: desde dos letras, el menú propone la letra (`ome` → ω, `xi` o `ksi` → ξ) y los
+    parámetros cuyo nombre la usa (`om` → `ω0`).
+  El recuadro de la línea dice el nombre de la letra: «ξ (xi)».
+- **[D]** Aviso si dos nombres se parecen en pantalla (κ y k, ν y v, ρ y p, χ y x); no bloquea.
+- **Alt + arrastrar** sobre un número (computadora) lo hace variar; diagrama y tracés siguen.
+- **Teléfono**: fila de teclas `= [ ] ( ) ; * / ^ . % -` sobre el teclado y sugerencias en chips; con el
+  teclado abierto se ven de 10 a 12 líneas.
+- El barrido se configura fuera del texto (⇄ en el margen o en la Liste; tarjeta bajo el editor).
+- **[D]** Con barrido activo, el deslizador de la fila barrida (Liste) o el de la tarjeta (Texte, y en el
+  teléfono) recorre los valores del barrido, con una marca por valor, y elige la **curva en evidencia**: las
+  demás se atenúan y el diagrama muestra sus valores, con el rango entre paréntesis. Es el mismo deslizador
+  que la segunda fila del reproductor (§5.6), sincronizado. Por defecto, el valor más cercano al nominal.
+
+## 7. Unidades **[F]**
+
+### 7.1 Catálogo
+
+**[D]** Catálogo propio de unas 200 unidades. Cada una: símbolo, nombres FR/EN/ES, magnitud(es) en los tres
+idiomas, **dimensión en SI de base** (exponentes de m, kg, s, A, K, mol, cd), factor, desfase (°C), dominios,
+alias. Dominios: mécanique (translation), rotation, thermique, électrique, électronique, fluides, temps et
+fréquence, sans dimension (rad, %, tr/min).
+
+### 7.2 Unidades compuestas y prefijos
+
+Analizador para `N·s/m`, `N.s/m`, `W/(m²·K)`, `W/(m2.K)`, `J/(kg·K)`, `m3/h`, `l/min`, `kWh`, `µF`, `uF`,
+`mbar`; prefijos de `units.js`. Toda unidad válida tiene una dimensión; una inválida se señala sin bloquear.
+
+### 7.3 Buscador
+
+- Un solo campo, resultados al tipear, sin demora perceptible en un teléfono.
+- Busca por símbolo, nombre en los tres idiomas, magnitud y alias («ohm» → Ω, «micro» → µ, «pression» → Pa,
+  bar, mmHg; «conductivité» → W/(m·K), S/m). Tolera acentos y mayúsculas, y errores de una letra.
+- Orden: símbolo exacto > prefijo del símbolo > nombre > magnitud > aproximado; recientes primero.
+- Botones de dominio para filtrar. Cada resultado: `Pa — pascal — pression — kg·m⁻¹·s⁻²`.
+- Una unidad compuesta escrita a mano se valida en vivo: «N·s/m ✓ = kg/s».
+- Disponible en todo campo de unidad (parámetros, cables, estados); en el teléfono, hoja a toda la altura.
+
+### 7.4 Propagación y homogeneidad **[D]**
+
+Las unidades se propagan por el diagrama cuando se pueden deducir: ganancia `k [N/m]` × `x [m]` → `N`;
+integrador `[m/s]` → `[m]`; Somme exige entradas de la misma dimensión. Una inconsistencia da un **aviso**
+(«somme non homogène : N + m»), con el cable marcado, sin impedir la simulación. Una unidad escrita a mano en
+un cable tiene prioridad y se verifica contra la deducida.
+
+## 8. Bloques de la v1
+
+| Familia | Bloque | Parámetros | Para |
+|---|---|---|---|
+| Sources | Échelon, Rampe, Sinus, Créneau, **Trapèze [F]**, Constante; **[D]** Impulsion, f(t) | valores, instantes, período; **«Un seul cycle» [F]** en Sinus, Créneau y Trapèze, desmarcado por defecto (§8.1) | todos |
+| Opérations | Somme (signos), Gain, Produit, Division | expresiones | todos |
+| Opérations | Fonction f(u, t) | expresión (varias entradas: `u1`, `u2`…) | sin θ, √P, P = U²/R |
+| Opérations | Comparateur, Commutateur | umbral; condición | lógica 0/1 |
+| Continu | Intégrateur | condición inicial; **[D]** opciones: límites (§10.3), reinicio (§10.3) | todos |
+| Continu | **Équations d'état** | §9 | todos los modelos del curso |
+| Non linéaire | Saturation, Zone morte, Signe, Valeur absolue, Min/Max | límites, ancho; **simétrico por defecto [F]** | |
+| Non linéaire | Relais à hystérésis **[F]** | seuil haut, seuil bas, sortie haute, sortie basse; sortie au départ | bouilloire (thermostat armado con los niveles), comparador con histéresis |
+| Non linéaire | Table 1D | puntos (u, y), interpolación, extrapolación | saturation magnétique |
+| Non linéaire | Frottement **[F]** | Coulomb F_c, statique F_s, visqueux c; **dos entradas** v y F_m (§10.3) | rail incliné |
+
+Después de la v1: Chirp, Bruit, Dérivée, Fonction de transfert, Retard pur, Limiteur de pente, Jeu
+mécanique; familia **Discret** (Bloqueur d'ordre 0, Retard z⁻¹, PID discret, Quantificateur,
+Échantillonneur), con el motor ya preparado (§11.3).
+
+Ejemplos incluidos, por tema: masse-ressort-amortisseur (en bloques y en Équations d'état); deux masses,
+trois ressorts; pendule simple; barre chauffée / refroidie; système thermique ouvert (vanne en √P);
+bouilloire avec thermostat; RLC série à saturation magnétique; masse sur rail incliné avec frottement.
+
+### 8.1 Editor de una entrada (pestaña Bloc) **[F][D]**
+
+Referencia: `docs/mockup-bloquitos-entrees-v2.html`. Mismo orden en computadora y en teléfono:
+
+1. **Nombre y unidad a la vista [F]**, bajo el título: «Nom du signal [u]» y «Unité [N]» con la búsqueda de
+   unidades (§7.3). La unidad se deduce de los parámetros que usa la entrada («✓ déduite de F»); una unidad
+   de otra magnitud da un aviso. El nombre va al cable, a la frase, a las leyendas y a los ejes; un nombre ya
+   usado por otra señal es un error.
+2. **Tipo**: pastillas con ícono (Échelon, Rampe, Sinus, Créneau, Trapèze, Impulsion, Constante, f(t)).
+   Cambiar de tipo cambia el bloque en su lugar (mismo cable, mismo nombre) y conserva la amplitud si es un
+   parámetro con nombre.
+3. **Frase en francés** con los valores actuales: «u vaut 0 N jusqu’à t = 1 s, puis F = 10 N.»
+4. **Vista previa** de u(t) sobre la duración de la simulación, con **poignées** (instante, valor, período,
+   duración); la escala no cambia mientras se arrastra.
+5. **Instants exacts ◆**: los instantes en que la entrada salta o cambia de pendiente, marcados en la vista
+   previa y listados («le calcul s’arrête exactement à ces instants», §11.2).
+6. **Réglages**: deslizador magnético (§5.8) + campo + unidad. Un campo acepta un número, un parámetro con
+   nombre (violeta; el deslizador modifica el parámetro global y lo dice) o una expresión (`m*9.81`).
+7. **Formule équivalente**: cada tipo es un formulario que escribe una fórmula de t, como las tarjetas de
+   «Créer des données» de unditas (`generator/signals.js`). Siempre visible; «Modifier comme formule» pasa
+   el bloque a f(t) con esa fórmula.
+8. **f(t)**: el lenguaje de los parámetros más `t`, `step(x)`, `ramp(x)`, `mod`, `min`, `max` y las
+   comparaciones (0 o 1); botones para insertar y ejemplos. Los instantes exactos salen de la fórmula (cruces
+   por cero de los argumentos de `step`, `ramp`, `min`, `max` y de las comparaciones).
+9. **[D]** La respuesta del tracé se recalcula en vivo y la entrada se dibuja con ella, en punteado, con su
+   eje a la derecha.
+
+Tipos:
+
+- **Trapèze [F]**: valeur basse, valeur haute, départ, montée, palier haut, descente, période (como la fuente
+  PULSE de SPICE; el Créneau es el caso sin montée ni descente). Montée y descente > 0; período ≥ montée +
+  palier + descente, con mensaje claro.
+- **«Un seul cycle» [F]** en Sinus, Créneau y Trapèze, desmarcado por defecto: un solo ciclo y después la
+  valeur basse (el décalage en el Sinus). En el Trapèze la période queda sin efecto y se dice.
+- **[D]** **Impulsion**: hauteur, début, durée; botón «Aire = 1» (un Dirac no se simula; un impulso corto de
+  área 1 se le acerca).
+- **[D]** Sinus: fréquence en Hz por defecto, con el botón Période (como unditas).
+
+### 8.2 Sumador y conexiones **[F][D]**
+
+Referencia: `docs/mockup-bloquitos-sommateurs-v2.html`.
+
+- **Conectar**: se toca una salida libre y luego el sumador; **todo el círculo** es zona de toque. La entrada se
+  crea sola, del lado por donde llega el cable (arriba, abajo o a la izquierda). Borrar el cable (o ✕ en la
+  lista) quita la entrada: no quedan puertos sueltos.
+- **«−» automático [F]** cuando el cable cierra un lazo (la señal viene de después del sumador); un aviso lo
+  dice. Las demás entradas nacen con «+».
+- **Cambiar el signo**: tocar el signo junto a la flecha, o el botón ± de la lista en la pestaña Bloc. Campo
+  «Signes» (`+ - +`) para quien prefiere escribir.
+- **Entrar a 45° [D]**: ocho posiciones cada 45° (la de la derecha es la salida). El puerto se arrastra
+  alrededor del círculo y se pega a las posiciones libres; también con una pequeña brújula por entrada. Los
+  cables siguen en ángulo recto (§5.4); solo el último tramo es diagonal. Signo a la izquierda del sentido de
+  llegada. Siete entradas como máximo en el círculo; con más, el panel propone el rectángulo.
+- **Forma por sumador [D]**: Cercle | Rectangle. En el rectángulo las entradas se apilan a la izquierda,
+  ordenadas por la altura de su cable, con el signo adentro.
+- **Dibujo según el estilo general (§5.3)**: Temporel con **Σ dentro del círculo [F]**; Laplace con el círculo
+  vacío y los signos afuera; DIN con una X y el sector de la entrada negativa relleno (tocar el sector invierte
+  el signo).
+- **Nombre y ecuación [D]**: con una entrada + y una −, el bloque se llama «Comparateur» («e = r − ym : l’écart
+  entre la consigne et la mesure»); si no, «Somme», con su ecuación (`e = r − ym + d`).
+
+## 9. Bloque «Équations d'état» **[F]**
+
+Un bloque con dos modos, elegidos con un selector en la pestaña Bloc. El texto se escribe en el **mismo
+editor** que la vista Texte de Paramètres (§6.1–6.3): misma sintaxis, coloreado, margen de resultados,
+errores por línea y autocompletado.
+
+### 9.1 Modo no lineal (ecuaciones)
+
+```
+Entrées :   u [N]
+États :     x [m]     x(0) = 0
+            v [m/s]   v(0) = 0
+Équations : x' = v
+            v' = (u - c*v - k*x)/m
+Sorties :   y = x
+```
+
+- Se acepta `x' =` y `dx/dt =`. Una ecuación por estado; falta o sobra una → error claro.
+- **[D]** Variables auxiliares opcionales (`F = k*x`), evaluadas en orden; un ciclo entre ellas es un lazo
+  algebraico (§11.1).
+- Los parámetros con nombre (§6) se usan directamente; el barrido funciona.
+- Puertos creados según las entradas y salidas declaradas; los estados aparecen en el plano de fases.
+- La pestaña Bloc muestra las ecuaciones bien escritas y la **matriz A linealizada** en el equilibrio, con
+  sus valores propios.
+- Las funciones discontinuas dentro de las ecuaciones generan sus eventos solas (§10.2).
+
+### 9.2 Modo lineal (matrices, sintaxis MATLAB)
+
+```
+A  = [0 1; -k/m -c/m]
+B  = [0; 1/m]
+C  = [1 0]
+D  = 0
+x0 = [0; 0]
+```
+
+- Tamaños verificados (A n×n, B n×m, C p×n, D p×m, x0 n×1), con mensaje claro.
+- Valores propios de A en vivo; ẋ = A·x + B·u mostrado con las matrices desplegadas.
+- Matrices también como parámetros con nombre (§6).
+
+### 9.3 Vectores
+
+**[D]** Matrices y vectores **dentro de este bloque y en los parámetros**; los **cables siguen escalares** en
+la v1 (un puerto por entrada y por salida). Cables vectoriales, Mux/Demux y operaciones vectoriales en los
+demás bloques: después.
+
+## 10. Bloques no lineales **[D]**
+
+### 10.1 Dos familias
+
+- **Suaves** (sin, x², √, producto, división, exp): no necesitan nada especial del integrador. Lo que sí
+  necesitan: **errores de dominio claros** (raíz de un negativo, división por cero, log de ≤ 0) con el bloque,
+  la señal y el instante («√ d'un nombre négatif dans « vanne » à t = 2,31 s»), en lugar de NaN silenciosos.
+- **No suaves** (saturación, zona muerta, relé, signo, valor absoluto, min/max, tabla, comparador,
+  conmutador, frotamiento): una esquina o un salto. El integrador debe **ubicar el instante exacto** en que se
+  cruza la esquina (§11.2); si no, la precisión cae y el paso adaptativo se vuelve diminuto.
+
+### 10.2 Funciones de conmutación
+
+Cada bloque no suave declara sus funciones de conmutación: signo → u; saturación → u − máx y u − mín; zona
+muerta → u ∓ ancho/2; relé → u − umbral alto si está apagado, u − umbral bajo si está encendido; tabla →
+opcional en los puntos de quiebre. **Dentro de las expresiones** (Fonction, Équations d'état), el compilador
+detecta `abs`, `sign`, `min`, `max`, comparaciones y condicionales y genera esas funciones solo.
+
+### 10.3 Casos difíciles
+
+- **Frotamiento seco y estático [F].** Con un bloque Signe sobre v aparece el **castañeteo** cerca de v = 0:
+  el signo cambia en cada paso. Por eso un bloque **Frottement** propio con **dos entradas**: **v** (la
+  velocidad, que sale del integrador de la ecuación de la masa) y **F_m** (la fuerza motriz: la suma de las
+  **otras** fuerzas). Salida **F_r**, que se resta en la suma de fuerzas.
+  - Glissement: F_r = F_c·sign(v) + c·v.
+  - Adhérence (v = 0): mientras |F_m| ≤ F_s, F_r = F_m, la fuerza neta es nula y la masa queda quieta. Cuando
+    |F_m| supera F_s, evento: la masa decola y pasa a glissement. Al llegar v a 0 en glissement con
+    |F_m| ≤ F_s, evento: adhérence.
+  - **[D]** Implementación: en el evento de adherencia el compilador **pone a 0 el integrador que produce v**
+    (lo encuentra siguiendo el cable de la entrada v; si v no sale directamente de un integrador, error claro
+    al compilar). Así v queda exactamente en 0 sin depender de una banda de velocidad.
+  - **[F]** La pestaña Bloc lo **explica bien**: sección «Pourquoi deux entrées ?» con el esquema de conexión
+    (F_m → Σ → 1/m → ∫ → v; v y F_m hacia Frottement; F_r de vuelta a Σ con signo −) y cuatro frases (mockup).
+  Es el caso de la masse sur rail incliné.
+- **Relé con histéresis [F]**, genérico, sin referencia térmica: cuando u **sube** por encima del seuil haut
+  u_h, y = y_haut; cuando u **baja** por debajo del seuil bas u_b, y = y_bas; entre los dos umbrales, y
+  conserva su valor (memoria, que forma parte del estado de la simulación). Sortie au départ en «Avancé». Un
+  termostato de calefacción se arma eligiendo y_haut = 0 y y_bas = P.
+- **Integrador con límites** (≠ saturar su salida): deja de integrar en el tope y vuelve a integrar cuando
+  la entrada cambia de signo. Nivel de un tanque ≥ 0, apertura de una válvula entre 0 y 1, antiwindup.
+- **Integrador con reinicio**: una entrada de disparo y un valor de reinicio (pelota que rebota: v → −e·v).
+  **Rebotes infinitos** (Zeno): con un mínimo de tiempo entre eventos, la app detiene la cadena y avisa («la
+  balle s'arrête : rebonds trop rapprochés»).
+- **Castañeteo en general**: más de N eventos por segundo simulado → aviso con el bloque responsable.
+- **Linealización**: en una esquina (signo en 0, saturación en el tope) la derivada no existe. La tarjeta
+  Dynamique dice qué bloques están en tope o en una esquina en el punto de equilibrio, y que la matriz A
+  vale solo de ese lado.
+
+### 10.4 Lo pedagógico
+
+- **Característica con punto de funcionamiento**: cada bloque no lineal muestra su curva y(u) (también como
+  ícono en el estilo Temporel) y, en la pestaña Bloc, un punto que se mueve sobre la curva con el
+  reproductor. Se ve cuándo el sistema entra en saturación o en la zona muerta. El relé dibuja su ciclo y la
+  rama activa.
+- **Superficies de conmutación en el plano de fases**: cuando la función de conmutación depende solo de
+  las dos señales del plano (v = 0 para el frotamiento, x = umbral para un relé sobre x), se dibuja la línea
+  donde cambia la dinámica.
+
+### 10.5 Editor de un bloque no lineal (pestaña Bloc) **[F]**
+
+Referencia: `docs/mockup-bloquitos-nonlineaires-v2.html`. Mismo orden en computadora y en teléfono (hoja
+ampliada sobre el diagrama):
+
+1. **Qué hace**: una frase en francés y la ecuación.
+2. **Característica en grande**, con **poignées** que se arrastran (círculos grandes para el dedo). La escala
+   no cambia mientras se arrastra. Zonas sombreadas donde el bloque no es lineal (butées, zona muerta, zona de
+   memoria del relé, segmento de adhérence). En el relé, las dos ramas llegan hasta los bordes y los saltos
+   llevan flechas; la rama activa se resalta.
+3. **Punto de funcionamiento** animado con su lectura (u, y) en los ejes, y una **pastilla de estado**: «Zone
+   linéaire · gain local 1», «En butée haute · gain local 0», «Dans la zone morte», «Entre les seuils : la
+   sortie garde sa valeur», «Glissement / Adhérence», «Pente locale dφ/di = … H».
+4. **Banco de ensayo** «Entrée : Essai | Simulation»: con Essai, una **senoidal** propia **[F]** cuya amplitud
+   por defecto pasa bien más allá de los umbrales; con Simulation, la señal real del diagrama sincronizada
+   con el reproductor.
+5. **Entrada y salida en el tiempo** (dos gráficos chicos), con el cursor del reproductor.
+6. **Réglages**: por parámetro, deslizador + campo + unidad, sincronizados con las poignées. Un campo con un
+   **parámetro con nombre** (§6) se muestra en violeta, y el deslizador modifica ese parámetro global y lo
+   dice («utilisé par 2 blocs»). «Symétrique» marcado por defecto en Saturation y Zone morte **[F]**.
+7. **Explicación propia** cuando el bloque la necesita (Frottement: «Pourquoi deux entrées ?»).
+8. **«Avancé»** (sortie au départ del relé, cálculo exacto de los instantes de conmutación…) y
+   entradas/salidas con unidad.
+
+Table 1D: tabla de puntos editable (＋ Point, ✕, pegar dos columnas desde un tableur, préréglages), tocar el
+vacío del gráfico agrega un punto, interpolación **Linéaire | Lisse** (monótona, sin sobreoscilación) y
+extrapolación **Valeur constante | Prolonger la pente**.
+
+## 11. Motor numérico
+
+### 11.1 Compilación
+
+- Cada salida de integrador (y cada estado de Équations d'état) es un **estado**; los demás bloques son
+  algebraicos.
+- Orden topológico del grafo algebraico. Un ciclo sin integrador ni retardo es un **lazo algebraico**: error
+  claro («Boucle sans intégrateur») con los bloques del lazo resaltados. Sin resolución automática en la v1.
+- Entrada sin conectar: error con el puerto resaltado. Salida sin usar: se acepta.
+
+### 11.2 Bucle de eventos (desde la v1)
+
+- **Eventos de tiempo**, conocidos de antemano: flancos de Échelon y Créneau en la v1; instantes de muestreo
+  de los bloques discretos después.
+- **Eventos de estado**: cruces por cero de las funciones de conmutación (§10.2), ubicados por bisección
+  sobre la salida densa.
+- El integrador **nunca saltea un evento**: acorta su paso para terminar exactamente en él, se procesa el
+  evento (cambio de modo, reinicio, salto) y el integrador **vuelve a arrancar**.
+- En cada salto se guardan **dos puntos** (antes y después) para dibujar el salto vertical.
+
+### 11.3 Tiempo discreto (preparado desde la v1, bloques después) **[F]**
+
+- Cada bloque discreto tiene su período Ts y un desfase. Sus instantes son eventos de tiempo calculados como
+  **k·Ts con un contador entero** (no sumando Ts). Varios períodos conviven; el próximo evento es el mínimo.
+- En un instante de muestreo: salidas continuas en t_k → bloques discretos en orden topológico → sus salidas
+  quedan **fijas hasta el instante siguiente** (bloqueador de orden cero) → actualización de sus estados.
+- `z⁻¹` corta un lazo algebraico como un integrador; un bloque discreto con salida directa no lo corta.
+- Con Euler o RK4 de paso fijo, el paso también se acorta en los eventos.
+- Prueba al llegar los bloques: PI discreto sobre un primer orden contra su solución discreta exacta; con
+  Ts → 0, converge al caso continuo.
+
+### 11.4 Métodos
+
+- **Auto** (por defecto): Dormand–Prince 5(4), paso adaptativo, salida densa.
+- **RK4** y **Euler explícito**, paso fijo h, para mostrar el efecto del método y del paso. Aviso cuando la
+  amplitud crece («Instable : l'amplitude croît · Euler h = 0,1 s»); «Divergence» si explota.
+- **Verlet: fuera de la v1** (un método simpléctico necesita separar posiciones y velocidades, cosa que un
+  diagrama arbitrario no dice; el bloque Équations d'état podría permitirlo más adelante).
+- Rigidez: los modelos del curso no son rígidos; si hiciera falta, TR-BDF2 adaptado de `transient.js`.
+
+### 11.5 Linealización y equilibrio
+
+Equilibrio por Newton con jacobiano numérico (si no converge, simular hasta estabilizar). Matriz A por
+perturbación de cada estado; valores propios con `eigenvalues(A)`. Alimenta Dynamique, Balayage (§5.7) y la
+pestaña Bloc de Équations d'état.
+
+### 11.6 Desempeño
+
+< 20 ms por simulación de un modelo del curso (< 20 estados, 10 s) en un teléfono de gama media; barrido de
+20 corridas < 300 ms; un deslizador vuelve a simular en el cuadro siguiente; salida remuestreada en ≥ 1 000
+puntos para tracés y exportes.
+
+## 12. Datos, archivos y exportación
+
+- **Modelo**: JSON (bloques, cables con nombre y unidad, parámetros con nombre, tracés, barrido, ajustes).
+  Guardado por pestaña en `localStorage`, archivo `.bloquitos.json`, **enlace compartible + QR** (`share.js`).
+- **CSV**: todas las señales, nombre y unidad en el encabezado; con barrido, formato largo.
+- **`.mat`** (formato que leen unditas y `read_mat.py`, a partir de `guide-om-result.js`), unidad entre
+  corchetes en la descripción; con barrido, la corrida resaltada.
+- Después: «Ouvrir dans unditas» (hace falta un receptor `postMessage` en unditas, tarea aparte en
+  `timeseries-explorer` con sus propias reglas).
+
+## 13. Validación
+
+- **Tests numéricos** (`node`, como `circuit-simulator/tests/`):
+  - compilación: orden, lazo algebraico, puerto sin conectar, nombre de parámetro inexistente, tamaños de
+    matrices;
+  - integradores contra soluciones exactas (exponencial, oscilador armónico, 2.º orden amortiguado);
+  - eventos: termostato con conmutaciones analíticas (± 1e-4 s); pelota que rebota (altura de los primeros
+    rebotes, detección de Zeno); frotamiento seco (instante de adherencia de una masa frenada);
+  - Équations d'état ≡ el mismo modelo en bloques, y modo lineal ≡ modo no lineal para un sistema lineal;
+  - unidades: analizador (§7.2), propagación y avisos (§7.4);
+  - magnitudes del barrido: D y Tp de un 2.º orden dentro de 0,5 % de la teoría con Auto;
+  - valores propios contra el cálculo analítico.
+- **Solución de referencia** para los modelos no lineales sin solución analítica (péndulo, rail incliné,
+  saturación magnética): **[D]** `scipy.integrate.solve_ivp` con tolerancias muy estrictas en un script
+  Python de los tests (CI con Python), o el mismo motor con tolerancias 10⁻¹². Error máximo ≤ 1e-3 del rango.
+- **`tests/layout.check.js`** propio: cada pantalla en teléfono, tableta y escritorio, tres idiomas.
+- **Publicación**: un paso en `deploy-pages.yml`; una falla bloquea la publicación.
+
+## 14. Fases de implementación
+
+Cada fase: tests al día, layout check, README al día, merge a `main`.
+
+| Fase | Contenido | Terminado cuando | Para |
+|---|---|---|---|
+| 0 | Carpeta `bloquitos/`, módulos reutilizados (§4), tarjeta en el `index.html` de la raíz, paso de CI | abre en las tres pantallas y los tres idiomas; layout check pasa | — |
+| 1 | Editor, compilación, **bucle de eventos** (§11.2), Auto / RK4 / Euler, Sources, Opérations, Intégrateur, **parámetros con nombre** (§6: el texto como modelo, vista Liste), estilo Temporel, tracé Temporel, reproductor, chip Valeurs, guardado | masse-ressort armado desde cero en un teléfono; coincide con la solución analítica; lazo algebraico señalado; los flancos de un Créneau caen exactos | 28/01 |
+| 2 | Tracé Phase (campo, toque, flechas), pestañas Bloc, Paramètres y Simulation con Dynamique, **catálogo y buscador de unidades** (§7.1–7.3), **vista Texte** de Paramètres (§6.1–6.3) | valores propios = analíticos; el buscador encuentra «pression», «ohm», «W/(m²·K)»; el texto del mockup pegado en Texte da los mismos valores que la Liste; un test por cada error de §6.3 | 28/01 |
+| 3 | No lineales (§8, §10) con sus eventos, Fonction, característica con punto de funcionamiento, ejemplos del curso | tests de eventos de §13; referencias de los ejemplos no lineales dentro de la tolerancia | 01/02 – 08/02 |
+| 4 | **Équations d'état** (dos modos), barrido completo, tracé Balayage | Équations d'état ≡ bloques; D y Tp del barrido dentro de 0,5 % | 23/02 |
+| 5 | Propagación de unidades y avisos (§7.4), estilos DIN y Laplace, CSV, `.mat`, enlace y QR | `.mat` abre en unditas y `read_mat.py`; una suma N + m da el aviso | 02/03 |
+| 6 | Visita guiada, ejemplos por tema, quiz opcional | capítulos en los tres idiomas | — |
+
+Después del curso: bloques discretos y PID discreto, cables vectoriales, subsistemas, Fonction de transfert,
+«Ouvrir dans unditas», barrido de dos parámetros, Verlet, 3D.
+
+## 15. Decisiones de Franco y lo que queda abierto
+
+Decidido el 14/12/2026 **[F]**: los doce puntos de §1; mockup v1 aprobado, v2 con el barrido centralizado.
+Decidido el 15/12/2026 **[F]**: la pestaña Paramètres tiene las dos vistas, Texte y Liste; el texto es la
+referencia y la Liste una vista (§6.1). Letras griegas como nombres, escritas con el botón αβ o por su
+nombre en el autocompletado (§6.2–6.3).
+
+Abierto (con valor por defecto, no bloquea):
+
+1. **Sesión del 18/01**: la progresión dice «Modelica (texte)». Sin Modelica, su equivalente natural es el
+   **bloque Équations d'état** (escribir el modelo como texto). Si se usa el 18/01, ese bloque pasa a la
+   fase 1. Por defecto: el 18/01 en papel, y el bloque en la fase 4.
+2. **Respaldo en esta primera edición**: sin OMEdit, si Bloquitos falla el 28/01 no hay plan B. Por defecto:
+   ensayo completo de la sesión del 28/01 en un teléfono y en las PC de la sala la semana anterior.
+3. Valores sobre los cables: chip «Valeurs», encendido por defecto.
+4. Bloque «Afficheur»: no en la v1.
+5. Reproductor en computadora: dentro del panel.
+6. Orientación de los bloques: rotación por cuartos de vuelta y espejo.
+7. Tema por defecto: claro.
+8. Barrido de dos parámetros: no en la v1. Máximo de corridas: 20.
+9. (Resuelto **[F]**: Frottement con dos entradas, v y F_m, explicado en la pestaña Bloc; §10.3.)
+10. Dominio propio (bloquitos.com, no verificado); la v1 vive en ferrucci-lab.com/bloquitos/.
+11. Unidades: un error de homogeneidad avisa y no bloquea la simulación.
+12. Paramètres, vista por defecto: Liste en el teléfono, Texte en la computadora; la app recuerda la última
+    elegida.
+13. Orden de las líneas del texto: libre, como una hoja de cálculo (no de arriba abajo como un script MATLAB).
+14. Separador decimal: punto en el texto (como en MATLAB y la calculadora); coma en el resto de la interfaz en
+    francés (Liste, diagrama, tracés). Los campos de la Liste aceptan los dos.
+15. Barrido: se configura fuera del texto (⇄ en el margen o en la Liste), no con una sintaxis del tipo
+    `c = 4 [N·s/m] ⇄ 1:16`.
+16. (Resuelto **[F]**: letras griegas como nombres, con el botón αβ y el autocompletado por el nombre; §6.2–6.3.)
+17. Nombres de las funciones de f(t): `step` y `ramp` (como unditas; en inglés, como `sin`), no `echelon` ni
+    `rampe`.
+18. Impulsion y f(t) entran en la v1 (§8.1).
+19. La entrada se dibuja siempre con la respuesta, en punteado y con su eje (§8.1).
+20. Sumador: la salida queda fija a la derecha (no se mueve alrededor del círculo).
+21. Cruces de cables sin conexión: sin puente por defecto; opción «ponts aux croisements» en ⚙.
+22. Sumador circular: siete entradas como máximo; con más, rectángulo.
+
+## 16. Estado de la v1 (22/12/2026)
+
+La app está en `electronics/bloquitos/` (https://ferrucci-lab.com/bloquitos/). Se hizo de una vez, sin pasar
+por las fases del §14: lo que sigue reemplaza la columna «Terminado cuando» de esa tabla.
+
+### 16.1 Hecho
+
+- **Editor** (§5.4): paleta inferior por familias (toque = agrega en el centro; arrastrar = coloca), bloques
+  sobre grilla, conexión por dos toques o arrastrando desde un puerto, sumador que recibe una entrada nueva al
+  soltar un cable sobre él, **«−» automático** cuando el cable cierra un lazo, signo que cambia con un toque,
+  entradas del sumador circular arrastrables de a 45°, sumador rectangular, cables en ángulo recto con un
+  segmento movible a mano y ↺, derivaciones con punto, espejo, selección múltiple (rectángulo con el ratón),
+  duplicar, Supr, flechas, Ctrl+C / X / V con los parámetros que los bloques usan, **una sola historia**
+  (Ctrl+Z, Ctrl+Y, ↶ ↷) para diagrama, parámetros, barrido y ajustes. Dedo: arrastrar el fondo mueve la vista,
+  dos dedos hacen zoom.
+- **Bloques**: Sources (échelon, rampe, sinus, créneau, trapèze, impulsion, constante, formule; «Un seul
+  cycle»; vista previa; instantes donde se detiene el solver; fórmula equivalente y «Modifier comme formule»),
+  Sommateur, Gain, Produit, Division, Fonction (1 a 4 entradas), Détecteur de seuil, Commutateur, Intégrateur
+  (limitado, con remise sur événement), Équations d'état (ecuaciones y matrices), Saturation, Zone morte,
+  Relais à hystérésis, Frottement sec (dos entradas), Table 1D, Signe, Valeur absolue, Min / Max. Los no
+  lineales muestran su característica con el camino recorrido y el punto de funcionamiento.
+- **Paramètres** (§6): vistas Texte y Liste del mismo texto, unidades entre corchetes con verificación de
+  dimensión, líneas calculadas, matrices, errores con corrección propuesta, margen con valores, letras griegas
+  (botón αβ y autocompletado por nombre), autocompletado de unidades, Alt + arrastrar sobre un número,
+  deslizadores magnéticos, **barrido** (⇄, plage o liste, log, hasta 20 corridas) con deslizador de la curva
+  resaltada.
+- **Unidades** (§7.1–7.3): catálogo por dominio, unidades compuestas y prefijos, buscador en tres idiomas.
+- **Tracés**: Temps (un gráfico por unidad, hasta tres, eje de tiempo común, clic = instante mostrado), Plan
+  de phase (campo de vectores y clic = nueva trayectoria cuando el sistema tiene dos estados sin modos
+  discretos; equilibrio; punto que se mueve), Mesures / Balayage (dépassement, temps de réponse à 5 %, valeur
+  finale, pseudo-période, maximum, medidos y según las fórmulas del 2.º orden; contra el parámetro barrido).
+  Reproductor ⟲ ▶ con velocidad. Gestos de los gráficos: la skill `plot-interactions`.
+- **Simulation**: durée, Automatique (Dormand–Prince con eventos), RK4, Euler, tarjeta Dynamique
+  (linealización, A, valores propios, ω₀, ξ, τ).
+- **Archivos**: guardado automático en el navegador, `.bloquitos.json`, enlace compartible con QR, CSV (formato
+  largo con barrido). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña; `?lang=es` un idioma.
+- **Estilos** Temporel, Laplace y DIN; claro / oscuro; FR · EN · ES; pantalla completa; sin conexión después
+  de la primera visita (service worker).
+- **Ejemplos**: masse-ressort-amortisseur, circuit RC, Équations d'état en dos escrituras, pendule,
+  thermostat, frottement sec, deux masses couplées.
+- **Tests**: `tests/engine.test.js` (124 verificaciones contra soluciones exactas), `tests/examples.test.js`
+  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (40 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (63 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
+  de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
+
+### 16.2 No está en la v1
+
+- Rotación por cuartos de vuelta (§15, punto 6): solo espejo.
+- Propagación de unidades por los cables y sus avisos (§7.4): la dimensión se verifica en Paramètres; la unidad
+  de la salida de un bloque es una etiqueta que escribe el usuario.
+- Export `.mat` y «Ouvrir dans unditas» (§12).
+- Visita guiada y quiz (fase 6).
+- Bloques de tiempo discreto, cables vectoriales (§9.3), subsistemas, Fonction de transfert, barrido de dos
+  parámetros.
+- En los tracés: un punto sobre cada curva en el cursor (hay la línea vertical), «Empiler», pestañas de tracés
+  creadas por el usuario (hay tres vistas fijas), flechas x→ y dx/dt, superficies de conmutación en el plano de
+  fase, barra de color del barrido, «Atténuer», la entrada dibujada en punteado con la respuesta (§15, punto 19).
+- «Avancé» (tolerancias) en Simulation; «bloques en tope» en Dynamique.
+- Puentes en los cruces de cables (§15, punto 21).
+- Tests contra `scipy` (§13): el péndulo se verifica contra la serie de su período.
+- Asas arrastrables sobre la vista previa de una entrada o sobre una característica.
+
+### 16.3 Cambios respecto del cahier
+
+- El **nombre y el valor de una señal** se escriben sobre su bloque (no sobre el cable): entre bloques cercanos
+  el cable no tiene lugar para el texto.
+- «Valeurs» y «Noms» se encienden en ⚙ (no hay chip sobre el diagrama).
+- El bloque «Comparateur» se llama **Détecteur de seuil** (en francés, «comparateur» nombra al sumador + / −).
+- En computadora ancha (≥ 1100 px) los tracés están **bajo el diagrama** y el panel a la derecha; en las demás
+  pantallas son la pestaña Tracés. El ancho del panel se cambia arrastrando su borde (doble clic: ancho por
+  defecto).
+- En un teléfono acostado la app usa la disposición de dos columnas, no la hoja inferior.
+- La tercera vista de los tracés se llama **Mesures** sin barrido (medido contra teoría para la corrida) y
+  **Balayage** con barrido.
+- Estilo DIN: versión simple (sector lleno para el «−» del sumador, respuestas indiciales en el integrador y
+  la ganancia).

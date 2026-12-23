@@ -1,0 +1,283 @@
+/* Expressions: one MATLAB-like syntax for the whole app (parameters, Fonction, sources f(t), state equations).
+ *   + - * / ^   comparisons (< > <= >= == !=, worth 0 or 1)   && || !   [a b; c d]   '   functions   pi, π, e
+ * Two ways to use a parsed expression:
+ *   - evalStatic(ast, get, warn): a value with its dimension, { s, d } (scalar, SI dimension vector) or
+ *     { m, r, c } (matrix); used for the parameters;
+ *   - compile(ast, resolve, hooks): a closure c => number, for what is computed at every step; the functions
+ *     with a corner or a jump (abs, sign, min, max, step, ramp, mod, floor, comparisons) report their
+ *     switching function to hooks.zc, so that the integrator stops exactly where they switch.
+ * Errors are thrown as { code, args, s, e } (s, e: position in the source); the text is in i18n.js. */
+(function (root) {
+  'use strict';
+  const BQ = root.BQ = root.BQ || {};
+  const D0 = [0, 0, 0, 0, 0, 0, 0];
+  const IDC = 'A-Za-z_\\u0391-\\u03A9\\u03B1-\\u03C9µ';
+  const RE_ID = new RegExp('^[' + IDC + '][' + IDC + '0-9]*');
+  const RE_NAME = new RegExp('^[' + IDC + '][' + IDC + '0-9]*$');
+  const err = (code, s, e, ...args) => ({ code, args, s, e });
+  const dimEq = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-9);
+  const isDimless = (d) => d.every((x) => Math.abs(x) < 1e-9);
+
+  // name -> [arity, function, dimension rule, discontinuity]
+  //   dimension rule: 'none' (dimensionless argument), 'same', 'half', 'same2' (two arguments of one dimension)
+  const step = (x) => (x >= 0 ? 1 : 0), ramp = (x) => (x > 0 ? x : 0);
+  const mod = (a, b) => a - b * Math.floor(a / b);
+  const FN = {
+    sqrt: [1, Math.sqrt, 'half'], abs: [1, Math.abs, 'same', 'arg'], exp: [1, Math.exp, 'none'], log: [1, Math.log, 'none'],
+    ln: [1, Math.log, 'none'], log10: [1, Math.log10, 'none'], sin: [1, Math.sin, 'none'], cos: [1, Math.cos, 'none'],
+    tan: [1, Math.tan, 'none'], asin: [1, Math.asin, 'none'], acos: [1, Math.acos, 'none'], atan: [1, Math.atan, 'none'],
+    atan2: [2, Math.atan2, 'same2'], sinh: [1, Math.sinh, 'none'], cosh: [1, Math.cosh, 'none'], tanh: [1, Math.tanh, 'none'],
+    sign: [1, Math.sign, 'sign', 'arg'], min: [2, Math.min, 'same2', 'diff'], max: [2, Math.max, 'same2', 'diff'],
+    mod: [2, mod, 'same2', 'mod'], floor: [1, Math.floor, 'same', 'int'], ceil: [1, Math.ceil, 'same', 'int'],
+    round: [1, Math.round, 'same', 'half'], step: [1, step, 'sign', 'arg'], ramp: [1, ramp, 'same', 'arg'],
+  };
+  const CONST = { pi: Math.PI, 'π': Math.PI, e: Math.E };
+
+  function tokenize(src, off) {
+    off = off || 0;
+    const T = [];
+    let i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      const ws = i > 0 && /\s/.test(src[i - 1]);
+      const rest = src.slice(i);
+      let m;
+      if ((m = /^(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)/.exec(rest))) { T.push({ t: 'num', v: parseFloat(m[1]), s: off + i, e: off + i + m[1].length, ws }); i += m[1].length; }
+      else if ((m = RE_ID.exec(rest))) { T.push({ t: 'id', v: m[0].replace(/µ/g, 'μ'), s: off + i, e: off + i + m[0].length, ws }); i += m[0].length; }
+      else if ((m = /^(<=|>=|==|!=|~=|&&|\|\||<|>)/.exec(rest))) { T.push({ t: 'op', v: m[1] === '~=' ? '!=' : m[1], s: off + i, e: off + i + m[1].length, ws }); i += m[1].length; }
+      else if ("+-*/^(),;[]'!".includes(ch)) { T.push({ t: ch, s: off + i, e: off + i + 1, ws }); i++; }
+      else throw err('char', off + i, off + i + 1, ch);
+    }
+    for (let k = 0; k < T.length; k++) T[k].wa = T[k + 1] ? T[k + 1].ws : false;
+    return T;
+  }
+  const tokTxt = (t) => (t.t === 'num' || t.t === 'id' || t.t === 'op' ? String(t.v) : t.t);
+
+  function parse(src, off) {
+    const T = tokenize(src, off || 0);
+    let p = 0;
+    const ctx = ['top'];
+    const peek = () => T[p], next = () => T[p++];
+    const inMat = () => ctx[ctx.length - 1] === 'mat';
+    const endPos = () => (T.length ? T[T.length - 1].e : (off || 0));
+    const fail = (code, tok, ...a) => { throw err(code, tok ? tok.s : endPos(), tok ? tok.e : endPos() + 1, ...a); };
+    const bin = (op, a, b) => ({ k: 'bin', op, a, b, s: a.s, e: b.e });
+    function orx() { let a = andx(); while (peek() && peek().t === 'op' && peek().v === '||') { next(); a = bin('||', a, andx()); } return a; }
+    function andx() { let a = cmp(); while (peek() && peek().t === 'op' && peek().v === '&&') { next(); a = bin('&&', a, cmp()); } return a; }
+    function cmp() {
+      let a = add();
+      while (peek() && peek().t === 'op' && peek().v !== '&&' && peek().v !== '||') { const op = next().v; a = bin(op, a, add()); }
+      return a;
+    }
+    function add() {
+      let a = term();
+      for (;;) {
+        const t = peek();
+        if (!t || (t.t !== '+' && t.t !== '-')) break;
+        if (inMat() && t.ws && !t.wa) break;                 // « [a -b] »: a new element
+        next(); a = bin(t.t, a, term());
+      }
+      return a;
+    }
+    function term() { let a = unary(); for (;;) { const t = peek(); if (!t || (t.t !== '*' && t.t !== '/')) break; next(); a = bin(t.t, a, unary()); } return a; }
+    function unary() {
+      const t = peek();
+      if (t && (t.t === '-' || t.t === '+')) { next(); const a = unary(); return t.t === '-' ? { k: 'neg', a, s: t.s, e: a.e } : a; }
+      if (t && t.t === '!') { next(); const a = unary(); return { k: 'not', a, s: t.s, e: a.e }; }
+      return power();
+    }
+    function power() { const a = postfix(); const t = peek(); if (t && t.t === '^') { next(); const b = unary(); return bin('^', a, b); } return a; }
+    function postfix() { let a = primary(); while (peek() && peek().t === "'" && !peek().ws) { const t = next(); a = { k: 'tr', a, s: a.s, e: t.e }; } return a; }
+    function primary() {
+      const t = next();
+      if (!t) fail('incomplete', null);
+      if (t.t === 'num') return { k: 'num', v: t.v, s: t.s, e: t.e };
+      if (t.t === 'id') {
+        const n = peek();
+        if (n && n.t === '(' && !(inMat() && n.ws)) {
+          next(); ctx.push('par');
+          const args = [];
+          if (peek() && peek().t !== ')') { args.push(orx()); while (peek() && peek().t === ',') { next(); args.push(orx()); } }
+          const c = next(); ctx.pop();
+          if (!c || c.t !== ')') fail('paren', c || n);
+          return { k: 'call', f: t.v, args, s: t.s, e: c.e };
+        }
+        return { k: 'id', n: t.v, s: t.s, e: t.e };
+      }
+      if (t.t === '(') { ctx.push('par'); const a = orx(); const c = next(); ctx.pop(); if (!c || c.t !== ')') fail('paren', c || t); a.s = t.s; a.e = c.e; return a; }
+      if (t.t === '[') {
+        ctx.push('mat');
+        const rows = [[]];
+        for (;;) {
+          const n = peek();
+          if (!n) { ctx.pop(); fail('bracket', t); }
+          if (n.t === ']') { next(); break; }
+          if (n.t === ';') { next(); rows.push([]); continue; }
+          if (n.t === ',') { next(); continue; }
+          rows[rows.length - 1].push(orx());
+          const n2 = peek();
+          if (n2 && !(n2.t === ']' || n2.t === ';' || n2.t === ',' || n2.ws)) fail('unexpected', n2, tokTxt(n2));
+        }
+        ctx.pop();
+        if (rows.length > 1 && rows[rows.length - 1].length === 0) rows.pop();
+        return { k: 'mat', rows, s: t.s, e: T[p - 1].e };
+      }
+      fail('unexpected', t, tokTxt(t));
+    }
+    const a = orx();
+    if (p < T.length) { const e2 = err('unexpected', T[p].s, T[p].e, tokTxt(T[p])); e2.extra = T[p]; throw e2; }
+    return a;
+  }
+
+  /** Names used by an expression (not the constants pi, π, e; not the function names). */
+  function idsOf(n, out) {
+    out = out || new Set();
+    if (!n) return out;
+    if (n.k === 'id' && !(n.n in CONST)) out.add(n.n);
+    if (n.a) idsOf(n.a, out);
+    if (n.b) idsOf(n.b, out);
+    if (n.args) n.args.forEach((x) => idsOf(x, out));
+    if (n.rows) n.rows.forEach((r) => r.forEach((x) => idsOf(x, out)));
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------------------------------
+  // Static evaluation, with dimensions and matrices
+  // ---------------------------------------------------------------------------------------------------
+  const mapM = (a, f) => ({ m: a.m.map((r) => r.map(f)), r: a.r, c: a.c });
+  const B01 = (x) => ({ s: x ? 1 : 0, d: D0 });
+  function binop(op, a, b, n, warn) {
+    if (!a.m && !b.m) {
+      switch (op) {
+        case '+': case '-':
+          if (!dimEq(a.d, b.d) && a.s !== 0 && b.s !== 0) warn('dimsum', n, a.d, b.d, op);
+          return { s: op === '+' ? a.s + b.s : a.s - b.s, d: a.s === 0 && !isDimless(b.d) ? b.d : a.d };
+        case '*': return { s: a.s * b.s, d: a.d.map((x, i) => x + b.d[i]) };
+        case '/': if (b.s === 0) throw err('div0', n.s, n.e); return { s: a.s / b.s, d: a.d.map((x, i) => x - b.d[i]) };
+        case '^': if (!isDimless(b.d)) warn('dimexp', n); return { s: Math.pow(a.s, b.s), d: a.d.map((x) => x * b.s) };
+        case '<': return B01(a.s < b.s); case '>': return B01(a.s > b.s);
+        case '<=': return B01(a.s <= b.s); case '>=': return B01(a.s >= b.s);
+        case '==': return B01(a.s === b.s); case '!=': return B01(a.s !== b.s);
+        case '&&': return B01(a.s !== 0 && b.s !== 0); case '||': return B01(a.s !== 0 || b.s !== 0);
+      }
+    }
+    if (op === '*') {
+      if (a.m && b.m) {
+        if (a.c !== b.r) throw err('matmul', n.s, n.e, a.r, a.c, b.r, b.c);
+        return { m: a.m.map((row) => b.m[0].map((_, j) => row.reduce((s, x, k) => s + x * b.m[k][j], 0))), r: a.r, c: b.c };
+      }
+      return a.m ? mapM(a, (x) => x * b.s) : mapM(b, (x) => a.s * x);
+    }
+    if (op === '/' && a.m && !b.m) return mapM(a, (x) => x / b.s);
+    if (op === '+' || op === '-') {
+      const f = op === '+' ? (x, y) => x + y : (x, y) => x - y;
+      if (a.m && b.m) {
+        if (a.r !== b.r || a.c !== b.c) throw err('matsize', n.s, n.e, a.r, a.c, b.r, b.c);
+        return { m: a.m.map((r, i) => r.map((x, j) => f(x, b.m[i][j]))), r: a.r, c: a.c };
+      }
+      return a.m ? mapM(a, (x) => f(x, b.s)) : mapM(b, (x) => f(a.s, x));
+    }
+    throw err('matop', n.s, n.e, op);
+  }
+  /** get(name, node) returns a value or throws; warn(code, node, ...args) records a dimension warning. */
+  function evalStatic(n, get, warn) {
+    warn = warn || (() => {});
+    switch (n.k) {
+      case 'num': return { s: n.v, d: D0 };
+      case 'id': return n.n in CONST ? { s: CONST[n.n], d: D0 } : get(n.n, n);
+      case 'neg': { const a = evalStatic(n.a, get, warn); return a.m ? mapM(a, (x) => -x) : { s: -a.s, d: a.d }; }
+      case 'not': { const a = evalStatic(n.a, get, warn); if (a.m) throw err('matop', n.s, n.e, '!'); return B01(a.s === 0); }
+      case 'tr': { const a = evalStatic(n.a, get, warn); return a.m ? { m: a.m[0].map((_, j) => a.m.map((r) => r[j])), r: a.c, c: a.r } : a; }
+      case 'bin': return binop(n.op, evalStatic(n.a, get, warn), evalStatic(n.b, get, warn), n, warn);
+      case 'call': {
+        const F = FN[n.f];
+        if (!F) throw err('fn', n.s, n.s + n.f.length, n.f);
+        if (n.args.length !== F[0]) throw err('arity', n.s, n.e, n.f, F[0]);
+        const a = n.args.map((x) => evalStatic(x, get, warn));
+        if (a.some((x) => x.m)) throw err('fnmat', n.s, n.e, n.f);
+        let d = D0;
+        if (F[2] === 'half') d = a[0].d.map((x) => x / 2);
+        else if (F[2] === 'same') d = a[0].d;
+        else if (F[2] === 'same2') { if (!dimEq(a[0].d, a[1].d)) warn('dimargs', n, n.f); d = n.f === 'atan2' ? D0 : a[0].d; }
+        else if (F[2] === 'none' && !isDimless(a[0].d)) warn('dimfn', n, n.f, a[0].d);
+        const v = F[1](...a.map((x) => x.s));
+        if (!isFinite(v)) throw err('domain', n.s, n.e, n.f, a[0].s);
+        return { s: v, d };
+      }
+      case 'mat': {
+        const rows = n.rows.map((r) => r.map((x) => { const v = evalStatic(x, get, warn); if (v.m) throw err('matnest', x.s, x.e); return v.s; }));
+        const c0 = rows[0].length;
+        if (!c0) throw err('matempty', n.s, n.e);
+        for (let i = 1; i < rows.length; i++) if (rows[i].length !== c0) throw err('matrow', n.s, n.e, c0, i + 1, rows[i].length);
+        return { m: rows, r: rows.length, c: c0 };
+      }
+    }
+    throw err('syntax', n.s, n.e);
+  }
+
+  // ---------------------------------------------------------------------------------------------------
+  // Compilation to closures (scalars only)
+  // ---------------------------------------------------------------------------------------------------
+  /** resolve(name, node) -> a number (constant) or a function c => number; throws for an unknown name.
+   *  hooks.zc(g): g is a closure whose sign change marks a corner or a jump of the expression. */
+  function compile(n, resolve, hooks) {
+    const zc = (hooks && hooks.zc) || (() => {});
+    const K = (v) => { const f = () => v; f.k = v; return f; };
+    const isK = (f) => f.k !== undefined;
+    const fold = (f, parts) => (parts.every(isK) ? K(f()) : f);
+    function go(n) {
+      switch (n.k) {
+        case 'num': return K(n.v);
+        case 'id': {
+          if (n.n in CONST) return K(CONST[n.n]);
+          const r = resolve(n.n, n);
+          return typeof r === 'number' ? K(r) : r;
+        }
+        case 'neg': { const a = go(n.a); return fold((c) => -a(c), [a]); }
+        case 'not': { const a = go(n.a); if (!isK(a)) zc((c) => (a(c) !== 0 ? 1 : -1)); return fold((c) => (a(c) === 0 ? 1 : 0), [a]); }
+        case 'bin': {
+          const a = go(n.a), b = go(n.b), P = [a, b];
+          const kink = () => { if (!(isK(a) && isK(b))) zc((c) => a(c) - b(c)); };
+          switch (n.op) {
+            case '+': return fold((c) => a(c) + b(c), P);
+            case '-': return fold((c) => a(c) - b(c), P);
+            case '*': return fold((c) => a(c) * b(c), P);
+            case '/': return fold((c) => a(c) / b(c), P);
+            case '^': return fold(isK(b) && b.k === 2 ? (c) => { const x = a(c); return x * x; } : (c) => Math.pow(a(c), b(c)), P);
+            case '<': kink(); return fold((c) => (a(c) < b(c) ? 1 : 0), P);
+            case '>': kink(); return fold((c) => (a(c) > b(c) ? 1 : 0), P);
+            case '<=': kink(); return fold((c) => (a(c) <= b(c) ? 1 : 0), P);
+            case '>=': kink(); return fold((c) => (a(c) >= b(c) ? 1 : 0), P);
+            case '==': return fold((c) => (a(c) === b(c) ? 1 : 0), P);
+            case '!=': return fold((c) => (a(c) !== b(c) ? 1 : 0), P);
+            case '&&': return fold((c) => (a(c) !== 0 && b(c) !== 0 ? 1 : 0), P);
+            case '||': return fold((c) => (a(c) !== 0 || b(c) !== 0 ? 1 : 0), P);
+          }
+          break;
+        }
+        case 'call': {
+          const F = FN[n.f];
+          if (!F) throw err('fn', n.s, n.s + n.f.length, n.f);
+          if (n.args.length !== F[0]) throw err('arity', n.s, n.e, n.f, F[0]);
+          const A = n.args.map(go), f = F[1], a = A[0], b = A[1];
+          if (!A.every(isK)) {
+            if (F[3] === 'arg') zc(a);
+            else if (F[3] === 'diff') zc((c) => a(c) - b(c));
+            else if (F[3] === 'mod') zc((c) => Math.sin(Math.PI * a(c) / b(c)));
+            else if (F[3] === 'int') zc((c) => Math.sin(Math.PI * a(c)));
+            else if (F[3] === 'half') zc((c) => Math.cos(Math.PI * a(c)));
+          }
+          return fold(F[0] === 1 ? (c) => f(a(c)) : (c) => f(a(c), b(c)), A);
+        }
+        case 'tr': return go(n.a);
+        case 'mat': throw err('matrun', n.s, n.e);
+      }
+      throw err('syntax', n.s, n.e);
+    }
+    return go(n);
+  }
+
+  BQ.expr = { parse, tokenize, evalStatic, compile, idsOf, FN, CONST, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
+  if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
+})(typeof window !== 'undefined' ? window : globalThis);

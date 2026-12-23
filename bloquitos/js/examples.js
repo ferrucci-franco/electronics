@@ -1,0 +1,170 @@
+/* Ready-made diagrams (Exemples). Each one is built in the language of the interface (comments of the
+ * parameters, name). The first one is what a new visitor sees. */
+(function (root) {
+  'use strict';
+  const BQ = root.BQ = root.BQ || {};
+  const L = (fr, en, es) => [fr, en, es][BQ.langIndex ? BQ.langIndex() : 0];
+  function mk(name) {
+    const m = { app: 'bloquitos', v: 1, name, nid: 1, blocks: [], wires: [], params: '', plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01' }, ui: { style: 'temporel', names: true, values: true } };
+    let n = 0;
+    const B = (type, p, x, y, extra) => { const b = BQ.blocks.create(type, p); Object.assign(b, { id: 'b' + (++n), x, y, flip: false, name: '', unit: '' }, extra || {}); m.blocks.push(b); return b; };
+    const W = (a, b, i, o, extra) => { m.wires.push(Object.assign({ id: 'w' + (++n), from: [a.id, o || 0], to: [b.id, i || 0] }, extra || {})); };
+    return { m, B, W, done: () => { m.nid = n + 1; return m; } };
+  }
+  const al = (rows) => { const w = Math.max(...rows.filter((r) => r.length > 1).map((r) => r[0].length)); return rows.map((r) => (r.length === 1 ? r[0] : r[0].padEnd(w) + '  % ' + r[1])).join('\n'); };
+
+  function msd() {
+    const { m, B, W, done } = mk(L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador'));
+    m.params = al([
+      ['% ' + L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador')],
+      ['F  = 10 [N]', L('force appliquée', 'applied force', 'fuerza aplicada')],
+      ['m  = 2 [kg]', L('masse', 'mass', 'masa')],
+      ['c  = 4 [N·s/m]', L('amortissement', 'damping', 'amortiguamiento')],
+      ['k  = 40 [N/m]', L('raideur', 'stiffness', 'rigidez')],
+      ['x0 = 0 [m]', L('position initiale', 'initial position', 'posición inicial')],
+      ['v0 = 0 [m/s]', L('vitesse initiale', 'initial speed', 'velocidad inicial')],
+      [''],
+      ['% ' + L('Grandeurs calculées', 'Computed quantities', 'Magnitudes calculadas')],
+      ['ω0 = sqrt(k/m) [rad/s]', L('pulsation propre', 'natural frequency', 'pulsación propia')],
+      ['ξ  = c/(2*sqrt(k*m))', L('amortissement réduit', 'damping ratio', 'amortiguamiento reducido')],
+    ]);
+    const u = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'F' }, 40, 80, { name: 'F', unit: 'N' });
+    const s = B('sum', { signs: '+--' }, 160, 80, { pos: [180, 270, 225] });
+    const g = B('gain', { k: '1/m' }, 240, 80, { name: 'a', unit: 'm/s²' });
+    const iv = B('integ', { x0: 'v0' }, 350, 80, { name: 'v', unit: 'm/s' });
+    const ix = B('integ', { x0: 'x0' }, 470, 80, { name: 'x', unit: 'm' });
+    const gc = B('gain', { k: 'c' }, 350, 170, { flip: true });
+    const gk = B('gain', { k: 'k' }, 350, 250, { flip: true });
+    W(u, s, 0); W(s, g); W(g, iv); W(iv, ix); W(iv, gc); W(ix, gk); W(gc, s, 1); W(gk, s, 2);
+    m.plots[0].sigs = [ix.id + ':0', iv.id + ':0'];
+    m.sim.tEnd = '6';
+    return done();
+  }
+  function rc() {
+    const { m, B, W, done } = mk(L('Circuit RC et créneau', 'RC circuit and square wave', 'Circuito RC y onda cuadrada'));
+    m.params = al([
+      ['% ' + L('Circuit RC', 'RC circuit', 'Circuito RC')],
+      ['E = 5 [V]', L('niveau haut de la tension d\'entrée', 'high level of the input voltage', 'nivel alto de la tensión de entrada')],
+      ['R = 10 [kΩ]', L('résistance', 'resistance', 'resistencia')],
+      ['C = 47 [µF]', L('capacité', 'capacitance', 'capacidad')],
+      ['τ = R*C [s]', L('constante de temps', 'time constant', 'constante de tiempo')],
+    ]);
+    const u = B('src', { kind: 'creneau', low: '0', high: 'E', T: '4', r: '50', t0: '0.5' }, 40, 80, { name: 'ue', unit: 'V' });
+    const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270] });
+    const g = B('gain', { k: '1/τ' }, 240, 80);
+    const i = B('integ', { x0: '0' }, 350, 80, { name: 'uC', unit: 'V' });
+    W(u, s, 0); W(s, g); W(g, i); W(i, s, 1);
+    m.plots[0].sigs = [u.id + ':0', i.id + ':0'];
+    m.sim.tEnd = '10';
+    return done();
+  }
+  function ss2() {
+    const { m, B, W, done } = mk(L('Équations d\'état : deux écritures', 'State equations: two ways', 'Ecuaciones de estado: dos escrituras'));
+    m.params = al([
+      ['% ' + L('Le même système que « Masse – ressort – amortisseur »', 'The same system as “Mass – spring – damper”', 'El mismo sistema que «Masa – resorte – amortiguador»')],
+      ['F0 = 10 [N]', L('force appliquée', 'applied force', 'fuerza aplicada')],
+      ['m  = 2 [kg]', L('masse', 'mass', 'masa')],
+      ['c  = 4 [N·s/m]', L('amortissement', 'damping', 'amortiguamiento')],
+      ['k  = 40 [N/m]', L('raideur', 'stiffness', 'rigidez')],
+    ]);
+    const u = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'F0' }, 40, 150, { name: 'F', unit: 'N' });
+    const a = B('ss', { mode: 'nl', nl: L('entrées: F', 'inputs: F', 'entradas: F') + "\nx' = v\nv' = (F - c*v - k*x)/m\nx(0) = 0 [m]\nv(0) = 0 [m/s]\n" + L('sorties: x, v', 'outputs: x, v', 'salidas: x, v') }, 200, 60);
+    const b = B('ss', { mode: 'lin', lin: 'A  = [0 1; -k/m -c/m]\nB  = [0; 1/m]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]' }, 200, 230);
+    W(u, a, 0); W(u, b, 0);
+    m.plots[0].sigs = [a.id + ':0', b.id + ':0'];
+    m.sim.tEnd = '6';
+    return done();
+  }
+  function pendule() {
+    const { m, B, done } = mk(L('Pendule', 'Pendulum', 'Péndulo'));
+    m.params = al([
+      ['% ' + L('Pendule pesant, grandes oscillations', 'Pendulum, large oscillations', 'Péndulo, grandes oscilaciones')],
+      ['g  = 9.81 [m/s²]', L('pesanteur', 'gravity', 'gravedad')],
+      ['L  = 0.5 [m]', L('longueur', 'length', 'longitud')],
+      ['m  = 0.2 [kg]', L('masse', 'mass', 'masa')],
+      ['b  = 0.01 [N·m·s/rad]', L('frottement à l\'axe', 'friction at the pivot', 'rozamiento en el eje')],
+      ['θ0 = 60 [°]', L('angle de départ', 'starting angle', 'ángulo inicial')],
+      [''],
+      ['T0 = 2*π*sqrt(L/g) [s]', L('période des petites oscillations', 'period of small oscillations', 'período de las pequeñas oscilaciones')],
+    ]);
+    B('ss', { mode: 'nl', nl: "θ' = ω\nω' = -(g/L)*sin(θ) - b/(m*L^2)*ω\nθ(0) = θ0 [rad]\nω(0) = 0 [rad/s]\n" + L('sorties: θ, ω', 'outputs: θ, ω', 'salidas: θ, ω') }, 120, 80);
+    m.sweep = { on: true, key: 'θ0', mode: 'liste', from: 30, to: 170, n: 6, log: false, txt: '20 ; 60 ; 100 ; 140 ; 170' };
+    m.plots[0].sigs = ['b1:0'];
+    m.plots[0].px = 'b1:h:θ'; m.plots[0].py = 'b1:h:ω';
+    m.ui.plotTab = 'phase';
+    m.sim.tEnd = '6';
+    return done();
+  }
+  function thermostat() {
+    const { m, B, W, done } = mk(L('Thermostat', 'Thermostat', 'Termostato'));
+    m.params = al([
+      ['% ' + L('Chauffage tout ou rien avec hystérésis', 'On-off heating with hysteresis', 'Calefacción todo o nada con histéresis')],
+      ['Tc = 60 [°C]', L('consigne', 'set point', 'consigna')],
+      ['Δ  = 2 [K]', L('demi-largeur de l\'hystérésis', 'half-width of the hysteresis', 'semiancho de la histéresis')],
+      ['P  = 1500 [W]', L('puissance de chauffe', 'heating power', 'potencia de calefacción')],
+      ['C  = 4000 [J/K]', L('capacité thermique', 'heat capacity', 'capacidad térmica')],
+      ['R  = 0.08 [K/W]', L('résistance thermique vers l\'ambiance', 'thermal resistance to the room', 'resistencia térmica hacia el ambiente')],
+      ['Ta = 20 [°C]', L('température ambiante', 'room temperature', 'temperatura ambiente')],
+    ]);
+    const c = B('src', { kind: 'constante', C: 'Tc' }, 40, 80, { name: 'Tc', unit: '°C' });
+    const s1 = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], name: 'e', unit: 'K' });
+    const r = B('relay', { uh: 'Δ', ul: '-Δ', yh: '1', yl: '0', init: 'high' }, 260, 80, { name: 'u' });
+    const gp = B('gain', { k: 'P' }, 380, 80, { name: 'Pch', unit: 'W' });
+    const s2 = B('sum', { signs: '+-' }, 500, 80, { pos: [180, 270] });
+    const gc = B('gain', { k: '1/C' }, 590, 80);
+    const it = B('integ', { x0: 'Ta' }, 710, 80, { name: 'T', unit: '°C' });
+    const f = B('fn', { f: '(u - Ta)/R', n: '1' }, 590, 180, { flip: true, name: 'Pp', unit: 'W' });
+    W(c, s1, 0); W(s1, r); W(r, gp); W(gp, s2, 0); W(s2, gc); W(gc, it); W(it, f); W(f, s2, 1); W(it, s1, 1, 0, { my: 280 });
+    m.plots[0].sigs = [it.id + ':0', r.id + ':0'];
+    m.sim.tEnd = '400';
+    return done();
+  }
+  function frottement() {
+    const { m, B, W, done } = mk(L('Frottement sec : adhérence et glissement', 'Dry friction: stick and slip', 'Rozamiento seco: adherencia y deslizamiento'));
+    m.params = al([
+      ['% ' + L('Un solide poussé par une force sinusoïdale', 'A body pushed by a sinusoidal force', 'Un sólido empujado por una fuerza sinusoidal')],
+      ['m  = 1 [kg]', L('masse', 'mass', 'masa')],
+      ['F0 = 3 [N]', L('amplitude de la force', 'force amplitude', 'amplitud de la fuerza')],
+      ['Fs = 2 [N]', L('frottement statique', 'static friction', 'rozamiento estático')],
+      ['Fc = 1.5 [N]', L('frottement de glissement', 'sliding friction', 'rozamiento de deslizamiento')],
+    ]);
+    const u = B('src', { kind: 'sinus', A: 'F0', f: '0.25', mode: 'f', phi: '0', off: '0', t0: '0' }, 40, 80, { name: 'Fm', unit: 'N' });
+    const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270] });
+    const g = B('gain', { k: '1/m' }, 240, 80);
+    const iv = B('integ', { x0: '0' }, 350, 80, { name: 'v', unit: 'm/s' });
+    const ix = B('integ', { x0: '0' }, 470, 80, { name: 'x', unit: 'm' });
+    const fr = B('fric', { Fs: 'Fs', Fc: 'Fc', c: '0' }, 330, 180, { flip: true, name: 'Ff', unit: 'N' });
+    W(u, s, 0); W(s, g); W(g, iv); W(iv, ix); W(iv, fr, 0); W(u, fr, 1, 0, { my: 250 }); W(fr, s, 1);
+    m.plots[0].sigs = [u.id + ':0', fr.id + ':0', iv.id + ':0', ix.id + ':0'];
+    m.sim.tEnd = '12';
+    return done();
+  }
+  function deuxMasses() {
+    const { m, B, done } = mk(L('Deux masses couplées', 'Two coupled masses', 'Dos masas acopladas'));
+    m.params = al([
+      ['% ' + L('Deux masses, trois ressorts : battements', 'Two masses, three springs: beats', 'Dos masas, tres resortes: batidos')],
+      ['m  = 1 [kg]', L('chaque masse', 'each mass', 'cada masa')],
+      ['k  = 40 [N/m]', L('ressorts vers les murs', 'springs to the walls', 'resortes hacia las paredes')],
+      ['kc = 4 [N/m]', L('ressort de couplage', 'coupling spring', 'resorte de acoplamiento')],
+      [''],
+      ['ω1 = sqrt(k/m) [rad/s]', L('mode en phase', 'in-phase mode', 'modo en fase')],
+      ['ω2 = sqrt((k + 2*kc)/m) [rad/s]', L('mode en opposition', 'out-of-phase mode', 'modo en oposición')],
+    ]);
+    B('ss', { mode: 'nl', nl: "x1' = v1\nv1' = (-k*x1 + kc*(x2 - x1))/m\nx2' = v2\nv2' = (-k*x2 - kc*(x2 - x1))/m\nx1(0) = 0.1 [m]\nx2(0) = 0 [m]\n" + L('sorties: x1, x2', 'outputs: x1, x2', 'salidas: x1, x2') }, 120, 80);
+    m.plots[0].sigs = ['b1:0', 'b1:1'];
+    m.plots[0].px = 'b1:0'; m.plots[0].py = 'b1:1';
+    m.sim.tEnd = '25';
+    return done();
+  }
+  const LIST = [
+    { id: 'msd', build: msd, title: () => L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador'), desc: () => L('Le schéma-bloc de base : deux intégrateurs, deux retours. Dépassement, ξ et ω₀.', 'The basic block diagram: two integrators, two feedbacks. Overshoot, ξ and ω₀.', 'El esquema básico: dos integradores, dos realimentaciones. Sobreimpulso, ξ y ω₀.') },
+    { id: 'rc', build: rc, title: () => L('Circuit RC et créneau', 'RC circuit and square wave', 'Circuito RC y onda cuadrada'), desc: () => L('Un premier ordre : la constante de temps τ = RC, avec des unités électriques.', 'A first-order system: the time constant τ = RC, with electrical units.', 'Un primer orden: la constante de tiempo τ = RC, con unidades eléctricas.') },
+    { id: 'ss', build: ss2, title: () => L('Équations d\'état : deux écritures', 'State equations: two ways', 'Ecuaciones de estado: dos escrituras'), desc: () => L('Le même système écrit par ses équations, puis par ses matrices A, B, C, D : les courbes se superposent.', 'The same system written by its equations, then by its matrices A, B, C, D: the curves coincide.', 'El mismo sistema escrito por sus ecuaciones y luego por sus matrices A, B, C, D: las curvas coinciden.') },
+    { id: 'pendule', build: pendule, title: () => L('Pendule', 'Pendulum', 'Péndulo'), desc: () => L('Non linéaire : plan de phase, champ de vecteurs et balayage de l\'angle de départ.', 'Non-linear: phase plane, vector field and a sweep of the starting angle.', 'No lineal: plano de fase, campo de vectores y barrido del ángulo inicial.') },
+    { id: 'thermostat', build: thermostat, title: () => L('Thermostat', 'Thermostat', 'Termostato'), desc: () => L('Chauffage tout ou rien : relais à hystérésis et cycle limite.', 'On-off heating: relay with hysteresis and limit cycle.', 'Calefacción todo o nada: relé con histéresis y ciclo límite.') },
+    { id: 'frottement', build: frottement, title: () => L('Frottement sec', 'Dry friction', 'Rozamiento seco'), desc: () => L('Adhérence et glissement : le solide ne démarre que si la force dépasse Fs.', 'Stick and slip: the body starts only if the force exceeds Fs.', 'Adherencia y deslizamiento: el sólido solo arranca si la fuerza supera Fs.') },
+    { id: 'deuxmasses', build: deuxMasses, title: () => L('Deux masses couplées', 'Two coupled masses', 'Dos masas acopladas'), desc: () => L('Quatre états écrits en équations : deux modes propres et des battements.', 'Four states written as equations: two modes and beats.', 'Cuatro estados escritos como ecuaciones: dos modos propios y batidos.') },
+  ];
+  BQ.examples = { list: () => LIST };
+  if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
+})(typeof window !== 'undefined' ? window : globalThis);

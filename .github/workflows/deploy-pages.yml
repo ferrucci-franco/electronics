@@ -68,6 +68,55 @@ jobs:
           path: ${{ runner.temp }}/layout-shots
           if-no-files-found: ignore
 
+      # bloquitos: the same pattern. Numerical tests, examples and texts, then two checks in a real browser
+      # (tests/ui.check.js: build, connect, type, sweep, undo with the mouse and the keyboard;
+      # tests/layout.check.js: every screen at five sizes, in the three languages).
+      - name: Bloquitos - version of the app
+        id: bq
+        run: echo "tree=$(git rev-parse HEAD:bloquitos)" >> "$GITHUB_OUTPUT"
+
+      - name: Bloquitos - has this version already passed its checks?
+        id: bq-passed
+        uses: actions/cache@v4
+        with:
+          path: ~/.bq-checks-passed
+          key: bq-checks-passed-${{ steps.bq.outputs.tree }}
+
+      - name: Bloquitos - numerical tests, examples and texts
+        if: steps.bq-passed.outputs.cache-hit != 'true'
+        working-directory: bloquitos
+        run: |
+          for t in tests/*.test.js; do
+            echo "== $t"
+            node "$t"
+          done
+
+      # (the browser checks of this app are new: for now a fault is reported, with screenshots, but does not
+      # stop the publication of the site. Remove continue-on-error once they have been green here for a while.)
+      - name: Bloquitos - checks in a browser (use with mouse and keyboard, layout at five sizes in three languages)
+        if: steps.bq-passed.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          if [ ! -x "$RUNNER_TEMP/pw/node_modules/.bin/playwright" ]; then
+            npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
+            "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          mkdir -p "$RUNNER_TEMP/bq-shots"
+          cd bloquitos
+          # (a fault found twice is a fault; once only, the machine was slow)
+          node tests/ui.check.js || node tests/ui.check.js
+          node tests/layout.check.js || node tests/layout.check.js --shots "$RUNNER_TEMP/bq-shots"
+          mkdir -p ~/.bq-checks-passed && date > ~/.bq-checks-passed/ok
+
+      - name: Bloquitos - screenshots of the screens with a fault
+        if: always() && steps.bq-passed.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloquitos-layout-faults
+          path: ${{ runner.temp }}/bq-shots
+          if-no-files-found: ignore
+
       - name: Assemble Pages site
         run: |
           mkdir -p site

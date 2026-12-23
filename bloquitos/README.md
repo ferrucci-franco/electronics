@@ -1,0 +1,62 @@
+# Bloquitos
+
+Simulador de sistemas dinámicos por **diagrama de bloques**, para el curso DS 4.6 «Modélisation des systèmes
+physiques» (L2 SPI, UPF). La misma app en teléfono, tableta y computadora, sin instalación:
+https://ferrucci-lab.com/bloquitos/
+
+Se arma un esquema con la paleta, se definen los parámetros con nombre y unidad, y la simulación se rehace
+sola con cada cambio: curvas en el tiempo, plano de fase, medidas (dépassement, temps de réponse…) comparadas
+con la teoría, barrido de un parámetro.
+
+- Especificación y estado de la v1: [`docs/CAHIER_BLOQUITOS.md`](docs/CAHIER_BLOQUITOS.md) (el §16 dice qué
+  está hecho, qué falta y qué cambió). Los mockups aprobados están en `docs/`.
+- Idiomas: francés (referencia), inglés, español. Código y comentarios en inglés.
+
+## Cómo está hecho
+
+Sin compilación, como `circuit-simulator/`: HTML + CSS + JS que se abren tal cual (también desde `file://`).
+Cada archivo de `js/` agrega su parte al objeto global `BQ`; los del motor se cargan igual con `require` en
+los tests.
+
+| Archivo | Qué contiene |
+|---|---|
+| `js/expr.js` | Expresiones tipo MATLAB: analizador, evaluación con dimensiones, compilación a funciones con detección de conmutaciones |
+| `js/units.js` | Unidades: analizador de unidades compuestas, catálogo por dominio, buscador |
+| `js/params.js` | El texto de Paramètres: `nom = valeur [unité]  % commentaire`, errores y correcciones |
+| `js/blocks.js` | Catálogo de bloques: parámetros, puertos y comportamiento (`sim`) |
+| `js/engine.js` | Compilación del esquema, integración (Dormand–Prince 5(4), RK4, Euler) con eventos, linealización, medidas |
+| `js/eig.js` | Valores propios (tomado de `circuit-simulator/js/transient.js`) |
+| `js/i18n.js` | Textos FR · EN · ES y formato de los números |
+| `js/draw.js` | Geometría y dibujo de los bloques (Temporel, Laplace, DIN), trazado de los cables |
+| `js/examples.js` | Los ejemplos |
+| `js/textedit.js` | Editor de texto coloreado, autocompletado de unidades, nombres y letras griegas |
+| `js/editor.js` | El diagrama: dibujo SVG y edición con ratón o dedo |
+| `js/plots.js` | Tracés (Plotly) y reproductor |
+| `js/panel.js`, `js/bloc.js` | El panel: Paramètres, Simulation y el editor de cada bloque |
+| `js/app.js` | Modelo, historia, simulación, archivos, enlace, menús |
+| `js/plot-interactions.js`, `js/fullscreen.js` | Copias de la skill `plot-interactions` (no modificarlas aquí) |
+| `js/vendor/` | Plotly (basic) y generador de QR |
+| `sw.js` | Service worker: red primero, caché si no hay red |
+
+Agregar un bloque: su entrada en `DEFS` y en `PALETTE` (`js/blocks.js`), su dibujo en `symbol` (`js/draw.js`),
+su editor en `EDIT` (`js/bloc.js`), sus textos `bt_…` y `bd_…` en `js/i18n.js`, un test en
+`tests/engine.test.js` y `NBLOCKS` en `tests/layout.check.js`.
+
+## Tests
+
+```bash
+node tests/engine.test.js       # motor numérico contra soluciones exactas
+node tests/examples.test.js     # ejemplos en los tres idiomas, textos de la interfaz
+node tests/ui.check.js          # armar, conectar, escribir, barrer, deshacer… en un navegador
+node tests/layout.check.js      # cada pantalla en 5 tamaños y 3 idiomas
+```
+
+Los dos últimos necesitan Playwright (`npm i playwright && npx playwright install chromium`; o
+`CHROME=/usr/bin/google-chrome` para usar un navegador ya instalado). Los cuatro corren en
+`.github/workflows/deploy-pages.yml` antes de cada publicación: una falla de los dos primeros detiene la
+publicación de todo el sitio; los dos de navegador por ahora solo avisan (`continue-on-error`, a quitar cuando
+hayan pasado varias veces en la CI). Los gestos de los gráficos se verifican con
+`.claude/skills/plot-interactions/scripts/check-plot-interactions.js <url>/bloquitos/?tab=plots gT0 gT1`.
+
+Lo que solo se puede juzgar con un teléfono real (suavidad del desplazamiento, teclado de iOS sobre el editor
+de texto) no está cubierto por estos tests.

@@ -1,0 +1,476 @@
+/* Engine: compilation of a diagram into a system of equations, integration with events, linearization.
+ *
+ * compile(model, o) -> { sys, errors, pm }
+ *   Every integrator output (and every state of an « Équations d'état » block) is a state; the other blocks
+ *   are algebraic and are evaluated in topological order. A cycle without an integrator is an algebraic
+ *   loop: an error that names its blocks. An input left unconnected is an error too.
+ * simulate(sys, o) -> { t, Y, events, stats, error, warnings }
+ *   Event loop (cahier §11.2), ready for sampled blocks (§11.3):
+ *   - time events, known in advance (edges of the sources; later, sampling instants k·Ts): the step is cut to
+ *     end exactly on them. Between two time events every source is smooth; c.t is kept strictly inside the
+ *     current interval so that a source never reads the wrong side of a jump;
+ *   - state events: sign changes of the switching functions (saturation, relay, friction, abs, min, max,
+ *     comparisons…), located by bisection on the continuous extension of the step; the step ends there, the
+ *     event is processed (mode change, reset) and the integrator starts again;
+ *   - two points are recorded at each event (before and after) to draw a vertical jump.
+ *   Methods: 'auto' (Dormand–Prince 5(4), adaptive), 'rk4' and 'euler' (fixed step h). */
+(function (root) {
+  'use strict';
+  const BQ = root.BQ = root.BQ || {};
+  if (typeof require !== 'undefined' && !BQ.blocks) { require('./blocks.js'); require('./eig.js'); }
+  const E = BQ.expr;
+
+  // ---------------------------------------------------------------------------------------------------
+  // Compilation
+  // ---------------------------------------------------------------------------------------------------
+  function compile(model, o) {
+    o = o || {};
+    const errors = [];
+    const pm = o.pm || BQ.params.build(model.params || '');
+    const vals = o.vals || pm.vals;
+    const blocks = model.blocks, byId = new Map(blocks.map((b) => [b.id, b]));
+    const DEFS = BQ.blocks.DEFS;
+    // signals: one per block output
+    const sig = [], outIdx = new Map();
+    for (const b of blocks) {
+      const no = DEFS[b.type].nout(b), a = [];
+      for (let k = 0; k < no; k++) { a.push(sig.length); sig.push({ block: b.id, k }); }
+      outIdx.set(b.id, a);
+    }
+    const inSrc = new Map();                       // 'block:i' -> [source block id, output k]
+    for (const w of model.wires) inSrc.set(w.to[0] + ':' + w.to[1], w.from);
+    const hiddenSig = [];
+    const x0 = [], d0 = [], zcs = [], tevs = [], states = [], integState = new Map();
+    // the builders keep the signal array in a constant: it exists before they run, with room for the hidden
+    // signals they ask for (the states of the « Équations d'état » blocks)
+    const y = new Float64Array(sig.length + 32 * blocks.length + 64);
+    let nh = 0;
+    const nodes = [];
+    for (const b of blocks) {
+      const def = DEFS[b.type];
+      const node = { b, ins: [], out: null, der: null, init: null, direct: false, mode: null };
+      const ni = def.nin(b);
+      for (let i = 0; i < ni; i++) {
+        const s = inSrc.get(b.id + ':' + i);
+        if (!s || !byId.has(s[0]) || outIdx.get(s[0])[s[1]] == null) { errors.push({ block: b.id, code: 'unconnected', args: [i], port: i }); node.ins.push(-1); }
+        else node.ins.push(outIdx.get(s[0])[s[1]]);
+      }
+      nodes.push(node);
+      if (node.ins.includes(-1)) continue;
+      const cx = {
+        y, vals, tEnd: o.tEnd || (model.sim && +model.sim.tEnd) || 10,
+        inp: (i) => node.ins[i], outp: (k) => outIdx.get(b.id)[k],
+        srcBlock: (i) => { const s = inSrc.get(b.id + ':' + i); return s ? byId.get(s[0]) : null; },
+        err: (code, args, param, pos) => errors.push({ block: b.id, code, args: args || [], param, pos }),
+        P: (key) => {
+          const r = BQ.params.evalExpr(b.p[key], vals);
+          if (r.err) { errors.push({ block: b.id, param: key, code: r.err.code, args: r.err.args }); return NaN; }
+          if (r.v.m) { errors.push({ block: b.id, param: key, code: 'needscalar', args: [] }); return NaN; }
+          return r.v.s;
+        },
+        state: (v, name) => { x0.push(v); states.push({ block: b.id, name, idx: x0.length - 1 }); return x0.length - 1; },
+        disc: (v) => { d0.push(v); return d0.length - 1; },
+        hidden: (name, unit) => { const idx = sig.length + nh++; hiddenSig.push({ block: b.id, name, unit, idx }); return idx; },
+        integ: (xi) => integState.set(b.id, xi),
+        integOf: (id) => (integState.has(id) ? integState.get(id) : -1),
+        zc: (g, dir, h) => zcs.push({ g, dir: dir || 0, h: h || null, block: b.id }),
+        tev: (next) => tevs.push(next),
+        fn: (src, vars, key, collect) => {
+          try {
+            const ast = E.parse(String(src));
+            return E.compile(ast, (name, n) => {
+              if (name in vars) return vars[name];
+              const v = vals.get(name);
+              if (!v) throw { code: 'undef', args: [name], s: n.s, e: n.e };
+              if (v.m) throw { code: 'needscalar', args: [name], s: n.s, e: n.e };
+              return v.s;
+            }, { zc: collect || ((g) => zcs.push({ g, dir: 0, h: null, block: b.id })) });
+          } catch (ex) { errors.push({ block: b.id, param: key, code: ex.code || 'syntax', args: ex.args || [], pos: { s: ex.s, e: ex.e } }); return () => NaN; }
+        },
+      };
+      let r = null;
+      try { r = def.sim(b, cx); } catch (ex) { errors.push({ block: b.id, code: ex.code || 'internal', args: ex.args || [String(ex && ex.message || ex)] }); }
+      if (r) { node.out = r.out; node.der = r.der || null; node.init = r.init || null; node.direct = !!r.direct; node.mode = r.mode || null; }
+    }
+    // topological order on the direct-feedthrough edges
+    const nodeOf = new Map(nodes.map((n) => [n.b.id, n]));
+    const order = [], mark = new Map();
+    let loop = null;
+    function visit(n, path) {
+      const m = mark.get(n);
+      if (m === 2) return;
+      if (m === 1) { if (!loop) loop = path.slice(path.indexOf(n)).map((q) => q.b.id); return; }
+      mark.set(n, 1);
+      if (n.direct) {
+        const ni = DEFS[n.b.type].nin(n.b);
+        for (let i = 0; i < ni; i++) { const s = inSrc.get(n.b.id + ':' + i); if (s && nodeOf.has(s[0])) visit(nodeOf.get(s[0]), path.concat(n)); }
+      }
+      mark.set(n, 2);
+      order.push(n);
+    }
+    for (const n of nodes) visit(n, []);
+    if (loop) errors.push({ block: loop[0], code: 'algloop', args: [], blocks: loop });
+    if (!blocks.length) errors.push({ block: null, code: 'empty', args: [] });
+    if (errors.length) return { sys: null, errors, pm };
+
+    // names and units of the signals
+    const signals = sig.map((s, idx) => {
+      const b = byId.get(s.block), def = DEFS[b.type];
+      const outs = def.outs ? def.outs(b) : null;
+      const name = outs && def.nout(b) > 0 && (b.type === 'ss') ? outs[s.k] : (b.name || '');
+      return { idx, block: s.block, k: s.k, name, unit: b.unit || '', hidden: false };
+    });
+    for (const h of hiddenSig) signals.push({ idx: h.idx, block: h.block, k: -1, name: h.name, unit: h.unit, hidden: true });
+    const outs = order.filter((n) => n.out).map((n) => n.out), ders = nodes.filter((n) => n.der).map((n) => n.der), inits = nodes.filter((n) => n.init).map((n) => n.init);
+    const c = { t: 0, x: null, d: null, tlo: 0, thi: Infinity };
+    const sys = {
+      nx: x0.length, x0: Float64Array.from(x0), d0: d0.slice(), ny: sig.length + nh, y, c, signals, states, zcs, order: order.map((n) => n.b.id),
+      modes: nodes.filter((n) => n.mode).map((n) => ({ block: n.b.id, f: n.mode })),
+      nextTev: (t) => { let m = Infinity; for (const f of tevs) { const v = f(t); if (v < m) m = v; } return m; },
+      /** outputs of every block at time t for the states x (discrete states as they are in c.d) */
+      evalOut: (t, x) => {
+        const span = c.thi - c.tlo, dl = 1e-10 * (span < 1 ? span : 1);
+        c.t = t <= c.tlo + dl ? c.tlo + dl : t >= c.thi - dl ? c.thi - dl : t;
+        c.x = x;
+        for (let i = 0; i < outs.length; i++) outs[i](c);
+      },
+      rhs: (t, x, dx) => { sys.evalOut(t, x); for (let i = 0; i < ders.length; i++) ders[i](c, dx); },
+      init: () => { for (const f of inits) f(c); },
+    };
+    return { sys, errors, pm };
+  }
+
+  // ---------------------------------------------------------------------------------------------------
+  // Integration
+  // ---------------------------------------------------------------------------------------------------
+  const A21 = 1 / 5, A31 = 3 / 40, A32 = 9 / 40, A41 = 44 / 45, A42 = -56 / 15, A43 = 32 / 9,
+    A51 = 19372 / 6561, A52 = -25360 / 2187, A53 = 64448 / 6561, A54 = -212 / 729,
+    A61 = 9017 / 3168, A62 = -355 / 33, A63 = 46732 / 5247, A64 = 49 / 176, A65 = -5103 / 18656,
+    A71 = 35 / 384, A73 = 500 / 1113, A74 = 125 / 192, A75 = -2187 / 6784, A76 = 11 / 84,
+    E1 = 71 / 57600, E3 = -71 / 16695, E4 = 71 / 1920, E5 = -17253 / 339200, E6 = 22 / 525, E7 = -1 / 40,
+    D1 = -12715105075 / 11282082432, D3 = 87487479700 / 32700410799, D4 = -10690763975 / 1880347072,
+    D5 = 701980252875 / 199316789632, D6 = -1453857185 / 822651844, D7 = 69997945 / 29380423;
+
+  function simulate(sys, o) {
+    o = o || {};
+    const tEnd = o.tEnd || 10, method = o.method || 'auto', n = sys.nx, c = sys.c, y = sys.y, ny = sys.ny;
+    const rtol = o.rtol || 1e-6, atol = o.atol || 1e-9;
+    const nOut = o.nOut || 2000, dtOut = tEnd / nOut;
+    const hFix = method === 'auto' ? 0 : Math.max(+o.h || tEnd / 1000, tEnd / 2e6);
+    const res = { t: [], Y: Array.from({ length: ny }, () => []), events: [], stats: { steps: 0, rejected: 0, evals: 0 }, error: null, warnings: [], modes: sys.modes.map(() => []) };
+    let x = Float64Array.from(sys.x0);
+    c.d = sys.d0.slice(); c.x = x; c.tlo = 0; c.thi = sys.nextTev(0);
+    const k1 = new Float64Array(n), k2 = new Float64Array(n), k3 = new Float64Array(n), k4 = new Float64Array(n), k5 = new Float64Array(n), k6 = new Float64Array(n), k7 = new Float64Array(n);
+    const xt = new Float64Array(n), xn = new Float64Array(n), xi = new Float64Array(n), rc = [0, 1, 2, 3, 4].map(() => new Float64Array(n));
+    const rhs = (t, xx, dx) => { res.stats.evals++; sys.rhs(t, xx, dx); };
+    const record = (t) => { res.t.push(t); for (let i = 0; i < ny; i++) res.Y[i].push(y[i]); for (let i = 0; i < sys.modes.length; i++) res.modes[i].push(sys.modes[i].f(c)); };
+    const sgn = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
+    const nz = sys.zcs.length, sg = new Int8Array(nz), g1 = new Float64Array(nz);
+    const readZc = (out) => { for (let k = 0; k < nz; k++) out[k] = sys.zcs[k].g(c); };
+    const resetSigns = () => { for (let k = 0; k < nz; k++) sg[k] = sgn(sys.zcs[k].g(c)); };
+    const fail = (code, t, args) => { res.error = { code, t, args: args || [] }; };
+    const badValue = (t) => {
+      for (let i = 0; i < ny; i++) if (!isFinite(y[i])) { const s = sys.signals.find((q) => q.idx === i); fail(Math.abs(y[i]) === Infinity ? 'diverge' : 'nan', t, [s ? s.block : null]); res.error.block = s ? s.block : null; return true; }
+      for (let i = 0; i < n; i++) if (!isFinite(x[i]) || Math.abs(x[i]) > 1e150) { fail('diverge', t, []); res.error.block = sys.states[i] ? sys.states[i].block : null; return true; }
+      return false;
+    };
+
+    // start
+    sys.evalOut(0, x); sys.init(); sys.evalOut(0, x);
+    if (badValue(0)) return finish();
+    record(0);
+    resetSigns();
+    let t = 0, kOut = 1, h = method === 'auto' ? Math.min(tEnd / 200, 1e-3 * tEnd + 1e-6) : hFix, fsal = false;
+    let lastEvT = -1, evBurst = 0;
+    const hmax = tEnd / 100, hmin = 1e-13 * tEnd;
+    // continuous extension of the last step: value of the states at t + th·h
+    let dense = null;
+    const interp5 = (th, out) => { const th1 = 1 - th; for (let i = 0; i < n; i++) out[i] = rc[0][i] + th * (rc[1][i] + th1 * (rc[2][i] + th * (rc[3][i] + th1 * rc[4][i]))); };
+    const interpH = (hh) => (th, out) => {                               // cubic Hermite (fixed-step methods)
+      const a = (1 + 2 * th) * (1 - th) * (1 - th), b = th * (1 - th) * (1 - th) * hh, cc = th * th * (3 - 2 * th), d = th * th * (th - 1) * hh;
+      for (let i = 0; i < n; i++) out[i] = a * x[i] + b * k1[i] + cc * xn[i] + d * k7[i];
+    };
+
+    while (t < tEnd * (1 - 1e-14)) {
+      if (res.stats.steps > 4e6) { fail('toomany', t); break; }
+      const tstop = Math.min(tEnd, c.thi);
+      let hs = method === 'auto' ? Math.min(h, hmax) : hFix;
+      let toStop = false;
+      if (t + hs >= tstop - 1e-12 * Math.max(1, Math.abs(tstop)) || tstop - (t + hs) < 0.01 * hs) { hs = tstop - t; toStop = true; }
+      if (hs <= 0) { advanceTimeEvent(); continue; }
+      if (!fsal) rhs(t, x, k1);
+      if (method === 'auto') {
+        for (let i = 0; i < n; i++) xt[i] = x[i] + hs * A21 * k1[i];
+        rhs(t + hs / 5, xt, k2);
+        for (let i = 0; i < n; i++) xt[i] = x[i] + hs * (A31 * k1[i] + A32 * k2[i]);
+        rhs(t + 0.3 * hs, xt, k3);
+        for (let i = 0; i < n; i++) xt[i] = x[i] + hs * (A41 * k1[i] + A42 * k2[i] + A43 * k3[i]);
+        rhs(t + 0.8 * hs, xt, k4);
+        for (let i = 0; i < n; i++) xt[i] = x[i] + hs * (A51 * k1[i] + A52 * k2[i] + A53 * k3[i] + A54 * k4[i]);
+        rhs(t + 8 / 9 * hs, xt, k5);
+        for (let i = 0; i < n; i++) xt[i] = x[i] + hs * (A61 * k1[i] + A62 * k2[i] + A63 * k3[i] + A64 * k4[i] + A65 * k5[i]);
+        rhs(t + hs, xt, k6);
+        for (let i = 0; i < n; i++) xn[i] = x[i] + hs * (A71 * k1[i] + A73 * k3[i] + A74 * k4[i] + A75 * k5[i] + A76 * k6[i]);
+        rhs(t + hs, xn, k7);
+        let errn = 0, bad = false;
+        for (let i = 0; i < n; i++) {
+          const e = hs * (E1 * k1[i] + E3 * k3[i] + E4 * k4[i] + E5 * k5[i] + E6 * k6[i] + E7 * k7[i]);
+          const sc = atol + rtol * Math.max(Math.abs(x[i]), Math.abs(xn[i]));
+          errn += (e / sc) * (e / sc);
+          if (!isFinite(xn[i])) bad = true;
+        }
+        errn = n ? Math.sqrt(errn / n) : 0;
+        if (bad || !(errn <= 1)) {
+          res.stats.rejected++;
+          h = hs * (bad || !isFinite(errn) ? 0.2 : Math.max(0.2, 0.9 * Math.pow(errn, -0.2)));
+          fsal = true;                                       // k1 is still valid
+          if (h < hmin) { sys.evalOut(t, x); if (!badValue(t)) fail(bad ? 'diverge' : 'stepsmall', t); break; }
+          continue;
+        }
+        h = hs * Math.min(5, Math.max(0.2, 0.9 * Math.pow(Math.max(errn, 1e-10), -0.2)));
+        for (let i = 0; i < n; i++) {
+          const yd = xn[i] - x[i], bs = hs * k1[i] - yd;
+          rc[0][i] = x[i]; rc[1][i] = yd; rc[2][i] = bs; rc[3][i] = yd - hs * k7[i] - bs;
+          rc[4][i] = hs * (D1 * k1[i] + D3 * k3[i] + D4 * k4[i] + D5 * k5[i] + D6 * k6[i] + D7 * k7[i]);
+        }
+        dense = interp5;
+      } else {
+        if (method === 'euler') for (let i = 0; i < n; i++) xn[i] = x[i] + hs * k1[i];
+        else {
+          for (let i = 0; i < n; i++) xt[i] = x[i] + hs / 2 * k1[i];
+          rhs(t + hs / 2, xt, k2);
+          for (let i = 0; i < n; i++) xt[i] = x[i] + hs / 2 * k2[i];
+          rhs(t + hs / 2, xt, k3);
+          for (let i = 0; i < n; i++) xt[i] = x[i] + hs * k3[i];
+          rhs(t + hs, xt, k4);
+          for (let i = 0; i < n; i++) xn[i] = x[i] + hs / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
+        }
+        rhs(t + hs, xn, k7);
+        dense = interpH(hs);
+      }
+      res.stats.steps++;
+      // state events inside the step?
+      sys.evalOut(t + hs, xn);
+      readZc(g1);
+      let thEv = 2;
+      const fired = [];
+      for (let k = 0; k < nz; k++) {
+        const s1 = sgn(g1[k]), z = sys.zcs[k];
+        const cross = z.dir > 0 ? sg[k] <= 0 && s1 > 0 : z.dir < 0 ? sg[k] >= 0 && s1 < 0 : sg[k] * s1 < 0;
+        if (!cross) continue;
+        // bisection: lo keeps the old side, hi the new side
+        let lo = 0, hi = 1;
+        for (let it = 0; it < 60 && (hi - lo) * hs > 1e-13 * Math.max(1, t); it++) {
+          const mid = (lo + hi) / 2;
+          dense(mid, xi); sys.evalOut(t + mid * hs, xi);
+          if (sgn(z.g(c)) === s1) hi = mid; else lo = mid;
+        }
+        fired.push({ k, lo, hi });
+        if (hi < thEv) thEv = hi;
+      }
+      const tOld = t;
+      let event = null;
+      if (fired.length) {
+        const first = fired.filter((f) => f.hi <= thEv + 1e-9);
+        event = { th: thEv, lo: Math.min(...first.map((f) => f.lo)), list: first };
+      }
+      const thEnd = event ? event.th : 1, tNew = tOld + thEnd * hs;
+      // output points of the uniform grid inside the step
+      while (kOut <= nOut && kOut * dtOut < tNew - 1e-12 * tEnd) {
+        const tk = kOut * dtOut;
+        dense((tk - tOld) / hs, xi); sys.evalOut(tk, xi); record(tk);
+        kOut++;
+      }
+      if (kOut <= nOut && Math.abs(kOut * dtOut - tNew) <= 1e-12 * tEnd) kOut++;
+      if (event) {
+        // a point just before; then the event itself. An event that changes something (mode, reset) is
+        // processed just before the crossing, so that its switching function is still on the old side and the
+        // next crossing is seen even if it comes within one step (bouncing ball); a plain corner is passed.
+        const acts = event.list.some((f) => sys.zcs[f.k].h);
+        dense(event.lo, xi); sys.evalOut(tOld + event.lo * hs, xi); record(tOld + event.lo * hs);
+        if (acts) { x.set(xi); t = tOld + event.lo * hs; } else { dense(event.th, xi); x.set(xi); t = tNew; }
+        sys.evalOut(t, x);
+        let changed = false;
+        if (acts) {
+          readZc(g1);
+          const before = Int8Array.from(g1, sgn);
+          for (const f of event.list) { const z = sys.zcs[f.k]; if (z.h) { z.h(c); changed = true; } res.events.push({ t, block: z.block }); }
+          cascade(before);
+        } else for (const f of event.list) res.events.push({ t, block: sys.zcs[f.k].block });
+        sys.evalOut(t, x);
+        if (badValue(t)) break;
+        record(t);
+        const newSide = event.list.map((f) => sgn(g1[f.k]));
+        resetSigns();
+        if (!changed) event.list.forEach((f, q) => { if (sg[f.k] === 0) sg[f.k] = newSide[q]; });
+        fsal = false;
+        if (method === 'auto') h = Math.min(h, Math.max(hs * thEnd, 1e-6 * tEnd));
+        // events piling up (bouncing ball at rest, chattering): stop instead of looping for ever
+        if (t - lastEvT < 1e-7 * tEnd) { if (++evBurst > 60) { fail('zeno', t, []); res.error.block = sys.zcs[event.list[0].k].block; break; } } else evBurst = 0;
+        lastEvT = t;
+        if (res.events.length > 20000) { fail('chatter', t, []); res.error.block = sys.zcs[event.list[0].k].block; break; }
+        continue;
+      }
+      x.set(xn); t = toStop ? tstop : tNew;
+      for (let k = 0; k < nz; k++) { const s1 = sgn(g1[k]); if (s1 !== 0) sg[k] = s1; }
+      if (method === 'auto') { k1.set(k7); fsal = true; } else fsal = false;
+      sys.evalOut(t, x);
+      if (badValue(t)) break;
+      record(t);
+      if (toStop && t < tEnd) advanceTimeEvent();
+    }
+    // after a jump (a source edge, a reset, a mode change): the switching functions that jumped across zero
+    // fire at once, and so on while something changes
+    function cascade(before) {
+      const crossed = (z, a, b) => (z.dir > 0 ? a <= 0 && b > 0 : z.dir < 0 ? a >= 0 && b < 0 : a * b < 0);
+      for (let it = 0; it < 12; it++) {
+        sys.evalOut(t, x);
+        let any = false;
+        const now = new Int8Array(nz);
+        for (let k = 0; k < nz; k++) now[k] = sgn(sys.zcs[k].g(c));
+        for (let k = 0; k < nz; k++) {
+          const z = sys.zcs[k];
+          if (z.h && crossed(z, before[k], now[k])) { z.h(c); any = true; res.events.push({ t, block: z.block }); }
+        }
+        if (!any) return;
+        sys.evalOut(t, x);
+        for (let k = 0; k < nz; k++) before[k] = sgn(sys.zcs[k].g(c));
+      }
+    }
+    function advanceTimeEvent() {
+      // the sources jump: same instant, new interval, a second point
+      res.events.push({ t, block: null, time: true });
+      const before = Int8Array.from(sg);
+      for (let k = 0; k < nz; k++) { const s1 = sgn(sys.zcs[k].g(c)); if (s1 !== 0) before[k] = s1; }
+      c.tlo = c.thi; c.thi = sys.nextTev(c.tlo);
+      if (!(c.thi > c.tlo)) c.thi = Infinity;
+      cascade(before);
+      sys.evalOut(t, x);
+      record(t);
+      resetSigns();
+      fsal = false;
+      if (method === 'auto') h = Math.min(h, Math.max(1e-4 * tEnd, (c.thi - c.tlo) / 20));
+    }
+    function finish() {
+      res.t = Float64Array.from(res.t);
+      res.Y = res.Y.map((a) => Float64Array.from(a));
+      res.xEnd = Float64Array.from(x); res.dEnd = c.d.slice(); res.tEndReached = res.t.length ? res.t[res.t.length - 1] : 0;
+      return res;
+    }
+    return finish();
+  }
+
+  // ---------------------------------------------------------------------------------------------------
+  // Linearization around a point: A = ∂f/∂x by perturbation, eigenvalues, equilibrium by Newton
+  // ---------------------------------------------------------------------------------------------------
+  function jacobian(sys, t, x) {
+    const n = sys.nx, f0 = new Float64Array(n), f1 = new Float64Array(n), xp = Float64Array.from(x), A = Array.from({ length: n }, () => new Array(n).fill(0));
+    sys.rhs(t, x, f0);
+    for (let j = 0; j < n; j++) {
+      const dxj = 1e-6 * Math.max(1e-3, Math.abs(x[j]));
+      xp[j] = x[j] + dxj; sys.rhs(t, xp, f1);
+      const fp = Float64Array.from(f1);
+      xp[j] = x[j] - dxj; sys.rhs(t, xp, f1);
+      for (let i = 0; i < n; i++) A[i][j] = (fp[i] - f1[i]) / (2 * dxj);
+      xp[j] = x[j];
+    }
+    return { A, f0 };
+  }
+  function solveLin(A, b) {
+    const n = b.length, M = A.map((r, i) => r.concat([b[i]]));
+    for (let k = 0; k < n; k++) {
+      let p = k;
+      for (let i = k + 1; i < n; i++) if (Math.abs(M[i][k]) > Math.abs(M[p][k])) p = i;
+      if (Math.abs(M[p][k]) < 1e-300) return null;
+      [M[k], M[p]] = [M[p], M[k]];
+      for (let i = k + 1; i < n; i++) { const f = M[i][k] / M[k][k]; for (let j = k; j <= n; j++) M[i][j] -= f * M[k][j]; }
+    }
+    const x = new Array(n);
+    for (let i = n - 1; i >= 0; i--) { let s = M[i][n]; for (let j = i + 1; j < n; j++) s -= M[i][j] * x[j]; x[i] = s / M[i][i]; }
+    return x;
+  }
+  /** Dynamics at the end of a run: equilibrium (Newton from the last state), A there, eigenvalues. */
+  function dynamics(sys, res) {
+    const n = sys.nx;
+    if (!n || !res || res.error) return null;
+    const t = res.tEndReached;
+    sys.c.d = res.dEnd.slice(); sys.c.tlo = t - 1e-9; sys.c.thi = Infinity;
+    let x = Float64Array.from(res.xEnd), eq = false;
+    for (let it = 0; it < 20; it++) {
+      const { A, f0 } = jacobian(sys, t, x);
+      let nf = 0;
+      for (let i = 0; i < n; i++) nf = Math.max(nf, Math.abs(f0[i]));
+      if (nf < 1e-9 * (1 + Math.max(...Array.from(x, Math.abs)))) { eq = true; break; }
+      const dx = solveLin(A, Array.from(f0, (v) => -v));
+      if (!dx || dx.some((v) => !isFinite(v))) break;
+      let big = false;
+      for (let i = 0; i < n; i++) { if (Math.abs(dx[i]) > 10 * (1 + Math.abs(res.xEnd[i]))) big = true; }
+      if (big) break;
+      for (let i = 0; i < n; i++) x[i] += dx[i];
+    }
+    if (!eq) x = Float64Array.from(res.xEnd);
+    const { A } = jacobian(sys, t, x);
+    const eig = BQ.eigenvalues(A);
+    return { A, eig, x: Array.from(x), eq, states: sys.states.map((s) => s.name) };
+  }
+  /** ξ and ω0 of a complex pair; τ of a real eigenvalue. */
+  function modes(eig) {
+    const out = [];
+    if (!eig) return out;
+    const seen = new Set();
+    eig.forEach((l, i) => {
+      if (seen.has(i)) return;
+      if (Math.abs(l.im) > 1e-9 * (1 + Math.abs(l.re))) {
+        const j = eig.findIndex((q, k) => k !== i && !seen.has(k) && Math.abs(q.re - l.re) < 1e-6 * (1 + Math.abs(l.re)) && Math.abs(q.im + l.im) < 1e-6 * (1 + Math.abs(l.im)));
+        if (j >= 0) seen.add(j);
+        const w0 = Math.hypot(l.re, l.im);
+        out.push({ kind: 'pair', re: l.re, im: Math.abs(l.im), w0, xi: -l.re / w0, f: Math.abs(l.im) / (2 * Math.PI), tau: l.re !== 0 ? -1 / l.re : Infinity });
+      } else out.push({ kind: 'real', re: l.re, tau: l.re !== 0 ? -1 / l.re : Infinity });
+      seen.add(i);
+    });
+    return out;
+  }
+  /** Step-response figures of a signal: overshoot [%], 5 % settling time, pseudo-period, final value. */
+  function metrics(t, y) {
+    const n = t.length;
+    if (n < 3) return null;
+    const y0 = y[0], yf = y[n - 1], span = yf - y0, tEnd = t[n - 1];
+    const R = { final: yf, overshoot: NaN, tr5: NaN, Tp: NaN, settled: false };
+    // settled: the last 10 % of the run stays within 2 % of the total excursion
+    let mn = Infinity, mx = -Infinity, lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < n; i++) { if (y[i] < mn) mn = y[i]; if (y[i] > mx) mx = y[i]; if (t[i] >= 0.9 * tEnd) { if (y[i] < lo) lo = y[i]; if (y[i] > hi) hi = y[i]; } }
+    const exc = mx - mn;
+    R.settled = exc === 0 || (hi - lo) <= 0.02 * exc;
+    if (!(Math.abs(span) > 1e-12 * (1 + Math.abs(yf))) || !R.settled) return R;
+    const peak = span > 0 ? mx : mn;
+    R.overshoot = Math.max(0, (peak - yf) / span * 100);
+    const band = 0.05 * Math.abs(span);
+    let k = n - 1;
+    while (k > 0 && Math.abs(y[k] - yf) <= band) k--;
+    if (k === 0) R.tr5 = t[0];
+    else { const a = Math.abs(y[k] - yf), b = Math.abs(y[k + 1] - yf); R.tr5 = a === b ? t[k + 1] : t[k] + (t[k + 1] - t[k]) * (a - band) / (a - b); }
+    // pseudo-period: mean distance between successive maxima of |y − yf| on the same side
+    const peaks = [];
+    for (let i = 1; i < n - 1; i++) {
+      const d = (y[i] - yf) * Math.sign(span);
+      if (d > 0 && y[i] !== y[i - 1] && (y[i] - y[i - 1]) * Math.sign(span) > 0 && (y[i + 1] - y[i]) * Math.sign(span) <= 0 && d > 1e-4 * Math.abs(span)) {
+        // vertex of the parabola through the three points
+        const h1 = t[i] - t[i - 1], h2 = t[i + 1] - t[i], da = y[i] - y[i - 1], dc = y[i] - y[i + 1];
+        const den = 2 * (h1 * dc + h2 * da);
+        peaks.push(h1 > 0 && h2 > 0 && den !== 0 ? t[i] - (h1 * h1 * dc - h2 * h2 * da) / den : t[i]);
+        i++;
+      }
+    }
+    if (peaks.length >= 2) R.Tp = (peaks[peaks.length - 1] - peaks[0]) / (peaks.length - 1);
+    return R;
+  }
+  /** Theory of a second-order response from ξ and ω0 (cahier §5.7). */
+  function theory2(xi, w0) {
+    if (!(xi > 0 && xi < 1)) return { overshoot: xi >= 1 ? 0 : NaN, Tp: NaN, tr5: xi > 0 ? 3 / (xi * w0) : NaN, approx: true };
+    const r = Math.sqrt(1 - xi * xi);
+    return { overshoot: 100 * Math.exp(-Math.PI * xi / r), Tp: 2 * Math.PI / (w0 * r), tr5: xi < 0.7 ? 3 / (xi * w0) : NaN, approx: true };
+  }
+
+  BQ.engine = { compile, simulate, jacobian, dynamics, modes, metrics, theory2 };
+  if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
+})(typeof window !== 'undefined' ? window : globalThis);

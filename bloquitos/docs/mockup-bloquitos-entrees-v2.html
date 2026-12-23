@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Mockup v2 — Bloquitos, définir une entrée (bloc Source)</title>
+<style>
+/* ===================== Página de revisión ===================== */
+:root{--page:#e6eaf0;--ink:#1d2433;--rv:#2f343c}
+body.dark{--page:#080b12;--ink:#e6ecf8;--rv:#1a1f29}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.review{position:sticky;top:0;z-index:50;min-height:44px;background:var(--rv);color:#e8ecf2;display:flex;align-items:center;gap:10px;padding:6px 14px;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.review strong{background:#2196F3;color:#fff;padding:2px 8px;border-radius:4px;font-size:12px;letter-spacing:.4px}
+.review .t{font-weight:600;white-space:nowrap}
+.review .grow{flex:1}
+.review .rl{font-size:12.5px;opacity:.75}
+.review .rb{background:#454b55;border:0;color:#dfe5ee;padding:5px 11px;border-radius:6px;font-size:13px;white-space:nowrap}
+.review .rb.on{background:#2196F3;color:#fff}
+.review select{background:#454b55;color:#fff;border:0;border-radius:6px;padding:5px 8px;font-size:13px}
+.stage{padding:20px 18px 6px;display:flex;gap:30px;justify-content:center;align-items:flex-start;flex-wrap:nowrap}
+.stage.wrap{flex-wrap:wrap}
+.dev{display:flex;flex-direction:column;align-items:center;gap:7px}
+.dev .lab{font-size:12.5px;color:color-mix(in srgb,var(--ink) 65%,transparent);white-space:nowrap}
+.dev .lab b{color:var(--ink)}
+.holder{position:relative}
+.screen{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;box-shadow:0 18px 50px rgba(15,25,45,.28),0 0 0 1px rgba(0,0,0,.2)}
+.screen.desk{border-radius:10px}
+.screen.phone{border-radius:34px;box-shadow:0 18px 50px rgba(15,25,45,.3),0 0 0 9px #1b1e24,0 0 0 10px #444a54}
+.notes{max-width:1180px;margin:14px auto 60px;padding:0 18px;display:grid;grid-template-columns:1.25fr 1fr;gap:24px}
+.card{background:color-mix(in srgb,var(--page) 40%,#fff);border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+body.dark .card{background:#121826}
+.card h3{font-size:15px;margin:2px 0 8px}
+.card ol,.card ul{padding-left:20px;display:grid;gap:6px;font-size:13.5px}
+.card code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 4px;border-radius:4px}
+.card .sub{margin-top:12px}
+
+/* ===================== UI de la app (francés) ===================== */
+.app{--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;
+  --bg:#fff;--bg2:#f4f6f9;--bg3:#e8edf4;--fg:#1d2433;--muted:#6b7585;--border:#d6dde8;--accent:#2196F3;--accent-soft:#e3f1fd;
+  --glob:#7048e8;--glob-soft:#efe9ff;--err:#e03131;--err-soft:#fff1f1;--ok:#2f9e44;--evt:#e8590c;
+  --canvas:#fff;--dot:#d3dbe7;--wire:#3a4458;--sym:#1d2433;--grid:#edf1f6;--axis:#a3adbb;
+  position:absolute;inset:0;background:var(--bg2);color:var(--fg);font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+body.dark .app{--bg:#111624;--bg2:#0d121e;--bg3:#1a2238;--fg:#e6ecf8;--muted:#9aa5bd;--border:#27324f;--accent:#5aa9f5;--accent-soft:#16304d;
+  --glob:#9775fa;--glob-soft:#251d45;--err:#ff6b6b;--err-soft:#2c1517;--ok:#51cf66;--evt:#ff922b;
+  --canvas:#0f1422;--dot:#26314a;--wire:#a9b6d6;--sym:#dce4f7;--grid:#182035;--axis:#4f5b76}
+.app :where(button){background:none;border:0}
+.app .muted{color:var(--muted)}
+.app .mono{font-family:var(--mono)}
+.app .grow{flex:1}
+.app.desk{display:grid;grid-template-columns:minmax(0,1fr) 560px;grid-template-rows:52px minmax(0,1fr);grid-template-areas:"hdr hdr" "cv panel"}
+.app.phone{display:flex;flex-direction:column}
+.hdr{grid-area:hdr;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--bg);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;white-space:nowrap}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#26c6da,#1e88e5);display:grid;place-items:center}
+.dtab{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:9px;background:var(--accent);color:#fff;font-weight:600;white-space:nowrap}
+.hbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--border)!important;border-radius:9px;background:var(--bg);white-space:nowrap}
+.langs{display:flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.langs span{padding:7px 10px;font-weight:600;font-size:12.5px}
+.langs span.on{background:var(--accent);color:#fff}
+.sbar{height:40px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-weight:600;font-size:13px;background:var(--bg)}
+.app.phone .hdr{flex:0 0 46px}
+.cv{grid-area:cv;position:relative;margin:8px 0 8px 8px;border:1px solid var(--border);border-radius:12px;background:var(--canvas);background-image:radial-gradient(var(--dot) 1.1px,transparent 1.2px);background-size:20px 20px;overflow:hidden}
+.app.phone .cv{flex:0 0 190px;margin:0;border:0;border-radius:0;border-bottom:1px solid var(--border)}
+.diag{position:absolute;left:0;right:0;top:40px;height:300px;width:100%}
+.app.phone .diag{top:0;height:190px}
+.diag .shape{fill:var(--canvas);stroke:var(--sym);stroke-width:1.7}
+.diag .wire{fill:none;stroke:var(--wire);stroke-width:1.8;stroke-linejoin:round}
+.diag .btxt{fill:var(--sym);font-size:15px;font-weight:600;text-anchor:middle;font-family:var(--mono)}
+.diag .itxt{fill:var(--sym);font-size:26px;text-anchor:middle;font-family:"Cambria Math","STIX Two Math",Georgia,serif}
+.diag .vtxt{fill:var(--muted);font-size:12px;text-anchor:middle}
+.diag .vtxt.k{fill:var(--fg);font-weight:700}
+.diag .sgn{fill:var(--sym);font-size:14px;font-weight:700;text-anchor:middle}
+.diag .wl{fill:var(--fg);font-size:13px;font-weight:700;text-anchor:middle;font-style:italic}
+.diag .dot{fill:var(--wire)}
+.diag .halo{fill:none;stroke:transparent;stroke-width:12}
+.diag .blk.sel .shape{stroke:var(--accent);stroke-width:3}
+.diag .blk.sel .halo{stroke:var(--accent-soft)}
+.diag .ico{fill:none;stroke:var(--sym);stroke-width:2;stroke-linejoin:round}
+.plotcard{position:absolute;left:12px;right:12px;bottom:12px;height:320px;border:1px solid var(--border);border-radius:12px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.plothead{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--border);font-size:12.5px;white-space:nowrap}
+.plothead .ty{font-weight:700;font-size:12px;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
+.leg{display:inline-flex;align-items:center;gap:5px;font-size:12px}
+.leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid var(--accent)}
+.leg i.u{border-top:2px dashed var(--muted)}
+.pbox{position:relative;flex:1;min-height:0}
+.pbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.panel{grid-area:panel;display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg);margin:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.app.phone .panel{flex:1;margin:0;border:0;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(20,30,60,.12)}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--border);margin:7px auto 0;flex:0 0 auto}
+.ptabs{display:flex;align-items:center;gap:8px;padding:8px 10px 6px;flex:0 0 auto}
+.seg{display:flex;background:var(--bg3);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:6px 13px;border-radius:8px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button.on{background:var(--accent);color:#fff}
+.seg.sm button{padding:3px 9px;font-size:12px}
+.app.phone .ptabs .seg button{padding:6px 9px;font-size:12.5px}
+.pbody{flex:1;min-height:0;overflow-y:auto;padding:0 12px 14px;scrollbar-width:thin}
+.bhead{display:flex;align-items:center;gap:9px;padding:6px 0 10px}
+.bico{width:38px;height:30px;border-radius:7px;border:1.5px solid var(--fg);display:grid;place-items:center;flex:0 0 auto}
+.bico svg{width:30px;height:22px}
+.bname{font-weight:700;font-size:15px}
+.bout{margin-left:auto;font-size:12px;white-space:nowrap}
+.bout b{font-family:var(--mono)}
+.sec{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);margin:12px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.app.phone .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 7px;border-radius:999px;border:1px solid var(--border)!important;background:var(--bg)!important;font-weight:600;font-size:12.5px;white-space:nowrap;flex:0 0 auto}
+.chip svg{width:26px;height:16px}
+.chip svg path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.chip.on{background:var(--accent)!important;color:#fff;border-color:var(--accent)!important}
+.phrase{margin-top:12px;padding:9px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);font-size:13.5px;line-height:1.45}
+.phrase b{font-family:var(--mono)}
+.prev{position:relative;height:190px;margin-top:10px;border:1px solid var(--border);border-radius:10px;background:var(--canvas);touch-action:none}
+.app.phone .prev{height:160px}
+.prev canvas{position:absolute;inset:0;width:100%;height:100%}
+.prev .hint{position:absolute;right:8px;top:6px;font-size:11px;color:var(--muted);pointer-events:none}
+.evts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px}
+.evts .e{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;border:1px solid var(--evt);color:var(--evt);font-weight:700;font-family:var(--mono);font-size:11.5px}
+.row{display:grid;grid-template-columns:132px minmax(0,1fr) 78px 44px;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
+.app.phone .row{grid-template-columns:112px minmax(0,1fr) 70px 34px}
+.row .lb{font-weight:600;font-size:12.5px;display:flex;flex-direction:column;gap:3px}
+.row .lb .seg{align-self:flex-start}
+.row input[type=range]{width:100%;accent-color:var(--accent)}
+.row.glob input[type=range]{accent-color:var(--glob)}
+.fld{width:100%;border:1px solid var(--border);border-radius:7px;padding:4px 7px;background:var(--bg);text-align:right;font-family:var(--mono);font-size:12.5px}
+.row.glob .fld{border-color:var(--glob);background:var(--glob-soft);color:var(--glob);font-weight:700;text-align:center}
+.row.bad .fld{border-color:var(--err);background:var(--err-soft)}
+.row .un{font-size:12px;color:var(--muted);font-family:var(--mono)}
+.gnote{grid-column:1/-1;font-size:11.5px;color:var(--glob);margin-top:-2px}
+.enote{grid-column:1/-1;font-size:11.5px;color:var(--err);margin-top:-2px}
+.formbox{margin-top:12px;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--bg2)}
+.formbox .ttl{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.formbox code{display:block;margin-top:6px;font-family:var(--mono);font-size:13px;word-break:break-word}
+.tbtn{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid var(--border)!important;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--bg)!important;text-transform:none;letter-spacing:0;color:var(--fg)}
+.fx{width:100%;min-height:64px;margin-top:4px;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-family:var(--mono);font-size:13px;line-height:1.5;resize:vertical;background:var(--bg);outline:none}
+.fx:focus{border-color:var(--accent)}
+.fx.bad{border-color:var(--err);background:var(--err-soft)}
+.fxmsg{font-size:12px;margin-top:4px}
+.fxmsg.err{color:var(--err);font-weight:600}
+.fhelp{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.fhelp button{font-family:var(--mono);font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--border)!important;background:var(--bg)!important}
+.fhelp span{font-size:11.5px;color:var(--muted);align-self:center}
+.exs{display:grid;gap:5px;margin-top:8px}
+.exs button{text-align:left;padding:6px 9px;border-radius:8px;border:1px solid var(--border)!important;background:var(--bg)!important;font-size:12px}
+.exs button code{font-family:var(--mono);font-size:11.5px;color:var(--muted);display:block}
+.adv{margin-top:12px;font-size:12.5px}
+.adv summary{cursor:pointer;font-weight:700;color:var(--muted)}
+.adv .r2{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.adv input{width:70px;border:1px solid var(--border);border-radius:7px;padding:3px 7px;font-family:var(--mono);background:var(--bg)}
+.nu{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg2)}
+.nu label{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px}
+.nu input{border:1px solid var(--border);border-radius:7px;padding:4px 8px;background:var(--bg);font-family:var(--mono);font-size:13px;font-weight:700}
+.nu input.nm{width:56px;text-align:center}
+.nu input.un2{width:86px}
+.nu input.bad{border-color:var(--err);background:var(--err-soft)}
+.nu .ust{font-size:12px}
+.nu .ust.ok{color:var(--ok)}
+.nu .ust.warn{color:#e8590c;font-weight:600}
+.nu .ust.err{color:var(--err);font-weight:600}
+.row.ck{grid-template-columns:auto 1fr;padding:7px 0}
+.row.ck label{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:12.5px;cursor:pointer}
+.row.ck input{width:16px;height:16px;accent-color:var(--accent)}
+.row.off{opacity:.45}
+.slw{position:relative;display:block;height:26px}
+.slw input{position:relative;z-index:1;margin:5px 0 0}
+.slt{position:absolute;left:8px;right:8px;top:21px;height:5px;pointer-events:none}
+.slt i{position:absolute;top:0;width:1.5px;height:5px;margin-left:-.75px;background:var(--muted);opacity:.6}
+.slt i.z{background:var(--fg);opacity:.9;height:6px}
+.row.snapped .fld{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.row.glob.snapped .fld{border-color:var(--glob);box-shadow:0 0 0 3px var(--glob-soft)}
+.why{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.45}
+</style>
+</head>
+<body>
+<div class="review">
+  <strong>MOCKUP</strong><span class="t">Bloquitos — definir una entrada (bloque Source, pestaña Bloc) · v2</span>
+  <span class="grow"></span>
+  <span class="rl">Ejemplo</span><select id="rvEx">
+    <option value="echelon">Échelon (F a 1 s)</option><option value="rampe">Rampe</option><option value="sinus">Sinus</option>
+    <option value="creneau">Créneau</option><option value="trapeze">Trapèze</option><option value="trapeze1">Trapèze, un seul cycle</option><option value="sinus1">Sinus, un seul cycle</option><option value="impulsion">Impulsion</option><option value="constante">Constante</option>
+    <option value="formule">f(t) : échelon + perturbation</option><option value="formuleErr">f(t) con un error</option>
+  </select>
+  <button class="rb" id="rvDark">Oscuro</button>
+</div>
+<div class="stage" id="stage"></div>
+<div class="notes">
+  <div class="card">
+    <h3>Qué muestra</h3>
+    <ol>
+      <li><b>Una entrada es un bloque Source.</b> Se elige el tipo con las pastillas: Échelon, Rampe, Sinus, Créneau, Impulsion, Constante, o <b>f(t)</b> para escribir la fórmula. Cambiar de tipo cambia el bloque en el lugar (mismo cable, mismo nombre); el ícono del diagrama sigue.</li>
+      <li><b>v2 — Nombre y unidad a la vista</b>, arriba, bajo el título: «Nom du signal [u]» y «Unité [N]», con sugerencias de unidades. La unidad se deduce de F («✓ déduite de F»); si se escribe una de otra magnitud, aviso. El nombre va al cable, a la frase, a la leyenda y a los ejes; un nombre ya usado (x, v) da error.</li>
+      <li><b>v2 — Trapèze</b>: valeur basse/haute, départ, montée, palier haut, descente, période (como la fuente PULSE de SPICE; el Créneau es el caso sin montée ni descente). Cuatro poignées más la del período. Los ángulos también son instantes exactos.</li>
+      <li><b>v2 — «Un seul cycle»</b>, desmarcado por defecto, en Sinus, Créneau y Trapèze: un solo ciclo y después la valeur basse (o el décalage en el Sinus). Ejemplos «Trapèze, un seul cycle» y «Sinus, un seul cycle».</li>
+      <li><b>v2 — Deslizadores magnéticos</b>: se mueven libres (redondeados al paso del campo) pero se pegan a las graduaciones visibles bajo la barra (valores redondos: 0, 5, 10… N; segundos enteros; 45° en la fase) cuando pasan a menos de 2,5 % del ancho. Al pegarse, el campo se ilumina y en Android el teléfono vibra un instante. Maj (Shift) mantenido: sin imán. Las poignées de la vista previa también: instantes enteros, valores múltiplos de 5. Si se escribe un valor fuera del rango, el deslizador se agranda para contenerlo.</li>
+      <li><b>Una frase en francés</b> dice qué hace la entrada con los valores actuales: «u vaut 0 jusqu’à t = 1 s, puis F = 10 N.»</li>
+      <li><b>Vista previa grande</b> de u(t) sobre la duración de la simulación, con <b>poignées</b> que se arrastran (instante, valor, período, duración), como la característica de los no lineales.</li>
+      <li><b>Instants exacts</b> ◆: los instantes en que la entrada salta o hace un ángulo. El cálculo se detiene exactamente ahí (§11.2); verlo explica por qué un escalón cae justo en t = 1 s.</li>
+      <li><b>Réglages</b>: deslizador + campo + unidad. Un campo acepta un número, un nombre o una expresión. Con un nombre (<code>F</code>) se pone violeta: el deslizador cambia el parámetro global y lo dice.</li>
+      <li><b>Formule équivalente</b>: cada tipo es un formulario que escribe una fórmula de t, como las tarjetas de «Créer des données» de unditas. Se ve siempre; «Modifier comme formule» pasa el bloque a f(t) con esa fórmula.</li>
+      <li><b>f(t)</b>: el mismo lenguaje que los parámetros, más <code>t</code>, <code>step</code>, <code>ramp</code> y las comparaciones (0 o 1). Botones para insertar y ejemplos. Los instantes exactos salen solos de la fórmula.</li>
+      <li><b>La respuesta</b> x(t) se recalcula en vivo; la entrada u(t) va en punteado sobre el mismo gráfico, con su eje a la derecha.</li>
+      <li><b>Teléfono</b>: la hoja sube sobre el diagrama; las pastillas se desplazan de lado; las poignées son grandes.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h3>Para decidir</h3>
+    <ul>
+      <li>Tipos de la v1: el cahier tiene Échelon, Constante, Sinus, Rampe y Créneau. Este mockup agrega <b>Impulsion</b> (rectángulo; con «aire = 1» para acercarse a un Dirac) y <b>f(t)</b>.</li>
+      <li>Nombres de funciones: <code>step</code> y <code>ramp</code> (como unditas, en inglés como <code>sin</code>) o <code>echelon</code> y <code>rampe</code>.</li>
+      <li>Sinus: frecuencia en Hz por defecto, con el botón Période (como unditas).</li>
+      <li>¿La entrada se dibuja siempre con la respuesta, en punteado y con su eje? (este mockup: sí).</li>
+      <li>Varias entradas: un bloque por entrada y un Σ, o una sola f(t) con la suma. Las dos cosas funcionan.</li>
+    </ul>
+    <h3 class="sub">Probar</h3>
+    <ul>
+      <li>Arrastrar las poignées de la vista previa; la respuesta y la frase siguen.</li>
+      <li>Escribir <code>2*F</code> o <code>m*9.81</code> en un campo; escribir <code>G</code> (no existe) para ver el error.</li>
+      <li>«Modifier comme formule» y después editar la fórmula.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ====================================================================
+// Paramètres globaux (onglet Paramètres) et état de la source
+// ====================================================================
+const P = { F: 10, m: 2, c: 4, k: 40 };
+const PUNIT = { F: 'N', m: 'kg', c: 'N·s/m', k: 'N/m' };
+const PUSERS = { F: 'xf', m: '1/m, ω0, ξ', c: 'c, ξ', k: 'k, ω0, ξ' };
+const TEND = 8;
+const DEF = {
+  echelon:   { t0: '1', before: '0', after: 'F' },
+  rampe:     { t0: '1', v0: '0', slope: '5' },
+  sinus:     { A: '2', f: '0.5', T: '2', mode: 'f', phi: '0', off: '0', t0: '0', one: false },
+  creneau:   { low: '0', high: 'F', T: '4', r: '50', t0: '1', one: false },
+  trapeze:   { low: '0', high: 'F', t0: '1', tr: '0.5', pw: '1', tf: '0.5', T: '4', one: false },
+  impulsion: { H: 'F', t0: '1', d: '0.5' },
+  constante: { C: 'F' },
+  formule:   { fx: 'F*step(t - 1) + 2*sin(2*π*3*t)*step(t - 4)' },
+};
+const ST = { type: 'echelon', f: JSON.parse(JSON.stringify(DEF)), dark: false, name: 'u', unit: 'N', unitAuto: true, noSnap: false };
+const U = () => ST.unit || '?', NM = () => ST.name || '?';
+const OTHER_SIGNALS = ['x', 'v'];
+const TYPES = [
+  ['echelon', 'Échelon', 'M2 14H10V3H24'], ['rampe', 'Rampe', 'M2 14H8L24 3'], ['sinus', 'Sinus', 'M2 8.5C5 0 8 0 11 8.5S17 17 20 8.5 23 2 24 4'],
+  ['creneau', 'Créneau', 'M2 14H5V3H11V14H17V3H23'], ['trapeze', 'Trapèze', 'M2 14H5L9 3H15L19 14H24'], ['impulsion', 'Impulsion', 'M2 14H9V3H14V14H24'], ['constante', 'Constante', 'M2 8H24'],
+  ['formule', 'f(t)', ''],
+];
+const TNAME = Object.fromEntries(TYPES.map((t) => [t[0], t[1]]));
+
+// ====================================================================
+// Petit moteur d'expressions (t, paramètres, step, ramp, comparaisons)
+// ====================================================================
+const IDC = 'A-Za-z_\\u0391-\\u03A9\\u03B1-\\u03C9µ';
+const RE_ID = new RegExp(`^[${IDC}][${IDC}0-9]*`);
+const FNS = {
+  step: [1, (x) => (x >= 0 ? 1 : 0), 'échelon unité : 0 avant 0, 1 après'], ramp: [1, (x) => (x > 0 ? x : 0), 'rampe unité : 0 avant 0, puis x'],
+  sin: [1, Math.sin], cos: [1, Math.cos], exp: [1, Math.exp], abs: [1, Math.abs], sqrt: [1, Math.sqrt], log: [1, Math.log], sign: [1, Math.sign],
+  floor: [1, Math.floor], min: [2, Math.min], max: [2, Math.max], mod: [2, (a, b) => a - b * Math.floor(a / b)],
+};
+function tokenize(src) {
+  const T = []; let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    const rest = src.slice(i); let m;
+    if ((m = /^(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)/.exec(rest))) { T.push({ t: 'num', v: parseFloat(m[1]), s: i }); i += m[1].length; }
+    else if ((m = RE_ID.exec(rest))) { T.push({ t: 'id', v: m[0].replace(/µ/g, 'μ'), s: i }); i += m[0].length; }
+    else if ((m = /^(<=|>=|<|>)/.exec(rest))) { T.push({ t: 'cmp', v: m[1], s: i }); i += m[1].length; }
+    else if ('+-*/^(),'.includes(ch)) { T.push({ t: ch, s: i }); i++; }
+    else if (ch === ',' ) { i++; }
+    else throw { msg: `Caractère inattendu « ${ch} ».` };
+  }
+  return T;
+}
+function parse(src) {
+  if (/\d,\d/.test(src.replace(/\([^()]*\)/g, ''))) throw { msg: 'Virgule décimale : écrivez 2.5, avec un point.' };
+  const T = tokenize(src); let p = 0;
+  const peek = () => T[p], next = () => T[p++];
+  const fail = (msg) => { throw { msg }; };
+  function cmp() { let a = add(); while (peek() && peek().t === 'cmp') { const op = next().v; a = { k: 'cmp', op, a, b: add() }; } return a; }
+  function add() { let a = mul(); while (peek() && (peek().t === '+' || peek().t === '-')) { const op = next().t; a = { k: 'bin', op, a, b: mul() }; } return a; }
+  function mul() { let a = una(); while (peek() && (peek().t === '*' || peek().t === '/')) { const op = next().t; a = { k: 'bin', op, a, b: una() }; } return a; }
+  function una() { if (peek() && peek().t === '-') { next(); return { k: 'neg', a: una() }; } if (peek() && peek().t === '+') { next(); return una(); } return pw(); }
+  function pw() { const a = prim(); if (peek() && peek().t === '^') { next(); return { k: 'bin', op: '^', a, b: una() }; } return a; }
+  function prim() {
+    const t = next();
+    if (!t) fail('Expression incomplète.');
+    if (t.t === 'num') return { k: 'num', v: t.v };
+    if (t.t === 'id') {
+      if (peek() && peek().t === '(') {
+        next(); const args = [];
+        if (peek() && peek().t !== ')') { args.push(cmp()); while (peek() && peek().t === ',') { next(); args.push(cmp()); } }
+        const c = next(); if (!c || c.t !== ')') fail('Parenthèse « ) » manquante.');
+        if (!FNS[t.v]) fail(`Fonction inconnue « ${t.v} ». Fonctions : step, ramp, sin, cos, exp, abs, sqrt, min, max, mod…`);
+        if (FNS[t.v][0] !== args.length) fail(`${t.v} attend ${FNS[t.v][0]} argument${FNS[t.v][0] > 1 ? 's' : ''}.`);
+        return { k: 'call', f: t.v, args };
+      }
+      return { k: 'id', n: t.v };
+    }
+    if (t.t === '(') { const a = cmp(); const c = next(); if (!c || c.t !== ')') fail('Parenthèse « ) » manquante.'); return a; }
+    fail(`« ${t.t === 'cmp' ? t.v : t.t} » inattendu.`);
+  }
+  const a = cmp();
+  if (p < T.length) fail(`« ${T[p].v ?? T[p].t} » inattendu.`);
+  return a;
+}
+function ev(n, t) {
+  switch (n.k) {
+    case 'num': return n.v;
+    case 'id':
+      if (n.n === 't') { if (t == null) throw { msg: 't (le temps) n’a de sens que dans f(t).' }; return t; }
+      if (n.n === 'pi' || n.n === 'π') return Math.PI;
+      if (n.n in P) return P[n.n];
+      throw { msg: `« ${n.n} » n’est pas défini${n.n.length > 0 ? ' (ni paramètre ni fonction)' : ''}.` };
+    case 'neg': return -ev(n.a, t);
+    case 'bin': { const a = ev(n.a, t), b = ev(n.b, t); return n.op === '+' ? a + b : n.op === '-' ? a - b : n.op === '*' ? a * b : n.op === '/' ? a / b : Math.pow(a, b); }
+    case 'cmp': { const a = ev(n.a, t), b = ev(n.b, t); return (n.op === '<' ? a < b : n.op === '>' ? a > b : n.op === '<=' ? a <= b : a >= b) ? 1 : 0; }
+    case 'call': return FNS[n.f][1](...n.args.map((x) => ev(x, t)));
+  }
+  return NaN;
+}
+// expressions qui « commutent » : arguments de step et ramp, différences des comparaisons
+function switches(n, out) {
+  if (!n) return out;
+  if (n.k === 'call' && (n.f === 'step' || n.f === 'ramp')) out.push(n.args[0]);
+  if (n.k === 'cmp') out.push({ k: 'bin', op: '-', a: n.a, b: n.b });
+  if (n.k === 'call' && (n.f === 'min' || n.f === 'max')) out.push({ k: 'bin', op: '-', a: n.args[0], b: n.args[1] });
+  if (n.a) switches(n.a, out); if (n.b) switches(n.b, out); if (n.args) n.args.forEach((x) => switches(x, out));
+  return out;
+}
+function eventsOf(ast) {
+  const sw = switches(ast, []), out = [];
+  const N = 4000;
+  for (const s of sw) {
+    let prev = ev(s, 0);
+    if (prev === 0 && !out.some((x) => Math.abs(x) < 1e-6)) out.push(0);
+    for (let i = 1; i <= N; i++) {
+      const t = TEND * i / N, v = ev(s, t);
+      if ((prev < 0 && v >= 0) || (prev >= 0 && v < 0) || (prev > 0 && v <= 0)) {
+        let a = TEND * (i - 1) / N, b = t;
+        for (let k = 0; k < 40; k++) { const mid = (a + b) / 2, vm = ev(s, mid); if ((prev < 0) === (vm < 0) && vm !== 0) a = mid; else b = mid; }
+        const te = Math.round(b * 1e6) / 1e6;
+        if (te > 1e-9 && !out.some((x) => Math.abs(x - te) < 1e-4)) out.push(te);
+      }
+      prev = v;
+    }
+  }
+  return out.filter((x) => x > 0 && x < TEND).sort((a, b) => a - b);
+}
+
+// ====================================================================
+// Champs : valeur, formule équivalente, phrase
+// ====================================================================
+const isName = (s) => /^\s*[A-Za-zΑ-ωµ_][\wΑ-ω]*\s*$/.test(s) && s.trim() in P;
+function val(s) { try { const v = ev(parse(String(s)), null); if (!isFinite(v)) throw { msg: 'Valeur non définie.' }; return { v }; } catch (e) { return { err: e.msg || String(e) }; } }
+const isNum = (s) => /^\s*-?\d+(\.\d+)?\s*$/.test(s);
+const par = (s) => { s = String(s).trim(); return /^[\wπΑ-ω.]+$/.test(s) ? s : `(${s})`; };
+const fmtC = (v) => { if (v === 0) return '0'; const a = Math.abs(v); return a >= 1e5 || a < 1e-3 ? v.toExponential(2) : String(+v.toPrecision(4)); };
+const fmtFR = (v) => fmtC(v).replace('.', ',').replace('-', '−');
+const nv = (s) => { const r = val(s); return r.err ? NaN : r.v; };
+const tminus = (t0) => (isNum(t0) && +t0 === 0 ? 't' : `(t - ${String(t0).trim()})`);
+function formulaOf(type, f) {
+  switch (type) {
+    case 'echelon': { const st = isNum(f.t0) && +f.t0 === 0 ? 'step(t)' : `step(t - ${f.t0.trim()})`; return isNum(f.before) && +f.before === 0 ? `${par(f.after)}*${st}` : `${f.before.trim()} + (${f.after.trim()} - ${par(f.before)})*${st}`; }
+    case 'rampe': { const r = `${par(f.slope)}*ramp(${tminus(f.t0).replace(/^\(|\)$/g, '')})`; return isNum(f.v0) && +f.v0 === 0 ? r : `${f.v0.trim()} + ${r}`; }
+    case 'sinus': {
+      const arg = f.mode === 'f' ? `2*π*${par(f.f)}*${tminus(f.t0)}` : `2*π*${tminus(f.t0)}/${par(f.T)}`;
+      const ph = isNum(f.phi) && +f.phi === 0 ? '' : ` + ${par(f.phi)}*π/180`;
+      let s = `${par(f.A)}*sin(${arg}${ph})`;
+      const t00 = isNum(f.t0) && +f.t0 === 0;
+      if (f.one) {
+        const per = f.mode === 'f' ? (isNum(f.f) ? fmtC(1 / +f.f) : `1/${par(f.f)}`) : f.T.trim();
+        const end = isNum(f.t0) && /^[\d.]+$/.test(per) ? fmtC(+f.t0 + +per) : t00 ? per : `${par(f.t0)} + ${par(per)}`;
+        s += `${t00 ? '' : `*(t >= ${f.t0.trim()})`}*(t < ${end})`;
+      } else if (!t00) s += `*step(t - ${f.t0.trim()})`;
+      return isNum(f.off) && +f.off === 0 ? s : `${f.off.trim()} + ${s}`;
+    }
+    case 'creneau': {
+      const high = isNum(f.r) && isNum(f.T) ? fmtC(+f.r / 100 * +f.T) : `${par(f.r)}/100*${par(f.T)}`;
+      const end1 = isNum(f.t0) && /^[\d.]+$/.test(high) ? fmtC(+f.t0 + +high) : `${par(f.t0)} + ${par(high)}`;
+      const on = f.one ? `(t >= ${f.t0.trim()})*(t < ${end1})` : `(mod(t - ${f.t0.trim()}, ${f.T.trim()}) < ${high})*step(t - ${f.t0.trim()})`;
+      return isNum(f.low) && +f.low === 0 ? `${par(f.high)}*${on}` : `${f.low.trim()} + (${f.high.trim()} - ${par(f.low)})*${on}`;
+    }
+    case 'trapeze': {
+      const nums = ['t0', 'tr', 'pw', 'tf'].every((k) => isNum(f[k]));
+      const tau = f.one ? `(t - ${f.t0.trim()})` : `mod(t - ${f.t0.trim()}, ${f.T.trim()})`;
+      const span = nums ? fmtC(+f.tr + +f.pw + +f.tf) : `${par(f.tr)} + ${par(f.pw)} + ${par(f.tf)}`;
+      const down = f.one ? (nums ? `(${fmtC(+f.t0 + +f.tr + +f.pw + +f.tf)} - t)/${par(f.tf)}` : `(${par(f.t0)} + ${span} - t)/${par(f.tf)}`) : `(${span} - ${tau})/${par(f.tf)}`;
+      let shape = `max(0, min(min(${tau}/${par(f.tr)}, 1), ${down}))`;
+      if (!f.one) shape += `*step(t - ${f.t0.trim()})`;
+      return isNum(f.low) && +f.low === 0 ? `${par(f.high)}*${shape}` : `${f.low.trim()} + (${f.high.trim()} - ${par(f.low)})*${shape}`;
+    }
+    case 'impulsion': { const end = isNum(f.t0) && isNum(f.d) ? fmtC(+f.t0 + +f.d) : `${par(f.t0)} + ${par(f.d)}`; return `${par(f.H)}*(t >= ${f.t0.trim()})*(t < ${end})`; }
+    case 'constante': return f.C.trim();
+    case 'formule': return f.fx;
+  }
+}
+function phraseOf(type, f) {
+  const OUT_UNIT = U(), u = `<b>${NM()}</b>`;
+  const V = (s) => { const v = nv(s); const nm = isName(s) ? `<b>${s.trim()}</b> = ` : ''; return `${nm}${fmtFR(v)} ${OUT_UNIT}`; };
+  const S = (s) => `${fmtFR(nv(s))} s`;
+  switch (type) {
+    case 'echelon': return `${u} vaut ${V(f.before)} jusqu’à t = ${S(f.t0)}, puis ${V(f.after)}.`;
+    case 'rampe': { const p = nv(f.slope); return `${u} vaut ${V(f.v0)} jusqu’à t = ${S(f.t0)}, puis ${p >= 0 ? 'augmente' : 'diminue'} de ${fmtFR(Math.abs(p))} ${OUT_UNIT} par seconde.`; }
+    case 'sinus': { const A = nv(f.A), c = nv(f.off), fr = f.mode === 'f' ? nv(f.f) : 1 / nv(f.T); return f.one ? `${u} fait une seule oscillation entre ${fmtFR(c - A)} et ${fmtFR(c + A)} ${OUT_UNIT}, de t = ${S(f.t0)} à t = ${fmtFR(nv(f.t0) + 1 / fr)} s, puis vaut ${fmtFR(c)} ${OUT_UNIT}.` : `${u} oscille entre ${fmtFR(c - A)} et ${fmtFR(c + A)} ${OUT_UNIT}, ${fmtFR(fr)} fois par seconde (période ${fmtFR(1 / fr)} s)${nv(f.t0) > 0 ? `, à partir de t = ${S(f.t0)}` : ''}.`; }
+    case 'creneau': return f.one ? `${u} vaut ${V(f.high)} de t = ${S(f.t0)} à t = ${fmtFR(nv(f.t0) + nv(f.r) / 100 * nv(f.T))} s (un seul créneau), ${V(f.low)} ailleurs.` : `${u} alterne entre ${V(f.low)} et ${V(f.high)} : période ${S(f.T)}, en haut ${fmtFR(nv(f.r))} % du temps, à partir de t = ${S(f.t0)}.`;
+    case 'trapeze': return `${u} monte de ${V(f.low)} à ${V(f.high)} en ${S(f.tr)}, reste ${S(f.pw)} en haut, redescend en ${S(f.tf)}${f.one ? ` : une seule fois, à partir de t = ${S(f.t0)}` : ` ; recommence toutes les ${S(f.T)} à partir de t = ${S(f.t0)}`}.`;
+    case 'impulsion': { const H = nv(f.H), d = nv(f.d); return `${u} vaut ${V(f.H)} entre t = ${S(f.t0)} et t = ${fmtFR(nv(f.t0) + d)} s, 0 ailleurs. Aire : ${fmtFR(H * d)} ${OUT_UNIT}·s.`; }
+    case 'constante': return `${u} vaut ${V(f.C)} pendant toute la simulation.`;
+    case 'formule': return `${u}(t) est donnée par la formule ci-dessous.`;
+  }
+}
+// champs de chaque type : [clé, libellé, unité, min, max, pas, est un temps]
+const FIELDS = {
+  echelon: [['t0', 'Instant', 's', 0, 8, 0.1], ['before', 'Valeur avant', 'U', -20, 30, 0.5], ['after', 'Valeur après', 'U', -20, 30, 0.5]],
+  rampe: [['t0', 'Départ', 's', 0, 8, 0.1], ['v0', 'Valeur initiale', 'U', -20, 30, 0.5], ['slope', 'Pente', 'U/s', -20, 20, 0.5]],
+  sinus: [['A', 'Amplitude', 'U', 0, 20, 0.1], ['fT', '', '', 0, 0, 0], ['one'], ['phi', 'Phase', '°', -180, 180, 5], ['off', 'Décalage', 'U', -20, 20, 0.5], ['t0', 'Départ', 's', 0, 8, 0.1]],
+  creneau: [['low', 'Valeur basse', 'U', -20, 30, 0.5], ['high', 'Valeur haute', 'U', -20, 30, 0.5], ['T', 'Période', 's', 0.2, 8, 0.1], ['one'], ['r', 'Rapport cyclique', '%', 1, 99, 1], ['t0', 'Départ', 's', 0, 8, 0.1]],
+  trapeze: [['low', 'Valeur basse', 'U', -20, 30, 0.5], ['high', 'Valeur haute', 'U', -20, 30, 0.5], ['t0', 'Départ', 's', 0, 8, 0.1], ['tr', 'Montée', 's', 0.05, 4, 0.05], ['pw', 'Palier haut', 's', 0, 6, 0.1], ['tf', 'Descente', 's', 0.05, 4, 0.05], ['T', 'Période', 's', 0.5, 8, 0.1], ['one']],
+  impulsion: [['H', 'Hauteur', 'U', -20, 30, 0.5], ['t0', 'Début', 's', 0, 8, 0.1], ['d', 'Durée', 's', 0.05, 4, 0.05]],
+  constante: [['C', 'Valeur', 'U', -20, 30, 0.5]],
+};
+const unitOf = (u) => (u === 'U' ? U() : u === 'U/s' ? U() + '/s' : u);
+// ---------- curseurs magnétiques ----------
+function magnets(mn, mx, unit) {
+  const step = unit === '°' ? 45 : niceStep((mx - mn) / 8), out = new Set();
+  for (let v = Math.ceil(mn / step - 1e-9) * step; v <= mx + 1e-9; v += step) out.add(+v.toFixed(6));
+  if (mn <= 0 && mx >= 0) out.add(0);
+  return [...out].sort((a, b) => a - b);
+}
+function magnetize(sl, raw) {
+  const mn = +sl.dataset.mn, mx = +sl.dataset.mx, st = +sl.dataset.st;
+  const fine = +(Math.round(raw / st) * st).toFixed(6);
+  if (ST.noSnap) return { v: fine, snap: false };
+  let best = null, bd = (mx - mn) * 0.025;
+  for (const m of magnets(mn, mx, sl.dataset.u)) { const d = Math.abs(raw - m); if (d < bd) { bd = d; best = m; } }
+  return best == null ? { v: fine, snap: false } : { v: best, snap: true };
+}
+window.addEventListener('keydown', (e) => { if (e.key === 'Shift') ST.noSnap = true; });
+window.addEventListener('keyup', (e) => { if (e.key === 'Shift') ST.noSnap = false; });
+function setField(key, v) {
+  const f = ST.f[ST.type];
+  const s = f[key];
+  if (isName(s)) P[s.trim()] = v;
+  else f[key] = String(+v.toFixed(4));
+}
+
+// ====================================================================
+// Modèle courant
+// ====================================================================
+let CUR = null;
+function compute() {
+  const f = ST.f[ST.type];
+  const fx = formulaOf(ST.type, f);
+  const fieldErr = {};
+  if (FIELDS[ST.type]) for (const [k] of FIELDS[ST.type]) { if (k === 'fT' || k === 'one') continue; const r = val(f[k]); if (r.err) fieldErr[k] = r.err; }
+  if (ST.type === 'sinus') { const k = f.mode === 'f' ? 'f' : 'T'; const r = val(f[k]); if (r.err) fieldErr.fT = r.err; }
+  if (ST.type === 'trapeze' && !Object.keys(fieldErr).length) {
+    if (nv(f.tr) <= 0) fieldErr.tr = 'La montée doit durer plus de 0 s (pour un saut, utilisez Créneau).';
+    if (nv(f.tf) <= 0) fieldErr.tf = 'La descente doit durer plus de 0 s (pour un saut, utilisez Créneau).';
+    if (nv(f.pw) < 0) fieldErr.pw = 'Le palier ne peut pas être négatif.';
+    const sp = nv(f.tr) + nv(f.pw) + nv(f.tf);
+    if (!f.one && nv(f.T) < sp - 1e-9) fieldErr.T = `La période (${fmtFR(nv(f.T))} s) doit durer au moins montée + palier + descente = ${fmtFR(sp)} s.`;
+  }
+  let ast = null, err = null, events = [];
+  try { ast = parse(fx); ev(ast, 0); events = eventsOf(ast); } catch (e) { err = e.msg || String(e); ast = null; }
+  if (Object.keys(fieldErr).length && !err) err = 'champ';
+  const u = (t) => ev(ast, t);
+  const N = 800, us = [];
+  if (ast) for (let i = 0; i <= N; i++) us.push(u(TEND * i / N));
+  CUR = { fx, ast, err, fieldErr, events, us, u, x: ast ? simulate(u) : (CUR && CUR.x), stale: !ast };
+}
+const DT = 0.004;
+function simulate(u) {
+  const { m, c, k } = P; if (m <= 0) return null;
+  const N = Math.round(TEND / DT), xs = new Float64Array(N + 1); let x = 0, v = 0;
+  const f = (t, x, v) => [v, (u(t) - c * v - k * x) / m];
+  for (let i = 1; i <= N; i++) {
+    const t = (i - 1) * DT;
+    const k1 = f(t, x, v), k2 = f(t + DT / 2, x + DT / 2 * k1[0], v + DT / 2 * k1[1]), k3 = f(t + DT / 2, x + DT / 2 * k2[0], v + DT / 2 * k2[1]), k4 = f(t + DT, x + DT * k3[0], v + DT * k3[1]);
+    x += DT / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]); v += DT / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]); xs[i] = x;
+  }
+  return xs;
+}
+
+// ====================================================================
+// Poignées de la vue d'ensemble
+// ====================================================================
+function handles() {
+  const f = ST.f[ST.type], n = nv;
+  const H = [];
+  switch (ST.type) {
+    case 'echelon':
+      H.push({ p: () => [n(f.t0), n(f.after)], set: (t, u) => { setField('t0', clampT(t)); setField('after', snap(u)); }, cur: 'move' });
+      H.push({ p: () => [Math.min(0.35, n(f.t0) / 2), n(f.before)], set: (t, u) => setField('before', snap(u)), cur: 'ns-resize' });
+      break;
+    case 'rampe':
+      H.push({ p: () => [n(f.t0), n(f.v0)], set: (t, u) => { setField('t0', clampT(t)); setField('v0', snap(u)); }, cur: 'move' });
+      H.push({ p: () => [n(f.t0) + 2, n(f.v0) + 2 * n(f.slope)], set: (t, u) => setField('slope', snap((u - n(f.v0)) / 2)), cur: 'ns-resize' });
+      break;
+    case 'sinus': {
+      const T = f.mode === 'f' ? 1 / n(f.f) : n(f.T), phr = n(f.phi) * Math.PI / 180;
+      let tp = n(f.t0) + T * ((0.25 - phr / (2 * Math.PI)) % 1 + 1) % 1;
+      H.push({ p: () => [tp, n(f.off) + n(f.A)], set: (t, u) => { setField('A', Math.max(0, snap(u - n(f.off)))); const nT = Math.max(0.2, 4 * (t - n(f.t0))); if (f.mode === 'f') setField('f', +(1 / nT).toFixed(3)); else setField('T', +nT.toFixed(2)); }, cur: 'move' });
+      H.push({ p: () => [n(f.t0), n(f.off)], set: (t, u) => { setField('t0', clampT(t)); setField('off', snap(u)); }, cur: 'move' });
+      break;
+    }
+    case 'creneau': {
+      const T = n(f.T), t0 = n(f.t0);
+      H.push({ p: () => [t0, n(f.high)], set: (t, u) => { setField('t0', clampT(t)); setField('high', snap(u)); }, cur: 'move' });
+      H.push({ p: () => [t0 + n(f.r) / 100 * T, n(f.high)], set: (t) => setField('r', Math.round(Math.min(99, Math.max(1, (t - t0) / T * 100)))), cur: 'ew-resize' });
+      H.push({ p: () => [t0 + T, n(f.low)], set: (t, u) => { setField('T', Math.max(0.2, +(t - t0).toFixed(1))); setField('low', snap(u)); }, cur: 'move' });
+      break;
+    }
+    case 'trapeze': {
+      const t0 = n(f.t0), tr = n(f.tr), pw = n(f.pw), tf = n(f.tf);
+      H.push({ p: () => [t0, n(f.low)], set: (t, u) => { setField('t0', clampT(t)); setField('low', snap(u)); }, cur: 'move' });
+      H.push({ p: () => [t0 + tr, n(f.high)], set: (t, u) => { setField('tr', Math.max(0.05, +(t - t0).toFixed(2))); setField('high', snap(u)); }, cur: 'move' });
+      H.push({ p: () => [t0 + tr + pw, n(f.high)], set: (t) => setField('pw', Math.max(0, +(t - t0 - tr).toFixed(2))), cur: 'ew-resize' });
+      H.push({ p: () => [t0 + tr + pw + tf, n(f.low)], set: (t) => setField('tf', Math.max(0.05, +(t - t0 - tr - pw).toFixed(2))), cur: 'ew-resize' });
+      if (!f.one) H.push({ p: () => [t0 + n(f.T), n(f.low)], set: (t) => setField('T', Math.max(0.5, +(t - t0).toFixed(1))), cur: 'ew-resize' });
+      break;
+    }
+    case 'impulsion':
+      H.push({ p: () => [n(f.t0), n(f.H)], set: (t, u) => { setField('t0', clampT(t)); setField('H', snap(u)); }, cur: 'move' });
+      H.push({ p: () => [n(f.t0) + n(f.d), n(f.H)], set: (t) => setField('d', Math.max(0.05, +(t - n(f.t0)).toFixed(2))), cur: 'ew-resize' });
+      break;
+    case 'constante':
+      H.push({ p: () => [TEND / 2, n(f.C)], set: (t, u) => setField('C', snap(u)), cur: 'ns-resize' });
+      break;
+  }
+  return H;
+}
+const snap = (u) => { const m = Math.round(u / 5) * 5; return !ST.noSnap && Math.abs(u - m) < 0.6 ? m : Math.round(u * 2) / 2; };
+const clampT = (t) => { const m = Math.round(t); const r = !ST.noSnap && Math.abs(t - m) < 0.12 ? m : Math.round(t * 10) / 10; return Math.min(TEND - 0.1, Math.max(0, r)); };
+
+// ====================================================================
+// Rendu
+// ====================================================================
+const LOGO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="7" height="8" rx="1.5"/><rect x="14.5" y="8" width="7" height="8" rx="1.5"/><path d="M9.5 12h5"/></svg>';
+const SCREENS = [
+  { id: 'desk', w: 1280, h: 760, phone: false, lab: '<b>Computadora</b> — bloque Source seleccionado, pestaña Bloc' },
+  { id: 'phone', w: 390, h: 844, phone: true, lab: '<b>Teléfono</b> — hoja sobre el diagrama' },
+];
+const INST = [];
+function diagramSVG() {
+  const blk = (id, x, y, w, h, inner, cls = '') => `<g class="blk ${cls}" data-b="${id}"><rect class="halo" x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" rx="9"/><rect class="shape" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>${inner}</g>`;
+  return `<svg class="diag" viewBox="0 0 660 300" preserveAspectRatio="xMidYMid meet">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--wire)"/></marker></defs>
+  <path class="wire" d="M84 134H132" marker-end="url(#ar)"/><path class="wire" d="M166 134H194" marker-end="url(#ar)"/><path class="wire" d="M260 134H294" marker-end="url(#ar)"/>
+  <path class="wire" d="M352 134H408" marker-end="url(#ar)"/><path class="wire" d="M466 134H598" marker-end="url(#ar)"/><path class="wire" d="M520 134V48H366" marker-end="url(#ar)"/>
+  <path class="wire" d="M300 48H150V116" marker-end="url(#ar)"/><path class="wire" d="M380 134V232H366" marker-end="url(#ar)"/><path class="wire" d="M300 232H150V152" marker-end="url(#ar)"/>
+  <circle class="dot" cx="380" cy="134" r="3.5"/><circle class="dot" cx="520" cy="134" r="3.5"/>
+  <circle class="shape" cx="150" cy="134" r="16"/><text class="sgn" x="150" y="139">Σ</text>
+  <text class="sgn" x="126" y="126">+</text><text class="sgn" x="164" y="110">−</text><text class="sgn" x="164" y="168">−</text>
+  <text class="wl" data-wl="1" x="108" y="126">u</text><text class="wl" x="392" y="126">v</text><text class="wl" x="612" y="139">x</text>
+  ${blk('src', 20, 110, 64, 48, '<g class="srcico"></g>', 'sel')}
+  ${blk('g1', 196, 110, 64, 48, '<text class="btxt" x="228" y="139">1/m</text>')}
+  ${blk('iv', 296, 110, 56, 48, '<text class="itxt" x="324" y="144">∫</text>')}
+  ${blk('ix', 410, 110, 56, 48, '<text class="itxt" x="438" y="144">∫</text>')}
+  ${blk('gc', 300, 208, 64, 48, '<text class="btxt" x="332" y="237">c</text>')}
+  ${blk('gk', 300, 24, 64, 48, '<text class="btxt" x="332" y="53">k</text>')}
+  <text class="vtxt k" data-v1="src" x="52" y="178"></text><text class="vtxt" data-v2="src" x="52" y="193"></text>
+</svg>`;
+}
+function buildInstance(sc) {
+  const dev = document.createElement('div'); dev.className = 'dev';
+  dev.innerHTML = `<div class="lab">${sc.lab}</div><div class="holder"><div class="screen ${sc.phone ? 'phone' : 'desk'}" style="width:${sc.w}px;height:${sc.h}px"><div class="app ${sc.phone ? 'phone' : 'desk'}" lang="fr"></div></div></div>`;
+  document.getElementById('stage').appendChild(dev);
+  const root = dev.querySelector('.app');
+  const panel = `<div class="panel">${sc.phone ? '<div class="grab"></div>' : ''}<div class="ptabs"><div class="seg">${['Bloc', 'Paramètres', 'Tracés', 'Simulation'].map((n) => `<button class="${n === 'Bloc' ? 'on' : ''}">${n}</button>`).join('')}</div></div><div class="pbody"></div></div>`;
+  root.innerHTML = sc.phone
+    ? `<div class="sbar"><span>9:41</span><span>▮▮▮ ◔</span></div><div class="hdr"><div class="brand"><div class="logo">${LOGO}</div></div><span class="dtab">Schéma 1</span><span class="grow"></span><button class="hbtn">↶</button><button class="hbtn">▶</button><button class="hbtn">⋯</button></div><div class="cv">${diagramSVG()}</div>${panel}`
+    : `<div class="hdr"><div class="brand"><div class="logo">${LOGO}</div>Bloquitos</div><span class="dtab">Schéma 1</span><span class="grow"></span><button class="hbtn">↶</button><button class="hbtn">↷</button><div class="langs"><span class="on">FR</span><span>EN</span><span>ES</span></div></div>
+       <div class="cv">${diagramSVG()}<div class="plotcard"><div class="plothead"><span class="ty">1 · Temporel</span><b>x(t)</b><span class="muted">réponse à u(t)</span><span class="grow"></span><span class="leg"><i></i>x [m]</span><span class="leg ul"><i class="u"></i>u [N]</span></div><div class="pbox"><canvas></canvas></div></div></div>${panel}`;
+  const inst = { sc, dev, root, phone: sc.phone, body: root.querySelector('.pbody'), svg: root.querySelector('.diag'), plot: root.querySelector('.plotcard canvas') };
+  INST.push(inst);
+  wire(inst);
+}
+const iconPath = (type) => (TYPES.find((t) => t[0] === type) || [])[2];
+function chipsHTML() {
+  return TYPES.map(([k, lab, d]) => `<button class="chip ${ST.type === k ? 'on' : ''}" data-type="${k}">${d ? `<svg viewBox="0 0 26 17"><path d="${d}"/></svg>` : '<b class="mono" style="font-size:12px">f(t)</b>'}${d ? lab : ''}</button>`).join('');
+}
+function rowHTML(key, lab, unit, mn, mx, st, inst) {
+  const f = ST.f[ST.type];
+  if (key === 'one') {
+    const after = ST.type === 'sinus' ? 'puis la valeur du décalage' : 'puis la valeur basse';
+    return `<div class="row ck"><label><input type="checkbox" data-one="1" ${f.one ? 'checked' : ''}>Un seul cycle</label><span class="muted" style="font-size:12px">${f.one ? after + ' jusqu’à la fin' : 'décoché : le signal se répète'}</span></div>`;
+  }
+  unit = unitOf(unit);
+  const off = ST.type === 'trapeze' && key === 'T' && f.one;
+  let s = f[key], labHTML = lab;
+  if (key === 'fT') {
+    const mode = f.mode; key = mode === 'f' ? 'f' : 'T'; s = f[key];
+    labHTML = `<div class="seg sm"><button data-mode="f" class="${mode === 'f' ? 'on' : ''}">Fréquence</button><button data-mode="T" class="${mode === 'T' ? 'on' : ''}">Période</button></div>`;
+    unit = mode === 'f' ? 'Hz' : 's'; [mn, mx, st] = mode === 'f' ? [0.05, 5, 0.05] : [0.2, 20, 0.1];
+  }
+  const r = val(s), glob = isName(s), own = CUR && CUR.fieldErr[key] && !r.err ? CUR.fieldErr[key] : null, bad = !!r.err || !!own;
+  if (!r.err) { if (r.v > mx) mx = niceStep(r.v) * Math.ceil(r.v * 1.25 / niceStep(r.v)); if (r.v < mn) mn = -niceStep(-r.v) * Math.ceil(-r.v * 1.25 / niceStep(-r.v)); }
+  const v = r.err ? mn : r.v;
+  const note = own ? `<div class="enote">${own}</div>` : off ? '<div class="gnote" style="color:var(--muted)">Sans effet avec « Un seul cycle ».</div>' : glob ? `<div class="gnote">Paramètre <b>${s.trim()}</b> = ${fmtFR(P[s.trim()])} ${PUNIT[s.trim()]} (onglet Paramètres) · utilisé aussi par ${PUSERS[s.trim()]} · le curseur le modifie partout</div>` : r.err ? `<div class="enote">${r.err}</div>` : !isNum(s) ? `<div class="gnote" style="color:var(--muted)">= ${fmtFR(r.v)} ${unit}</div>` : '';
+  const ticks = magnets(mn, mx, unit).map((m) => `<i class="${m === 0 ? 'z' : ''}" style="left:${((m - mn) / (mx - mn) * 100).toFixed(2)}%"></i>`).join('');
+  return `<div class="row ${glob ? 'glob' : ''} ${bad ? 'bad' : ''} ${off ? 'off' : ''}"><div class="lb">${labHTML}</div><span class="slw"><input type="range" min="${mn}" max="${mx}" step="any" value="${v}" data-sl="${key}" data-mn="${mn}" data-mx="${mx}" data-st="${st}" data-u="${unit}" title="Les graduations sont magnétiques · Maj : sans aimant"><span class="slt">${ticks}</span></span><input class="fld" value="${s.replace(/"/g, '&quot;')}" data-fld="${key}" spellcheck="false"><span class="un">${unit}</span>${note}</div>`;
+}
+function renderBody(inst) {
+  if (inst.body.contains(document.activeElement) && document.activeElement.matches('input[type=text],input.fld,textarea')) return renderLive(inst);
+  const f = ST.f[ST.type];
+  const fields = ST.type === 'formule'
+    ? `<div class="sec">Formule de u(t)</div><textarea class="fx ${CUR.err ? 'bad' : ''}" data-fx="1" spellcheck="false">${f.fx}</textarea>
+       <div class="fxmsg ${CUR.err ? 'err' : 'muted'}">${CUR.err ? CUR.err : 'Même langage que les paramètres, avec t (le temps).'}</div>
+       <div class="fhelp"><span>Insérer :</span>${['step(t - 1)', 'ramp(t - 1)', 'sin(2*π*f*t)', 'mod(t, T)', '(t > 2)', 'F', 'π'].map((x) => `<button data-ins="${x}">${x}</button>`).join('')}</div>
+       <div class="why"><b>step(x)</b> vaut 0 avant 0 et 1 après ; <b>ramp(x)</b> vaut 0 avant 0, puis x ; une comparaison <b>(t > 2)</b> vaut 1 si elle est vraie, 0 sinon. Les instants exacts ◆ sont trouvés dans la formule.</div>
+       <div class="sec">Exemples</div><div class="exs">${[
+         ['Échelon, puis perturbation sinusoïdale', 'F*step(t - 1) + 2*sin(2*π*3*t)*step(t - 4)'],
+         ['Deux échelons (aller-retour)', 'F*step(t - 1) - F*step(t - 4)'],
+         ['Rampe qui plafonne à F', 'min(5*ramp(t - 1), F)'],
+         ['Force qui décroît', 'F*exp(-t/2)'],
+       ].map(([a, b]) => `<button data-ex="${b.replace(/"/g, '&quot;')}">${a}<code>${b}</code></button>`).join('')}</div>`
+    : `<div class="sec">Réglages</div>${FIELDS[ST.type].map((r) => rowHTML(...r, inst)).join('')}`;
+  inst.body.innerHTML = `
+    <div class="bhead"><div class="bico"><svg viewBox="0 0 26 17">${iconPath(ST.type) ? `<path d="${iconPath(ST.type)}" fill="none" stroke="currentColor" stroke-width="2"/>` : '<text x="13" y="13" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">f(t)</text>'}</svg></div>
+      <div><div class="bname">Entrée</div><div class="muted" style="font-size:12px">Source · ${TNAME[ST.type]}</div></div><span class="bout muted">sortie → Σ</span></div>
+    <div class="nu"><label>Nom du signal <input class="nm" data-name="1" value="${ST.name}" spellcheck="false"></label>
+      <label>Unité <input class="un2" data-unit="1" value="${ST.unit}" list="ulist" spellcheck="false"></label><datalist id="ulist">${['N', 'kN', 'mN', 'N·m', 'm', 'm/s', 'rad', 'rad/s', 'V', 'A', 'W', 'K', '°C', 'Pa', 'bar'].map((x) => `<option value="${x}">`).join('')}</datalist>
+      <span class="ust" data-live="ust"></span></div>
+    <div class="sec" style="margin-top:2px">Type</div><div class="chips">${chipsHTML()}</div>
+    <div class="phrase" data-live="phrase"></div>
+    <div class="prev"><canvas></canvas><span class="hint">${ST.type === 'formule' ? '' : 'glissez les points'}</span></div>
+    <div class="evts" data-live="evts"></div>
+    ${fields}
+    ${ST.type !== 'formule' ? `<div class="formbox"><div class="ttl">Formule équivalente<span class="grow"></span><button class="tbtn" data-act="toformula">Modifier comme formule</button></div><code data-live="fx"></code></div>` : ''}
+    ${ST.type === 'impulsion' ? `<div class="why">Une impulsion de Dirac ne se simule pas : une impulsion courte d’aire 1 s’en approche. <button class="tbtn" data-act="aire1">Aire = 1</button></div>` : ''}
+`;
+  renderLive(inst);
+}
+const UDIM = { N: 'F', kN: 'F', mN: 'F', 'N·m': 'C', m: 'L', 'm/s': 'V', rad: '1', 'rad/s': 'W', V: 'U', A: 'I', W: 'P', K: 'T', '°C': 'T', Pa: 'p', bar: 'p', kg: 'M', s: 'S', 'N·s/m': 'D', 'N/m': 'R' };
+function unitStatus() {
+  const f = ST.f[ST.type];
+  const nameBad = !/^[A-Za-zΑ-ω_][\wΑ-ω]*$/.test(ST.name) ? 'Nom invalide : lettres, chiffres et _.' : OTHER_SIGNALS.includes(ST.name) ? `« ${ST.name} » est déjà le nom d’un autre signal.` : null;
+  if (nameBad) return { cls: 'err', t: nameBad, nameBad: true };
+  if (!(ST.unit in UDIM)) return { cls: 'err', t: `Unité inconnue « ${ST.unit} » : cherchez-la par son nom (« force », « pression »…).`, unitBad: true };
+  const ref = Object.values(f).find((x) => typeof x === 'string' && isName(x));
+  if (ref && UDIM[ST.unit] !== UDIM[PUNIT[ref.trim()]]) return { cls: 'warn', t: `⚠ ${ref.trim()} est en ${PUNIT[ref.trim()]} : ${ST.unit} ne correspond pas.` };
+  if (ref && ST.unitAuto) return { cls: 'ok', t: `✓ déduite de ${ref.trim()}` };
+  return { cls: 'ok', t: ST.unitAuto ? '' : '✓ écrite à la main' };
+}
+function renderLive(inst) {
+  const q = (s) => inst.body.querySelector(s);
+  const us = unitStatus(), ue = q('[data-live="ust"]');
+  if (ue) { ue.className = 'ust ' + us.cls; ue.textContent = us.t; }
+  const ni = q('[data-name]'), ui = q('[data-unit]');
+  if (ni) { ni.classList.toggle('bad', !!us.nameBad); if (document.activeElement !== ni) ni.value = ST.name; }
+  if (ui) { ui.classList.toggle('bad', !!us.unitBad); if (document.activeElement !== ui) ui.value = ST.unit; }
+  inst.body.querySelectorAll('.row:not(.ck) .un').forEach((el, i) => { const k = (FIELDS[ST.type] || []).filter((r) => r[0] !== 'one')[i]; if (k && k[2] && k[2][0] === 'U') el.textContent = unitOf(k[2]); });
+  const ph = q('[data-live="phrase"]'); if (ph) ph.innerHTML = CUR.err && CUR.err !== 'champ' ? '<span style="color:var(--err)">La formule contient une erreur : la simulation garde la dernière version valide.</span>' : CUR.err === 'champ' ? '<span style="color:var(--err)">Un champ contient une erreur.</span>' : phraseOf(ST.type, ST.f[ST.type]);
+  const evs = q('[data-live="evts"]'); if (evs) evs.innerHTML = !CUR.ast ? '' : CUR.events.length ? `<span class="muted">Instants exacts :</span>${CUR.events.map((t) => `<span class="e">◆ ${fmtFR(t)} s</span>`).join('')}<span class="muted">— le calcul s’arrête exactement à ces instants.</span>` : '<span class="muted">Aucun instant particulier : la entrée est continue.</span>'.replace('la entrée', 'l’entrée');
+  const fx = q('[data-live="fx"]'); if (fx) fx.textContent = CUR.fx;
+  const ta = q('[data-fx]'); if (ta) { ta.classList.toggle('bad', !!CUR.err); const m = q('.fxmsg'); m.className = 'fxmsg ' + (CUR.err ? 'err' : 'muted'); m.textContent = CUR.err || 'Même langage que les paramètres, avec t (le temps).'; }
+  inst.body.querySelectorAll('[data-sl]').forEach((sl) => { if (document.activeElement !== sl) { const r = val(ST.f[ST.type][sl.dataset.sl]); if (!r.err) sl.value = r.v; } });
+  inst.body.querySelectorAll('[data-fld]').forEach((fl) => { if (document.activeElement !== fl) fl.value = ST.f[ST.type][fl.dataset.fld]; });
+  inst.body.querySelectorAll('.row').forEach((row) => {
+    const fl = row.querySelector('[data-fld]'); if (!fl) return;
+    const s = ST.f[ST.type][fl.dataset.fld], note = row.querySelector('.gnote');
+    if (note && isName(s)) note.innerHTML = `Paramètre <b>${s.trim()}</b> = ${fmtFR(P[s.trim()])} ${PUNIT[s.trim()]} (onglet Paramètres) · utilisé aussi par ${PUSERS[s.trim()]} · le curseur le modifie partout`;
+  });
+  drawPrev(inst);
+}
+function renderDiagram(inst) {
+  const g = inst.svg.querySelector('.srcico'); const d = iconPath(ST.type);
+  g.innerHTML = d ? `<g transform="translate(26 122) scale(1.25)"><path class="ico" d="${d}"/></g>` : '<text class="btxt" x="52" y="139">f(t)</text>';
+  const f = ST.f[ST.type];
+  const short = {
+    echelon: () => `${fmtFR(nv(f.before))} → ${fmtFR(nv(f.after))} ${OUT_UNIT} à ${fmtFR(nv(f.t0))} s`, rampe: () => `${fmtFR(nv(f.slope))} ${OUT_UNIT}/s dès ${fmtFR(nv(f.t0))} s`,
+    sinus: () => `± ${fmtFR(nv(f.A))} ${OUT_UNIT}, ${fmtFR(f.mode === 'f' ? nv(f.f) : 1 / nv(f.T))} Hz`, creneau: () => `${fmtFR(nv(f.low))} / ${fmtFR(nv(f.high))} ${OUT_UNIT}, T = ${fmtFR(nv(f.T))} s`, trapeze: () => `${fmtFR(nv(f.low))} / ${fmtFR(nv(f.high))} ${OUT_UNIT}, ${fmtFR(nv(f.tr))}–${fmtFR(nv(f.pw))}–${fmtFR(nv(f.tf))} s`,
+    impulsion: () => `${fmtFR(nv(f.H))} ${OUT_UNIT} pendant ${fmtFR(nv(f.d))} s`, constante: () => `${fmtFR(nv(f.C))} ${OUT_UNIT}`, formule: () => 'formule',
+  }[ST.type];
+  inst.svg.querySelector('[data-v1="src"]').textContent = TNAME[ST.type] + (f.one ? ' ×1' : '');
+  inst.svg.querySelector('[data-wl]').textContent = NM();
+  const lg = inst.root.querySelector('.leg.ul'); if (lg) lg.innerHTML = `<i class="u"></i>${NM()} [${U()}]`;
+  const OUT_UNIT = U();
+  inst.svg.querySelector('[data-v2="src"]').textContent = CUR.err ? 'erreur' : short();
+}
+function axes(g, W, H, L, R, T, B, lo, hi, col, rightLabel) {
+  const pw = W - L - R, ph = H - T - B;
+  const X = (t) => L + t / TEND * pw, Y = (y) => T + (hi - y) / (hi - lo) * ph;
+  g.font = '11px system-ui,sans-serif'; g.lineWidth = 1;
+  const step = niceStep((hi - lo) / 4);
+  for (let y = Math.ceil(lo / step) * step; y <= hi + 1e-9; y += step) { g.strokeStyle = col('--grid'); g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(L + pw, Y(y)); g.stroke(); g.fillStyle = col('--muted'); g.textAlign = 'right'; g.fillText(fmtFR(+y.toPrecision(3)), L - 6, Y(y) + 4); }
+  for (let t = 0; t <= TEND; t += 1) { g.strokeStyle = col('--grid'); g.beginPath(); g.moveTo(X(t), T); g.lineTo(X(t), T + ph); g.stroke(); g.fillStyle = col('--muted'); g.textAlign = 'center'; g.fillText(String(t), X(t), T + ph + 15); }
+  g.strokeStyle = col('--axis'); g.strokeRect(L, T, pw, ph);
+  return { X, Y, pw, ph };
+}
+function niceStep(r) { const p = Math.pow(10, Math.floor(Math.log10(r))), q = r / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; }
+function range(arr, incl0) { let lo = Infinity, hi = -Infinity; for (const v of arr) { if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } if (incl0) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); } if (!isFinite(lo)) { lo = -1; hi = 1; } if (hi - lo < 1e-9) { hi += 1; lo -= 1; } const p = (hi - lo) * 0.12; return [lo - p, hi + p]; }
+function setupCanvas(cv) { const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.max(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return { g, W, H }; }
+function drawPrev(inst) {
+  const cv = inst.body.querySelector('.prev canvas'); if (!cv) return;
+  const { g, W, H } = setupCanvas(cv);
+  const css = getComputedStyle(inst.root), col = (v) => css.getPropertyValue(v).trim();
+  if (!CUR.ast) { g.fillStyle = col('--err'); g.font = '12px system-ui'; g.textAlign = 'center'; g.fillText('Pas de tracé : corrigez la formule.', W / 2, H / 2); return; }
+  const hs = handles().map((h) => h.p());
+  const [lo, hi] = inst.freeze || range(CUR.us.concat(hs.map((p) => p[1])), true);
+  const A = axes(g, W, H, 40, 12, 12, 24, lo, hi, col);
+  inst.prevMap = { ...A, lo, hi, L: 40, T: 12 };
+  // instants exacts
+  g.setLineDash([3, 3]); g.strokeStyle = col('--evt'); g.lineWidth = 1;
+  for (const t of CUR.events) { g.beginPath(); g.moveTo(A.X(t), 12); g.lineTo(A.X(t), 12 + A.ph); g.stroke(); }
+  g.setLineDash([]);
+  for (const t of CUR.events) { g.fillStyle = col('--evt'); g.beginPath(); const x = A.X(t), y = 12 + A.ph; g.moveTo(x, y - 6); g.lineTo(x + 5, y); g.lineTo(x, y + 6); g.lineTo(x - 5, y); g.fill(); }
+  // u(t)
+  g.strokeStyle = col('--accent'); g.lineWidth = 2.4; g.beginPath();
+  CUR.us.forEach((u, i) => { const x = A.X(TEND * i / (CUR.us.length - 1)), y = A.Y(u); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  // poignées
+  const r = inst.phone ? 11 : 8;
+  for (const [t, u] of hs) { g.fillStyle = col('--bg'); g.strokeStyle = col('--accent'); g.lineWidth = 3; g.beginPath(); g.arc(A.X(t), A.Y(u), r, 0, 2 * Math.PI); g.fill(); g.stroke(); }
+  g.fillStyle = col('--muted'); g.textAlign = 'left'; g.font = '11px system-ui'; g.fillText(`${NM()} [${U()}]`, 44, 24);
+}
+function drawPlot(inst) {
+  const cv = inst.plot; if (!cv) return;
+  const { g, W, H } = setupCanvas(cv);
+  const css = getComputedStyle(inst.root), col = (v) => css.getPropertyValue(v).trim();
+  const xs = CUR.x; if (!xs) return;
+  const xa = []; for (let i = 0; i < xs.length; i += 4) xa.push(xs[i]);
+  const [lo, hi] = range(xa, true);
+  const A = axes(g, W, H, 52, 52, 14, 28, lo, hi, col);
+  g.fillStyle = col('--muted'); g.textAlign = 'right'; g.fillText('t [s]', 52 + A.pw, H - 2);
+  // u(t) sur l'axe de droite
+  if (CUR.ast) {
+    const [ulo, uhi] = range(CUR.us, true);
+    const Yu = (u) => 14 + (uhi - u) / (uhi - ulo) * A.ph;
+    g.setLineDash([5, 4]); g.strokeStyle = col('--muted'); g.lineWidth = 1.6; g.beginPath();
+    CUR.us.forEach((u, i) => { const x = A.X(TEND * i / (CUR.us.length - 1)), y = Yu(u); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.setLineDash([]);
+    const st = niceStep((uhi - ulo) / 4); g.textAlign = 'left'; g.fillStyle = col('--muted');
+    for (let u = Math.ceil(ulo / st) * st; u <= uhi + 1e-9; u += st) g.fillText(fmtFR(+u.toPrecision(3)), 52 + A.pw + 6, Yu(u) + 4);
+  }
+  g.globalAlpha = CUR.stale ? 0.35 : 1;
+  g.strokeStyle = col('--accent'); g.lineWidth = 2.3; g.beginPath();
+  for (let i = 0; i < xs.length; i += 3) { const x = A.X(i * DT), y = A.Y(xs[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.globalAlpha = 1;
+}
+function refreshAll(opts = {}) {
+  compute();
+  for (const inst of INST) { if (opts.live) renderLive(inst); else renderBody(inst); renderDiagram(inst); drawPlot(inst); }
+}
+
+// ====================================================================
+// Événements
+// ====================================================================
+function wire(inst) {
+  inst.root.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.type) { switchType(t.dataset.type); return; }
+    if (t.dataset.mode) { ST.f.sinus.mode = t.dataset.mode; if (t.dataset.mode === 'T') ST.f.sinus.T = String(+(1 / nv(ST.f.sinus.f)).toPrecision(3)); else ST.f.sinus.f = String(+(1 / nv(ST.f.sinus.T)).toPrecision(3)); refreshAll(); return; }
+    if (t.dataset.ex) { ST.f.formule.fx = t.dataset.ex; refreshAll(); return; }
+    if (t.dataset.ins) { const ta = inst.body.querySelector('[data-fx]'); const s = ta.selectionStart ?? ta.value.length; ST.f.formule.fx = ta.value.slice(0, s) + t.dataset.ins + ta.value.slice(ta.selectionEnd ?? s); refreshAll(); return; }
+    if (t.dataset.act === 'toformula') { ST.f.formule.fx = CUR.fx; switchType('formule'); return; }
+    if (t.dataset.act === 'aire1') { const d = nv(ST.f.impulsion.d); ST.f.impulsion.H = String(+(1 / d).toPrecision(4)); refreshAll(); return; }
+  });
+  inst.root.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.sl) {
+      const r = magnetize(t, +t.value); t.value = r.v;
+      if (r.snap && t._snap !== r.v) { if (navigator.vibrate) navigator.vibrate(8); const row = t.closest('.row'); row.classList.add('snapped'); clearTimeout(t._tm); t._tm = setTimeout(() => row.classList.remove('snapped'), 260); }
+      t._snap = r.snap ? r.v : null;
+      setField(t.dataset.sl, r.v); refreshAll({ live: true }); return;
+    }
+    if (t.dataset.fx) { ST.f.formule.fx = t.value; refreshAll({ live: true }); return; }
+    if (t.dataset.fld) { ST.f[ST.type][t.dataset.fld] = t.value; refreshAll({ live: true }); return; }
+    if (t.dataset.name) { ST.name = t.value.trim(); refreshAll({ live: true }); return; }
+    if (t.dataset.unit) { ST.unit = t.value.trim(); ST.unitAuto = false; refreshAll({ live: true }); return; }
+  });
+  inst.root.addEventListener('change', (e) => { if (e.target.dataset.one) { ST.f[ST.type].one = e.target.checked; refreshAll(); return; } if (e.target.dataset.sl) { refreshAll(); return; } if (e.target.dataset.fld) { e.target.blur(); refreshAll(); } });
+  // poignées
+  let drag = null;
+  inst.root.addEventListener('pointerdown', (e) => {
+    const cv = e.target.closest('.prev'); if (!cv || !inst.prevMap) return;
+    const rect = cv.getBoundingClientRect(), s = rect.width / cv.offsetWidth;
+    const px = (e.clientX - rect.left) / s, py = (e.clientY - rect.top) / s, M = inst.prevMap;
+    let best = null, bd = inst.phone ? 26 : 18;
+    handles().forEach((h, i) => { const [t, u] = h.p(); const d = Math.hypot(M.X(t) - px, M.Y(u) - py); if (d < bd) { bd = d; best = h; } });
+    if (!best) return;
+    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    drag = { h: best, cv, s, rect, M: { ...M } }; inst.freeze = [M.lo, M.hi];
+    cv.style.cursor = best.cur;
+  });
+  inst.root.addEventListener('pointermove', (e) => {
+    if (!drag) { const cv = e.target.closest('.prev'); if (cv && inst.prevMap) { const rect = cv.getBoundingClientRect(), s = rect.width / cv.offsetWidth, M = inst.prevMap; const px = (e.clientX - rect.left) / s, py = (e.clientY - rect.top) / s; const h = handles().find((h) => { const [t, u] = h.p(); return Math.hypot(M.X(t) - px, M.Y(u) - py) < 18; }); cv.style.cursor = h ? h.cur : ''; } return; }
+    const { M, rect, s } = drag, px = (e.clientX - rect.left) / s, py = (e.clientY - rect.top) / s;
+    const t = (px - M.L) / M.pw * TEND, u = M.hi - (py - M.T) / M.ph * (M.hi - M.lo);
+    drag.h.set(t, u);
+    compute(); for (const o of INST) { renderLive(o); renderDiagram(o); drawPlot(o); }
+  });
+  const end = () => { if (drag) { drag.cv.style.cursor = ''; drag = null; inst.freeze = null; refreshAll(); } };
+  inst.root.addEventListener('pointerup', end); inst.root.addEventListener('pointercancel', end);
+}
+function switchType(k) {
+  // garder l'amplitude quand c'est possible
+  const f = ST.f[ST.type], amp = { echelon: f.after, creneau: f.high, trapeze: f.high, impulsion: f.H, constante: f.C }[ST.type];
+  ST.type = k;
+  if (amp && isName(amp)) { const g = ST.f[k]; if ('after' in g) g.after = amp; if ('high' in g) g.high = amp; if ('H' in g) g.H = amp; if ('C' in g) g.C = amp; }
+  refreshAll();
+}
+
+// ====================================================================
+// Escala, barra de revisión
+// ====================================================================
+function layout() {
+  const W = document.documentElement.clientWidth - 36, Hh = window.innerHeight - 44 - 60;
+  let sp = Math.min(1, Math.max(0.62, Hh / 864)), sd = (W - 30 - (390 * sp + 20)) / 1280, wrap = false;
+  if (sd < 0.55) { wrap = true; sd = Math.min(1, W / 1280); sp = Math.min(sp, (W - 20) / 390); }
+  sd = Math.min(1, sd);
+  document.getElementById('stage').classList.toggle('wrap', wrap);
+  for (const inst of INST) {
+    const s = inst.phone ? sp : sd, scr = inst.dev.querySelector('.screen'), hold = inst.dev.querySelector('.holder');
+    scr.style.transform = `scale(${s})`; hold.style.width = inst.sc.w * s + 'px'; hold.style.height = inst.sc.h * s + 'px'; hold.style.margin = inst.phone ? '10px' : '0';
+  }
+  if (CUR) INST.forEach((i) => { drawPrev(i); drawPlot(i); });
+}
+document.getElementById('rvEx').addEventListener('change', (e) => {
+  const k = e.target.value;
+  ST.f = JSON.parse(JSON.stringify(DEF)); P.F = 10;
+  ST.name = 'u'; ST.unit = 'N'; ST.unitAuto = true;
+  if (k === 'formuleErr') { ST.f.formule.fx = 'F*step(t - 1) + 2*sin(2*π*3*t)*step(t - 4'; ST.type = 'formule'; }
+  else if (k === 'trapeze1') { ST.type = 'trapeze'; ST.f.trapeze.one = true; }
+  else if (k === 'sinus1') { ST.type = 'sinus'; ST.f.sinus.one = true; ST.f.sinus.t0 = '1'; }
+  else ST.type = k === 'formule' ? 'formule' : k;
+  refreshAll();
+});
+document.getElementById('rvDark').addEventListener('click', (e) => { ST.dark = !ST.dark; document.body.classList.toggle('dark', ST.dark); e.currentTarget.classList.toggle('on', ST.dark); refreshAll(); });
+SCREENS.forEach(buildInstance);
+layout();
+refreshAll();
+window.addEventListener('resize', layout);
+</script>
+</body>
+</html>

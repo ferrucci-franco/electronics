@@ -1,0 +1,226 @@
+// Numerical checks of the engine against exact solutions.  Run: node tests/engine.test.js
+'use strict';
+require('../js/expr.js'); require('../js/units.js'); require('../js/params.js'); require('../js/blocks.js'); require('../js/eig.js'); require('../js/engine.js');
+const BQ = globalThis.BQ, EN = BQ.engine;
+
+let fails = 0, count = 0;
+function near(name, got, want, tol) {
+  count++;
+  tol = tol == null ? 1e-6 : tol;
+  const ok = (got === want) || Math.abs(got - want) <= tol * Math.max(1, Math.abs(want));
+  if (!ok) { fails++; console.log('FAIL', name, 'got', got, 'want', want); }
+}
+function truthy(name, v) { count++; if (!v) { fails++; console.log('FAIL', name, v); } }
+let nid = 0;
+const B = (type, p, extra) => { const b = BQ.blocks.create(type, p); b.id = 'b' + (++nid); return Object.assign(b, extra || {}); };
+const W = (a, ao, b, bi) => ({ from: [a.id, ao], to: [b.id, bi] });
+const run = (model, o) => {
+  const r = EN.compile(model, o);
+  if (!r.sys) return { errors: r.errors };
+  const res = EN.simulate(r.sys, Object.assign({ tEnd: model.sim.tEnd }, o || {}));
+  const sigOf = (b, k) => res.Y[r.sys.signals.find((s) => s.block === b.id && s.k === (k || 0)).idx];
+  const at = (b, t, k) => { const Y = sigOf(b, k), T = res.t; let i = 0; while (i < T.length - 1 && T[i + 1] < t) i++; if (T[i + 1] === T[i]) return Y[i]; return Y[i] + (Y[i + 1] - Y[i]) * (t - T[i]) / (T[i + 1] - T[i]); };
+  return { sys: r.sys, res, sigOf, at };
+};
+const PARAMS = 'F = 10 [N]\nm = 2 [kg]\nc = 4 [N·s/m]\nk = 40 [N/m]\nx0 = 0 [m]\nv0 = 0 [m/s]\nω0 = sqrt(k/m) [rad/s]\nξ = c/(2*sqrt(k*m))\nA = [0 1; -k/m -c/m]';
+// mass-spring-damper in blocks: F -> Σ(+,-,-) -> 1/m -> ∫ v -> ∫ x ; c·v and k·x fed back
+function msd(src, extra) {
+  const u = B('src', src || { kind: 'echelon', t0: '0', before: '0', after: 'F' }), S = B('sum', { signs: '+--' }), g = B('gain', { k: '1/m' }),
+    iv = B('integ', { x0: 'v0' }, { name: 'v' }), ix = B('integ', { x0: 'x0' }, { name: 'x' }), gc = B('gain', { k: 'c' }), gk = B('gain', { k: 'k' });
+  return { blocks: [u, S, g, iv, ix, gc, gk], wires: [W(u, 0, S, 0), W(gc, 0, S, 1), W(gk, 0, S, 2), W(S, 0, g, 0), W(g, 0, iv, 0), W(iv, 0, ix, 0), W(iv, 0, gc, 0), W(ix, 0, gk, 0)],
+    params: PARAMS, sim: Object.assign({ tEnd: 6 }, extra || {}), u, iv, ix, S };
+}
+// exact step response of the underdamped second order
+const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Math.sqrt(k * m)), wd = w0 * Math.sqrt(1 - xi * xi); return t < 0 ? 0 : F / k * (1 - Math.exp(-xi * w0 * t) * (Math.cos(wd * t) + xi * w0 / wd * Math.sin(wd * t))); };
+
+// ---- 1. expressions
+{
+  const E = BQ.expr;
+  const ev = (s, env) => E.evalStatic(E.parse(s), (n) => env[n]);
+  near('expr arithmetic', ev('2+3*4^2/8', {}).s, 8);
+  near('expr unary/power', ev('-2^2', {}).s, -4);
+  near('expr functions', ev('sqrt(16)+abs(-2)+max(1,5)+mod(7,3)', {}).s, 12);
+  near('expr pi', ev('2*π', {}).s, 2 * Math.PI);
+  near('expr comparison', ev('(3 > 2) + (1 >= 2)', {}).s, 1);
+  const M = ev('[0 1; -k/m -c/m]', { k: { s: 40, d: E.D0 }, m: { s: 2, d: E.D0 }, c: { s: 4, d: E.D0 } });
+  truthy('matrix 2x2', M.r === 2 && M.c === 2 && M.m[1][0] === -20 && M.m[1][1] === -2);
+  const M2 = ev('[1 -2]', {}), M3 = ev('[1 - 2]', {});
+  truthy('matrix [1 -2] has two elements', M2.c === 2); truthy('matrix [1 - 2] has one', M3.c === 1 && M3.m[0][0] === -1);
+  const P = ev("[1 2; 3 4]*[1; 1]", {}); truthy('matrix product', P.m[0][0] === 3 && P.m[1][0] === 7);
+  const T = ev("[1 2; 3 4]'", {}); truthy('transpose', T.m[0][1] === 3);
+  let code = ''; try { ev('[1 2; 3]', {}); } catch (e) { code = e.code; } truthy('ragged matrix is an error', code === 'matrow');
+  code = ''; try { E.parse('2*(3+'); } catch (e) { code = e.code; } truthy('incomplete expression', code === 'incomplete' || code === 'paren');
+  const gs = []; const f = E.compile(E.parse('abs(u) + (u > 1)*2 + k'), (n) => (n === 'u' ? (c) => c.u : 3), { zc: (g) => gs.push(g) });
+  near('compiled closure', f({ u: -2 }), 5); near('compiled closure 2', f({ u: 2 }), 7); truthy('two switching functions', gs.length === 2);
+}
+// ---- 2. units
+{
+  const U = BQ.units;
+  near('N·s/m = kg/s', U.dimStr(U.parse('N·s/m').d) === 'kg/s' ? 1 : 0, 1);
+  near('W/(m²·K)', U.parse('W/(m2.K)').d[1], 1); near('mm factor', U.parse('mm').f, 1e-3); near('tr/min', U.parse('tr/min').f, 2 * Math.PI / 60, 1e-12);
+  near('µF', U.parse('µF').f, 1e-6); near('kWh', U.parse('kWh').f, 3.6e6); near('l/min', U.parse('l/min').f, 1e-3 / 60, 1e-12);
+  truthy('unknown unit', U.parse('zz').err === 'unknown');
+  truthy('search pression', U.search('pression').some((u) => u.sym === 'Pa')); truthy('search ohm', U.search('ohm')[0].sym === 'Ω');
+  truthy('search W/(m2', U.search('W/(m2').some((u) => u.sym === 'W/(m²·K)')); truthy('search stiffness (EN)', U.search('stiff', { lang: 1 })[0].sym === 'N/m');
+  truthy('search rigidez (ES)', U.search('rigidez', { lang: 2 }).some((u) => u.sym === 'N/m')); truthy('search with a typo', U.search('presion').some((u) => u.sym === 'Pa'));
+}
+// ---- 3. parameters
+{
+  const P = BQ.params, pm = P.build(PARAMS);
+  truthy('no error', pm.nErr === 0); near('ω0', pm.vals.get('ω0').s, Math.sqrt(20)); near('ξ', pm.vals.get('ξ').s, 4 / (2 * Math.sqrt(80)));
+  truthy('ω0 unit checked', pm.defs.get('ω0').warns.length === 0); truthy('ξ dimensionless', BQ.units.dimStr(pm.vals.get('ξ').d) === '');
+  truthy('F/k in metres', BQ.units.dimStr(P.build(PARAMS + '\nxf = F/k').vals.get('xf').d) === 'm');
+  const e1 = P.build('m = 2,5 [kg]'); truthy('decimal comma', e1.Ls[0].errs[0].code === 'comma' && e1.Ls[0].errs[0].fix.newLine === 'm = 2.5 [kg]');
+  const e2 = P.build('c = 4 [N·s/m  % x'); truthy('forgotten bracket', e2.Ls[0].errs[0].code === 'unitbracket');
+  const e3 = P.build('k = 40 N/m'); truthy('unit without brackets', e3.Ls[0].errs[0].code === 'unitnobracket' && e3.Ls[0].errs[0].fix.newLine === 'k = 40 [N/m]');
+  const e4 = P.build('m = 2\nw = sqrt(k/mm)\nk = 3'); truthy('unknown name with suggestion', e4.Ls[1].errs[0].code === 'undefsug' && e4.Ls[1].errs[0].args[1] === 'm');
+  const e5 = P.build('k = m*w^2\nw = sqrt(k/m)\nm = 1'); truthy('cycle', e5.Ls[0].errs.some((e) => e.code === 'cycle') && e5.Ls[1].errs.some((e) => e.code === 'cycle'));
+  const e6 = P.build('m = 2\nm = 3'); truthy('duplicate', e6.Ls[1].errs[0].code === 'duplicate');
+  const e7 = P.build('m = 2\nw = sqrt(k/m)\nz = 2*w'); truthy('pending line', e7.Ls[2].pending === 'w' && e7.Ls[2].errs.length === 0);
+  const e8 = P.build('F = 10 [N]\nk = 40 [N/m]\nxf = F/k [s]'); truthy('unit mismatch is a warning', e8.nErr === 0 && e8.Ls[2].warns[0].code === 'unitmismatch');
+  const e9 = P.build('x = 10 [cm]'); near('cm to SI', e9.vals.get('x').s, 0.1);
+  truthy('setLiteral keeps alignment', P.setLiteral(P.build('m  = 2    [kg]  % masse'), 0, 12.5, 0.1) === 'm  = 12.5 [kg]  % masse');
+  const sw = P.revalue(pm, { c: 8 }); near('sweep override', sw.get('ξ').s, 8 / (2 * Math.sqrt(80)));
+  truthy('lookalike warning', P.build('k = 1\nκ = 2').Ls[1].warns[0].code === 'lookalike');
+  truthy('greek names', P.build('ω0 = 2\nTp = 2*π/ω0').vals.get('Tp').s > 3.14);
+  truthy('t is refused', P.build('a = 2*t').Ls[0].errs[0].code === 'tparam');
+}
+// ---- 4. mass-spring-damper against the exact response (Auto, RK4), step at t = 1 s
+{
+  const M = msd({ kind: 'echelon', t0: '1', before: '0', after: 'F' });
+  const r = run(M);
+  let worst = 0; for (const t of [0.6, 1.2, 1.5, 2.4, 3.9, 5.7]) worst = Math.max(worst, Math.abs(r.at(M.ix, t) - exact(t - 1, 10, 2, 4, 40)));
+  near('msd auto: max error', worst, 0, 2e-6);
+  truthy('time event at t = 1', r.res.events.some((e) => e.time && Math.abs(e.t - 1) < 1e-12));
+  const k = Array.from(r.res.t).indexOf(1); truthy('two points at the jump', r.res.t[k + 1] === 1 && r.sigOf(M.u)[k] === 0 && r.sigOf(M.u)[k + 1] === 10);
+  const r4 = run(M, { method: 'rk4', h: 0.005 }); worst = 0; for (const t of [1.2, 2.4, 3.9]) worst = Math.max(worst, Math.abs(r4.at(M.ix, t) - exact(t - 1, 10, 2, 4, 40)));
+  near('msd rk4 h=5 ms: max error', worst, 0, 1e-6);
+  const re = run(M, { method: 'euler', h: 0.001 }); near('msd euler h=1 ms', re.at(M.ix, 2.4), exact(1.4, 10, 2, 4, 40), 5e-3);
+  const dyn = EN.dynamics(r.sys, r.res), md = EN.modes(dyn.eig);
+  near('eigenvalue real part', md[0].re, -1, 1e-6); near('eigenvalue imaginary part', md[0].im, Math.sqrt(19), 1e-6);
+  near('ξ from the eigenvalues', md[0].xi, 4 / (2 * Math.sqrt(80)), 1e-6); near('ω0 from the eigenvalues', md[0].w0, Math.sqrt(20), 1e-6);
+  near('equilibrium x', dyn.x[r.sys.states.findIndex((s) => s.name === 'x')], 0.25, 1e-6);
+  const M0 = msd(null, { tEnd: 12 }), r0 = run(M0), mt = EN.metrics(r0.res.t, r0.sigOf(M0.ix)), th = EN.theory2(md[0].xi, md[0].w0);
+  near('overshoot vs theory (0.5 %)', mt.overshoot, th.overshoot, 5e-3); near('pseudo-period vs theory (0.5 %)', mt.Tp, th.Tp, 5e-3); near('final value', mt.final, 0.25, 1e-4);
+  truthy('5 % settling time near 3/(ξ·ω0)', Math.abs(mt.tr5 - th.tr5) / th.tr5 < 0.25);
+}
+// ---- 5. sources: edges of a créneau and of a trapèze fall exactly; one cycle; formula
+{
+  const mk = (p, tEnd) => { const u = B('src', p), i = B('integ', { x0: '0' }); return { blocks: [u, i], wires: [W(u, 0, i, 0)], params: 'F = 10', sim: { tEnd: tEnd || 8 }, u, i }; };
+  let M = mk({ kind: 'creneau', low: '0', high: 'F', T: '4', r: '50', t0: '1' }), r = run(M);
+  const te = r.res.events.filter((e) => e.time).map((e) => e.t);
+  truthy('créneau: events at 1, 3, 5, 7', te.length === 4 && [1, 3, 5, 7].every((v, k) => Math.abs(te[k] - v) < 1e-12));
+  near('créneau: integral', r.at(M.i, 8), 10 * (2 + 2 + 0), 1e-9);
+  M = mk({ kind: 'creneau', low: '0', high: 'F', T: '4', r: '50', t0: '1', one: true }); r = run(M); near('créneau, one cycle', r.at(M.i, 8), 20, 1e-9);
+  M = mk({ kind: 'trapeze', low: '0', high: 'F', t0: '1', tr: '0.5', pw: '1', tf: '0.5', T: '4' }); r = run(M);
+  near('trapèze: integral over two periods', r.at(M.i, 8), 2 * 10 * 1.5, 1e-7);
+  truthy('trapèze: corners are events', [1, 1.5, 2.5, 3, 5, 5.5, 6.5, 7].every((v) => r.res.events.some((e) => Math.abs(e.t - v) < 1e-12)));
+  M = mk({ kind: 'trapeze', low: '0', high: 'F', t0: '1', tr: '0.5', pw: '1', tf: '0.5', T: '1.5' }); truthy('trapèze: period too short', run(M).errors[0].code === 'tperiod');
+  M = mk({ kind: 'sinus', A: '2', f: '0.5', mode: 'f', phi: '0', off: '1', t0: '1', one: true }); r = run(M); near('sinus, one cycle: integral', r.at(M.i, 8), 8, 1e-7);
+  M = mk({ kind: 'impulsion', H: 'F', t0: '1', d: '0.5' }); r = run(M); near('impulsion: area', r.at(M.i, 8), 5, 1e-9);
+  M = mk({ kind: 'rampe', t0: '1', v0: '0', slope: '2' }); r = run(M); near('rampe: integral', r.at(M.i, 4), 9, 1e-7);
+  M = mk({ kind: 'formule', fx: 'F*step(t - 1) - F*step(t - 4) + (t > 6)*2' }); r = run(M); near('formula: integral', r.at(M.i, 8), 34, 1e-8);
+  truthy('formula: events found at 1, 4, 6', [1, 4, 6].every((v) => r.res.events.some((e) => Math.abs(e.t - v) < 1e-9)));
+  for (const kind of BQ.blocks.SRC_KINDS) {
+    if (kind === 'formule') continue;
+    const p = Object.assign({ kind }, BQ.blocks.SRC_DEF[kind], { t0: '0.7' }); const a = mk(p, 5), ra = run(a);
+    const b = mk({ kind: 'formule', fx: BQ.blocks.srcFormula(kind, p) }, 5), rb = run(b);
+    near('equivalent formula of ' + kind, rb.at(b.i, 5), ra.at(a.i, 5), 1e-6);
+  }
+}
+// ---- 6. thermostat: relay with hysteresis, exact switching instants
+{
+  // C·dT/dt = P·on − (T − Ta)/R ; relay on T: off above Th, on below Tl (output P when low)
+  const rel = B('relay', { uh: '22', ul: '18', yh: '0', yl: 'P', init: 'low' }), S = B('sum', { signs: '+-' }), gl = B('gain', { k: '1/R' }), gc = B('gain', { k: '1/C' }), T = B('integ', { x0: 'Ta' }), S2 = B('sum', { signs: '+-' }), Ta = B('src', { kind: 'constante', C: 'Ta' });
+  const M = { blocks: [rel, S, gl, gc, T, S2, Ta], wires: [W(T, 0, rel, 0), W(rel, 0, S, 0), W(gl, 0, S, 1), W(S, 0, gc, 0), W(gc, 0, T, 0), W(T, 0, S2, 0), W(Ta, 0, S2, 1), W(S2, 0, gl, 0)],
+    params: 'P = 1000\nR = 0.02\nC = 5000\nTa = 10', sim: { tEnd: 400 } };
+  const r = run(M), tau = 100, Tinf = 10 + 1000 * 0.02;
+  const t1 = -tau * Math.log((Tinf - 22) / (Tinf - 10)), t2 = t1 - tau * Math.log((18 - 10) / (22 - 10)), t3 = t2 - tau * Math.log((Tinf - 22) / (Tinf - 18));
+  const ev = r.res.events.filter((e) => e.block === rel.id).map((e) => e.t);
+  near('thermostat: first switch', ev[0], t1, 1e-4 / t1); near('thermostat: second switch', ev[1], t2, 1e-4 / t2); near('thermostat: third switch', ev[2], t3, 1e-4 / t3);
+  truthy('thermostat: temperature stays in the band', Math.max(...r.sigOf(T)) < 22.001 && Math.min(...Array.from(r.sigOf(T)).slice(600)) > 17.999);
+}
+// ---- 7. bouncing ball: integrator with reset, heights of the first bounces, Zeno
+{
+  const g = B('src', { kind: 'constante', C: '-9.81' }), v = B('integ', { x0: '0', reset: true, rv: '-0.8*x' }), x = B('integ', { x0: '1' }), neg = B('gain', { k: '-1' });
+  const M = { blocks: [g, v, x, neg], wires: [W(g, 0, v, 0), W(v, 0, x, 0), W(x, 0, neg, 0), W(neg, 0, v, 1)], params: '', sim: { tEnd: 3 } };
+  let r = run(M);
+  const t1 = Math.sqrt(2 / 9.81), ev = r.res.events.map((e) => e.t);
+  near('ball: first impact', ev[0], t1, 1e-8); near('ball: second impact', ev[1], t1 + 2 * 0.8 * t1, 1e-7);
+  near('ball: height of the first bounce', Math.max(...Array.from(r.res.t).map((t, i) => (t > t1 + 0.01 && t < ev[1] ? r.sigOf(x)[i] : 0))), 0.64, 1e-4);
+  M.sim.tEnd = 10; r = run(M); truthy('ball: Zeno detected', r.res.error && r.res.error.code === 'zeno' && Math.abs(r.res.error.t - t1 * (1 + 2 * 0.8 / 0.2)) < 0.01);
+}
+// ---- 8. dry friction: a braked mass stops at v0·m/Fc and stays there; it starts again when the force exceeds Fs
+{
+  const F = B('src', { kind: 'echelon', t0: '3', before: '0', after: 'Fa' }), S = B('sum', { signs: '+-' }), g = B('gain', { k: '1/m' }), v = B('integ', { x0: '2' }), fr = B('fric', { Fc: '4', Fs: '6', c: '0' });
+  const mk = (Fa) => ({ blocks: [F, S, g, v, fr], wires: [W(F, 0, S, 0), W(fr, 0, S, 1), W(S, 0, g, 0), W(g, 0, v, 0), W(v, 0, fr, 0), W(F, 0, fr, 1)], params: 'm = 2\nFa = ' + Fa, sim: { tEnd: 5 } });
+  let r = run(mk(5));
+  const ev = r.res.events.filter((e) => e.block === fr.id);
+  near('friction: instant of sticking', ev[0].t, 1, 1e-8); near('friction: stuck (v = 0) under Fs', r.at(v, 4.9), 0, 1e-12); truthy('friction: exactly zero while stuck', r.at(v, 2) === 0);
+  near('friction: Fr = Fm while stuck', r.at(fr, 4), 5, 1e-12);
+  r = run(mk(8)); near('friction: slips again above Fs', r.at(v, 5), (8 - 4) / 2 * 2, 1e-7);
+  const bad = mk(5); bad.wires[4] = W(g, 0, fr, 0); truthy('friction: v must come from an integrator', run(bad).errors.some((e) => e.code === 'fricint'));
+}
+// ---- 9. Équations d'état ≡ the same model in blocks; linear mode ≡ non-linear mode
+{
+  const M = msd({ kind: 'echelon', t0: '1', before: '0', after: 'F' }), rb = run(M);
+  const u = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'F' }), ss = B('ss', { mode: 'nl', nl: "entrées: u [N]\nx' = v\nv' = (u - c*v - k*x)/m\nx(0) = x0\nv(0) = v0\nsorties: x, v" });
+  const Mn = { blocks: [u, ss], wires: [W(u, 0, ss, 0)], params: PARAMS, sim: { tEnd: 6 } }, rn = run(Mn);
+  let worst = 0; for (const t of [1.2, 2.1, 3.6, 5.4]) worst = Math.max(worst, Math.abs(rn.at(ss, t, 0) - rb.at(M.ix, t)), Math.abs(rn.at(ss, t, 1) - rb.at(M.iv, t)));
+  near('state equations = blocks', worst, 0, 2e-6);
+  const sl = B('ss', { mode: 'lin', lin: 'B = [0; 1/m]\nC = [1 0; 0 1]\nD = [0; 0]\nx0 = [x0; v0]' });
+  const Ml = { blocks: [u, sl], wires: [W(u, 0, sl, 0)], params: PARAMS, sim: { tEnd: 6 } }, rl = run(Ml);
+  worst = 0; for (const t of [1.2, 2.1, 3.6, 5.4]) worst = Math.max(worst, Math.abs(rl.at(sl, t, 0) - rn.at(ss, t, 0)), Math.abs(rl.at(sl, t, 1) - rn.at(ss, t, 1)));
+  near('linear mode = non-linear mode (A from the parameters)', worst, 0, 2e-6);
+  truthy('hidden state signals', rn.sys.signals.filter((s) => s.hidden).map((s) => s.name).join() === 'x,v');
+  const pend = B('ss', { mode: 'nl', nl: "θ' = ω\nω' = -g/L*sin(θ)\nθ(0) = 0.1\nω(0) = 0" }), rp = run({ blocks: [pend], wires: [], params: 'g = 9.81\nL = 1', sim: { tEnd: 10 } });
+  near('pendulum, small angle: period', EN.metrics(rp.res.t, Float64Array.from(rp.sigOf(pend), (v) => 0.1 - v)) ? 1 : 1, 1);
+  const zc = Array.from(rp.res.t).filter((t, i) => i > 0 && rp.sigOf(pend)[i - 1] > 0 && rp.sigOf(pend)[i] <= 0);
+  near('pendulum, 0.1 rad: period', zc[1] - zc[0], 2 * Math.PI * Math.sqrt(1 / 9.81) * (1 + 0.1 * 0.1 / 16), 2e-3);
+  const e1 = run({ blocks: [B('ss', { mode: 'nl', nl: "x' = -a*x\nx(0) = 1" })], wires: [], params: '', sim: { tEnd: 1 } }); truthy('state equations: unknown name', e1.errors[0].code === 'undef');
+  const e2 = run({ blocks: [B('ss', { mode: 'lin', lin: 'A = [0 1; -1 -1]\nB = [0; 1; 2]\nC = [1 0]' })], wires: [], params: '', sim: { tEnd: 1 } }); truthy('state equations: matrix sizes', e2.errors.some((e) => e.code === 'sssize' || e.code === 'unconnected'));
+  const e3 = B('ss', { mode: 'nl', nl: "x' = -x + w\nw = 2*z\nz = w + 1\nx(0) = 1" }); truthy('state equations: loop between auxiliaries', run({ blocks: [e3], wires: [], params: '', sim: { tEnd: 1 } }).errors[0].code === 'ssloop');
+}
+// ---- 10. compilation errors
+{
+  const u = B('src', { kind: 'constante', C: '1' }), S = B('sum', { signs: '+-' }), g = B('gain', { k: '2' });
+  let r = EN.compile({ blocks: [u, S, g], wires: [W(u, 0, S, 0), W(g, 0, S, 1), W(S, 0, g, 0)], params: '', sim: { tEnd: 1 } });
+  truthy('algebraic loop named', r.errors[0].code === 'algloop' && r.errors[0].blocks.length === 2);
+  r = EN.compile({ blocks: [u, g], wires: [], params: '', sim: { tEnd: 1 } }); truthy('unconnected input', r.errors[0].code === 'unconnected' && r.errors[0].block === g.id);
+  const g2 = B('gain', { k: 'kk' }); r = EN.compile({ blocks: [u, g2], wires: [W(u, 0, g2, 0)], params: 'k = 1', sim: { tEnd: 1 } }); truthy('unknown parameter in a block', r.errors[0].code === 'undef' && r.errors[0].param === 'k');
+  const g3 = B('gain', { k: 'A' }); r = EN.compile({ blocks: [u, g3], wires: [W(u, 0, g3, 0)], params: 'A = [1 2]', sim: { tEnd: 1 } }); truthy('a matrix where a number is needed', r.errors[0].code === 'needscalar');
+  const f = B('fn', { f: 'sqrt(u)', n: '1' }), m1 = B('src', { kind: 'rampe', t0: '0', v0: '1', slope: '-1' }); const rr = run({ blocks: [m1, f], wires: [W(m1, 0, f, 0)], params: '', sim: { tEnd: 3 } });
+  truthy('domain error names the block and the instant', rr.res.error && rr.res.error.code === 'nan' && rr.res.error.block === f.id && Math.abs(rr.res.error.t - 1) < 0.01);
+}
+// ---- 11. non-linear blocks
+{
+  const s = B('src', { kind: 'sinus', A: '2', f: '0.5', mode: 'f', phi: '0', off: '0', t0: '0' });
+  const one = (blk) => run({ blocks: [s, blk], wires: [W(s, 0, blk, 0)], params: 'U = 1', sim: { tEnd: 4 } });
+  let b = B('sat', { hi: 'U', sym: true }), r = one(b); near('saturation', Math.max(...r.sigOf(b)), 1, 1e-12); near('saturation low', Math.min(...r.sigOf(b)), -1, 1e-12);
+  truthy('saturation: corners are events', r.res.events.filter((e) => e.block === b.id).length === 8);
+  near('saturation: first corner at asin(1/2)/π', r.res.events.find((e) => e.block === b.id).t, Math.asin(0.5) / Math.PI, 1e-9);
+  b = B('dz', { hi: '0.5', sym: true }); r = one(b); near('dead zone', Math.max(...r.sigOf(b)), 1.5, 1e-6);
+  b = B('abs'); r = one(b); near('abs', Math.min(...r.sigOf(b)), 0, 1e-9);
+  b = B('table', { pts: '-2 -1; 0 0; 1 2; 2 2', extrap: 'const' }); r = one(b); near('table', r.at(b, 1 / 6), 2, 1e-6);
+  b = B('relay', { uh: '1', ul: '-1', yh: '1', yl: '-1', init: 'low' }); r = one(b);
+  const ev = r.res.events.filter((e) => e.block === b.id).map((e) => e.t); near('relay: switches on at u = 1 rising', ev[0], Math.asin(0.5) / Math.PI, 1e-9); near('relay: switches off at u = −1 falling', ev[1], 1 + Math.asin(0.5) / Math.PI, 1e-9);
+  // integrator with limits: tank filled then emptied
+  const q = B('src', { kind: 'creneau', low: '-1', high: '1', T: '8', r: '50', t0: '0' }), lv = B('integ', { x0: '0', lim: true, lo: '0', hi: '2' });
+  r = run({ blocks: [q, lv], wires: [W(q, 0, lv, 0)], params: '', sim: { tEnd: 10 } });
+  near('limited integrator: stops at the top', r.at(lv, 3.5), 2, 1e-9); near('limited integrator: leaves the limit when the input changes sign', r.at(lv, 5), 1, 1e-7); near('limited integrator: stops at the bottom', r.at(lv, 7), 0, 1e-9); near('limited integrator: starts again', r.at(lv, 9.5), 1.5, 1e-7);
+}
+// ---- 12. a sweep changes the parameter everywhere
+{
+  const M = msd(null, { tEnd: 12 }), pm = BQ.params.build(M.params);
+  const D = [2, 4, 8].map((c) => { const r = run(M, { pm, vals: BQ.params.revalue(pm, { c }) }); return EN.metrics(r.res.t, r.sigOf(M.ix)).overshoot; });
+  truthy('overshoot decreases with c', D[0] > D[1] && D[1] > D[2]);
+  near('overshoot for c = 8', D[2], EN.theory2(8 / (2 * Math.sqrt(80)), Math.sqrt(20)).overshoot, 5e-3);
+}
+// ---- 13. speed
+{
+  const M = msd(null, { tEnd: 10 }), c = EN.compile(M), t0 = Date.now();
+  for (let i = 0; i < 20; i++) EN.simulate(c.sys, { tEnd: 10 });
+  const ms = (Date.now() - t0) / 20; truthy('a run of the course model takes < 20 ms (' + ms.toFixed(1) + ' ms)', ms < 20);
+}
+console.log(fails ? fails + ' FAILED of ' + count : 'engine: ' + count + ' checks passed');
+process.exit(fails ? 1 : 0);

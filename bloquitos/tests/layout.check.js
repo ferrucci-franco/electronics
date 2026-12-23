@@ -1,0 +1,261 @@
+/* Layout check: the screens of Bloquitos, opened in a real browser at the sizes of a phone, a tablet and a
+ * desktop, in the three languages, and looked at for the faults a person sees at once:
+ *
+ *   squeezed   a text with one word on each line (its box has no width left: a column that collapsed)
+ *   overlap    a control (button, checkbox, select…) drawn over a text, or over another control
+ *   offscreen  a text or a control that sticks out of the screen sideways and cannot be scrolled to
+ *   clipped    a text cut by its box (no ellipsis, no scrolling)
+ *   hscroll    the page itself scrolls sideways
+ *   missing    a text of the interface that has no translation
+ *   error      an exception in the page
+ *
+ * (The audit function is the one of circuit-simulator/tests/layout.check.js.)
+ * To run (Playwright with Chromium must be installed: npm i playwright && npx playwright install chromium):
+ *
+ *     node tests/layout.check.js              every size, every language
+ *     node tests/layout.check.js phone es     only the sizes and languages named (se, phone, land, tablet, desk; en, fr, es)
+ *     node tests/layout.check.js --shots DIR  a screenshot of every screen with a fault, in DIR
+ *     CHROME=/usr/bin/google-chrome node tests/layout.check.js     with a browser already on the machine
+ *
+ * It ends with status 1 when a fault is found. Run it before publishing any change to the interface. A new
+ * window, menu, tab or block gets a line in SCREENS below. */
+'use strict';
+const path = require('path'), fs = require('fs'), http = require('http');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+const server = http.createServer((req, res) => {
+  const rel = decodeURIComponent(req.url.split('?')[0]), file = path.join(ROOT, rel.endsWith('/') ? rel + 'index.html' : rel);
+  if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
+  fs.readFile(file, (err, data) => { if (err) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' }); res.end(data); });
+});
+const SIZES = {
+  se: { width: 320, height: 568, phone: true },      // the narrowest phone still in use
+  phone: { width: 390, height: 844, phone: true },   // an iPhone
+  land: { width: 844, height: 390, phone: true },    // the same, on its side
+  tablet: { width: 820, height: 1180, phone: true },
+  desk: { width: 1400, height: 850, phone: false }
+};
+const LANGS = ['en', 'fr', 'es'];
+
+/* ---- runs in the page: the faults under `rootSel` ---- */
+function audit(rootSel) {
+  const root = document.querySelector(rootSel);
+  if (!root || !root.checkVisibility()) return [{ kind: 'missing', where: rootSel, text: 'the screen did not open' }];
+  const VW = window.innerWidth, out = [], seen = new Set();
+  const css = (e) => getComputedStyle(e);
+  const where = (e) => { const p = []; for (let x = e, k = 0; x && x.nodeType === 1 && k < 4; x = x.parentElement, k++) p.unshift(x.tagName.toLowerCase() + (x.id ? '#' + x.id : '') + (typeof x.className === 'string' && x.className.trim() ? '.' + x.className.trim().split(/\s+/).slice(0, 2).join('.') : '')); return p.join(' > '); };
+  const add = (kind, e, text) => { const k = kind + '|' + where(e) + '|' + text; if (seen.has(k)) return; seen.add(k); out.push({ kind, where: where(e), text: String(text).replace(/\s+/g, ' ').trim().slice(0, 70) }); };
+  const shown = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  const scrolls = (v) => v === 'auto' || v === 'scroll';
+  /* what is left of a rectangle once every box that clips it has (r: left, right, top, bottom).
+   * A box that scrolls on an axis does not cut on that axis: its content can be brought into view. */
+  const clipOf = (e) => {
+    const c = { l: -1e9, r: 1e9, t: -1e9, b: 1e9, sx: false, sy: false, by: null };
+    // (e: an element, cut by the boxes around it, or a text, cut by its own box too)
+    for (let x = e.parentElement; x && x !== document.documentElement; x = x.parentElement) {
+      const s = css(x), b = x.getBoundingClientRect();
+      if (scrolls(s.overflowX)) c.sx = true; else if (s.overflowX !== 'visible' && !c.sx) { if (b.left > c.l) { c.l = b.left; } if (b.right < c.r) { c.r = b.right; c.by = x; } }
+      if (scrolls(s.overflowY)) c.sy = true; else if (s.overflowY !== 'visible' && !c.sy) { c.t = Math.max(c.t, b.top); c.b = Math.min(c.b, b.bottom); }
+      if (s.position === 'fixed') break;
+    }
+    return c;
+  };
+  const texts = [], ctrls = [];
+  // the texts, line by line
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+    const str = n.nodeValue.replace(/\s+/g, ' ').trim(), p = n.parentElement;
+    if (!str || !p || /^(SCRIPT|STYLE|OPTION|TITLE|TEXTAREA)$/.test(p.tagName) || p.closest('svg, [hidden], [aria-hidden=true]') || !shown(p)) continue;
+    const rg = document.createRange(); rg.selectNodeContents(n);
+    const rects = [...rg.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5);
+    if (!rects.length) continue;
+    const c = clipOf(n);
+    // (cut away entirely by a box that is closed, or out of the screen in a panel that is put away)
+    const vis = rects.filter(r => r.right > c.l + 1 && r.left < c.r - 1 && r.bottom > c.t + 1 && r.top < c.b - 1);
+    if (!vis.length) continue;
+    const box = rg.getBoundingClientRect();
+    if (!c.sy && (box.bottom < 0 || box.top > window.innerHeight)) continue;
+    const lines = new Set(rects.map(r => Math.round(r.top))).size, words = str.split(' ').length;
+    // (one word on each line in a box narrower than six letters high: a column that collapsed. Long words in a
+    // narrow but usable column, a label on three lines on the smallest phone, are not a fault)
+    const ps = css(p);
+    if (words >= 4 && lines >= words - 1 && p.getBoundingClientRect().width < 6 * parseFloat(ps.fontSize)) add('squeezed', p, str);
+    const ell = ps.textOverflow === 'ellipsis' || (c.by && css(c.by).textOverflow === 'ellipsis');
+    for (const r of vis) {
+      if (!c.sx && (r.right > VW + 2 || r.left < -2) && r.right > c.l && r.left < c.r && c.r > VW + 2) { add('offscreen', p, str); break; }
+      if (!c.sx && !ell && (r.right > c.r + 3 || r.left < c.l - 3)) { add('clipped', p, str); break; }
+    }
+    // (only the part of each line that is not cut away)
+    for (const r of vis) texts.push({ e: p, r: { left: Math.max(r.left, c.l), right: Math.min(r.right, c.r), top: Math.max(r.top, c.t), bottom: Math.min(r.bottom, c.b) }, str });
+  }
+  // the controls
+  for (const e of root.querySelectorAll('button, input, select, textarea, a[href], [role=button], [role=switch]')) {
+    if (e.closest('[hidden], [aria-hidden=true]') || !shown(e) || e.type === 'hidden' || e.type === 'file') continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    const c = clipOf(e);
+    if (!(r.right > c.l + 1 && r.left < c.r - 1 && r.bottom > c.t + 1 && r.top < c.b - 1)) continue;
+    if (!c.sy && (r.bottom < 0 || r.top > window.innerHeight)) continue;
+    if (!c.sx && (r.right > Math.min(VW, c.r) + 3 || r.left < Math.max(0, c.l) - 3)) add('offscreen', e, e.textContent || e.title || e.type || e.tagName);
+    ctrls.push({ e, r });
+  }
+  // a control over a text or over another control (in the same part of the screen: a window that floats over
+  // the rest is not a fault)
+  const hit = (a, b) => { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 3 && h > 3 ? w * h : 0; };
+  const widget = (a, b) => { let x = a; while (x && !x.contains(b)) x = x.parentElement; return x; };
+  // the part of an element that the boxes around it let through, as seen from another one outside those boxes:
+  // what is scrolled out of a strip is not over what stands beside the strip
+  const part = (e, r, other) => {
+    const v = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    for (let x = e.parentElement; x && !x.contains(other); x = x.parentElement) {
+      const s = css(x);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const q = x.getBoundingClientRect();
+      if (s.overflowX !== 'visible') { v.left = Math.max(v.left, q.left); v.right = Math.min(v.right, q.right); }
+      if (s.overflowY !== 'visible') { v.top = Math.max(v.top, q.top); v.bottom = Math.min(v.bottom, q.bottom); }
+    }
+    return v;
+  };
+  const meet = (a, ra, b, rb) => hit(ra, rb) && hit(part(a, ra, b), part(b, rb, a));
+  const loose = (x) => !x || x === document.body || x === root || /^(app|stage)$/.test(x.id) || /(^|\s)(workspace|main|modal-backdrop)(\s|$)/.test(x.className || '');
+  // (what is on top where the two meet must be one of them: otherwise both are under something else)
+  const onTop = (a, b, ra, rb) => {
+    const x = (Math.max(ra.left, rb.left) + Math.min(ra.right, rb.right)) / 2, y = (Math.max(ra.top, rb.top) + Math.min(ra.bottom, rb.bottom)) / 2;
+    if (x < 0 || y < 0 || x > VW || y > window.innerHeight) return true;
+    const top = document.elementFromPoint(x, y);
+    return !top || a.contains(top) || b.contains(top) || top.contains(a) || top.contains(b);
+  };
+  for (const k of ctrls) {
+    for (const tx of texts) {
+      if (k.e.contains(tx.e) || tx.e.contains(k.e) || !meet(k.e, k.r, tx.e, tx.r)) continue;
+      // (a text placed on purpose inside the box of its field: a unit, a mark)
+      if (tx.e.closest('label') && tx.e.closest('label').contains(k.e) && css(k.e).position === 'absolute') continue;
+      if (loose(widget(k.e, tx.e)) || !onTop(k.e, tx.e, k.r, tx.r)) continue;
+      add('overlap', k.e, '«' + tx.str.slice(0, 30) + '» under ' + (k.e.type || k.e.tagName.toLowerCase()) + ' ' + (k.e.textContent || '').trim().slice(0, 16));
+    }
+    for (const o of ctrls) {
+      if (o === k || k.e.contains(o.e) || o.e.contains(k.e) || !meet(k.e, k.r, o.e, o.r)) continue;
+      if (ctrls.indexOf(o) < ctrls.indexOf(k)) continue;
+      if (loose(widget(k.e, o.e)) || !onTop(k.e, o.e, k.r, o.r)) continue;
+      add('overlap', k.e, (k.e.textContent || k.e.type || '').trim().slice(0, 20) + ' over ' + (o.e.textContent || o.e.type || '').trim().slice(0, 20));
+    }
+  }
+  // (a screen with nothing to read was not opened: the check must not pass for having looked at nothing)
+  if (!texts.length && !ctrls.length) add('missing', root, 'nothing is shown in ' + rootSel);
+  if (rootSel === 'body' && document.documentElement.scrollWidth > VW + 2) add('hscroll', document.documentElement, 'page ' + document.documentElement.scrollWidth + ' px wide, screen ' + VW);
+  return out;
+}
+
+/* ---- how the screens are opened ---- */
+const ex = (pg, i) => pg.evaluate((i) => { BQ.app.load(BQ.examples.list()[i].build()); }, i);
+const tab = (pg, t, more) => pg.evaluate(([t, more]) => { const S = BQ.app.S; S.tab = t === 'plots' && BQ.app.docked() ? S.tab : t; if (S.sheet === 'min') S.sheet = 'half'; Object.assign(S, more || {}); BQ.app.refresh(); }, [t, more]);
+const sel = (pg, id) => pg.evaluate((id) => BQ.app.select({ b: id }, { open: true }), id);
+/* a diagram with one block of each kind of the palette, so that each editor can be looked at */
+const allBlocks = (pg) => pg.evaluate(() => {
+  const A = BQ.app; A.load(Object.assign(A.blank(), { params: 'k = 2 [N/m]\nm = 1 [kg]\nc = 0.5 [N·s/m]' }));
+  let x = 40, y = 40; const ids = [];
+  for (const f of BQ.blocks.FAMILIES) for (const [type, preset] of BQ.blocks.PALETTE[f]) { const b = A.addBlock(type, preset, x, y); ids.push(b.id); x += 160; if (x > 700) { x = 40; y += 120; } }
+  const lin = A.addBlock('ss', { mode: 'lin' }, x, y); ids.push(lin.id);
+  A.changed({ hard: true }); BQ.editor.fit();
+  return ids;
+});
+const closeAll = (pg) => pg.evaluate(() => { BQ.app.closeModal(); document.getElementById('menu').hidden = true; BQ.plots.stop(); });
+const panelRoot = '#panel', plotsRoot = '#plots';
+
+/* ---- the screens: [name, how to open it, what to look at] ---- */
+const SCREENS = [
+  ['main', async () => {}, 'body'],
+  ...[0, 1, 2, 3, 4, 5, 6].map((i) => ['example ' + i, async (pg) => { await ex(pg, i); }, 'body']),
+  ...[0, 3, 4].map((i) => ['example ' + i + ', plots: time', async (pg) => { await ex(pg, i); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body']),
+  ['plots: phase plane', async (pg) => { await ex(pg, 3); await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body'],
+  ['plots: measurements', async (pg) => { await ex(pg, 0); await tab(pg, 'plots', { plotTab: 'meas' }); }, 'body'],
+  ['plots: sweep', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.panel.toggleSweep('c')); await tab(pg, 'plots', { plotTab: 'meas' }); }, 'body'],
+  ['plots: time with a sweep', async (pg) => { await tab(pg, 'plots', { plotTab: 'time' }); }, 'body'],
+  ['parameters: list with a sweep', async (pg) => { await tab(pg, 'params', { paramView: 'liste' }); }, panelRoot],
+  ['parameters: text with a sweep', async (pg) => { await tab(pg, 'params', { paramView: 'texte' }); }, panelRoot],
+  ['parameters: text, Greek letters and help', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const e = BQ.app.S.ed; e.greek = true; e.help = true; }); await tab(pg, 'params', { paramView: 'texte' }); }, panelRoot, async (pg) => pg.evaluate(() => { const e = BQ.app.S.ed; e.greek = false; e.help = false; })],
+  ['parameters: text with errors', async (pg) => { await pg.evaluate(() => BQ.app.edit('test', (m) => { m.params += '\nz = 3,5 [N\nw = q + 1\nm = 4\nk2 = 5 N/m'; })); await tab(pg, 'params', { paramView: 'texte' }); await pg.evaluate(() => { BQ.app.S.ed.caret = BQ.app.S.model.params.length - 3; BQ.app.refresh(); }); }, panelRoot],
+  ['parameters: list with errors', async (pg) => { await tab(pg, 'params', { paramView: 'liste' }); }, panelRoot],
+  ['simulation', async (pg) => { await ex(pg, 0); await tab(pg, 'sim'); }, panelRoot],
+  ['simulation, fixed step', async (pg) => { await pg.evaluate(() => BQ.app.edit('test', (m) => { m.sim.method = 'rk4'; })); await tab(pg, 'sim'); }, panelRoot],
+  ['simulation, error at run time', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(A.blank()); const u = A.addBlock('src', { kind: 'constante' }, 40, 40), g = A.addBlock('fn', { f: '1/(u - 1)' }, 200, 40); A.connect([u.id, 0], [g.id, 0]); A.changed({ hard: true }); }); await tab(pg, 'sim'); }, 'body'],
+  ['nothing selected', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.app.select(null)); await tab(pg, 'bloc'); }, panelRoot],
+  ['a wire selected', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = [{ w: BQ.app.S.model.wires[5].id }]; BQ.app.S.tab = 'bloc'; BQ.app.refresh(); }); }, 'body'],
+  ['several blocks selected', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = BQ.app.S.model.blocks.slice(0, 3).map((b) => ({ b: b.id })); BQ.app.S.tab = 'bloc'; BQ.app.refresh(); }); }, 'body'],
+  ['connecting', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = []; BQ.app.S.connect = { from: ['b5', 0] }; BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.connect = null; BQ.app.refresh(); })],
+  ['unit search', async (pg) => { await sel(pg, 'b4'); await pg.evaluate(() => { BQ.app.S.ed.unitOpen = true; BQ.app.S.ed.unitQ = 'pres'; BQ.panel.render(); }); }, panelRoot, async (pg) => pg.evaluate(() => { BQ.app.S.ed.unitOpen = false; })],
+  ['menu: file', async (pg) => { await pg.evaluate(() => { const b = document.querySelector('[data-menu=file]'); (b.checkVisibility() ? b : document.querySelector('[data-menu=more]')).click(); }); }, '#menu'],
+  ['menu: settings', async (pg) => { await pg.evaluate(() => { const b = document.querySelector('[data-menu=settings]'); (b.checkVisibility() ? b : document.querySelector('[data-menu=more]')).click(); }); }, '#menu'],
+  ['window: examples', async (pg) => { await pg.evaluate(() => BQ.app.action('examples')); }, '#mbox'],
+  ['window: share', async (pg) => { await pg.evaluate(() => BQ.app.action('share')); await pg.waitForTimeout(400); }, '#mbox'],
+  ['style: Laplace', async (pg) => { await pg.evaluate(() => { BQ.app.action('style:laplace'); }); }, 'body'],
+  ['style: DIN', async (pg) => { await pg.evaluate(() => { BQ.app.action('style:din'); }); }, 'body', async (pg) => pg.evaluate(() => BQ.app.action('style:temporel'))],
+  ['sheet: small', async (pg) => { await pg.evaluate(() => { BQ.app.S.sheet = 'min'; BQ.app.refresh(); }); }, 'body'],
+  ['sheet: full', async (pg) => { await pg.evaluate(() => { BQ.app.S.sheet = 'full'; BQ.app.S.tab = 'params'; BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.sheet = 'half'; BQ.app.refresh(); })],
+  ['dark theme', async (pg) => { await ex(pg, 4); await pg.evaluate(() => { document.documentElement.classList.remove('light'); document.documentElement.classList.add('dark'); BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { document.documentElement.classList.remove('dark'); document.documentElement.classList.add('light'); BQ.app.refresh(); })],
+];
+/* the editor of every block of the palette */
+const NBLOCKS = 26;
+for (let i = 0; i < NBLOCKS; i++) SCREENS.push(['block editor ' + i, async (pg) => {
+  if (i === 0) pg._ids = await allBlocks(pg);
+  if (pg._ids.length !== NBLOCKS) throw new Error('the palette has ' + pg._ids.length + ' blocks: update NBLOCKS');
+  await sel(pg, pg._ids[i]);
+}, panelRoot]);
+
+(async () => {
+  const args = process.argv.slice(2);
+  const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
+  const site = args.find(a => /^https?:/.test(a));
+  const jobs = args.includes('--jobs') ? +args[args.indexOf('--jobs') + 1] || 1 : 4;
+  const pick = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--shots' && args[i - 1] !== '--jobs' && a !== site);
+  const sizes = Object.keys(SIZES).filter(k => !pick.some(p => SIZES[p]) || pick.includes(k));
+  const langs = LANGS.filter(l => !pick.some(p => LANGS.includes(p)) || pick.includes(l));
+  if (shots) fs.mkdirSync(shots, { recursive: true });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const URL = site || 'http://127.0.0.1:' + server.address().port + '/';
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+  let faults = 0, looked = 0;
+  async function combo(sz, lang) {
+    const S = SIZES[sz], log = [];
+    const ctx = await browser.newContext({ viewport: { width: S.width, height: S.height }, hasTouch: S.phone, isMobile: S.phone, deviceScaleFactor: 1, serviceWorkers: 'block' });
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on('pageerror', (e) => errors.push(e.message));
+    await pg.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await pg.addInitScript(() => { try { localStorage.setItem('bq.theme', 'light'); } catch (e) { /* */ } });
+    await pg.goto(URL + '?lang=' + lang); await pg.waitForTimeout(500);
+    // (no animation, no transition: a screen is looked at as it ends up, not half-way through its entrance)
+    await pg.addStyleTag({ content: '*, *::before, *::after{animation-duration:0s !important; animation-delay:0s !important; transition-duration:0s !important; transition-delay:0s !important}' });
+    for (const [name, open, root, close] of SCREENS) {
+      let found;
+      try {
+        await open(pg);
+        await pg.waitForTimeout(260);
+        found = await pg.evaluate(audit, root);
+        const miss = await pg.evaluate(() => { const m = [...BQ.missing]; BQ.missing.clear(); return m; });
+        for (const k of miss) found.push({ kind: 'missing', where: 'i18n', text: k });
+      } catch (e) { found = [{ kind: 'error', where: name, text: e.message.split('\n')[0] }]; }
+      for (const m of errors.splice(0)) found.push({ kind: 'error', where: 'page', text: m });
+      looked++;
+      if (found.length) {
+        faults += found.length;
+        log.push(`\n${sz} ${S.width}×${S.height} · ${lang} · ${name}`);
+        for (const f of found) log.push(`  ${f.kind.padEnd(9)} ${f.text}\n            ${f.where}`);
+        if (shots) await pg.screenshot({ path: path.join(shots, `${sz}-${lang}-${name.replace(/[^\w]+/g, '_')}.png`) });
+      }
+      try { if (close) await close(pg); await closeAll(pg); await pg.waitForTimeout(60); } catch (e) { /* the next screen says so */ }
+    }
+    await ctx.close();
+    if (log.length) console.log(log.join('\n'));
+  }
+  const todo = [];
+  for (const sz of sizes) for (const lang of langs) todo.push([sz, lang]);
+  const worker = async () => { for (let c = todo.shift(); c; c = todo.shift()) await combo(c[0], c[1]); };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, todo.length)) }, worker));
+  await browser.close();
+  server.close();
+  console.log(`\n${looked} screens looked at (${sizes.join(', ')} × ${langs.join(', ')}): ` + (faults ? faults + ' fault(s)' : 'no fault'));
+  process.exit(faults ? 1 : 0);
+})();

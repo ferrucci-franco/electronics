@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Mockup v4 — Bloquitos, paramètres en mode texte</title>
+<style>
+/* ===================== Página de revisión ===================== */
+:root{--page:#e6eaf0;--ink:#1d2433;--rv:#2f343c}
+body.dark{--page:#080b12;--ink:#e6ecf8;--rv:#1a1f29}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.review{position:sticky;top:0;z-index:50;min-height:44px;background:var(--rv);color:#e8ecf2;display:flex;align-items:center;gap:10px;padding:6px 14px;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.review strong{background:#2196F3;color:#fff;padding:2px 8px;border-radius:4px;font-size:12px;letter-spacing:.4px}
+.review .t{font-weight:600;white-space:nowrap}
+.review .grow{flex:1}
+.review .rl{font-size:12.5px;opacity:.75}
+.review .sel{display:flex;background:#454b55;border-radius:8px;padding:2px;gap:2px}
+.review .sel button,.review .rb{background:transparent;border:0;color:#dfe5ee;padding:5px 11px;border-radius:6px;font-size:13px;white-space:nowrap}
+.review .sel button.on{background:#2196F3;color:#fff}
+.review .rb{background:#454b55}
+.review .rb.on{background:#2196F3;color:#fff}
+.review select{background:#454b55;color:#fff;border:0;border-radius:6px;padding:5px 8px;font-size:13px}
+.stage{padding:20px 18px 6px;display:flex;gap:30px;justify-content:center;align-items:flex-start;flex-wrap:nowrap}
+.stage.wrap{flex-wrap:wrap}
+.dev{display:flex;flex-direction:column;align-items:center;gap:7px}
+.dev .lab{font-size:12.5px;color:color-mix(in srgb,var(--ink) 65%,transparent);white-space:nowrap}
+.dev .lab b{color:var(--ink)}
+.holder{position:relative}
+.screen{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;box-shadow:0 18px 50px rgba(15,25,45,.28),0 0 0 1px rgba(0,0,0,.2)}
+.screen.desk{border-radius:10px}
+.screen.phone{border-radius:34px;box-shadow:0 18px 50px rgba(15,25,45,.3),0 0 0 9px #1b1e24,0 0 0 10px #444a54}
+.notes{max-width:1180px;margin:14px auto 60px;padding:0 18px;display:grid;grid-template-columns:1.25fr 1fr;gap:24px}
+.card{background:color-mix(in srgb,var(--page) 40%,#fff);border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+body.dark .card{background:#121826}
+.card h3{font-size:15px;margin:2px 0 8px}
+.card ol,.card ul{padding-left:20px;display:grid;gap:6px;font-size:13.5px}
+.card code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 4px;border-radius:4px}
+.card .sub{margin-top:12px}
+
+/* ===================== UI de la app (francés) ===================== */
+.app{--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;
+  --bg:#fff;--bg2:#f4f6f9;--bg3:#e8edf4;--fg:#1d2433;--muted:#6b7585;--border:#d6dde8;--accent:#2196F3;--accent-soft:#e3f1fd;
+  --glob:#7048e8;--glob-soft:#efe9ff;--err:#e03131;--err-soft:#fff1f1;--warn:#e8590c;--warn-soft:#fff4e6;--ok:#2f9e44;
+  --c-num:#1864ab;--c-par:#7048e8;--c-fn:#c2255c;--c-unit:#2b8a3e;--c-com:#868e96;--c-sec:#3b4352;--c-br:#d9480f;--c-op:#5c677d;
+  --canvas:#fff;--dot:#d3dbe7;--wire:#3a4458;--sym:#1d2433;--grid:#edf1f6;--axis:#a3adbb;--shadow:0 10px 30px rgba(20,30,60,.18);
+  --fs:12.5px;--lh:21px;
+  position:absolute;inset:0;background:var(--bg2);color:var(--fg);font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+body.dark .app{--bg:#111624;--bg2:#0d121e;--bg3:#1a2238;--fg:#e6ecf8;--muted:#9aa5bd;--border:#27324f;--accent:#5aa9f5;--accent-soft:#16304d;
+  --glob:#9775fa;--glob-soft:#251d45;--err:#ff6b6b;--err-soft:#2c1517;--warn:#ff922b;--warn-soft:#2b1d10;--ok:#51cf66;
+  --c-num:#74c0fc;--c-par:#b197fc;--c-fn:#f783ac;--c-unit:#69db7c;--c-com:#7d889e;--c-sec:#c5cee0;--c-br:#ffa94d;--c-op:#9aa5bd;
+  --canvas:#0f1422;--dot:#26314a;--wire:#a9b6d6;--sym:#dce4f7;--grid:#182035;--axis:#4f5b76;--shadow:0 10px 30px rgba(0,0,0,.55)}
+.app :where(button){background:none;border:0}
+.app .muted{color:var(--muted)}
+.app .mono{font-family:var(--mono)}
+.app .grow{flex:1}
+.app.desk{display:grid;grid-template-columns:minmax(0,1fr) 580px;grid-template-rows:52px minmax(0,1fr);grid-template-areas:"hdr hdr" "cv panel"}
+.app.phone{display:flex;flex-direction:column;--fs:12px;--lh:20px}
+.hdr{grid-area:hdr;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--bg);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;white-space:nowrap}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#26c6da,#1e88e5);display:grid;place-items:center}
+.dtab{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:9px;background:var(--accent);color:#fff;font-weight:600;white-space:nowrap}
+.hbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--border)!important;border-radius:9px;background:var(--bg);white-space:nowrap}
+.langs{display:flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.langs span{padding:7px 10px;font-weight:600;font-size:12.5px}
+.langs span.on{background:var(--accent);color:#fff}
+.sbar{height:40px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-weight:600;font-size:13px;background:var(--bg)}
+.app.phone .hdr{flex:0 0 46px;border-bottom:1px solid var(--border)}
+
+/* lienzo */
+.cv{grid-area:cv;position:relative;margin:8px 0 8px 8px;border:1px solid var(--border);border-radius:12px;background:var(--canvas);background-image:radial-gradient(var(--dot) 1.1px,transparent 1.2px);background-size:20px 20px;overflow:hidden}
+.cvstat{position:absolute;left:10px;top:10px;z-index:2;display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--bg);font-weight:600;font-size:12.5px;white-space:nowrap}
+.cvstat .d,.stat .d{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+.cvstat.err .d,.stat.err .d{background:var(--err)}
+.cvstat.warn .d,.stat.warn .d{background:var(--warn)}
+.diag{position:absolute;left:0;right:0;top:46px;height:310px;width:100%}
+.diag .shape{fill:var(--canvas);stroke:var(--sym);stroke-width:1.7}
+.diag .wire{fill:none;stroke:var(--wire);stroke-width:1.8;stroke-linejoin:round}
+.diag .btxt{fill:var(--sym);font-size:15px;font-weight:600;text-anchor:middle;font-family:var(--mono)}
+.diag .itxt{fill:var(--sym);font-size:26px;text-anchor:middle;font-family:"Cambria Math","STIX Two Math",Georgia,serif}
+.diag .vtxt{fill:var(--muted);font-size:12px;text-anchor:middle}
+.diag .vtxt.k{fill:var(--fg);font-weight:600;font-family:var(--mono);font-size:12px}
+.diag .sgn{fill:var(--sym);font-size:14px;font-weight:700;text-anchor:middle}
+.diag .wl{fill:var(--fg);font-size:13px;font-weight:700;text-anchor:middle;font-style:italic}
+.diag .dot{fill:var(--wire)}
+.diag .halo{fill:none;stroke:transparent;stroke-width:12}
+.diag .blk.hl .shape{stroke:var(--glob);stroke-width:3}
+.diag .blk.hl .halo{stroke:var(--glob-soft)}
+.diag .blk.sw .shape{stroke:var(--accent);stroke-dasharray:5 3;stroke-width:2.4}
+.diag .blk.err .shape{stroke:var(--err);stroke-width:2.6}
+.diag .blk.err .vtxt{fill:var(--err)}
+.plotcard{position:absolute;left:12px;right:12px;bottom:12px;height:318px;border:1px solid var(--border);border-radius:12px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.plothead{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--border);font-size:12.5px;white-space:nowrap}
+.plothead .ty{font-weight:700;font-size:12px;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
+.cbar{width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#1565c0,#ae3ec9,#f76707)}
+.pbox{position:relative;flex:1;min-height:0}
+.pbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.pwait{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:5px 12px;border-radius:999px;border:1px solid var(--err);background:var(--err-soft);color:var(--fg);font-size:12px;font-weight:600;white-space:nowrap;display:none}
+
+/* panel */
+.panel{grid-area:panel;display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg);margin:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.app.phone .panel{flex:1;margin:0;border:0;border-radius:0}
+.ptabs{display:flex;align-items:center;gap:8px;padding:8px 10px 4px;flex:0 0 auto}
+.seg{display:flex;background:var(--bg3);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:6px 13px;border-radius:8px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button.on{background:var(--accent);color:#fff}
+.seg.sm button{padding:4px 11px;font-size:12.5px}
+.app.phone .ptabs .seg button{padding:6px 9px;font-size:12.5px}
+.ptool{display:flex;align-items:center;gap:6px;padding:4px 10px 8px;flex:0 0 auto}
+.tbtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--border)!important;border-radius:8px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.tbtn.on{border-color:var(--accent)!important;color:var(--accent)}
+.tview,.lview{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 10px 10px;position:relative}
+.lview{overflow-y:auto;scrollbar-width:thin}
+.help{display:none;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--bg2);border:1px solid var(--border);font-size:12px}
+.help.on{display:block}
+.help pre{font-family:var(--mono);font-size:11.5px;line-height:1.55;white-space:pre;overflow-x:auto}
+.help .k{color:var(--c-com);font-style:italic}
+
+/* editor */
+.edwrap{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:34px minmax(0,1fr) 190px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--bg)}
+.app.phone .edwrap{grid-template-columns:26px minmax(0,1fr) 92px}
+.lnums,.gut{overflow:hidden;background:var(--bg2);position:relative}
+.lnums{border-right:1px solid var(--border)}
+.gut{border-left:1px solid var(--border)}
+.lnums .in,.gut .in{position:absolute;left:0;right:0;top:0;padding-top:8px;will-change:transform}
+.lnums .r{height:var(--lh);line-height:var(--lh);text-align:right;padding-right:7px;font-size:11px;color:var(--muted);font-family:var(--mono)}
+.lnums .r.cur{color:var(--fg);font-weight:700}
+.lnums .r.e{color:var(--err);font-weight:700}
+.code{position:relative;overflow:hidden;min-width:0}
+.hl,.ta{position:absolute;inset:0;margin:0;border:0;padding:8px 10px 40px;font-family:var(--mono);font-size:var(--fs);line-height:var(--lh);white-space:pre;tab-size:4;font-variant-ligatures:none;letter-spacing:0;font-weight:400}
+.hl{overflow:hidden;color:var(--fg);pointer-events:none}
+.hl .ln{height:var(--lh);min-width:100%;width:max-content}
+.hl .ln.cur{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.hl .ln.dep{box-shadow:inset 3px 0 0 var(--glob)}
+.hl .ln.sel{box-shadow:inset 3px 0 0 var(--accent)}
+.ta{width:100%;height:100%;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--fg);resize:none;outline:none;overflow:auto;scrollbar-width:thin}
+.app.phone .ta{scrollbar-width:none}
+.ta::selection{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+.t-name{font-weight:700}
+.t-num{color:var(--c-num)}
+.t-par{color:var(--c-par)}
+.t-fn{color:var(--c-fn)}
+.t-cst{color:var(--c-fn)}
+.t-unit{color:var(--c-unit)}
+.t-ub{color:var(--c-unit);opacity:.65}
+.t-com{color:var(--c-com)}
+.t-sec{color:var(--c-sec);font-weight:700}
+.t-br{color:var(--c-br);font-weight:700}
+.t-op{color:var(--c-op)}
+.t-unk{color:var(--err)}
+.u-err{text-decoration:underline wavy var(--err);text-decoration-skip-ink:none;text-underline-offset:4px}
+.u-warn{text-decoration:underline wavy var(--warn);text-decoration-skip-ink:none;text-underline-offset:4px}
+.ghost{color:var(--err);opacity:.75}
+.fc{display:inline-block;width:0;height:calc(var(--lh) - 5px);vertical-align:-3px;border-left:2px solid var(--accent);margin-right:-2px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{border-color:transparent}}
+.gut .g{height:var(--lh);display:flex;align-items:center;gap:5px;padding:0 5px 0 8px;font-size:11.5px;white-space:nowrap;overflow:hidden}
+.app.phone .gut .g{font-size:11px;padding:0 4px 0 6px;gap:3px}
+.g .v{font-family:var(--mono);font-weight:700}
+.g .u{color:var(--muted);font-family:var(--mono)}
+.g .ok{color:var(--ok);font-weight:700}
+.g .use{color:var(--muted);overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.g .use b{color:var(--accent);font-weight:600}
+.g .use i{color:var(--glob);font-style:normal;font-weight:600}
+.g .rng{font-family:var(--mono);font-weight:700;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.g.err{color:var(--err);font-weight:600}
+.g.warn{color:var(--warn);font-weight:600}
+.g.pend{color:var(--muted);font-style:italic}
+.gsw{margin-left:auto;flex:0 0 auto;width:24px;height:18px;border-radius:6px;border:1px solid var(--border)!important;font-size:11px;font-weight:800;color:var(--muted);line-height:15px;padding:0}
+.gsw.on{background:linear-gradient(90deg,#1565c0,#ae3ec9,#f76707)!important;color:#fff;border-color:transparent!important}
+.gbar{width:16px;height:5px;border-radius:3px;background:linear-gradient(90deg,#1565c0,#ae3ec9,#f76707);flex:0 0 auto}
+.measure{position:absolute;visibility:hidden;white-space:pre;font-family:var(--mono);font-size:var(--fs)}
+
+/* autocompletado */
+.pop{position:absolute;z-index:8;display:none;width:330px;background:var(--bg);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;font-size:12px}
+.pop.on{display:block}
+.pop .it{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:8px;padding:5px 10px;align-items:baseline;cursor:pointer}
+.pop .it.on{background:var(--accent-soft)}
+.pop .it b{font-family:var(--mono);font-size:12.5px}
+.pop .it span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop .it em{font-style:normal;color:var(--muted);font-family:var(--mono);font-size:11.5px}
+.pop .hd{padding:5px 10px;border-bottom:1px solid var(--border);font-size:11.5px;color:var(--muted)}
+.pop .hd b{color:var(--ok)}
+.pop .ft{padding:5px 10px;border-top:1px solid var(--border);color:var(--muted);font-size:11px;display:flex;gap:10px}
+.pop .ft a{margin-left:auto;color:var(--accent);font-weight:600}
+
+/* info, barrido, estado */
+.info{flex:0 0 auto;min-height:74px;margin-top:8px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--bg2);font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+.info.err{border-color:var(--err);background:var(--err-soft)}
+.info.warn{border-color:var(--warn);background:var(--warn-soft)}
+.info .row{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.info .ttl{font-weight:700}
+.info code{font-family:var(--mono);font-size:12px}
+.fix{padding:4px 10px;border-radius:8px;background:var(--accent)!important;color:#fff;font-weight:700;font-size:12px;white-space:nowrap}
+.fix.sec{background:var(--bg)!important;color:var(--fg);border:1px solid var(--border)!important}
+.bchip,.pchip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.bchip{background:var(--accent-soft);border:1px solid var(--accent)}
+.pchip{background:var(--glob-soft);border:1px solid var(--glob);font-family:var(--mono)}
+.banner{margin-top:8px;padding:7px 10px;border-radius:10px;border:1px dashed var(--err);background:var(--err-soft);font-size:12.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.swcard{flex:0 0 auto;margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--accent);background:var(--accent-soft);display:none;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:12.5px}
+.swcard.on{display:flex}
+.swcard .num{width:50px}
+.swcard .tbtn{padding:4px 9px}
+.swk{width:30px;height:22px;border-radius:7px;display:inline-grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(90deg,#1565c0,#ae3ec9,#f76707)}
+.num{width:64px;border:1px solid var(--border);border-radius:7px;padding:4px 6px;background:var(--bg);text-align:right;font-family:var(--mono);font-size:12.5px}
+.num:disabled{opacity:.5}
+.stat{flex:0 0 auto;display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
+.stat .m{font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+
+/* vista lista */
+.lnote{font-size:12px;margin:0 0 8px}
+.lnote .mono{font-size:11.5px}
+.lsec{font-weight:700;font-size:12px;letter-spacing:.2px;color:var(--muted);text-transform:uppercase;margin:10px 2px 5px}
+.lrow{display:grid;grid-template-columns:150px minmax(0,1fr) 70px 64px 32px;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;min-height:44px}
+.lrow.on{border-color:var(--accent);background:var(--accent-soft)}
+.lrow.der{background:var(--bg2)}
+.lrow.err{border-color:var(--err);background:var(--err-soft)}
+.lrow .lnm{display:flex;flex-direction:column;min-width:0}
+.lrow .lnm b{font-size:14px}
+.lrow .lnm span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow input[type=range]{width:100%;accent-color:var(--accent)}
+.lrow .lu{font-size:12px;color:var(--muted);white-space:nowrap}
+.lrow .lexpr{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .lval{grid-column:span 2;text-align:right;font-weight:700;font-size:12.5px;white-space:nowrap}
+.lrow .lval .muted{font-weight:400}
+.lrow .lmsg{grid-column:span 4;color:var(--err);font-size:12px;font-weight:600}
+.swbtn{width:32px;height:30px;border-radius:8px;border:1px solid var(--border)!important;font-size:15px;font-weight:700;color:var(--muted)}
+.swbtn.on{background:linear-gradient(90deg,#1565c0,#ae3ec9,#f76707)!important;color:#fff;border-color:transparent!important}
+.swcfg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:-2px 0 8px 12px;padding:8px 10px;border-left:3px solid var(--accent);background:var(--bg2);border-radius:0 10px 10px 0;font-size:12.5px}
+.ladd{margin-top:4px;padding:8px 12px;border:1.5px dashed var(--border)!important;border-radius:10px;color:var(--muted);font-weight:600;width:100%;text-align:left}
+.app.phone .lrow{grid-template-columns:minmax(0,1fr) 62px 54px 30px;gap:6px}
+.app.phone .lrow .lexpr{display:none}
+.app.phone .lrow .lval{grid-column:span 2}
+.app.phone .lrow.der .lnm{grid-column:span 1}
+.app.phone .lrow .lmsg{grid-column:span 3}
+
+/* teléfono: sugerencias, teclas, teclado */
+.sugg,.acc{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:0 8px;overflow-x:auto;scrollbar-width:none;background:var(--bg3);border-top:1px solid var(--border)}
+.sugg{height:42px}
+.acc{height:44px}
+.sg{display:inline-flex;align-items:baseline;gap:6px;padding:5px 11px;border-radius:999px;background:var(--bg);border:1px solid var(--border);white-space:nowrap;font-size:12.5px}
+.sg b{font-family:var(--mono)}
+.sg span{color:var(--muted);font-size:11px}
+.sg.ok{border-color:var(--ok);color:var(--ok);font-weight:600}
+.sugg .hint{color:var(--muted);font-size:12px;white-space:nowrap}
+.key{min-width:34px;height:32px;padding:0 8px;border-radius:8px;background:var(--bg)!important;border:1px solid var(--border)!important;font-family:var(--mono);font-weight:700;font-size:15px;flex:0 0 auto}
+.key.w{font-family:inherit;font-size:12.5px}
+.kbd{flex:0 0 236px;background:#d1d5db;padding:8px 4px 6px;display:flex;flex-direction:column;gap:9px}
+body.dark .kbd{background:#2a2e36}
+.kbd .kr{display:flex;justify-content:center;gap:5px}
+.kbd .kk{flex:0 0 32px;height:42px;border-radius:6px;background:#fff;display:grid;place-items:center;font-size:17px;color:#111;box-shadow:0 1px 0 rgba(0,0,0,.3)}
+body.dark .kbd .kk{background:#4a4f5a;color:#eee}
+.kbd .kk.f{flex:0 0 44px;background:#adb3bc;font-size:14px}
+body.dark .kbd .kk.f{background:#363a42}
+.kbd .kk.sp{flex:1 1 auto;max-width:190px;font-size:13px}
+.app.phone .tview{padding-bottom:6px}
+.app.phone .info{min-height:0;padding:6px 9px;font-size:12px;gap:4px;margin-top:6px}
+.app.phone .info .more{display:none}
+.app.phone .stat{margin-top:5px;font-size:11.5px}
+.app.phone .swcard{margin-top:6px;padding:6px 8px;font-size:12px}
+.gstrip{display:none;flex-wrap:wrap;gap:4px;margin-bottom:8px;padding:6px;border:1px solid var(--border);border-radius:10px;background:var(--bg2);align-items:center}
+.gstrip.on{display:flex}
+.app.phone .gstrip,.app.phone .gbtn{display:none!important}
+.gk{display:flex;flex-direction:column;align-items:center;min-width:39px;padding:3px 3px 2px;border-radius:7px;background:var(--bg)!important;border:1px solid var(--border)!important}
+.gk:hover{border-color:var(--accent)!important}
+.gk b{font-size:16px;font-family:var(--mono);line-height:1.15}
+.gk span{font-size:9px;color:var(--muted);line-height:1.1}
+.ghint{font-size:11.5px;color:var(--muted);padding:2px 4px;flex:1 1 220px}
+.ghint b{font-family:var(--mono);color:var(--fg)}
+.key.g{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;min-width:38px;padding:0 4px}
+.key.g span{font-size:8.5px;font-family:system-ui,sans-serif;color:var(--muted);font-weight:500;margin-top:1px}
+.key.on{background:var(--accent)!important;color:#fff;border-color:var(--accent)!important}
+.hlrow{display:flex;align-items:center;gap:8px;flex-basis:100%;width:100%;font-size:12.5px}
+.hlwrap{position:relative;flex:1;min-width:90px;height:22px;display:flex;align-items:center}
+.hlsl{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:4px;background:linear-gradient(90deg,#1565c0,#ae3ec9,#f76707);outline:none;margin:0;position:relative;z-index:1}
+.hlsl::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.hlsl::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--fg);cursor:pointer}
+.hlticks{position:absolute;left:9px;right:9px;top:17px;height:5px}
+.hlticks i{position:absolute;top:0;width:2px;height:5px;margin-left:-1px;background:var(--muted);border-radius:1px}
+.hlv{white-space:nowrap;font-weight:700}
+.hlhint{flex-basis:100%;font-size:11.5px;color:var(--muted)}
+.hbtn:disabled{opacity:.35;cursor:default}
+.toast{position:absolute;right:14px;top:60px;z-index:9;padding:6px 12px;border-radius:8px;background:var(--fg);color:var(--bg);font-weight:600;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:.92}
+</style>
+</head>
+<body>
+<div class="review">
+  <strong>MOCKUP</strong><span class="t">Bloquitos — pestaña Paramètres en modo texto · v4 (historial: Ctrl+Z, ↶ ↷)</span>
+  <span class="grow"></span>
+  <span class="rl">Vista</span><div class="sel" id="rvView"><button data-v="texte">Texte</button><button data-v="liste">Liste</button></div>
+  <span class="rl">Caso</span><select id="rvCase"></select>
+  <button class="rb" id="rvSweep">Barrido de c</button>
+  <button class="rb" id="rvKbd">Teclado (tel.)</button>
+  <button class="rb" id="rvDark">Oscuro</button>
+</div>
+<div class="stage" id="stage"></div>
+<div class="notes">
+  <div class="card">
+    <h3>Qué muestra</h3>
+    <ol>
+      <li><b>Dos vistas del mismo contenido</b>: Texte y Liste (selector arriba del panel). El texto es la referencia y la lista es una vista: mover un deslizador reescribe el número en el texto. Una línea <code>% …</code> sola se vuelve un título de sección; el comentario al final de una línea es la descripción del parámetro.</li>
+      <li><b>Sintaxis</b>: <code>nom = valeur [unité]  % commentaire</code>. La unidad va entre corchetes porque, sin ellos, en <code>x0 = 0.1 m</code> la «m» se confunde con la masa <code>m</code>. Un <code>[…]</code> después de un valor es una unidad; al comienzo, una matriz (<code>A = [0 1; -k/m -c/m]</code>). Punto decimal, como en MATLAB.</li>
+      <li><b>Margen derecho</b>: una grandeur déduite muestra su valor y su unidad deducida (<code>xf = F/k</code> → m). Un dato muestra a quién alimenta (→ bloques en azul, parámetros en violeta). Una unidad escrita en una línea calculada se verifica (<code>ω0 … [rad/s] ✓</code>).</li>
+      <li><b>Orden libre</b>, como en una hoja de cálculo: <code>ω0</code> podría estar arriba de <code>k</code>. Un ciclo se señala.</li>
+      <li><b>Errores por línea</b>, en francés, con corrección en un clic: menú «Caso» de la barra gris. Una línea que depende de un error queda en gris («attend m»), sin repetir el error. Si el error toca un bloque, la curva queda en la última versión válida, atenuada; si no toca ningún bloque (una grandeur déduite), la simulación sigue. Mientras se tipea, la línea en curso no se marca en rojo: se verifica tras una pausa de un segundo o al cambiar de línea.</li>
+      <li><b>Barrido</b>: ⇄ en el margen de una línea con un número. La configuración va debajo del editor, fuera del texto; las grandeurs déduites muestran su rango (ξ de … a …).</li>
+      <li><b>Alt + arrastrar</b> sobre un número (computadora): el valor cambia y la curva sigue. En la lista, el deslizador hace lo mismo.</li>
+      <li><b>Autocompletado</b>: unidades del catálogo (§7) al escribir <code>[</code> (caso «Saisie d’une unité»), nombres y funciones al escribir una letra.</li>
+      <li><b>Letras griegas (v2)</b>: son nombres de verdad (<code>ξ = c/(2*sqrt(k*m))</code>). Dos maneras de escribirlas: el botón <b>αβ</b> abre una tira con cada letra y su nombre (en el teléfono, la tecla αβ cambia la fila de símbolos), o se escribe el nombre y el menú propone la letra (<code>ome</code> → ω, desde dos letras). Escribir <code>om</code> también propone el parámetro <code>ω0</code>. <code>π</code> es la constante. La µ del teclado francés vale μ. Aviso si dos nombres se parecen (κ y k, ν y v, ρ y p, χ x). Fuera del texto, la cifra final va en subíndice (ω₀, x₀) y el recuadro dice el nombre de la letra: «ξ (xi)». Casos «Lettres grecques…» y «Lettres qui se ressemblent».</li>
+      <li><b>Barrido (v2)</b>: la tarjeta tiene Plage | Liste y la escala log, como en la v2 del simulador.</li>
+      <li><b>Historial (v4)</b>: uno solo para todo el contenido (texto, Liste y barrido). Ctrl+Z deshace, Ctrl+Maj+Z o Ctrl+Y rehace, también dentro del editor; ↶ ↷ en el encabezado, también en el teléfono, con lo que van a deshacer en su descripción («Annuler : curseur de m»). Un paso por gesto: lo escrito se agrupa por línea mientras no haya una pausa de 1,5 s; un deslizador o un Alt+arrastrar es un paso; una autocompletación, una corrección, un pegado o un cambio del barrido, un paso cada uno. Al deshacer, un aviso dice qué se deshizo. La curva en evidencia no entra en el historial (es una manera de mirar). Copiar, cortar y pegar en el editor: los del sistema.</li>
+      <li><b>Curva en evidencia (v3)</b>: durante el barrido, el deslizador de la fila barrida (vista Liste, computadora) recorre los valores del barrido, con una marca por valor; el campo muestra el valor elegido. En la vista Texte y en el teléfono está en la tarjeta del barrido. Esa curva se dibuja gruesa y las demás se atenúan; el diagrama muestra sus valores, con el rango entre paréntesis. Es el mismo deslizador que la segunda fila del reproductor (pestaña Tracés), sincronizado.</li>
+      <li><b>Teléfono</b>: con el teclado abierto se ven de 10 a 12 líneas; fila de teclas <code>= [ ] ( ) ; * / ^ .</code> y sugerencias en chips encima. Los comentarios largos se cortan a la derecha.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h3>Para decidir</h3>
+    <ul>
+      <li>¿Texto como referencia y Liste como vista (este mockup), o solo Liste con expresiones en las celdas y un botón «Copier en texte»?</li>
+      <li>Vista por defecto: Liste en el teléfono, Texte en la computadora, y la app recuerda la última.</li>
+      <li>Orden libre (hoja de cálculo) o de arriba abajo (script MATLAB).</li>
+      <li>Punto decimal en el texto y coma en el resto de la interfaz: se ve en esta misma pantalla (<code>0.5</code> en el margen, «0,5» en el diagrama).</li>
+      <li>Barrido fuera del texto (este mockup) o escrito en él (<code>c = 4 [N·s/m] ⇄ 1:16</code>).</li>
+    </ul>
+    <h3 class="sub">Probar</h3>
+    <ul>
+      <li>Escribir en el editor de la computadora: todo se recalcula a cada tecla.</li>
+      <li>Poner el cursor en la línea de <code>m</code>: se marcan el bloque 1/m y las líneas que dependen de <code>m</code>.</li>
+      <li>«?» muestra la ayuda de sintaxis; «Copier» copia el texto (para un compte rendu o un énoncé).</li>
+      <li>«αβ» y tocar una letra; o escribir <code>ome</code> en una línea nueva y elegir ω en el menú.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ====================================================================
+// Datos del ejemplo
+// ====================================================================
+const DEFAULT = [
+  '% Masse-ressort-amortisseur',
+  '% Données de l\'énoncé',
+  'F  = 10   [N]      % échelon de force',
+  'm  = 2    [kg]     % masse',
+  'c  = 4    [N·s/m]  % frottement visqueux',
+  'k  = 40   [N/m]    % raideur',
+  '',
+  '% Conditions initiales',
+  'x0 = 0    [m]      % position',
+  'v0 = 0    [m/s]    % vitesse',
+  '',
+  '% Grandeurs déduites',
+  'ω0 = sqrt(k/m) [rad/s]  % pulsation',
+  'ξ  = c/(2*sqrt(k*m))    % amort. réduit',
+  'xf = F/k                % position finale',
+  '',
+  '% Modèle d\'état (bloc Équations d\'état)',
+  'A  = [0 1; -k/m -c/m]',
+  'B  = [0; 1/m]',
+].join('\n');
+
+const SCEN = {
+  normal:   { lab: 'Normal', f: (t) => t },
+  saisie:   { lab: 'Saisie d’une unité', f: (t) => t, demo: true },
+  grec:     { lab: 'Lettres grecques : bouton αβ', f: (t) => t },
+  grecnom:  { lab: 'Lettre grecque par son nom', f: (t) => t + '\nTp = 2*π/(ome' },
+  ressemble:{ lab: 'Lettres qui se ressemblent', f: (t) => t.replace('% raideur\n', '% raideur\nκ  = 2    [N/m]    % raideur du support\n') },
+  virgule:  { lab: 'Virgule décimale', f: (t) => t.replace('m  = 2    [kg]', 'm  = 2,5  [kg]') },
+  crochet:  { lab: 'Crochet oublié', f: (t) => t.replace('[N·s/m]  %', '[N·s/m   %') },
+  sansunit: { lab: 'Unité sans crochets', f: (t) => t.replace('k  = 40   [N/m]    %', 'k  = 40 N/m        %') },
+  inconnu:  { lab: 'Nom inconnu', f: (t) => t.replace('ω0 = sqrt(k/m) [rad/s]  %', 'ω0 = sqrt(k/mm) [rad/s] %') },
+  unite:    { lab: 'Unité incohérente', f: (t) => t.replace('xf = F/k                %', 'xf = F/k [s]            %') },
+  matrice:  { lab: 'Matrice mal formée', f: (t) => t.replace('[0 1; -k/m -c/m]', '[0 1; -k/m]') },
+  cycle:    { lab: 'Définition circulaire', f: (t) => t.replace('k  = 40   [N/m]    %', 'k  = m*ω0^2 [N/m]  %') },
+  doublon:  { lab: 'Défini deux fois', f: (t) => t.replace('% raideur\n', '% raideur\nm  = 2.5  [kg]     % autre essai\n') },
+  manquant: { lab: 'Paramètre manquant', f: (t) => t.replace(/F  = 10 .*\n/, '') },
+};
+
+// bloques del diagrama y la expresión que usa cada uno
+const BLOCKS = [
+  { id: 'F',  t: 'Échelon',       short: 'Échelon', expr: 'F' },
+  { id: 'g1', t: 'Gain 1/m',      short: '1/m',     expr: '1/m' },
+  { id: 'iv', t: 'Intégrateur v', short: '∫ v',     expr: 'v0', ic: 'v(0)' },
+  { id: 'ix', t: 'Intégrateur x', short: '∫ x',     expr: 'x0', ic: 'x(0)' },
+  { id: 'gc', t: 'Gain c',        short: 'c',       expr: 'c' },
+  { id: 'gk', t: 'Gain k',        short: 'k',       expr: 'k' },
+];
+
+// ====================================================================
+// Unidades (subconjunto del catálogo del §7)
+// ====================================================================
+const D0 = [0, 0, 0, 0, 0, 0, 0];
+const dim = (a) => { const d = D0.slice(); a.forEach((x, i) => { d[i] = x; }); return d; };
+const UNITS = {
+  m: { d: dim([1]), f: 1 }, g: { d: dim([0, 1]), f: 1e-3 }, kg: { d: dim([0, 1]), f: 1 }, s: { d: dim([0, 0, 1]), f: 1 },
+  min: { d: dim([0, 0, 1]), f: 60 }, h: { d: dim([0, 0, 1]), f: 3600 }, Hz: { d: dim([0, 0, -1]), f: 1 },
+  N: { d: dim([1, 1, -2]), f: 1 }, J: { d: dim([2, 1, -2]), f: 1 }, Wh: { d: dim([2, 1, -2]), f: 3600 }, W: { d: dim([2, 1, -3]), f: 1 },
+  Pa: { d: dim([-1, 1, -2]), f: 1 }, bar: { d: dim([-1, 1, -2]), f: 1e5 }, V: { d: dim([2, 1, -3, -1]), f: 1 }, A: { d: dim([0, 0, 0, 1]), f: 1 },
+  'Ω': { d: dim([2, 1, -3, -2]), f: 1 }, ohm: { d: dim([2, 1, -3, -2]), f: 1 }, F: { d: dim([-2, -1, 4, 2]), f: 1 }, H: { d: dim([2, 1, -2, -2]), f: 1 },
+  C: { d: dim([0, 0, 1, 1]), f: 1 }, S: { d: dim([-2, -1, 3, 2]), f: 1 }, K: { d: dim([0, 0, 0, 0, 1]), f: 1 }, '°C': { d: dim([0, 0, 0, 0, 1]), f: 1 },
+  mol: { d: dim([0, 0, 0, 0, 0, 1]), f: 1 }, rad: { d: D0, f: 1 }, '°': { d: D0, f: Math.PI / 180 }, tr: { d: D0, f: 2 * Math.PI },
+  '%': { d: D0, f: 0.01 }, l: { d: dim([3]), f: 1e-3 }, L: { d: dim([3]), f: 1e-3 },
+};
+const PREF = { 'µ': 1e-6, u: 1e-6, n: 1e-9, p: 1e-12, m: 1e-3, c: 1e-2, k: 1e3, M: 1e6, G: 1e9 };
+function lookupU(t) {
+  if (UNITS[t]) return UNITS[t];
+  for (const p in PREF) if (t.length > p.length && t.startsWith(p) && UNITS[t.slice(p.length)]) { const u = UNITS[t.slice(p.length)]; return { d: u.d, f: u.f * PREF[p] }; }
+  return null;
+}
+function parseUnit(src) {
+  let s = String(src).trim();
+  if (!s) return { err: 'vide', bad: '' };
+  s = s.replace(/[·.*×]/g, '*').replace(/⁻¹/g, '^-1').replace(/⁻²/g, '^-2').replace(/²/g, '^2').replace(/³/g, '^3')
+    .replace(/([A-Za-zµΩ])(\d)/g, '$1^$2').replace(/\s+/g, '');
+  const toks = s.match(/[A-Za-zµΩ°%]+|\^-?\d+|\d+|[*/()]/g) || [];
+  if (toks.join('') !== s) return { err: 'syntaxe', bad: src };
+  let p = 0;
+  const mul = (a, b, sg) => ({ d: a.d.map((x, i) => x + sg * b.d[i]), f: sg > 0 ? a.f * b.f : a.f / b.f });
+  function expr() {
+    let a = factor(); if (a.err) return a;
+    while (toks[p] === '*' || toks[p] === '/') { const op = toks[p++]; const b = factor(); if (b.err) return b; a = mul(a, b, op === '*' ? 1 : -1); }
+    return a;
+  }
+  function factor() {
+    const t = toks[p++]; let a;
+    if (t === '(') { a = expr(); if (a.err) return a; if (toks[p++] !== ')') return { err: 'syntaxe', bad: src }; }
+    else if (t && /^\d+$/.test(t)) a = { d: D0, f: +t };
+    else if (t && /^[A-Za-zµΩ°%]/.test(t)) { a = lookupU(t); if (!a) return { err: 'inconnue', bad: t }; }
+    else return { err: 'syntaxe', bad: src };
+    if (toks[p] && toks[p][0] === '^') { const n = +toks[p++].slice(1); a = { d: a.d.map((x) => x * n), f: Math.pow(a.f, n) }; }
+    return a;
+  }
+  const r = expr();
+  if (r.err) return r;
+  if (p < toks.length) return { err: 'syntaxe', bad: src };
+  return r;
+}
+const DNAME = {
+  '1,0,0,0,0,0,0': 'm', '0,1,0,0,0,0,0': 'kg', '0,0,1,0,0,0,0': 's', '0,0,-1,0,0,0,0': 's⁻¹', '0,0,-2,0,0,0,0': 's⁻²',
+  '1,1,-2,0,0,0,0': 'N', '0,1,-2,0,0,0,0': 'N/m', '0,1,-1,0,0,0,0': 'kg/s', '1,0,-1,0,0,0,0': 'm/s', '1,0,-2,0,0,0,0': 'm/s²',
+  '2,1,-2,0,0,0,0': 'J', '2,1,-3,0,0,0,0': 'W', '0,-1,0,0,0,0,0': 'kg⁻¹', '-1,1,-2,0,0,0,0': 'Pa', '2,1,-3,-1,0,0,0': 'V',
+  '0,0,0,1,0,0,0': 'A', '2,1,-3,-2,0,0,0': 'Ω', '0,0,0,0,1,0,0': 'K', '2,1,0,0,0,0,0': 'kg·m²', '-1,0,0,0,0,0,0': 'm⁻¹', '3,0,0,0,0,0,0': 'm³',
+};
+const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '.': '·' };
+function dimStr(d) {
+  const r = d.map((x) => Math.round(x * 1000) / 1000 || 0);
+  if (r.every((x) => x === 0)) return '';
+  const key = r.join(',');
+  if (DNAME[key]) return DNAME[key];
+  const B = ['m', 'kg', 's', 'A', 'K', 'mol', 'cd'];
+  return r.map((x, i) => (x ? B[i] + (x === 1 ? '' : String(x).replace(/./g, (c) => SUP[c] || c)) : '')).filter(Boolean).join('·');
+}
+const dimEq = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-9);
+const isDimless = (d) => d.every((x) => Math.abs(x) < 1e-9);
+
+const UCAT = [
+  ['N', 'newton', 'force'], ['N/m', 'newton par mètre', 'raideur'], ['N·s/m', 'newton-seconde par mètre', 'frottement visqueux'],
+  ['N·m', 'newton-mètre', 'couple'], ['N·m·s/rad', 'newton-mètre-seconde par radian', 'frottement visqueux en rotation'],
+  ['kg', 'kilogramme', 'masse'], ['g', 'gramme', 'masse'], ['kg·m²', 'kilogramme-mètre carré', 'moment d’inertie'], ['kg/s', 'kilogramme par seconde', 'débit massique'],
+  ['m', 'mètre', 'longueur, position'], ['mm', 'millimètre', 'longueur'], ['m/s', 'mètre par seconde', 'vitesse'], ['m/s²', 'mètre par seconde carrée', 'accélération'],
+  ['km/h', 'kilomètre par heure', 'vitesse'], ['s', 'seconde', 'temps'], ['ms', 'milliseconde', 'temps'], ['min', 'minute', 'temps'], ['h', 'heure', 'temps'],
+  ['Hz', 'hertz', 'fréquence'], ['rad/s', 'radian par seconde', 'pulsation, vitesse angulaire'], ['tr/min', 'tour par minute', 'vitesse de rotation'],
+  ['rad', 'radian', 'angle'], ['°', 'degré', 'angle'], ['V', 'volt', 'tension'], ['A', 'ampère', 'courant'], ['Ω', 'ohm', 'résistance'],
+  ['F', 'farad', 'capacité'], ['µF', 'microfarad', 'capacité'], ['H', 'henry', 'inductance'], ['mH', 'millihenry', 'inductance'],
+  ['W', 'watt', 'puissance'], ['kW', 'kilowatt', 'puissance'], ['J', 'joule', 'énergie'], ['Wh', 'wattheure', 'énergie'],
+  ['Pa', 'pascal', 'pression'], ['bar', 'bar', 'pression'], ['m³/s', 'mètre cube par seconde', 'débit volumique'], ['l/min', 'litre par minute', 'débit volumique'],
+  ['K', 'kelvin', 'température'], ['°C', 'degré Celsius', 'température'], ['J/K', 'joule par kelvin', 'capacité thermique'],
+  ['W/K', 'watt par kelvin', 'conductance thermique'], ['K/W', 'kelvin par watt', 'résistance thermique'],
+  ['J/(kg·K)', 'joule par kilogramme-kelvin', 'capacité thermique massique'], ['W/(m·K)', 'watt par mètre-kelvin', 'conductivité thermique'],
+  ['W/(m²·K)', 'watt par mètre carré-kelvin', 'coefficient d’échange'], ['%', 'pour cent', 'sans dimension'], ['1/s', 'par seconde', 'inverse d’un temps'],
+].map(([sym, name, mag]) => { const u = parseUnit(sym); return { sym, name, mag, ds: u.err ? '' : dimStr(u.d) }; });
+const UCOMMON = ['N', 'kg', 'm', 's', 'N/m', 'N·s/m'];
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[.*×]/g, '·').replace(/\s/g, '');
+function searchUnits(q) {
+  const nq = norm(q);
+  if (!nq) return UCOMMON.map((s) => UCAT.find((u) => u.sym === s));
+  const out = [];
+  for (const u of UCAT) {
+    const ns = norm(u.sym), nn = norm(u.name), nm = norm(u.mag);
+    let sc = 0;
+    if (ns === nq) sc = 100;
+    else if (ns.startsWith(nq)) sc = 80 - ns.length;
+    else if (nn.startsWith(nq)) sc = 60;
+    else if (u.mag.split(/[ ,’']+/).some((w) => norm(w).startsWith(nq))) sc = 50;
+    else if (nq.length > 2 && (nn.includes(nq) || nm.includes(nq))) sc = 40;
+    if (sc) out.push({ u, sc });
+  }
+  out.sort((a, b) => b.sc - a.sc);
+  return out.slice(0, 6).map((o) => o.u);
+}
+
+// ====================================================================
+// Lenguaje de expresiones
+// ====================================================================
+const FN = {
+  sqrt: { n: 1, f: Math.sqrt, dm: 'half', h: 'racine carrée' }, abs: { n: 1, f: Math.abs, dm: 'same', h: 'valeur absolue' },
+  exp: { n: 1, f: Math.exp, dm: 'none', h: 'exponentielle' }, log: { n: 1, f: Math.log, dm: 'none', h: 'logarithme népérien' },
+  log10: { n: 1, f: Math.log10, dm: 'none', h: 'logarithme décimal' }, sin: { n: 1, f: Math.sin, dm: 'none', h: 'sinus (rad)' },
+  cos: { n: 1, f: Math.cos, dm: 'none', h: 'cosinus (rad)' }, tan: { n: 1, f: Math.tan, dm: 'none', h: 'tangente (rad)' },
+  atan: { n: 1, f: Math.atan, dm: 'none', h: 'arc tangente' }, min: { n: 2, f: Math.min, dm: 'same2', h: 'minimum' }, max: { n: 2, f: Math.max, dm: 'same2', h: 'maximum' },
+};
+const RESERVED = { t: 'le temps de la simulation', pi: 'la constante π', 'π': 'la constante π', e: 'la constante e' };
+const IDC = 'A-Za-z_\\u0391-\\u03A9\\u03B1-\\u03C9µ';
+const RE_ID = new RegExp(`^[${IDC}][${IDC}0-9]*`);
+const RE_ASSIGN = new RegExp(`^(\\s*)([${IDC}][${IDC}0-9]*)(\\s*)=(?!=)\\s*`);
+const RE_OPEND = new RegExp(`[0-9.)\\]${IDC}]$`);
+const RE_IDEND = new RegExp(`[${IDC}][${IDC}0-9]*$`);
+const RE_IDREST = new RegExp(`^[${IDC}0-9]*`);
+const RE_OWN = new RegExp(`^\\s*([${IDC}][${IDC}0-9]*)`);
+const GREEK = [['α', 'alpha'], ['β', 'beta'], ['γ', 'gamma'], ['δ', 'delta'], ['ε', 'epsilon'], ['ζ', 'zeta'], ['η', 'eta'], ['θ', 'theta'], ['κ', 'kappa'], ['λ', 'lambda'],
+  ['μ', 'mu'], ['ν', 'nu'], ['ξ', 'xi', 'ksi'], ['π', 'pi'], ['ρ', 'rho'], ['σ', 'sigma'], ['τ', 'tau'], ['φ', 'phi'], ['ψ', 'psi'], ['ω', 'omega'], ['Δ', 'Delta'], ['Φ', 'Phi'], ['Ω', 'Omega']];
+const GNAME = Object.fromEntries(GREEK.map((g) => [g[0], g[1]]));
+const spell = (n) => [...n].map((c) => GNAME[c] || c).join('');
+const hasGreek = (n) => [...n].some((c) => GNAME[c]);
+const SUBD = '₀₁₂₃₄₅₆₇₈₉';
+const dispName = (n) => String(n).replace(/^(.*?\D)(\d+)$/, (_, a, d) => a + d.replace(/\d/g, (c) => SUBD[c]));
+const LOOK = { 'ν': 'v', 'κ': 'k', 'ρ': 'p', 'χ': 'x', 'ο': 'o', 'ι': 'i', 'υ': 'u' };
+
+function tokenize(src, off) {
+  const T = []; let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    const ws = i > 0 && /\s/.test(src[i - 1]);
+    const rest = src.slice(i);
+    let m;
+    if ((m = /^(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)/.exec(rest))) { T.push({ t: 'num', v: parseFloat(m[1]), s: off + i, e: off + i + m[1].length, ws }); i += m[1].length; }
+    else if ((m = RE_ID.exec(rest))) { T.push({ t: 'id', v: m[0].replace(/µ/g, 'μ'), s: off + i, e: off + i + m[0].length, ws }); i += m[0].length; }
+    else if ('+-*/^(),;[]'.includes(ch)) { T.push({ t: ch, s: off + i, e: off + i + 1, ws }); i++; }
+    else throw { msg: `Caractère inattendu « ${ch} ».`, short: 'syntaxe', s: off + i, e: off + i + 1 };
+  }
+  for (let k = 0; k < T.length; k++) T[k].wa = T[k + 1] ? T[k + 1].ws : false;
+  return T;
+}
+const tokTxt = (t) => (t.t === 'num' || t.t === 'id' ? String(t.v) : t.t);
+
+function parseTokens(T) {
+  let p = 0; const ctx = ['top'];
+  const peek = () => T[p], next = () => T[p++];
+  const inMat = () => ctx[ctx.length - 1] === 'mat';
+  const endPos = () => (T.length ? T[T.length - 1].e : 0);
+  const fail = (msg, tok, short) => { throw { msg, short: short || 'syntaxe', s: tok ? tok.s : endPos(), e: tok ? tok.e : endPos() + 1 }; };
+  function expr() {
+    let a = term();
+    for (;;) {
+      const t = peek();
+      if (!t || (t.t !== '+' && t.t !== '-')) break;
+      if (inMat() && t.ws && !t.wa) break; // « [a -b] » : nouvel élément
+      next(); const b = term(); a = { k: 'bin', op: t.t, a, b, s: a.s, e: b.e };
+    }
+    return a;
+  }
+  function term() {
+    let a = unary();
+    for (;;) { const t = peek(); if (!t || (t.t !== '*' && t.t !== '/')) break; next(); const b = unary(); a = { k: 'bin', op: t.t, a, b, s: a.s, e: b.e }; }
+    return a;
+  }
+  function unary() { const t = peek(); if (t && (t.t === '-' || t.t === '+')) { next(); const a = unary(); return t.t === '-' ? { k: 'neg', a, s: t.s, e: a.e } : a; } return power(); }
+  function power() { const a = primary(); const t = peek(); if (t && t.t === '^') { next(); const b = unary(); return { k: 'bin', op: '^', a, b, s: a.s, e: b.e }; } return a; }
+  function primary() {
+    const t = next();
+    if (!t) fail('Expression incomplète.', null, 'incomplet');
+    if (t.t === 'num') return { k: 'num', v: t.v, s: t.s, e: t.e };
+    if (t.t === 'id') {
+      const n = peek();
+      if (n && n.t === '(' && !(inMat() && n.ws)) {
+        next(); ctx.push('par'); const args = [];
+        if (peek() && peek().t !== ')') { args.push(expr()); while (peek() && peek().t === ',') { next(); args.push(expr()); } }
+        const c = next(); ctx.pop();
+        if (!c || c.t !== ')') fail('Parenthèse « ) » manquante.', c || n, 'parenthèse');
+        return { k: 'call', f: t.v, args, s: t.s, e: c.e };
+      }
+      return { k: 'id', n: t.v, s: t.s, e: t.e };
+    }
+    if (t.t === '(') { ctx.push('par'); const a = expr(); const c = next(); ctx.pop(); if (!c || c.t !== ')') fail('Parenthèse « ) » manquante.', c || t, 'parenthèse'); return a; }
+    if (t.t === '[') {
+      ctx.push('mat'); const rows = [[]];
+      for (;;) {
+        const n = peek();
+        if (!n) { ctx.pop(); fail('Crochet « ] » manquant à la fin de la matrice.', t, 'crochet'); }
+        if (n.t === ']') { next(); break; }
+        if (n.t === ';') { next(); rows.push([]); continue; }
+        if (n.t === ',') { next(); continue; }
+        rows[rows.length - 1].push(expr());
+        const n2 = peek();
+        if (n2 && !(n2.t === ']' || n2.t === ';' || n2.t === ',' || n2.ws)) fail(`« ${tokTxt(n2)} » inattendu dans la matrice.`, n2);
+      }
+      ctx.pop();
+      if (rows.length > 1 && rows[rows.length - 1].length === 0) rows.pop();
+      return { k: 'mat', rows, s: t.s, e: T[p - 1].e };
+    }
+    fail(`« ${tokTxt(t)} » inattendu.`, t);
+  }
+  const a = expr();
+  if (p < T.length) throw { extra: true, tok: T[p] };
+  return a;
+}
+function idsOf(n, out) {
+  if (!n) return out;
+  if (n.k === 'id' && n.n !== 'pi' && n.n !== 'π' && n.n !== 'e') out.add(n.n);
+  if (n.a) idsOf(n.a, out); if (n.b) idsOf(n.b, out);
+  if (n.args) n.args.forEach((x) => idsOf(x, out));
+  if (n.rows) n.rows.forEach((r) => r.forEach((x) => idsOf(x, out)));
+  return out;
+}
+const mapM = (a, f) => ({ m: a.m.map((r) => r.map(f)), r: a.r, c: a.c });
+function binop(op, a, b, n, warn) {
+  if (!a.m && !b.m) {
+    if (op === '+' || op === '-') {
+      if (!dimEq(a.d, b.d)) warn(`Somme non homogène : ${dimStr(a.d) || 'sans dimension'} ${op === '+' ? '+' : '−'} ${dimStr(b.d) || 'sans dimension'}.`, n);
+      return { s: op === '+' ? a.s + b.s : a.s - b.s, d: a.d };
+    }
+    if (op === '*') return { s: a.s * b.s, d: a.d.map((x, i) => x + b.d[i]) };
+    if (op === '/') { if (b.s === 0) throw { msg: 'Division par zéro.', short: '÷ 0', s: n.s, e: n.e }; return { s: a.s / b.s, d: a.d.map((x, i) => x - b.d[i]) }; }
+    if (op === '^') { if (!isDimless(b.d)) warn('Exposant avec une unité.', n); return { s: Math.pow(a.s, b.s), d: a.d.map((x) => x * b.s) }; }
+  }
+  if (op === '^') throw { msg: 'Puissance d’une matrice : non prise en charge.', short: 'matrice', s: n.s, e: n.e };
+  if (op === '*') {
+    if (a.m && b.m) {
+      if (a.c !== b.r) throw { msg: `Produit impossible : ${a.r}×${a.c} par ${b.r}×${b.c}.`, short: 'tailles', s: n.s, e: n.e };
+      const m = a.m.map((row) => b.m[0].map((_, j) => row.reduce((s, x, k) => s + x * b.m[k][j], 0)));
+      return { m, r: a.r, c: b.c };
+    }
+    return a.m ? mapM(a, (x) => x * b.s) : mapM(b, (x) => a.s * x);
+  }
+  if (op === '/') { if (b.m) throw { msg: 'Division par une matrice : non prise en charge.', short: 'matrice', s: n.s, e: n.e }; return mapM(a, (x) => x / b.s); }
+  if (a.m && b.m) {
+    if (a.r !== b.r || a.c !== b.c) throw { msg: `Tailles différentes : ${a.r}×${a.c} et ${b.r}×${b.c}.`, short: 'tailles', s: n.s, e: n.e };
+    return { m: a.m.map((r, i) => r.map((x, j) => (op === '+' ? x + b.m[i][j] : x - b.m[i][j]))), r: a.r, c: a.c };
+  }
+  return a.m ? mapM(a, (x) => (op === '+' ? x + b.s : x - b.s)) : mapM(b, (x) => (op === '+' ? a.s + x : a.s - x));
+}
+function ev(n, get, warn) {
+  switch (n.k) {
+    case 'num': return { s: n.v, d: D0 };
+    case 'id': return get(n.n, n);
+    case 'neg': { const a = ev(n.a, get, warn); return a.m ? mapM(a, (x) => -x) : { s: -a.s, d: a.d }; }
+    case 'bin': return binop(n.op, ev(n.a, get, warn), ev(n.b, get, warn), n, warn);
+    case 'call': {
+      const F = FN[n.f];
+      if (!F) { const sg = suggest(n.f, Object.keys(FN)); throw { msg: `Fonction inconnue « ${n.f} ».${sg ? ` Vouliez-vous dire « ${sg} » ?` : ''}`, short: 'fonction ?', s: n.s, e: n.s + n.f.length, sug: sg }; }
+      if (n.args.length !== F.n) throw { msg: `${n.f} attend ${F.n} argument${F.n > 1 ? 's' : ''}.`, short: 'arguments', s: n.s, e: n.e };
+      const a = n.args.map((x) => ev(x, get, warn));
+      if (a.some((x) => x.m)) throw { msg: `${n.f} s’applique à un nombre, pas à une matrice.`, short: 'matrice', s: n.s, e: n.e };
+      let d = D0;
+      if (F.dm === 'half') d = a[0].d.map((x) => x / 2);
+      else if (F.dm === 'same') d = a[0].d;
+      else if (F.dm === 'same2') { if (!dimEq(a[0].d, a[1].d)) warn(`${n.f} : les deux arguments n’ont pas la même unité.`, n); d = a[0].d; }
+      else if (!isDimless(a[0].d)) warn(`${n.f}( ) attend une grandeur sans dimension ; ici : ${dimStr(a[0].d)}.`, n);
+      const v = F.f(...a.map((x) => x.s));
+      if (!isFinite(v)) throw { msg: `${n.f} n’est pas défini pour ${fmtC(a[0].s)}.`, short: 'non défini', s: n.s, e: n.e };
+      return { s: v, d };
+    }
+    case 'mat': {
+      const rows = n.rows.map((r) => r.map((x) => { const v = ev(x, get, warn); if (v.m) throw { msg: 'Matrice dans une matrice : non prise en charge.', short: 'matrice', s: x.s, e: x.e }; return v.s; }));
+      const c0 = rows[0].length;
+      if (!c0) throw { msg: 'Matrice vide.', short: 'vide', s: n.s, e: n.e };
+      for (let i = 1; i < rows.length; i++) if (rows[i].length !== c0) throw { msg: `Matrice : la ligne 1 a ${c0} élément${c0 > 1 ? 's' : ''}, la ligne ${i + 1} en a ${rows[i].length}.`, short: 'taille', s: n.s, e: n.e };
+      return { m: rows, r: rows.length, c: c0 };
+    }
+  }
+  throw { msg: 'Expression invalide.' };
+}
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function suggest(name, names) {
+  if (name.length <= 1) return names.find((n) => n !== name && n.toLowerCase() === name.toLowerCase()) || null;
+  let best = null, bd = 9;
+  for (const n of names) { const d = lev(name, n); if (d < bd && d <= (name.length >= 5 ? 2 : 1)) { bd = d; best = n; } }
+  return best;
+}
+
+// --------------------------------------------------------------------
+// Análisis de una línea
+// --------------------------------------------------------------------
+function splitComment(line) {
+  let d = 0;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '[') d++;
+    else if (ch === ']') d = Math.max(0, d - 1);
+    else if (ch === '%' && (d === 0 || line.indexOf(']', i) < 0)) return [line.slice(0, i), line.slice(i), i];
+  }
+  return [line, '', -1];
+}
+function analyzeLine(raw, i) {
+  const L = { i, raw, errs: [], warns: [], kind: 'blank', cs: -1, comment: '' };
+  const [code, com, cs] = splitComment(raw);
+  L.cs = cs; L.comment = com ? com.replace(/^%+\s?/, '').trim() : '';
+  if (!code.trim()) { L.kind = com ? 'section' : 'blank'; return L; }
+  const m = RE_ASSIGN.exec(code);
+  const st = code.search(/\S/), en = code.trimEnd().length;
+  if (!m) {
+    L.kind = 'bad';
+    const m2 = /^\s*([^=]+?)\s*=/.exec(code);
+    if (m2 && /^\d/.test(m2[1])) L.errs.push({ msg: 'Un nom commence par une lettre (k1, pas 1k).', short: 'nom', s: st, e: code.indexOf('=') });
+    else if (m2) L.errs.push({ msg: 'Nom invalide : lettres, chiffres et _ seulement (x0, k_1).', short: 'nom', s: st, e: code.indexOf('=') });
+    else L.errs.push({ msg: 'Une ligne s’écrit  nom = valeur [unité], ou commence par % (commentaire).', short: 'syntaxe', s: st, e: en });
+    return L;
+  }
+  L.kind = 'assign'; L.name = m[2].replace(/µ/g, 'μ'); L.nameS = m[1].length; L.nameE = L.nameS + m[2].length;
+  if (RESERVED[L.name]) L.errs.push({ msg: `« ${L.name} » est réservé (${RESERVED[L.name]}).`, short: 'réservé', s: L.nameS, e: L.nameE });
+  else if (FN[L.name]) L.errs.push({ msg: `« ${L.name} » est une fonction : choisissez un autre nom.`, short: 'réservé', s: L.nameS, e: L.nameE });
+  const restS = m[0].length, restT = code.slice(restS).replace(/\s+$/, ''), restE = restS + restT.length;
+  L.exprS = restS; L.exprE = restE;
+  if (!restT) { L.errs.push({ msg: `Valeur manquante après « ${L.name} = ».`, short: 'valeur ?', s: Math.max(0, restS - 2), e: restS }); return L; }
+  // groupes [ ] au premier niveau
+  const groups = []; let depth = 0, open = -1;
+  for (let j = 0; j < restT.length; j++) {
+    const ch = restT[j];
+    if (ch === '[') { if (depth === 0) open = j; depth++; }
+    else if (ch === ']') { if (depth === 0) { L.errs.push({ msg: 'Crochet « ] » en trop.', short: 'crochet', s: restS + j, e: restS + j + 1 }); return L; } depth--; if (depth === 0) groups.push([open, j]); }
+  }
+  if (depth > 0) groups.push([open, -1]);
+  let exprSrc = restT;
+  const last = groups[groups.length - 1];
+  if (last) {
+    const before = restT.slice(0, last[0]).trimEnd();
+    if (before && RE_OPEND.test(before)) {
+      L.unitS = restS + last[0];
+      if (last[1] < 0) {
+        L.unitE = restE; L.unitSrc = restT.slice(last[0] + 1).trim();
+        L.errs.push({ msg: 'Crochet « ] » oublié après l’unité.', short: 'crochet ] oublié', s: L.unitS, e: L.unitE, ghost: cs < 0 ? ']' : null,
+          fix: { label: 'Ajouter ]', newLine: raw.slice(0, restE) + ']' + raw.slice(restE + 1 <= raw.length && raw[restE] === ' ' ? restE + 1 : restE) } });
+      } else if (last[1] === restT.length - 1) {
+        L.unitE = restS + last[1] + 1; L.unitSrc = restT.slice(last[0] + 1, last[1]).trim();
+      } else {
+        L.errs.push({ msg: `« ${restT.slice(last[1] + 1).trim()} » inattendu après l’unité.`, short: 'syntaxe', s: restS + last[1] + 1, e: restE });
+      }
+      exprSrc = before; L.exprE = restS + before.length;
+    } else if (last[1] < 0) {
+      L.errs.push({ msg: 'Crochet « ] » manquant à la fin de la matrice.', short: 'crochet', s: restS + last[0], e: restE, ghost: cs < 0 ? ']' : null });
+      return L;
+    }
+  }
+  if (L.unitSrc != null && !L.errs.length) {
+    if (!L.unitSrc) L.warns.push({ msg: 'Unité vide : écrivez-la entre les crochets, ou supprimez [ ].', short: 'unité vide', s: L.unitS, e: L.unitE });
+    else { const u = parseUnit(L.unitSrc); if (u.err) L.warns.push({ msg: `Unité inconnue « ${u.bad || L.unitSrc} ». Cherchez-la dans le catalogue (tapez le nom de la grandeur).`, short: 'unité ?', s: L.unitS, e: L.unitE }); else L.unit = u; }
+  }
+  L.exprSrc = exprSrc;
+  // virgule décimale (hors parenthèses et crochets)
+  let dp = 0, db = 0;
+  for (let j = 0; j < exprSrc.length; j++) {
+    const ch = exprSrc[j];
+    if (ch === '(') dp++; else if (ch === ')') dp--; else if (ch === '[') db++; else if (ch === ']') db--;
+    else if (ch === ',' && dp === 0 && db === 0 && /\d/.test(exprSrc[j - 1] || '') && /\d/.test(exprSrc[j + 1] || '')) {
+      const a = restS + j, num = (exprSrc.slice(0, j).match(/[\d.]+$/) || [''])[0] + '.' + (exprSrc.slice(j + 1).match(/^\d+/) || [''])[0];
+      L.errs.push({ msg: `Virgule décimale : en mode texte on écrit ${num}, avec un point (comme sur la calculatrice et dans MATLAB).`, short: 'virgule', s: a - 1, e: a + 2,
+        fix: { label: `Écrire ${num}`, newLine: raw.slice(0, a) + '.' + raw.slice(a + 1) } });
+      return L;
+    }
+  }
+  if (L.errs.length) return L;
+  try {
+    L.toks = tokenize(exprSrc, restS);
+    L.ast = parseTokens(L.toks);
+  } catch (ex) {
+    if (ex.extra) {
+      const tok = ex.tok, tail = raw.slice(tok.s, L.exprE).trim(), u = parseUnit(tail);
+      if (!u.err && (tok.t === 'id' || tok.t === '%')) {
+        const head = raw.slice(0, tok.s).trimEnd();
+        L.errs.push({ msg: `Unité sans crochets : écrivez ${raw.slice(restS, tok.s).trim()} [${tail}].`, short: 'unité sans [ ]', s: tok.s, e: L.exprE,
+          fix: { label: `Écrire [${tail}]`, newLine: head + ' [' + tail + ']' + raw.slice(L.exprE) } });
+      } else L.errs.push({ msg: `« ${tokTxt(tok)} » inattendu.`, short: 'syntaxe', s: tok.s, e: tok.e });
+    } else L.errs.push({ msg: ex.msg, short: ex.short || 'syntaxe', s: ex.s, e: ex.e });
+    L.ast = null; return L;
+  }
+  const a = L.ast;
+  if (a.k === 'num') { L.isNum = true; L.numS = a.s; L.numE = a.e; L.numVal = a.v; }
+  else if (a.k === 'neg' && a.a.k === 'num') { L.isNum = true; L.numS = a.s; L.numE = a.a.e; L.numVal = -a.a.v; }
+  L.deps = idsOf(a, new Set());
+  L.constant = L.deps.size === 0;
+  return L;
+}
+
+// --------------------------------------------------------------------
+// Evaluación del conjunto (orden libre, ciclos detectados)
+// --------------------------------------------------------------------
+function evaluate(Ls, defs, ov, quiet) {
+  const st = new Map(), stack = [];
+  function get(name, node) {
+    if (name === 'pi' || name === 'π') return { s: Math.PI, d: D0 };
+    if (name === 'e') return { s: Math.E, d: D0 };
+    if (name === 't') throw { msg: 'Le temps t ne peut pas servir dans un paramètre (utilisez un bloc).', short: 't interdit', s: node.s, e: node.e };
+    const L = defs.get(name);
+    if (!L) throw { undef: name, node };
+    let r = st.get(name);
+    if (r && r.state === 'busy') { const k = stack.indexOf(name); throw { cycle: stack.slice(k).concat(name) }; }
+    if (!r) { run(L); r = st.get(name); }
+    if (r.failed) throw { dep: name };
+    return r.val;
+  }
+  function run(L) {
+    const r = { state: 'busy' }; st.set(L.name, r); stack.push(L.name);
+    const warn = (msg, n) => { if (!quiet) L.warns.push({ msg, short: 'unités', s: n.s, e: n.e }); };
+    try {
+      if (!L.ast || L.preErr) throw { pre: true };
+      let v = ev(L.ast, get, warn);
+      if (ov && ov[L.name] != null && L.isNum) v = { s: ov[L.name], d: D0 };
+      if (L.unit) {
+        if (v.m) v = mapM(v, (x) => x * L.unit.f);
+        else if (L.constant) v = { s: v.s * L.unit.f, d: L.unit.d };
+        else if (!dimEq(v.d, L.unit.d) && !quiet) {
+          const got = dimStr(v.d);
+          L.warns.push({ msg: `Unité écrite : ${L.unitSrc}. L’expression ${L.exprSrc} donne ${got ? 'des ' + got : 'une grandeur sans dimension'}.`, short: `unité ≠ ${got || '1'}`, s: L.unitS, e: L.unitE,
+            fix: got ? { label: `Écrire [${got}]`, newLine: L.raw.slice(0, L.unitS) + '[' + got + ']' + L.raw.slice(L.unitE) } : null });
+        }
+      }
+      r.val = v;
+    } catch (ex) {
+      r.failed = true;
+      if (ex.cycle) {
+        for (const nm of new Set(ex.cycle)) {
+          const C = defs.get(nm), rc = st.get(nm);
+          if (rc) { rc.failed = true; rc.state = 'done'; }
+          if (!quiet && !C.errs.some((e) => e.cycle)) C.errs.push({ cycle: true, msg: `Définition circulaire : ${ex.cycle.join(' → ')}.`, short: 'circulaire', s: C.exprS, e: C.exprE });
+        }
+      } else if (ex.undef) {
+        if (!quiet) {
+          const sg = suggest(ex.undef, [...defs.keys()]);
+          L.errs.push({ msg: `« ${ex.undef} » n’est pas défini.${sg ? ` Vouliez-vous dire « ${sg} » ?` : ''}`, short: 'non défini', s: ex.node.s, e: ex.node.e,
+            fix: sg ? { label: `Remplacer par ${sg}`, newLine: L.raw.slice(0, ex.node.s) + sg + L.raw.slice(ex.node.e) } : { label: `Ajouter ${ex.undef} = 1`, insert: `${ex.undef} = 1` } });
+        }
+      } else if (ex.dep) { if (!quiet) L.pending = ex.dep; }
+      else if (!ex.pre && !quiet) L.errs.push({ msg: ex.msg || String(ex), short: ex.short || 'erreur', s: ex.s ?? L.exprS, e: ex.e ?? L.exprE,
+        fix: ex.sug ? { label: `Remplacer par ${ex.sug}`, newLine: L.raw.slice(0, ex.s) + ex.sug + L.raw.slice(ex.e) } : null });
+    }
+    stack.pop(); r.state = 'done';
+  }
+  for (const L of defs.values()) if (!st.has(L.name)) run(L);
+  const vals = new Map();
+  for (const [n, r] of st) if (!r.failed) vals.set(n, r.val);
+  return vals;
+}
+for (const b of BLOCKS) { b.ast = parseTokens(tokenize(b.expr, 0)); b.deps = idsOf(b.ast, new Set()); }
+function evalBlock(b, vals, defs) {
+  try {
+    const v = ev(b.ast, (name) => {
+      if (name === 'pi' || name === 'π') return { s: Math.PI, d: D0 };
+      if (!defs.has(name)) throw { undef: name };
+      if (!vals.has(name)) throw { dep: name };
+      return vals.get(name);
+    }, () => {});
+    return { v };
+  } catch (ex) { return { err: ex.undef ? 'missing' : 'dep', name: ex.undef || ex.dep }; }
+}
+
+// --------------------------------------------------------------------
+// Modelo completo
+// --------------------------------------------------------------------
+const TYPE_GRACE = 1000;
+const ST = { typing: null, text: DEFAULT, view: 'texte', scen: 'normal', sweep: { on: false, key: 'c', mode: 'plage', from: 1, to: 16, n: 8, log: false, txt: '1 ; 2 ; 4 ; 8 ; 16', sel: null }, kbd: true, dark: false, help: false, lastGood: null };
+let MODEL = null;
+const sweepVals = (S) => S.mode === 'liste' ? [...new Set(S.txt.split(';').map((x) => parseFloat(x.replace(',', '.'))).filter(isFinite))].sort((a, b) => a - b).slice(0, 20) : Array.from({ length: S.n }, (_, i) => (S.log && S.from > 0 && S.to > 0 ? S.from * Math.pow(S.to / S.from, i / (S.n - 1)) : S.from + (S.to - S.from) * i / (S.n - 1)));
+function buildModel(text) {
+  const Ls = text.split('\n').map(analyzeLine);
+  const defs = new Map();
+  for (const L of Ls) if (L.kind === 'assign') {
+    if (defs.has(L.name)) {
+      const f = defs.get(L.name);
+      L.errs.push({ msg: `« ${L.name} » est déjà défini ligne ${f.i + 1}. Un nom = une seule valeur.`, short: 'déjà défini', s: L.nameS, e: L.nameE, fix: { label: 'Supprimer cette ligne', del: true } });
+      L.preErr = true;
+    } else { if (L.errs.length) L.preErr = true; defs.set(L.name, L); }
+  }
+  const seen = new Map();
+  for (const L of defs.values()) {
+    const key = [...L.name].map((c) => LOOK[c] || c).join('');
+    if (seen.has(key)) { const P = seen.get(key); L.warns.push({ msg: `« ${L.name} » et « ${P.name} » (ligne ${P.i + 1}) se ressemblent à l’écran : choisissez des noms plus différents.`, short: 'ressemble', s: L.nameS, e: L.nameE }); }
+    else seen.set(key, L);
+  }
+  const vals = evaluate(Ls, defs, null, false);
+  const users = new Map();
+  const use = (n) => { if (!users.has(n)) users.set(n, { blocks: [], params: [] }); return users.get(n); };
+  for (const L of defs.values()) for (const d of L.deps || []) use(d).params.push(L.name);
+  const blocks = BLOCKS.map((b) => ({ b, ...evalBlock(b, vals, defs) }));
+  for (const b of BLOCKS) for (const d of b.deps) use(d).blocks.push(b);
+  const missing = blocks.filter((x) => x.err === 'missing');
+  // barrido
+  let sw = null;
+  const S = ST.sweep;
+  if (S.on) {
+    const L = defs.get(S.key);
+    if (L && L.isNum && !L.errs.length) {
+      const vs = sweepVals(S).map((x) => +x.toPrecision(4));
+      if (vs.length >= 2) {
+      const runs = vs.map((v) => ({ v, vals: evaluate(Ls, defs, { [S.key]: v / (L.unit ? L.unit.f : 1) }, true) }));
+      const rng = new Map();
+      for (const name of defs.keys()) {
+        const xs = runs.map((r) => r.vals.get(name)).filter((x) => x && !x.m).map((x) => x.s);
+        if (xs.length === runs.length) { const lo = Math.min(...xs), hi = Math.max(...xs); if (hi - lo > 1e-12 * Math.max(1, Math.abs(hi))) rng.set(name, [xs[0], xs[xs.length - 1]]); }
+        else if (runs.some((r) => r.vals.get(name) && r.vals.get(name).m)) {
+          const a = runs[0].vals.get(name), b = runs[runs.length - 1].vals.get(name);
+          if (a && b && JSON.stringify(a.m) !== JSON.stringify(b.m)) rng.set(name, 'mat');
+        }
+      }
+      if (S.sel == null || S.sel >= vs.length) { let bi = 0; vs.forEach((v, k) => { if (Math.abs(v - L.numVal) < Math.abs(vs[bi] - L.numVal)) bi = k; }); S.sel = bi; }
+      sw = { key: S.key, L, vs, runs, rng };
+      }
+    }
+  }
+  const nErr = Ls.reduce((a, L) => a + L.errs.length, 0) + missing.length;
+  const nWarn = Ls.reduce((a, L) => a + L.warns.length, 0);
+  const blocking = blocks.some((x) => x.err);
+  let curves = null;
+  if (!blocking) {
+    const runs = sw ? sw.runs.map((r) => r.vals) : [vals];
+    curves = runs.map(simulate);
+    if (curves.some((c) => !c)) curves = null;
+  }
+  if (curves) ST.lastGood = curves;
+  const firstErr = Ls.find((L) => L.errs.length) || null;
+  return { Ls, defs, vals, users, blocks, missing, sw, nErr, nWarn, blocking, curves, firstErr };
+}
+const TEND = 6, DT = 0.004;
+function simulate(v) {
+  const g = (n) => { const x = v.get(n); return x && !x.m ? x.s : NaN; };
+  const F = g('F'), m = g('m'), c = g('c'), k = g('k'), x0 = g('x0'), v0 = g('v0');
+  if ([F, m, c, k, x0, v0].some(Number.isNaN) || m <= 0) return null;
+  const N = Math.round(TEND / DT), xs = new Float64Array(N + 1);
+  let x = x0, vv = v0; xs[0] = x;
+  const f = (x, v) => [v, (F - c * v - k * x) / m];
+  for (let i = 1; i <= N; i++) {
+    const k1 = f(x, vv), k2 = f(x + DT / 2 * k1[0], vv + DT / 2 * k1[1]), k3 = f(x + DT / 2 * k2[0], vv + DT / 2 * k2[1]), k4 = f(x + DT * k3[0], vv + DT * k3[1]);
+    x += DT / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]); vv += DT / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+    xs[i] = x;
+  }
+  return xs;
+}
+
+// ====================================================================
+// Formato
+// ====================================================================
+function fmtC(v) { // zona de código: punto decimal
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  let s = a >= 1e5 || a < 1e-3 ? v.toExponential(2).replace('e+', 'e') : String(+v.toPrecision(4));
+  return s.replace('-', '−');
+}
+const fmtFR = (v) => fmtC(v).replace('.', ',');
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function dispVal(L, v) { // valeur + unité à afficher
+  if (L && L.unit && (L.constant || dimEq(v.d, L.unit.d))) return { x: v.s / L.unit.f, u: L.unitSrc, chk: !L.constant };
+  return { x: v.s, u: dimStr(v.d), chk: false };
+}
+function eig2(m) {
+  const [a, b] = m[0], [c, d] = m[1], tr = a + d, det = a * d - b * c, disc = tr * tr / 4 - det;
+  if (disc < 0) return `${fmtC(tr / 2)} ± ${fmtC(Math.sqrt(-disc))}j`;
+  return `${fmtC(tr / 2 + Math.sqrt(disc))} ; ${fmtC(tr / 2 - Math.sqrt(disc))}`;
+}
+const GRAD = ['#1565c0', '#ae3ec9', '#f76707'];
+function gradColor(t) {
+  const seg = t < 0.5 ? 0 : 1, u = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+  const h = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+  const A = h(GRAD[seg]), B = h(GRAD[seg + 1]);
+  return `rgb(${A.map((x, i) => Math.round(x + (B[i] - x) * u)).join(',')})`;
+}
+
+// ====================================================================
+// Instancias (computadora y teléfono)
+// ====================================================================
+const SCREENS = [
+  { id: 'desk', w: 1280, h: 760, phone: false, lab: '<b>Computadora</b> — 1280 × 760, panel ensanchado en modo Texte (paleta omitida)' },
+  { id: 'phone', w: 390, h: 844, phone: true, lab: '<b>Teléfono</b> — 390 × 844, teclado abierto' },
+];
+const INST = [];
+const LOGO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="7" height="8" rx="1.5"/><rect x="14.5" y="8" width="7" height="8" rx="1.5"/><path d="M9.5 12h5"/></svg>';
+
+function diagramSVG() {
+  const blk = (id, x, y, w, h, inner) => `<g class="blk" data-b="${id}"><rect class="halo" x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" rx="9"/><rect class="shape" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>${inner}</g>`;
+  return `<svg class="diag" viewBox="0 0 660 300" preserveAspectRatio="xMidYMid meet">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--wire)"/></marker></defs>
+  <path class="wire" d="M84 134H132" marker-end="url(#ar)"/>
+  <path class="wire" d="M166 134H194" marker-end="url(#ar)"/>
+  <path class="wire" d="M260 134H294" marker-end="url(#ar)"/>
+  <path class="wire" d="M352 134H408" marker-end="url(#ar)"/>
+  <path class="wire" d="M466 134H598" marker-end="url(#ar)"/>
+  <path class="wire" d="M520 134V48H366" marker-end="url(#ar)"/>
+  <path class="wire" d="M300 48H150V116" marker-end="url(#ar)"/>
+  <path class="wire" d="M380 134V232H366" marker-end="url(#ar)"/>
+  <path class="wire" d="M300 232H150V152" marker-end="url(#ar)"/>
+  <circle class="dot" cx="380" cy="134" r="3.5"/><circle class="dot" cx="520" cy="134" r="3.5"/>
+  <circle class="shape" cx="150" cy="134" r="16"/><text class="sgn" x="150" y="139">Σ</text>
+  <text class="sgn" x="126" y="126">+</text><text class="sgn" x="164" y="110">−</text><text class="sgn" x="164" y="168">−</text>
+  <text class="wl" x="392" y="126">v</text><text class="wl" x="612" y="139">x</text>
+  ${blk('F', 20, 110, 64, 48, '<path d="M30 148H46V120H74" fill="none" stroke="var(--sym)" stroke-width="2"/>')}
+  ${blk('g1', 196, 110, 64, 48, '<text class="btxt" x="228" y="139">1/m</text>')}
+  ${blk('iv', 296, 110, 56, 48, '<text class="itxt" x="324" y="144">∫</text>')}
+  ${blk('ix', 410, 110, 56, 48, '<text class="itxt" x="438" y="144">∫</text>')}
+  ${blk('gc', 300, 208, 64, 48, '<text class="btxt" x="332" y="237">c</text>')}
+  ${blk('gk', 300, 24, 64, 48, '<text class="btxt" x="332" y="53">k</text>')}
+  <text class="vtxt k" data-v1="F" x="52" y="178"></text><text class="vtxt" data-v2="F" x="52" y="193"></text>
+  <text class="vtxt" data-v2="g1" x="228" y="178"></text>
+  <text class="vtxt k" data-v1="iv" x="324" y="178"></text><text class="vtxt" data-v2="iv" x="324" y="193"></text>
+  <text class="vtxt k" data-v1="ix" x="438" y="178"></text><text class="vtxt" data-v2="ix" x="438" y="193"></text>
+  <text class="vtxt" data-v2="gc" x="332" y="276"></text>
+  <text class="vtxt" data-v2="gk" x="332" y="15"></text>
+</svg>`;
+}
+
+function buildInstance(sc) {
+  const stage = document.getElementById('stage');
+  const dev = document.createElement('div'); dev.className = 'dev';
+  dev.innerHTML = `<div class="lab">${sc.lab}</div><div class="holder"><div class="screen ${sc.phone ? 'phone' : 'desk'}" style="width:${sc.w}px;height:${sc.h}px"><div class="app ${sc.phone ? 'phone' : 'desk'}" lang="fr"></div></div></div>`;
+  stage.appendChild(dev);
+  const root = dev.querySelector('.app');
+  const tabs = `<div class="ptabs"><div class="seg">${['Bloc', 'Paramètres', 'Tracés', 'Simulation'].map((n) => `<button class="${n === 'Paramètres' ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    <div class="ptool"><div class="seg sm vsel"><button data-view="liste">Liste</button><button data-view="texte">Texte</button></div><span class="grow"></span>
+      <button class="tbtn gbtn" data-act="greek" title="Lettres grecques">αβ</button><button class="tbtn" data-act="help">?${sc.phone ? '' : ' Syntaxe'}</button><button class="tbtn" data-act="copy">⧉ Copier</button></div>`;
+  const tview = `<div class="tview">
+      <div class="gstrip">${GREEK.map((g) => `<button class="gk" data-gr="${g[0]}" title="${g[1]}"><b>${g[0]}</b><span>${g[1]}</span></button>`).join('')}<span class="ghint">Touchez une lettre pour l’insérer. Vous pouvez aussi taper son nom : <b>xi</b> → ξ, <b>ome</b> → ω.</span></div>
+      <div class="help"><pre>m  = 2 [kg]           <span class="k">% un paramètre, son unité, un commentaire</span>
+ω0 = sqrt(k/m)        <span class="k">% une grandeur calculée</span>
+A  = [0 1; -k/m -c/m] <span class="k">% matrice : « ; » change de ligne</span>
+<span class="k">% une ligne qui commence par % : un titre</span></pre>
+        <div style="margin-top:6px">Point décimal (2.5) · fonctions sqrt abs exp log sin cos tan atan min max · constantes π (ou pi), e · lettres grecques : bouton αβ, ou tapez leur nom (xi → ξ) · l’ordre des lignes est libre.</div></div>
+      <div class="edwrap"><div class="lnums"><div class="in"></div></div>
+        <div class="code"><div class="hl"></div><textarea class="ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea><span class="measure"></span></div>
+        <div class="gut"><div class="in"></div></div></div>
+      <div class="banners"></div>
+      <div class="info"></div>
+      <div class="swcard"></div>
+      <div class="stat"></div>
+      <div class="pop"></div>
+    </div>
+    <div class="lview"></div>`;
+  if (!sc.phone) {
+    root.innerHTML = `
+    <div class="hdr"><div class="brand"><div class="logo">${LOGO}</div>Bloquitos</div><span class="dtab">Schéma 1</span>
+      <span class="grow"></span><button class="hbtn" data-act="undo" title="Annuler (Ctrl+Z)">↶</button><button class="hbtn" data-act="redo" title="Rétablir (Ctrl+Maj+Z)">↷</button><div class="langs"><span class="on">FR</span><span>EN</span><span>ES</span></div></div>
+    <div class="cv"><div class="cvstat"><span class="d"></span><span class="tx"></span></div>${diagramSVG()}
+      <div class="plotcard"><div class="plothead"><span class="ty">1 · Temporel</span><b>x(t)</b><span class="muted">position [m]</span><span class="grow"></span><span class="pleg"></span></div>
+        <div class="pbox"><canvas></canvas><div class="pwait"></div></div></div></div>
+    <div class="panel">${tabs}${tview}</div><div class="toast"></div>`;
+  } else {
+    root.innerHTML = `
+    <div class="sbar"><span>9:41</span><span>▮▮▮ ◔</span></div>
+    <div class="hdr"><div class="brand"><div class="logo">${LOGO}</div></div><span class="dtab">Schéma 1</span><span class="grow"></span><button class="hbtn" data-act="undo">↶</button><button class="hbtn" data-act="redo">↷</button><button class="hbtn">▶</button><button class="hbtn">⋯</button></div>
+    <div class="panel">${tabs}${tview}</div>
+    <div class="sugg"></div>
+    <div class="acc"></div>
+    <div class="kbd">${[['a', 'z', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'], ['q', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'm'], ['⇧', 'w', 'x', 'c', 'v', 'b', 'n', '⌫'], ['123', '🌐', 'espace', '↵']]
+      .map((r) => `<div class="kr">${r.map((k) => `<span class="kk ${k.length > 1 && k !== 'espace' ? 'f' : ''} ${k === 'espace' ? 'sp' : ''}">${k}</span>`).join('')}</div>`).join('')}</div>
+    <div class="toast"></div>`;
+  }
+  const q = (s) => root.querySelector(s);
+  const inst = {
+    sc, dev, root, phone: sc.phone, ta: q('.ta'), hl: q('.hl'), lnIn: q('.lnums .in'), gutIn: q('.gut .in'), info: q('.info'), banners: q('.banners'),
+    sw: q('.swcard'), stat: q('.stat'), pop: q('.pop'), tview: q('.tview'), lview: q('.lview'), help: q('.help'), meas: q('.measure'),
+    code: q('.code'), edwrap: q('.edwrap'), sugg: q('.sugg'), acc: q('.acc'), kbd: q('.kbd'), svg: q('.diag'), canvas: q('canvas'), pwait: q('.pwait'),
+    cvstat: q('.cvstat'), pleg: q('.pleg'), toast: q('.toast'), caret: 0, comp: null, compSel: 0, demoPop: false,
+  };
+  inst.ta.value = ST.text;
+  INST.push(inst);
+  wire(inst);
+  return inst;
+}
+
+// --------------------------------------------------------------------
+// Métricas del editor
+// --------------------------------------------------------------------
+const PAD_L = 10, PAD_T = 8;
+function metrics(inst) {
+  if (!inst.cw) { inst.meas.textContent = 'M'.repeat(100); inst.cw = inst.meas.offsetWidth / 100; inst.lh = parseFloat(getComputedStyle(inst.ta).lineHeight); }
+  return { cw: inst.cw, lh: inst.lh };
+}
+function lineCol(text, pos) { const pre = text.slice(0, pos); const line = (pre.match(/\n/g) || []).length; return { line, col: pos - (pre.lastIndexOf('\n') + 1) }; }
+function posOf(text, line, col) { const ls = text.split('\n'); let p = 0; for (let i = 0; i < line; i++) p += ls[i].length + 1; return p + col; }
+const focused = (inst) => document.activeElement === inst.ta;
+
+// --------------------------------------------------------------------
+// Coloreado
+// --------------------------------------------------------------------
+function lineHTML(L, names, caretCol) {
+  const raw = L.raw, n = raw.length, c = new Array(n).fill(''), fl = new Array(n).fill(0);
+  const set = (s, e, k) => { for (let j = Math.max(0, s); j < Math.min(n, e); j++) c[j] = k; };
+  if (L.kind === 'section') set(0, n, 't-sec');
+  else {
+    if (L.cs >= 0) set(L.cs, n, 't-com');
+    if (L.kind === 'assign') {
+      set(L.nameS, L.nameE, 't-name');
+      const eq = raw.indexOf('=', L.nameE); if (eq >= 0) set(eq, eq + 1, 't-op');
+      if (L.toks) for (const t of L.toks) set(t.s, t.e, t.t === 'num' ? 't-num' : t.t === 'id' ? (FN[t.v] ? 't-fn' : t.v === 'pi' || t.v === 'π' || t.v === 'e' ? 't-cst' : names.has(t.v) ? 't-par' : 't-unk') : '[];'.includes(t.t) ? 't-br' : 't-op');
+      else if (L.exprS != null && !L.errs.some((e) => e.short === 'virgule')) {
+        // ligne non analysée : colorier au moins les nombres
+        const src = raw.slice(L.exprS, L.exprE); let mm; const re = /\d+(?:[.,]\d+)?/g;
+        while ((mm = re.exec(src))) set(L.exprS + mm.index, L.exprS + mm.index + mm[0].length, 't-num');
+      } else if (L.exprS != null) { const src = raw.slice(L.exprS, L.exprE); let mm; const re = /\d+(?:[.,]\d+)?/g; while ((mm = re.exec(src))) set(L.exprS + mm.index, L.exprS + mm.index + mm[0].length, 't-num'); }
+      if (L.unitS != null) { set(L.unitS, L.unitE, 't-unit'); c[L.unitS] = 't-ub'; if (raw[L.unitE - 1] === ']') c[L.unitE - 1] = 't-ub'; }
+    }
+  }
+  if (!typingOn(L)) for (const e of L.errs) { const s = e.s, ee = Math.max(e.e, e.s + 1); for (let j = Math.max(0, s); j < Math.min(n, ee); j++) fl[j] |= 1; }
+  for (const w of L.warns) { for (let j = Math.max(0, w.s); j < Math.min(n, Math.max(w.e, w.s + 1)); j++) fl[j] |= 2; }
+  let h = '', j = 0;
+  const cls = (k) => [c[k], fl[k] & 1 ? 'u-err' : fl[k] & 2 ? 'u-warn' : ''].filter(Boolean).join(' ');
+  while (j < n) {
+    let k = j; const cl = cls(j);
+    while (k < n && cls(k) === cl && !(caretCol != null && k > j && k === caretCol)) k++;
+    if (caretCol === j) h += '<span class="fc"></span>';
+    const txt = esc(raw.slice(j, k));
+    h += cl ? `<span class="${cl}">${txt}</span>` : txt;
+    j = k;
+  }
+  if (caretCol != null && caretCol >= n) h += '<span class="fc"></span>';
+  const g = typingOn(L) ? null : L.errs.find((e) => e.ghost);
+  if (g) h += `<span class="ghost">${esc(g.ghost)}</span>`;
+  return h || '&#8203;';
+}
+function typingOn(L) { const T = ST.typing; return !!T && T.line === L.i && Date.now() < T.until; }
+function focusName(inst) {
+  const L = MODEL.Ls[lineCol(ST.text, inst.caret).line];
+  return L && L.kind === 'assign' ? L.name : null;
+}
+function renderHL(inst) {
+  const { line: cl, col } = lineCol(ST.text, inst.caret);
+  const names = new Set(MODEL.defs.keys());
+  const fn = focusName(inst);
+  const showFake = !focused(inst) && ST.view === 'texte';
+  inst.hl.innerHTML = MODEL.Ls.map((L) => {
+    const cur = L.i === cl, dep = fn && L.deps && L.deps.has(fn) && L.name !== fn;
+    return `<div class="ln ${cur ? 'cur' : ''} ${dep ? 'dep' : ''}">${lineHTML(L, names, cur && showFake ? col : null)}</div>`;
+  }).join('');
+  inst.lnIn.innerHTML = MODEL.Ls.map((L) => `<div class="r ${L.i === cl ? 'cur' : ''} ${L.errs.length && !typingOn(L) ? 'e' : ''}">${L.i + 1}</div>`).join('');
+  syncScroll(inst);
+}
+function syncScroll(inst) {
+  inst.hl.scrollTop = inst.ta.scrollTop; inst.hl.scrollLeft = inst.ta.scrollLeft;
+  inst.lnIn.style.transform = inst.gutIn.style.transform = `translateY(${-inst.ta.scrollTop}px)`;
+  if (inst.pop.classList.contains('on')) placePop(inst);
+}
+
+// --------------------------------------------------------------------
+// Margen derecho
+// --------------------------------------------------------------------
+function useHTML(name, max) {
+  const u = MODEL.users.get(name);
+  if (!u || (!u.blocks.length && !u.params.length)) return '<span class="use"><em>non utilisé</em></span>';
+  const parts = [...u.blocks.map((b) => `<b>${esc(b.short)}</b>`), ...u.params.map((p) => `<i>${esc(p)}</i>`)];
+  return `<span class="use">→ ${parts.slice(0, max).join(' · ')}${parts.length > max ? ' …' : ''}</span>`;
+}
+function gutterRow(L, inst) {
+  const ph = inst.phone;
+  if (L.kind !== 'assign' && L.kind !== 'bad') return '<div class="g"></div>';
+  if (L.errs.length && typingOn(L)) return '<div class="g pend">… saisie</div>';
+  if (L.errs.length) return `<div class="g err">✕ ${esc(ph ? L.errs[0].short.split(' ')[0] : L.errs[0].short)}</div>`;
+  if (L.pending) return `<div class="g pend">⋯ attend ${esc(L.pending)}</div>`;
+  const v = MODEL.vals.get(L.name);
+  if (!v) return '<div class="g"></div>';
+  const S = MODEL.sw, rng = S && S.rng.get(L.name);
+  const w = L.warns.length ? `<span style="color:var(--warn);font-weight:700">⚠</span>` : '';
+  if (L.isNum) {
+    const on = S && S.key === L.name;
+    if (on) return `<div class="g"><span class="gbar"></span><span class="rng">${fmtC(S.vs[0])} … ${fmtC(S.vs[S.vs.length - 1])}</span><button class="gsw on" data-sw="${L.name}" title="Arrêter le balayage">⇄</button></div>`;
+    return `<div class="g">${w}${ph ? '' : useHTML(L.name, 4)}<button class="gsw" data-sw="${L.name}" title="Balayer ${L.name}">⇄</button></div>`;
+  }
+  if (v.m) {
+    const sz = `${v.r}×${v.c}`;
+    if (rng === 'mat') return `<div class="g"><span class="gbar"></span><span class="v">${sz}</span><span class="u">varie</span></div>`;
+    return `<div class="g">${w}<span class="v">${sz}</span>${!ph && v.r === 2 && v.c === 2 ? `<span class="u">λ = ${eig2(v.m)}</span>` : ''}</div>`;
+  }
+  if (rng) {
+    const a = dispVal(L, { s: rng[0], d: v.d }), b = dispVal(L, { s: rng[1], d: v.d });
+    return `<div class="g"><span class="gbar"></span><span class="rng">${fmtC(a.x)} … ${fmtC(b.x)}</span>${ph ? '' : `<span class="u">${esc(a.u)}</span>`}</div>`;
+  }
+  const d = dispVal(L, v);
+  return `<div class="g">${w}<span class="v">= ${fmtC(d.x)}</span>${d.u ? `<span class="u">${esc(d.u)}</span>` : ph ? '' : '<span class="u">sans dim.</span>'}${d.chk && !L.warns.length ? '<span class="ok">✓</span>' : ''}</div>`;
+}
+function renderGutter(inst) { inst.gutIn.innerHTML = MODEL.Ls.map((L) => gutterRow(L, inst)).join(''); }
+
+// --------------------------------------------------------------------
+// Caja de información (línea del cursor)
+// --------------------------------------------------------------------
+function fixButtons(L, e, ph) {
+  return e.fix ? `<button class="fix" data-fix="${L.i}">${esc(e.fix.label)}</button>` : '';
+}
+function renderInfo(inst) {
+  const ph = inst.phone;
+  // bloques que usan un nombre inexistente
+  inst.banners.innerHTML = MODEL.missing.map((x) => `<div class="banner"><span>Le bloc <b>${esc(x.b.t)}</b> utilise <code class="mono">${esc(x.name)}</code>, qui n’est défini nulle part.</span><button class="fix" data-add="${esc(x.name)}">Ajouter ${esc(x.name)} = 1</button></div>`).join('');
+  const L = MODEL.Ls[lineCol(ST.text, inst.caret).line];
+  const box = inst.info; box.className = 'info';
+  if (!L) { box.innerHTML = ''; return; }
+  if (L.errs.length && typingOn(L)) {
+    box.innerHTML = `<div class="row"><span class="ttl">Ligne ${L.i + 1}</span><span class="muted">saisie en cours — la ligne est vérifiée quand vous faites une pause ou changez de ligne.</span></div>`;
+    return;
+  }
+  if (L.errs.length) {
+    const e = L.errs[0]; box.classList.add('err');
+    box.innerHTML = `<div class="row"><span class="ttl">Ligne ${L.i + 1}</span><span>${esc(e.msg)}</span></div><div class="row">${fixButtons(L, e, ph)}${ph ? '' : '<span class="muted more">Les lignes qui en dépendent attendent ; les autres continuent.</span>'}</div>`;
+    return;
+  }
+  if (L.pending) {
+    const P = MODEL.defs.get(L.pending);
+    box.innerHTML = `<div class="row"><span class="ttl">Ligne ${L.i + 1}</span><span>en attente : <code class="mono">${esc(L.pending)}</code> contient une erreur${P ? ` (ligne ${P.i + 1})` : ''}.</span></div>${P ? `<div class="row"><button class="fix sec" data-goto="${P.i}">Aller à la ligne ${P.i + 1}</button></div>` : ''}`;
+    return;
+  }
+  if (L.warns.length) {
+    const w = L.warns[0]; box.classList.add('warn');
+    box.innerHTML = `<div class="row"><span class="ttl">Ligne ${L.i + 1}</span><span>${esc(w.msg)}</span></div><div class="row">${fixButtons(L, w, ph)}<span class="muted more">Avertissement : la simulation continue.</span></div>`;
+    return;
+  }
+  if (L.kind === 'assign') {
+    const v = MODEL.vals.get(L.name), u = MODEL.users.get(L.name) || { blocks: [], params: [] };
+    let val = '';
+    if (v && !v.m) { const d = dispVal(L, v); val = `= ${fmtC(d.x)} ${esc(d.u)}`; }
+    else if (v && v.m) val = `${v.r}×${v.c}`;
+    const chips = [...u.blocks.map((b) => `<span class="bchip">▭ ${esc(b.t)}</span>`), ...u.params.map((p) => `<span class="pchip">${esc(dispName(p))}</span>`)].join('');
+    const deps = L.deps && L.deps.size ? `<div class="row more"><span class="muted">Dépend de :</span>${[...L.deps].map((p) => `<span class="pchip">${esc(dispName(p))}</span>`).join('')}</div>` : '';
+    box.innerHTML = `<div class="row"><span class="ttl" style="font-size:14px">${esc(dispName(L.name))}</span>${hasGreek(L.name) ? `<span class="muted">(${esc(spell(L.name))})</span>` : ''}${L.comment ? `<span class="muted">· ${esc(L.comment)}</span>` : ''}<span class="grow"></span><b class="mono">${val}</b></div>
+      <div class="row">${chips ? `<span class="muted">Utilisé par :</span>${chips}` : `<span class="muted">Utilisé par aucun bloc${ph || (v && v.m) ? '.' : ' : une grandeur pour comparer avec la simulation.'}</span>`}</div>${ph ? '' : deps}
+      ${L.isNum && !ph ? '<div class="row muted more">Alt + glisser sur le nombre pour le faire varier · ⇄ dans la marge pour le balayer.</div>' : ''}`;
+    return;
+  }
+  box.innerHTML = `<div class="row"><span class="muted">Une ligne par paramètre :</span><code class="mono">nom = valeur [unité]  % commentaire</code></div>${ph ? '' : '<div class="row muted more">Une ligne qui commence par % est un titre (il apparaît dans la vue Liste).</div>'}`;
+}
+
+// --------------------------------------------------------------------
+// Barrido y estado
+// --------------------------------------------------------------------
+function renderSw(inst) {
+  const S = ST.sweep, M = MODEL.sw;
+  inst.sw.classList.toggle('on', !!M);
+  if (!M) { inst.sw.innerHTML = ''; return; }
+  const u = M.L.unitSrc || '';
+  if (inst.phone) { inst.sw.innerHTML = `<span class="swk">⇄</span><b>${esc(dispName(S.key))}</b> de ${fmtFR(M.vs[0])} à ${fmtFR(M.vs[M.vs.length - 1])} ${esc(u)} · ${M.vs.length} valeurs<span class="grow"></span><button class="tbtn" data-act="swoff">Arrêter</button><div class="hlrow">${hlSlider(inst, true)}</div>`; return; }
+  inst.sw.innerHTML = `<span class="swk">⇄</span><b>${esc(dispName(S.key))}</b>${swControls(S, u)}<span class="grow"></span><button class="tbtn" data-act="swoff">Arrêter</button><div class="hlrow">${hlSlider(inst, true)}</div>`;
+}
+function hlSlider(inst, withLabel) {
+  const M = MODEL.sw; if (!M) return '';
+  const S = ST.sweep, n = M.vs.length, i = S.sel, u = M.L.unitSrc || '';
+  const ticks = M.vs.map((_, k) => `<i style="left:${(100 * k / (n - 1)).toFixed(2)}%"></i>`).join('');
+  return `${withLabel ? '<span class="muted">Courbe en évidence</span>' : ''}<span class="hlwrap"><input type="range" class="hlsl" min="0" max="${n - 1}" step="1" value="${i}" data-hl="1" title="Choisir la courbe en évidence"><span class="hlticks">${ticks}</span></span>${withLabel ? `<span class="hlv">${esc(dispName(S.key))} = ${fmtFR(M.vs[i])} ${esc(u)}</span>` : ''}`;
+}
+function swControls(S, u) {
+  const seg = `<div class="seg sm"><button data-swmode="plage" class="${S.mode === 'plage' ? 'on' : ''}">Plage</button><button data-swmode="liste" class="${S.mode === 'liste' ? 'on' : ''}">Liste</button></div>`;
+  if (S.mode === 'liste') return `${seg}<input class="num" data-swf="txt" value="${esc(S.txt)}" style="width:150px;text-align:left"><span class="muted mono">${esc(u)}</span><span class="muted">(séparées par ;)</span>`;
+  const lg = S.from > 0 && S.to > 0;
+  return `${seg}<span class="muted">de</span><input class="num" data-swf="from" value="${fmtFR(S.from)}"><span class="muted">à</span><input class="num" data-swf="to" value="${fmtFR(S.to)}"><span class="muted mono">${esc(u)}</span><span class="muted">·</span><input class="num" data-swf="n" value="${S.n}" style="width:38px"><span class="muted">valeurs</span><label class="muted" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-swlog="1" ${S.log ? 'checked' : ''} ${lg ? '' : 'disabled'}>log</label>`;
+}
+function statusText() {
+  const M = MODEL, nP = M.defs.size;
+  if (M.nErr && M.Ls.every((L) => !L.errs.length || typingOn(L)) && !M.missing.length) return { cls: '', t: 'saisie en cours', m: M.blocking ? 'courbe de la dernière version valide' : 'simulation à jour' };
+  if (M.nErr) return { cls: 'err', t: `${M.nErr} erreur${M.nErr > 1 ? 's' : ''}`, m: M.blocking ? 'simulation en attente (dernière version valide affichée)' : 'sans effet sur le schéma : la simulation continue' };
+  if (M.nWarn) return { cls: 'warn', t: `${M.nWarn} avertissement${M.nWarn > 1 ? 's' : ''}`, m: 'simulation à jour' };
+  return { cls: '', t: `${nP} paramètres`, m: M.sw ? `balayage : ${M.vs ? '' : ''}${M.sw.vs.length} simulations` : 'simulation à jour' };
+}
+function renderStat(inst) {
+  const s = statusText();
+  inst.stat.className = 'stat ' + s.cls;
+  inst.stat.innerHTML = `<span class="d"></span><span>${s.cls === 'err' ? '✕' : s.cls === 'warn' ? '⚠' : '✓'} ${s.t}</span><span class="m">· ${s.m}</span>`;
+  if (inst.cvstat) {
+    inst.cvstat.className = 'cvstat ' + s.cls;
+    const fe = MODEL.firstErr;
+    inst.cvstat.querySelector('.tx').textContent = s.cls === 'err' ? (MODEL.blocking ? `Paramètres : ${s.t}${fe ? ` (ligne ${fe.i + 1})` : ''} — en attente` : `Paramètres : ${s.t} — schéma non concerné`) : s.cls === 'warn' ? `Paramètres : ${s.t}` : 'Paramètres OK';
+  }
+}
+
+// --------------------------------------------------------------------
+// Vista Liste
+// --------------------------------------------------------------------
+const RANGES = { F: [0, 30, 0.5], m: [0.2, 5, 0.1], c: [0, 20, 0.1], k: [1, 80, 1], x0: [-2, 2, 0.05], v0: [-5, 5, 0.1] };
+function rangeFor(L) {
+  if (RANGES[L.name]) return RANGES[L.name];
+  const v = L.numVal; if (v > 0) return [0, 2 * v, v / 50]; if (v < 0) return [2 * v, 0, -v / 50]; return [-1, 1, 0.02];
+}
+function renderList(inst) {
+  if (inst.lview.contains(document.activeElement)) return;
+  const M = MODEL, ph = inst.phone, S = ST.sweep, rows = [];
+  rows.push(`<p class="lnote muted">Même contenu que la vue <b>Texte</b> : une ligne <span class="mono">% …</span> devient un titre, le commentaire en fin de ligne devient la description.</p>`);
+  for (const L of M.Ls) {
+    if (L.kind === 'section') { rows.push(`<div class="lsec">${esc(L.comment)}</div>`); continue; }
+    if (L.kind === 'blank') continue;
+    if (L.kind === 'bad') { rows.push(`<div class="lrow err"><div class="lnm"><b class="mono">?</b></div><span class="lmsg">Ligne ${L.i + 1} : ${esc(L.errs[0].msg)}</span></div>`); continue; }
+    const nm = `<div class="lnm" title="${esc(spell(L.name))}"><b>${esc(dispName(L.name))}</b><span class="muted">${esc(L.comment || '')}</span></div>`;
+    if (L.errs.length) { rows.push(`<div class="lrow err">${nm}<span class="lmsg">${esc(L.errs[0].msg)}</span></div>`); continue; }
+    if (L.isNum) {
+      const on = M.sw && M.sw.key === L.name, rg = rangeFor(L);
+      const slider = on ? hlSlider(inst, false) : `<input type="range" min="${rg[0]}" max="${rg[1]}" step="${rg[2]}" value="${L.numVal}" data-lit="${L.i}">`;
+      const field = on ? `<input class="num" data-hlnum="1" value="${fmtFR(M.sw.vs[S.sel])}" disabled title="Valeur de la courbe en évidence">` : `<input class="num" data-litn="${L.i}" value="${fmtFR(L.numVal)}">`;
+      rows.push(`<div class="lrow ${on ? 'on' : ''}">${nm}${ph ? '' : slider}${field}<span class="lu mono">${esc(L.unitSrc || '')}</span><button class="swbtn ${on ? 'on' : ''}" data-sw="${L.name}">⇄</button></div>`);
+      if (on) rows.push(`<div class="swcfg">${swControls(S, L.unitSrc || '')}${ph ? `<div class="hlrow">${hlSlider(inst, true)}</div>` : '<span class="hlhint">Pendant le balayage, le curseur de la ligne choisit la courbe en évidence (le champ montre sa valeur) ; les autres courbes s’atténuent et le schéma affiche les valeurs de celle-ci.</span>'}</div>`);
+      continue;
+    }
+    const v = M.vals.get(L.name), rng = M.sw && M.sw.rng.get(L.name);
+    let vs = '';
+    if (L.pending) vs = `<span class="muted">attend ${esc(L.pending)}</span>`;
+    else if (v && v.m) vs = `${v.r}×${v.c}${rng === 'mat' ? ' <span class="muted">varie</span>' : v.r === 2 && v.c === 2 && !ph ? ` <span class="muted">λ = ${eig2(v.m).replace(/\./g, ',')}</span>` : ''}`;
+    else if (v) { if (rng) { const a = dispVal(L, { s: rng[0], d: v.d }), b = dispVal(L, { s: rng[1], d: v.d }); vs = `${fmtFR(a.x)} … ${fmtFR(b.x)} <span class="muted">${esc(a.u)}</span>`; } else { const d = dispVal(L, v); vs = `= ${fmtFR(d.x)} <span class="muted">${esc(d.u)}</span>`; } }
+    rows.push(`<div class="lrow der">${nm}<span class="lexpr mono" title="${esc(L.exprSrc)}">${esc(L.exprSrc)}</span><span class="lval">${vs}</span><span></span></div>`);
+  }
+  rows.push('<button class="ladd" data-act="add">＋ Ajouter un paramètre</button>');
+  inst.lview.innerHTML = rows.join('');
+  inst.lview.querySelectorAll('input[type=range][data-lit]').forEach((r) => { r.value = M.Ls[+r.dataset.lit].numVal; });
+}
+
+// --------------------------------------------------------------------
+// Diagrama y gráfico (solo computadora)
+// --------------------------------------------------------------------
+function blockValueText(x) {
+  const b = x.b;
+  if (x.err) return { v1: b.ic ? `${b.ic} = ${dispName(b.expr)}` : (b.id === 'F' ? 'F' : ''), v2: x.err === 'missing' ? `${x.name} ?` : `attend ${x.name}` };
+  const L = MODEL.defs.get(b.expr);
+  const S = MODEL.sw;
+  let vals = null;
+  if (S && b.deps.has(S.key)) {
+    const xs = S.runs.map((r) => evalBlock(b, r.vals, MODEL.defs)).filter((y) => y.v).map((y) => y.v.s);
+    if (xs.length) vals = [xs[0], xs[xs.length - 1]];
+  }
+  const d = L ? dispVal(L, x.v) : { x: x.v.s, u: dimStr(x.v.d) };
+  const unit = d.u ? ' ' + d.u : '';
+  const cv = (x) => fmtFR(L ? x / (L.unit ? L.unit.f : 1) : x);
+  let num = fmtFR(d.x);
+  if (vals) { const ys = S.runs.map((r) => evalBlock(b, r.vals, MODEL.defs)); const y = ys[ST.sweep.sel] && ys[ST.sweep.sel].v; num = y ? `${cv(y.s)}${d.u ? ' ' + d.u : ''} (${cv(vals[0])} … ${cv(vals[1])})` : `${cv(vals[0])} … ${cv(vals[1])}`; if (y) return b.ic ? { v1: `${b.ic} = ${dispName(b.expr)}`, v2: `= ${num}` } : b.id === 'F' ? { v1: 'F', v2: `= ${num}` } : { v1: '', v2: `= ${num}` }; }
+  if (b.ic) return { v1: `${b.ic} = ${dispName(b.expr)}`, v2: `= ${num}${unit}` };
+  if (b.id === 'F') return { v1: 'F', v2: `= ${num}${unit}` };
+  return { v1: '', v2: `= ${num}${unit}` };
+}
+function renderDiagram(inst) {
+  if (!inst.svg) return;
+  const fn = focusName(inst), S = MODEL.sw;
+  for (const x of MODEL.blocks) {
+    const g = inst.svg.querySelector(`[data-b="${x.b.id}"]`);
+    g.classList.toggle('err', !!x.err);
+    g.classList.toggle('hl', !!fn && x.b.deps.has(fn) && !x.err);
+    g.classList.toggle('sw', !!S && x.b.deps.has(S.key) && !x.err);
+    const t = blockValueText(x);
+    const e1 = inst.svg.querySelector(`[data-v1="${x.b.id}"]`), e2 = inst.svg.querySelector(`[data-v2="${x.b.id}"]`);
+    if (e1) e1.textContent = t.v1;
+    if (e2) { e2.textContent = t.v2; e2.classList.toggle('err', !!x.err); e2.style.fill = x.err ? 'var(--err)' : ''; }
+  }
+}
+function drawPlot(inst) {
+  const cv = inst.canvas; if (!cv) return;
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.max(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const css = getComputedStyle(inst.root), col = (v) => css.getPropertyValue(v).trim();
+  const live = MODEL.curves, curves = live || ST.lastGood;
+  const typing = MODEL.Ls.some((L) => L.errs.length && typingOn(L)) && MODEL.Ls.every((L) => !L.errs.length || typingOn(L));
+  inst.pwait.style.display = live || typing ? 'none' : 'block';
+  if (!live) { const fe = MODEL.firstErr; inst.pwait.textContent = `En attente : erreur dans Paramètres${fe ? `, ligne ${fe.i + 1}` : ''} — courbe de la dernière version valide`; }
+  inst.pleg.innerHTML = MODEL.sw ? `<span class="muted">${esc(dispName(MODEL.sw.key))} = ${fmtFR(MODEL.sw.vs[0])}</span> <span class="cbar" style="display:inline-block;vertical-align:middle"></span> <span class="muted mono">${fmtFR(MODEL.sw.vs[MODEL.sw.vs.length - 1])} ${esc(MODEL.sw.L.unitSrc || '')}</span> · <b>en évidence : ${fmtFR(MODEL.sw.vs[ST.sweep.sel])}</b>` : '';
+  if (!curves) return;
+  const L = 52, R = 14, T = 14, B = 30, pw = W - L - R, ph = H - T - B;
+  let lo = Infinity, hi = -Infinity;
+  for (const c of curves) for (let i = 0; i < c.length; i += 5) { lo = Math.min(lo, c[i]); hi = Math.max(hi, c[i]); }
+  if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const step = niceStep((hi - lo) / 5);
+  const X = (t) => L + t / TEND * pw, Y = (y) => T + (hi - y) / (hi - lo) * ph;
+  g.font = '11px system-ui, sans-serif'; g.fillStyle = col('--muted'); g.strokeStyle = col('--grid'); g.lineWidth = 1;
+  for (let y = Math.ceil(lo / step) * step; y <= hi; y += step) { g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(L + pw, Y(y)); g.stroke(); g.textAlign = 'right'; g.fillText(fmtFR(+y.toPrecision(3)), L - 6, Y(y) + 4); }
+  for (let t = 0; t <= TEND; t += 1) { g.beginPath(); g.moveTo(X(t), T); g.lineTo(X(t), T + ph); g.stroke(); g.textAlign = 'center'; g.fillText(String(t), X(t), T + ph + 16); }
+  g.textAlign = 'right'; g.fillText('t [s]', L + pw, T + ph + 28 > H ? H - 2 : T + ph + 28);
+  g.strokeStyle = col('--axis'); g.strokeRect(L, T, pw, ph);
+  g.globalAlpha = live ? 1 : 0.3;
+  const hi_ = live && curves.length > 1 && MODEL.sw ? ST.sweep.sel : -1;
+  const order = curves.map((_, k) => k).filter((k) => k !== hi_); if (hi_ >= 0) order.push(hi_);
+  for (const k of order) {
+    const c = curves[k];
+    g.strokeStyle = curves.length > 1 ? gradColor(k / (curves.length - 1)) : col('--accent');
+    g.globalAlpha = !live ? 0.3 : hi_ >= 0 && k !== hi_ ? 0.3 : 1;
+    g.lineWidth = curves.length > 1 ? (k === hi_ ? 3.2 : 1.4) : 2.2; g.beginPath();
+    for (let i = 0; i < c.length; i += 3) { const x = X(i * DT), y = Y(c[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+function niceStep(r) { const p = Math.pow(10, Math.floor(Math.log10(r))), q = r / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; }
+
+// --------------------------------------------------------------------
+// Autocompletado
+// --------------------------------------------------------------------
+function contextAt(text, pos) {
+  const ls = text.lastIndexOf('\n', pos - 1) + 1; let le = text.indexOf('\n', pos); if (le < 0) le = text.length;
+  const line = text.slice(ls, le), col = pos - ls, pre = line.slice(0, col);
+  const [code] = splitComment(pre); if (code.length < pre.length) return null;
+  const eq = pre.indexOf('='); if (eq < 0) return null;
+  const lb = pre.lastIndexOf('['), rb = pre.lastIndexOf(']');
+  if (lb > eq && lb > rb) {
+    const before = pre.slice(eq + 1, lb).trimEnd();
+    if (before && RE_OPEND.test(before)) {
+      const after = line.slice(col), close = after.search(/[\]%]/), hasClose = close >= 0 && after[close] === ']';
+      return { kind: 'unit', partial: pre.slice(lb + 1), from: ls + lb + 1, to: hasClose ? ls + col + close : ls + col, hasClose };
+    }
+  }
+  const m = RE_IDEND.exec(pre);
+  if (m && m.index > eq) {
+    const rest = RE_IDREST.exec(line.slice(col))[0];
+    const own = RE_OWN.exec(line);
+    return { kind: 'name', partial: m[0], from: ls + m.index, to: ls + col + rest.length, own: own ? own[1] : null };
+  }
+  return null;
+}
+function completions(inst) {
+  const ctx = contextAt(ST.text, inst.caret);
+  if (!ctx) return null;
+  if (ctx.kind === 'unit') {
+    const items = searchUnits(ctx.partial).map((u) => ({ ins: u.sym, a: u.sym, b: u.name + ' · ' + u.mag, c: u.ds && u.ds !== u.sym ? '= ' + u.ds : '' }));
+    let head = null;
+    if (ctx.partial.trim()) { const u = parseUnit(ctx.partial); if (!u.err && !items.some((i) => norm(i.ins) === norm(ctx.partial))) head = `<b>✓</b> ${esc(ctx.partial)} = ${esc(dimStr(u.d) || 'sans dimension')}`; }
+    return items.length || head ? { ctx, items, head } : null;
+  }
+  const p = norm(ctx.partial);
+  const names = [...MODEL.defs.keys()].filter((n) => n !== ctx.own && (norm(n).startsWith(p) || (hasGreek(n) && norm(spell(n)).startsWith(p))));
+  const greek = ctx.partial.length >= 2 ? GREEK.filter((g) => g.slice(1).some((nm) => norm(nm).startsWith(p)) && !MODEL.defs.has(g[0])) : [];
+  const items = [
+    ...names.map((n) => { const L = MODEL.defs.get(n), v = MODEL.vals.get(n); let b = L.comment || ''; let c = ''; if (v && !v.m) { const d = dispVal(L, v); c = `${fmtC(d.x)} ${d.u}`; } else if (v) c = `${v.r}×${v.c}`; return { ins: n, a: n, b: b || 'paramètre', c }; }),
+    ...greek.map((g) => ({ ins: g[0], a: g[0], b: g[0] === 'π' ? 'constante π = 3.1416' : `lettre grecque ${g[1]}`, c: '' })),
+    ...Object.keys(FN).filter((f) => f.startsWith(p)).map((f) => ({ ins: f + '()', fn: true, a: f + '( )', b: FN[f].h, c: '' })),
+  ].slice(0, 6);
+  if (!items.length || (items.length === 1 && items[0].ins === ctx.partial)) return null;
+  return { ctx, items, head: null };
+}
+function renderComp(inst) {
+  const C = completions(inst);
+  inst.comp = C;
+  if (inst.compSel >= (C ? C.items.length : 0)) inst.compSel = 0;
+  if (inst.phone) {
+    if (!inst.sugg) return;
+    if (!C || ST.view !== 'texte') { inst.sugg.innerHTML = `<span class="hint">${ST.view === 'texte' ? 'Suggestions : unités après [ , noms en tapant une lettre' : ''}</span>`; return; }
+    inst.sugg.innerHTML = (C.head ? `<span class="sg ok">${C.head.replace(/<\/?b>/g, '')}</span>` : '') + C.items.map((it, k) => `<button class="sg" data-ci="${k}"><b>${esc(it.a)}</b><span>${esc(it.b.split(' · ').pop())}</span></button>`).join('');
+    return;
+  }
+  const show = C && ST.view === 'texte' && (focused(inst) || inst.demoPop);
+  inst.pop.classList.toggle('on', !!show);
+  if (!show) return;
+  inst.pop.innerHTML = (C.ctx.kind === 'unit' ? `<div class="hd">${C.head || 'Unités — tapez un symbole, un nom ou une grandeur'}</div>` : '') +
+    C.items.map((it, k) => `<div class="it ${k === inst.compSel ? 'on' : ''}" data-ci="${k}"><b>${esc(it.a)}</b><span>${esc(it.b)}</span><em>${esc(it.c)}</em></div>`).join('') +
+    `<div class="ft"><span>↑↓ choisir</span><span>Entrée insérer</span><span>Échap</span>${C.ctx.kind === 'unit' ? '<a>Tout le catalogue…</a>' : ''}</div>`;
+  placePop(inst);
+}
+function placePop(inst) {
+  const { cw, lh } = metrics(inst), { line, col } = lineCol(ST.text, inst.comp ? inst.comp.ctx.from : inst.caret);
+  const x0 = inst.edwrap.offsetLeft + inst.code.offsetLeft + PAD_L + col * cw - inst.ta.scrollLeft - 10;
+  const y0 = inst.edwrap.offsetTop + inst.code.offsetTop + PAD_T + (line + 1) * lh - inst.ta.scrollTop + 3;
+  const maxX = inst.tview.clientWidth - inst.pop.offsetWidth - 6;
+  inst.pop.style.left = Math.max(6, Math.min(x0, maxX)) + 'px';
+  const below = y0 + inst.pop.offsetHeight < inst.tview.clientHeight;
+  inst.pop.style.top = (below ? y0 : y0 - lh - inst.pop.offsetHeight - 6) + 'px';
+}
+function acceptComp(inst, k) {
+  const C = inst.comp; if (!C) return;
+  const it = C.items[k ?? inst.compSel]; if (!it) return;
+  checkpoint('complétion', inst, 'other');
+  const { from, to } = C.ctx; let ins = it.ins, caretOff = ins.length;
+  if (C.ctx.kind === 'unit') { if (!C.ctx.hasClose) ins += ']'; caretOff = ins.length + (C.ctx.hasClose ? 1 : 0); }
+  if (it.fn) caretOff = ins.length - 1;
+  const t = ST.text.slice(0, from) + ins + ST.text.slice(to);
+  inst.demoPop = false;
+  setText(t, inst, from + caretOff);
+}
+
+// --------------------------------------------------------------------
+// Cambios de texto
+// --------------------------------------------------------------------
+// ---------- Historial : un seul pour tout le contenu (texte + balayage) ----------
+const H = { undo: [], redo: [], last: null };
+const snapOf = (inst) => ({ text: ST.text, sweep: JSON.stringify(ST.sweep), caret: inst ? inst.caret : 0 });
+function checkpoint(label, inst, kind, line) {
+  const now = Date.now();
+  if (kind === 'type' && H.last && H.last.kind === 'type' && H.last.line === line && now - H.last.t < 1500) { H.last.t = now; return; }
+  H.undo.push({ ...snapOf(inst), label }); if (H.undo.length > 200) H.undo.shift();
+  H.redo.length = 0; H.last = { kind, line, t: now }; updHist();
+}
+function restoreSnap(sn, inst) {
+  ST.sweep = JSON.parse(sn.sweep); ST.typing = null; ST.text = sn.text;
+  for (const o of INST) { o.ta.value = sn.text; if (o.caret > sn.text.length) o.caret = sn.text.length; }
+  if (inst) { inst.caret = Math.min(sn.caret, sn.text.length); if (focused(inst)) inst.ta.setSelectionRange(inst.caret, inst.caret); }
+  refreshAll(); if (inst) ensureVisible(inst, lineCol(ST.text, inst.caret).line);
+}
+function undo(inst) { if (!H.undo.length) return; const sn = H.undo.pop(); H.redo.push({ ...snapOf(inst), label: sn.label }); H.last = null; restoreSnap(sn, inst); toast(inst, 'Annulé : ' + sn.label); updHist(); }
+function redo(inst) { if (!H.redo.length) return; const sn = H.redo.pop(); H.undo.push({ ...snapOf(inst), label: sn.label }); H.last = null; restoreSnap(sn, inst); toast(inst, 'Rétabli : ' + sn.label); updHist(); }
+function updHist() {
+  for (const o of INST) {
+    const u = o.root.querySelector('[data-act="undo"]'), r = o.root.querySelector('[data-act="redo"]');
+    if (u) { u.disabled = !H.undo.length; u.title = H.undo.length ? `Annuler : ${H.undo[H.undo.length - 1].label} (Ctrl+Z)` : 'Rien à annuler'; }
+    if (r) { r.disabled = !H.redo.length; r.title = H.redo.length ? `Rétablir : ${H.redo[H.redo.length - 1].label} (Ctrl+Maj+Z)` : 'Rien à rétablir'; }
+  }
+}
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey; if (!mod) return;
+  const k = e.key.toLowerCase();
+  if (k !== 'z' && k !== 'y') return;
+  if (e.target.closest && e.target.closest('.review')) return;
+  e.preventDefault();
+  const inst = INST.find((o) => o.root.contains(document.activeElement)) || INST[0];
+  if (k === 'y' || e.shiftKey) redo(inst); else undo(inst);
+}, true);
+function setText(t, srcInst, caretPos) {
+  ST.text = t;
+  if (srcInst && caretPos != null) srcInst.caret = caretPos;
+  for (const inst of INST) {
+    if (inst.ta.value !== t) {
+      const f = focused(inst), st = inst.ta.scrollTop, sl = inst.ta.scrollLeft;
+      inst.ta.value = t;
+      inst.ta.scrollTop = st; inst.ta.scrollLeft = sl;
+      if (f && inst === srcInst && caretPos != null) inst.ta.setSelectionRange(caretPos, caretPos);
+    } else if (inst === srcInst && caretPos != null && focused(inst)) inst.ta.setSelectionRange(caretPos, caretPos);
+    if (inst.caret > t.length) inst.caret = t.length;
+  }
+  refreshAll();
+}
+function setLine(i, newLine) { const ls = ST.text.split('\n'); ls[i] = newLine; return ls.join('\n'); }
+function fmtLit(v, step) {
+  const dec = step ? Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) : 4;
+  let s = (+v.toFixed(Math.min(6, dec))).toString();
+  if (/e/.test(s)) s = String(+v.toPrecision(4));
+  return s;
+}
+function setLiteral(i, v, step, srcInst) {
+  const L = MODEL.Ls[i]; if (!L || !L.isNum) return;
+  const raw = L.raw, s = fmtLit(v, step), oldLen = L.numE - L.numS;
+  let after = raw.slice(L.numE);
+  const diff = s.length - oldLen;
+  if (diff < 0) after = ' '.repeat(-diff) + after;
+  else if (diff > 0) { const sp = /^ */.exec(after)[0].length; after = after.slice(Math.min(diff, Math.max(0, sp - 1))); }
+  setText(setLine(i, raw.slice(0, L.numS) + s + after), srcInst, null);
+}
+function applyFix(i, which) {
+  const L = MODEL.Ls[i]; const e = which === 'w' ? L.warns[0] : L.errs[0];
+  if (!e || !e.fix) return;
+  const f = e.fix;
+  checkpoint('correction : ' + f.label, INST.find(focused) || INST[0], 'other');
+  if (f.del) { const ls = ST.text.split('\n'); ls.splice(i, 1); return setText(ls.join('\n')); }
+  if (f.insert) return insertParam(f.insert);
+  setText(setLine(i, f.newLine));
+}
+function insertParam(line) {
+  const ls = ST.text.split('\n');
+  const first = MODEL.Ls.findIndex((L) => L.kind === 'assign');
+  ls.splice(first < 0 ? ls.length : first, 0, line);
+  const t = ls.join('\n');
+  const pos = posOf(t, first < 0 ? ls.length - 1 : first, line.length);
+  INST.forEach((inst) => { inst.caret = pos; });
+  setText(t);
+}
+function toggleSweep(name) {
+  checkpoint('balayage', INST.find(focused) || INST[0], 'other');
+  const S = ST.sweep;
+  if (S.on && S.key === name) { S.on = false; refreshAll(); return; }
+  const L = MODEL.defs.get(name); if (!L || !L.isNum) return;
+  const v = L.numVal;
+  S.on = true; S.key = name; S.n = 8; S.log = false; S.mode = 'plage'; S.sel = null;
+  S.txt = name === 'c' ? '1 ; 2 ; 4 ; 8 ; 16' : [v / 2, v, 2 * v].map(fmtFR).join(' ; ');
+  if (name === 'c') { S.from = 1; S.to = 16; }
+  else if (v > 0) { S.from = +(v / 4).toPrecision(3); S.to = +(v * 2).toPrecision(3); }
+  else if (v < 0) { S.from = +(v * 2).toPrecision(3); S.to = +(v / 4).toPrecision(3); }
+  else { S.from = -1; S.to = 1; }
+  refreshAll();
+}
+
+// --------------------------------------------------------------------
+// Refresco general
+// --------------------------------------------------------------------
+function refreshAll() {
+  MODEL = buildModel(ST.text);
+  document.getElementById('rvSweep').classList.toggle('on', !!MODEL.sw);
+  for (const inst of INST) {
+    inst.tview.style.display = ST.view === 'texte' ? '' : 'none';
+    inst.lview.style.display = ST.view === 'liste' ? '' : 'none';
+    inst.root.querySelectorAll('.vsel button').forEach((b) => b.classList.toggle('on', b.dataset.view === ST.view));
+    inst.root.querySelector('[data-act="help"]').classList.toggle('on', ST.help);
+    inst.help.classList.toggle('on', ST.help);
+    inst.root.querySelector('.gstrip').classList.toggle('on', !!ST.greekOpen && !inst.phone);
+    inst.root.querySelector('[data-act="greek"]').classList.toggle('on', !!ST.greekOpen);
+    renderAcc(inst);
+    if (inst.phone) {
+      const txt = ST.view === 'texte';
+      inst.sugg.style.display = inst.acc.style.display = txt ? '' : 'none';
+      inst.kbd.style.display = txt && ST.kbd ? '' : 'none';
+    }
+    renderHL(inst); renderGutter(inst); renderInfo(inst); renderSw(inst); renderStat(inst); renderList(inst); renderDiagram(inst); drawPlot(inst); renderComp(inst);
+  }
+  document.querySelectorAll('#rvView button').forEach((b) => b.classList.toggle('on', b.dataset.v === ST.view));
+}
+function caretMoved(inst) {
+  inst.caret = inst.ta.selectionStart;
+  if (ST.typing && lineCol(ST.text, inst.caret).line !== ST.typing.line) { ST.typing = null; clearTimeout(ST.typingT); refreshAll(); return; }
+  renderHL(inst); renderInfo(inst); renderDiagram(inst); renderComp(inst);
+}
+
+// --------------------------------------------------------------------
+// Eventos
+// --------------------------------------------------------------------
+function wire(inst) {
+  const ta = inst.ta;
+  ta.addEventListener('beforeinput', (e) => {
+    const it = e.inputType || '';
+    if (it === 'historyUndo' || it === 'historyRedo') { e.preventDefault(); if (it === 'historyUndo') undo(inst); else redo(inst); return; }
+    const line = lineCol(ta.value, ta.selectionStart).line;
+    if (it === 'insertFromPaste' || it === 'insertFromDrop') checkpoint('coller', inst, 'other');
+    else if (it === 'deleteByCut' || it === 'deleteByDrag') checkpoint('couper', inst, 'other');
+    else checkpoint('saisie', inst, 'type', line);
+  });
+  ta.addEventListener('input', () => { inst.demoPop = false; inst.caret = ta.selectionStart; ST.typing = { line: lineCol(ta.value, ta.selectionStart).line, until: Date.now() + TYPE_GRACE }; clearTimeout(ST.typingT); ST.typingT = setTimeout(() => { ST.typing = null; refreshAll(); }, TYPE_GRACE + 30); inst.compSel = 0; ST.text = ta.value; setText(ta.value, inst, null); });
+  ['keyup', 'click', 'select'].forEach((ev) => ta.addEventListener(ev, (e) => { if (ev === 'keyup' && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key) && inst.pop.classList.contains('on')) return; caretMoved(inst); }));
+  ta.addEventListener('focus', () => { caretMoved(inst); INST.forEach((o) => { if (o !== inst) renderHL(o); }); });
+  ta.addEventListener('blur', () => setTimeout(() => { if (!focused(inst)) { inst.pop.classList.remove('on'); renderHL(inst); } }, 150));
+  ta.addEventListener('scroll', () => syncScroll(inst));
+  ta.addEventListener('keydown', (e) => {
+    if (!inst.pop.classList.contains('on') || !inst.comp) return;
+    const n = inst.comp.items.length;
+    if (e.key === 'ArrowDown') { e.preventDefault(); inst.compSel = (inst.compSel + 1) % n; renderComp(inst); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); inst.compSel = (inst.compSel + n - 1) % n; renderComp(inst); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { if (n) { e.preventDefault(); acceptComp(inst); } }
+    else if (e.key === 'Escape') { e.preventDefault(); inst.pop.classList.remove('on'); inst.demoPop = false; }
+  });
+  // Alt + glisser sur un nombre
+  const litAt = (e) => {
+    const r = ta.getBoundingClientRect(), s = r.width / ta.offsetWidth, { cw, lh } = metrics(inst);
+    const x = (e.clientX - r.left) / s + ta.scrollLeft - PAD_L, y = (e.clientY - r.top) / s + ta.scrollTop - PAD_T;
+    const L = MODEL.Ls[Math.floor(y / lh)], col = Math.floor(x / cw);
+    return L && L.isNum && col >= L.numS - 1 && col <= L.numE ? L : null;
+  };
+  ta.addEventListener('mousemove', (e) => { if (!inst.scrub) ta.style.cursor = e.altKey && litAt(e) ? 'ew-resize' : ''; });
+  ta.addEventListener('mousedown', (e) => {
+    if (!e.altKey) return;
+    const L = litAt(e); if (!L) return;
+    e.preventDefault();
+    const v = L.numVal, decs = (String(L.raw.slice(L.numS, L.numE)).split('.')[1] || '').length;
+    const step = decs ? Math.pow(10, -decs) : Math.abs(v) >= 10 ? 1 : 0.1;
+    const s = ta.getBoundingClientRect().width / ta.offsetWidth;
+    checkpoint('Alt + glisser sur ' + L.name, inst, 'other');
+    const sc = { x: e.clientX, v, step, i: L.i, s };
+    inst.scrub = sc; document.body.style.cursor = 'ew-resize';
+    const mv = (ev) => {
+      let nv = sc.v + Math.round((ev.clientX - sc.x) / sc.s / 4) * sc.step;
+      if (sc.v > 0 && nv <= 0) nv = sc.step;
+      nv = +nv.toFixed(6);
+      if (nv !== MODEL.Ls[sc.i].numVal) setLiteral(sc.i, nv, sc.step, inst);
+    };
+    const up = () => { inst.scrub = null; document.body.style.cursor = ''; document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
+    document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+  });
+  inst.root.addEventListener('mousedown', (e) => { if (e.target.closest('.pop .it, .sg[data-ci], .gk, .key')) e.preventDefault(); });
+  inst.root.addEventListener('click', (e) => {
+    const t = e.target.closest('button, [data-ci]'); if (!t) return;
+    if (t.dataset.view) { ST.view = t.dataset.view; refreshAll(); return; }
+    if (t.dataset.sw) { toggleSweep(t.dataset.sw); return; }
+    if (t.dataset.fix) { applyFix(+t.dataset.fix, inst.info.classList.contains('warn') ? 'w' : 'e'); return; }
+    if (t.dataset.add) { checkpoint('ajout de ' + t.dataset.add, inst, 'other'); insertParam(`${t.dataset.add} = 1`); return; }
+    if (t.dataset.goto) { const p = posOf(ST.text, +t.dataset.goto, 0); inst.caret = p; if (focused(inst)) ta.setSelectionRange(p, p); refreshAll(); return; }
+    if (t.dataset.ci != null) { acceptComp(inst, +t.dataset.ci); if (!inst.phone) ta.focus(); return; }
+    if (t.dataset.key) { insertKey(inst, t.dataset.key); return; }
+    if (t.dataset.gr) { insertKey(inst, t.dataset.gr); return; }
+    if (t.dataset.swmode) { checkpoint('réglage du balayage', inst, 'other'); ST.sweep.mode = t.dataset.swmode; ST.sweep.sel = null; refreshAll(); return; }
+    const a = t.dataset.act;
+    if (a === 'help') { ST.help = !ST.help; refreshAll(); }
+    else if (a === 'greek') { ST.greekOpen = !ST.greekOpen; refreshAll(); }
+    else if (a === 'accgr' || a === 'accsym') { inst.greekRow = a === 'accgr'; renderAcc(inst); }
+    else if (a === 'copy') { try { navigator.clipboard.writeText(ST.text); } catch (_) {} toast(inst, 'Texte copié'); }
+    else if (a === 'swoff') { ST.sweep.on = false; refreshAll(); }
+    else if (a === 'undo') undo(inst);
+    else if (a === 'redo') redo(inst);
+    else if (a === 'add') { checkpoint('ajout d’un paramètre', inst, 'other'); let k = 1; while (MODEL.defs.has('p' + k)) k++; const t2 = ST.text.replace(/\s*$/, '') + `\np${k} = 1`; setText(t2); }
+  });
+  inst.root.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.hl) {
+      ST.sweep.sel = +t.value;
+      const M = MODEL.sw, u = M.L.unitSrc || '', txt = `${dispName(ST.sweep.key)} = ${fmtFR(M.vs[ST.sweep.sel])} ${u}`;
+      for (const o of INST) {
+        o.root.querySelectorAll('[data-hl]').forEach((x) => { if (x !== t) x.value = ST.sweep.sel; });
+        o.root.querySelectorAll('.hlv').forEach((x) => { x.textContent = txt; });
+        o.root.querySelectorAll('[data-hlnum]').forEach((x) => { x.value = fmtFR(M.vs[ST.sweep.sel]); });
+        renderDiagram(o); drawPlot(o);
+      }
+      return;
+    }
+    if (t.dataset.lit) { if (!inst.slideGesture) { checkpoint('curseur de ' + MODEL.Ls[+t.dataset.lit].name, inst, 'other'); inst.slideGesture = true; } const L = MODEL.Ls[+t.dataset.lit]; setLiteral(+t.dataset.lit, +t.value, +t.step, inst); const nf = inst.lview.querySelector(`[data-litn="${t.dataset.lit}"]`); if (nf) nf.value = fmtFR(MODEL.Ls[L.i].numVal); }
+  });
+  inst.root.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.lit) inst.slideGesture = false;
+    if (t.dataset.litn) { const v = parseFloat(t.value.replace(',', '.')); if (isFinite(v)) { checkpoint('valeur de ' + MODEL.Ls[+t.dataset.litn].name, inst, 'other'); t.blur(); setLiteral(+t.dataset.litn, v, null, inst); } }
+    if (t.dataset.swlog || t.dataset.swf) checkpoint('réglage du balayage', inst, 'other');
+    if (t.dataset.swlog) { ST.sweep.log = t.checked; ST.sweep.sel = null; refreshAll(); return; }
+    if (t.dataset.swf === 'txt') { ST.sweep.txt = t.value; ST.sweep.sel = null; t.blur(); refreshAll(); return; }
+    if (t.dataset.swf) { const v = parseFloat(t.value.replace(',', '.')); if (isFinite(v)) { const S = ST.sweep; if (t.dataset.swf === 'n') S.n = Math.max(2, Math.min(20, Math.round(v))); else S[t.dataset.swf] = v; S.sel = null; } t.blur(); refreshAll(); }
+  });
+}
+function insertKey(inst, k) {
+  checkpoint('saisie', inst, 'type', lineCol(ST.text, inst.caret).line);
+  const ins = k === '[ ]' ? '[]' : k === '( )' ? '()' : k === '=' ? ' = ' : k;
+  const back = k === '[ ]' || k === '( )' ? 1 : 0;
+  const p = inst.caret, t = ST.text.slice(0, p) + ins + ST.text.slice(p);
+  setText(t, inst, p + ins.length - back);
+}
+function renderAcc(inst) {
+  if (!inst.acc) return;
+  inst.acc.innerHTML = inst.greekRow
+    ? `<button class="key w on" data-act="accsym">=[ ]</button>` + GREEK.map((g) => `<button class="key g" data-gr="${g[0]}"><b>${g[0]}</b><span>${g[1]}</span></button>`).join('')
+    : `<button class="key w" data-act="accgr">αβ</button>` + ['=', '[ ]', '( )', ';', '*', '/', '^', '.', '%', '-'].map((k) => `<button class="key" data-key="${k}">${k}</button>`).join('');
+}
+function toast(inst, msg) { inst.toast.textContent = msg; inst.toast.classList.add('on'); clearTimeout(inst.tt); inst.tt = setTimeout(() => inst.toast.classList.remove('on'), 1300); }
+
+// --------------------------------------------------------------------
+// Escenarios, escala, barra de revisión
+// --------------------------------------------------------------------
+function ensureVisible(inst, line) {
+  const { lh } = metrics(inst), top = PAD_T + line * lh, h = inst.ta.clientHeight;
+  if (top < inst.ta.scrollTop + 4 || top + lh > inst.ta.scrollTop + h - 30) inst.ta.scrollTop = Math.max(0, top - h / 3);
+  syncScroll(inst);
+}
+function setScenario(k) {
+  ST.scen = k; H.undo.length = 0; H.redo.length = 0; H.last = null;
+  ST.typing = null; ST.greekOpen = k === 'grec';
+  INST.forEach((inst) => { inst.greekRow = k === 'grec'; });
+  const text = SCEN[k].f(DEFAULT);
+  ST.text = text;
+  INST.forEach((inst) => { inst.ta.value = text; inst.demoPop = false; });
+  MODEL = buildModel(text);
+  const [D, P] = INST;
+  const errL = MODEL.Ls.find((L) => L.errs.length || L.warns.length);
+  const lines = text.split('\n');
+  if (k === 'grecnom') {
+    const li = lines.length - 1;
+    ST.typing = { line: li, until: Infinity };
+    MODEL = buildModel(text);
+    D.caret = P.caret = posOf(text, li, lines[li].length); D.demoPop = true;
+  } else if (k === 'grec') {
+    const li = lines.findIndex((l) => l.startsWith('ξ'));
+    D.caret = posOf(text, li, 0);
+    const lp = lines.findIndex((l) => l.startsWith('ω0'));
+    P.caret = posOf(text, lp, 0);
+  } else if (k === 'saisie') {
+    const li = lines.findIndex((l) => l.startsWith('c  ='));
+    const col = lines[li].indexOf('[') + 2;
+    D.caret = posOf(text, li, col); D.demoPop = true; P.caret = D.caret;
+  } else if (errL) {
+    const e = errL.errs[0] || errL.warns[0];
+    D.caret = P.caret = posOf(text, errL.i, Math.max(0, Math.min(e.e, errL.raw.length)));
+  } else if (k === 'manquant') {
+    const li = lines.findIndex((l) => l.startsWith('xf'));
+    D.caret = P.caret = posOf(text, li, 4);
+  } else {
+    D.caret = posOf(text, 3, 6);
+    const li = lines.findIndex((l) => l.startsWith('c  ='));
+    P.caret = posOf(text, li, lines[li].indexOf('[') + 2);
+  }
+  refreshAll();
+  INST.forEach((inst) => ensureVisible(inst, lineCol(ST.text, inst.caret).line));
+  updHist();
+}
+function layout() {
+  const W = document.documentElement.clientWidth - 36, H = window.innerHeight - 44 - 60;
+  let sp = Math.min(1, Math.max(0.62, H / 864));
+  let sd = (W - 30 - (390 * sp + 20)) / 1280;
+  const stage = document.getElementById('stage');
+  let wrap = false;
+  if (sd < 0.55) { wrap = true; sd = Math.min(1, W / 1280); sp = Math.min(sp, (W - 20) / 390); }
+  sd = Math.min(1, sd);
+  stage.classList.toggle('wrap', wrap);
+  for (const inst of INST) {
+    const s = inst.phone ? sp : sd, scr = inst.dev.querySelector('.screen'), hold = inst.dev.querySelector('.holder');
+    scr.style.transform = `scale(${s})`; hold.style.width = inst.sc.w * s + 'px'; hold.style.height = inst.sc.h * s + 'px'; hold.style.margin = inst.phone ? '10px' : '0';
+  }
+  if (MODEL) INST.forEach(drawPlot);
+}
+function initReview() {
+  const sel = document.getElementById('rvCase');
+  sel.innerHTML = Object.entries(SCEN).map(([k, v]) => `<option value="${k}">${v.lab}</option>`).join('');
+  sel.addEventListener('change', () => setScenario(sel.value));
+  document.querySelectorAll('#rvView button').forEach((b) => b.addEventListener('click', () => { ST.view = b.dataset.v; refreshAll(); }));
+  document.getElementById('rvSweep').addEventListener('click', () => toggleSweep('c'));
+  const kb = document.getElementById('rvKbd');
+  kb.classList.toggle('on', ST.kbd);
+  kb.addEventListener('click', () => { ST.kbd = !ST.kbd; kb.classList.toggle('on', ST.kbd); refreshAll(); });
+  document.getElementById('rvDark').addEventListener('click', (e) => { ST.dark = !ST.dark; document.body.classList.toggle('dark', ST.dark); e.currentTarget.classList.toggle('on', ST.dark); refreshAll(); });
+}
+
+SCREENS.forEach(buildInstance);
+initReview();
+layout();
+setScenario('normal');
+window.addEventListener('resize', layout);
+</script>
+</body>
+</html>

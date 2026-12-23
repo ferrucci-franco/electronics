@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Mockup v2 — Bloquitos, sommateurs et fils déplaçables</title>
+<style>
+:root{--page:#e6eaf0;--ink:#1d2433;--rv:#2f343c}
+body.dark{--page:#080b12;--ink:#e6ecf8;--rv:#1a1f29}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.review{position:sticky;top:0;z-index:50;min-height:44px;background:var(--rv);color:#e8ecf2;display:flex;align-items:center;gap:10px;padding:6px 14px;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.review strong{background:#2196F3;color:#fff;padding:2px 8px;border-radius:4px;font-size:12px;letter-spacing:.4px}
+.review .t{font-weight:600;white-space:nowrap}
+.review .grow{flex:1}
+.review .rl{font-size:12.5px;opacity:.75}
+.review .rb{background:#454b55;border:0;color:#dfe5ee;padding:5px 11px;border-radius:6px;font-size:13px;white-space:nowrap}
+.review .rb.on{background:#2196F3;color:#fff}
+.review select{background:#454b55;color:#fff;border:0;border-radius:6px;padding:5px 8px;font-size:13px}
+.stage{padding:20px 18px 6px;display:flex;gap:30px;justify-content:center;align-items:flex-start;flex-wrap:nowrap}
+.stage.wrap{flex-wrap:wrap}
+.dev{display:flex;flex-direction:column;align-items:center;gap:7px}
+.dev .lab{font-size:12.5px;color:color-mix(in srgb,var(--ink) 65%,transparent);white-space:nowrap}
+.dev .lab b{color:var(--ink)}
+.holder{position:relative}
+.screen{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;box-shadow:0 18px 50px rgba(15,25,45,.28),0 0 0 1px rgba(0,0,0,.2)}
+.screen.desk{border-radius:10px}
+.screen.phone{border-radius:34px;box-shadow:0 18px 50px rgba(15,25,45,.3),0 0 0 9px #1b1e24,0 0 0 10px #444a54}
+.notes{max-width:1180px;margin:14px auto 60px;padding:0 18px;display:grid;grid-template-columns:1.25fr 1fr;gap:24px}
+.card{background:color-mix(in srgb,var(--page) 40%,#fff);border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+body.dark .card{background:#121826}
+.card h3{font-size:15px;margin:2px 0 8px}
+.card ol,.card ul{padding-left:20px;display:grid;gap:6px;font-size:13.5px}
+.card code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 4px;border-radius:4px}
+.card .sub{margin-top:12px}
+
+.app{--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;
+  --bg:#fff;--bg2:#f4f6f9;--bg3:#e8edf4;--fg:#1d2433;--muted:#6b7585;--border:#d6dde8;--accent:#2196F3;--accent-soft:#e3f1fd;
+  --neg:#d6336c;--neg-soft:#fdeef3;--ok:#2f9e44;--canvas:#fff;--dot:#d3dbe7;--wire:#3a4458;--sym:#1d2433;
+  position:absolute;inset:0;background:var(--bg2);color:var(--fg);font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+body.dark .app{--bg:#111624;--bg2:#0d121e;--bg3:#1a2238;--fg:#e6ecf8;--muted:#9aa5bd;--border:#27324f;--accent:#5aa9f5;--accent-soft:#16304d;
+  --neg:#f06595;--neg-soft:#3a1626;--ok:#51cf66;--canvas:#0f1422;--dot:#26314a;--wire:#a9b6d6;--sym:#dce4f7}
+.app :where(button){background:none;border:0}
+.app .muted{color:var(--muted)}
+.app .mono{font-family:var(--mono)}
+.app .grow{flex:1}
+.app.desk{display:grid;grid-template-columns:minmax(0,1fr) 470px;grid-template-rows:52px minmax(0,1fr);grid-template-areas:"hdr hdr" "cv panel"}
+.app.phone{display:flex;flex-direction:column}
+.hdr{grid-area:hdr;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--bg);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#26c6da,#1e88e5);display:grid;place-items:center}
+.dtab{padding:6px 12px;border-radius:9px;background:var(--accent);color:#fff;font-weight:600}
+.hbtn{padding:7px 11px;border:1px solid var(--border)!important;border-radius:9px;background:var(--bg)}
+.sbar{height:40px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-weight:600;font-size:13px;background:var(--bg)}
+.app.phone .hdr{flex:0 0 46px}
+.cv{grid-area:cv;position:relative;margin:8px 0 8px 8px;border:1px solid var(--border);border-radius:12px;background:var(--canvas);background-image:radial-gradient(var(--dot) 1.1px,transparent 1.2px);background-size:20px 20px;overflow:hidden}
+.app.phone .cv{flex:0 0 250px;margin:0;border:0;border-radius:0;border-bottom:1px solid var(--border)}
+.cvstat{position:absolute;left:10px;top:10px;z-index:2;display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--bg);font-weight:600;font-size:12.5px;max-width:calc(100% - 20px)}
+.cvstat.conn{border-color:var(--accent);background:var(--accent-soft)}
+.diag{position:absolute;left:0;right:0;top:44px;bottom:10px;width:100%;height:calc(100% - 54px);touch-action:none}
+.app.phone .diag{top:34px;height:calc(100% - 38px)}
+.diag .shape{fill:var(--canvas);stroke:var(--sym);stroke-width:1.7}
+.diag .wire{fill:none;stroke:var(--wire);stroke-width:1.8;stroke-linejoin:round}
+.diag .btxt{fill:var(--sym);font-size:15px;font-weight:600;text-anchor:middle;font-family:var(--mono)}
+.diag .itxt{fill:var(--sym);font-size:26px;text-anchor:middle;font-family:"Cambria Math","STIX Two Math",Georgia,serif}
+.diag .wl{fill:var(--fg);font-size:13px;font-weight:700;font-style:italic}
+.diag .dot{fill:var(--wire)}
+.diag .ico{fill:none;stroke:var(--sym);stroke-width:2}
+.diag .sum{fill:var(--canvas);stroke:var(--accent);stroke-width:2.6}
+.diag .sumtxt{fill:var(--sym);font-size:17px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.diag .sgn{font-size:17px;font-weight:800;text-anchor:middle;dominant-baseline:central;cursor:pointer}
+.diag .sgn.p{fill:var(--sym)}
+.diag .sgn.m{fill:var(--neg)}
+.diag .sgnhit{fill:transparent;cursor:pointer}
+.diag .port{fill:var(--bg);stroke:var(--accent);stroke-width:2;cursor:grab}
+.diag .port.drag{fill:var(--accent)}
+.diag .slot{fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:2 2;opacity:.55}
+.diag .src{fill:var(--accent);stroke:var(--bg);stroke-width:2;cursor:pointer}
+.diag .src.pulse{animation:pulse 1.3s ease-in-out infinite}
+@keyframes pulse{50%{r:9}}
+.diag .ring{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:5 4;animation:spin 6s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes spin{to{transform:rotate(360deg)}}
+.diag .dinsec{fill:var(--sym);cursor:pointer}
+.diag .dinx{stroke:var(--sym);stroke-width:1.3;fill:none}
+.diag .wsel{stroke:var(--accent);stroke-width:3}
+.diag .wire.sel{stroke:var(--accent);stroke-width:2.6}
+.diag .hit{stroke:transparent;stroke-width:16;fill:none}
+.diag .hit.h{cursor:ns-resize}
+.diag .hit.v{cursor:ew-resize}
+.diag .guide{stroke:var(--neg);stroke-width:1;stroke-dasharray:4 4;pointer-events:none}
+.diag .bdot{fill:var(--wire)}
+.diag .grip{fill:var(--bg);stroke:var(--accent);stroke-width:1.6;pointer-events:none}
+.ctx{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:3;display:none;align-items:center;gap:6px;padding:5px 6px 5px 12px;border:1px solid var(--accent);border-radius:12px;background:var(--bg);box-shadow:0 6px 20px rgba(20,30,60,.15);font-size:12.5px;white-space:nowrap}
+.ctx.on{display:flex}
+.ctx b{font-family:var(--mono)}
+.ctx button{padding:5px 9px;border-radius:8px;border:1px solid var(--border)!important;font-weight:600;font-size:12px}
+.ctx .tag{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--bg3);color:var(--muted)}
+.ctx .tag.man{background:var(--accent-soft);color:var(--accent)}
+.ordo{position:absolute;right:10px;top:10px;z-index:2;padding:6px 11px;border:1px solid var(--border)!important;border-radius:999px;background:var(--bg)!important;font-weight:600;font-size:12.5px}
+.app.phone .ctx{top:6px;font-size:11.5px;max-width:96%;overflow-x:auto}
+.app.phone .ordo{top:auto;bottom:8px}
+.panel{grid-area:panel;display:flex;flex-direction:column;min-height:0;background:var(--bg);margin:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.app.phone .panel{flex:1;margin:0;border:0;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(20,30,60,.12)}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--border);margin:7px auto 0}
+.ptabs{display:flex;padding:8px 10px 6px}
+.seg{display:flex;background:var(--bg3);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:6px 13px;border-radius:8px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button.on{background:var(--accent);color:#fff}
+.seg.sm button{padding:4px 11px;font-size:12.5px}
+.pbody{flex:1;min-height:0;overflow-y:auto;padding:2px 12px 14px;scrollbar-width:thin}
+.bhead{display:flex;align-items:center;gap:10px;padding:4px 0 10px}
+.bico{width:38px;height:38px;border-radius:50%;border:2px solid var(--fg);display:grid;place-items:center;font-weight:800;font-size:17px;flex:0 0 auto}
+.bname{font-weight:700;font-size:15px}
+.formula{padding:9px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);font-size:13.5px;line-height:1.45}
+.formula .eq{font-family:var(--mono);font-weight:700;font-size:15px}
+.formula .eq .m{color:var(--neg)}
+.sec{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);margin:14px 0 6px;display:flex;align-items:center;gap:8px}
+.inrow{display:grid;grid-template-columns:44px minmax(0,1fr) 78px 30px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+.app.phone .inrow{grid-template-columns:44px minmax(0,1fr) 72px 30px}
+.sbtn{width:44px;height:38px;border-radius:10px;font-size:21px;font-weight:800;border:2px solid var(--fg)!important;line-height:1}
+.sbtn.m{border-color:var(--neg)!important;color:var(--neg);background:var(--neg-soft)!important}
+.inname b{font-family:var(--mono);font-size:14px}
+.inname span{display:block;font-size:11.5px;color:var(--muted)}
+.inname .auto{color:var(--neg);font-weight:600}
+.comp{display:grid;grid-template-columns:repeat(3,24px);grid-template-rows:repeat(3,24px);gap:2px}
+.comp button{border-radius:5px;border:1px solid var(--border)!important;font-size:11px;color:var(--muted);padding:0}
+.comp button.on{background:var(--accent)!important;color:#fff;border-color:var(--accent)!important}
+.comp button:disabled{opacity:.35;cursor:default}
+.comp .c{display:grid;place-items:center;font-weight:800;font-size:12px}
+.xbtn{width:30px;height:30px;border-radius:8px;border:1px solid var(--border)!important;color:var(--muted);font-size:14px}
+.sigfield{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px}
+.sigfield input{width:110px;border:1px solid var(--border);border-radius:7px;padding:4px 8px;font-family:var(--mono);font-size:14px;font-weight:700;background:var(--bg);letter-spacing:2px}
+.sigfield input.bad{border-color:var(--neg);background:var(--neg-soft)}
+.hint{margin-top:12px;padding:9px 11px;border-radius:10px;border:1px dashed var(--border);font-size:12.5px;color:var(--muted);line-height:1.45}
+.hint b{color:var(--fg)}
+.hint .dotb{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent);vertical-align:-1px}
+.stylenote{margin-top:10px;font-size:12px;color:var(--muted)}
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:9;max-width:92%;padding:8px 14px;border-radius:10px;background:var(--fg);color:var(--bg);font-weight:600;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
+.toast.on{opacity:.94}
+</style>
+</head>
+<body>
+<div class="review">
+  <strong>MOCKUP</strong><span class="t">Bloquitos — sumadores y conexiones · v2 (mover los cables a mano)</span>
+  <span class="grow"></span>
+  <span class="rl">Caso</span><select id="rvCase">
+    <option value="r">Al empezar: solo r</option>
+    <option value="rH">Con contra-reacción</option>
+    <option value="rHd">Tres entradas (r, ym, d)</option>
+    <option value="diag">d entra a 45°</option>
+    <option value="rect">Rectángulo</option><option value="manual">Cables movidos a mano</option>
+  </select>
+  <span class="rl">Estilo</span><select id="rvStyle"><option value="temporel">Temporel (Σ)</option><option value="laplace">Laplace (vacío)</option><option value="din">DIN (sector)</option></select>
+  <button class="rb" id="rvDark">Oscuro</button>
+</div>
+<div class="stage" id="stage"></div>
+<div class="notes">
+  <div class="card">
+    <h3>Qué muestra</h3>
+    <ol>
+      <li><b>Conectar</b>: los puntos azules son salidas libres (d, y la salida del capteur H). Se toca uno y luego el sumador; todo el círculo es zona de toque. La entrada se crea sola, del lado por donde llega el cable (arriba, abajo o a la izquierda).</li>
+      <li><b>«−» automático</b> cuando el cable cierra un lazo (ym viene de después del sumador): aparece «−» y un aviso lo explica. Las demás entradas nacen con «+».</li>
+      <li><b>Cambiar el signo</b>: tocar el signo junto a la flecha, o el botón grande ± de la lista. Para quien prefiere escribir: el campo «Signes».</li>
+      <li><b>Entrar a 45°</b>: se arrastra el puerto (círculo blanco) alrededor del sumador; se pega cada 45°, en las posiciones libres. También con la pequeña brújula de cada entrada. El cable sigue en ángulo recto y solo el último tramo es diagonal.</li>
+      <li><b>v2 — Mover los cables a mano</b>: se arrastra cualquier tramo de un cable (salvo el último, que entra al puerto). Un tramo horizontal sube o baja, uno vertical va a izquierda o derecha; si el tramo toca un extremo fijo, se agrega solo un codo, así los ángulos siguen rectos. Se pega a la grilla de 10 y se alinea, con una guía punteada, con la fuente, el puerto, el sumador y los otros tramos; al alinearse, los codos que sobran desaparecen. El tramo vertical de la rama de y hacia H se arrastra con su punto de derivación, que se desliza sobre el cable de y.</li>
+      <li><b>v2 — Barra del cable</b> (arriba, al tocarlo): nombre, «tracé à la main» o «automatique», ↺ Tracé automatique, Tracer dans…. «Ordonner» (arriba a la derecha) vuelve todos al trazado automático. Mover el puerto o cambiar la forma retraza ese cable (en la app: se adaptaría conservando lo hecho a mano).</li>
+      <li><b>Forma</b>: Cercle | Rectangle por sumador. En el rectángulo las entradas se apilan a la izquierda, ordenadas por la altura de su cable, con el signo adentro.</li>
+      <li><b>Estilo</b> (ajuste general, barra gris): Temporel con Σ, Laplace con el círculo vacío, DIN con una X y el sector de la entrada negativa relleno (tocar el sector también invierte el signo).</li>
+      <li><b>Nombre y ecuación</b>: con una entrada + y una −, el bloque se llama «Comparateur» y dice «e = r − ym : l’écart entre la consigne et la mesure». Con más entradas, «Somme».</li>
+      <li><b>Quitar una entrada</b>: ✕ en la lista (o borrar el cable): el puerto desaparece, sin puertos sueltos.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h3>Decidido (15/12)</h3>
+    <ul>
+      <li>«−» automático al cerrar un lazo.</li>
+      <li>Σ dentro del círculo en el estilo Temporel.</li>
+    </ul>
+    <h3 class="sub">Para decidir</h3>
+    <ul>
+      <li>¿La salida también se puede mover alrededor del círculo (por defecto, a la derecha)?</li>
+      <li>¿Puentes en los cruces de cables sin conexión (opcional)?</li>
+      <li>¿Más de siete entradas en el círculo? Propuesta: no; el panel propone pasar a rectángulo.</li>
+    </ul>
+    <h3 class="sub">Probar</h3>
+    <ul>
+      <li>Caso «Al empezar»: tocar el punto azul de H y luego el sumador → «−» automático. Luego el de d → «+».</li>
+      <li>Arrastrar el puerto de d hacia arriba a la izquierda: entra a 45°.</li>
+      <li>Caso «Con contra-reacción»: arrastrar el tramo horizontal de abajo del cable ym hacia arriba; luego el tramo vertical de la rama de y hacia la derecha.</li>
+    </ul>
+  </div>
+</div>
+<script>
+'use strict';
+const C = { x: 190, y: 134 }, R = 18;
+const SOURCES = {
+  r: { name: 'r', desc: 'consigne (Échelon)', out: [84, 134], exit: 'E', downstream: false },
+  d: { name: 'd', desc: 'perturbation (Constante)', out: [84, 54], exit: 'E', downstream: false },
+  H: { name: 'ym', desc: 'mesure (capteur H)', out: [380, 250], exit: 'W', downstream: true },
+};
+const ST = { shape: 'cercle', style: 'temporel', dark: false, inputs: [], connecting: null, drag: null, branchX: 470, branchMan: false, selWire: null, wdrag: null, guide: null };
+const BR = { y: 134, Hy: 250, Hx: 446, min: 456, max: 590 };
+const ANG = [0, 45, 90, 135, 180, 225, 270, 315];
+const rad = (a) => a * Math.PI / 180;
+const portPt = (a, k = R) => [C.x + k * Math.cos(rad(a)), C.y - k * Math.sin(rad(a))];
+function nearestFree(a, except) {
+  const used = new Set(ST.inputs.filter((i) => i !== except).map((i) => i.pos)); used.add(0);
+  for (const d of [0, 45, -45, 90, -90, 135, -135, 180]) { const c = (((a + d) % 360) + 360) % 360; if (!used.has(c)) return c; }
+  return null;
+}
+function autoPos(src) {
+  const [sx, sy] = SOURCES[src].out, dx = sx - C.x, dy = sy - C.y;
+  const pref = Math.abs(dy) <= 30 ? (dx < 0 ? 180 : dy > 0 ? 270 : 90) : (dy < 0 ? 90 : 270);
+  return nearestFree(pref);
+}
+// ---------- géométrie des entrées ----------
+function rectGeom() {
+  const n = Math.max(ST.inputs.length, 2), h = Math.max(52, 18 * n + 16), w = 46;
+  const order = ST.inputs.slice().sort((a, b) => SOURCES[a.src].out[1] - SOURCES[b.src].out[1]);
+  const pts = new Map(order.map((inp, k) => [inp, [C.x - w / 2, C.y - h / 2 + (k + 1) * h / (n + 1) * (n / Math.max(ST.inputs.length, 1)) ]]));
+  // répartition régulière sur la hauteur
+  order.forEach((inp, k) => pts.set(inp, [C.x - w / 2, C.y - h / 2 + (k + 1) * h / (order.length + 1)]));
+  return { w, h, pts };
+}
+function inputGeom(inp) {
+  if (ST.shape === 'rect') { const G = rectGeom(); const P = G.pts.get(inp); return { P, A: [P[0] - 26, P[1]], box: [C.x - G.w / 2, C.y - G.h / 2, C.x + G.w / 2, C.y + G.h / 2] }; }
+  return { P: portPt(inp.pos), A: portPt(inp.pos, R + 26), box: [C.x - R, C.y - R, C.x + R, C.y + R] };
+}
+function hits(seg, box) {
+  const [[x1, y1], [x2, y2]] = seg, m = 6;
+  const [bx1, by1, bx2, by2] = [box[0] - m, box[1] - m, box[2] + m, box[3] + m];
+  if (Math.abs(x1 - x2) < 0.01) return x1 > bx1 && x1 < bx2 && Math.max(y1, y2) > by1 && Math.min(y1, y2) < by2;
+  if (Math.abs(y1 - y2) < 0.01) return y1 > by1 && y1 < by2 && Math.max(x1, x2) > bx1 && Math.min(x1, x2) < bx2;
+  return false;
+}
+function route(inp) {
+  if (inp.route) return inp.route.concat([inputGeom(inp).P]);
+  const S = SOURCES[inp.src].out, { P, A, box } = inputGeom(inp), ex = SOURCES[inp.src].exit === 'E' ? 1 : -1;
+  const Dx = box[0] - 40;
+  const cands = [[S, [A[0], S[1]], A], [S, [Dx, S[1]], [Dx, A[1]], A]];
+  for (const pts of cands) {
+    const segs = []; for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]);
+    const first = segs.find((s) => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) > 0.5);
+    if (first && Math.abs(first[0][1] - first[1][1]) < 0.01 && Math.sign(first[1][0] - first[0][0]) !== ex) continue;
+    if (segs.some((s) => hits(s, box))) continue;
+    return pts.concat([P]);
+  }
+  return cands[1].concat([P]);
+}
+const pathD = (pts) => 'M' + pts.map((p) => p.map((v) => +v.toFixed(1)).join(' ')).join('L');
+// ---------- graphe : la sortie du sommateur atteint-elle la source ? ----------
+function closesLoop(src) { return SOURCES[src].downstream; }
+function addInput(src) {
+  if (ST.inputs.some((i) => i.src === src)) return;
+  if (ST.shape === 'cercle' && ST.inputs.length >= 7) { toastAll('Sept entrées au maximum sur un cercle : passez en Rectangle.'); return; }
+  const loop = closesLoop(src);
+  ST.inputs.push({ src, sign: loop ? '−' : '+', pos: autoPos(src), auto: loop });
+  if (loop) toastAll(`Entrée « − » : ce fil ferme une boucle (contre-réaction). Touchez le signe pour le changer.`);
+  else toastAll(`Entrée « + » ajoutée : ${SOURCES[src].name}.`);
+}
+// ---------- rendu ----------
+const LOGO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="7" height="8" rx="1.5"/><rect x="14.5" y="8" width="7" height="8" rx="1.5"/><path d="M9.5 12h5"/></svg>';
+const SCREENS = [
+  { w: 1280, h: 760, phone: false, lab: '<b>Computadora</b> — sumador seleccionado, pestaña Bloc' },
+  { w: 390, h: 844, phone: true, lab: '<b>Teléfono</b>' },
+];
+const INST = [];
+function baseSVG() {
+  const blk = (x, y, w, h, inner) => `<rect class="shape" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>${inner}`;
+  return `<svg class="diag" viewBox="0 0 660 300" preserveAspectRatio="xMidYMid meet">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--wire)"/></marker></defs>
+    ${blk(20, 110, 64, 48, '<path class="ico" d="M30 148H46V120H74"/>')}<text class="wl" x="92" y="124">r</text>
+    ${blk(20, 30, 64, 48, '<path class="ico" d="M30 54H74"/>')}<text class="wl" x="92" y="44">d</text>
+    ${blk(250, 110, 64, 48, '<text class="btxt" x="282" y="139">K</text>')}
+    ${blk(350, 110, 56, 48, '<text class="itxt" x="378" y="144">∫</text>')}
+    ${blk(380, 226, 64, 48, '<text class="btxt" x="412" y="255">H</text>')}
+    <path class="wire" d="M314 134H348" marker-end="url(#ar)"/>
+    <path class="wire" d="M406 134H598" marker-end="url(#ar)"/><text class="wl" x="606" y="139">y</text>
+    
+    <text class="wl" x="350" y="244">ym</text>
+    <g class="dyn"></g>
+  </svg>`;
+}
+function build(sc) {
+  const dev = document.createElement('div'); dev.className = 'dev';
+  dev.innerHTML = `<div class="lab">${sc.lab}</div><div class="holder"><div class="screen ${sc.phone ? 'phone' : 'desk'}" style="width:${sc.w}px;height:${sc.h}px"><div class="app ${sc.phone ? 'phone' : 'desk'}" lang="fr"></div></div></div>`;
+  document.getElementById('stage').appendChild(dev);
+  const root = dev.querySelector('.app');
+  const panel = `<div class="panel">${sc.phone ? '<div class="grab"></div>' : ''}<div class="ptabs"><div class="seg">${['Bloc', 'Paramètres', 'Tracés', 'Simulation'].map((n) => `<button class="${n === 'Bloc' ? 'on' : ''}">${n}</button>`).join('')}</div></div><div class="pbody"></div></div>`;
+  root.innerHTML = sc.phone
+    ? `<div class="sbar"><span>9:41</span><span>▮▮▮ ◔</span></div><div class="hdr"><div class="brand"><div class="logo">${LOGO}</div></div><span class="dtab">Schéma 1</span><span class="grow"></span><button class="hbtn">↶</button><button class="hbtn">▶</button></div><div class="cv"><div class="cvstat"></div><div class="ctx"></div><button class="ordo" data-act="ordo">Ordonner</button>${baseSVG()}</div>${panel}<div class="toast"></div>`
+    : `<div class="hdr"><div class="brand"><div class="logo">${LOGO}</div>Bloquitos</div><span class="dtab">Schéma 1</span><span class="grow"></span><button class="hbtn">↶</button><button class="hbtn">↷</button></div><div class="cv"><div class="cvstat"></div><div class="ctx"></div><button class="ordo" data-act="ordo">Ordonner</button>${baseSVG()}</div>${panel}<div class="toast"></div>`;
+  const inst = { sc, dev, root, svg: root.querySelector('.diag'), dyn: root.querySelector('.dyn'), body: root.querySelector('.pbody'), stat: root.querySelector('.cvstat'), ctx: root.querySelector('.ctx'), toast: root.querySelector('.toast') };
+  INST.push(inst); wire(inst);
+}
+function signHTML(inp, x, y) {
+  return `<circle class="sgnhit" cx="${x}" cy="${y}" r="12" data-sign="${inp.src}"/><text class="sgn ${inp.sign === '+' ? 'p' : 'm'}" x="${x}" y="${y}" data-sign="${inp.src}">${inp.sign}</text>`;
+}
+function renderDiagram(inst) {
+  const out = [];
+  const conn = ST.connecting;
+  // fils des entrées
+  for (const inp of ST.inputs) {
+    const pts = route(inp), sel = ST.selWire === inp.src;
+    out.push(`<path class="wire ${sel ? 'sel' : ''}" d="${pathD(pts)}" marker-end="url(#ar)"/>`);
+    for (let i = 0; i < pts.length - 2; i++) {
+      const [a, b] = [pts[i], pts[i + 1]], hz = Math.abs(a[1] - b[1]) < 0.01;
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 4) continue;
+      out.push(`<line class="hit ${hz ? 'h' : 'v'}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" data-wire="${inp.src}" data-seg="${i}"/>`);
+      if (sel) out.push(`<circle class="grip" cx="${(a[0] + b[0]) / 2}" cy="${(a[1] + b[1]) / 2}" r="3.5"/>`);
+    }
+  }
+  // rama de y hacia H : el tramo vertical se arrastra y el punto de derivación lo sigue
+  const bx = ST.branchX, bsel = ST.selWire === 'branch';
+  out.push(`<circle class="bdot" cx="${bx}" cy="${BR.y}" r="3.5"/><path class="wire ${bsel ? 'sel' : ''}" d="M${bx} ${BR.y}V${BR.Hy}H${BR.Hx}" marker-end="url(#ar)"/>`);
+  out.push(`<line class="hit v" x1="${bx}" y1="${BR.y + 6}" x2="${bx}" y2="${BR.Hy}" data-wire="branch" data-seg="0"/>`);
+  if (bsel) out.push(`<circle class="grip" cx="${bx}" cy="${(BR.y + BR.Hy) / 2}" r="3.5"/>`);
+  if (ST.guide) out.push(ST.guide.o === 'h' ? `<line class="guide" x1="0" x2="660" y1="${ST.guide.v}" y2="${ST.guide.v}"/>` : `<line class="guide" y1="0" y2="300" x1="${ST.guide.v}" x2="${ST.guide.v}"/>`);
+  // sortie
+  const ox = ST.shape === 'rect' ? C.x + rectGeom().w / 2 : C.x + R;
+  out.push(`<path class="wire" d="M${ox} ${C.y}H248" marker-end="url(#ar)"/><text class="wl" x="${(ox + 248) / 2 - 3}" y="${C.y - 8}">e</text>`);
+  if (ST.shape === 'rect') {
+    const G = rectGeom();
+    out.push(`<rect class="sum" x="${C.x - G.w / 2}" y="${C.y - G.h / 2}" width="${G.w}" height="${G.h}" rx="5" data-sum="1"/>`);
+    out.push(`<text class="sumtxt" x="${C.x + 7}" y="${C.y}" style="pointer-events:none">Σ</text>`);
+    for (const inp of ST.inputs) { const P = G.pts.get(inp); out.push(signHTML(inp, P[0] + 9, P[1])); }
+  } else {
+    out.push(`<circle class="sum" cx="${C.x}" cy="${C.y}" r="${R}" data-sum="1"/>`);
+    if (ST.style === 'temporel') out.push(`<text class="sumtxt" x="${C.x}" y="${C.y + 1}" style="pointer-events:none">Σ</text>`);
+    if (ST.style === 'din') {
+      for (const inp of ST.inputs) if (inp.sign === '−') {
+        const a1 = inp.pos - 45, a2 = inp.pos + 45, p1 = portPt(a1), p2 = portPt(a2);
+        out.push(`<path class="dinsec" data-sign="${inp.src}" d="M${C.x} ${C.y}L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}A${R} ${R} 0 0 0 ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}Z"/>`);
+      }
+      const q = R * Math.SQRT1_2;
+      out.push(`<path class="dinx" d="M${C.x - q} ${C.y - q}L${C.x + q} ${C.y + q}M${C.x + q} ${C.y - q}L${C.x - q} ${C.y + q}" style="pointer-events:none"/>`);
+    }
+    // signes (hors DIN) : près de la pointe, à gauche du sens d'arrivée
+    if (ST.style !== 'din') for (const inp of ST.inputs) { const a = rad(inp.pos), x = C.x + (R + 11) * Math.cos(a) + 11 * Math.sin(a), y = C.y - (R + 11) * Math.sin(a) + 11 * Math.cos(a); out.push(signHTML(inp, x, y)); }
+    // emplacements libres (pendant le glissement) et poignées des ports
+    if (ST.drag) for (const a of ANG) if (a !== 0 && !ST.inputs.some((i) => i !== ST.drag.inp && i.pos === a)) { const p = portPt(a, R + 3); out.push(`<circle class="slot" cx="${p[0]}" cy="${p[1]}" r="5"/>`); }
+    for (const inp of ST.inputs) { const p = portPt(inp.pos, R + 3); out.push(`<circle class="port ${ST.drag && ST.drag.inp === inp ? 'drag' : ''}" cx="${p[0]}" cy="${p[1]}" r="5.5" data-port="${inp.src}"/>`); }
+  }
+  if (conn) out.push(ST.shape === 'rect' ? `<rect class="ring" x="${C.x - 34}" y="${C.y - rectGeom().h / 2 - 10}" width="68" height="${rectGeom().h + 20}" rx="8" style="pointer-events:none"/>` : `<circle class="ring" cx="${C.x}" cy="${C.y}" r="${R + 10}" style="pointer-events:none"/>`);
+  // sorties libres
+  for (const [k, s] of Object.entries(SOURCES)) if (!ST.inputs.some((i) => i.src === k)) out.push(`<circle class="src ${conn ? '' : 'pulse'}" cx="${s.out[0]}" cy="${s.out[1]}" r="7" data-src="${k}" style="${conn === k ? 'fill:var(--neg)' : ''}"/>`);
+  // zone de toucher large autour du sommateur
+  out.push(`<circle cx="${C.x}" cy="${C.y}" r="${ST.shape === 'rect' ? 44 : R + 12}" fill="transparent" data-sum="1" style="${conn ? 'cursor:pointer' : 'pointer-events:none'}"/>`);
+  inst.dyn.innerHTML = out.join('');
+  const w = ST.selWire;
+  if (w) {
+    const man = w === 'branch' ? ST.branchMan : !!(ST.inputs.find((i) => i.src === w) || {}).route;
+    const name = w === 'branch' ? 'y → H' : `${SOURCES[w].name} → Σ`;
+    inst.ctx.innerHTML = `Fil <b>${name}</b><span class="tag ${man ? 'man' : ''}">${man ? 'tracé à la main' : 'tracé automatique'}</span>${man ? '<button data-act="auto">↺ Tracé automatique</button>' : ''}<button>Tracer dans…</button><button data-act="desel">✕</button>`;
+    inst.ctx.classList.add('on');
+  } else inst.ctx.classList.remove('on');
+  inst.stat.className = 'cvstat' + (conn ? ' conn' : '');
+  inst.stat.textContent = conn ? `Brancher ${SOURCES[conn].name} : touchez le sommateur (ou ailleurs pour annuler)` : `Sommateur sélectionné · ${ST.inputs.length} entrée${ST.inputs.length > 1 ? 's' : ''}`;
+}
+function eqHTML() {
+  if (!ST.inputs.length) return '<span class="muted">Aucune entrée : branchez un fil.</span>';
+  const terms = ST.inputs.map((i, k) => `${k === 0 ? (i.sign === '−' ? '<span class="m">−</span>' : '') : i.sign === '−' ? ' <span class="m">−</span> ' : ' + '}${SOURCES[i.src].name}`).join('');
+  return `<span class="eq">e = ${terms}</span>`;
+}
+const isComp = () => ST.inputs.length === 2 && ST.inputs.filter((i) => i.sign === '+').length === 1;
+const POSNAME = { 45: 'NE', 90: 'N', 135: 'NO', 180: 'O', 225: 'SO', 270: 'S', 315: 'SE' };
+function compassHTML(inp) {
+  const cells = [[135, 90, 45], [180, 'c', 0], [225, 270, 315]];
+  return `<div class="comp">${cells.flat().map((a) => {
+    if (a === 'c') return `<span class="c">${ST.style === 'din' ? '×' : ST.style === 'temporel' ? 'Σ' : '○'}</span>`;
+    if (a === 0) return '<button disabled title="sortie">e</button>';
+    const used = ST.inputs.some((i) => i !== inp && i.pos === a);
+    return `<button class="${inp.pos === a ? 'on' : ''}" ${used || ST.shape === 'rect' ? 'disabled' : ''} data-pos="${a}" data-for="${inp.src}" title="${POSNAME[a]}">${{ 45: '↙', 90: '↓', 135: '↘', 180: '→', 225: '↗', 270: '↑', 315: '↖' }[a]}</button>`;
+  }).join('')}</div>`;
+}
+function renderPanel(inst) {
+  if (inst.body.contains(document.activeElement) && document.activeElement.matches('input')) return;
+  const comp = isComp();
+  inst.body.innerHTML = `
+    <div class="bhead"><div class="bico">${ST.style === 'din' ? '×' : ST.style === 'temporel' ? 'Σ' : ''}</div>
+      <div><div class="bname">${comp ? 'Comparateur' : 'Somme'}</div><div class="muted" style="font-size:12px">Opérations · ${ST.inputs.length} entrée${ST.inputs.length > 1 ? 's' : ''} · sortie e</div></div></div>
+    <div class="formula">${eqHTML()}${comp ? `<div style="margin-top:4px">${ST.inputs.find((i) => i.sign === '+') && SOURCES[ST.inputs.find((i) => i.sign === '+').src].name === 'r' ? 'l’écart entre la consigne et la mesure.' : 'la différence de deux signaux.'}</div>` : ''}</div>
+    <div class="sec">Forme</div>
+    <div class="seg sm" style="display:inline-flex"><button data-shape="cercle" class="${ST.shape === 'cercle' ? 'on' : ''}">Cercle</button><button data-shape="rect" class="${ST.shape === 'rect' ? 'on' : ''}">Rectangle</button></div>
+    <div class="sec">Entrées<span class="grow"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">signe · nom · position</span></div>
+    ${ST.inputs.map((inp) => `<div class="inrow"><button class="sbtn ${inp.sign === '−' ? 'm' : ''}" data-sign="${inp.src}" title="Changer le signe">${inp.sign}</button>
+      <div class="inname"><b>${SOURCES[inp.src].name}</b><span>${SOURCES[inp.src].desc}</span>${inp.auto && inp.sign === '−' ? '<span class="auto">− automatique : ce fil ferme une boucle</span>' : ''}</div>
+      ${ST.shape === 'rect' ? '<span class="muted" style="font-size:11.5px">ordre selon la hauteur du fil</span>' : compassHTML(inp)}
+      <button class="xbtn" data-rm="${inp.src}" title="Débrancher">✕</button></div>`).join('') || '<div class="muted" style="padding:8px 0">Aucune entrée.</div>'}
+    <div class="sigfield"><span>Signes</span><input data-sigs="1" value="${ST.inputs.map((i) => i.sign === '−' ? '-' : '+').join(' ')}" spellcheck="false"><span class="muted">dans l’ordre de la liste</span></div>
+    <div class="hint"><b>Ajouter une entrée</b> : touchez une sortie libre <span class="dotb"></span> puis le sommateur. Elle arrive du côté du fil ; un fil qui ferme une boucle arrive avec « − ».<br><b>Entrer à 45°</b> : faites glisser le port ○ autour du cercle (il s’arrête tous les 45°).<br><b>Déplacer un fil</b> : faites glisser un de ses segments (les angles restent droits) ; ↺ dans la barre du fil, ou « Ordonner », pour revenir au tracé automatique.</div>
+    <div class="stylenote">Dessin : style <b>${{ temporel: 'Temporel (Σ)', laplace: 'Laplace (cercle vide)', din: 'DIN (secteur noir = −)' }[ST.style]}</b> — réglage général dans ⚙.</div>`;
+}
+function renderAll() { for (const i of INST) { renderDiagram(i); renderPanel(i); } }
+function toastAll(msg) { for (const i of INST) { i.toast.textContent = msg; i.toast.classList.add('on'); clearTimeout(i.tt); i.tt = setTimeout(() => i.toast.classList.remove('on'), 2600); } }
+// ---------- fils déplaçables ----------
+function resetRoutes(silent) {
+  const had = ST.inputs.some((i) => i.route);
+  ST.inputs.forEach((i) => { i.route = null; });
+  if (silent && had) toastAll('Forme changée : les fils sont retracés.');
+  if (!silent) { ST.branchX = 470; ST.branchMan = false; }
+}
+function cleanRoute(r) {
+  const out = [];
+  for (const p of r) { const q = out[out.length - 1]; if (q && Math.abs(q[0] - p[0]) < 0.5 && Math.abs(q[1] - p[1]) < 0.5) continue; out.push(p); }
+  for (let i = 1; i < out.length - 1; i++) {
+    const [a, b, c] = [out[i - 1], out[i], out[i + 1]];
+    if ((Math.abs(a[0] - b[0]) < 0.5 && Math.abs(b[0] - c[0]) < 0.5) || (Math.abs(a[1] - b[1]) < 0.5 && Math.abs(b[1] - c[1]) < 0.5)) { out.splice(i, 1); i--; }
+  }
+  return out;
+}
+function magnet(v, cands) {
+  let best = null, bd = 6;
+  for (const c of cands) { const d = Math.abs(v - c); if (d < bd) { bd = d; best = c; } }
+  if (best != null) return { v: best, guide: true };
+  return { v: Math.round(v / 10) * 10, guide: false };
+}
+function startWireDrag(inst, e, t) {
+  const w = t.dataset.wire, p = svgPt(inst, e);
+  ST.selWire = w;
+  if (w === 'branch') { ST.wdrag = { inst, w, x0: p.x, v0: ST.branchX, moved: false }; return; }
+  const inp = ST.inputs.find((i) => i.src === w);
+  let r = route(inp).slice(0, -1).map((q) => q.slice());
+  let i = +t.dataset.seg;
+  const hz = Math.abs(r[i][1] - r[i + 1][1]) < 0.01;
+  if (i === 0) {
+    // garder un petit tronçon dans le sens de sortie du bloc avant le coude
+    const ex = SOURCES[inp.src].exit === 'E' ? 1 : -1, S0 = r[0];
+    if (hz) { const T = [S0[0] + ex * 16, S0[1]]; r.splice(1, 0, T, T.slice()); i = 2; }
+    else { r.unshift(S0.slice()); i = 1; }
+  }
+  if (i + 1 === r.length - 1) r.push(r[r.length - 1].slice());
+  inp.route = r;
+  ST.wdrag = { inst, w, inp, i, hz, x0: p.x, y0: p.y, v0: hz ? r[i][1] : r[i][0], moved: false };
+}
+function moveWireDrag(e) {
+  const g = ST.wdrag, p = svgPt(g.inst, e);
+  if (g.w === 'branch') {
+    const m = magnet(g.v0 + (p.x - g.x0), [470, 412, 406 + 20, BR.max]);
+    const x = Math.min(BR.max, Math.max(BR.min, m.v));
+    if (x !== ST.branchX) { ST.branchX = x; ST.branchMan = x !== 470; g.moved = true; }
+    ST.guide = m.guide ? { o: 'v', v: x } : null;
+    return;
+  }
+  const r = g.inp.route, S = SOURCES[g.inp.src].out, A = r[r.length - 1];
+  const raw = g.v0 + (g.hz ? p.y - g.y0 : p.x - g.x0);
+  const cands = g.hz ? [S[1], A[1], C.y, 54, 134, 250, ...r.filter((_, k) => k !== g.i && k !== g.i + 1).map((q) => q[1])] : [S[0], A[0], C.x, ...r.filter((_, k) => k !== g.i && k !== g.i + 1).map((q) => q[0])];
+  const m = magnet(raw, cands);
+  if (g.hz) { r[g.i][1] = m.v; r[g.i + 1][1] = m.v; } else { r[g.i][0] = m.v; r[g.i + 1][0] = m.v; }
+  ST.guide = m.guide ? { o: g.hz ? 'h' : 'v', v: m.v } : null;
+  g.moved = true;
+}
+function endWireDrag() {
+  const g = ST.wdrag; ST.wdrag = null; ST.guide = null;
+  if (g.inp) { g.inp.route = cleanRoute(g.inp.route); if (!g.moved) g.inp.route = null; }
+  ST.draggedAt = Date.now(); if (g.moved && navigator.vibrate) navigator.vibrate(8);
+}
+// ---------- événements ----------
+function svgPt(inst, e) { const p = inst.svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(inst.svg.getScreenCTM().inverse()); }
+function wire(inst) {
+  inst.root.addEventListener('click', (e) => {
+    if (Date.now() - (ST.draggedAt || 0) < 350) return;
+    const t = e.target.closest('[data-sign],[data-src],[data-sum],[data-shape],[data-pos],[data-rm],[data-act],[data-wire],button');
+    if (!t) { if (e.target.closest('.diag')) { ST.connecting = null; ST.selWire = null; renderAll(); } return; }
+    const d = t.dataset;
+    if (d.act === 'ordo') { resetRoutes(false); ST.selWire = null; toastAll('Ordonner : tous les fils retracés automatiquement.'); renderAll(); return; }
+    if (d.act === 'auto') { if (ST.selWire === 'branch') { ST.branchX = 470; ST.branchMan = false; } else { const i = ST.inputs.find((x) => x.src === ST.selWire); if (i) i.route = null; } renderAll(); return; }
+    if (d.act === 'desel') { ST.selWire = null; renderAll(); return; }
+    if (d.wire) { ST.selWire = d.wire; renderAll(); return; }
+    if (d.src) { ST.connecting = ST.connecting === d.src ? null : d.src; renderAll(); return; }
+    if (d.sum) { if (ST.connecting) { addInput(ST.connecting); ST.connecting = null; renderAll(); } return; }
+    if (d.sign) { const inp = ST.inputs.find((i) => i.src === d.sign); inp.sign = inp.sign === '+' ? '−' : '+'; renderAll(); return; }
+    if (d.shape) { ST.shape = d.shape; resetRoutes(true); renderAll(); return; }
+    if (d.pos) { const inp = ST.inputs.find((i) => i.src === d.for); inp.pos = +d.pos; if (inp.route) { inp.route = null; toastAll('Port déplacé : le fil est retracé.'); } renderAll(); return; }
+    if (d.rm) { ST.inputs = ST.inputs.filter((i) => i.src !== d.rm); renderAll(); return; }
+  });
+  inst.root.addEventListener('change', (e) => {
+    if (!e.target.dataset.sigs) return;
+    const s = e.target.value.replace(/\s/g, '').replace(/−/g, '-');
+    if (s.length !== ST.inputs.length || /[^+-]/.test(s)) { e.target.classList.add('bad'); toastAll(`Écrivez ${ST.inputs.length} signes (+ ou −), un par entrée.`); return; }
+    [...s].forEach((c, k) => { ST.inputs[k].sign = c === '-' ? '−' : '+'; });
+    e.target.blur(); renderAll();
+  });
+  // glisser un port autour du cercle
+  inst.svg.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest('[data-wire]');
+    if (h && !ST.connecting) { e.preventDefault(); inst.svg.setPointerCapture(e.pointerId); startWireDrag(inst, e, h); renderAll(); return; }
+    const t = e.target.closest('[data-port]'); if (!t) return;
+    e.preventDefault(); inst.svg.setPointerCapture(e.pointerId);
+    ST.drag = { inp: ST.inputs.find((i) => i.src === t.dataset.port), inst }; renderAll();
+  });
+  inst.svg.addEventListener('pointermove', (e) => {
+    if (ST.wdrag && ST.wdrag.inst === inst) { moveWireDrag(e); renderAll(); return; }
+    if (!ST.drag || ST.drag.inst !== inst) return;
+    const p = svgPt(inst, e); let a = Math.atan2(C.y - p.y, p.x - C.x) * 180 / Math.PI; a = (Math.round(a / 45) * 45 + 360) % 360;
+    const free = nearestFree(a, ST.drag.inp);
+    if (free != null && free !== ST.drag.inp.pos) { ST.drag.inp.pos = free; ST.drag.inp.route = null; if (navigator.vibrate) navigator.vibrate(8); renderAll(); }
+  });
+  const end = () => { if (ST.wdrag && ST.wdrag.inst === inst) { endWireDrag(); renderAll(); return; } if (ST.drag && ST.drag.inst === inst) { ST.drag = null; renderAll(); } };
+  inst.svg.addEventListener('pointerup', end); inst.svg.addEventListener('pointercancel', end);
+}
+// ---------- cas, échelle ----------
+function setCase(k) {
+  ST.connecting = null; ST.shape = 'cercle'; ST.inputs = []; ST.selWire = null; ST.branchX = 470; ST.branchMan = false;
+  const add = (src, sign, pos, auto = false) => ST.inputs.push({ src, sign, pos, auto });
+  add('r', '+', 180);
+  if (k !== 'r') add('H', '−', 270, true);
+  if (k === 'rHd' || k === 'rect') add('d', '+', 90);
+  if (k === 'diag') add('d', '+', 135);
+  if (k === 'rect') ST.shape = 'rect';
+  if (k === 'manual') {
+    add('d', '+', 90);
+    const H = ST.inputs.find((i) => i.src === 'H'); H.route = [[380, 250], [300, 250], [300, 210], [190, 210], [190, 176]];
+    const D = ST.inputs.find((i) => i.src === 'd'); D.route = [[84, 54], [140, 54], [140, 80], [190, 80], [190, 92]];
+    ST.branchX = 540; ST.branchMan = true; ST.selWire = 'H';
+  }
+  renderAll();
+}
+function layout() {
+  const W = document.documentElement.clientWidth - 36, H = window.innerHeight - 104;
+  let sp = Math.min(1, Math.max(0.62, H / 864)), sd = (W - 30 - (390 * sp + 20)) / 1280, wrap = false;
+  if (sd < 0.55) { wrap = true; sd = Math.min(1, W / 1280); sp = Math.min(sp, (W - 20) / 390); }
+  sd = Math.min(1, sd); document.getElementById('stage').classList.toggle('wrap', wrap);
+  for (const i of INST) { const s = i.sc.phone ? sp : sd, scr = i.dev.querySelector('.screen'), h = i.dev.querySelector('.holder'); scr.style.transform = `scale(${s})`; h.style.width = i.sc.w * s + 'px'; h.style.height = i.sc.h * s + 'px'; h.style.margin = i.sc.phone ? '10px' : '0'; }
+}
+document.getElementById('rvCase').addEventListener('change', (e) => setCase(e.target.value));
+document.getElementById('rvStyle').addEventListener('change', (e) => { ST.style = e.target.value; renderAll(); });
+document.getElementById('rvDark').addEventListener('click', (e) => { ST.dark = !ST.dark; document.body.classList.toggle('dark', ST.dark); e.currentTarget.classList.toggle('on', ST.dark); });
+SCREENS.forEach(build); layout(); setCase('r');
+window.addEventListener('resize', layout);
+</script>
+</body>
+</html>

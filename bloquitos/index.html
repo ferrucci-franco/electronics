@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Bloquitos</title>
+<meta name="description" content="Bloquitos : construire un schéma-bloc d'un système dynamique, le simuler et comprendre sa réponse. Sur téléphone, tablette et ordinateur, sans installation." />
+<script>
+  (function () {
+    var h = document.documentElement, th = null;
+    try { th = localStorage.getItem('bq.theme'); } catch (e) {}
+    if (th !== 'dark' && th !== 'light') th = 'light';
+    h.classList.add(th);
+    // service worker (sw.js): each load gets the current files, and the app opens offline; not from file://
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  })();
+</script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="css/style.css">
+<!-- Contador de visitas (GoatCounter, sin cookies ni datos personales). No cuenta en localhost ni desde file://. -->
+<script data-goatcounter="https://ferrucci-franco.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="hdr" id="hdr">
+    <a class="brand" href="../" title="ferrucci-lab.com"><img src="icon.svg" alt="" width="30" height="30"><span class="brand-name">Bloquitos</span></a>
+    <input class="docname" id="docName" spellcheck="false" autocomplete="off" aria-label="Nom du schéma">
+    <span class="grow"></span>
+    <button class="hbtn ico" id="btnUndo" data-act="undo" aria-label="Annuler">↶</button>
+    <button class="hbtn ico" id="btnRedo" data-act="redo" aria-label="Rétablir">↷</button>
+    <button class="hbtn wide" data-act="examples" data-t="examples"></button>
+    <button class="hbtn wide" data-menu="file" data-t="file"></button>
+    <button class="hbtn wide ico" data-menu="settings" aria-label="Réglages">⚙</button>
+    <div class="langs wide" id="langs"><button data-lang="en">EN</button><button data-lang="fr">FR</button><button data-lang="es">ES</button></div>
+    <button class="hbtn wide ico" data-act="theme" aria-label="Thème">🌗</button>
+    <button class="hbtn wide ico" id="fsBtn" aria-label="Plein écran">⛶</button>
+    <button class="hbtn narrow ico" data-menu="more" aria-label="Menu">⋯</button>
+  </header>
+  <main class="main" id="main">
+    <section class="work">
+      <div class="cv" id="cv">
+        <button class="stat" id="stat"><span class="d"></span><span class="tx"></span></button>
+        <div class="ctx" id="ctx"></div>
+        <div class="zoomb"><button data-act="zoomin" aria-label="+">＋</button><button data-act="zoomout" aria-label="−">−</button><button data-act="zoomfit" aria-label="Ajuster">⤢</button></div>
+        <div class="chips" id="chips"></div>
+        <svg class="diag" id="diag" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arw" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0.8L10 5L0 9.2z" class="arwh"/></marker>
+            <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="1.1" class="gdot"/><circle cx="20" cy="0" r="1.1" class="gdot"/><circle cx="0" cy="20" r="1.1" class="gdot"/><circle cx="20" cy="20" r="1.1" class="gdot"/></pattern>
+          </defs>
+          <g id="world"><rect id="grid" x="-5000" y="-5000" width="10000" height="10000" fill="url(#dots)"/><g id="lw"></g><g id="lb"></g><g id="lo"></g></g>
+        </svg>
+        <div class="empty" id="empty"></div>
+      </div>
+      <div class="dock" id="dock"></div>
+      <div class="pal" id="pal"><div class="seg sm" id="palFam"></div><div class="strip" id="palStrip"></div></div>
+    </section>
+    <aside class="panel" id="panel">
+      <div class="split" id="split"></div>
+      <div class="grab" id="grab"><i></i></div>
+      <div class="ptabs"><div class="seg" id="tabs"></div><span class="grow"></span><button class="hbtn ico sheetbtn" data-act="sheet" aria-label="Panneau">⌃</button></div>
+      <div class="pbody" id="pbody"></div>
+    </aside>
+  </main>
+  <div class="plots" id="plots"></div>
+</div>
+<div class="menu" id="menu" hidden></div>
+<div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<script src="js/vendor/plotly-basic.min.js"></script>
+<script src="js/plot-interactions.js"></script>
+<script src="js/fullscreen.js"></script>
+<script src="js/expr.js"></script>
+<script src="js/units.js"></script>
+<script src="js/params.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/eig.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/examples.js"></script>
+<script src="js/textedit.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/plots.js"></script>
+<script src="js/panel.js"></script>
+<script src="js/bloc.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
