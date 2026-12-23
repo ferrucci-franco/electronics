@@ -1,6 +1,6 @@
 /* The « Bloc » tab of the panel: the editor of the selected block (cahier §8–§10).
  * Every block: what it does in one sentence, its values (a field that accepts a number, a parameter name or an
- * expression; a magnetic slider when the value is a number), the name and the unit of its output.
+ * expression; a spring slider when the value is a number), the name and the unit of its output.
  * Sources: type, values, preview, instants where the solver stops, equivalent formula.
  * Non-linear blocks: their characteristic, with the operating point at the instant shown.
  * Équations d'état: a text, in two flavours (equations / matrices). */
@@ -25,8 +25,8 @@
     if (!o.expr) {
       const num = BL.isNum(src), name = src.trim().replace(/µ/g, 'μ');
       const L = !num ? run.pm.defs.get(name) : null, via = L && L.isNum && !L.errs.length && !(run.sw && run.sw.key === L.name);
-      if (num) slider = panel.sliderHTML('bs-' + key, +src, panel.rangeFor(b.id + ':' + key, +src, o.range), o.unit || '').replace('data-sl="1"', `data-sl="1" data-bps="${key}"`);
-      else if (via) slider = panel.sliderHTML('pl-' + key, L.numVal, panel.rangeFor('p:' + L.name, L.numVal), L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
+      if (num) slider = panel.sliderHTML('bs-' + key, +src, o.unit || '').replace('data-sl="1"', `data-sl="1" data-bps="${key}"`);
+      else if (via) slider = panel.sliderHTML('pl-' + key, L.numVal, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
       if (!err && !num) {
         const r = P.evalExpr(src, vals());
         if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(src) ? `<span class="swtag">${panel.SW} ${esc(D.dispName(run.sw.key))}</span>` : ''); }
@@ -307,12 +307,6 @@
   panel.on('input', (e) => {
     const A = app(), s = S(), el = e.target, b = A.selBlock();
     if (!b || s.tab !== 'bloc') return;
-    if (el.dataset.bps) {
-      const r = panel.magnetize(el), key = el.dataset.bps;
-      el.value = r.v;
-      A.edit(t('act_slider', key), () => { b.p[key] = panel.fmtNum(r.v, +el.dataset.st); }, 'bps:' + b.id + ':' + key);
-      return true;
-    }
     if (el.dataset.bp) {
       const key = el.dataset.bp;
       A.edit(t('act_edit'), (m) => {

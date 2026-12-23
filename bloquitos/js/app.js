@@ -8,7 +8,7 @@
   const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
 
   const app = BQ.app = {
-    S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0 }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
+    S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0, player: false, ph: { full: true, trace: true, vec: true, dvec: true, zoom: false } }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
     run: null, lastGood: null, tabs: [], tabIdx: 0,
     hist: { undo: [], redo: [], last: null },
   };
@@ -134,7 +134,7 @@
   };
   app.simOptions = (pm) => {
     const m = S.model, num = (s, d) => { const r = BQ.params.evalExpr(s, pm.vals); return r.err || r.v.m || !(r.v.s > 0) ? d : r.v.s; };
-    return { tEnd: num(m.sim.tEnd, 10), method: m.sim.method, h: num(m.sim.h, 0.01) };
+    return { tEnd: num(m.sim.tEnd, 10), method: m.sim.method, h: num(m.sim.h, 0.01), dt: num(m.sim.dt || '', 0) };
   };
   app.recompute = () => {
     const m = S.model, t0 = performance.now();
@@ -232,6 +232,14 @@
     if (sel && !(o && o.keepTab)) { S.tab = 'bloc'; if (S.sheet === 'min' && (o && o.open)) S.sheet = 'half'; }
     app.refresh();
   };
+  /** Double click (or double tap) on a block: its properties, wherever the panel was. */
+  app.openBlock = (id, focus) => {
+    S.sel = [{ b: id }]; S.tab = 'bloc';
+    if (!S.lay.panel) { S.lay.panel = true; saveLay(); }
+    if (S.sheet === 'min') S.sheet = 'half';
+    app.refresh(); BQ.editor.resize(); BQ.plots.resize();
+    if (focus) { const f = document.querySelector('#pbody input.fld:not([disabled]), #pbody textarea'); if (f) { f.focus({ preventScroll: true }); if (f.select && f.tagName === 'INPUT') f.select(); } }
+  };
   app.selBlock = () => (S.sel.length === 1 && S.sel[0].b ? app.block(S.sel[0].b) : null);
   app.selWire = () => (S.sel.length === 1 && S.sel[0].w ? S.model.wires.find((w) => w.id === S.sel[0].w) : null);
   let toastT = 0;
@@ -254,9 +262,16 @@
     $('#app').dataset.paneltab = S.tab;
     const wide = app.wide();
     $('#app').classList.toggle('nopanel', !S.lay.panel);
-    $('#dockTab').hidden = !(wide && S.lay.dock === 'off'); $('#dockTab').title = t('dock_show'); $('#dockTab').querySelector('span').textContent = t('tab_plots');
-    document.querySelectorAll('[data-dockpos]').forEach((b) => b.classList.toggle('on', b.dataset.dockpos === S.lay.dock));
-    $('#panelTab').title = t('panel_show'); $('#panelHide').title = t('panel_hide');
+    // where the plots stand and whether the panel shows: three buttons of the header, always at the same place
+    const lc = $('#layCtl'), cur = S.lay.dock === 'max' ? S.lay.last : S.lay.dock;
+    for (const b of lc.children) {
+      const k = b.dataset.lay, on = k === 'panel' ? !!S.lay.panel : wide && cur === k;
+      b.hidden = k !== 'panel' && !wide;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.title = k === 'panel' ? t(S.lay.panel ? 'panel_hide' : 'panel_show') : t('dock_' + k) + (on ? ' — ' + t('dock_hide_click') : '');
+    }
+    const mx = document.querySelector('[data-dockpos=max]');
+    if (mx) { mx.classList.toggle('on', S.lay.dock === 'max'); mx.title = t(S.lay.dock === 'max' ? 'dock_restore' : 'dock_max'); }
     document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
   };
   app.renderPalette = () => {
@@ -266,7 +281,11 @@
       const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w);
       return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}</span></button>`;
     }).join('');
+    app.fixStrip();
   };
+  /** Some browsers draw the scrollbar over the content (Edge and Chrome on Windows 11): room is kept for it
+   *  under the names of the blocks, when the strip does scroll. */
+  app.fixStrip = () => { const st = $('#palStrip'); st.classList.remove('ovl'); st.classList.toggle('ovl', st.scrollWidth > st.clientWidth + 1 && st.offsetHeight - st.clientHeight < 3); };
   /** Wide screens show the plots beside the diagram, so that the parameters and the curves are seen together:
    *  under it ('bottom'), to its right ('side'), over it ('max') or not at all ('off'). On the other screens
    *  the plots are a tab of the panel. */
@@ -396,7 +415,7 @@
     el.innerHTML = item('examples', t('examples')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('share', t('m_share')) + item('csv', t('m_csv')) + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
-      + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values'))
+      + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values')) + item('player', (S.lay.player ? '☑ ' : '☐ ') + t('m_player'))
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
     el.hidden = false;
     const r = anchor.getBoundingClientRect();
@@ -440,6 +459,7 @@
     else if (act === 'csv') app.csv();
     else if (act === 'theme') { const h = document.documentElement, dark = !h.classList.contains('dark'); h.classList.toggle('dark', dark); h.classList.toggle('light', !dark); LS.set('bq.theme', dark ? 'dark' : 'light'); app.refresh(); }
     else if (act.startsWith('style:')) app.edit(t('m_style'), () => { m.ui.style = act.slice(6); }, null, { hard: true }), app.renderPalette();
+    else if (act === 'player') app.setPlayer(!S.lay.player);
     else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = !m.ui[k]; });
     else if (act === 'zoomin') BQ.editor.zoom(1.25);
     else if (act === 'zoomout') BQ.editor.zoom(0.8);
@@ -449,6 +469,14 @@
     return true;
   };
   const saveLay = () => LS.set('bq.lay', JSON.stringify(S.lay));
+  app.saveLay = saveLay;
+  /** The animation bar (⟲ ▶, the instant shown) is put away by default: without it the diagram and the plots show the end of the run. */
+  app.setPlayer = (on) => {
+    S.lay.player = !!on; saveLay();
+    BQ.plots.stop();
+    if (!on) S.t = Infinity;
+    app.refresh(); BQ.plots.resize();
+  };
   app.saveLay = saveLay;
   app.setLang = (l) => { BQ.lang = l; LS.set('bq.lang', l); document.documentElement.lang = l; if (S.model.name === BQ.tIn('untitled', app._lang0)) S.model.name = t('untitled'); app._lang0 = l; $('#tabbar').dataset.html = ''; app.renderPalette(); app.refresh(); BQ.plots.refreshTexts(); BQ.plots.render(true); if (app.fs) app.fs.refresh && app.fs.refresh(); };
 
@@ -462,6 +490,7 @@
     app._lang0 = BQ.lang;
     document.documentElement.lang = BQ.lang;
     try { Object.assign(S.lay, JSON.parse(LS.get('bq.lay')) || {}); } catch (e) { /* first visit */ }
+    S.lay.ph = Object.assign({ full: true, trace: true, vec: true, dvec: true, zoom: false }, S.lay.ph || {});
     if (S.lay.dock === true) S.lay.dock = 'bottom'; else if (S.lay.dock === false) S.lay.dock = 'off';                // the first version kept yes / no
     if (!['bottom', 'side', 'max', 'off'].includes(S.lay.dock)) S.lay.dock = 'bottom';
     if (S.lay.dock === 'max') S.lay.dock = S.lay.last === 'side' ? 'side' : 'bottom';                               // a visit never starts with the diagram covered
@@ -500,10 +529,12 @@
       if (tab) { S.tab = tab.dataset.tab; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); return; }
       const fam = e.target.closest('[data-fam]');
       if (fam) { S.family = fam.dataset.fam; app.renderPalette(); return; }
-      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .ftab[data-act], .pbar [data-act]');
+      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .pbar [data-act]');
       if (a && app.action(a.dataset.act, a)) { if (inMenu) closeMenu(); return; }
       const dp = e.target.closest('[data-dockpos]');
       if (dp) { app.setDock(dp.dataset.dockpos); return; }
+      const lb = e.target.closest('#layCtl [data-lay]');
+      if (lb) { const k = lb.dataset.lay; if (k === 'panel') app.action('panel'); else app.setDock(S.lay.dock === k ? 'off' : k); return; }
       if (!inMenu) closeMenu();
       if (e.target.id === 'modal') app.closeModal();
     });
@@ -512,7 +543,7 @@
     $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const id = e ? e.block : app.run && app.run.res && app.run.res.error ? app.run.res.error.block : null; if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } });
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-      const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
+      const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .spring');
       if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) app.redo(); else app.undo(); return; }
       if (e.key === 'Escape') { if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (inField) e.target.blur(); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); return; }
       if (inField) return;
@@ -520,7 +551,8 @@
     }, true);
     document.addEventListener('beforeinput', (e) => { if (e.inputType === 'historyUndo') { e.preventDefault(); app.undo(); } else if (e.inputType === 'historyRedo') { e.preventDefault(); app.redo(); } }, true);
     let wasDocked = app.wide();
-    window.addEventListener('resize', () => { const d = app.wide(); if (d !== wasDocked) { wasDocked = d; if (d && S.tab === 'plots') S.tab = 'bloc'; app.refresh(); } BQ.editor.resize(); BQ.plots.resize(); });
+    window.addEventListener('resize', () => { const d = app.wide(); if (d !== wasDocked) { wasDocked = d; if (d && S.tab === 'plots') S.tab = 'bloc'; app.refresh(); } BQ.editor.resize(); BQ.plots.resize(); app.fixStrip(); });
+    if (root.ResizeObserver) { let w0 = 0; new ResizeObserver(() => { const w = $('#palStrip').clientWidth; if (w !== w0) { w0 = w; app.fixStrip(); } }).observe($('#palStrip')); }
     if (root.AppFullscreen) app.fs = root.AppFullscreen.install({ button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen'), exitFullscreen: t('exit_fullscreen'), exitPill: t('exit_pill') }) });
     // palette: a tap adds the block in the middle of the view; dragging it out of the palette places it
     $('#pal').addEventListener('pointerdown', (e) => {

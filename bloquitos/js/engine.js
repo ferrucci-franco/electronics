@@ -155,7 +155,9 @@
     o = o || {};
     const tEnd = o.tEnd || 10, method = o.method || 'auto', n = sys.nx, c = sys.c, y = sys.y, ny = sys.ny;
     const rtol = o.rtol || 1e-6, atol = o.atol || 1e-9;
-    const nOut = o.nOut || 2000, dtOut = tEnd / nOut;
+    // The result is sampled with a constant period Δt (as OpenModelica does), so that a Fourier transform or any
+    // processing by samples can be run on it: Δt given, or the simulated time / 2000.
+    const dtOut = o.dt > 0 ? Math.min(Math.max(o.dt, tEnd / 200000), tEnd / 10) : tEnd / (o.nOut || 2000), nOut = Math.floor(tEnd / dtOut * (1 + 1e-12));
     const hFix = method === 'auto' ? 0 : Math.max(+o.h || tEnd / 1000, tEnd / 2e6);
     const res = { t: [], Y: Array.from({ length: ny }, () => []), events: [], stats: { steps: 0, rejected: 0, evals: 0 }, error: null, warnings: [], modes: sys.modes.map(() => []) };
     let x = Float64Array.from(sys.x0);
@@ -351,10 +353,28 @@
       fsal = false;
       if (method === 'auto') h = Math.min(h, Math.max(1e-4 * tEnd, (c.thi - c.tlo) / 20));
     }
+    /** Only the instants k·Δt are kept. The solver has recorded more (the end of each of its steps, both sides
+     *  of each event); at an instant where something jumps, the value after the jump is the sample. */
+    function uniform() {
+      const T = res.t, m = T.length, tol = 4e-12 * tEnd, pick = [];        // pick: [index, weight of the next point]
+      let i = 0;
+      for (let k = 0; k <= nOut; k++) {
+        const tk = k * dtOut;
+        while (i < m && T[i] < tk - tol) i++;
+        if (i >= m) break;
+        if (T[i] <= tk + tol) { while (i + 1 < m && T[i + 1] <= tk + tol) i++; pick.push([i, 0, tk]); }
+        else if (i > 0) pick.push([i - 1, (tk - T[i - 1]) / (T[i] - T[i - 1]), tk]);      // (not expected: between two recorded points)
+      }
+      const take = (a) => { const out = new Float64Array(pick.length); for (let q = 0; q < pick.length; q++) { const [j, w] = pick[q]; out[q] = w ? a[j] + w * (a[j + 1] - a[j]) : a[j]; } return out; };
+      res.Y = res.Y.map(take);
+      res.modes = res.modes.map((a) => pick.map(([j]) => a[j]));
+      res.t = Float64Array.from(pick, (q) => q[2]);
+      res.dt = dtOut;
+    }
     function finish() {
-      res.t = Float64Array.from(res.t);
-      res.Y = res.Y.map((a) => Float64Array.from(a));
-      res.xEnd = Float64Array.from(x); res.dEnd = c.d.slice(); res.tEndReached = res.t.length ? res.t[res.t.length - 1] : 0;
+      const tLast = res.t.length ? res.t[res.t.length - 1] : 0;
+      uniform();
+      res.xEnd = Float64Array.from(x); res.dEnd = c.d.slice(); res.tEndReached = tLast;
       return res;
     }
     return finish();

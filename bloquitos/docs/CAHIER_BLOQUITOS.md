@@ -206,17 +206,20 @@ su valor, «Atténuer». Los valores del diagrama siguen a la curva resaltada.
   «approx.»).
 - **Barrido en todos los tracés**: degradé de color y barra de color como leyenda.
 
-### 5.8 Deslizadores magnéticos **[D]**
+### 5.8 Deslizadores de resorte **[F]**
 
-Todos los deslizadores de la app (Réglages de un bloque, vista Liste, editores de los no lineales):
+**[F]** (22/12, tras la prueba) Los deslizadores de un valor (vista Liste de Paramètres, Réglages de un
+bloque) son los **de resorte de circuit-simulator**, que Franco llama «magnéticos»; reemplazan a los de
+graduaciones imantadas que se habían especificado aquí.
 
-- Se mueven libres, redondeados al paso del campo, pero **se pegan a las graduaciones** dibujadas bajo la
-  barra (valores redondos: 0, 5, 10… N; segundos enteros; múltiplos de 45° en una fase) cuando pasan a
-  menos de 2,5 % del ancho.
-- Al pegarse, el campo se ilumina un instante y, en Android, el teléfono vibra (8 ms). Maj (Shift)
-  mantenido: sin imán.
-- Las poignées de las vistas previas también: instantes enteros, valores múltiplos de 5.
-- Un valor escrito fuera del rango agranda el deslizador para contenerlo.
+- Una franja con el cursor **en el centro**. Se aprieta en cualquier punto y se arrastra: el valor sigue el
+  desplazamiento; **al soltar, el cursor vuelve al centro** y la escala se toma de nuevo alrededor del valor
+  nuevo, de modo que arrastres repetidos llegan a cualquier valor.
+- Valor positivo: escala logarítmica, de ÷10 (izquierda) a ×10 (derecha); el tope izquierdo es **0**. Valor
+  negativo: lineal, v ± |v|. Valor 0: lineal, ±1. Ángulos en grados: lineal, ±90°, en grados enteros.
+- El valor se redondea a 3 cifras significativas. Un arrastre es un paso de la historia (Ctrl+Z).
+- Teclado: ← y → dan un paso (×10^±0,1). En un teléfono, un gesto vertical sobre la franja desplaza la lista.
+- El deslizador de la curva resaltada de un barrido sigue siendo uno clásico, con una marca por corrida.
 
 ## 6. Parámetros con nombre (la pestaña Paramètres como «script») **[F]**
 
@@ -381,7 +384,7 @@ Referencia: `docs/mockup-bloquitos-entrees-v2.html`. Mismo orden en computadora 
    duración); la escala no cambia mientras se arrastra.
 5. **Instants exacts ◆**: los instantes en que la entrada salta o cambia de pendiente, marcados en la vista
    previa y listados («le calcul s’arrête exactement à ces instants», §11.2).
-6. **Réglages**: deslizador magnético (§5.8) + campo + unidad. Un campo acepta un número, un parámetro con
+6. **Réglages**: deslizador de resorte (§5.8) + campo + unidad. Un campo acepta un número, un parámetro con
    nombre (violeta; el deslizador modifica el parámetro global y lo dice) o una expresión (`m*9.81`).
 7. **Formule équivalente**: cada tipo es un formulario que escribe una fórmula de t, como las tarjetas de
    «Créer des données» de unditas (`generator/signals.js`). Siempre visible; «Modifier comme formule» pasa
@@ -698,7 +701,7 @@ Abierto (con valor por defecto, no bloquea):
 
 La app está en `electronics/bloquitos/` (https://ferrucci-lab.com/bloquitos/). Se hizo de una vez, sin pasar
 por las fases del §14: lo que sigue reemplaza la columna «Terminado cuando» de esa tabla. Después de probarla,
-Franco pidió 16 cambios y, una vez publicados, 5 más **[F]**; están incorporados y marcados abajo con
+Franco pidió 16 cambios y, una vez publicados, otras dos tandas (5 y 8) **[F]**; están incorporados y marcados abajo con
 «(pedido tras la prueba)».
 
 ### 16.1 Hecho
@@ -735,10 +738,10 @@ Franco pidió 16 cambios y, una vez publicados, 5 más **[F]**; están incorpora
 - **Paramètres** (§6): vistas Texte y Liste del mismo texto, unidades entre corchetes con verificación de
   dimensión, líneas calculadas, matrices, errores con corrección propuesta, margen con valores, letras griegas
   (botón αβ y autocompletado por nombre), autocompletado de unidades, Alt + arrastrar sobre un número,
-  deslizadores magnéticos, **barrido** (plage o liste, log, hasta 20 corridas) con deslizador de la curva
-  resaltada. Tras la prueba: los deslizadores se arrastran de un tirón (antes el panel los reconstruía a cada
-  paso), el barrido tiene una tarjeta cerrada con «Arrêter» en su encabezado, y su signo es un abanico de
-  curvas en lugar de la doble flecha.
+  **deslizadores de resorte** como en circuit-simulator (§5.8; pedido tras la prueba, en lugar de los de
+  graduaciones imantadas), **barrido** (plage o liste, log, hasta 20 corridas) con deslizador de la curva
+  resaltada. Tras la prueba: el panel ya no reconstruye el control que se está usando, el barrido tiene una
+  tarjeta cerrada con «Arrêter» en su encabezado, y su signo son unos ejes con tres curvas.
 - **Unidades** (§7.1–7.3): catálogo por dominio, unidades compuestas y prefijos, buscador en tres idiomas.
 - **Tracés**: Temps (un gráfico por unidad, hasta tres; **lado a lado** cuando la franja es ancha, uno bajo
   otro si no; clic = instante mostrado), Plan de phase (campo de vectores y clic = nueva trayectoria cuando el
@@ -751,15 +754,31 @@ Franco pidió 16 cambios y, una vez publicados, 5 más **[F]**; están incorpora
   **Mesures muestra la respuesta con las medidas dibujadas encima**: valor final, banda de ±5 % y el instante en
   que la curva entra para quedarse, dépassement D, pseudo-período T_p entre las dos primeras crestas, máximo; la
   fila elegida en la tabla es la que va en color. Con barrido, al lado va la medida contra el parámetro.
-- **Disposición** (pedido tras la prueba): en pantalla ancha (≥ 1100 px) los tracés tienen cuatro lugares,
-  que se eligen con los cuatro botones a la derecha de su barra: **bajo el esquema** (su altura se cambia
-  arrastrando el borde; los gráficos van lado a lado), **al costado del esquema** (su ancho se cambia igual; los
-  gráficos van uno bajo otro, con el tiempo alineado), **en grande** (cubren el esquema; Esc los devuelve) y
-  **ocultos** (no aparecen en ningún otro lado; una pestaña «Tracés» abajo a la izquierda los devuelve). En las
-  pantallas más chicas los tracés siguen siendo una pestaña del panel. El **panel lateral se oculta** con su
-  botón y vuelve con una pestaña en el borde derecho; su ancho se cambia arrastrando su borde.
+- **Disposición** (pedido tras la prueba; segunda versión, la primera con pestañitas flotantes confundía): tres
+  botones **en el encabezado, siempre en el mismo lugar**, junto a pantalla completa: tracés bajo el esquema,
+  tracés al costado del esquema, panel. El que está apretado muestra el estado; volver a apretarlo oculta
+  (los tracés ocultos no aparecen en ningún otro lado). Bajo el esquema los gráficos van lado a lado; al
+  costado, uno bajo otro con el tiempo alineado. El borde entre esquema y tracés se arrastra. En la barra de
+  los tracés queda un solo botón, **agrandar** (cubren el esquema; el mismo botón o Esc los devuelve). En
+  pantallas de menos de 1100 px los tracés son una pestaña del panel y solo queda el botón del panel.
+- **Doble clic o doble toque en un bloque**: abre sus propiedades (pestaña Bloc; el panel vuelve si estaba
+  oculto; con ratón, el primer campo queda listo para escribir) (pedido tras la prueba).
+- **Barra de animación** (⟲ ▶, instante mostrado) **oculta por defecto**: se enciende con la casilla
+  «Animation» de la barra de los tracés o en el menú. Sin ella, el esquema y los gráficos muestran el final de
+  la corrida. Con un barrido queda a la vista el deslizador de la curva resaltada (pedido tras la prueba).
+- **Plano de fase animado, con las opciones de unditas** (pedido tras la prueba), en la barra de animación:
+  **Complet** (toda la trayectoria en gris; apagado, la parte por recorrer no se dibuja y los ejes no se
+  mueven), **Trace** (la parte recorrida, en color), **x→** (vector de estado desde el origen), **dx/dt**
+  (vector derivada, de largo fijo en pantalla) y **Zoom** (la vista sigue al punto y se cierra cuando se
+  acerca al equilibrio, o al origen si no hay equilibrio; el campo de vectores no se dibuja en ese modo).
+- **Paleta**: los nombres largos de los bloques van en dos líneas, y queda lugar bajo ellos para la barra de
+  desplazamiento que Edge y Chrome dibujan encima del contenido en Windows 11 (pedido tras la prueba).
 - **Simulation**: durée, Automatique (Dormand–Prince con eventos), RK4, Euler, tarjeta Dynamique
-  (linealización, A, valores propios, ω₀, ξ, τ).
+  (linealización, A, valores propios, ω₀, ξ, τ). **Resultados muestreados a paso constante, como OpenModelica**
+  (pedido tras la prueba, para poder calcular una FFT): solo quedan los instantes k·Δt, con Δt = durée / 2000
+  por defecto o el «Pas d'échantillonnage Δt» que se escriba (entre 10 y 200 000 puntos); en un instante donde
+  algo salta, la muestra es el valor después del salto. El solver sigue deteniéndose exactamente en cada
+  discontinuidad; los instantes de los eventos quedan aparte. El CSV sale con ese mismo Δt.
 - **Archivos**: guardado automático en el navegador, `.bloquitos.json`, enlace compartible con QR, CSV (formato
   largo con barrido). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?plot=meas` una
   vista de los tracés; `?lang=es` un idioma.
@@ -768,10 +787,10 @@ Franco pidió 16 cambios y, una vez publicados, 5 más **[F]**; están incorpora
 - **Ejemplos**: masse-ressort-amortisseur, circuit RC, Équations d'état en dos escrituras, pendule,
   thermostat, frottement sec, **ressort à butée** (resorte no lineal F = k·(2·xmax/π)·tan(π·x/(2·xmax)): su
   rigidez crece y el alargamiento nunca pasa de xmax), **deux masses, trois ressorts** (dos paredes, fuerza en
-  la primera masa, en bloques) (los dos pedidos tras la prueba), deux masses couplées (ecuaciones).
-- **Tests**: `tests/engine.test.js` (124 verificaciones contra soluciones exactas), `tests/examples.test.js`
-  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (76 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (78 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  la primera masa, rozamiento viscoso c1 y c2 para que se detenga, en bloques) (los dos pedidos tras la prueba), deux masses couplées (ecuaciones).
+- **Tests**: `tests/engine.test.js` (128 verificaciones contra soluciones exactas), `tests/examples.test.js`
+  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (94 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (82 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

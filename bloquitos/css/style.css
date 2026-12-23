@@ -78,30 +78,32 @@ button:disabled{opacity:.4; cursor:default}
 .app.dock-side .dsplit{left:-5px; right:auto; top:0; bottom:0; width:10px; height:auto; cursor:col-resize}
 .app.dock-side .dsplit:hover, .app.dock-side .dsplit.on{background:linear-gradient(90deg, transparent 3px, var(--accent) 3px, var(--accent) 6px, transparent 6px)}
 .app.dock-side .pbar{flex-wrap:wrap; gap:6px} .app.dock-side .pchips{order:3; flex-basis:100%}
-.app.dock-side .pbar .seg button{padding-left:8px; padding-right:8px} .app.dock-side .dockctl button{width:27px}
+.app.dock-side .pbar{padding-left:6px; padding-right:6px} .app.dock-side .pbar .seg button{padding-left:6px; padding-right:6px} 
 .app.dock-max .dock{position:absolute; left:0; right:0; top:0; bottom:0; height:auto !important; z-index:12; border-top:0}
 .app.dock-max .dsplit{display:none}
 .app.dock-max .cv, .app.dock-max .pal{visibility:hidden}                 /* covered: nothing under the plots is reached by Tab or by a reader */
 /* where the plots stand: under the diagram, beside it, over it, nowhere */
-.dockctl{flex:none; display:none; margin-left:auto; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card)}
+.dockctl{flex:none; display:none; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card)}
 .dock .dockctl{display:inline-flex}
+.dock .pchips{flex-wrap:wrap; overflow:visible}
 .dockctl button{border:0; border-left:1px solid var(--line); background:none; color:var(--muted); width:30px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center}
 .dockctl button:first-child{border-left:0}
 .dockctl button.on{background:var(--accent-soft); color:var(--accent)}
 .dockctl svg rect, .dockctl svg path{fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
 .dockctl svg rect.f{fill:currentColor; stroke:none; opacity:.42}
 @media (hover:hover){ .dockctl button:hover{color:var(--accent)} }
-.ftab svg path, .ftab svg rect, .panelhide svg path, .panelhide svg rect{fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
-.ftab{position:absolute; z-index:5; display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--panel); color:var(--muted); box-shadow:0 1px 5px rgba(0,0,0,.12); font-size:12.5px; font-weight:600}
-.ftab:hover{color:var(--accent); border-color:var(--accent)}
-.ftab.right{right:0; top:10px; width:36px; height:38px; justify-content:center; padding:0; border-right:0; border-radius:10px 0 0 10px; display:none}
-.app.nopanel .ftab.right{display:inline-flex}
-.ftab.bottom{left:10px; bottom:10px; height:34px; padding:0 12px 0 9px; border-radius:10px}
+/* header: where the plots stand, whether the panel shows */
+.layctl{flex:none; display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--card)}
+.layctl button{border:0; border-left:1px solid var(--line); background:none; color:var(--muted); width:36px; height:36px; padding:0; display:inline-flex; align-items:center; justify-content:center}
+.layctl button[hidden]{display:none}
+.layctl button:first-child, .layctl button[hidden] + button:not([hidden]){border-left:0}
+.layctl button[hidden] + button[hidden] + button{border-left:0}
+.layctl button.on{background:var(--accent-soft); color:var(--accent)}
+.layctl svg rect, .layctl svg path{fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+@media (hover:hover){ .layctl button:hover{color:var(--accent)} }
 .app.nopanel .panel{display:none}
-.app.nopanel .zoomb{top:58px; bottom:auto}
 .panel{flex:none; width:var(--panel-w, clamp(390px, 33vw, 520px)); max-width:60vw; position:relative; display:flex; flex-direction:column; background:var(--panel); border-left:1px solid var(--line); min-height:0}
 .grab, .ptabs .sheetbtn{display:none}
-.ptabs .panelhide{flex:none; color:var(--muted)}
 .split{position:absolute; left:-5px; top:0; bottom:0; width:10px; cursor:col-resize; z-index:9; touch-action:none}
 .split:hover, .split.on{background:linear-gradient(90deg, transparent 3px, var(--accent) 3px, var(--accent) 6px, transparent 6px)}
 .ptabs{flex:none; display:flex; align-items:center; gap:6px; padding:8px 10px 6px}
@@ -191,11 +193,14 @@ svg.placing{cursor:copy}
 .pal{flex:none; display:flex; align-items:center; gap:8px; padding:6px 10px; padding-bottom:max(6px, env(safe-area-inset-bottom)); background:var(--panel); border-top:1px solid var(--line); min-width:0}
 #palFam{flex:none}
 .strip{flex:1 1 auto; min-width:0; display:flex; gap:4px; overflow-x:auto; padding-bottom:2px; touch-action:pan-x}
+@media (hover:hover) and (pointer:fine){ .strip.ovl{padding-bottom:13px} }
 .pitem{flex:none; width:78px; height:64px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; border:1px solid transparent; background:none; border-radius:10px; padding:3px 2px; touch-action:pan-x}
 .pitem:hover{background:var(--accent-soft); border-color:var(--line)}
 .pitem.on{background:var(--accent-soft); border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
 .pitem svg{flex:1 1 auto; min-height:0; overflow:visible; pointer-events:none}
 .pitem span{font-size:10.5px; line-height:1.15; color:var(--muted); max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none}
+/* names of the blocks: on two lines when they are long, rather than cut */
+@media (min-width:900px) and (min-height:501px){ .pitem{height:74px} .pitem span{white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; text-align:center; line-height:1.12; min-height:2.24em} }
 .pblk{overflow:visible}
 
 /* ---------- panel: common ---------- */
@@ -220,16 +225,23 @@ h3{margin:0; font-size:15.5px} h4{margin:12px 0 4px; font-size:12.5px; color:var
 .rhint .muted{font-family:system-ui,sans-serif}
 .swtag{color:var(--sw); font-weight:700}
 .slw{flex:1.5 1 150px; position:relative; display:block; height:36px}
-.slw input[type=range], .hlsl{-webkit-appearance:none; appearance:none; width:100%; height:36px; margin:0; background:none; touch-action:pan-y; cursor:pointer}
+.hlsl{-webkit-appearance:none; appearance:none; width:100%; height:36px; margin:0; background:none; touch-action:pan-y; cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:5px; border-radius:3px; background:var(--line)}
 input[type=range]::-moz-range-track{height:5px; border-radius:3px; background:var(--line)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:20px; height:20px; margin-top:-7.5px; border-radius:50%; background:var(--accent); border:2px solid var(--panel); box-shadow:0 1px 4px rgba(0,0,0,.3)}
 input[type=range]::-moz-range-thumb{width:17px; height:17px; border-radius:50%; background:var(--accent); border:2px solid var(--panel); box-shadow:0 1px 4px rgba(0,0,0,.3)}
 input[type=range]:disabled{opacity:.4}
-.slt, .hlticks{position:absolute; left:10px; right:10px; top:25px; height:6px; pointer-events:none}
-.slt i, .hlticks i{position:absolute; top:0; width:1.5px; height:5px; margin-left:-.75px; background:var(--muted); opacity:.55}
-.slt i.z{height:7px; opacity:.95; background:var(--fg)}
-.snapped input[type=range]::-webkit-slider-thumb{box-shadow:0 0 0 5px var(--accent-soft)}
+.hlticks{position:absolute; left:10px; right:10px; top:25px; height:6px; pointer-events:none}
+.hlticks i{position:absolute; top:0; width:1.5px; height:5px; margin-left:-.75px; background:var(--muted); opacity:.55}
+/* spring slider (as in the circuit simulator): pressed anywhere, the knob comes back to the centre */
+.spring{position:absolute; left:0; right:0; top:0; bottom:0; touch-action:pan-y; cursor:ew-resize; outline:none; border-radius:10px; display:block}
+.spring:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+.spring.dis{opacity:.4; pointer-events:none}
+.spring i{position:absolute; top:50%; display:block; pointer-events:none}
+.sp-trk{left:14px; right:14px; height:5px; margin-top:-2.5px; border-radius:3px; background:var(--line)}
+.sp-mid{left:50%; width:2px; height:16px; margin:-8px 0 0 -1px; border-radius:1px; background:var(--muted); opacity:.7}
+.sp-fill{left:50%; width:0; height:5px; margin-top:-2.5px; border-radius:3px; background:var(--accent)}
+.sp-knob{left:50%; width:20px; height:20px; margin:-10px 0 0 -10px; border-radius:50%; background:var(--accent); border:2px solid var(--panel); box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .chk{display:flex; align-items:flex-start; flex-wrap:nowrap; gap:9px; cursor:pointer}
 .chk input{flex:0 0 auto; width:18px; height:18px; margin:1px 0 0; accent-color:var(--accent)}
 .chk span{min-width:0; font-weight:600; font-size:13.5px}
@@ -432,6 +444,19 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
 .mrowb.on{border-color:var(--accent); background:var(--accent-soft)}
 .meas p{margin:4px 0 0}
 .player{flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:5px 10px 7px; border-top:1px solid var(--grid)}
+.player[hidden]{display:none}
+.player.noanim > .plb, .player.noanim > #plT, .player.noanim > .plv, .player.noanim > .phopts{display:none}
+/* the switch of the animation bar, in the bar of the plots */
+.animck{flex:none; margin-left:auto; display:inline-flex; align-items:center; gap:5px; font-size:12.5px; color:var(--muted); cursor:pointer; white-space:nowrap; min-height:28px; padding:0 2px}
+.animck input{width:15px; height:15px; margin:0; accent-color:var(--accent)}
+.animck .sm{display:none; font-size:11px}
+@container (max-width:560px){ .animck .lg{display:none} .animck .sm{display:inline} }
+/* phase plane: what the animation draws */
+.phopts{flex:none; display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card)}
+.phopts[hidden]{display:none}
+.pho{border:0; border-left:1px solid var(--line); background:none; color:var(--muted); font-size:12px; font-weight:600; padding:0 8px; min-height:30px; white-space:nowrap}
+.pho:first-child{border-left:0}
+.pho.on{background:var(--accent-soft); color:var(--accent)}
 .plb{flex:none; border:1px solid var(--line); background:var(--card); border-radius:9px; width:36px; height:32px; padding:0; font-size:15px}
 .plb.pri{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
 .plb.sp{width:auto; padding:0 9px; font-size:12.5px; font-weight:700; color:var(--muted)}
@@ -479,9 +504,8 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
   .panel{position:absolute; left:0; right:0; bottom:0; height:var(--sheet-h); width:auto; max-width:none; border-left:0; border-top:1px solid var(--line); border-radius:16px 16px 0 0; box-shadow:0 -6px 22px rgba(10,20,50,.16); z-index:8; padding-bottom:env(safe-area-inset-bottom)}
   .app[data-sheet=full] .panel{height:100%; border-radius:0}
   .app[data-sheet=min] .pbody{display:none}
-  .split, .ptabs .panelhide, .ftab.right, .app.nopanel .ftab.right{display:none}
+  .split, .layctl{display:none}
   .app.nopanel .panel{display:flex}
-  .app.nopanel .zoomb{top:auto; bottom:10px}
   .grab{display:flex; justify-content:center; padding:7px 0 1px; touch-action:none; cursor:grab}
   .grab i{width:44px; height:5px; border-radius:3px; background:var(--line)}
   .ptabs{padding-top:2px}
@@ -503,8 +527,9 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
   .edwrap{font-size:16px}
   .fld, .num{min-height:40px}
   input[type=range]::-webkit-slider-thumb{width:26px; height:26px; margin-top:-10.5px}
-  .slt, .hlticks{left:13px; right:13px; top:28px}
-  .slw, .hlwrap{height:40px} .slw input[type=range], .hlsl{height:40px}
+  .hlticks{left:13px; right:13px; top:28px}
+  .slw, .hlwrap{height:40px} .hlsl{height:40px}
+  .sp-knob{width:26px; height:26px; margin:-13px 0 0 -13px}
   .gsw{width:30px; height:23px}
   .cell{flex-basis:140px}
   .tbtn{min-height:34px}

@@ -175,24 +175,31 @@
       ['k1 = 40 [N/m]', L('ressort mur – masse 1', 'spring wall – mass 1', 'resorte pared – masa 1')],
       ['k2 = 10 [N/m]', L('ressort entre les deux masses', 'spring between the two masses', 'resorte entre las dos masas')],
       ['k3 = 40 [N/m]', L('ressort masse 2 – mur', 'spring mass 2 – wall', 'resorte masa 2 – pared')],
+      ['c1 = 0.6 [N·s/m]', L('frottement visqueux de la masse 1 (0 : elle ne s\'arrête jamais)', 'viscous friction of mass 1 (0: it never stops)', 'rozamiento viscoso de la masa 1 (0: no para nunca)')],
+      ['c2 = 0.6 [N·s/m]', L('frottement visqueux de la masse 2', 'viscous friction of mass 2', 'rozamiento viscoso de la masa 2')],
     ]);
+    // mass 1: m1·a1 = F − c1·v1 − k1·x1 − Fc, with Fc = k2·(x1 − x2) the force of the middle spring
     const u = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'F' }, 40, 40, { name: 'F', unit: 'N' });
-    const s1 = B('sum', { signs: '+--' }, 160, 40, { pos: [180, 270, 315] });
+    const s1 = B('sum', { signs: '+---' }, 160, 40, { pos: [180, 315, 270, 225] });
     const g1 = B('gain', { k: '1/m1' }, 240, 40);
     const iv1 = B('integ', { x0: '0' }, 350, 40, { name: 'v1', unit: 'm/s' });
     const ix1 = B('integ', { x0: '0' }, 470, 40, { name: 'x1', unit: 'm' });
-    const gk1 = B('gain', { k: 'k1' }, 350, 130, { flip: true });
-    // the spring between the masses pulls mass 2 and holds mass 1 back with k2·(x1 − x2)
-    const sc = B('sum', { signs: '+-' }, 560, 220, { flip: true, pos: [90, 270] });
-    const gk2 = B('gain', { k: 'k2' }, 440, 220, { flip: true, name: 'Fc', unit: 'N' });
-    const s2 = B('sum', { signs: '+-' }, 160, 320, { pos: [90, 270] });
-    const g2 = B('gain', { k: '1/m2' }, 240, 320);
-    const iv2 = B('integ', { x0: '0' }, 350, 320, { name: 'v2', unit: 'm/s' });
-    const ix2 = B('integ', { x0: '0' }, 470, 320, { name: 'x2', unit: 'm' });
-    const gk3 = B('gain', { k: 'k3' }, 350, 410, { flip: true });
-    W(u, s1, 0); W(s1, g1); W(g1, iv1); W(iv1, ix1); W(ix1, gk1); W(gk1, s1, 1);
-    W(ix1, sc, 0); W(ix2, sc, 1); W(sc, gk2); W(gk2, s1, 2); W(gk2, s2, 0);
-    W(s2, g2); W(g2, iv2); W(iv2, ix2); W(ix2, gk3); W(gk3, s2, 1);
+    const gc1 = B('gain', { k: 'c1' }, 290, 120, { flip: true });
+    const gk1 = B('gain', { k: 'k1' }, 350, 200, { flip: true });
+    const sc = B('sum', { signs: '+-' }, 580, 290, { flip: true, pos: [90, 270] });
+    const gk2 = B('gain', { k: 'k2' }, 440, 290, { flip: true, name: 'Fc', unit: 'N' });
+    // mass 2: m2·a2 = Fc − c2·v2 − k3·x2
+    const s2 = B('sum', { signs: '+--' }, 160, 390, { pos: [90, 315, 270] });
+    const g2 = B('gain', { k: '1/m2' }, 240, 390);
+    const iv2 = B('integ', { x0: '0' }, 350, 390, { name: 'v2', unit: 'm/s' });
+    const ix2 = B('integ', { x0: '0' }, 470, 390, { name: 'x2', unit: 'm' });
+    const gc2 = B('gain', { k: 'c2' }, 290, 470, { flip: true });
+    const gk3 = B('gain', { k: 'k3' }, 350, 550, { flip: true });
+    W(u, s1, 0); W(s1, g1); W(g1, iv1); W(iv1, ix1);
+    W(iv1, gc1); W(gc1, s1, 1); W(ix1, gk1); W(gk1, s1, 2);
+    W(ix1, sc, 0); W(ix2, sc, 1); W(sc, gk2); W(gk2, s1, 3); W(gk2, s2, 0);
+    W(s2, g2); W(g2, iv2); W(iv2, ix2);
+    W(iv2, gc2); W(gc2, s2, 1); W(ix2, gk3); W(gk3, s2, 2);
     m.plots[0].sigs = [ix1.id + ':0', ix2.id + ':0'];
     m.sim.tEnd = '20';
     return done();
@@ -222,7 +229,7 @@
     { id: 'thermostat', build: thermostat, title: () => L('Thermostat', 'Thermostat', 'Termostato'), desc: () => L('Chauffage tout ou rien : relais à hystérésis et cycle limite.', 'On-off heating: relay with hysteresis and limit cycle.', 'Calefacción todo o nada: relé con histéresis y ciclo límite.') },
     { id: 'frottement', build: frottement, title: () => L('Frottement sec', 'Dry friction', 'Rozamiento seco'), desc: () => L('Adhérence et glissement : le solide ne démarre que si la force dépasse Fs.', 'Stick and slip: the body starts only if the force exceeds Fs.', 'Adherencia y deslizamiento: el sólido solo arranca si la fuerza supera Fs.') },
     { id: 'ressort', build: ressort, title: () => L('Ressort à butée', 'Hardening spring', 'Resorte con tope'), desc: () => L('Masse – ressort – amortisseur avec un ressort non linéaire : sa raideur augmente et l\'allongement ne dépasse jamais x_max.', 'Mass – spring – damper with a non-linear spring: its stiffness grows and the stretch never exceeds x_max.', 'Masa – resorte – amortiguador con un resorte no lineal: su rigidez aumenta y el alargamiento nunca supera x_max.') },
-    { id: 'deuxblocs', build: deuxBlocs, title: () => L('Deux masses, trois ressorts', 'Two masses, three springs', 'Dos masas, tres resortes'), desc: () => L('Deux masses entre deux murs, reliées par trois ressorts, une force sur la première : le schéma-bloc complet.', 'Two masses between two walls, joined by three springs, a force on the first one: the full block diagram.', 'Dos masas entre dos paredes, unidas por tres resortes, una fuerza sobre la primera: el diagrama de bloques completo.') },
+    { id: 'deuxblocs', build: deuxBlocs, title: () => L('Deux masses, trois ressorts', 'Two masses, three springs', 'Dos masas, tres resortes'), desc: () => L('Deux masses entre deux murs, reliées par trois ressorts, avec frottement visqueux et une force sur la première : le schéma-bloc complet.', 'Two masses between two walls, joined by three springs, with viscous friction and a force on the first one: the full block diagram.', 'Dos masas entre dos paredes, unidas por tres resortes, con rozamiento viscoso y una fuerza sobre la primera: el diagrama de bloques completo.') },
     { id: 'deuxmasses', build: deuxMasses, title: () => L('Deux masses couplées (équations)', 'Two coupled masses (equations)', 'Dos masas acopladas (ecuaciones)'), desc: () => L('Quatre états écrits en équations : deux modes propres et des battements.', 'Four states written as equations: two modes and beats.', 'Cuatro estados escritos como ecuaciones: dos modos propios y batidos.') },
   ];
   BQ.examples = { list: () => LIST };

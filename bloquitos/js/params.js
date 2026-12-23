@@ -221,7 +221,7 @@
   function fmtLit(v, step) {
     const dec = step ? Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) : 4;
     let s = (+v.toFixed(Math.min(6, dec))).toString();
-    if (/e/.test(s)) s = String(+v.toPrecision(4));
+    if (dec > 6 || /e/.test(s)) s = String(+v.toPrecision(4));
     return s;
   }
   /** The text with the number of line i replaced by v (alignment and comment kept). */

@@ -17,6 +17,7 @@
    *  is never replaced (its value is left alone), only what differs around it is touched. */
   function morph(a, b) {
     if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    if (a._busy) return;                                                       // a spring slider being dragged, or on its way back
     const act = document.activeElement;
     for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
     for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value && !(a === act && at.name === 'value')) a.setAttribute(at.name, at.value);
@@ -70,51 +71,79 @@
       body.addEventListener(type, (e) => { for (const [ty, fn] of panel.handlers) if (ty === type && fn(e) === true) return; });
     }
     body.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('ta')) { TE.sync(body); placePop(); } }, true);
+    springInit(body);
   };
 
   // ---------------------------------------------------------------------------------------------------
-  // Magnetic sliders (cahier §5.8): free between the marks, they stick to the round values
+  // Spring sliders, as in the circuit simulator: a strip pressed anywhere; the value follows the displacement
+  // from where it was pressed (÷10 … ×10 for a positive value, the left end being 0; v ± |v| otherwise; ±90°
+  // for an angle); on release the knob goes back to the centre and the scale is taken again around the new
+  // value, so that repeated drags reach any value.
   // ---------------------------------------------------------------------------------------------------
-  const niceStep = (r) => { const p = Math.pow(10, Math.floor(Math.log10(r))), q = r / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; };
-  panel.niceStep = niceStep;
-  function magnets(mn, mx, unit) {
-    const step = unit === '°' ? 45 : niceStep((mx - mn) / 8), out = new Set();
-    for (let v = Math.ceil(mn / step - 1e-9) * step; v <= mx + 1e-9 * Math.abs(mx); v += step) out.add(+v.toPrecision(10));
-    if (mn <= 0 && mx >= 0) out.add(0);
-    return [...out].sort((a, b) => a - b);
+  const nice3 = (v) => (v === 0 || !isFinite(v) ? 0 : Number(v.toPrecision(3)));
+  function springMap(v0, unit) {
+    if (unit === '°') return (f) => Math.round(v0 + 90 * f);
+    if (v0 > 0) return (f) => (f <= -0.995 ? 0 : nice3(v0 * Math.pow(10, f)));
+    const sp = v0 < 0 ? -v0 : 1;
+    return (f) => nice3(v0 + f * sp);
   }
-  let noSnap = false;
-  window.addEventListener('keydown', (e) => { if (e.key === 'Shift') noSnap = true; });
-  window.addEventListener('keyup', (e) => { if (e.key === 'Shift') noSnap = false; });
-  window.addEventListener('blur', () => { noSnap = false; });
-  /** The value a slider stands for, given where it was dragged: on a mark if it passes close to one. */
-  panel.magnetize = (sl) => {
-    const mn = +sl.min, mx = +sl.max, st = +sl.dataset.st || (mx - mn) / 200, raw = +sl.value;
-    const fine = +(Math.round(raw / st) * st).toPrecision(10);
-    if (noSnap) return { v: fine, snap: false };
-    let best = null, bd = (mx - mn) * 0.025;
-    for (const m of magnets(mn, mx, sl.dataset.u)) { const d = Math.abs(raw - m); if (d < bd) { bd = d; best = m; } }
-    if (best == null) return { v: fine, snap: false };
-    if (sl._snap !== best) { if (navigator.vibrate) navigator.vibrate(8); const row = sl.closest('.row, .lrow'); if (row) { row.classList.add('snapped'); clearTimeout(sl._tm); sl._tm = setTimeout(() => row.classList.remove('snapped'), 260); } }
-    sl._snap = best;
-    return { v: best, snap: true };
-  };
-  const ranges = new Map();
-  /** A stable range for the slider of a value: it does not move while the value stays inside. */
-  panel.rangeFor = (key, v, hint) => {
-    let r = ranges.get(key);
-    if (hint) { if (v > hint[1] || v < hint[0]) { const sp = niceStep(Math.abs(v)); hint = [Math.min(hint[0], -sp * Math.ceil(-v * 1.25 / sp)), Math.max(hint[1], sp * Math.ceil(v * 1.25 / sp)), hint[2]]; } return hint; }
-    if (r && v >= r[0] && v <= r[1] && !(r[1] > 0 && v > 0 && v < r[1] / 50 && r[0] === 0)) return r;
-    if (v > 0) { const top = niceStep(v * 2.5); r = [0, top, top / 100]; }
-    else if (v < 0) { const top = niceStep(-v * 2.5); r = [-top, 0, top / 100]; }
-    else r = [-1, 1, 0.01];
-    ranges.set(key, r);
-    return r;
-  };
-  panel.sliderHTML = (k, v, r, unit, dis) => {
-    const ticks = magnets(r[0], r[1], unit).map((m) => `<i class="${m === 0 ? 'z' : ''}" style="left:${((m - r[0]) / (r[1] - r[0]) * 100).toFixed(2)}%"></i>`).join('');
-    return `<span class="slw"><input type="range" data-k="${k}" data-sl="1" min="${r[0]}" max="${r[1]}" step="any" value="${v}" data-st="${r[2]}" data-u="${esc(unit || '')}" ${dis ? 'disabled' : ''}><span class="slt" data-live="tk-${k}">${ticks}</span></span>`;
-  };
+  const stepOf = (v, unit) => (unit === '°' ? 1 : v === 0 ? 0.001 : Math.pow(10, Math.floor(Math.log10(Math.abs(v)) + 1e-9) - 2));
+  panel.sliderHTML = (k, v, unit, dis) => `<span class="slw"><span class="spring${dis ? ' dis' : ''}" data-k="${k}" data-sl="1" data-v="${v}" data-u="${esc(unit || '')}" tabindex="${dis ? -1 : 0}" role="slider" aria-valuenow="${v}" title="${esc(t('spring_tip'))}"><i class="sp-trk"></i><i class="sp-mid"></i><i class="sp-fill"></i><i class="sp-knob"></i></span></span>`;
+  /** The value chosen with a spring slider goes where the slider says: a line of Paramètres or a value of the block. */
+  function springSet(el, v) {
+    const A = app(), st = stepOf(v, el.dataset.u);
+    el._v = v; el.setAttribute('aria-valuenow', v);
+    if (el.dataset.lit != null) { const i = +el.dataset.lit, L = A.run.pm.Ls[i]; if (L) A.edit(t('act_slider', L.name), (m) => { m.params = P.setLiteral(A.run.pm, i, v, st); }, 'lit:' + i); }
+    else if (el.dataset.bps) { const b = A.selBlock(), key = el.dataset.bps; if (b) A.edit(t('act_slider', key), () => { b.p[key] = P.fmtLit(v, st); }, 'bps:' + b.id + ':' + key); }
+  }
+  function springShow(el, f) {
+    const knob = el.querySelector('.sp-knob'), fill = el.querySelector('.sp-fill');
+    if (f == null) { knob.removeAttribute('style'); fill.removeAttribute('style'); return; }
+    knob.style.left = `calc(14px + (100% - 28px) * ${(1 + f) / 2})`;
+    fill.style.left = `calc(14px + (100% - 28px) * ${(1 + Math.min(0, f)) / 2})`;
+    fill.style.width = `calc((100% - 28px) * ${Math.abs(f) / 2})`;
+  }
+  function springInit(host) {
+    let g = null;
+    host.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.spring');
+      if (!el || el.classList.contains('dis') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.pointerType === 'mouse') e.preventDefault();
+      cancelAnimationFrame(el._anim); springShow(el, 0);
+      el._busy = true;
+      g = { el, id: e.pointerId, x0: e.clientX, half: Math.max(40, (el.clientWidth - 28) / 2), f: 0, map: springMap(+el.dataset.v, el.dataset.u) };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic event */ }
+      const ae = document.activeElement;                                         // a field left in focus would not follow the value
+      if (ae && ae !== el && host.contains(ae)) ae.blur();
+    });
+    host.addEventListener('pointermove', (e) => {
+      if (!g || g.id !== e.pointerId) return;
+      const f = Math.max(-1, Math.min(1, (e.clientX - g.x0) / g.half));
+      if (f === g.f) return;
+      g.f = f; springShow(g.el, f); springSet(g.el, g.map(f));
+    });
+    const up = (e) => {
+      if (!g || g.id !== e.pointerId) return;
+      const el = g.el, f0 = g.f; g = null;
+      app().endGesture();                                                        // one drag, one step of the history
+      if (el._v != null) el.dataset.v = el._v;                                  // the new centre
+      const t0 = performance.now();
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / 220);
+        if (k < 1 && el.isConnected) { springShow(el, f0 * Math.pow(1 - k, 3)); el._anim = requestAnimationFrame(step); }
+        else { springShow(el, null); el._busy = false; panel.render({ soft: true }); }
+      };
+      el._anim = requestAnimationFrame(step);
+    };
+    host.addEventListener('pointerup', up); host.addEventListener('pointercancel', up);
+    host.addEventListener('keydown', (e) => {
+      const el = e.target.closest && e.target.closest('.spring');
+      if (!el || el.classList.contains('dis') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      e.preventDefault(); e.stopPropagation();
+      const v = springMap(+el.dataset.v, el.dataset.u)(e.key === 'ArrowRight' ? 0.1 : -0.1);
+      el.dataset.v = v; springSet(el, v);
+    });
+  }
   panel.fmtNum = (v, st) => P.fmtLit(v, st);
 
   // ---------------------------------------------------------------------------------------------------
@@ -210,9 +239,9 @@
       const nm = `<div class="lnm" title="${esc(TE.spell(L.name))}"><b>${esc(D.dispName(L.name))}</b><span class="muted">${esc(L.comment || '')}</span></div>`;
       if (L.errs.length) { rows.push(`<div class="lrow err">${nm}<span class="lmsg">${esc(app().errText(L.errs[0]))}</span></div>`); continue; }
       if (L.isNum) {
-        const on = !!(run.sw && run.sw.key === L.name), rg = panel.rangeFor('p:' + L.name, L.numVal);
+        const on = !!(run.sw && run.sw.key === L.name);
         const slider = on ? `<span class="hlwrap"><input type="range" class="hlsl" data-k="hl-list" data-hl="1" min="0" max="${run.sw.vs.length - 1}" step="1" value="${S().hi || 0}"><span class="hlticks">${run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (run.sw.vs.length - 1)).toFixed(2)}%"></i>`).join('')}</span></span>`
-          : panel.sliderHTML('lit-' + L.i, L.numVal, rg, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
+          : panel.sliderHTML('lit-' + L.i, L.numVal, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
         const field = on ? `<input class="num" data-k="hlnum" value="${esc(BQ.fmt(run.sw.vs[S().hi || 0]))}" disabled>` : `<input class="num" data-k="litn-${L.i}" data-litn="${L.i}" value="${esc(BQ.fmt(L.numVal))}" inputmode="decimal">`;
         rows.push(`<div class="lrow lnum${on ? ' on' : ''}">${nm}${slider}${field}<span class="lu mono">${esc(L.unitSrc || '')}</span><button class="swbtn${on ? ' on' : ''}" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">${panel.SW}</button></div>`);
         if (on) rows.push(panel.swCard(run, false));
@@ -354,12 +383,6 @@
       A.edit(t('act_type'), (m) => { m.params = el.value; }, 'type:params:' + line);
       return true;
     }
-    if (el.dataset.lit) {
-      const r = panel.magnetize(el), i = +el.dataset.lit, L = A.run.pm.Ls[i];
-      el.value = r.v;
-      A.edit(t('act_slider', L.name), (m) => { m.params = P.setLiteral(A.run.pm, i, r.v, +el.dataset.st); }, 'lit:' + i);
-      return true;
-    }
     if (el.dataset.hl) {
       A.setHighlight(+el.value);
       return true;
@@ -442,6 +465,8 @@
     return `<div class="simtab">
       <div data-live="simerr">${errs}</div>
       <div class="row3"><label>${esc(t('sim_tend'))}</label><input class="fld" data-k="sim-tEnd" data-sim="tEnd" value="${esc(m.sim.tEnd)}"><span class="un">s</span></div>
+      <div class="row3"><label>${esc(t('sim_dt'))}</label><input class="fld" data-k="sim-dt" data-sim="dt" value="${esc(m.sim.dt || '')}" placeholder="${esc(t('sim_dtauto'))}" inputmode="decimal"><span class="un">s</span></div>
+      <p class="muted small" data-live="simdt">${res && res.dt ? esc(t('sim_dtnote', BQ.fmt(res.dt, 4), res.t.length, BQ.fmt(1 / res.dt, 4))) + (opt.dt > 0 && Math.abs(res.dt - opt.dt) > 1e-9 * opt.dt ? ' ' + esc(t('sim_dtclamp')) : '') : esc(t('sim_dtwhy'))}</p>
       <div class="row3"><label>${esc(t('sim_method'))}</label><div class="seg sm" data-live="meth">${meth}</div><span></span></div>
       <div data-live="simh">${m.sim.method !== 'auto' ? `<div class="row3"><label>${esc(t('sim_h'))}</label><input class="fld" data-k="sim-h" data-sim="h" value="${esc(m.sim.h)}"><span class="un">s</span></div><p class="muted small">${esc(t('sim_hnote'))}</p>` : `<p class="muted small">${esc(t('sim_autonote'))}</p>`}</div>
       <div class="kv" data-live="simstats">${res ? `<span>${esc(t('sim_stats'))}</span><b>${esc(t('sim_statsv', res.stats.steps, res.events.length, BQ.fmt(run.ms, 2)))}</b>` : ''}</div>

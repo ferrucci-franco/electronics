@@ -92,7 +92,14 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   let worst = 0; for (const t of [0.6, 1.2, 1.5, 2.4, 3.9, 5.7]) worst = Math.max(worst, Math.abs(r.at(M.ix, t) - exact(t - 1, 10, 2, 4, 40)));
   near('msd auto: max error', worst, 0, 2e-6);
   truthy('time event at t = 1', r.res.events.some((e) => e.time && Math.abs(e.t - 1) < 1e-12));
-  const k = Array.from(r.res.t).indexOf(1); truthy('two points at the jump', r.res.t[k + 1] === 1 && r.sigOf(M.u)[k] === 0 && r.sigOf(M.u)[k + 1] === 10);
+  // constant sampling period (as OpenModelica): one sample per instant k·Δt, the value after the jump at t = 1
+  const T = r.res.t, k = Array.from(T).findIndex((v) => v >= 1), dt = r.res.dt;
+  truthy('the jump falls between two samples: 0 before, 10 after', k > 0 && T[k - 1] < 1 && r.sigOf(M.u)[k - 1] === 0 && r.sigOf(M.u)[k] === 10);
+  let dev = 0; for (let i = 0; i < T.length; i++) dev = Math.max(dev, Math.abs(T[i] - i * dt));
+  truthy('constant sampling period: t[i] = i·Δt, 2001 samples by default', dev === 0 && T.length === 2001 && Math.abs(dt - r.res.t[T.length - 1] / 2000) < 1e-15, [dev, T.length, dt]);
+  const r2 = run(M, { dt: 0.001 });
+  truthy('a jump on a sample: one sample at that instant, with the value after it', r2.res.t[1000] === 1 && r2.res.t[1001] > 1 && r2.sigOf(M.u)[999] === 0 && r2.sigOf(M.u)[1000] === 10);
+  truthy('a sampling period that is asked for is the one of the result', r2.res.dt === 0.001 && r2.res.t[1] === 0.001 && r2.res.t.length === Math.round(r2.res.t[r2.res.t.length - 1] / 0.001) + 1 && Math.abs(r2.at(M.ix, 2.4) - r.at(M.ix, 2.4)) < 1e-6, [r2.res.dt, r2.res.t.length]);
   const r4 = run(M, { method: 'rk4', h: 0.005 }); worst = 0; for (const t of [1.2, 2.4, 3.9]) worst = Math.max(worst, Math.abs(r4.at(M.ix, t) - exact(t - 1, 10, 2, 4, 40)));
   near('msd rk4 h=5 ms: max error', worst, 0, 1e-6);
   const re = run(M, { method: 'euler', h: 0.001 }); near('msd euler h=1 ms', re.at(M.ix, 2.4), exact(1.4, 10, 2, 4, 40), 5e-3);
@@ -201,7 +208,7 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   near('saturation: first corner at asin(1/2)/π', r.res.events.find((e) => e.block === b.id).t, Math.asin(0.5) / Math.PI, 1e-9);
   b = B('dz', { hi: '0.5', sym: true }); r = one(b); near('dead zone', Math.max(...r.sigOf(b)), 1.5, 1e-6);
   b = B('abs'); r = one(b); near('abs', Math.min(...r.sigOf(b)), 0, 1e-9);
-  b = B('table', { pts: '-2 -1; 0 0; 1 2; 2 2', extrap: 'const' }); r = one(b); near('table', r.at(b, 1 / 6), 2, 1e-6);
+  b = B('table', { pts: '-2 -1; 0 0; 1 2; 2 2', extrap: 'const' }); r = one(b); near('table', r.at(b, 0.2), 2, 1e-9); near('table, between two points', r.at(b, 0.05), 4 * Math.sin(0.05 * Math.PI), 1e-6);
   b = B('relay', { uh: '1', ul: '-1', yh: '1', yl: '-1', init: 'low' }); r = one(b);
   const ev = r.res.events.filter((e) => e.block === b.id).map((e) => e.t); near('relay: switches on at u = 1 rising', ev[0], Math.asin(0.5) / Math.PI, 1e-9); near('relay: switches off at u = −1 falling', ev[1], 1 + Math.asin(0.5) / Math.PI, 1e-9);
   // integrator with limits: tank filled then emptied

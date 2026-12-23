@@ -75,7 +75,7 @@
   // ---------------------------------------------------------------------------------------------------
   plots.init = () => {
     host = $('#plots');
-    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><div class="dockctl" id="dockCtl"><button data-dockpos="bottom" data-tt="dock_bottom"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect class="f" x="4" y="13.5" width="16" height="6"/><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 13.5h17"/></svg></button><button data-dockpos="side" data-tt="dock_side"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect class="f" x="13" y="5" width="7" height="14"/><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M13 4.500v15"/></svg></button><button data-dockpos="max" data-tt="dock_max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect class="f" x="4" y="5" width="16" height="14"/><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/></svg></button><button data-dockpos="off" data-tt="dock_hide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div></div>
+    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><label class="animck" data-tt="pl_anim_tip"><input type="checkbox" id="plOn"><span class="lg" data-t="pl_anim"></span><span class="sm" aria-hidden="true">▶</span></label><div class="dockctl" id="dockCtl"><button data-dockpos="max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19.500 4.500l-6 6M4.500 19.500l6-6"/></svg></button></div></div>
       <div class="pviews">
         <div class="pview" id="pvTime">${[0, 1, 2].map((i) => `<div class="cell" id="cT${i}"${i ? ' hidden' : ''}><div class="gd" id="gT${i}"></div></div>`).join('')}</div>
         <div class="pview" id="pvPhase" hidden><div class="cell"><div class="gd" id="gP"></div></div></div>
@@ -83,7 +83,7 @@
         <div class="pnote" id="pNote" hidden></div>
       </div>
       <div class="player" id="player"><button class="plb" data-pl="reset" id="plReset">⟲</button><button class="plb pri" data-pl="play" id="plPlay">▶</button>
-        <input type="range" id="plT" min="0" max="1000" step="1" value="1000"><span class="plv" id="plV"></span><button class="plb sp" data-pl="speed" id="plSpeed"></button></div>`;
+        <input type="range" id="plT" min="0" max="1000" step="1" value="1000"><span class="plv" id="plV"></span><button class="plb sp" data-pl="speed" id="plSpeed"></button><span class="phopts" id="phOpts" hidden></span></div>`;
     gT = [0, 1, 2].map((i) => $('#gT' + i)); gP = $('#gP'); gS = $('#gS'); gM = $('#gM');
     host.addEventListener('click', (e) => {
       const A = app(), s = S();
@@ -98,6 +98,7 @@
         else if (el.dataset.pact === 'gosweep') { s.tab = 'params'; A.refresh(); }
         return;
       }
+      if ((el = e.target.closest('[data-pho]'))) { const o = s.lay.ph; o[el.dataset.pho] = !o[el.dataset.pho]; A.saveLay(); resetView(gP); plots.render(true); return; }
       if ((el = e.target.closest('[data-pl]'))) {
         const a = el.dataset.pl;
         if (a === 'reset') { stop(); setT(0); }
@@ -107,6 +108,7 @@
     });
     host.addEventListener('change', (e) => {
       const A = app(), el = e.target;
+      if (el.id === 'plOn') { A.setPlayer(el.checked); return; }
       if (el.dataset.axis) { A.edit(t('act_axes'), () => { P0()['p' + el.dataset.axis] = el.value; }); extra = []; extraRes = []; resetView(gP); }
       else if (el.dataset.msig) { S().msig = el.value; plots.render(true); }
     });
@@ -163,8 +165,13 @@
     $('#pChips').innerHTML = h;
     renderPlayer();
   }
+  const PHO = [['full', 'ph_o_full'], ['trace', 'ph_o_trace'], ['vec', 'ph_o_vec'], ['dvec', 'ph_o_dvec'], ['zoom', 'ph_o_zoom']];
   function renderPlayer() {
-    const s = S(), run = app().shown(), te = tEnd(), rate = te / 8 * (s.speed || 1);
+    const s = S(), run = app().shown(), te = tEnd(), rate = te / 8 * (s.speed || 1), on = !!s.lay.player, pl = $('#player');
+    // the bar is put away unless asked for; a sweep keeps the slider of the curve brought out
+    $('#plOn').checked = on;
+    pl.classList.toggle('noanim', !on);
+    pl.hidden = !on && !(run && run.sw);
     $('#plPlay').textContent = s.playing ? '⏸' : '▶';
     $('#plPlay').title = t(s.playing ? 'pl_pause' : 'pl_play');
     $('#plReset').title = t('pl_reset');
@@ -172,7 +179,11 @@
     $('#plSpeed').title = t('pl_speed', BQ.fmt(rate, 2));
     const sl = $('#plT');
     if (document.activeElement !== sl || s.playing) sl.value = te > 0 ? Math.round(1000 * Math.min(1, s.t / te)) : 0;
-    $('#plV').textContent = 't = ' + BQ.fmt(s.t, 3) + ' s';
+    $('#plV').textContent = 't = ' + BQ.fmt(Math.min(s.t, te), 3) + ' s';
+    // phase plane: what the animation draws (as in unditas)
+    const po = $('#phOpts'), showO = on && tab() === 'phase' && !!(run && run.res);
+    po.hidden = !showO;
+    if (showO) { const h = PHO.map(([k, tx]) => `<button class="pho${s.lay.ph[k] ? ' on' : ''}" data-pho="${k}" title="${esc(t(tx + '_tip'))}">${esc(t(tx))}</button>`).join(''); if (po.dataset.h !== h) { po.dataset.h = h; po.innerHTML = h; } }
     let hl = $('#plHl');
     if (run && run.sw) {
       if (!hl) { hl = document.createElement('div'); hl.id = 'plHl'; hl.className = 'plhl'; $('#player').appendChild(hl); }
@@ -298,7 +309,7 @@
     });
     for (let gi = groups.length; gi < 3; gi++) { const cell = $('#cT' + gi); if (!cell.hidden) { cell.hidden = true; } }
   }
-  function hookClick(gd) { gd.on('plotly_click', (ev) => { if (ev && ev.points && ev.points[0] && isFinite(ev.points[0].x)) { stop(); setT(+ev.points[0].x); } }); }
+  function hookClick(gd) { gd.on('plotly_click', (ev) => { if (S().lay.player && ev && ev.points && ev.points[0] && isFinite(ev.points[0].x)) { stop(); setT(+ev.points[0].x); } }); }
 
   function fieldData(run, ix, iy, xr, yr, th) {
     const sys = run.sys, X = new Float64Array(2), dx = new Float64Array(2), xs = [], ys = [], NX = 17, NY = 12;
@@ -339,31 +350,87 @@
     }
     for (const r of extraRes) ext(r.Y[ph.x.idx], r.Y[ph.y.idx]);
     const xr = span(x0, x1, 0.12), yr = span(y0, y1, 0.12);
-    const lay = baseLayout(th, narrow);
+    const lay = baseLayout(th, narrow), anim = !!s.lay.player, o = s.lay.ph, X = run.res.Y[ph.x.idx], Y = run.res.Y[ph.y.idx];
+    drawn.phV = 0;
     lay.xaxis.range = xr.slice(); lay.yaxis.range = yr.slice();
     lay.xaxis.title = axTitle(label(ph.x), th); lay.yaxis.title = axTitle(label(ph.y), th);
-    keepView(gP, lay, { x: xr, y: yr });
-    if (possible && !s.noField) data.push(fieldData(run, ix, iy, lay.xaxis.range, lay.yaxis.range, th));
+    // where the view is centred when it follows the point: the equilibrium if there is one, the origin otherwise
+    drawn.ph = { x: ph.x, y: ph.y, ref: run.dyn && run.dyn.eq && ix >= 0 && iy >= 0 ? [run.dyn.x[ix], run.dyn.x[iy]] : [0, 0], half: [Math.max(Math.abs(x1 - x0), 1e-9) / 2, Math.max(Math.abs(y1 - y0), 1e-9) / 2] };
+    const follow = anim && o.zoom;
+    if (follow) { const z = zoomRange(run); if (z) { lay.xaxis.range = z.x; lay.yaxis.range = z.y; } gP._bqFit = null; }
+    else keepView(gP, lay, { x: xr, y: yr });
+    if (possible && !s.noField && !follow) data.push(fieldData(run, ix, iy, lay.xaxis.range, lay.yaxis.range, th));
     const c = colors();
     if (runs) runs.forEach((r) => { if (r !== hi) data.push({ x: r.res.Y[ph.x.idx], y: r.res.Y[ph.y.idx], type: 'scatter', mode: 'lines', line: { color: swColor(run.runs.indexOf(r), run.runs.length, dark), width: 1.2 }, opacity: 0.85, showlegend: false, hoverinfo: 'skip' }); });
     extraRes.forEach((r, k) => data.push({ x: r.Y[ph.x.idx], y: r.Y[ph.y.idx], type: 'scatter', mode: 'lines', name: t('ph_extra'), legendgroup: 'ex', showlegend: k === 0, line: { color: c[4], width: 1.6, dash: 'dash' }, hoverinfo: 'skip' }));
     extraRes.forEach((r) => data.push({ x: [r.Y[ph.x.idx][0]], y: [r.Y[ph.y.idx][0]], type: 'scatter', mode: 'markers', marker: { color: c[4], size: 7, symbol: 'circle-open', line: { width: 2 } }, showlegend: false, hoverinfo: 'skip' }));
-    const X = run.res.Y[ph.x.idx], Y = run.res.Y[ph.y.idx], col = runs ? swColor(s.hi || 0, run.runs.length, dark) : c[0];
-    data.push({ x: X, y: Y, type: 'scatter', mode: 'lines', name: t('ph_traj') + (runs ? ' · ' + D.dispName(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : ''), line: { color: col, width: runs ? 3 : 2.4 }, text: Array.from(run.res.t, (v) => BQ.fmt(v, 3)), hovertemplate: 't = %{text} s<br>' + esc(D.dispName(ph.x.name)) + ' = %{x:.4g}<br>' + esc(D.dispName(ph.y.name)) + ' = %{y:.4g}<extra></extra>' });
+    const col = runs ? swColor(s.hi || 0, run.runs.length, dark) : c[0];
+    // animated: the whole trajectory in grey (or not drawn at all: its opacity, so that the axes do not move),
+    // and over it, in colour, the part already travelled
+    if (anim) data.push({ x: X, y: Y, type: 'scatter', mode: 'lines', line: { color: th.muted, width: 1.2 }, opacity: o.full ? 0.5 : 0, showlegend: false, hoverinfo: 'skip' });
+    const part = anim ? travelled(run.res, ph.x.idx, ph.y.idx, o.trace ? s.t : -1) : { x: X, y: Y, tx: Array.from(run.res.t, (v) => BQ.fmt(v, 3)) };
+    drawn.phTrace = data.length;
+    data.push({ x: part.x, y: part.y, type: 'scatter', mode: 'lines', name: t('ph_traj') + (runs ? ' · ' + D.dispName(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : ''), line: { color: col, width: runs ? 3 : 2.4 }, text: part.tx, hovertemplate: 't = %{text} s<br>' + esc(D.dispName(ph.x.name)) + ' = %{x:.4g}<br>' + esc(D.dispName(ph.y.name)) + ' = %{y:.4g}<extra></extra>' });
     data.push({ x: [X[0]], y: [Y[0]], type: 'scatter', mode: 'markers', name: 't = 0', marker: { color: th.paper, size: 9, line: { color: col, width: 2.4 } }, hoverinfo: 'skip' });
     if (run.dyn && run.dyn.eq && ix >= 0 && iy >= 0) data.push({ x: [run.dyn.x[ix]], y: [run.dyn.x[iy]], type: 'scatter', mode: 'markers', name: t('ph_eq'), marker: { color: th.fg, size: 10, symbol: 'x-thin', line: { width: 2.4, color: th.fg } }, hovertemplate: esc(t('ph_eq')) + '<br>%{x:.4g} ; %{y:.4g}<extra></extra>' });
-    const pt = pointShape(run, ph, th);
-    lay.shapes = pt ? [pt] : [];
+    const fr = anim ? phaseFrame(run, th, lay.xaxis.range, lay.yaxis.range, cell) : { shapes: [], annotations: [] };
+    lay.shapes = fr.shapes; lay.annotations = fr.annotations;
     lay.legend = legend(lay.xaxis.range, lay.yaxis.range, [Object.assign(thin(X, Y, 8), { w: 1 })], false, th, cell);
     root.Plotly.react(gP, data, lay, CFG);
     if (!piP) piP = root.PlotInteractions.install([gP], { linkX: false, texts });
     piP.setFitView(gP, { x: xr, y: yr });
-    drawn.ph = ph;
   }
-  function pointShape(run, ph, th) {
-    const A = app(), s = S(), x = A.valueAt(run.res, ph.x.idx, s.t), y = A.valueAt(run.res, ph.y.idx, s.t);
+  /** The part of the trajectory already travelled at instant tt (its last point interpolated). */
+  function travelled(res, ix, iy, tt) {
+    const T = res.t, X = res.Y[ix], Y = res.Y[iy], n = T.length;
+    if (!(tt >= T[0])) return { x: [], y: [], tx: [] };
+    if (tt >= T[n - 1]) return { x: X, y: Y, tx: Array.from(T, (v) => BQ.fmt(v, 3)) };
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= tt) lo = m; else hi = m; }
+    const x = Array.prototype.slice.call(X, 0, lo + 1), y = Array.prototype.slice.call(Y, 0, lo + 1), tx = Array.from(T.subarray ? T.subarray(0, lo + 1) : T.slice(0, lo + 1), (v) => BQ.fmt(v, 3));
+    x.push(app().valueAt(res, ix, tt)); y.push(app().valueAt(res, iy, tt)); tx.push(BQ.fmt(tt, 3));
+    return { x, y, tx };
+  }
+  /** The view that follows the point (« Zoom », as in unditas): centred on it, the wider the farther it is
+   *  from the equilibrium (or from the origin), never tighter than a tenth of the whole trajectory. */
+  function zoomRange(run) {
+    const A = app(), s = S(), p = drawn.ph;
+    if (!p) return null;
+    const x = A.valueAt(run.res, p.x.idx, s.t), y = A.valueAt(run.res, p.y.idx, s.t);
     if (!isFinite(x) || !isFinite(y)) return null;
-    return { type: 'circle', xref: 'x', yref: 'y', xsizemode: 'pixel', ysizemode: 'pixel', xanchor: x, yanchor: y, x0: -6.5, x1: 6.5, y0: -6.5, y1: 6.5, fillcolor: th.dark ? '#fbbf24' : '#f59e0b', line: { color: th.paper, width: 2 } };
+    const hx = Math.max(Math.abs(x - p.ref[0]) * 1.8, p.half[0] * 0.2), hy = Math.max(Math.abs(y - p.ref[1]) * 1.8, p.half[1] * 0.2);
+    return { x: [x - hx, x + hx], y: [y - hy, y + hy] };
+  }
+  /** What moves with the instant shown: the point, the state vector from the origin, the direction it goes. */
+  function phaseFrame(run, th, xr, yr, cell) {
+    const A = app(), s = S(), p = drawn.ph, o = s.lay.ph, res = run.res, te = run.opt.tEnd, tt = Math.min(s.t, te);
+    const x = A.valueAt(res, p.x.idx, tt), y = A.valueAt(res, p.y.idx, tt), out = { shapes: [], annotations: [] };
+    if (!isFinite(x) || !isFinite(y)) return out;
+    const hot = th.dark ? '#fbbf24' : '#f59e0b';
+    out.shapes.push({ type: 'circle', xref: 'x', yref: 'y', xsizemode: 'pixel', ysizemode: 'pixel', xanchor: x, yanchor: y, x0: -6.5, x1: 6.5, y0: -6.5, y1: 6.5, fillcolor: hot, line: { color: th.paper, width: 2 } });
+    const inside = (v, r) => v >= Math.min(r[0], r[1]) && v <= Math.max(r[0], r[1]);
+    // state vector: from the origin, when the origin is in the view
+    if (o.vec && inside(0, xr) && inside(0, yr) && (x !== 0 || y !== 0)) out.annotations.push({ x, y, ax: 0, ay: 0, xref: 'x', yref: 'y', axref: 'x', ayref: 'y', text: '', showarrow: true, arrowhead: 3, arrowsize: 1.2, arrowwidth: 2.4, arrowcolor: hot });
+    // its derivative: the direction of the trajectory, drawn with a fixed length on the screen
+    if (o.dvec) {
+      const h = te / 4000, ta = Math.max(0, tt - h), tb = Math.min(te, tt + h);
+      const dx = (A.valueAt(res, p.x.idx, tb) - A.valueAt(res, p.x.idx, ta)) / (tb - ta), dy = (A.valueAt(res, p.y.idx, tb) - A.valueAt(res, p.y.idx, ta)) / (tb - ta);
+      const W = Math.max(60, cell.clientWidth - 72), H = Math.max(60, cell.clientHeight - 48);
+      const ux = dx / Math.abs(xr[1] - xr[0]) * W, uy = dy / Math.abs(yr[1] - yr[0]) * H, mag = Math.hypot(ux, uy);
+      // (shorter when the point slows down near its rest, so that the arrow does not flicker there)
+      const vmax = drawn.phV || (drawn.phV = maxSpeed(res, p, xr, yr, W, H));
+      if (mag > 1e-9 * (vmax || 1) && isFinite(mag)) {
+        const len = Math.min(W, H) * 0.16 * Math.min(1, 0.35 + 0.65 * mag / (0.25 * vmax || mag));
+        out.annotations.push({ x: x + ux / mag * len / W * Math.abs(xr[1] - xr[0]), y: y + uy / mag * len / H * Math.abs(yr[1] - yr[0]), ax: x, ay: y, xref: 'x', yref: 'y', axref: 'x', ayref: 'y', text: '', showarrow: true, arrowhead: 3, arrowsize: 1.2, arrowwidth: 2, arrowcolor: th.dark ? '#d8a8ff' : '#9c27b0' });
+      }
+    }
+    return out;
+  }
+  function maxSpeed(res, p, xr, yr, W, H) {
+    const T = res.t, X = res.Y[p.x.idx], Y = res.Y[p.y.idx];
+    let m = 0;
+    for (let i = 1; i < T.length; i++) { const dt = T[i] - T[i - 1]; if (dt > 0) { const v = Math.hypot((X[i] - X[i - 1]) / dt / Math.abs(xr[1] - xr[0]) * W, (Y[i] - Y[i - 1]) / dt / Math.abs(yr[1] - yr[0]) * H); if (v > m && isFinite(v)) m = v; } }
+    return m;
   }
 
   // ---------------------------------------------------------------------------------------------------
@@ -505,7 +572,13 @@
       const th = theme(), tb = tab();
       try {
         if (tb === 'time') gT.forEach((gd) => { if (gd.offsetParent !== null && gd.layout && gd.layout.shapes && gd.layout.shapes.length) root.Plotly.relayout(gd, { 'shapes[0].x0': s.t, 'shapes[0].x1': s.t, 'shapes[0].opacity': s.t < te - 1e-9 || s.playing ? 0.55 : 0 }); });
-        else if (tb === 'phase' && drawn.ph && gP.layout) { const p = pointShape(run, drawn.ph, th); if (p && gP.layout.shapes && gP.layout.shapes.length) root.Plotly.relayout(gP, { 'shapes[0].xanchor': p.xanchor, 'shapes[0].yanchor': p.yanchor }); }
+        else if (tb === 'phase' && drawn.ph && gP.layout && s.lay.player) {
+          const o = s.lay.ph, z = o.zoom ? zoomRange(run) : null, fl = gP._fullLayout;
+          const xr = z ? z.x : fl.xaxis.range, yr = z ? z.y : fl.yaxis.range, fr = phaseFrame(run, th, xr, yr, gP.parentNode);
+          const part = travelled(run.res, drawn.ph.x.idx, drawn.ph.y.idx, o.trace ? s.t : -1);
+          root.Plotly.restyle(gP, { x: [part.x], y: [part.y], text: [part.tx] }, [drawn.phTrace]);
+          root.Plotly.relayout(gP, Object.assign({ shapes: fr.shapes, annotations: fr.annotations }, z ? { 'xaxis.range': z.x, 'yaxis.range': z.y } : {}));
+        }
       } catch (e) { /* the plot is being rebuilt */ }
     }
     const now = performance.now();

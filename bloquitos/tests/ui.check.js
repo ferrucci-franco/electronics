@@ -108,17 +108,31 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('the field keeps the focus while typing', await ev(() => document.activeElement.dataset.k) === 'bp-k');
   await pg.click('[data-addparam="K"]'); await wait(120);
   ok('the proposed fix defines it', await ev(() => BQ.app.run.errors.length === 0 && BQ.app.S.model.params.includes('K = 1')));
-  const slide = (v, end) => ev(([v, end]) => { const e = document.querySelector('[data-k="pl-k"]'); e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); if (end) e.dispatchEvent(new Event('change', { bubbles: true })); }, [v, end]);
-  ok('the slider of the parameter is in the block editor', await pg.locator('[data-k="pl-k"]').count() === 1);
-  // (dragged with the mouse: the slider must stay the same element all along)
-  const sb = await pg.locator('[data-k="pl-k"]').boundingBox();
+  ok('the slider of the parameter is in the block editor', await pg.locator('.spring[data-k="pl-k"]').count() === 1);
+  // a spring slider, as in the circuit simulator: pressed anywhere, the value follows the displacement (×10 at the
+  // right end), the element stays the same all along, and the knob comes back to the centre on release
+  const K = () => ev(() => BQ.app.run.pm.vals.get('K').s);
+  const sb = await pg.locator('[data-k="pl-k"]').boundingBox(), half = Math.max(40, (sb.width - 28) / 2), sy = sb.y + sb.height / 2, sx = sb.x + sb.width * 0.3;
   await ev(() => { document.querySelector('[data-k="pl-k"]')._mine = true; });
-  await pg.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await pg.mouse.down();
-  for (let k = 1; k <= 10; k++) { await pg.mouse.move(sb.x + sb.width / 2 + 5 * k, sb.y + sb.height / 2); await wait(25); }
-  await pg.mouse.up(); await wait(80);
-  ok('a slider is dragged in one go', await ev(() => document.querySelector('[data-k="pl-k"]')._mine === true && BQ.app.run.pm.vals.get('K').s > 1.2), await ev(() => BQ.app.run.pm.vals.get('K').s));
-  await slide(1.63); await wait(80); ok('magnetic slider: 1.63 sticks to 1.6', Math.abs(await ev(() => BQ.app.run.pm.vals.get('K').s) - 1.6) < 1e-9);
-  await slide(1.47, true); await wait(80); ok('free between the marks: 1.47 stays', Math.abs(await ev(() => BQ.app.run.pm.vals.get('K').s) - 1.47) < 0.011);
+  await pg.mouse.move(sx, sy); await pg.mouse.down();
+  for (let k = 1; k <= 10; k++) { await pg.mouse.move(sx + 5 * k, sy); await wait(25); }
+  const want = Number(Math.pow(10, 50 / half).toPrecision(3));
+  ok('spring slider: the value follows the displacement, in one go', await ev(() => document.querySelector('[data-k="pl-k"]')._mine === true) && Math.abs(await K() / want - 1) < 0.02, [await K(), want]);
+  ok('the knob shows the displacement', await ev(() => /calc/.test(document.querySelector('[data-k="pl-k"] .sp-knob').style.left)));
+  await pg.mouse.up(); await wait(420);
+  ok('released: the knob is back at the centre, the scale is taken again around the new value', await ev(() => { const e = document.querySelector('[data-k="pl-k"]'); return !e.querySelector('.sp-knob').getAttribute('style') && e._mine === true; }) && +(await ev(() => document.querySelector('[data-k="pl-k"]').dataset.v)) === await K());
+  const hist0 = await ev(() => BQ.app.hist.undo.length), k1 = await K();
+  await pg.mouse.move(sx, sy); await pg.mouse.down(); await pg.mouse.move(sx - half * 0.5, sy, { steps: 6 }); await wait(60);
+  ok('to the left: ÷√10 at half way', Math.abs(await K() / (k1 / Math.sqrt(10)) - 1) < 0.02, await K());
+  await pg.mouse.move(sx - half - 30, sy, { steps: 6 }); await wait(60);
+  ok('the left end is 0', await K() === 0);
+  await pg.mouse.up(); await wait(420);
+  ok('one drag is one step of the history', await ev(() => BQ.app.hist.undo.length) === hist0 + 1);
+  await pg.mouse.move(sx, sy); await pg.mouse.down(); await pg.mouse.move(sx + half * 0.47, sy, { steps: 6 }); await pg.mouse.up(); await wait(420);
+  ok('from 0 the scale is linear', Math.abs(await K() - 0.47) < 0.011, await K());
+  await pg.focus('[data-k="pl-k"]'); await pg.keyboard.press('ArrowRight'); await wait(120);
+  ok('→ on the slider: one notch up (×10^0.1)', Math.abs(await K() - Number((0.47 * Math.pow(10, 0.1)).toPrecision(3))) < 0.02 && await ev(() => BQ.app.S.sel.length === 1), await K());
+  await pg.fill('[data-k="bp-k"]', 'K'); await ev(() => BQ.app.edit('k', (m) => { m.params = m.params.replace(/K = [-0-9.e]+/, 'K = 1.47'); })); await wait(150);
 
   // ---- parameters as a text
   await pg.click('#tabs [data-tab=params]'); await pg.click('[data-pview=texte]'); await wait(80);
@@ -156,6 +170,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const gd = await pg.locator('#gT0').boundingBox();
   await pg.mouse.click(gd.x + gd.width / 2, gd.y + gd.height / 2); await wait(200);
   ok('a click in a plot does not leave its tab', await ev(() => BQ.app.S.plotTab) === 'time');
+  ok('the animation bar is put away at first, and the click in the plot did not move the instant shown', await ev(() => document.getElementById('plPlay').offsetWidth === 0 && !(BQ.app.S.t < BQ.app.run.opt.tEnd)), await ev(() => [document.getElementById('plPlay').offsetWidth, BQ.app.S.t]));
+  await pg.click('#plOn'); await wait(200);
+  ok('its box in the bar of the plots brings it', await ev(() => !document.getElementById('player').hidden && BQ.app.S.lay.player && document.getElementById('plPlay').offsetWidth > 0));
   await pg.click('#plPlay'); await wait(600);
   const tt = await ev(() => BQ.app.S.t); ok('▶ moves the instant shown', tt > 0 && tt < 10, tt);
   await pg.click('#plPlay'); await wait(80);
@@ -193,22 +210,23 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.keyboard.press('Escape');
   // plots and panel can be put away
   const box = (q) => ev((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, q);
-  await pg.click('[data-dockpos=side]'); await wait(250);
+  await pg.click('#layCtl [data-lay=side]'); await wait(250);
   let cvB = await box('#cv'), dkB = await box('#dock');
-  ok('plots beside the diagram', dkB.x >= cvB.r - 1 && dkB.h > cvB.h && dkB.w > 250 && await ev(() => document.querySelector('[data-dockpos=side]').classList.contains('on')), [cvB, dkB]);
+  ok('plots beside the diagram', dkB.x >= cvB.r - 1 && dkB.h > cvB.h && dkB.w > 250 && await ev(() => document.querySelector('#layCtl [data-lay=side]').classList.contains('on') && !document.querySelector('#layCtl [data-lay=bottom]').classList.contains('on')), [cvB, dkB]);
   ok('there the time plots stand one under the other', await ev(() => !document.getElementById('pvTime').classList.contains('side')));
   await pg.click('[data-dockpos=max]'); await wait(250);
   cvB = await box('#cv'); dkB = await box('#dock');
   ok('plots enlarged: they cover the diagram', dkB.x <= cvB.x && dkB.r >= cvB.r && dkB.y <= cvB.y && dkB.b >= cvB.b, [cvB, dkB]);
   await pg.keyboard.press('Escape'); await wait(250);
   ok('Esc puts them back where they were', await ev(() => BQ.app.S.lay.dock === 'side'));
-  await pg.click('[data-dockpos=bottom]'); await wait(250);
+  await pg.click('#layCtl [data-lay=bottom]'); await wait(250);
   cvB = await box('#cv'); dkB = await box('#dock');
   ok('plots under the diagram', dkB.y >= cvB.b - 1 && Math.abs(dkB.w - cvB.w) < 2, [cvB, dkB]);
-  await pg.click('[data-dockpos=off]'); await wait(250);
-  ok('plots hidden: nowhere on the page, the panel keeps its tab, a tab brings them back', await ev(() => !BQ.app.docked() && document.getElementById('plots').offsetParent === null && BQ.app.S.tab !== 'plots' && !document.querySelector('#tabs [data-tab=plots]') && !document.getElementById('dockTab').hidden));
-  await pg.click('#dockTab'); await wait(250);
-  ok('and brought back under the diagram', await ev(() => BQ.app.docked() && BQ.app.S.lay.dock === 'bottom'));
+  const lc0 = await box('#layCtl');
+  await pg.click('#layCtl [data-lay=bottom]'); await wait(250);
+  ok('the button that is pressed hides the plots: they are nowhere on the page, and no tab appears elsewhere', await ev(() => !BQ.app.docked() && document.getElementById('plots').offsetParent === null && BQ.app.S.tab !== 'plots' && !document.querySelector('#tabs [data-tab=plots]') && !document.querySelector('.ftab')));
+  await pg.click('#layCtl [data-lay=bottom]'); await wait(250);
+  ok('the same button brings them back under the diagram', await ev(() => BQ.app.docked() && BQ.app.S.lay.dock === 'bottom'));
   // closing every curve leaves no curve (the automatic choice does not come back)
   const nsig = () => ev(() => document.querySelectorAll('#pChips [data-rmsig]').length);
   const n0 = await nsig();
@@ -216,9 +234,18 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('every curve closed: none is left, and a note says so', n0 > 0 && await nsig() === 0 && await ev(() => !document.getElementById('pNote').hidden && document.getElementById('pvTime').hidden), n0);
   await pg.click('#pNote [data-addsig]'); await wait(120); await pg.click('#menu [data-sig]'); await wait(250);
   ok('a signal chosen from the note is plotted', await nsig() === 1 && await ev(() => !document.getElementById('pvTime').hidden));
-  await pg.click('#panelHide'); await wait(150);
-  ok('panel put away', await ev(() => document.getElementById('panel').offsetWidth === 0));
-  await pg.click('#panelTab'); await wait(150);
+  await pg.click('#layCtl [data-lay=panel]'); await wait(150);
+  ok('panel put away with its button of the header', await ev(() => document.getElementById('panel').offsetWidth === 0));
+  const lc1 = await box('#layCtl');
+  ok('the three buttons did not move', Math.abs(lc1.x - lc0.x) < 0.5 && Math.abs(lc1.y - lc0.y) < 0.5 && Math.abs(lc1.w - lc0.w) < 0.5, [lc0, lc1]);
+  // double click on a block: its properties, the panel coming back
+  p = await center(ids[2]); await pg.mouse.dblclick(p[0], p[1]); await wait(250);
+  ok('a double click on a block opens its properties (the panel comes back)', await ev((id) => document.getElementById('panel').offsetWidth > 200 && BQ.app.S.tab === 'bloc' && BQ.app.S.sel.length === 1 && BQ.app.S.sel[0].b === id && document.activeElement.classList.contains('fld'), ids[2]), await ev(() => [BQ.app.S.tab, BQ.app.S.lay.panel, document.activeElement.className]));
+  await pg.keyboard.press('Escape');
+  await ev(() => { BQ.app.S.tab = 'params'; BQ.app.refresh(); }); await pg.mouse.dblclick(p[0], p[1]); await wait(250);
+  ok('from another tab too', await ev(() => BQ.app.S.tab === 'bloc'));
+  await pg.keyboard.press('Escape');
+  await pg.click('#layCtl [data-lay=panel]'); await wait(150); await pg.click('#layCtl [data-lay=panel]'); await wait(150);
   ok('and brought back', await ev(() => document.getElementById('panel').offsetWidth > 200));
   for (const l of ['en', 'es', 'fr']) { await pg.click('#langs [data-lang=' + l + ']'); await wait(150); ok('language ' + l, await ev(() => document.documentElement.lang) === l); }
   for (const s of ['laplace', 'din', 'temporel']) { await ev((s) => BQ.app.action('style:' + s), s); await wait(100); }
@@ -227,6 +254,31 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const gph = await pg.locator('#gP').boundingBox();
   await pg.mouse.click(gph.x + gph.width * 0.3, gph.y + gph.height * 0.3); await wait(800);
   ok('a click in the phase plane adds a trajectory', await pg.locator('[data-pact=clearextra]').count() === 1);
+  // phase plane, animated as in unditas: the part to come in grey (or not drawn), the travelled part in colour,
+  // the state vector and its derivative, the view that follows the point
+  await ev(() => { BQ.app.setPlayer(true); BQ.plots.setT(0.4 * BQ.app.run.opt.tEnd); }); await wait(500);
+  const phs = () => ev(() => { const g = document.getElementById('gP'), tr = g.data.filter((d) => d.mode === 'lines' && d.x.length > 50); const n = BQ.app.run.res.t.length; return { opts: document.querySelectorAll('#phOpts [data-pho]').length, grey: g.data.some((d) => d.x.length === n && d.opacity === 0.5), hidden: g.data.some((d) => d.x.length === n && d.opacity === 0), part: g.data[g.data.findIndex((d) => d.text)].x.length, n, arrows: (g.layout.annotations || []).length, xr: g.layout.xaxis.range.slice() }; });
+  let ph1 = await phs();
+  ok('animated phase plane: five options, the whole trajectory in grey, the travelled part over it', ph1.opts === 5 && ph1.grey && ph1.part > 5 && ph1.part < ph1.n, ph1);
+  ok('state vector and derivative vector are drawn', ph1.arrows === 2, ph1);
+  await pg.click('[data-pho=full]'); await wait(300);
+  let ph2 = await phs();
+  ok('« Complet » off: the part to come is not drawn, the axes do not move', ph2.hidden && !ph2.grey && Math.abs(ph2.xr[0] - ph1.xr[0]) < 1e-9 && Math.abs(ph2.xr[1] - ph1.xr[1]) < 1e-9, ph2);
+  await pg.click('[data-pho=vec]'); await pg.click('[data-pho=dvec]'); await wait(300);
+  ok('vectors off', (await phs()).arrows === 0);
+  await pg.click('[data-pho=zoom]'); await wait(300);
+  const ph3 = await phs();
+  await ev(() => BQ.plots.setT(0.9 * BQ.app.run.opt.tEnd)); await wait(300);
+  const ph4 = await phs();
+  ok('« Zoom »: the view follows the point and tightens', (ph3.xr[1] - ph3.xr[0]) < (ph1.xr[1] - ph1.xr[0]) && (ph4.xr[1] - ph4.xr[0]) < (ph3.xr[1] - ph3.xr[0]) && ph4.part > ph3.part, [ph1.xr, ph3.xr, ph4.xr]);
+  await ev(() => { Object.assign(BQ.app.S.lay.ph, { full: true, trace: true, vec: true, dvec: true, zoom: false }); BQ.app.setPlayer(false); }); await wait(300);
+  ok('animation off: the whole trajectory in colour, no vector', await ev(() => { const g = document.getElementById('gP'); return g.data[g.data.findIndex((d) => d.text)].x.length === BQ.app.run.res.t.length && !(g.layout.annotations || []).length && !(g.layout.shapes || []).length; }));
+  // constant sampling period, chosen in the Simulation tab
+  await pg.click('#tabs [data-tab=sim]'); await wait(150);
+  ok('results at a constant period: 2001 samples by default', await ev(() => { const r = BQ.app.run.res; return r.t.length === 2001 && r.t[7] === 7 * r.dt; }));
+  await pg.fill('[data-sim=dt]', '0.001'); await wait(400);
+  ok('Δt typed in the Simulation tab is the one of the results (and of the CSV)', await ev(() => { const r = BQ.app.run.res; return r.dt === 0.001 && r.t[1] === 0.001 && r.t.length === Math.round(BQ.app.run.opt.tEnd / 0.001) + 1; }), await ev(() => [BQ.app.run.res.dt, BQ.app.run.res.t.length]));
+  await pg.fill('[data-sim=dt]', ''); await wait(300);
   // measurements: the response with what is measured drawn on it
   await pg.goto(URL + '?ex=msd'); await wait(900);
   await pg.click('[data-ptab=meas]'); await wait(400);

@@ -2,7 +2,7 @@
  * Network first: each load gets the current files (a new version shows without clearing anything); the
  * cache is only the fallback when there is no network, so the app still opens offline once visited.
  * Only requests of this folder are handled. */
-const CACHE = 'bloquitos-v3';
+const CACHE = 'bloquitos-v4';
 const FILES = ['./', 'index.html', 'css/style.css', 'icon.svg',
   'js/vendor/plotly-basic.min.js', 'js/vendor/qrcode.js', 'js/plot-interactions.js', 'js/fullscreen.js',
   'js/expr.js', 'js/units.js', 'js/params.js', 'js/blocks.js', 'js/eig.js', 'js/engine.js', 'js/i18n.js', 'js/draw.js',

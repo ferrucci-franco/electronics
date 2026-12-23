@@ -6,14 +6,14 @@
  *     connects them too, and the app chooses the turns;
  *   - a selected wire: its segments can be dragged; ↺ gives the automatic route back;
  *   - mouse: drag on the background = selection rectangle, wheel = zoom about the pointer (touchpad: two fingers move, pinch zooms), right or middle button = move the view,
- *     double click on the background = whole diagram; finger: drag = move the view, two fingers = zoom,
+ *     double click on the background = whole diagram, double click on a block = its properties; finger: drag = move the view, two fingers = zoom,
  *     double tap = whole diagram. */
 (function (root) {
   'use strict';
   const BQ = root.BQ, D = BQ.draw, t = (...a) => BQ.t(...a), esc = D.esc;
   const app = () => BQ.app, S = () => BQ.app.S;
   const V = { x: 40, y: 40, k: 1 };
-  let svg, world, lw, lb, lo, G = new Map(), R = new Map(), gest = null, pointers = new Map(), clip = null, ptr = null, over = {}, lastBg = null, hoverRaf = 0;
+  let svg, world, lw, lb, lo, G = new Map(), R = new Map(), gest = null, pointers = new Map(), clip = null, ptr = null, over = {}, lastBg = null, lastBlk = null, hoverRaf = 0;
   const snap = (v) => Math.round(v / 10) * 10;
   const ed = BQ.editor = {};
 
@@ -385,7 +385,7 @@
   // ---------------------------------------------------------------------------------------------------
   const under = (e) => hitOf(document.elementFromPoint(e.clientX, e.clientY));
   function onDown(e) {
-    if (e.target.closest('.ctx, .zoomb, .stat, .ftab')) return;
+    if (e.target.closest('.ctx, .zoomb, .stat')) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {                                    // two fingers: zoom and move
       const [a, b] = [...pointers.values()];
@@ -520,7 +520,12 @@
     if (h.sumport) return;
     if (h.b) {
       if (g.shift) { const k = s.sel.findIndex((x) => x.b === h.b); if (k >= 0) s.sel.splice(k, 1); else s.sel.push({ b: h.b }); A.refresh(); }
-      else A.select({ b: h.b }, { open: true });
+      else {
+        // a second click on the same block within a moment: its properties (the panel comes back if it was put away)
+        const now = performance.now(), dbl = lastBlk && lastBlk.id === h.b && now - lastBlk.t < 420;
+        lastBlk = dbl ? null : { id: h.b, t: now };
+        if (dbl) A.openBlock(h.b, !g.touch); else A.select({ b: h.b }, { open: true });
+      }
       return;
     }
     if (h.w) { A.select({ w: h.w }, { open: false, keepTab: true }); return; }
