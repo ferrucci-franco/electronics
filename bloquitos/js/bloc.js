@@ -328,9 +328,9 @@
     const def = BL.DEFS[b.type];
     if (b.type === 'ss' || def.nout(b) !== 1) return '';
     const uerr = b.unit && BQ.units.parse(b.unit).err;
-    return `<div class="row2"><div class="f"><label>${esc(t('b_name'))}</label><input class="fld" data-k="b-name" data-bname="1" value="${esc(b.name || '')}" spellcheck="false" autocapitalize="off" autocomplete="off"></div>
+    return `<div class="bsig"><div class="row2"><div class="f"><label>${esc(t('b_name'))}</label><input class="fld" data-k="b-name" data-bname="1" value="${esc(b.name || '')}" spellcheck="false" autocapitalize="off" autocomplete="off"></div>
       <div class="f"><label>${esc(t('b_unit'))}</label><input class="fld" data-k="b-unit" data-bunit="1" value="${esc(b.unit || '')}" placeholder="${esc(t('b_unit_ph'))}" spellcheck="false" autocapitalize="off" autocomplete="off"></div></div>
-      <div class="upop${S().ed.unitOpen ? ' on' : ''}" data-live="upop">${unitPop(b)}</div><div class="rhint" data-live="uh">${uerr ? `<span class="w">⚠ ${esc(t('unit_unknown', b.unit))}</span>` : ''}</div>`;
+      <div class="upop${S().ed.unitOpen ? ' on' : ''}" data-live="upop">${unitPop(b)}</div><div class="rhint" data-live="uh">${uerr ? `<span class="w">⚠ ${esc(t('unit_unknown', b.unit))}</span>` : ''}</div></div>`;
   }
   panel.tabs.bloc = () => {
     const A = app(), s = S(), b = A.selBlock(), w = A.selWire();
@@ -342,7 +342,8 @@
       const desc = ['src', 'sum', 'ss'].includes(b.type) ? '' : `<p class="bdesc">${esc(t('bd_' + b.type))}</p>`;
       const chr = def.chr || (b.type === 'fn' && +b.p.n <= 1) ? `<div data-live="chr">${charPlot(b)}</div><p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : 'chr_hint'))}</p>` : '';
       const after = b.type === 'fric' || b.type === 'fn';
-      return `<div class="bloc">${head}${errs}${desc}${after ? '' : chr}${EDIT[b.type](b)}${after ? chr : ''}${nameUnit(b)}</div>`;
+      // the name and the unit of the signal that leaves the block come first: they say what the block gives, before how
+      return `<div class="bloc">${head}${errs}${desc}${nameUnit(b)}${after ? '' : chr}${EDIT[b.type](b)}${after ? chr : ''}</div>`;
     }
     if (w) {
       const sb = A.block(w.from[0]), run = A.shown(), i = sb ? sigIdx(sb, w.from[1]) : -1;

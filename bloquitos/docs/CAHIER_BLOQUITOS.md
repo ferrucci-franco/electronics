@@ -838,6 +838,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   - *Barra de los tracés*: botón **✕** junto al de agrandar; se vuelven a mostrar con los botones del encabezado.
   - *Iconos «+», deshacer y rehacer*: dibujados (SVG) en vez de caracteres de la fuente, que quedaban un poco
     por debajo del centro del botón.
+- **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
+  título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
   página; quiero lo mismo aquí»). La publicación escribe el commit del último cambio de la app en
   `version.json`, en `<html data-build>` y como `?v=…` detrás de cada script y hoja de estilos de la página
@@ -851,7 +853,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (128 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (166 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (167 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (93 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.

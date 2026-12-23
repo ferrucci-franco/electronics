@@ -452,6 +452,15 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await ev(() => { BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'texte'; BQ.app.edit('p', (m) => { m.params = '\n' + m.params; }); BQ.app.refresh(); }); await wait(250);
   await pg.click('#pbody .ta'); await pg.keyboard.press('Control+Home'); await wait(250);
   ok('the card of an empty line takes a line apart: name, value, unit, comment', await pg.locator('#pbody .synx > code').count() === 4 && await pg.locator('#pbody .synl').count() === 1 && await ev(() => !/nom = valeur/.test(document.getElementById('pbody').textContent)));
+  // ---- the name and the unit of the output signal come first in the editor of a block, before its settings and its curve
+  await pg.goto(URL + '?ex=ressort'); await wait(900);
+  const order = await ev(() => BQ.app.S.model.blocks.filter((b) => b.type !== 'ss' && BQ.blocks.DEFS[b.type].nout(b) === 1).map((b) => {
+    BQ.app.select({ b: b.id }, { open: true });
+    const top = (q) => { const el = document.querySelector('#pbody ' + q); return el ? el.getBoundingClientRect().top : null; };
+    const nm = top('[data-bname]'), un = top('[data-bunit]'), head = top('.bhead'), rest = [...document.querySelectorAll('#pbody .bloc > *')].filter((el) => !el.matches('.bhead, .bdesc, .bsig, [data-live="berr"]') && el.getBoundingClientRect().height > 0).map((el) => el.getBoundingClientRect().top);
+    return [b.type, nm != null && nm === un && nm > head && rest.length > 0 && rest.every((y) => y > nm)];
+  }));
+  ok('name and unit of the signal are the first fields of every block editor', order.length >= 5 && order.every((o) => o[1]), order);
   // ---- a newer version has been published: a notice offers to reload (js/update.js)
   await pg.goto(URL + '?ex=msd&lang=fr'); await wait(900);
   ok('from the source (no version written, file://) nothing is looked for and nothing is shown', await ev(async () => BQ.update.build() === '' && !BQ.update.supported() && (await BQ.update.check({ force: true })) === null && !document.getElementById('upd')));
