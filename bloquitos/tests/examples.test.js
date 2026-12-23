@@ -66,6 +66,7 @@ const D = BQ.blocks.DEFS, fam = {
   'tab_*': ['bloc', 'params', 'plots', 'sim'], 'style_*': ['temporel', 'laplace', 'din'], 'meth_*': ['auto', 'rk4', 'euler'], 'dom_*': ['all'].concat(BQ.units.DOMAINS),
   'sf_*': [...new Set(Object.values(BQ.blocks.SRC_FIELDS).flat().map((x) => x[0]).filter((x) => x !== 'fT'))].concat(['f', 'T']),
   'dock_*': ['bottom', 'side'],
+  'fx_*': ['sqrt', 'abs', 'sign', 'exp', 'ln', 'log10', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'min', 'max', 'mod', 'floor', 'ceil', 'round', 'step', 'ramp', 'u', 'un', 't', 'arith', 'pow', 'par', 'cmp', 'logic', 'pi', 'e', 'ex1', 'ex2', 'ex3', 'ex4', 'ex5', 'g_var', 'g_op', 'g_const', 'g_fn', 'g_ex'],
   'sh_*': ['steps', 'events', 'methods', 'dt', 'auto', 'rk4', 'euler', 'auto_pro', 'rk4_pro', 'euler_pro', 'auto_con', 'rk4_con', 'euler_con'],
   'errs_*': ['undef', 'cycle', 'dup', 'unit', 'novalue', 'comma', 'syntax'],
   'err_run_*': ['nan', 'diverge', 'toomany', 'stepsmall', 'zeno', 'chatter'],

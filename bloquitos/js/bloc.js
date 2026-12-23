@@ -217,7 +217,7 @@
     src: srcEditor, sum: sumEditor, ss: ssEditor,
     gain: (b) => row(b, 'k', { label: esc(t('lab_gain')) }),
     prod: () => '', div: () => '',
-    fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true }) + `<p class="muted small">${esc(t('fn_help'))}</p>`,
+    fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true }) + `<button class="btn sm fxbtn" data-fxhelp="f">ƒ ${esc(t('fx_open'))}</button>`,
     seuil: (b) => seg(b, 'op', [['>', t('seuil_gt')], ['<', t('seuil_lt')]]) + row(b, 's', { label: esc(t('lab_seuil')) }),
     commut: (b) => row(b, 's', { label: esc(t('lab_seuil')) }),
     integ: (b) => row(b, 'x0', { label: esc(t('lab_x0', D.dispName(b.name || 'x'))), unit: b.unit })
@@ -286,7 +286,38 @@
   // ---------------------------------------------------------------------------------------------------
   // Events
   // ---------------------------------------------------------------------------------------------------
+  // Everything an expression may hold, in a window; a click on a line writes it in the field, at the caret.
+  const FX = [
+    ['fx_g_var', [['u', 'u'], ['u1, u2…', 'u1'], ['t', 't']]],
+    ['fx_g_op', [['+  −  *  /', ''], ['^', '^'], ['( )', '()'], ['<  <=  >  >=  ==  !=', ''], ['&&  ||  !', '']]],
+    ['fx_g_const', [['pi', 'pi'], ['e', 'e']]],
+    ['fx_g_fn', ['sqrt(x)', 'abs(x)', 'sign(x)', 'exp(x)', 'ln(x)', 'log10(x)', 'sin(x)', 'cos(x)', 'tan(x)', 'asin(x)', 'acos(x)', 'atan(x)', 'atan2(y, x)', 'sinh(x)', 'cosh(x)', 'tanh(x)', 'min(a, b)', 'max(a, b)', 'mod(a, b)', 'floor(x)', 'ceil(x)', 'round(x)', 'step(x)', 'ramp(x)'].map((f) => [f, f.replace(/\(.*$/, '()')])],
+    ['fx_g_ex', [['u^2', 'u^2'], ['u1*cos(u2)', 'u1*cos(u2)'], ['u*(t > 2)', 'u*(t > 2)'], ['min(max(u, -1), 1)', 'min(max(u, -1), 1)'], ['sign(u)*sqrt(abs(u))', 'sign(u)*sqrt(abs(u))']]],
+  ];
+  const fxKey = (code) => 'fx_' + (code.replace(/\(.*$/, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'x');
+  const FXK = { 'u': 'fx_u', 'u1, u2…': 'fx_un', 't': 'fx_t', '+  −  *  /': 'fx_arith', '^': 'fx_pow', '( )': 'fx_par', '<  <=  >  >=  ==  !=': 'fx_cmp', '&&  ||  !': 'fx_logic', 'pi': 'fx_pi', 'e': 'fx_e', 'u^2': 'fx_ex1', 'u1*cos(u2)': 'fx_ex2', 'u*(t > 2)': 'fx_ex3', 'min(max(u, -1), 1)': 'fx_ex4', 'sign(u)*sqrt(abs(u))': 'fx_ex5' };
+  function fxWindow(key) {
+    const A = app(), f = document.querySelector(`#pbody [data-k="bp-${key}"]`);
+    S().ed.fx = { key, pos: f && f.selectionStart != null ? f.selectionStart : null, end: f && f.selectionEnd != null ? f.selectionEnd : null };
+    const line = ([code, ins]) => { const tag = ins ? 'button' : 'div'; return `<${tag} class="fxi"${ins ? ` data-fxins="${esc(ins)}"` : ''}><code>${esc(code)}</code><span>${esc(t(FXK[code] || fxKey(code)))}</span></${tag}>`; };
+    A.modal(`<div class="mhead"><h2>${esc(t('fx_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
+      <p class="muted">${esc(t('fx_intro'))}</p><div class="fxw">${FX.map(([g, items]) => `<h3>${esc(t(g))}</h3><div class="fxg">${items.map(line).join('')}</div>`).join('')}</div>`);
+  }
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest && e.target.closest('#mbox [data-fxins]');
+    if (!el) return;
+    const A = app(), b = A.selBlock(), fx = S().ed.fx;
+    if (!b || !fx) return;
+    const v = String(b.p[fx.key] == null ? '' : b.p[fx.key]), ins = el.dataset.fxins, a = fx.pos == null ? v.length : Math.min(fx.pos, v.length), z = fx.end == null ? a : Math.min(Math.max(fx.end, a), v.length);
+    // a function takes what was selected as its argument; the caret ends inside its parentheses
+    const call = /\(\)$/.test(ins) && ins.length > 2, sel = v.slice(a, z), txt = call ? ins.slice(0, -1) + sel + ')' : ins, caret = a + (call ? txt.length - 1 : txt.length);
+    A.closeModal();
+    A.edit(t('act_edit'), () => { b.p[fx.key] = v.slice(0, a) + txt + v.slice(z); }, null, { hard: true });
+    const f = document.querySelector(`#pbody [data-k="bp-${fx.key}"]`);
+    if (f) { f.focus(); try { f.setSelectionRange(caret, caret); } catch (err) { /* not a text field */ } }
+  });
   panel.on('click', (e) => {
+    { const fh = e.target.closest('[data-fxhelp]'); if (fh) { fxWindow(fh.dataset.fxhelp); return true; } }
     const A = app(), s = S(), b = A.selBlock(), q = (sel) => e.target.closest(sel);
     if (!b || s.tab !== 'bloc') return;
     let el;

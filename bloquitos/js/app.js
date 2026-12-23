@@ -283,9 +283,14 @@
     }).join('');
     app.fixStrip();
   };
-  /** Some browsers draw the scrollbar over the content (Edge and Chrome on Windows 11): room is kept for it
-   *  under the names of the blocks, when the strip does scroll. */
-  app.fixStrip = () => { const st = $('#palStrip'); st.classList.remove('ovl'); st.classList.toggle('ovl', st.scrollWidth > st.clientWidth + 1 && st.offsetHeight - st.clientHeight < 3); };
+  /** The scrollbar of the palette (the app's own: see the style sheet): where the strip is, and how much of it shows. */
+  app.fixStrip = () => {
+    const st = $('#palStrip'), bar = $('#palBar'), th = $('#palThumb'), over = st.scrollWidth - st.clientWidth;
+    bar.classList.toggle('off', over <= 1);
+    if (over <= 1) return;
+    const W = bar.clientWidth, w = Math.max(36, W * st.clientWidth / st.scrollWidth);
+    th.style.width = w + 'px'; th.style.left = (W - w) * st.scrollLeft / over + 'px';
+  };
   /** Wide screens show the plots beside the diagram, so that the parameters and the curves are seen together:
    *  under it ('bottom'), to its right ('side'), over it ('max') or not at all ('off'). On the other screens
    *  the plots are a tab of the panel. */
@@ -422,6 +427,30 @@
     el.style.top = Math.min(r.bottom + 6, window.innerHeight - el.offsetHeight - 8) + 'px';
     el.style.left = Math.max(8, Math.min(r.right - el.offsetWidth, window.innerWidth - el.offsetWidth - 8)) + 'px';
   }
+  /** Right click on the tab of a diagram. */
+  function tabMenu(k, x, y) {
+    const el = $('#menu'), n = app.tabs.length;
+    const item = (act, label, off) => `<button data-tabact="${act}:${k}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
+    el.innerHTML = item('rename', t('tab_rename')) + item('dup', t('tab_dup')) + '<hr>' + item('close', t('tab_close')) + item('others', t('tab_close_others'), n < 2) + item('all', t('tab_close_all'));
+    el.hidden = false;
+    el.style.top = Math.min(y + 2, window.innerHeight - el.offsetHeight - 8) + 'px';
+    el.style.left = Math.max(8, Math.min(x, window.innerWidth - el.offsetWidth - 8)) + 'px';
+  }
+  /** Several tabs closed at once (all but `keep`, or all of them); asked first when a diagram would be lost. */
+  app.closeTabs = (keep) => {
+    keepTab();
+    const gone = app.tabs.filter((tb, k) => k !== keep), full = gone.filter((tb) => tb.model.blocks.length).length;
+    if (!gone.length) return;
+    const go = () => {
+      app.closeModal();
+      app.tabs = keep == null ? [{ model: app.normalize(app.blank()) }] : [app.tabs[keep]];
+      showTab(0);
+    };
+    if (!full) return go();
+    app.modal(`<div class="mhead"><h2>${esc(t('tab_close_n', full))}</h2></div><p class="muted">${esc(t('tab_close_note_n'))}</p><div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn danger" id="tabCloseOk">${esc(t('tab_close'))}</button></div>`);
+    $('#tabCloseOk').onclick = go;
+  };
+  app.dupTab = (k) => { keepTab(); const m = JSON.parse(JSON.stringify(app.tabs[k].model)); m.name = (m.name || t('untitled')) + ' ' + t('tab_copy'); app.newTab(m); };
   const closeMenu = () => { $('#menu').hidden = true; };
   app.modal = (html) => { $('#mbox').innerHTML = html; $('#modal').hidden = false; };
   app.closeModal = () => { $('#modal').hidden = true; $('#mbox').innerHTML = ''; };
@@ -522,6 +551,16 @@
       if (lg) { app.setLang(lg.dataset.lang); closeMenu(); return; }
       const ex = e.target.closest('[data-example]');
       if (ex) { app.closeModal(); app.openModel(BQ.examples.list()[+ex.dataset.example].build()); return; }
+      const ta = e.target.closest('[data-tabact]');
+      if (ta) {
+        const [act, ks] = ta.dataset.tabact.split(':'), k = +ks; closeMenu();
+        if (act === 'rename') { if (k !== app.tabIdx) app.switchTab(k); app.renameTab(k); }
+        else if (act === 'dup') app.dupTab(k);
+        else if (act === 'close') app.closeTab(k);
+        else if (act === 'others') app.closeTabs(k);
+        else if (act === 'all') app.closeTabs(null);
+        return;
+      }
       const cx = e.target.closest('[data-ctabx]');
       if (cx) { app.closeTab(+cx.dataset.ctabx); return; }
       const ct = e.target.closest('[data-ctab]');
@@ -553,7 +592,30 @@
     document.addEventListener('beforeinput', (e) => { if (e.inputType === 'historyUndo') { e.preventDefault(); app.undo(); } else if (e.inputType === 'historyRedo') { e.preventDefault(); app.redo(); } }, true);
     let wasDocked = app.wide();
     window.addEventListener('resize', () => { const d = app.wide(); if (d !== wasDocked) { wasDocked = d; if (d && S.tab === 'plots') S.tab = 'bloc'; app.refresh(); } BQ.editor.resize(); BQ.plots.resize(); app.fixStrip(); });
-    if (root.ResizeObserver) { let w0 = 0; new ResizeObserver(() => { const w = $('#palStrip').clientWidth; if (w !== w0) { w0 = w; app.fixStrip(); } }).observe($('#palStrip')); }
+    if (root.ResizeObserver) new ResizeObserver(() => app.fixStrip()).observe($('#palStrip'));
+    $('#palStrip').addEventListener('scroll', () => app.fixStrip(), { passive: true });
+    {
+      // the thumb is dragged; a press on the track brings the strip there
+      const bar = $('#palBar'), st = $('#palStrip');
+      let g = null;
+      const to = (x) => { const r = bar.getBoundingClientRect(), w = $('#palThumb').offsetWidth, over = st.scrollWidth - st.clientWidth; st.scrollLeft = over * Math.max(0, Math.min(1, (x - r.left - g.off) / Math.max(1, r.width - w))); };
+      bar.addEventListener('pointerdown', (e) => {
+        const tr = $('#palThumb').getBoundingClientRect(), on = e.target.id === 'palThumb';
+        g = { id: e.pointerId, off: on ? e.clientX - tr.left : tr.width / 2 };
+        bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); e.preventDefault();
+        if (!on) to(e.clientX);
+      });
+      bar.addEventListener('pointermove', (e) => { if (g && g.id === e.pointerId) to(e.clientX); });
+      const end = (e) => { if (g && g.id === e.pointerId) { g = null; bar.classList.remove('drag'); } };
+      bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+    }
+    // The right button belongs to the app: no browser menu (reload, « view source »…) over the diagram, the plots
+    // or the panel. Text fields keep theirs, for copy and paste. The tabs of the diagrams have a menu of their own.
+    document.addEventListener('contextmenu', (e) => {
+      const ct = e.target.closest && e.target.closest('#tabbar [data-ctab]');
+      if (ct && !e.target.closest('input')) { e.preventDefault(); tabMenu(+ct.dataset.ctab, e.clientX, e.clientY); return; }
+      if (!(e.target.closest && e.target.closest('input:not([type=range]):not([type=checkbox]), textarea, [contenteditable]'))) e.preventDefault();
+    });
     if (root.AppFullscreen) app.fs = root.AppFullscreen.install({ button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen'), exitFullscreen: t('exit_fullscreen'), exitPill: t('exit_pill') }) });
     // palette: a tap adds the block in the middle of the view; dragging it out of the palette places it
     $('#pal').addEventListener('pointerdown', (e) => {

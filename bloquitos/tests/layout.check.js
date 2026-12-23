@@ -206,6 +206,8 @@ const SCREENS = [
   ['hardening spring: the function block', async (pg) => { await ex(pg, 6); await sel(pg, 'b7'); }, 'body'],
   ['simulation: dynamics unfolded', async (pg) => { await ex(pg, 0); await tab(pg, 'sim', {}); await pg.evaluate(() => { BQ.app.S.ed.dynOpen = true; BQ.panel.render(); }); }, panelRoot, async (pg) => pg.evaluate(() => { BQ.app.S.ed.dynOpen = false; })],
   ['window: how the simulation is computed', async (pg) => { await tab(pg, 'sim', {}); await pg.evaluate(() => document.querySelector('[data-simhelp]').click()); }, '#mbox'],
+  ['window: functions and operators', async (pg) => { await ex(pg, 6); await pg.evaluate(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'fn'); BQ.app.select({ b: b.id }, { open: true }); BQ.app.S.sheet = 'full'; BQ.app.refresh(); document.querySelector('#pbody [data-fxhelp]').click(); }); }, '#mbox'],
+  ['menu of a tab', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const el = document.querySelector('#tabbar [data-ctab]'), r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.top + 8 })); }); }, '#menu'],
   ['window: examples', async (pg) => { await pg.evaluate(() => BQ.app.action('examples')); }, '#mbox'],
   ['window: share', async (pg) => { await pg.evaluate(() => BQ.app.action('share')); await pg.waitForTimeout(400); }, '#mbox'],
   ['style: Laplace', async (pg) => { await pg.evaluate(() => { BQ.app.action('style:laplace'); }); }, 'body'],

@@ -783,8 +783,18 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   mueven), **Trace** (la parte recorrida, en color), **x→** (vector de estado desde el origen), **dx/dt**
   (vector derivada, de largo fijo en pantalla) y **Zoom** (la vista sigue al punto y se cierra cuando se
   acerca al equilibrio, o al origen si no hay equilibrio; el campo de vectores no se dibuja en ese modo).
-- **Paleta**: los nombres largos de los bloques van en dos líneas, y queda lugar bajo ellos para la barra de
-  desplazamiento que Edge y Chrome dibujan encima del contenido en Windows 11 (pedido tras la prueba).
+- **Paleta** (pedidos tras la prueba): los nombres largos de los bloques van en dos líneas; las cuatro
+  familias van **de a dos** (2 × 2), lo que deja más lugar a los bloques; la franja tiene **su propia barra de
+  desplazamiento, siempre visible** cuando hay bloques fuera de la vista (Firefox y Edge esconden la suya, y
+  no quedaba señal de que la franja seguía a la derecha): se arrastra, y la rueda sobre la franja también
+  la mueve.
+- **Botón derecho** (pedido): el menú del navegador ya no aparece en ningún lugar de la app, salvo en los
+  campos de texto (copiar, pegar). Sobre la pestaña de un esquema abre un menú propio: Renommer, Dupliquer,
+  Fermer, Fermer les autres, Tout fermer (los dos últimos preguntan antes si se perdería un esquema).
+- **Bloque Fonction** (pedido): en lugar de una línea de ejemplos, un botón abre una ventana con todo lo que
+  una expresión puede contener (variables, operadores, constantes, las 24 funciones con una frase cada una,
+  ejemplos); un clic en una línea la escribe en el campo, en el lugar del cursor (una función envuelve lo
+  que estaba seleccionado).
 - **Simulation**: durée, Automatique (Dormand–Prince con eventos), RK4, Euler, tarjeta Dynamique
   (linealización, A, valores propios, ω₀, ξ, τ), **plegada por defecto** (pedido). Un **«?»** junto a
   «Méthode» y a «Dernier calcul» abre una ventana que explica, para quien no los conoce, qué son los pasos y
@@ -804,8 +814,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   rigidez crece y el alargamiento nunca pasa de xmax), **deux masses, trois ressorts** (dos paredes, fuerza en
   la primera masa, rozamiento viscoso c1 y c2 para que se detenga, en bloques) (los dos pedidos tras la prueba), deux masses couplées (ecuaciones).
 - **Tests**: `tests/engine.test.js` (128 verificaciones contra soluciones exactas), `tests/examples.test.js`
-  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (111 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (83 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (126 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (85 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

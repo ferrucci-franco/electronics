@@ -196,9 +196,21 @@ svg.placing{cursor:copy}
 
 /* ---------- palette ---------- */
 .pal{flex:none; display:flex; align-items:center; gap:8px; padding:6px 10px; padding-bottom:max(6px, env(safe-area-inset-bottom)); background:var(--panel); border-top:1px solid var(--line); min-width:0}
-#palFam{flex:none}
-.strip{flex:1 1 auto; min-width:0; display:flex; gap:4px; overflow-x:auto; padding-bottom:2px; touch-action:pan-x}
-@media (hover:hover) and (pointer:fine){ .strip.ovl{padding-bottom:13px} }
+/* the four families, two by two: more room for the blocks */
+#palFam{flex:none; display:grid; grid-template-columns:auto auto}
+#palFam button{border-left:0; min-height:28px; padding:4px 10px}
+#palFam button:nth-child(2n){border-left:1px solid var(--line)}
+#palFam button:nth-child(n+3){border-top:1px solid var(--line)}
+.stripw{flex:1 1 auto; min-width:0; display:flex; flex-direction:column}
+.strip{min-width:0; display:flex; gap:4px; overflow-x:auto; padding-bottom:2px; touch-action:pan-x; scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+/* The scrollbar of the palette is drawn by the app, always there when blocks are out of sight: browsers that
+   hide their own scrollbars (Firefox, Edge on Windows 11) left no sign that the strip goes on to the right. */
+.sbar{flex:none; position:relative; height:8px; margin:3px 2px 0; border-radius:4px; background:var(--line); touch-action:none; cursor:pointer}
+.sbar.off{visibility:hidden}
+.sbar i{position:absolute; top:0; height:100%; border-radius:4px; background:var(--muted); opacity:.75; cursor:grab}
+.sbar.drag i{background:var(--accent); opacity:1; cursor:grabbing}
+@media (hover:hover){ .sbar i:hover{background:var(--accent); opacity:1} }
 .pitem{flex:none; width:78px; height:64px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; border:1px solid transparent; background:none; border-radius:10px; padding:3px 2px; touch-action:pan-x}
 .pitem:hover{background:var(--accent-soft); border-color:var(--line)}
 .pitem.on{background:var(--accent-soft); border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
@@ -311,6 +323,14 @@ table.mat{border-collapse:collapse; font-family:var(--mono); font-size:12px; dis
 /* « ? »: a word explained in a window */
 .qm{border:1px solid var(--line); background:var(--card); color:var(--accent); border-radius:50%; width:20px; height:20px; padding:0; font-size:12px; font-weight:700; line-height:1; vertical-align:1px; margin-left:4px}
 @media (hover:hover){ .qm:hover{border-color:var(--accent); background:var(--accent-soft)} }
+.fxw h3{margin:12px 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted)} .fxw h3:first-child{margin-top:0}
+.fxg{display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:4px 10px}
+.fxi{display:grid; grid-template-columns:minmax(92px, auto) 1fr; gap:10px; align-items:baseline; border:1px solid transparent; background:none; border-radius:8px; padding:5px 8px; text-align:left; min-height:32px; color:var(--fg)}
+.fxi code{font-family:var(--mono); font-size:13px; font-weight:600; color:var(--accent); white-space:nowrap}
+.fxi span{font-size:13px; color:var(--muted)}
+button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:var(--accent); background:var(--accent-soft)} }
+.fxbtn{margin-top:6px}
+@media (max-width:520px){ .fxg{grid-template-columns:1fr} .fxi{grid-template-columns:1fr; gap:1px} .fxi code{white-space:normal; overflow-wrap:anywhere} }
 .shelp h3{margin:14px 0 4px; font-size:15px} .shelp h3:first-child{margin-top:0}
 .shelp p{margin:0 0 6px; line-height:1.45}
 .shm{border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:6px 0; background:var(--card)}
@@ -546,14 +566,14 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
   .ptabs .sheetbtn{display:inline-flex; flex:none}
   .app[data-sheet=full] .sheetbtn{transform:rotate(180deg)}
   .pal{padding:4px 6px; gap:6px}
-  #palFam button{padding:5px 7px; font-size:12px}
+  #palFam button{padding:4px 7px; font-size:12px}
   .pitem{width:64px; height:58px}
   .toast{bottom:calc(var(--sheet-h) + 14px)}
   .gut{width:112px}
 }
 @media (max-width:360px){ #tabs button{font-size:12.5px; padding-left:3px; padding-right:3px} .ptabs{padding-left:6px; padding-right:6px; gap:4px} .sheetbtn{width:30px} .pbar .seg button{padding:5px 6px; font-size:12px} }
 @media (max-height:640px) and (orientation:portrait){ .app[data-sheet=half]{--sheet-h:52%} .app[data-sheet=half][data-paneltab=plots]{--sheet-h:70%} }
-@media (max-width:420px){ #palFam{display:grid; grid-template-columns:1fr 1fr; border-radius:9px} #palFam button{min-height:26px; padding:3px 6px; font-size:11.5px; border-left:0} .brand-name{display:none} }
+@media (max-width:420px){ #palFam{border-radius:9px} #palFam button{min-height:26px; padding:3px 6px; font-size:11.5px} .brand-name{display:none} }
 @media (max-height:500px){ .hdr{min-height:42px; padding-top:3px; padding-bottom:3px} .pitem{height:50px} .pitem span{display:none} }
 @media (pointer:coarse){
   :root{--lh:25px}
