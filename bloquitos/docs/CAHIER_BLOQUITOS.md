@@ -701,7 +701,7 @@ Abierto (con valor por defecto, no bloquea):
 
 La app está en `electronics/bloquitos/` (https://ferrucci-lab.com/bloquitos/). Se hizo de una vez, sin pasar
 por las fases del §14: lo que sigue reemplaza la columna «Terminado cuando» de esa tabla. Después de probarla,
-Franco pidió 16 cambios y, una vez publicados, otras dos tandas (5 y 8) **[F]**; están incorporados y marcados abajo con
+Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F]**; están incorporados y marcados abajo con
 «(pedido tras la prueba)».
 
 ### 16.1 Hecho
@@ -741,7 +741,13 @@ Franco pidió 16 cambios y, una vez publicados, otras dos tandas (5 y 8) **[F]**
   **deslizadores de resorte** como en circuit-simulator (§5.8; pedido tras la prueba, en lugar de los de
   graduaciones imantadas), **barrido** (plage o liste, log, hasta 20 corridas) con deslizador de la curva
   resaltada. Tras la prueba: el panel ya no reconstruye el control que se está usando, el barrido tiene una
-  tarjeta cerrada con «Arrêter» en su encabezado, y su signo son unos ejes con tres curvas.
+  tarjeta cerrada con «Arrêter» en su encabezado, y su signo son unos ejes con tres curvas. **La vista Liste
+  edita todo** (pedido: «en modo lista casi nada funciona»): el nombre (un clic sobre él; el nombre nuevo
+  reemplaza al anterior en las demás líneas, en los bloques y en el barrido), la descripción, el valor (un
+  número, o una expresión: la línea pasa a ser calculada), la expresión de una línea calculada, la unidad
+  (vaciar el campo la quita), y cada línea se borra con su ✕ (Ctrl+Z la devuelve). Una línea con error se
+  corrige ahí mismo. «Ajouter un paramètre» deja el nombre listo para escribir. En la vista Texte, un rango de
+  barrido largo ya no empuja el botón de su línea fuera del margen.
 - **Unidades** (§7.1–7.3): catálogo por dominio, unidades compuestas y prefijos, buscador en tres idiomas.
 - **Tracés**: Temps (un gráfico por unidad, hasta tres; **lado a lado** cuando la franja es ancha, uno bajo
   otro si no; clic = instante mostrado), Plan de phase (campo de vectores y clic = nueva trayectoria cuando el
@@ -754,13 +760,23 @@ Franco pidió 16 cambios y, una vez publicados, otras dos tandas (5 y 8) **[F]**
   **Mesures muestra la respuesta con las medidas dibujadas encima**: valor final, banda de ±5 % y el instante en
   que la curva entra para quedarse, dépassement D, pseudo-período T_p entre las dos primeras crestas, máximo; la
   fila elegida en la tabla es la que va en color. Con barrido, al lado va la medida contra el parámetro.
+  Después Franco juzgó la vista confusa donde no se aplica (ejemplo del resorte con tope: «ni habría que
+  poner las medidas»), así que **Mesures ya no es una pestaña por defecto**: se enciende en el menú («Onglet
+  Mesures») o con `?plot=meas`. Y no dice nada donde no vale: sin régimen permanente al final (último décimo
+  dentro del 2 % de la excursión y último cuarto dentro del 5 %) no mide nada y lo dice; la columna «théorie»
+  solo aparece para un sistema lineal de dos estados (misma matriz A lejos del equilibrio) y solo junto a una
+  medida; el gráfico contra el parámetro, solo con dos corridas medidas o más.
+  El **plano de fase no lleva leyenda** (pedido), y los avisos propios de Plotly («Double-click to zoom back
+  out») están apagados.
 - **Disposición** (pedido tras la prueba; segunda versión, la primera con pestañitas flotantes confundía): tres
   botones **en el encabezado, siempre en el mismo lugar**, junto a pantalla completa: tracés bajo el esquema,
-  tracés al costado del esquema, panel. El que está apretado muestra el estado; volver a apretarlo oculta
-  (los tracés ocultos no aparecen en ningún otro lado). Bajo el esquema los gráficos van lado a lado; al
-  costado, uno bajo otro con el tiempo alineado. El borde entre esquema y tracés se arrastra. En la barra de
-  los tracés queda un solo botón, **agrandar** (cubren el esquema; el mismo botón o Esc los devuelve). En
-  pantallas de menos de 1100 px los tracés son una pestaña del panel y solo queda el botón del panel.
+  tracés al costado del esquema, panel. Cada uno es un dibujito de la ventana, ancho y en color: la parte que
+  representa va **rellena** (azul los tracés, violeta el panel) cuando se ve y solo **punteada** cuando está
+  oculta; volver a apretarlo oculta (los tracés ocultos no aparecen en ningún otro lado). Bajo el esquema los
+  gráficos van lado a lado; al costado, uno bajo otro con el tiempo alineado. El borde entre esquema y tracés
+  se arrastra. En la barra de los tracés queda un solo botón, **agrandar** (cubren el esquema; el mismo botón o
+  Esc los devuelve). En pantallas de menos de 1100 px los tracés son una pestaña del panel y solo queda el
+  botón del panel. Las pestañas del panel (Bloc, Paramètres, Simulation) ocupan todo su ancho.
 - **Doble clic o doble toque en un bloque**: abre sus propiedades (pestaña Bloc; el panel vuelve si estaba
   oculto; con ratón, el primer campo queda listo para escribir) (pedido tras la prueba).
 - **Barra de animación** (⟲ ▶, instante mostrado) **oculta por defecto**: se enciende con la casilla
@@ -774,7 +790,10 @@ Franco pidió 16 cambios y, una vez publicados, otras dos tandas (5 y 8) **[F]**
 - **Paleta**: los nombres largos de los bloques van en dos líneas, y queda lugar bajo ellos para la barra de
   desplazamiento que Edge y Chrome dibujan encima del contenido en Windows 11 (pedido tras la prueba).
 - **Simulation**: durée, Automatique (Dormand–Prince con eventos), RK4, Euler, tarjeta Dynamique
-  (linealización, A, valores propios, ω₀, ξ, τ). **Resultados muestreados a paso constante, como OpenModelica**
+  (linealización, A, valores propios, ω₀, ξ, τ), **plegada por defecto** (pedido). Un **«?»** junto a
+  «Méthode» y a «Dernier calcul» abre una ventana que explica, para quien no los conoce, qué son los pasos y
+  los eventos, los tres métodos con sus ventajas e inconvenientes, y el paso de muestreo (pedido). Las notas
+  de la pestaña quedaron en una frase simple (la de «como OpenModelica» no le decía nada a un estudiante). **Resultados muestreados a paso constante, como OpenModelica**
   (pedido tras la prueba, para poder calcular una FFT): solo quedan los instantes k·Δt, con Δt = durée / 2000
   por defecto o el «Pas d'échantillonnage Δt» que se escriba (entre 10 y 200 000 puntos); en un instante donde
   algo salta, la muestra es el valor después del salto. El solver sigue deteniéndose exactamente en cada
@@ -789,8 +808,8 @@ Franco pidió 16 cambios y, una vez publicados, otras dos tandas (5 y 8) **[F]**
   rigidez crece y el alargamiento nunca pasa de xmax), **deux masses, trois ressorts** (dos paredes, fuerza en
   la primera masa, rozamiento viscoso c1 y c2 para que se detenga, en bloques) (los dos pedidos tras la prueba), deux masses couplées (ecuaciones).
 - **Tests**: `tests/engine.test.js` (128 verificaciones contra soluciones exactas), `tests/examples.test.js`
-  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (94 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (82 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  (ejemplos en los tres idiomas y textos de la interfaz), `tests/ui.check.js` (116 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (84 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 
@@ -825,3 +844,7 @@ Franco pidió 16 cambios y, una vez publicados, otras dos tandas (5 y 8) **[F]**
 - El texto de un bloque no gira con él (queda legible); giran sus puertos, el triángulo de la ganancia en
   estilo Laplace y el símbolo del conmutador.
 - El signo ∫ del integrador es un trazo dibujado, no un carácter: cada fuente lo ponía a otra altura.
+- **Una sola familia tipográfica** (pedido: la cursiva serif mezclada con la sans quedaba fea): los nombres van
+  en la cursiva de la misma sans del resto; ya no hay serif, ni monoespaciada en el esquema ni en las tablas
+  (los números se alinean con cifras tabulares). La monoespaciada queda solo donde se escribe código: el
+  texto de Paramètres y los campos de expresión.

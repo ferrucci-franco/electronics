@@ -134,6 +134,39 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('→ on the slider: one notch up (×10^0.1)', Math.abs(await K() - Number((0.47 * Math.pow(10, 0.1)).toPrecision(3))) < 0.02 && await ev(() => BQ.app.S.sel.length === 1), await K());
   await pg.fill('[data-k="bp-k"]', 'K'); await ev(() => BQ.app.edit('k', (m) => { m.params = m.params.replace(/K = [-0-9.e]+/, 'K = 1.47'); })); await wait(150);
 
+  // ---- a parameter is deleted from the list
+  await pg.click('#tabs [data-tab=params]'); await pg.click('[data-pview=liste]'); await wait(120);
+  await ev(() => BQ.app.edit('p', (m) => { m.params += '\nzz = 3 [s]'; })); await wait(200);
+  const np = await ev(() => BQ.app.run.pm.Ls.filter((L) => L.kind === 'assign').length);
+  ok('each line of the list has its delete button', await ev(() => document.querySelectorAll('.plist .lrow .ldel').length === document.querySelectorAll('.plist .lrow').length && document.querySelectorAll('.plist .ldel').length > 0));
+  await pg.click('.plist .lrow:last-of-type .ldel'); await wait(250);
+  ok('the button removes the parameter', await ev(() => !BQ.app.S.model.params.includes('zz') && !BQ.app.run.pm.defs.has('zz')) && await ev(() => BQ.app.run.pm.Ls.filter((L) => L.kind === 'assign').length) === np - 1);
+  await pg.keyboard.press('Control+z'); await wait(200);
+  ok('Ctrl+Z brings it back', await ev(() => BQ.app.run.pm.defs.has('zz')));
+  await pg.click('.plist .lrow:last-of-type .ldel'); await wait(250);
+  // ---- the list edits every part of a line: name (everywhere it is used), description, unit, value or expression
+  const line = (re) => ev((src) => BQ.app.S.model.params.split('\n').find((l) => new RegExp(src).test(l)) || null, re.source);
+  const kUse = await ev(() => BQ.app.S.model.blocks.filter((b) => Object.values(b.p).some((v) => v === 'K')).length);
+  await pg.click('.plist [data-lfe^="name:"] >> nth=-1'); await wait(100);
+  await pg.keyboard.type('Kp'); await pg.keyboard.press('Enter'); await wait(250);
+  ok('rename in the list: the line, and the block that used the name', kUse > 0 && !!(await line(/^Kp\s*=/)) && !(await line(/^K\s*=/)) && await ev(() => BQ.app.S.model.blocks.filter((b) => Object.values(b.p).some((v) => v === 'Kp')).length) === kUse && await ev(() => BQ.app.run.errors.length === 0), await ev(() => BQ.app.S.model.params));
+  await pg.fill('.plist .lrow:last-of-type .lunit', 'N/m'); await pg.keyboard.press('Enter'); await wait(200);
+  ok('a unit is added from the list', /^Kp\s*=\s*[-0-9.]+ \[N\/m\]/.test(await line(/^Kp/)), await line(/^Kp/));
+  await pg.fill('.plist .lrow:last-of-type .lcom', 'raideur du ressort'); await pg.keyboard.press('Enter'); await wait(200);
+  ok('and a description', /\[N\/m\]\s+% raideur du ressort$/.test(await line(/^Kp/)), await line(/^Kp/));
+  await pg.fill('.plist .lrow:last-of-type .lunit', ''); await pg.keyboard.press('Enter'); await wait(200);
+  ok('the unit is removed by emptying its field, the description stays', /^Kp\s*=\s*[-0-9.]+\s+% raideur du ressort$/.test(await line(/^Kp/)), await line(/^Kp/));
+  await pg.fill('.plist .lrow:last-of-type .num', '2*3'); await pg.keyboard.press('Enter'); await wait(250);
+  ok('an expression typed as the value: the line becomes a computed one', /^Kp\s*=\s*2\*3\s+%/.test(await line(/^Kp/)) && await ev(() => BQ.app.run.pm.vals.get('Kp').s === 6) && await pg.locator('.plist .lrow:last-of-type .lexprin').count() === 1, await line(/^Kp/));
+  await pg.fill('.plist .lrow:last-of-type .lexprin', '1.47'); await pg.keyboard.press('Enter'); await wait(250);
+  ok('and back to a number, with its slider', await ev(() => BQ.app.run.pm.vals.get('Kp').s === 1.47) && await pg.locator('.plist .lrow:last-of-type .spring').count() === 1);
+  await pg.click('.ladd'); await wait(200);
+  ok('« add a parameter »: the new line asks for its name at once', await ev(() => document.activeElement.classList.contains('lname')));
+  await pg.keyboard.type('Kp'); await pg.keyboard.press('Enter'); await wait(250);
+  ok('a name already taken is reported in the list, with the line to correct', await pg.locator('.plist .lrow.err .lraw').count() === 1 && await ev(() => BQ.app.run.pm.nErr > 0));
+  await pg.click('.plist .lrow.err .ldel'); await wait(200);
+  ok('and the line can be removed', await ev(() => BQ.app.run.pm.nErr === 0));
+  await ev(() => BQ.app.edit('k', (m) => { m.params = m.params.replace(/Kp/g, 'K'); m.blocks.forEach((b) => { for (const k in b.p) if (b.p[k] === 'Kp') b.p[k] = 'K'; }); })); await wait(200);
   // ---- parameters as a text
   await pg.click('#tabs [data-tab=params]'); await pg.click('[data-pview=texte]'); await wait(80);
   await pg.locator('[data-edta=params]').click(); await pg.keyboard.press('Control+End');
@@ -166,7 +199,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.mouse.up(); await wait(100);
   ok('and so is the one of the list', await ev(() => BQ.app.S.hi === 0 && document.querySelector('[data-k="hl-list"]')._mine === true), await ev(() => BQ.app.S.hi));
   await pg.click('[data-pview=texte]'); await wait(100);
-  for (const k of ['meas', 'phase', 'time']) { await pg.click('[data-ptab=' + k + ']'); await wait(250); ok('plots tab ' + k, await ev(() => BQ.app.S.plotTab) === k); }
+  for (const k of ['phase', 'time']) { await pg.click('[data-ptab=' + k + ']'); await wait(250); ok('plots tab ' + k, await ev(() => BQ.app.S.plotTab) === k); }
   const gd = await pg.locator('#gT0').boundingBox();
   await pg.mouse.click(gd.x + gd.width / 2, gd.y + gd.height / 2); await wait(200);
   ok('a click in a plot does not leave its tab', await ev(() => BQ.app.S.plotTab) === 'time');
@@ -275,17 +308,43 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('animation off: the whole trajectory in colour, no vector', await ev(() => { const g = document.getElementById('gP'); return g.data[g.data.findIndex((d) => d.text)].x.length === BQ.app.run.res.t.length && !(g.layout.annotations || []).length && !(g.layout.shapes || []).length; }));
   // constant sampling period, chosen in the Simulation tab
   await pg.click('#tabs [data-tab=sim]'); await wait(150);
+  ok('Simulation: the Dynamics card is folded at first', await pg.locator('.simtab .fold:not(.open) [data-fold=dyn]').count() === 1 && await pg.locator('.simtab table.mat').count() === 0);
+  await pg.click('[data-fold=dyn]'); await wait(120);
+  ok('a click unfolds it', await pg.locator('.simtab .fold.open table.mat').count() === 1);
+  await pg.click('[data-fold=dyn]'); await wait(120);
+  await pg.click('.simtab [data-simhelp] >> nth=0'); await wait(150);
+  ok('« ? » opens a window that explains steps, events and the three methods', await ev(() => !document.getElementById('modal').hidden && document.querySelectorAll('#mbox .shm').length === 3 && document.querySelectorAll('#mbox h3').length === 4));
+  await pg.keyboard.press('Escape'); await wait(100);
+  const tw = await ev(() => { const a = document.getElementById('tabs').getBoundingClientRect(), b = document.getElementById('pbody').getBoundingClientRect(); return [a.width, b.width]; });
+  ok('the tabs of the panel take its whole width', tw[0] > tw[1] - 30, tw);
   ok('results at a constant period: 2001 samples by default', await ev(() => { const r = BQ.app.run.res; return r.t.length === 2001 && r.t[7] === 7 * r.dt; }));
   await pg.fill('[data-sim=dt]', '0.001'); await wait(400);
   ok('Δt typed in the Simulation tab is the one of the results (and of the CSV)', await ev(() => { const r = BQ.app.run.res; return r.dt === 0.001 && r.t[1] === 0.001 && r.t.length === Math.round(BQ.app.run.opt.tEnd / 0.001) + 1; }), await ev(() => [BQ.app.run.res.dt, BQ.app.run.res.t.length]));
   await pg.fill('[data-sim=dt]', ''); await wait(300);
   // measurements: the response with what is measured drawn on it
   await pg.goto(URL + '?ex=msd'); await wait(900);
-  await pg.click('[data-ptab=meas]'); await wait(400);
+  ok('the measurements are not a tab unless asked for', await pg.locator('[data-ptab=meas]').count() === 0 && await pg.locator('[data-ptab]').count() === 2);
+  await pg.click('[data-menu=main]'); await wait(80); await pg.click('#menu [data-act=meas]'); await wait(400);
+  ok('the menu brings the Mesures tab', await pg.locator('[data-ptab=meas].on').count() === 1);
   const an = await ev(() => { const g = document.getElementById('gM'); return { w: g.getBoundingClientRect().width, a: (g.layout.annotations || []).length, s: (g.layout.shapes || []).length }; });
   ok('measurements: a plot beside the table, with its marks', an.w > 300 && an.s >= 2 && an.a >= 2, an);
   await pg.click('[data-metric=Tp]'); await wait(300);
   ok('the row chosen in the table is the one in colour on the plot', await ev(() => document.getElementById('gM').layout.annotations.some((a) => /T<sub>p/.test(a.text) && a.font.size === 13)));
+  // the measurements say nothing where they do not hold
+  const mrow = (k) => ev((k) => { const r = document.querySelector('[data-metric=' + k + ']'); return [r.querySelector('b').textContent.trim(), r.querySelector('em').textContent.trim()]; }, k);
+  let mo = await mrow('overshoot');
+  ok('linear second order: measured and theory side by side', /%/.test(mo[0]) && /%/.test(mo[1]), mo);
+  await ev(() => BQ.app.edit('t', (m) => { m.sim.tEnd = '1.6'; })); await wait(500);
+  mo = await mrow('overshoot'); const mf = await mrow('final');
+  ok('no steady state at the end: nothing is measured, and the note says why', mo[0] === '—' && mo[1] === '' && mf[0] === '—' && await pg.locator('#measBox .warnp').count() === 1, [mo, mf]);
+  await pg.goto(URL + '?ex=ressort&plot=meas'); await wait(1000);
+  mo = await mrow('overshoot');
+  ok('non-linear system (hardening spring): no « theory » at all', mo[1] === '' && await ev(() => document.querySelector('#measBox .mhead2 em').textContent === '' && [...document.querySelectorAll('#measBox .mrowb em')].every((e) => !e.textContent.trim())), mo);
+  ok('Plotly\'s own notices are off', await ev(() => document.getElementById('gM')._context.showTips === false));
+  // text view: a long swept range does not push the button of its line out of the margin
+  await pg.goto(URL + '?ex=msd'); await wait(900);
+  await ev(() => { BQ.app.edit('p', (m) => { m.params = m.params.replace('k  = 40', 'k  = 0.4071'); }); BQ.panel.toggleSweep('k'); BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'texte'; BQ.app.refresh(); }); await wait(400);
+  ok('the highlighted sweep button stays whole in its margin', await ev(() => { const b = document.querySelector('.gut .gsw.on'), g = document.querySelector('.gut'); if (!b) return false; const r = b.getBoundingClientRect(), q = g.getBoundingClientRect(); return r.right <= q.right - 2 && r.left >= q.left && r.top >= q.top && r.width === 26; }), await ev(() => { const b = document.querySelector('.gut .gsw.on'); return b ? [b.getBoundingClientRect().right, document.querySelector('.gut').getBoundingClientRect().right, document.querySelector('.gut .rng').textContent] : null; }));
   ok('every text has its translation', (await ev(() => [...BQ.missing])).length === 0, await ev(() => [...BQ.missing]));
   ok('no error in the page', errors.length === 0, errors.slice(0, 4));
   await browser.close(); server.close();

@@ -8,7 +8,7 @@
   const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
 
   const app = BQ.app = {
-    S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0, player: false, ph: { full: true, trace: true, vec: true, dvec: true, zoom: false } }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
+    S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0, player: false, meas: false, ph: { full: true, trace: true, vec: true, dvec: true, zoom: false } }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
     run: null, lastGood: null, tabs: [], tabIdx: 0,
     hist: { undo: [], redo: [], last: null },
   };
@@ -415,7 +415,7 @@
     el.innerHTML = item('examples', t('examples')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('share', t('m_share')) + item('csv', t('m_csv')) + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
-      + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values')) + item('player', (S.lay.player ? '☑ ' : '☐ ') + t('m_player'))
+      + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values')) + item('player', (S.lay.player ? '☑ ' : '☐ ') + t('m_player')) + item('meas', (S.lay.meas ? '☑ ' : '☐ ') + t('m_meas'))
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
     el.hidden = false;
     const r = anchor.getBoundingClientRect();
@@ -460,6 +460,7 @@
     else if (act === 'theme') { const h = document.documentElement, dark = !h.classList.contains('dark'); h.classList.toggle('dark', dark); h.classList.toggle('light', !dark); LS.set('bq.theme', dark ? 'dark' : 'light'); app.refresh(); }
     else if (act.startsWith('style:')) app.edit(t('m_style'), () => { m.ui.style = act.slice(6); }, null, { hard: true }), app.renderPalette();
     else if (act === 'player') app.setPlayer(!S.lay.player);
+    else if (act === 'meas') { S.lay.meas = !S.lay.meas; saveLay(); if (S.lay.meas) S.plotTab = 'meas'; app.refresh(); BQ.plots.resize(); }
     else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = !m.ui[k]; });
     else if (act === 'zoomin') BQ.editor.zoom(1.25);
     else if (act === 'zoomout') BQ.editor.zoom(0.8);
@@ -505,7 +506,8 @@
     S.plotTab = S.model.ui.plotTab || 'time';
     S.sheet = 'half';
     if (['bloc', 'params', 'plots', 'sim'].includes(q.get('tab'))) S.tab = q.get('tab');
-    if (['time', 'phase', 'meas'].includes(q.get('plot'))) S.plotTab = q.get('plot');                  // ?plot=meas opens that view of the plots
+    if (['time', 'phase', 'meas'].includes(q.get('plot'))) S.plotTab = q.get('plot');
+    if (q.get('plot') === 'meas') S.lay.meas = true;                                                   // (a link to that view shows it for this visit)                  // ?plot=meas opens that view of the plots
     BQ.editor.init();
     BQ.panel.init();
     BQ.plots.init();

@@ -195,7 +195,7 @@
       if (R.A && !R.errs.length) {
         const md = BQ.engine.modes(BQ.eigenvalues(R.A));
         info = `<div class="kv"><span>${esc(t('ss_sizes'))}</span><b>${esc(t('ss_sizesv', R.n, R.nin, R.nout))}</b></div><h4>${esc(t('ss_eig'))}</h4>`
-          + md.map((q) => (q.kind === 'pair' ? `<div class="eig"><b class="mono">λ = ${esc(BQ.fmt(q.re, 4))} ± ${esc(BQ.fmt(q.im, 4))} j</b><span>${esc(t('dyn_pair', BQ.fmt(q.w0, 4), BQ.fmt(q.xi, 3), BQ.fmt(q.f, 3)))}</span></div>` : `<div class="eig"><b class="mono">λ = ${esc(BQ.fmt(q.re, 4))}</b><span>${q.re < 0 ? 'τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : q.re > 0 ? esc(t('dyn_unstable')) : esc(t('dyn_integr'))}</span></div>`)).join('');
+          + md.map((q) => (q.kind === 'pair' ? `<div class="eig"><b>λ = ${esc(BQ.fmt(q.re, 4))} ± ${esc(BQ.fmt(q.im, 4))} j</b><span>${esc(t('dyn_pair', BQ.fmt(q.w0, 4), BQ.fmt(q.xi, 3), BQ.fmt(q.f, 3)))}</span></div>` : `<div class="eig"><b>λ = ${esc(BQ.fmt(q.re, 4))}</b><span>${q.re < 0 ? 'τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : q.re > 0 ? esc(t('dyn_unstable')) : esc(t('dyn_integr'))}</span></div>`)).join('');
       }
       const e = R.errs[0] || cerr[0];
       if (e) info = `<div class="berr">✕ ${e.line != null ? esc(t('ed_line', e.line + 1)) + ' : ' : ''}${esc(A.errText(e))}</div>` + info;

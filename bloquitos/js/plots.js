@@ -8,7 +8,7 @@
   const BQ = root.BQ, D = BQ.draw, esc = D.esc, t = (...a) => BQ.t(...a);
   const app = () => BQ.app, S = () => BQ.app.S, $ = (s) => document.querySelector(s);
   const plots = BQ.plots = {};
-  const CFG = { displaylogo: false, displayModeBar: false, responsive: true, scrollZoom: false, doubleClick: false };
+  const CFG = { displaylogo: false, displayModeBar: false, responsive: true, scrollZoom: false, doubleClick: false, showTips: false };   // showTips: no « Double-click to zoom back out » notice
   const COL = { light: ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f'], dark: ['#6ea8fe', '#ff8a80', '#4ade80', '#fbbf24', '#b79cff', '#38d6ee', '#f783ac', '#b5e853'] };
   const METRICS = ['overshoot', 'tr5', 'final', 'Tp', 'max'];
   const SPEEDS = [0.25, 0.5, 1, 2, 4];
@@ -18,7 +18,7 @@
   const colors = () => COL[document.documentElement.classList.contains('dark') ? 'dark' : 'light'];
   const texts = () => ({ fitX: t('fit_x'), fitY: t('fit_y'), fitAll: t('fit_all'), legendShow: t('legend_show'), legendHide: t('legend_hide'), zoomHint: t('zoom_hint') });
   const label = (s) => D.dispName(s.name) + (s.unit ? ' [' + s.unit + ']' : '');
-  const tab = () => { const s = S(); if (!['time', 'phase', 'meas'].includes(s.plotTab)) s.plotTab = 'time'; return s.plotTab; };
+  const tab = () => { const s = S(); if (!['time', 'phase', 'meas'].includes(s.plotTab) || (s.plotTab === 'meas' && !s.lay.meas)) s.plotTab = 'time'; return s.plotTab; };
   const P0 = () => S().model.plots[0];
 
   // ---------------------------------------------------------------------------------------------------
@@ -148,7 +148,7 @@
   const tEnd = () => { const r = app().shown(); return r ? r.opt.tEnd : 10; };
   function renderBars(run) {
     const s = S(), tb = tab();
-    $('#pTabs').innerHTML = [['time', t('pt_time')], ['phase', t('pt_phase')], ['meas', t(run && run.sw ? 'pt_sweep' : 'pt_meas')]].map(([k, l]) => `<button data-ptab="${k}" class="${tb === k ? 'on' : ''}">${esc(l)}</button>`).join('');
+    $('#pTabs').innerHTML = [['time', t('pt_time')], ['phase', t('pt_phase')]].concat(s.lay.meas ? [['meas', t('pt_meas')]] : []).map(([k, l]) => `<button data-ptab="${k}" class="${tb === k ? 'on' : ''}">${esc(l)}</button>`).join('');
     let h = '';
     if (run && run.sys) {
       if (tb === 'time') h = plots.sigList().map((q) => `<span class="chip"><i style="background:${q.color}"></i>${esc(label(q))}<button data-rmsig="${esc(q.key)}" aria-label="${esc(t('pl_remove'))}">✕</button></span>`).join('') + `<button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button>`;
@@ -257,7 +257,7 @@
     if (tb === 'time') drawTime(run, th);
     else if (tb === 'phase') drawPhase(run, th);
     else drawMeas(run, th);
-    const size = host.clientWidth + 'x' + host.clientHeight + tb + (tb === 'time' ? drawn.ng : '') + (tb === 'meas' ? !!run.runs : '');
+    const size = host.clientWidth + 'x' + host.clientHeight + tb + (tb === 'time' ? drawn.ng : '') + (tb === 'meas' ? !$('#cS').hidden : '');
     if (size !== lastSize || drawn.force) { lastSize = size; [...gT, gP, gS, gM].forEach((gd) => { if (gd.offsetParent !== null && gd.data) root.Plotly.Plots.resize(gd); }); }
     drawn.force = false; drawn.tab = tb;
     if (drawn.barsStale) { drawn.barsStale = false; renderBars(run); }
@@ -375,7 +375,7 @@
     if (run.dyn && run.dyn.eq && ix >= 0 && iy >= 0) data.push({ x: [run.dyn.x[ix]], y: [run.dyn.x[iy]], type: 'scatter', mode: 'markers', name: t('ph_eq'), marker: { color: th.fg, size: 10, symbol: 'x-thin', line: { width: 2.4, color: th.fg } }, hovertemplate: esc(t('ph_eq')) + '<br>%{x:.4g} ; %{y:.4g}<extra></extra>' });
     const fr = anim ? phaseFrame(run, th, lay.xaxis.range, lay.yaxis.range, cell) : { shapes: [], annotations: [] };
     lay.shapes = fr.shapes; lay.annotations = fr.annotations;
-    lay.legend = legend(lay.xaxis.range, lay.yaxis.range, [Object.assign(thin(X, Y, 8), { w: 1 })], false, th, cell);
+    lay.showlegend = false;                                                    // (trajectory, start, equilibrium: plain to see; their names are in the tooltips)
     root.Plotly.react(gP, data, lay, CFG);
     if (!piP) piP = root.PlotInteractions.install([gP], { linkX: false, texts });
     piP.setFitView(gP, { x: xr, y: yr });
@@ -445,12 +445,14 @@
     return st[st.length - 1] || all[all.length - 1] || null;
   }
   /** What the model says for a run: second-order formulas when it has one oscillating (or two real) modes. */
+  /** What the formulas of the second order say for a run. They hold for a linear system with two states and
+   *  nothing discrete; elsewhere there is no « theory » to show. */
   function theoryOf(r) {
     if (!r || !r.sys || !r.res || r.res.error) return null;
     if (r._th === undefined) {
       r._th = null;
       const dyn = BQ.engine.dynamics(r.sys, r.res);
-      if (dyn && dyn.eig && r.sys.nx === 2 && r.sys.d0.length === 0) {
+      if (dyn && dyn.eig && dyn.linear && dyn.eq && r.sys.nx === 2 && r.sys.d0.length === 0) {
         const md = BQ.engine.modes(dyn.eig);
         if (md.length === 1 && md[0].kind === 'pair' && md[0].re < 0) r._th = Object.assign({ xi: md[0].xi, w0: md[0].w0 }, BQ.engine.theory2(md[0].xi, md[0].w0));
         else if (md.length === 2 && md.every((q) => q.kind === 'real' && q.re < 0)) { const w0 = Math.sqrt(md[0].re * md[1].re), xi = -(md[0].re + md[1].re) / (2 * w0); r._th = { xi, w0, overshoot: 0, Tp: NaN, tr5: NaN }; }
@@ -472,19 +474,20 @@
     if (!METRICS.includes(s.metric)) s.metric = 'overshoot';
     const cur = run.runs ? run.runs[s.hi || 0] : run, m = measure(cur, q), th2 = theoryOf(cur);
     const row = (k) => {
-      const v = m ? m[k] : NaN, tv = th2 && k in th2 ? th2[k] : NaN, u = mUnit(k, q);
+      const ok = m && (m.settled || k === 'max'), v = ok ? m[k] : NaN, tv = th2 && k in th2 && isFinite(v) ? th2[k] : NaN, u = mUnit(k, q);
       const f = (x) => (isFinite(x) ? BQ.fmt(x, k === 'overshoot' ? 3 : 4) + (u ? ' ' + u : '') : '—');
       return `<button class="mrowb${s.metric === k ? ' on' : ''}" data-metric="${k}"><span>${esc(t('ms_' + k))}</span><b>${esc(f(v))}</b><em>${isFinite(tv) ? esc(f(tv)) : ''}</em></button>`;
     };
-    box.innerHTML = `<div class="mhead2"><span></span><b>${esc(t('ms_measured'))}</b><em>${esc(t('ms_theory'))}</em></div>` + METRICS.map(row).join('')
-      + `<p class="muted small">${esc(m && !m.settled ? t('ms_notsettled') : th2 ? t('ms_th2', BQ.fmt(th2.xi, 3), BQ.fmt(th2.w0, 4)) : t('ms_noth'))}</p>`
+    box.innerHTML = `<div class="mhead2"><span></span><b>${esc(t('ms_measured'))}</b><em>${th2 ? esc(t('ms_theory')) : ''}</em></div>` + METRICS.map(row).join('')
+      + (m && !m.settled ? `<p class="warnp small">${esc(t('ms_notsettled'))}</p>` : `<p class="muted small">${esc(th2 ? t('ms_th2', BQ.fmt(th2.xi, 3), BQ.fmt(th2.w0, 4)) : t('ms_noth'))}</p>`)
       + (run.runs ? '' : `<p class="muted small">${esc(t('ms_sweephint'))} <button class="fix sec" data-pact="gosweep">${esc(t('tab_params'))}</button></p>`);
-    cell.hidden = !run.runs;
+    const kk = s.metric, nMeas = run.runs ? run.runs.filter((r) => { const mm = measure(r, q); return mm && (mm.settled || kk === 'max') && isFinite(mm[kk]); }).length : 0;
+    cell.hidden = !(run.runs && nMeas >= 2);
     cellM.hidden = !(cur && cur.res && !cur.res.error);
     if (!cellM.hidden) drawMeasCurve(run, cur, q, m, th);
-    if (!run.runs) return;
-    const k = s.metric, xs = run.sw.vs, runs = run.runs, ys = runs.map((r) => { const mm = measure(r, q); return mm && isFinite(mm[k]) ? mm[k] : null; });
-    const tys = runs.map((r) => { const tt = theoryOf(r); return tt && k in tt && isFinite(tt[k]) ? tt[k] : null; });
+    if (cell.hidden) return;
+    const k = s.metric, xs = run.sw.vs, runs = run.runs, ys = runs.map((r) => { const mm = measure(r, q); return mm && (mm.settled || k === 'max') && isFinite(mm[k]) ? mm[k] : null; });
+    const tys = runs.map((r, i) => { const tt = theoryOf(r); return ys[i] != null && tt && k in tt && isFinite(tt[k]) ? tt[k] : null; });
     const narrow = cell.clientWidth < 520, lay = baseLayout(th, narrow), c = colors(), log = S().model.sweep.mode === 'plage' && S().model.sweep.log && xs[0] > 0;
     const data = [];
     if (tys.some((v) => v != null)) data.push({ x: xs, y: tys, type: 'scatter', mode: 'lines', name: t('ms_theory'), line: { color: th.muted, width: 1.6, dash: 'dash' }, connectgaps: false, hoverinfo: 'skip' });

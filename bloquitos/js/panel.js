@@ -230,20 +230,30 @@
     const ticks = run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (n - 1)).toFixed(2)}%"></i>`).join('');
     return `${label ? `<span class="muted">${esc(t('sw_highlight'))}</span>` : ''}<span class="hlwrap"><input type="range" class="hlsl" data-k="${k}" data-hl="1" min="0" max="${n - 1}" step="1" value="${i}"><span class="hlticks">${ticks}</span></span><b class="hlv">${esc(D.dispName(run.sw.key))} = ${esc(BQ.fmt(run.sw.vs[i]))} ${esc(u)}</b>`;
   };
+  // The list is another way of writing the same text: every part of a line is edited in place — its name (a
+  // click on it; the new name replaces the old one wherever it is used), its description, its value or its
+  // expression, its unit — and a line is removed with its ✕.
   function listHTML(run, phone) {
-    const pm = run.pm, sw = S().model.sweep, rows = [];
+    const pm = run.pm, rows = [], ed = S().ed.lf || '';
+    const at = 'spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"';
+    const del = (L) => `<button class="ldel" data-pdel="${L.i}" title="${esc(t('p_del', L.name ? D.dispName(L.name) : t('ed_line', L.i + 1)))}" aria-label="${esc(t('p_del', L.name || ''))}">✕</button>`;
+    const unit = (L) => `<input class="lunit ghost" data-k="lu-${L.i}" data-lf="unit:${L.i}" value="${esc(L.unitSrc || '')}" placeholder="${esc(t('p_unit'))}" title="${esc(t('p_unit_tip'))}" ${at}>`;
+    const name = (L) => `<div class="lnm">${ed === 'name:' + L.i
+      ? `<input class="lname" data-k="ln-${L.i}" data-lf="name:${L.i}" value="${esc(L.name)}" ${at}>`
+      : `<button class="lnameb" data-lfe="name:${L.i}" title="${esc(t('p_rename_tip', TE.spell(L.name)))}"><b>${esc(D.dispName(L.name))}</b></button>`}<input class="lcom ghost" data-k="lc-${L.i}" data-lf="com:${L.i}" value="${esc(L.comment || '')}" placeholder="${esc(t('p_desc'))}" ${at}></div>`;
+    const raw = (L, msg) => `<div class="lrow err"><input class="lraw mono" data-k="lr-${L.i}" data-lf="raw:${L.i}" value="${esc(L.raw)}" ${at}>${del(L)}<span class="lmsg">${esc(msg)}</span></div>`;
     for (const L of pm.Ls) {
-      if (L.kind === 'section') { rows.push(`<div class="lsec">${esc(L.comment)}</div>`); continue; }
+      if (L.kind === 'section') { rows.push(`<div class="lsec"><input class="lsecin ghost" data-k="ls-${L.i}" data-lf="sec:${L.i}" value="${esc(L.comment)}" ${at}>${del(L)}</div>`); continue; }
       if (L.kind === 'blank') continue;
-      if (L.kind === 'bad') { rows.push(`<div class="lrow err"><div class="lnm"><b>?</b></div><span class="lmsg">${esc(t('ed_line', L.i + 1))} : ${esc(app().errText(L.errs[0]))}</span></div>`); continue; }
-      const nm = `<div class="lnm" title="${esc(TE.spell(L.name))}"><b>${esc(D.dispName(L.name))}</b><span class="muted">${esc(L.comment || '')}</span></div>`;
-      if (L.errs.length) { rows.push(`<div class="lrow err">${nm}<span class="lmsg">${esc(app().errText(L.errs[0]))}</span></div>`); continue; }
+      if (L.kind === 'bad') { rows.push(raw(L, t('ed_line', L.i + 1) + ' : ' + app().errText(L.errs[0]))); continue; }
+      if (L.errs.length) { rows.push(raw(L, app().errText(L.errs[0]))); continue; }
+      const warn = L.warns && L.warns.length ? `<div class="lwarn">⚠ ${esc(app().errText(L.warns[0]))}</div>` : '';
       if (L.isNum) {
         const on = !!(run.sw && run.sw.key === L.name);
         const slider = on ? `<span class="hlwrap"><input type="range" class="hlsl" data-k="hl-list" data-hl="1" min="0" max="${run.sw.vs.length - 1}" step="1" value="${S().hi || 0}"><span class="hlticks">${run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (run.sw.vs.length - 1)).toFixed(2)}%"></i>`).join('')}</span></span>`
           : panel.sliderHTML('lit-' + L.i, L.numVal, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
-        const field = on ? `<input class="num" data-k="hlnum" value="${esc(BQ.fmt(run.sw.vs[S().hi || 0]))}" disabled>` : `<input class="num" data-k="litn-${L.i}" data-litn="${L.i}" value="${esc(BQ.fmt(L.numVal))}" inputmode="decimal">`;
-        rows.push(`<div class="lrow lnum${on ? ' on' : ''}">${nm}${slider}${field}<span class="lu mono">${esc(L.unitSrc || '')}</span><button class="swbtn${on ? ' on' : ''}" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">${panel.SW}</button></div>`);
+        const field = on ? `<input class="num" data-k="hlnum" value="${esc(BQ.fmt(run.sw.vs[S().hi || 0]))}" disabled>` : `<input class="num" data-k="litn-${L.i}" data-litn="${L.i}" value="${esc(BQ.fmt(L.numVal))}" title="${esc(t('p_value_tip'))}" ${at}>`;
+        rows.push(`<div class="lrow lnum${on ? ' on' : ''}">${name(L)}${slider}${field}${unit(L)}<button class="swbtn${on ? ' on' : ''}" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">${panel.SW}</button>${del(L)}</div>${warn}`);
         if (on) rows.push(panel.swCard(run, false));
         continue;
       }
@@ -251,10 +261,52 @@
       let vs = '';
       if (L.pending) vs = `<span class="muted">${esc(t('ed_waits', L.pending))}</span>`;
       else if (v && v.m) vs = `${v.r}×${v.c}${rng === 'mat' ? '' : v.r === 2 && v.c === 2 && !phone ? ` <span class="muted">λ = ${esc(eig2(v.m))}</span>` : ''}`;
-      else if (v) { if (rng) { const a = P.dispVal(L, { s: rng[0], d: v.d }), b = P.dispVal(L, { s: rng[1], d: v.d }); vs = `${esc(BQ.fmt(a.x))} … ${esc(BQ.fmt(b.x))} <span class="muted">${esc(a.u)}</span>`; } else { const d = P.dispVal(L, v); vs = `= ${esc(BQ.fmt(d.x))} <span class="muted">${esc(d.u)}</span>`; } }
-      rows.push(`<div class="lrow der">${nm}<span class="lexpr mono">${esc(L.exprSrc || '')}</span><span class="lval">${vs}</span></div>`);
+      else if (v) { if (rng) { const a = P.dispVal(L, { s: rng[0], d: v.d }), b = P.dispVal(L, { s: rng[1], d: v.d }); vs = `${esc(BQ.fmt(a.x))} … ${esc(BQ.fmt(b.x))}`; } else { const d = P.dispVal(L, v); vs = `= ${esc(BQ.fmt(d.x))}${L.unitSrc ? '' : ` <span class="muted">${esc(d.u)}</span>`}`; } }
+      rows.push(`<div class="lrow der">${name(L)}<input class="lexprin mono ghost" data-k="le-${L.i}" data-lf="expr:${L.i}" value="${esc(L.exprSrc || '')}" title="${esc(t('p_expr_tip'))}" ${at}><span class="lval">${vs}</span>${unit(L)}${del(L)}</div>${warn}`);
     }
-    return `<div class="plist">${rows.join('')}</div><button class="ladd" data-pact="add">＋ ${esc(t('p_add'))}</button>`;
+    return `<div class="plist${body.clientWidth < 400 ? ' ph' : ''}">${rows.join('')}</div><button class="ladd" data-pact="add">＋ ${esc(t('p_add'))}</button>`;
+  }
+  /** Line i of Paramètres with one of its parts written again; the description stays in its column when it can. */
+  function lineWith(L, part, val) {
+    const raw = L.raw;
+    if (part === 'raw') return val;
+    if (part === 'sec') return val.trim() ? '% ' + val.trim() : '';
+    let code = raw.slice(0, L.unitE != null && L.unitS != null ? L.unitE : L.exprE), tail = L.cs >= 0 ? '% ' + L.comment : '';
+    const curUnit = L.unitSrc != null ? L.unitSrc : null, head = raw.slice(0, L.exprE);
+    const withUnit = (h, u) => h + (u ? ' [' + u + ']' : '');
+    if (part === 'name') code = withUnit(raw.slice(0, L.nameS) + val + raw.slice(L.nameE, L.exprE), curUnit);
+    else if (part === 'expr') code = withUnit(raw.slice(0, L.exprS) + val.trim(), curUnit);
+    else if (part === 'unit') code = withUnit(head, val.replace(/^\s*\[|\]\s*$/g, '').trim());
+    else if (part === 'com') tail = val.trim() ? '% ' + val.trim() : '';
+    if (!tail) return code.trimEnd();
+    return (L.cs > 0 && code.length + 2 <= L.cs ? code.padEnd(L.cs) : code.trimEnd() + '  ') + tail;
+  }
+  const NOT_EXPR = new Set(['kind', 'signs', 'shape', 'op', 'mode', 'init', 'extrap', 'n']);     // options of the blocks, not expressions
+  /** A part of a line edited in the list. A new name replaces the old one in the other lines, in the blocks and in the sweep. */
+  function editLine(i, part, val) {
+    const A = app(), pm = A.run.pm, L = pm.Ls[i];
+    if (!L) return;
+    const ls = m_text().split('\n');
+    if (part === 'name') {
+      const nn = val.trim().replace(/µ/g, 'μ'), old = L.name;
+      if (!nn || nn === old) return;
+      const everywhere = BQ.expr.RE_NAME.test(nn) && !pm.defs.has(nn) && !P.RESERVED[nn] && !BQ.expr.FN[nn] && pm.defs.get(old) === L;
+      const IDC = BQ.expr.IDC, re = new RegExp('(^|[^' + IDC + '0-9])' + old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![' + IDC + '0-9])', 'g'), rep = (x) => x.replace(/µ/g, 'μ').replace(re, '$1' + nn);
+      A.edit(t('act_rename', old, nn), (m) => {
+        if (everywhere) {
+          pm.Ls.forEach((Q, j) => { if (j !== i && Q.kind === 'assign' && Q.exprS != null && Q.exprE != null && re.test(Q.raw.slice(Q.exprS, Q.exprE).replace(/µ/g, 'μ'))) ls[j] = Q.raw.slice(0, Q.exprS) + rep(Q.raw.slice(Q.exprS, Q.exprE)) + Q.raw.slice(Q.exprE); re.lastIndex = 0; });
+          for (const b of m.blocks) for (const k in b.p) if (typeof b.p[k] === 'string' && !NOT_EXPR.has(k)) { re.lastIndex = 0; if (re.test(b.p[k].replace(/µ/g, 'μ'))) b.p[k] = rep(b.p[k]); re.lastIndex = 0; }
+          if (m.sweep && m.sweep.key === old) m.sweep.key = nn;
+        }
+        ls[i] = lineWith(L, 'name', nn);
+        m.params = ls.join('\n');
+      }, null, { hard: true });
+      return;
+    }
+    const nl = lineWith(L, part, val);
+    if (nl === L.raw) return;
+    if (part === 'sec' && !nl) ls.splice(i, 1); else ls[i] = nl;
+    A.edit(t('act_editparam', L.name || t('ed_line', i + 1)), (m) => { m.params = ls.join('\n'); }, null, { hard: true });
   }
   panel.tabs.params = () => {
     const A = app(), s = S(), run = A.run, pm = run.pm, view = panel.paramView(), users = panel.users(pm), edS = s.ed;
@@ -340,6 +392,16 @@
       setParams(ls.join('\n'), t('act_fix'));
       return true;
     }
+    if ((el = q('[data-lfe]'))) { s.ed.lf = el.dataset.lfe; panel.render(); const f = body.querySelector('input.lname'); if (f) { f.focus(); f.select(); } return true; }
+    if ((el = q('[data-pdel]'))) {
+      // the line goes away (Ctrl+Z brings it back); a sweep of that parameter stops with it
+      const i = +el.dataset.pdel, L = A.run.pm.Ls[i], ls = m_text().split('\n');
+      if (!L || i >= ls.length) return true;
+      ls.splice(i, 1); s.ed.typing = null;
+      A.edit(t('act_delparam', L.name || '?'), (m) => { m.params = ls.join('\n'); if (m.sweep && m.sweep.on && m.sweep.key === L.name) m.sweep.on = false; }, null, { hard: true });
+      A.toast(t('p_deleted', L.name ? D.dispName(L.name) : t('ed_line', i + 1)));
+      return true;
+    }
     if ((el = q('[data-addparam]'))) { setParams((m_text().replace(/\s*$/, '') + '\n' + el.dataset.addparam + ' = 1').trimStart(), t('fix_add', el.dataset.addparam)); return true; }
     if ((el = q('[data-goto]'))) { const p = TE.posOf(m_text(), +el.dataset.goto, 0); s.ed.caret = p; const ta = body.querySelector('[data-edta="params"]'); if (ta) { ta.focus(); ta.setSelectionRange(p, p); } panel.render({ soft: true }); return true; }
     if ((el = q('[data-selblock]'))) { A.select({ b: el.dataset.selblock }); return true; }
@@ -353,7 +415,14 @@
       else if (a === 'accgr' || a === 'accsym') s.ed.greekRow = a === 'accgr';
       else if (a === 'copy') { try { navigator.clipboard.writeText(m_text()); } catch (err) { /* */ } A.toast(t('copied')); }
       else if (a === 'swoff') { A.edit(t('act_sweep'), (m) => { m.sweep.on = false; }, null, { hard: true }); return true; }
-      else if (a === 'add') { let k = 1; while (A.run.pm.defs.has('p' + k)) k++; setParams((m_text().replace(/\s*$/, '') + '\np' + k + ' = 1').trimStart(), t('p_add')); return true; }
+      else if (a === 'add') {
+        let k = 1; while (A.run.pm.defs.has('p' + k)) k++;
+        const txt = (m_text().replace(/\s*$/, '') + '\np' + k + ' = 1').trimStart();
+        if (panel.paramView() === 'liste') s.ed.lf = 'name:' + (txt.split('\n').length - 1);                // its name is asked for at once
+        setParams(txt, t('p_add'));
+        const f = body.querySelector('input.lname'); if (f) { f.focus(); f.select(); f.scrollIntoView({ block: 'nearest' }); }
+        return true;
+      }
       panel.render();
       return true;
     }
@@ -391,7 +460,15 @@
   panel.on('change', (e) => {
     const A = app(), s = S(), el = e.target;
     if (el.dataset.lit) { A.endGesture(); return true; }
-    if (el.dataset.litn) { const v = parseFloat(el.value.replace(',', '.')), i = +el.dataset.litn; if (isFinite(v)) { el.blur(); A.edit(t('act_value', A.run.pm.Ls[i].name), (m) => { m.params = P.setLiteral(A.run.pm, i, v, null); }, null, { hard: true }); } return true; }
+    if (el.dataset.litn) {
+      const txt = el.value.trim(), i = +el.dataset.litn, num = /^[-+]?(\d+([.,]\d*)?|[.,]\d+)(e[-+]?\d+)?$/i.test(txt), v = parseFloat(txt.replace(',', '.'));
+      el.blur();
+      if (num && isFinite(v)) A.edit(t('act_value', A.run.pm.Ls[i].name), (m) => { m.params = P.setLiteral(A.run.pm, i, v, null); }, null, { hard: true });
+      else if (txt) editLine(i, 'expr', txt);                                    // an expression: the line becomes a computed one
+      else panel.render();
+      return true;
+    }
+    if (el.dataset.lf) { const [part, i] = el.dataset.lf.split(':'); s.ed.lf = null; editLine(+i, part, el.value); panel.render(); return true; }
     if (el.dataset.swlog) { A.edit(t('act_sweepcfg'), (m) => { m.sweep.log = el.checked; s.hi = null; }, null, { hard: true }); return true; }
     if (el.dataset.swf) {
       A.edit(t('act_sweepcfg'), (m) => {
@@ -414,6 +491,13 @@
   panel.on('keyup', (e) => { const id = e.target.dataset && e.target.dataset.edta; if (id && !['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key) || (id && !S().ed.comp)) { caretMoved(e.target, id); return true; } });
   panel.on('click', (e) => { const id = e.target.dataset && e.target.dataset.edta; if (id) { caretMoved(e.target, id); return true; } });
   panel.on('focusout', (e) => { if (e.target.dataset && e.target.dataset.edta) setTimeout(() => { if (!body.contains(document.activeElement) || !document.activeElement.dataset.edta) { S().ed.comp = null; panel.render({ soft: true }); } }, 160); });
+  panel.on('keydown', (e) => {
+    const lf = e.target.dataset && (e.target.dataset.lf || e.target.dataset.litn != null && 'litn');
+    if (lf && e.key === 'Enter') { e.preventDefault(); e.target.blur(); return true; }
+    if (lf && e.key === 'Escape') { e.stopPropagation(); e.target.value = e.target.defaultValue; S().ed.lf = null; e.target.blur(); panel.render(); return true; }
+    return false;
+  });
+  panel.on('focusout', (e) => { if (e.target.classList && e.target.classList.contains('lname')) setTimeout(() => { if (S().ed.lf && !body.querySelector('input.lname:focus')) { S().ed.lf = null; panel.render(); } }, 0); });
   panel.on('keydown', (e) => {
     const edS = S().ed, id = e.target.dataset && e.target.dataset.edta;
     if (!id) return;
@@ -446,6 +530,14 @@
   // ---------------------------------------------------------------------------------------------------
   // Simulation
   // ---------------------------------------------------------------------------------------------------
+  /** What « steps », « events » and the three methods mean, for a student who meets them for the first time. */
+  function simHelp() {
+    const sec = (k, body) => `<h3>${esc(t('sh_' + k))}</h3>${body}`, p = (k) => `<p>${esc(t(k))}</p>`;
+    const meth = (k) => `<div class="shm"><b>${esc(t('meth_' + k))}</b><p>${esc(t('sh_' + k))}</p><p class="pro"><i>+</i> ${esc(t('sh_' + k + '_pro'))}</p><p class="con"><i>−</i> ${esc(t('sh_' + k + '_con'))}</p></div>`;
+    app().modal(`<div class="mhead"><h2>${esc(t('sh_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
+      <div class="shelp">${sec('steps', p('sh_steps_1') + p('sh_steps_2'))}${sec('events', p('sh_events_1') + p('sh_events_2'))}
+      ${sec('methods', meth('auto') + meth('rk4') + meth('euler') + p('sh_methods_tip'))}${sec('dt', p('sh_dt_1'))}</div>`);
+  }
   panel.tabs.sim = () => {
     const A = app(), m = S().model, run = A.run, res = run.res, opt = run.opt;
     const meth = ['auto', 'rk4', 'euler'].map((k) => `<button data-method="${k}" class="${m.sim.method === k ? 'on' : ''}">${esc(t('meth_' + k))}</button>`).join('');
@@ -453,12 +545,14 @@
     if (run.dyn && run.dyn.eig) {
       const d = run.dyn, md = BQ.engine.modes(d.eig), n = d.A.length;
       const mat = n <= 6 ? `<table class="mat"><tr><th></th>${d.states.map((x) => `<th>${esc(D.dispName(x || '·'))}</th>`).join('')}</tr>${d.A.map((r, i) => `<tr><th>${esc(D.dispName(d.states[i] || '·'))}′</th>${r.map((v) => `<td>${esc(BQ.fmt(Math.abs(v) < 1e-12 ? 0 : v, 4))}</td>`).join('')}</tr>`).join('')}</table>` : `<p class="muted">${n} × ${n}</p>`;
-      dyn = `<div class="card"><h3>${esc(t('dyn_title'))}</h3><p class="muted">${esc(t(d.eq ? 'dyn_eq' : 'dyn_noeq'))}</p>
+      const open = !!S().ed.dynOpen;
+      // (folded at first: eigenvalues and the matrix A are for who asks for them)
+      dyn = `<div class="card fold${open ? ' open' : ''}"><button class="foldh" data-fold="dyn" aria-expanded="${open}"><i>▸</i><b>${esc(t('dyn_title'))}</b><span class="muted">${esc(t('dyn_sub'))}</span></button>${!open ? '</div>' : `<p class="muted">${esc(t(d.eq ? 'dyn_eq' : 'dyn_noeq'))}</p>
         <div class="kv"><span>${esc(t('dyn_states'))}</span><b>${d.states.map((x, i) => esc(D.dispName(x || 'x' + (i + 1))) + ' = ' + esc(BQ.fmt(Math.abs(d.x[i]) < 1e-9 * (1 + Math.max(...d.x.map(Math.abs))) ? 0 : d.x[i], 4))).join(' · ')}</b></div>
         <h4>${esc(t('dyn_A'))}</h4>${mat}<h4>${esc(t('dyn_eig'))}</h4>
-        ${md.map((q) => (q.kind === 'pair' ? `<div class="eig"><b class="mono">λ = ${esc(BQ.fmt(q.re, 4))} ± ${esc(BQ.fmt(q.im, 4))} j</b><span>${esc(t('dyn_pair', BQ.fmt(q.w0, 4), BQ.fmt(q.xi, 3), BQ.fmt(q.f, 3)))}${q.re < 0 ? ' · τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : ''}</span></div>`
-          : `<div class="eig"><b class="mono">λ = ${esc(BQ.fmt(q.re, 4))}</b><span>${q.re < 0 ? 'τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : q.re > 0 ? esc(t('dyn_unstable')) : esc(t('dyn_integr'))}</span></div>`)).join('')}
-        ${md.some((q) => q.re > 1e-9) ? `<p class="warnp">${esc(t('dyn_unstable_long'))}</p>` : ''}</div>`;
+        ${md.map((q) => (q.kind === 'pair' ? `<div class="eig"><b>λ = ${esc(BQ.fmt(q.re, 4))} ± ${esc(BQ.fmt(q.im, 4))} j</b><span>${esc(t('dyn_pair', BQ.fmt(q.w0, 4), BQ.fmt(q.xi, 3), BQ.fmt(q.f, 3)))}${q.re < 0 ? ' · τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : ''}</span></div>`
+          : `<div class="eig"><b>λ = ${esc(BQ.fmt(q.re, 4))}</b><span>${q.re < 0 ? 'τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : q.re > 0 ? esc(t('dyn_unstable')) : esc(t('dyn_integr'))}</span></div>`)).join('')}
+        ${md.some((q) => q.re > 1e-9) ? `<p class="warnp">${esc(t('dyn_unstable_long'))}</p>` : ''}</div>`}`;
     }
     const errs = run.errors.map((e) => `<button class="errrow" data-selblock="${e.block || ''}">✕ ${e.block && A.block(e.block) ? '<b>' + esc(panel.blockLabel(A.block(e.block))) + '</b> : ' : ''}${esc(A.errText(e))}</button>`).join('')
       + (res && res.error ? `<button class="errrow" data-selblock="${res.error.block || ''}">✕ ${esc(t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4)))}</button>` : '');
@@ -466,10 +560,10 @@
       <div data-live="simerr">${errs}</div>
       <div class="row3"><label>${esc(t('sim_tend'))}</label><input class="fld" data-k="sim-tEnd" data-sim="tEnd" value="${esc(m.sim.tEnd)}"><span class="un">s</span></div>
       <div class="row3"><label>${esc(t('sim_dt'))}</label><input class="fld" data-k="sim-dt" data-sim="dt" value="${esc(m.sim.dt || '')}" placeholder="${esc(t('sim_dtauto'))}" inputmode="decimal"><span class="un">s</span></div>
-      <p class="muted small" data-live="simdt">${res && res.dt ? esc(t('sim_dtnote', BQ.fmt(res.dt, 4), res.t.length, BQ.fmt(1 / res.dt, 4))) + (opt.dt > 0 && Math.abs(res.dt - opt.dt) > 1e-9 * opt.dt ? ' ' + esc(t('sim_dtclamp')) : '') : esc(t('sim_dtwhy'))}</p>
-      <div class="row3"><label>${esc(t('sim_method'))}</label><div class="seg sm" data-live="meth">${meth}</div><span></span></div>
+      <p class="muted small" data-live="simdt">${res && res.dt ? esc(t('sim_dtnote', BQ.fmt(res.dt, 4), res.t.length)) + (opt.dt > 0 && Math.abs(res.dt - opt.dt) > 1e-9 * opt.dt ? ' ' + esc(t('sim_dtclamp')) : '') : esc(t('sim_dtwhy'))}</p>
+      <div class="row3"><label>${esc(t('sim_method'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></label><div class="seg sm" data-live="meth">${meth}</div><span></span></div>
       <div data-live="simh">${m.sim.method !== 'auto' ? `<div class="row3"><label>${esc(t('sim_h'))}</label><input class="fld" data-k="sim-h" data-sim="h" value="${esc(m.sim.h)}"><span class="un">s</span></div><p class="muted small">${esc(t('sim_hnote'))}</p>` : `<p class="muted small">${esc(t('sim_autonote'))}</p>`}</div>
-      <div class="kv" data-live="simstats">${res ? `<span>${esc(t('sim_stats'))}</span><b>${esc(t('sim_statsv', res.stats.steps, res.events.length, BQ.fmt(run.ms, 2)))}</b>` : ''}</div>
+      <div class="kv" data-live="simstats">${res ? `<span>${esc(t('sim_stats'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></span><b>${esc(t('sim_statsv', res.stats.steps, t(res.events.length === 1 ? 'sim_ev1' : 'sim_evn', res.events.length), BQ.fmt(run.ms, 2)))}</b>` : ''}</div>
       <div data-live="dyn">${dyn}</div>
       <div class="card"><h3>${esc(t('sim_export'))}</h3><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button><button class="btn" data-act="save">${esc(t('m_save'))}</button><button class="btn" data-act="share">${esc(t('m_share'))}</button></div></div>
     </div>`;
@@ -477,6 +571,8 @@
   panel.on('click', (e) => {
     const A = app(), el = e.target.closest('[data-method]');
     if (el) { A.edit(t('sim_method'), (m) => { m.sim.method = el.dataset.method; }); return true; }
+    if (e.target.closest('[data-fold=dyn]')) { S().ed.dynOpen = !S().ed.dynOpen; panel.render(); return true; }
+    if (e.target.closest('[data-simhelp]')) { simHelp(); return true; }
     const a = e.target.closest('.simtab [data-act]');
     if (a) { A.action(a.dataset.act); return true; }
   });

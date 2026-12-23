@@ -431,7 +431,15 @@
     if (!eq) x = Float64Array.from(res.xEnd);
     const { A } = jacobian(sys, t, x);
     const eig = BQ.eigenvalues(A);
-    return { A, eig, x: Array.from(x), eq, states: sys.states.map((s) => s.name) };
+    // linear? the same matrix A away from this point (towards the initial state, and beyond)
+    let linear = sys.d0.length === 0, sc = 0;
+    for (const r of A) for (const v of r) sc = Math.max(sc, Math.abs(v));
+    if (linear) for (const k of [1, -1.5]) {
+      const xq = Float64Array.from(x, (v, i) => v + k * ((sys.x0[i] - v) || 0.5 * (1 + Math.abs(v))));
+      const B = jacobian(sys, t, xq).A;
+      for (let i = 0; i < n && linear; i++) for (let j = 0; j < n; j++) if (!(Math.abs(B[i][j] - A[i][j]) <= 1e-5 * (1 + sc))) { linear = false; break; }
+    }
+    return { A, eig, x: Array.from(x), eq, linear, states: sys.states.map((s) => s.name) };
   }
   /** ξ and ω0 of a complex pair; τ of a real eigenvalue. */
   function modes(eig) {
@@ -461,7 +469,11 @@
     let imn = 0, imx = 0;
     for (let i = 0; i < n; i++) { if (y[i] < mn) { mn = y[i]; imn = i; } if (y[i] > mx) { mx = y[i]; imx = i; } if (t[i] >= 0.9 * tEnd) { if (y[i] < lo) lo = y[i]; if (y[i] > hi) hi = y[i]; } }
     const exc = mx - mn;
-    R.settled = exc === 0 || (hi - lo) <= 0.02 * exc;
+    // steady state: the last tenth of the run stays within 2 % of the excursion, and the last quarter within 5 %
+    // (a response that still creeps, or still rings, at the end has no final value to measure from)
+    let lo4 = Infinity, hi4 = -Infinity;
+    for (let i = 0; i < n; i++) if (t[i] >= 0.75 * tEnd) { if (y[i] < lo4) lo4 = y[i]; if (y[i] > hi4) hi4 = y[i]; }
+    R.settled = exc === 0 || ((hi - lo) <= 0.02 * exc && (hi4 - lo4) <= 0.05 * exc);
     if (!(Math.abs(span) > 1e-12 * (1 + Math.abs(yf))) || !R.settled) return R;
     const peak = span > 0 ? mx : mn;
     R.overshoot = Math.max(0, (peak - yf) / span * 100);
