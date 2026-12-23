@@ -180,6 +180,23 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   worst = 0; for (const t of [1.2, 2.1, 3.6, 5.4]) worst = Math.max(worst, Math.abs(rl.at(sl, t, 0) - rn.at(ss, t, 0)), Math.abs(rl.at(sl, t, 1) - rn.at(ss, t, 1)));
   near('linear mode = non-linear mode (A from the parameters)', worst, 0, 2e-6);
   truthy('hidden state signals', rn.sys.signals.filter((s) => s.hidden).map((s) => s.name).join() === 'x,v');
+  // inputs and outputs are fields of the block, apart from the equations; the first writing (lines « entrées: »,
+  // « sorties: » inside the text) is brought to that form when a block is created or a diagram opened
+  truthy('a text written the first way is split into its fields', ss.p.in === 'u [N]' && ss.p.out === 'x, v' && ss.p.nl === "x' = v\nv' = (u - c*v - k*x)/m\nx(0) = x0\nv(0) = v0", ss.p);
+  const sf = B('ss', { mode: 'nl', in: 'u [N]', out: 'x, v', nl: "x' = v\nv' = (u - c*v - k*x)/m\nx(0) = x0\nv(0) = v0" }), rf = run({ blocks: [u, sf], wires: [W(u, 0, sf, 0)], params: PARAMS, sim: { tEnd: 6 } });
+  worst = 0; for (const t of [1.2, 2.1, 3.6, 5.4]) worst = Math.max(worst, Math.abs(rf.at(sf, t, 0) - rn.at(ss, t, 0)), Math.abs(rf.at(sf, t, 1) - rn.at(ss, t, 1)));
+  near('state equations given with their fields = the first writing', worst, 0, 1e-12);
+  const P = BQ.blocks.parseSS, sp = BQ.blocks.ssSplit("% titre\nentradas: F [N], w  % la fuerza\nx' = -x + F\nSalidas: x\noutputs: w");
+  truthy('the split keeps the comments and understands the three languages', sp.in === 'F [N], w' && sp.out === 'x, w' && sp.nl === "% titre\n% la fuerza\nx' = -x + F", sp);
+  const pf = P("x' = -x + F", 'F [N], w', 'x'), pl = P("inputs: F [N], w\nx' = -x + F\noutputs: x");
+  truthy('fields and lines give the same system', pf.inputs.join() === 'F,w' && pf.outputs.join() === 'x' && pf.unit.F === 'N' && pf.errs.length === 0 && pl.inputs.join() === pf.inputs.join() && pl.outputs.join() === 'x' && pl.errs.length === 0);
+  truthy('no output given: every state comes out', P("x' = v\nv' = -x", '', '').outputs.join() === 'x,v' && P("x' = v\nv' = -x", 'u', '  ').outputs.join() === 'x,v');
+  truthy('a wrong name in a field is reported on that field (line -1: inputs, -2: outputs)', P("x' = -x", 'u 2', 'x').errs[0].line === -1 && P("x' = -x", 'u', 'x; y').errs[0].line === -2 && P("x' = -x", 'u 2', 'x').errs[0].code === 'ssname');
+  const eo = run({ blocks: [B('ss', { mode: 'nl', in: '', out: 'x, rien', nl: "x' = -x\nx(0) = 1" })], wires: [], params: '', sim: { tEnd: 1 } }).errors[0];
+  truthy('an output that is no signal of the block is an error of the outputs field', eo.code === 'undef' && eo.args[0] === 'rien' && eo.pos.line === -2, eo);
+  const old = { mode: 'nl', nl: "entrées: u\nx' = -x + u\nsorties: x" }; BQ.blocks.ssMigrate(old);
+  const kept = { mode: 'nl', in: 'u', out: '', nl: "x' = -x + u" }; BQ.blocks.ssMigrate(kept);
+  truthy('a saved block is migrated once; one already in the present form is left alone', old.in === 'u' && old.out === 'x' && old.nl === "x' = -x + u" && kept.out === '' && kept.nl === "x' = -x + u" && BQ.blocks.create('ss', { mode: 'lin' }).p.in === 'u');
   const pend = B('ss', { mode: 'nl', nl: "θ' = ω\nω' = -g/L*sin(θ)\nθ(0) = 0.1\nω(0) = 0" }), rp = run({ blocks: [pend], wires: [], params: 'g = 9.81\nL = 1', sim: { tEnd: 10 } });
   near('pendulum, small angle: period', EN.metrics(rp.res.t, Float64Array.from(rp.sigOf(pend), (v) => 0.1 - v)) ? 1 : 1, 1);
   const zc = Array.from(rp.res.t).filter((t, i) => i > 0 && rp.sigOf(pend)[i - 1] > 0 && rp.sigOf(pend)[i] <= 0);

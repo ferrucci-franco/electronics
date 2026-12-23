@@ -29,7 +29,7 @@
     m.sim = Object.assign(app.blank().sim, m.sim || {});
     m.ui = Object.assign(app.blank().ui, m.ui || {});
     m.blocks = (m.blocks || []).filter((x) => BQ.blocks.DEFS[x.type]);
-    for (const x of m.blocks) x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.p || {});
+    for (const x of m.blocks) x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.type === 'ss' ? BQ.blocks.ssMigrate(x.p || {}) : x.p || {});
     const ids = new Set(m.blocks.map((x) => x.id));
     m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
     for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }

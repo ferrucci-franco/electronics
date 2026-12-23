@@ -174,10 +174,14 @@
   const RE_IC = new RegExp('^(' + ID + ')\\s*\\(\\s*0\\s*\\)\\s*=\\s*(.+)$');
   const RE_AUX = new RegExp('^(' + ID + ')\\s*=(?!=)\\s*(.*)$');
   const ssCache = new Map();
-  function parseSS(text) {
-    text = String(text || '');
-    if (ssCache.has(text)) return ssCache.get(text);
-    const R = { inputs: [], outputs: null, states: [], aux: [], errs: [], unit: {}, inLines: [], outLines: [] };
+  /* The equations of a state-space block. Its inputs and its outputs are given apart (fields `in` and `out` of
+     the block: names separated by commas, a unit in brackets allowed); `text` holds the equations only. Lines
+     « entrées: … » / « sorties: … » inside the text, the first way of writing them, are still understood. */
+  function parseSS(text, ins, outs) {
+    text = String(text || ''); ins = String(ins || ''); outs = String(outs || '');
+    const key = text + '\u0001' + ins + '\u0001' + outs;
+    if (ssCache.has(key)) return ssCache.get(key);
+    const R = { inputs: [], outputs: null, states: [], aux: [], errs: [], unit: {}, inLines: [], outLines: [], outAt: [] };
     const st = new Map(), ic = new Map();
     const names = (s, i, off) => s.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
       const m = new RegExp('^(' + ID + ')\\s*(?:\\[([^\\]]*)\\])?$').exec(x);
@@ -185,6 +189,9 @@
       if (m[2]) R.unit[m[1]] = m[2].trim();
       return m[1].replace(/µ/g, 'μ');
     }).filter(Boolean);
+    // errors of the two fields carry line -1 (inputs) and -2 (outputs)
+    if (ins.trim()) R.inputs.push(...names(ins, -1, 0));
+    if (outs.trim()) { R.outputs = names(outs, -2, 0); R.outAt = R.outputs.map(() => -2); }   // where each output was asked for
     text.split('\n').forEach((raw, i) => {
       const [code] = BQ.params.splitComment(raw);
       const s = code.trim(), off = code.length - code.trimStart().length;
@@ -193,7 +200,7 @@
       const ex = (src, at) => { if (!src.trim()) { R.errs.push({ line: i, code: 'ssnoexpr', args: [], s: off, e: off + s.length }); return null; } try { return E.parse(src, at); } catch (e) { R.errs.push({ line: i, code: e.code || 'syntax', args: e.args || [], s: e.s, e: e.e }); return null; } };
       const rhsAt = (m0) => off + s.length - m0.length;
       if ((m = RE_IN.exec(s))) { R.inLines.push(i); R.inputs.push(...names(m[2], i, rhsAt(m[2]))); }
-      else if ((m = RE_OUT.exec(s))) { R.outLines.push(i); R.outputs = (R.outputs || []).concat(names(m[2], i, rhsAt(m[2]))); }
+      else if ((m = RE_OUT.exec(s))) { R.outLines.push(i); const ns = names(m[2], i, rhsAt(m[2])); R.outputs = (R.outputs || []).concat(ns); R.outAt.push(...ns.map(() => i)); }
       else if ((m = RE_DER.exec(s))) {
         const name = (m[1] || m[2]).replace(/µ/g, 'μ');
         if (st.has(name)) R.errs.push({ line: i, code: 'ssdup', args: [name], s: off, e: off + s.length });
@@ -215,9 +222,27 @@
     }
     if (!R.states.length && !R.errs.length) R.errs.push({ line: 0, code: 'ssempty', args: [], s: 0, e: 1 });
     if (!R.outputs) R.outputs = R.states.map((s) => s.name);
-    ssCache.set(text, R);
+    ssCache.set(key, R);
     if (ssCache.size > 60) ssCache.delete(ssCache.keys().next().value);
     return R;
+  }
+  const ssOf = (b) => parseSS(b.p.nl, b.p.in, b.p.out);
+  /** A text written the first way: its « entrées: » and « sorties: » lines taken out, as the two fields. */
+  function ssSplit(text) {
+    const ins = [], outs = [], body = [];
+    for (const raw of String(text || '').split('\n')) {
+      const [code, com] = BQ.params.splitComment(raw), c = code.trim();
+      const m = RE_IN.exec(c), o = m ? null : RE_OUT.exec(c);
+      if (!m && !o) { body.push(raw); continue; }
+      (m ? ins : outs).push((m || o)[2].trim());
+      if (com) body.push(com);   // what was said beside it stays, as a line of its own
+    }
+    return { nl: body.join('\n'), in: ins.filter(Boolean).join(', '), out: outs.filter(Boolean).join(', ') };
+  }
+  /** Parameters of a block saved before the fields existed (no `in`, no `out`): brought to the present form. */
+  function ssMigrate(p) {
+    if (p && p.nl != null && p.in == null && p.out == null) Object.assign(p, ssSplit(p.nl));
+    return p;
   }
   const asMat = (v) => (v.m ? v : { m: [[v.s]], r: 1, c: 1 });
   function ssLin(text, vals) {
@@ -261,7 +286,7 @@
       }
       return linCache.get(key);
     }
-    const R = parseSS(b.p.nl);
+    const R = ssOf(b);
     return { nin: R.inputs.length, nout: Math.max(1, R.outputs.length), R };
   }
   function ssSim(b, cx) {
@@ -283,7 +308,7 @@
         der: (c, dx) => { for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < n; j++) s += A[i][j] * c.x[xi[j]]; for (let j = 0; j < m; j++) s += B[i][j] * y[ins[j]]; dx[xi[i]] = s; } },
       };
     }
-    const R = parseSS(b.p.nl);
+    const R = ssOf(b);
     if (R.errs.length) { const e = R.errs[0]; cx.err(e.code, e.args, 'nl', e); return { out: () => {} }; }
     const xi = new Map(), vars = { t: (c) => c.t };
     const fail = (code, args, line, ex) => { cx.err(code, args, 'nl', { line, s: ex && ex.s, e: ex && ex.e }); };
@@ -321,7 +346,7 @@
     let direct = false;
     const outs = R.outputs.map((n, k) => {
       const tr = { dep: false };
-      const f = compileAst({ k: 'id', n, s: 0, e: 1 }, 0, tr);
+      const f = compileAst({ k: 'id', n, s: 0, e: 1 }, R.outAt[k] == null ? 0 : R.outAt[k], tr);
       if (tr.dep) direct = true;
       return [cx.outp(k), f];
     });
@@ -425,7 +450,7 @@
       },
     },
     ss: {
-      fam: 'cont', p: { mode: 'nl', nl: "entrées: u\nx' = v\nv' = (u - c*v - k*x)/m\nx(0) = 0\nv(0) = 0\nsorties: x", lin: 'A  = [0 1; -k/m -c/m]\nB  = [0; 1/m]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]' },
+      fam: 'cont', p: { mode: 'nl', in: 'u', out: 'x', nl: "x' = v\nv' = (u - c*v - k*x)/m\nx(0) = 0\nv(0) = 0", lin: 'A  = [0 1; -k/m -c/m]\nB  = [0; 1/m]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]' },
       nin: (b) => ssShape(b).nin, nout: (b) => ssShape(b).nout,
       ins: (b) => (b.p.mode === 'lin' ? Array.from({ length: ssShape(b).nin }, (_, i) => (ssShape(b).nin > 1 ? 'u' + (i + 1) : 'u')) : ssShape(b).R.inputs),
       outs: (b) => (b.p.mode === 'lin' ? Array.from({ length: ssShape(b).nout }, (_, i) => (ssShape(b).nout > 1 ? 'y' + (i + 1) : 'y')) : ssShape(b).R.outputs),
@@ -503,7 +528,7 @@
     nl: [['sat', {}], ['dz', {}], ['relay', {}], ['fric', {}], ['table', {}], ['sign', {}], ['abs', {}], ['minmax', {}]],
   };
   function create(type, preset) {
-    const def = DEFS[type], p = Object.assign({}, def.p, preset || {});
+    const def = DEFS[type], p = Object.assign({}, def.p, type === 'ss' ? ssMigrate(Object.assign({}, preset)) : preset || {});
     if (type === 'src') Object.assign(p, JSON.parse(JSON.stringify(SRC_DEF[p.kind])), preset || {});
     return { type, p };
   }
@@ -520,6 +545,6 @@
   }
   const nin = (b) => DEFS[b.type].nin(b), nout = (b) => DEFS[b.type].nout(b);
 
-  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssLin, ssShape, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssShape, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

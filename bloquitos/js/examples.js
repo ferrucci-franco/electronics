@@ -68,7 +68,7 @@
       ['k  = 40 [N/m]', L('raideur', 'stiffness', 'rigidez')],
     ]);
     const u = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'F0' }, 40, 150, { name: 'F', unit: 'N' });
-    const a = B('ss', { mode: 'nl', nl: L('entrées: F', 'inputs: F', 'entradas: F') + "\nx' = v\nv' = (F - c*v - k*x)/m\nx(0) = 0 [m]\nv(0) = 0 [m/s]\n" + L('sorties: x, v', 'outputs: x, v', 'salidas: x, v') }, 200, 60);
+    const a = B('ss', { mode: 'nl', in: 'F', out: 'x, v', nl: "x' = v\nv' = (F - c*v - k*x)/m\nx(0) = 0 [m]\nv(0) = 0 [m/s]" }, 200, 60);
     const b = B('ss', { mode: 'lin', lin: 'A  = [0 1; -k/m -c/m]\nB  = [0; 1/m]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]' }, 200, 230);
     W(u, a, 0); W(u, b, 0);
     m.plots[0].sigs = [a.id + ':0', b.id + ':0'];
@@ -87,7 +87,7 @@
       [''],
       ['T0 = 2*π*sqrt(L/g) [s]', L('période des petites oscillations', 'period of small oscillations', 'período de las pequeñas oscilaciones')],
     ]);
-    B('ss', { mode: 'nl', nl: "θ' = ω\nω' = -(g/L)*sin(θ) - b/(m*L^2)*ω\nθ(0) = θ0 [rad]\nω(0) = 0 [rad/s]\n" + L('sorties: θ, ω', 'outputs: θ, ω', 'salidas: θ, ω') }, 120, 80);
+    B('ss', { mode: 'nl', in: '', out: 'θ, ω', nl: "θ' = ω\nω' = -(g/L)*sin(θ) - b/(m*L^2)*ω\nθ(0) = θ0 [rad]\nω(0) = 0 [rad/s]" }, 120, 80);
     m.sweep = { on: true, key: 'θ0', mode: 'liste', from: 30, to: 170, n: 6, log: false, txt: '20 ; 60 ; 100 ; 140 ; 170' };
     m.plots[0].sigs = ['b1:0'];
     m.plots[0].px = 'b1:h:θ'; m.plots[0].py = 'b1:h:ω';
@@ -215,7 +215,7 @@
       ['ω1 = sqrt(k/m) [rad/s]', L('mode en phase', 'in-phase mode', 'modo en fase')],
       ['ω2 = sqrt((k + 2*kc)/m) [rad/s]', L('mode en opposition', 'out-of-phase mode', 'modo en oposición')],
     ]);
-    B('ss', { mode: 'nl', nl: "x1' = v1\nv1' = (-k*x1 + kc*(x2 - x1))/m\nx2' = v2\nv2' = (-k*x2 - kc*(x2 - x1))/m\nx1(0) = 0.1 [m]\nx2(0) = 0 [m]\n" + L('sorties: x1, x2', 'outputs: x1, x2', 'salidas: x1, x2') }, 120, 80);
+    B('ss', { mode: 'nl', in: '', out: 'x1, x2', nl: "x1' = v1\nv1' = (-k*x1 + kc*(x2 - x1))/m\nx2' = v2\nv2' = (-k*x2 - kc*(x2 - x1))/m\nx1(0) = 0.1 [m]\nx2(0) = 0 [m]" }, 120, 80);
     m.plots[0].sigs = ['b1:0', 'b1:1'];
     m.plots[0].px = 'b1:0'; m.plots[0].py = 'b1:1';
     m.sim.tEnd = '25';

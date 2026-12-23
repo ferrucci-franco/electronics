@@ -437,15 +437,26 @@ errores por línea y autocompletado.
 
 ### 9.1 Modo no lineal (ecuaciones)
 
-**Dos vistas del mismo sistema (pedido de Franco, 23/12/2026: «ahora está todo mezclado en el mismo texto»).**
-Por defecto, **Champs**: una tarjeta para las *entradas* (nombres separados por comas), una por *estado*
+**Entradas y salidas aparte de las ecuaciones (pedido de Franco, 23/12/2026: «hay que escribir "entradas:" o
+"entrées", y es hiper confuso»).** El bloque guarda tres cosas: `in` (nombres de las entradas, separados por
+comas, unidad entre corchetes permitida), `nl` (las ecuaciones solas) y `out` (las salidas; vacío: todos los
+estados). Ya no hay que escribir ninguna palabra clave, que además cambiaba con el idioma. Las líneas
+`entrées: …` / `sorties: …` dentro del texto, la primera forma, se siguen entendiendo, y un esquema guardado
+así se pasa a la forma actual al abrirlo (`ssMigrate`; el comentario que tuvieran queda como línea propia).
+
+**Dos vistas del mismo sistema.** Por defecto, **Champs**: una tarjeta para las *entradas*, una por *estado*
 (nombre, `dx/dt =`, `x(0) =` y unidad), una para los *cálculos intermedios* (opcional) y una para las
-*salidas* (vacío: todos los estados), cada una con una frase que dice qué va ahí. La otra vista, **Texte**, es
-el editor de líneas de abajo. Lo que se guarda sigue siendo el texto: un campo reescribe su línea y nada más
-(los comentarios `%` escritos en la vista Texte se conservan); un nombre se toma al salir del campo y se cambia
-en todas las ecuaciones del bloque; borrar un estado lo quita también de las salidas. El mensaje de un error
-aparece bajo el campo al que se refiere. Una derivada vacía (`x' =`) conserva su estado y dice «falta la
-expresión». El modo lineal queda como texto (cinco líneas con nombre fijo: A, B, C, D, x0).
+*salidas*, cada una con una frase que dice qué va ahí. La otra vista, **Texte**, tiene tres secciones: el campo
+de las entradas, el editor de líneas con las ecuaciones («États et équations»; debajo, los estados
+reconocidos) y el campo de las salidas; más abajo, una tabla con los tres tipos de línea (`x' = v`,
+`x(0) = 0.1`, `F = k*x`). Un campo de la vista Champs reescribe su línea y nada más (los comentarios `%` se
+conservan); un nombre se toma al salir del campo y se cambia en todas las ecuaciones y en las salidas; borrar
+un estado lo quita también de las salidas. El mensaje de un error aparece bajo el campo al que se refiere (un
+nombre de salida que no existe, bajo el campo de las salidas). Una derivada vacía (`x' =`) conserva su estado
+y dice «falta la expresión». El modo lineal queda como texto (cinco líneas con nombre fijo: A, B, C, D, x0).
+
+El esquema de abajo es el del cahier original; la forma actual no tiene las palabras `Entrées :`, `États :`,
+`Équations :`, `Sorties :` dentro del texto.
 
 ```
 Entrées :   u [N]
@@ -851,10 +862,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   página que vuelve sigue siendo la vieja, no insiste durante 10 min (sin bucle). «Plus tard» calla el aviso
   para esa versión. Sin red, desde `file://` o sin versión escrita, no hace nada. El nombre del caché del
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
-- **Tests**: `tests/engine.test.js` (128 verificaciones contra soluciones exactas), `tests/examples.test.js`
+- **Tests**: `tests/engine.test.js` (136 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (167 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (93 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (172 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (94 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

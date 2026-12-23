@@ -185,7 +185,7 @@
   function ssEditor(b) {
     const A = app(), lin = b.p.mode === 'lin', text = lin ? b.p.lin : b.p.nl, raws = text.split('\n'), pm = A.run.pm;
     const cerr = errsOf(b).filter((e) => e.param === (lin ? 'lin' : 'nl'));
-    let rows, info = '';
+    let rows, info = '', nlErr = null;
     if (lin) {
       const R = BL.ssLin(text, vals()), names = new Set([...pm.defs.keys(), ...R.pm.defs.keys()]);
       rows = R.pm.Ls.map((L) => {
@@ -200,12 +200,13 @@
       const e = R.errs[0] || cerr[0];
       if (e) info = `<div class="berr">✕ ${e.line != null ? esc(t('ed_line', e.line + 1)) + ' : ' : ''}${esc(A.errText(e))}</div>` + info;
     } else {
-      const R = BL.parseSS(text), names = new Set([...pm.defs.keys(), ...R.states.map((s) => s.name), ...R.inputs, ...R.aux.map((a) => a.name), 't']);
+      const R = BL.ssOf(b), names = new Set([...pm.defs.keys(), ...R.states.map((s) => s.name), ...R.inputs, ...R.aux.map((a) => a.name), 't']);
       const all = R.errs.concat(cerr.map((e) => Object.assign({ line: e.pos ? e.pos.line : 0, s: e.pos && e.pos.s, e: e.pos && e.pos.e }, { code: e.code, args: e.args })));
       rows = raws.map((raw, i) => { const e = all.find((x) => x.line === i); return { html: TE.ssLineHTML(raw, e ? { s: e.s == null ? 0 : e.s, e: e.e == null ? raw.length : e.e } : null, names), err: !!e }; });
       const e = all[0], xs = R.states.map((s) => D.dispName(s.name)).join(', ') || '—';
-      info = (e ? `<div class="berr">✕ ${esc(t('ed_line', (e.line || 0) + 1))} : ${esc(A.errText(e))}${e.code === 'undef' && !pm.defs.has(e.args[0]) ? ` <button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : ''}</div>` : '')
-        + `<div class="kv"><span>${esc(t('ss_states'))}</span><b>${esc(xs)}</b></div><div class="kv"><span>${esc(t('ss_inputs'))}</span><b>${esc(R.inputs.map(D.dispName).join(', ') || '—')}</b></div><div class="kv"><span>${esc(t('ss_outputs'))}</span><b>${esc(R.outputs.map(D.dispName).join(', ') || '—')}</b></div>`;
+      nlErr = e || null;
+      info = (e && e.line >= 0 ? `<div class="berr">✕ ${esc(t('ed_line', e.line + 1))} : ${esc(A.errText(e))}${e.code === 'undef' && !pm.defs.has(e.args[0]) ? ` <button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : ''}</div>` : '')
+        + `<div class="kv"><span>${esc(t('ss_found'))}</span><b>${esc(xs)}</b></div>`;
     }
     const edS = S().ed, comp = edS.comp && edS.compFor === 'ss' ? edS.comp : null, empty = !text.trim(), form = !lin && edS.ssView !== 'text';
     // Nothing written yet: not an error in red, but where to start.
@@ -213,33 +214,43 @@
     const head = `<p class="bdesc">${esc(t('bd_ss'))}</p>${seg(b, 'mode', [['nl', t('ss_nl')], ['lin', t('ss_lin')]])}<p class="ssmode">${esc(t(lin ? 'ss_mode_lin' : 'ss_mode_nl'))}</p>`;
     if (form) return head + ssForm(b, cerr, start);
     if (empty) info = start;
-    const G = lin ? [['A = [0 1; -20 -2]', 'ss_g_A'], ['B = [0; 0.5]', 'ss_g_B'], ['C = [1 0]', 'ss_g_C'], ['D = 0', 'ss_g_D'], ['x0 = [0; 0]', 'ss_g_x0']]
-      : [[ssWord('in') + ': u', 'ss_g_in'], ["x' = v", 'ss_g_der'], ['x(0) = 0.1', 'ss_g_ic'], ['F = k*x', 'ss_g_aux'], [ssWord('out') + ': x, v', 'ss_g_out']];
-    const guide = `<div class="hguide"><h4>${esc(t(lin ? 'ss_g_title_lin' : 'ss_g_title'))}</h4>${G.map(([c, k]) => `<div class="gi"><code>${esc(c)}</code><span>${esc(t(k))}</span></div>`).join('')}<p>${esc(t('ss_g_params'))}</p></div>`;
-    return `${head}${lin ? '' : ssViews(false)}
-      ${TE.html({ id: 'ss', cls: lin ? 'ssed' : 'ssed nogut', text, rows, noGut: !lin, label: t('bt_ss') })}
-      <div data-live="ssinfo">${info}</div>${guide}
-      <div class="pop${comp ? ' on' : ''}" data-live="pop">${comp ? TE.popupHTML(comp, edS.compSel || 0, t) : ''}</div>`;
+    const guide = (G, title) => `<div class="hguide"><h4>${esc(t(title))}</h4>${G.map(([c, k]) => `<div class="gi"><code>${esc(c)}</code><span>${esc(t(k))}</span></div>`).join('')}<p>${esc(t('ss_g_params'))}</p></div>`;
+    const pop = `<div class="pop${comp ? ' on' : ''}" data-live="pop">${comp ? TE.popupHTML(comp, edS.compSel || 0, t) : ''}</div>`;
+    if (lin) return `${head}
+      ${TE.html({ id: 'ss', cls: 'ssed', text, rows, noGut: false, label: t('bt_ss') })}
+      <div data-live="ssinfo">${info}</div>${guide([['A = [0 1; -20 -2]', 'ss_g_A'], ['B = [0; 0.5]', 'ss_g_B'], ['C = [1 0]', 'ss_g_C'], ['D = 0', 'ss_g_D'], ['x0 = [0; 0]', 'ss_g_x0']], 'ss_g_title_lin')}${pop}`;
+    // Text: the inputs and the outputs have their own field, above and below; the text holds the equations only
+    // (no word such as « entrées: » to remember, which also changed with the language).
+    const fe = (k) => (nlErr && nlErr.line === (k === 'in' ? -1 : -2) ? `<div class="berr">✕ ${esc(A.errText(nlErr))}</div>` : '');
+    return `${head}${ssViews(false)}<div class="ssf sst">
+      <section>${ssSec('ss_inputs', 'ss_f_in')}${ssFld('in', b.p.in, 'u', fe('in') ? 'bad' : '')}${fe('in')}</section>
+      <section>${ssSec('ss_t_eq', 'ss_t_eqh')}
+        ${TE.html({ id: 'ss', cls: 'ssed nogut', text, rows, noGut: true, label: t('bt_ss') })}
+        <div data-live="ssinfo">${info}</div></section>
+      <section>${ssSec('ss_outputs', 'ss_f_out')}${ssFld('out', b.p.out, BL.ssOf(b).states.map((q) => q.name).join(', '), fe('out') ? 'bad' : '')}${fe('out')}</section>
+    </div>${guide([["x' = v", 'ss_g_der'], ['x(0) = 0.1', 'ss_g_ic'], ['F = k*x', 'ss_g_aux']], 'ss_g_title')}${pop}`;
   }
+  const ssSec = (title, hint, opt) => `<h4>${esc(t(title))}${opt ? ` <small>${esc(t('ss_f_opt'))}</small>` : ''}</h4><p class="hint">${esc(t(hint))}</p>`;
+  const ssFld = (k, v, ph, cls) => `<input class="fld mono${cls ? ' ' + cls : ''}" data-k="ssf-${k}" data-ssf="${k}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph || '')}" spellcheck="false" autocomplete="off" autocapitalize="off">`;
   const ssViews = (form) => `<div class="ssview"><div class="seg sm" data-live="ssview"><button data-ssview="form" class="${form ? 'on' : ''}">${esc(t('ss_v_form'))}</button><button data-ssview="text" class="${form ? '' : 'on'}">${esc(t('ss_v_text'))}</button></div></div>`;
   // The equations as a form: inputs, states and outputs each have their place. What is stored stays the text (the
   // « Texte » view shows it, comments included); a field rewrites its own line and nothing else.
   function ssForm(b, cerr, start) {
-    const A = app(), R = BL.parseSS(b.p.nl), pm = A.run.pm, dn = D.dispName;
+    const A = app(), R = BL.ssOf(b), pm = A.run.pm, dn = D.dispName;
     const all = start ? [] : R.errs.concat(cerr.map((e) => ({ line: e.pos ? e.pos.line : 0, code: e.code, args: e.args })));
     const where = (ln) => {
       let i = R.states.findIndex((q) => q.line === ln); if (i >= 0) return ['sd:' + i, 'd' + dn(R.states[i].name) + '/dt'];
       i = R.states.findIndex((q) => q.x0line === ln); if (i >= 0) return ['s0:' + i, dn(R.states[i].name) + '(0)'];
       i = R.aux.findIndex((q) => q.line === ln); if (i >= 0) return ['ae:' + i, dn(R.aux[i].name)];
-      if (R.inLines.includes(ln)) return ['in', t('ss_inputs')];
-      if (R.outLines.includes(ln)) return ['out', t('ss_outputs')];
+      if (ln === -1) return ['in', t('ss_inputs')];
+      if (ln === -2) return ['out', t('ss_outputs')];
       return [null, t('ed_line', (ln || 0) + 1)];
     };
     const e = all[0], at = e ? where(e.line) : null, bad = (k) => (at && at[0] === k ? ' bad' : '');
     // the message sits under the field it is about; one that belongs to no field goes on top
     const msg = e ? `<div class="berr">✕ ${at[0] ? '' : esc(at[1]) + ' : '}${esc(A.errText(e))}${e.code === 'undef' && !pm.defs.has(e.args[0]) ? ` <button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : ''}</div>` : '';
     const err = (...ks) => (at && ks.includes(at[0]) ? msg : '');
-    const f = (k, v, ph, cls) => `<input class="fld mono${cls ? ' ' + cls : ''}${bad(k)}" data-k="ssf-${k}" data-ssf="${k}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph || '')}" spellcheck="false" autocomplete="off" autocapitalize="off">`;
+    const f = (k, v, ph, cls) => ssFld(k, v, ph, (cls || '') + bad(k));
     const nm = (k, v, lab) => `<input class="fld mono ssn" data-k="ssn-${k}" data-ssn="${k}" value="${esc(v)}" aria-label="${esc(lab)}" title="${esc(lab)}" spellcheck="false" autocomplete="off" autocapitalize="off">`;
     const x = (k, lab) => `<button class="ssx" data-ssact="${k}" aria-label="${esc(lab)}" title="${esc(lab)}">✕</button>`;
     const st = R.states.map((q, i) => `<div class="ssst">
@@ -247,8 +258,7 @@
         <div class="ssg"><label>d${esc(dn(q.name))}/dt =</label>${f('sd:' + i, q.src.trim(), '', 'ssd')}<label>${esc(dn(q.name))}(0) =</label>${f('s0:' + i, q.x0, '0')}${f('su:' + i, R.unit[q.name], t('ss_f_unit'), 'ssu')}</div>${err('sd:' + i, 's0:' + i)}
       </div>`).join('');
     const ax = R.aux.map((q, i) => `<div class="ssr ssa">${nm('a:' + i, q.name, t('ss_f_name'))}<label>=</label>${f('ae:' + i, q.src.trim(), '')}${x('dela:' + i, t('ss_f_dela', dn(q.name)))}</div>${err('ae:' + i)}`).join('');
-    const sec = (title, hint, opt) => `<h4>${esc(t(title))}${opt ? ` <small>${esc(t('ss_f_opt'))}</small>` : ''}</h4><p class="hint">${esc(t(hint))}</p>`;
-    const text = (k) => R[k === 'in' ? 'inLines' : 'outLines'].map((ln) => { const m = /:\s*(.*)$/.exec(BQ.params.splitComment(b.p.nl.split('\n')[ln])[0]); return m ? m[1].trim() : ''; }).filter(Boolean).join(', ');
+    const sec = ssSec, text = (k) => b.p[k];
     return `${ssViews(true)}<div data-live="ssinfo">${start}${at && !at[0] ? msg : ''}</div><div class="ssf">
       <section>${sec('ss_inputs', 'ss_f_in')}${f('in', text('in'), 'u')}${err('in')}</section>
       <section>${sec('ss_states', 'ss_f_st')}<div data-live="ssst">${st}</div><button class="ladd" data-ssact="adds">＋ ${esc(t('ss_f_adds'))}</button></section>
@@ -256,9 +266,10 @@
       <section>${sec('ss_outputs', 'ss_f_out')}${f('out', text('out'), R.states.map((q) => q.name).join(', '))}${err('out')}</section>
       <p class="hint">${esc(t('ss_g_params'))}</p></div>`;
   }
-  // One change of the form, written into the text. Lines are found again from the parsed text at each change.
+  // One change of the form: what it changes in the block (`nl`, the equations; `in`, `out`), or null. The lines
+  // are found again from the parsed text at each change.
   function ssEdit(b, part, val) {
-    const R = BL.parseSS(b.p.nl), ls = b.p.nl.split('\n'), [k, is] = part.split(':'), i = +is;
+    const R = BL.ssOf(b), ls = String(b.p.nl || '').split('\n'), [k, is] = part.split(':'), i = +is;
     const SC = BQ.params.splitComment, com = (ln) => { const c = SC(ls[ln])[1]; return c ? '  ' + c : ''; };
     const drop = (lines) => lines.filter((n) => n != null).sort((p, q) => q - p).forEach((n) => ls.splice(n, 1));
     const lastOf = (arr) => arr.filter((n) => n != null).reduce((m, n) => Math.max(m, n), -1);
@@ -266,16 +277,10 @@
     const IDC = BQ.expr.IDC, clean = (v) => String(v).trim().replace(/µ/g, 'μ');
     const used = new Set([...R.states.map((q) => q.name), ...R.inputs, ...R.aux.map((q) => q.name), ...app().run.pm.defs.keys(), 't', 'pi', 'e']);
     const fresh = (base) => { let n = base, j = 1; while (used.has(n)) n = base + (j++); return n; };
-    const rename = (old, nn) => {
-      const re = new RegExp('(^|[^' + IDC + '0-9])' + old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![' + IDC + '0-9])', 'g');
-      return ls.map((raw) => { const [code, c] = SC(raw); return code.replace(/µ/g, 'μ').replace(re, '$1' + nn) + (c || ''); });
-    };
-    if (k === 'in' || k === 'out') {
-      const lines = k === 'in' ? R.inLines : R.outLines, v = String(val).trim();
-      if (k === 'out' && !v) drop(lines);   // no « sorties » line: every state comes out
-      else if (lines.length) { const kw = /^\s*[^:]*/.exec(ls[lines[0]])[0]; ls[lines[0]] = kw + ': ' + v + com(lines[0]); drop(lines.slice(1)); }
-      else if (k === 'in') { if (v) { const at = ls.findIndex((raw) => SC(raw)[0].trim()); ls.splice(at < 0 ? ls.length : at, 0, ssWord('in') + ': ' + v); } } else ls.push(ssWord('out') + ': ' + v);
-    } else if (k === 'sd') { const q = R.states[i]; if (!q) return null; ls[q.line] = /^[^=]*=/.exec(ls[q.line])[0] + ' ' + String(val).trim() + com(q.line); }
+    const text = () => { while (ls.length > 1 && !ls[0].trim()) ls.shift(); return ls.join('\n'); };
+    if (k === 'in') return { in: String(val) };
+    if (k === 'out') return { out: String(val) };
+    if (k === 'sd') { const q = R.states[i]; if (!q) return null; ls[q.line] = /^[^=]*=/.exec(ls[q.line])[0] + ' ' + String(val).trim() + com(q.line); }
     else if (k === 'ae') { const q = R.aux[i]; if (!q) return null; ls[q.line] = /^[^=]*=/.exec(ls[q.line])[0] + ' ' + String(val).trim() + com(q.line); }
     else if (k === 's0' || k === 'su') {
       const q = R.states[i]; if (!q) return null;
@@ -285,20 +290,21 @@
     } else if (k === 'sn' || k === 'an') {
       const q = (k === 'sn' ? R.states : R.aux)[i], nn = clean(val);
       if (!q || nn === q.name || !BQ.expr.RE_NAME.test(nn) || used.has(nn) || BQ.expr.FN[nn]) return null;
-      return rename(q.name, nn).join('\n');
-    } else if (k === 'adds') { const n = fresh('x'), at = stEnd(); if (at < 0 && R.outLines.length) ls.splice(R.outLines[0], 0, n + "' = 0"); else ls.splice(at < 0 ? ls.length : at + 1, 0, n + "' = 0"); }
-    else if (k === 'adda') { const n = fresh('z'), at = Math.max(lastOf(R.aux.map((q) => q.line)), stEnd()); if (at < 0 && R.outLines.length) ls.splice(R.outLines[0], 0, n + ' = 0'); else ls.splice(at < 0 ? ls.length : at + 1, 0, n + ' = 0'); }
+      // the new name takes the place of the old one in every equation, and in the outputs
+      const re = new RegExp('(^|[^' + IDC + '0-9])' + q.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![' + IDC + '0-9])', 'g'), rep = (x) => String(x || '').replace(/µ/g, 'μ').replace(re, '$1' + nn);
+      return { nl: ls.map((raw) => { const [code, c] = SC(raw); return rep(code) + (c || ''); }).join('\n'), out: rep(b.p.out) };
+    } else if (k === 'adds') { const at = stEnd(); ls.splice(at < 0 ? ls.length : at + 1, 0, fresh('x') + "' = 0"); }
+    else if (k === 'adda') { const at = Math.max(lastOf(R.aux.map((q) => q.line)), stEnd()); ls.splice(at < 0 ? ls.length : at + 1, 0, fresh('z') + ' = 0'); }
     else if (k === 'dels') {
       const q = R.states[i]; if (!q) return null;
+      drop([q.line, q.x0line]);
       // the state leaves the outputs too, or the block would ask for a signal that no longer exists
-      const items = R.outLines.flatMap((ln) => { const m = /:\s*(.*)$/.exec(SC(ls[ln])[0]); return m ? m[1].split(',').map((x) => x.trim()).filter(Boolean) : []; }).filter((x) => x.replace(/\s*\[.*$/, '').replace(/µ/g, 'μ') !== q.name);
-      if (R.outLines.length && items.length) { const ln = R.outLines[0]; ls[ln] = /^\s*[^:]*/.exec(ls[ln])[0] + ': ' + items.join(', ') + com(ln); }
-      drop([q.line, q.x0line].concat(R.outLines.slice(1), items.length ? [] : R.outLines.slice(0, 1)));
+      return { nl: text(), out: String(b.p.out || '').split(',').map((x) => x.trim()).filter((x) => x && x.replace(/\s*\[.*$/, '').replace(/µ/g, 'μ') !== q.name).join(', ') };
     } else if (k === 'dela') { const q = R.aux[i]; if (!q) return null; ls.splice(q.line, 1); }
     else return null;
-    while (ls.length > 1 && !ls[0].trim()) ls.shift();
-    return ls.join('\n');
+    return { nl: text() };
   }
+  const ssApply = (b, patch, key) => { if (!patch || Object.keys(patch).every((k) => patch[k] === b.p[k])) return false; app().edit(t('act_edit'), () => { Object.assign(b.p, patch); }, key || null, key ? undefined : { hard: true }); return true; };
   const EDIT = {
     src: srcEditor, sum: sumEditor, ss: ssEditor,
     gain: (b) => row(b, 'k', { label: esc(t('lab_gain')) }),
@@ -361,7 +367,7 @@
     const b = app().selBlock();
     if (id === 'fx' || !b) return [{ name: 't', desc: t('n_time'), val: '' }];
     if (b.p.mode === 'lin') return [];
-    const R = BL.parseSS(b.p.nl);
+    const R = BL.ssOf(b);
     return R.states.map((s) => ({ name: s.name, desc: t('n_state'), val: '' })).concat(R.inputs.map((n) => ({ name: n, desc: t('n_input'), val: '' })), R.aux.map((a) => ({ name: a.name, desc: '', val: '' })), [{ name: 't', desc: t('n_time'), val: '' }]);
   };
   panel.setText = (id, text, label) => {
@@ -374,10 +380,8 @@
   // Events
   // ---------------------------------------------------------------------------------------------------
   /** The words « inputs » and « outputs » of the equations, in the language shown (the three are understood). */
-  const ssWord = (k) => ({ in: { fr: 'entrées', en: 'inputs', es: 'entradas' }, out: { fr: 'sorties', en: 'outputs', es: 'salidas' } })[k][BQ.lang] || (k === 'in' ? 'entrées' : 'sorties');
-  /** An example to start from: a mass, a spring and a damper, with numbers (so that it runs whatever the parameters). */
-  const ssExample = (mode) => (mode === 'lin' ? 'A  = [0 1; -20 -2]\nB  = [0; 0.5]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]'
-    : ssWord('in') + ": u\nx' = v\nv' = (u - 4*v - 40*x)/2\nx(0) = 0\nv(0) = 0\n" + ssWord('out') + ': x');
+  const ssExample = (mode) => (mode === 'lin' ? { lin: 'A  = [0 1; -20 -2]\nB  = [0; 0.5]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]' }
+    : { in: 'u', out: 'x', nl: "x' = v\nv' = (u - 4*v - 40*x)/2\nx(0) = 0\nv(0) = 0" });
   // Everything an expression may hold, in a window; a click on a line writes it in the field, at the caret.
   const FX = [
     ['fx_g_var', [['u', 'u'], ['u1, u2…', 'u1'], ['t', 't']]],
@@ -411,8 +415,8 @@
   panel.on('click', (e) => {
     { const fh = e.target.closest('[data-fxhelp]'); if (fh) { fxWindow(fh.dataset.fxhelp); return true; } }
     { const sv = e.target.closest('[data-ssview]'); if (sv) { S().ed.ssView = sv.dataset.ssview; S().ed.comp = null; panel.render(); return true; } }
-    { const sa = e.target.closest('[data-ssact]'), b = app().selBlock(); if (sa && b && b.type === 'ss') { const nt = ssEdit(b, sa.dataset.ssact, ''); if (nt != null) app().edit(t('act_edit'), () => { b.p.nl = nt; }, null, { hard: true }); return true; } }
-    { const sx = e.target.closest('[data-ssex]'), b = app().selBlock(); if (sx && b) { const k = sx.dataset.ssex; app().edit(t('act_edit'), () => { b.p[k] = ssExample(k); }, null, { hard: true }); return true; } }
+    { const sa = e.target.closest('[data-ssact]'), b = app().selBlock(); if (sa && b && b.type === 'ss') { ssApply(b, ssEdit(b, sa.dataset.ssact, '')); return true; } }
+    { const sx = e.target.closest('[data-ssex]'), b = app().selBlock(); if (sx && b) { const k = sx.dataset.ssex; app().edit(t('act_edit'), () => { Object.assign(b.p, ssExample(k)); }, null, { hard: true }); return true; } }
     const A = app(), s = S(), b = A.selBlock(), q = (sel) => e.target.closest(sel);
     if (!b || s.tab !== 'bloc') return;
     let el;
@@ -445,7 +449,7 @@
       }, 'bp:' + b.id + ':' + key);
       return true;
     }
-    if (el.dataset.ssf && b.type === 'ss') { const nt = ssEdit(b, el.dataset.ssf, el.value); if (nt != null && nt !== b.p.nl) A.edit(t('act_edit'), () => { b.p.nl = nt; }, 'ssf:' + b.id + ':' + el.dataset.ssf); return true; }
+    if (el.dataset.ssf && b.type === 'ss') { ssApply(b, ssEdit(b, el.dataset.ssf, el.value), 'ssf:' + b.id + ':' + el.dataset.ssf); return true; }
     if (el.dataset.bname) { A.edit(t('act_name'), () => { b.name = el.value.trim().replace(/\s+/g, '_'); }, 'bname:' + b.id); return true; }
     if (el.dataset.bunit) { s.ed.unitQ = el.value; s.ed.unitOpen = true; A.edit(t('act_unit'), () => { b.unit = el.value.trim(); }, 'bunit:' + b.id); return true; }
     if (el.dataset.edta === 'ss' || el.dataset.edta === 'fx') {
@@ -461,9 +465,9 @@
     if (!b || s.tab !== 'bloc') return;
     if (el.dataset.bps) { A.endGesture(); return true; }
     if (el.dataset.ssn && b.type === 'ss') {   // a name is taken when the field is left (or Enter), and changed everywhere in the block
-      const [w, i] = el.dataset.ssn.split(':'), nt = ssEdit(b, (w === 's' ? 'sn' : 'an') + ':' + i, el.value);
-      if (nt != null) A.edit(t('act_edit'), () => { b.p.nl = nt; }, null, { hard: true });
-      else { const R = BL.parseSS(b.p.nl), q = (w === 's' ? R.states : R.aux)[+i]; if (q) el.value = q.name; panel.render(); }
+      const [w, i] = el.dataset.ssn.split(':'), patch = ssEdit(b, (w === 's' ? 'sn' : 'an') + ':' + i, el.value);
+      if (patch) ssApply(b, patch);
+      else { const R = BL.ssOf(b), q = (w === 's' ? R.states : R.aux)[+i]; if (q) el.value = q.name; panel.render(); }
       return true;
     }
     if (el.dataset.bpc) {
