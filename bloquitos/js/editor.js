@@ -200,8 +200,9 @@
     else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.some((x) => x.b) ? turn : '') + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
     else if (A.selBlock()) h = turn + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
     else if (A.selWire()) {
-      const w = A.selWire(), man = Array.isArray(w.via);
-      h = `<span class="tag ${man ? 'man' : ''}">${esc(t(man ? 'ctx_manual' : 'ctx_autoroute'))}</span>` + (man ? btn('auto', '↺ ' + esc(t('ctx_reroute'))) : '') + btn('plot', '📈 ' + esc(t('ctx_plot'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
+      const w = A.selWire(), man = Array.isArray(w.via), simp = man && R.get(w.id) && !(gest && gest.mode === 'seg') && simplerVia(w).length < R.get(w.id).via.length;
+      // (« Simplifier » only when it would take turns out; « Automatique » gives the route of the app back)
+      h = `<span class="tag ${man ? 'man' : ''}">${esc(t(man ? 'ctx_manual' : 'ctx_autoroute'))}</span>` + (simp ? btn('simp', '∟ ' + esc(t('ctx_simplify')), t('ctx_simplify_tip')) : '') + (man ? btn('auto', '↺ ' + esc(t('ctx_reroute')), t('ctx_reroute_tip')) : '') + btn('plot', '📈 ' + esc(t('ctx_plot'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
     }
     if (el.innerHTML !== h) el.innerHTML = h;
     el.classList.toggle('on', !!h);
@@ -288,6 +289,42 @@
     w.via.push(cur, (vert ? b[1] : b[0]) - dir * stub);
     return w.via.length - 2;
   }
+  /** Fewer turns for a wire shaped by hand. The shortest segment between two turns is taken out (the two
+   *  segments around it become one, standing where the longer one stood), again and again, as long as the wire
+   *  does not come to cross a block that it went around: a step made on purpose to pass a block stays, the
+   *  steps left by trial and error go. Returns the list of turns (the same one when nothing can go). */
+  function simplerVia(w) {
+    const hits = (r) => {
+      let n = 0;
+      for (const [id, g] of G) {
+        const own = id === w.from[0] || id === w.to[0], d = own ? 3 : 0, x1 = g.x + d, y1 = g.y + d, x2 = g.x + g.w - d, y2 = g.y + g.h - d;
+        for (let j = 0; j < r.raw.length - 1; j++) { const a = r.raw[j], b = r.raw[j + 1]; if (Math.max(a[0], b[0]) >= x1 && Math.min(a[0], b[0]) <= x2 && Math.max(a[1], b[1]) >= y1 && Math.min(a[1], b[1]) <= y2) n++; }
+      }
+      return n;
+    };
+    let r = routeOf(w), cost = hits(r);
+    for (let guard = 0; guard < 40; guard++) {
+      const n = r.via.length, raw = r.raw, cand = [];
+      for (let j = 1; j <= n && j < raw.length - 1; j++) cand.push({ j, len: segLen(raw, j) });
+      cand.sort((p, q) => p.len - q.len);
+      let better = null;
+      for (const { j } of cand) {
+        const v = r.via.slice();
+        if (n === 1) v.length = 0;
+        else if (j === 1) v.splice(0, 2);
+        else if (j === n) v.splice(n - 2, 2);
+        else if (segLen(raw, j - 1) >= segLen(raw, j + 1)) v.splice(j - 1, 2); else v.splice(j - 2, 2);
+        const r2 = routeOf(Object.assign({}, w, { via: v }));
+        if (r2.via.length >= n) continue;                 // (the two ends ask for that turn: nothing gained)
+        const c2 = hits(r2);
+        if (c2 <= cost) { better = r2; cost = c2; break; }
+      }
+      if (!better) break;
+      r = better;
+    }
+    return r.via.slice();
+  }
+  ed.simplerVia = simplerVia;
   function branchVia(w, p) {
     const r = R.get(w.id), sg = r && D.segAt(r.raw, p.x, p.y);
     if (!sg) return [];
@@ -418,6 +455,7 @@
     else if (act === 'flip') turnSel(true);
     else if (act === 'rot') turnSel(false);
     else if (act === 'auto') A.edit(t('ctx_reroute'), () => { delete A.selWire().via; });
+    else if (act === 'simp') A.edit(t('ctx_simplify'), () => { const w = A.selWire(); w.via = simplerVia(w); });
     else if (act === 'plot') BQ.plots.addSignal(A.selWire().from.join(':'));
   }
 

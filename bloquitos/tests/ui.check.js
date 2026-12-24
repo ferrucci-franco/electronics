@@ -540,6 +540,24 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await ev((id) => { BQ.app.S.sel = [{ w: id }]; BQ.app.refresh(); }, w2[1].id); await wait(150);
   await dragW(L[1][0], L[1][1], L[1][0] - 60, L[1][1] + 40);
   ok('its turn dragged: a step at each end, the two ends still on their ports', await ev(([id, L]) => { const w = BQ.app.S.model.wires.find((x) => x.id === id), r = BQ.editor.route(id), p = r.pts; return w.via.length === 4 && w.via[1] === L[1][1] + 40 && w.via[2] === L[1][0] - 60 && p[0][0] === L[0][0] && p[0][1] === L[0][1] && p[p.length - 1][0] === L[2][0] && p[p.length - 1][1] === L[2][1] && p.length === 7; }, [w2[1].id, L]), await ev((id) => BQ.app.S.model.wires.find((x) => x.id === id).via, w2[1].id));
+  // ---- « Simplify »: the steps left by trial and error go, a step that passes a block stays
+  const sw = await ev(() => { const A = BQ.app; A.load(A.blank()); const a = A.addBlock('gain', {}, 100, 60), b = A.addBlock('gain', {}, 500, 260); A.connect([a.id, 0], [b.id, 0]); A.changed({ hard: true }); BQ.editor.view({ x: 40, y: 0, k: 1 }); const w = A.S.model.wires[0]; A.edit('mess', () => { w.via = [220, 160, 180, 220, 300, 190, 360]; }); A.S.sel = [{ w: w.id }]; A.refresh(); return w.id; });
+  await wait(250);
+  const sv = () => ev((id) => { const w = BQ.app.S.model.wires.find((x) => x.id === id); return { via: w.via || null, pts: BQ.editor.route(id).pts.length, btn: !!document.querySelector('.ctx [data-ctx=simp]'), auto: !!document.querySelector('.ctx [data-ctx=auto]') }; }, sw);
+  let S0 = await sv();
+  ok('a wire with needless steps offers « Simplify », beside « Automatic »', S0.btn && S0.auto && S0.pts === 10, S0);
+  await pg.click('.ctx [data-ctx=simp]'); await wait(250);
+  let S1 = await sv();
+  ok('« Simplify » leaves one turn, where one of the segments already stood, and the button goes', S1.via.length === 1 && [220, 180, 300, 360].includes(S1.via[0]) && S1.pts === 4 && !S1.btn && S1.auto, S1);
+  ok('undo brings the steps back', await ev((id) => { BQ.app.action('undo'); return BQ.app.S.model.wires.find((x) => x.id === id).via.length === 7; }, sw));
+  // two blocks in the way of both one-turn routes: the step that goes between them is kept, the small one goes
+  await ev((id) => { const A = BQ.app; A.addBlock('gain', {}, 300, 248); A.addBlock('gain', {}, 400, 40); const w = A.S.model.wires.find((x) => x.id === id); A.edit('mess', () => { w.via = [220, 140, 260, 180, 480]; }); A.S.sel = [{ w: id }]; A.changed({ hard: true }); A.refresh(); }, sw); await wait(250);
+  S0 = await sv();
+  ok('(the wire goes between the two blocks, with one step too many)', S0.btn && S0.pts === 8, S0);
+  await pg.click('.ctx [data-ctx=simp]'); await wait(250);
+  S1 = await sv();
+  ok('the needless step goes; the one that passes between the blocks stays (no block is crossed)', S1.via.length === 3 && S1.via[0] === 220 && S1.via[2] === 480 && !S1.btn && await ev((id) => { const r = BQ.editor.route(id), w = BQ.app.S.model.wires.find((x) => x.id === id); return BQ.app.S.model.blocks.every((b) => { const own = b.id === w.from[0] || b.id === w.to[0], d = own ? 3 : 0; return r.raw.every((p, j) => { if (j === r.raw.length - 1) return true; const q = r.raw[j + 1]; return !(Math.max(p[0], q[0]) >= b.x + d && Math.min(p[0], q[0]) <= b.x + 60 - d && Math.max(p[1], q[1]) >= b.y + d && Math.min(p[1], q[1]) <= b.y + 40 - d); }); }); }, sw), S1);
+  ok('a wire on its automatic route offers neither', await ev((id) => { const w = BQ.app.S.model.wires.find((x) => x.id === id); BQ.app.edit('t', () => { delete w.via; }); BQ.app.S.sel = [{ w: id }]; BQ.app.refresh(); return !document.querySelector('.ctx [data-ctx=simp]') && !document.querySelector('.ctx [data-ctx=auto]'); }, sw));
   // ---- the name and the unit of the output signal come first in the editor of a block, before its settings and its curve
   await pg.goto(URL + '?ex=ressort'); await wait(900);
   const order = await ev(() => BQ.app.S.model.blocks.filter((b) => b.type !== 'ss' && BQ.blocks.DEFS[b.type].nout(b) === 1).map((b) => {
