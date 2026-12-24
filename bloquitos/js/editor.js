@@ -125,7 +125,12 @@
         const key = b.id + ':0';
         let txt = D.nameSVG(b.name);
         if (m.ui.values && shown && shown.res && sigIdx.has(key)) { const v = A.cleanAt(shown.res, sigIdx.get(key), s.t); if (isFinite(v)) txt += `<tspan class="wval"> = ${esc(BQ.fmt(v, 3))}${b.unit ? ' ' + esc(b.unit) : ''}</tspan>`; }
-        hb += `<text class="wname" x="${b.x + g.w / 2}" y="${b.y - (g.shape === 'circle' ? 3 : 7)}" text-anchor="middle">${txt}</text>`;
+        // above the block, centred — unless a wire arrives or leaves by the top (a summer fed from above, a block
+        // turned): the name would sit on that wire. It then goes beside the output, whose signal it names.
+        const o = g.outs[0], topBusy = g.ins.concat(g.outs).some((p) => p.dy < -0.5);
+        if (!topBusy) hb += `<text class="wname" x="${b.x + g.w / 2}" y="${b.y - (g.shape === 'circle' ? 3 : 7)}" text-anchor="middle">${txt}</text>`;
+        else if (Math.abs(o.dx) > 0.5) hb += `<text class="wname side" x="${o.x + o.dx * 8}" y="${o.y - 8}" text-anchor="${o.dx > 0 ? 'start' : 'end'}">${txt}</text>`;
+        else hb += `<text class="wname side" x="${o.x + 9}" y="${o.y + o.dy * 16 + 4}" text-anchor="start">${txt}</text>`;
       }
       const note = blockNote(b, run);
       if (note || err) hb += `<text class="vtxt${err ? ' err' : ''}" x="${b.x + g.w / 2}" y="${b.y + g.h + 14}">${err ? esc(t('err_short')) : note.svg || esc(note)}</text>`;

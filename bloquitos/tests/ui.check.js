@@ -721,6 +721,21 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   { const r0 = await ev((wid) => BQ.editor.route(wid).raw, kc.w), c = await ev(([x, y]) => { const r = document.querySelector('#diag').getBoundingClientRect(), v = BQ.editor.view(); return [r.left + v.x + x * v.k, r.top + v.y + y * v.k]; }, [r0[1][0], (r0[1][1] + r0[2][1]) / 2]);
     await pg.mouse.move(c[0], c[1]); await pg.mouse.down(); await pg.mouse.move(c[0] - 30, c[1], { steps: 3 }); await pg.mouse.move(c[0] - 200, c[1], { steps: 6 }); await pg.mouse.up(); await wait(200); }
   ok('a segment dragged back over its own block stops a stub ahead of the output', await ev(([a, wid]) => { const g = BQ.draw.geom(BQ.app.block(a)); return BQ.editor.route(wid).raw[1][0] === g.outs[0].x + 20; }, [kc.a, kc.w]) && !(await kcUnder([kc.a, kc.b])), await ev((wid) => [BQ.editor.route(wid).raw, BQ.app.S.model.wires.find((x) => x.id === wid).via], kc.w));
+  // ---- the name of a signal does not sit on a wire that arrives by the top of its block: it goes beside the output
+  await pg.setViewportSize(vp0); await pg.goto(URL); await wait(700);
+  ok('a summer fed from above has its name beside its output, clear of that wire; other blocks keep theirs above, centred', await ev(async () => {
+    const A = BQ.app; A.load(A.blank());
+    const u = A.addBlock('src', {}, 40, 160), sm = A.addBlock('sum', { signs: '+--' }, 240, 160), g = A.addBlock('gain', { k: '2' }, 400, 160), c = A.addBlock('src', { kind: 'constante', C: '1' }, 120, 30);
+    sm.name = 'e'; A.edit('n', (m) => { m.ui.names = true; m.ui.values = true; });
+    const ins = BQ.draw.geom(sm).ins, top = ins.findIndex((p) => p.dy < -0.5);
+    A.connect([u.id, 0], [sm.id, 0]); A.connect([c.id, 0], [sm.id, top]); A.connect([sm.id, 0], [g.id, 0]); A.changed({ hard: true }); BQ.editor.view({ x: 40, y: 20, k: 1 });
+    await new Promise((f) => setTimeout(f, 400));
+    const box = (id) => document.querySelector('#diag [data-b="' + id + '"] .shape').getBoundingClientRect(), names = [...document.querySelectorAll('#diag text.wname')];
+    const ne = names.find((x) => /^e/.test(x.textContent)).getBoundingClientRect(), ng = names.find((x) => x.textContent.trim().startsWith(g.name)).getBoundingClientRect(), bs = box(sm.id), bg = box(g.id);
+    const wireX = (bs.left + bs.right) / 2;   // the wire from above comes down on the axis of the circle
+    window._nm = [ne.left, ne.right, wireX, bs.right, ng.left, ng.right, bg.left, bg.right];
+    return top >= 0 && ne.left > wireX + 4 && ne.left >= bs.right && ne.bottom <= (bs.top + bs.bottom) / 2 && Math.abs((ng.left + ng.right) / 2 - (bg.left + bg.right) / 2) < 2 && ng.bottom <= bg.top + 1;
+  }), await ev(() => window._nm));
   // ---- the menu stays open when a setting is changed in it (boxes, style, language, theme); an action closes it
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   await pg.click('[data-menu]'); await wait(250);

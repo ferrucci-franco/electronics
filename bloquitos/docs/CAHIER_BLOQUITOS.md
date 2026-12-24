@@ -926,6 +926,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   propio bloque. **Pendiente** (Franco: «ninguna línea puede pasar por debajo de un bloque»): un cable todavía
   puede pasar por debajo de un *tercer* bloque (uno soltado sobre el cable, o uno que queda en el camino del
   trazado automático); eso pide un trazado que rodee obstáculos.
+- **Nombre de la señal junto a la salida cuando el tope está ocupado** (pedido, 23/12: «¿qué es ese e = 0 en
+  la línea vertical?»): el nombre (y el valor) de la señal de salida va encima del bloque, centrado; si por el
+  tope llega o sale un cable (sumador alimentado desde arriba, bloque girado), quedaba escrito sobre ese cable
+  y parecía ser su valor. En ese caso va junto a la salida, por encima de su cable.
 - **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
   título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
@@ -943,7 +947,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (249 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (250 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
