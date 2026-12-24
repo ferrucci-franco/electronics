@@ -585,6 +585,18 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.keyboard.press('Escape'); await wait(300);
   ok('Escape leaves the unit as it was', /\[N·m\]/.test(await qline()) && await ev(() => !document.querySelector('#pbody .lupop.on')));
   await ev(() => { BQ.app.S.ed.unitDom = null; });
+  // ---- the derivative of a state as an output of the state-space block: it can be plotted and wired
+  await pg.goto(URL + '?ex=ss'); await wait(900);
+  await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'ss' && x.p.mode === 'nl'); BQ.app.S.ed.ssView = 'form'; BQ.app.select({ b: b.id }, { open: true }); }); await wait(300);
+  await pg.fill('#pbody [data-ssf="out"]', "x, v, v'"); await wait(400);
+  ok("« v' » written among the outputs gives the block a third output, named v', that can be plotted", await ev(() => { const b = BQ.app.selBlock(), sg = BQ.app.signals().filter((q) => q.block === b.id && !q.hidden); return BQ.app.run.errors.filter((e) => e.block === b.id).length === 0 && sg.length === 3 && sg[2].name === "v'" && document.querySelectorAll('#diag [data-out^="' + b.id + ':"].port').length === 3 && !document.querySelector('#pbody .berr'); }), await ev(() => JSON.stringify([BQ.app.run.errors, BQ.app.signals().map((q) => q.name)])));
+  ok("its values are those of the equation (v' = (F − c·v − k·x)/m)", await ev(() => { const A = BQ.app, b = A.selBlock(), r = A.run.res, sg = A.signals().filter((q) => q.block === b.id && !q.hidden), V = A.run.pm.vals, n = (k) => V.get(k).s; let worst = 0; for (const i of [200, 700, 1500]) { const t = r.t[i], F = t >= 1 ? n('F0') : 0; worst = Math.max(worst, Math.abs(r.Y[sg[2].idx][i] - (F - n('c') * r.Y[sg[1].idx][i] - n('k') * r.Y[sg[0].idx][i]) / n('m'))); } return worst < 1e-6; }));
+  await pg.fill('#pbody [data-ssf="out"]', "x, F'"); await wait(400);
+  ok('the derivative of something that is not a state is refused under the outputs field', await ev(() => { const f = document.querySelector('#pbody [data-ssf="out"]'); return f.classList.contains('bad') && !!f.closest('section').querySelector('.berr'); }));
+  await pg.fill('#pbody [data-ssf="out"]', "x, v, v'"); await wait(300);
+  await pg.click('#pbody [data-ssact="dels:1"]'); await wait(300);
+  ok("deleting the state v takes v and v' out of the outputs", await ev(() => BQ.app.selBlock().p.out === 'x'), await ev(() => BQ.app.selBlock().p.out));
+  await ev(() => BQ.app.action('undo')); await wait(200);
   // ---- the name and the unit of the output signal come first in the editor of a block, before its settings and its curve
   await pg.goto(URL + '?ex=ressort'); await wait(900);
   const order = await ev(() => BQ.app.S.model.blocks.filter((b) => b.type !== 'ss' && BQ.blocks.DEFS[b.type].nout(b) === 1).map((b) => {

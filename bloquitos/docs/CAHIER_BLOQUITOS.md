@@ -867,6 +867,11 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   panel mide menos de 600 px (su ancho habitual; antes solo bajo 400 px, y quedaba de 50 px); y el campo
   **unidad** abre el mismo buscador de unidades que el editor de un bloque (dominios, búsqueda por nombre,
   un clic la escribe).
+- **La derivada de un estado como salida** (pedido, 23/12: «en una representación de estados las derivadas
+  están accesibles»): en las salidas del bloque Équations d'état se puede pedir `x'` (o `dx/dt`); es el segundo
+  miembro de la ecuación de x, se puede trazar y cablear. Si esa ecuación usa una entrada, la salida depende de
+  la entrada al instante (un lazo sin integrador se señala como lazo algebraico). Las entradas son escalares:
+  no hay señales vectoriales (los corchetes tras un nombre son su unidad); el texto de ayuda lo dice.
 - **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
   título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
@@ -882,9 +887,9 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   página que vuelve sigue siendo la vieja, no insiste durante 10 min (sin bucle). «Plus tard» calla el aviso
   para esa versión. Sin red, desde `file://` o sin versión escrita, no hace nada. El nombre del caché del
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
-- **Tests**: `tests/engine.test.js` (136 verificaciones contra soluciones exactas), `tests/examples.test.js`
+- **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (205 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (209 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.

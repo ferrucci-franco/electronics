@@ -299,7 +299,7 @@
       const q = R.states[i]; if (!q) return null;
       drop([q.line, q.x0line]);
       // the state leaves the outputs too, or the block would ask for a signal that no longer exists
-      return { nl: text(), out: String(b.p.out || '').split(',').map((x) => x.trim()).filter((x) => x && x.replace(/\s*\[.*$/, '').replace(/µ/g, 'μ') !== q.name).join(', ') };
+      return { nl: text(), out: String(b.p.out || '').split(',').map((x) => x.trim()).filter((x) => x && ![q.name, q.name + "'", 'd' + q.name + '/dt'].includes(x.replace(/\s*\[.*$/, '').replace(/\s+/g, '').replace(/µ/g, 'μ'))).join(', ') };
     } else if (k === 'dela') { const q = R.aux[i]; if (!q) return null; ls.splice(q.line, 1); }
     else return null;
     return { nl: text() };

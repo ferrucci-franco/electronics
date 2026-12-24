@@ -194,6 +194,15 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   truthy('a wrong name in a field is reported on that field (line -1: inputs, -2: outputs)', P("x' = -x", 'u 2', 'x').errs[0].line === -1 && P("x' = -x", 'u', 'x; y').errs[0].line === -2 && P("x' = -x", 'u 2', 'x').errs[0].code === 'ssname');
   const eo = run({ blocks: [B('ss', { mode: 'nl', in: '', out: 'x, rien', nl: "x' = -x\nx(0) = 1" })], wires: [], params: '', sim: { tEnd: 1 } }).errors[0];
   truthy('an output that is no signal of the block is an error of the outputs field', eo.code === 'undef' && eo.args[0] === 'rien' && eo.pos.line === -2, eo);
+  // the derivative of a state can be an output: « v' » (or « dv/dt »), that is the right-hand side of its equation
+  const sd = B('ss', { mode: 'nl', in: 'u', out: "x, v, v', dx/dt", nl: "x' = v\nv' = (u - c*v - k*x)/m\nx(0) = x0\nv(0) = v0" }), rd = run({ blocks: [u, sd], wires: [W(u, 0, sd, 0)], params: PARAMS, sim: { tEnd: 6 } });
+  const pv = rd.sys ? rd.sys.vals || null : null, num = (n) => BQ.params.build(PARAMS).vals.get(n).s;
+  worst = 0; for (const t of [0.5, 1.2, 2.1, 3.6, 5.4]) { const x = rd.at(sd, t, 0), v = rd.at(sd, t, 1), F = t >= 1 ? num('F') : 0; worst = Math.max(worst, Math.abs(rd.at(sd, t, 2) - (F - num('c') * v - num('k') * x) / num('m')), Math.abs(rd.at(sd, t, 3) - v)); }
+  near("state equations: v' and dx/dt as outputs are the equations themselves", worst, 0, 1e-9);
+  truthy("the outputs are named x, v, v', x'", P("x' = v\nv' = -x", '', "x, v, v' [m/s²], dx/dt").outputs.join() === "x,v,v',x'" && P("x' = v\nv' = -x", '', "v' [m/s²]").unit["v'"] === 'm/s²');
+  truthy("the derivative of something that is no state is refused, on the outputs field; so is « u' » among the inputs", P("x' = -x + u", 'u', "u'").errs[0].code === 'ssnoder' && P("x' = -x + u", 'u', "u'").errs[0].line === -2 && P("x' = -x", "u'", 'x').errs[0].code === 'ssname');
+  const loop = B('ss', { mode: 'nl', in: 'u', out: "x'", nl: "x' = -x + u\nx(0) = 1" }), g1 = B('gain', { k: '0.5' }), rl2 = run({ blocks: [loop, g1], wires: [W(loop, 0, g1, 0), W(g1, 0, loop, 0)], params: '', sim: { tEnd: 1 } });
+  truthy("x' fed back to the input without an integrator is an algebraic loop, and is said", rl2.errors.length > 0 && /loop|boucle|alg/i.test(rl2.errors[0].code), rl2.errors[0]);
   const old = { mode: 'nl', nl: "entrées: u\nx' = -x + u\nsorties: x" }; BQ.blocks.ssMigrate(old);
   const kept = { mode: 'nl', in: 'u', out: '', nl: "x' = -x + u" }; BQ.blocks.ssMigrate(kept);
   truthy('a saved block is migrated once; one already in the present form is left alone', old.in === 'u' && old.out === 'x' && old.nl === "x' = -x + u" && kept.out === '' && kept.nl === "x' = -x + u" && BQ.blocks.create('ss', { mode: 'lin' }).p.in === 'u');

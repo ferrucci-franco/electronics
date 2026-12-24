@@ -183,15 +183,18 @@
     if (ssCache.has(key)) return ssCache.get(key);
     const R = { inputs: [], outputs: null, states: [], aux: [], errs: [], unit: {}, inLines: [], outLines: [], outAt: [] };
     const st = new Map(), ic = new Map();
-    const names = (s, i, off) => s.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
-      const m = new RegExp('^(' + ID + ')\\s*(?:\\[([^\\]]*)\\])?$').exec(x);
-      if (!m) { R.errs.push({ line: i, code: 'ssname', args: [x], s: off, e: off + s.length }); return null; }
-      if (m[2]) R.unit[m[1]] = m[2].trim();
-      return m[1].replace(/µ/g, 'μ');
+    // names separated by commas, a unit in brackets allowed. Among the outputs (der), the derivative of a state
+    // can be asked for as well: « x' » or « dx/dt ».
+    const names = (s, i, off, der) => s.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+      const m = new RegExp('^(?:(' + ID + ")(')?|d(" + ID + ')\\s*/\\s*dt)\\s*(?:\\[([^\\]]*)\\])?$').exec(x);
+      if (!m || ((m[2] || m[3]) && !der)) { R.errs.push({ line: i, code: 'ssname', args: [x], s: off, e: off + s.length }); return null; }
+      const name = (m[1] || m[3]).replace(/µ/g, 'μ') + (m[2] || m[3] ? "'" : '');
+      if (m[4]) R.unit[name] = m[4].trim();
+      return name;
     }).filter(Boolean);
     // errors of the two fields carry line -1 (inputs) and -2 (outputs)
     if (ins.trim()) R.inputs.push(...names(ins, -1, 0));
-    if (outs.trim()) { R.outputs = names(outs, -2, 0); R.outAt = R.outputs.map(() => -2); }   // where each output was asked for
+    if (outs.trim()) { R.outputs = names(outs, -2, 0, true); R.outAt = R.outputs.map(() => -2); }   // where each output was asked for
     text.split('\n').forEach((raw, i) => {
       const [code] = BQ.params.splitComment(raw);
       const s = code.trim(), off = code.length - code.trimStart().length;
@@ -200,7 +203,7 @@
       const ex = (src, at) => { if (!src.trim()) { R.errs.push({ line: i, code: 'ssnoexpr', args: [], s: off, e: off + s.length }); return null; } try { return E.parse(src, at); } catch (e) { R.errs.push({ line: i, code: e.code || 'syntax', args: e.args || [], s: e.s, e: e.e }); return null; } };
       const rhsAt = (m0) => off + s.length - m0.length;
       if ((m = RE_IN.exec(s))) { R.inLines.push(i); R.inputs.push(...names(m[2], i, rhsAt(m[2]))); }
-      else if ((m = RE_OUT.exec(s))) { R.outLines.push(i); const ns = names(m[2], i, rhsAt(m[2])); R.outputs = (R.outputs || []).concat(ns); R.outAt.push(...ns.map(() => i)); }
+      else if ((m = RE_OUT.exec(s))) { R.outLines.push(i); const ns = names(m[2], i, rhsAt(m[2]), true); R.outputs = (R.outputs || []).concat(ns); R.outAt.push(...ns.map(() => i)); }
       else if ((m = RE_DER.exec(s))) {
         const name = (m[1] || m[2]).replace(/µ/g, 'μ');
         if (st.has(name)) R.errs.push({ line: i, code: 'ssdup', args: [name], s: off, e: off + s.length });
@@ -220,6 +223,8 @@
       if (!S) R.errs.push({ line: v.line, code: 'ssnostate', args: [name], s: 0, e: 1 });
       else { S.x0 = v.src; S.x0line = v.line; }
     }
+    // a derivative asked for among the outputs must be that of a state
+    (R.outputs || []).forEach((n, k) => { if (n.endsWith("'") && !st.has(n.slice(0, -1))) R.errs.push({ line: R.outAt[k] == null ? 0 : R.outAt[k], code: 'ssnoder', args: [n.slice(0, -1)], s: 0, e: 1 }); });
     if (!R.states.length && !R.errs.length) R.errs.push({ line: 0, code: 'ssempty', args: [], s: 0, e: 1 });
     if (!R.outputs) R.outputs = R.states.map((s) => s.name);
     ssCache.set(key, R);
@@ -342,16 +347,17 @@
         }, { zc: (g) => cx.zc(g) });
       } catch (ex) { ok = false; fail(ex.code || 'syntax', ex.args || [], line, ex); return null; }
     }
-    const eqs = R.states.map((S) => (S.ast ? compileAst(S.ast, S.line) : null));
+    const eqDep = R.states.map(() => ({ dep: false })), eqs = R.states.map((S, i) => (S.ast ? compileAst(S.ast, S.line, eqDep[i]) : null));
     let direct = false;
     const outs = R.outputs.map((n, k) => {
-      const tr = { dep: false };
-      const f = compileAst({ k: 'id', n, s: 0, e: 1 }, R.outAt[k] == null ? 0 : R.outAt[k], tr);
+      // « x' »: the derivative of the state x, that is its equation (it follows the inputs at once when the equation uses them)
+      const d = n.endsWith("'") ? R.states.findIndex((S) => S.name === n.slice(0, -1)) : -1, tr = d >= 0 ? eqDep[d] : { dep: false };
+      const f = d >= 0 ? eqs[d] : compileAst({ k: 'id', n, s: 0, e: 1 }, R.outAt[k] == null ? 0 : R.outAt[k], tr);
       if (tr.dep) direct = true;
       return [cx.outp(k), f];
     });
     const hid = R.states.map((S) => [cx.hidden(S.name, R.unit[S.name] || ''), xi.get(S.name)]);
-    if (!ok || eqs.some((f) => !f)) return { out: () => {} };
+    if (!ok || eqs.some((f) => !f) || outs.some((o) => !o[1])) return { out: () => {} };
     const idx = R.states.map((S) => xi.get(S.name));
     return {
       direct,
