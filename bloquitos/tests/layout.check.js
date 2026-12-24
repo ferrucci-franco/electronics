@@ -173,6 +173,7 @@ const SCREENS = [
   ['plots: time with a sweep', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.panel.toggleSweep('c')); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body'],
   ['plots: phase plane with a sweep', async (pg) => { await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body'],
   ['parameters: list with a sweep', async (pg) => { await tab(pg, 'params', { paramView: 'liste' }); }, panelRoot],
+  ['parameters: list, search of a unit', async (pg) => { await pg.evaluate(() => { const L = BQ.app.run.pm.Ls.find((x) => x.isNum); BQ.app.S.ed.lunit = L.i; BQ.app.S.ed.unitQ = ''; BQ.panel.render(); }); }, panelRoot, async (pg) => pg.evaluate(() => { BQ.app.S.ed.lunit = null; BQ.panel.render(); })],
   ['parameters: text with a sweep', async (pg) => { await tab(pg, 'params', { paramView: 'texte' }); }, panelRoot],
   ['parameters: text, Greek letters and help', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const e = BQ.app.S.ed; e.greek = true; e.help = true; }); await tab(pg, 'params', { paramView: 'texte' }); }, panelRoot, async (pg) => pg.evaluate(() => { const e = BQ.app.S.ed; e.greek = false; e.help = false; })],
   ['parameters: text with errors', async (pg) => { await pg.evaluate(() => BQ.app.edit('test', (m) => { m.params += '\nz = 3,5 [N\nw = q + 1\nm = 4\nk2 = 5 N/m'; })); await tab(pg, 'params', { paramView: 'texte' }); await pg.evaluate(() => { BQ.app.S.ed.caret = BQ.app.S.model.params.length - 3; BQ.app.refresh(); }); }, panelRoot],

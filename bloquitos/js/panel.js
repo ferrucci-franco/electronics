@@ -243,6 +243,8 @@
     const at = 'spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"';
     const del = (L) => `<button class="ldel" data-pdel="${L.i}" title="${esc(t('p_del', L.name ? D.dispName(L.name) : t('ed_line', L.i + 1)))}" aria-label="${esc(t('p_del', L.name || ''))}">✕</button>`;
     const unit = (L) => `<input class="lunit ghost" data-k="lu-${L.i}" data-lf="unit:${L.i}" value="${esc(L.unitSrc || '')}" placeholder="${esc(t('p_unit'))}" title="${esc(t('p_unit_tip'))}" ${at}>`;
+    // the search of units, under the line whose unit is being written (always there, so that showing it rebuilds nothing around the field)
+    const upop = (L) => { const open = S().ed.lunit === L.i; return `<div class="upop lupop${open ? ' on' : ''}" data-live="lupop">${open ? panel.unitList() : ''}</div>`; };
     const name = (L) => `<div class="lnm">${ed === 'name:' + L.i
       ? `<input class="lname" data-k="ln-${L.i}" data-lf="name:${L.i}" value="${esc(L.name)}" ${at}>`
       : `<button class="lnameb" data-lfe="name:${L.i}" title="${esc(t('p_rename_tip', TE.spell(L.name)))}"><b>${esc(D.dispName(L.name))}</b></button>`}<input class="lcom ghost" data-k="lc-${L.i}" data-lf="com:${L.i}" value="${esc(L.comment || '')}" placeholder="${esc(t('p_desc'))}" ${at}></div>`;
@@ -258,7 +260,7 @@
         const slider = on ? `<span class="hlwrap"><input type="range" class="hlsl" data-k="hl-list" data-hl="1" min="0" max="${run.sw.vs.length - 1}" step="1" value="${S().hi || 0}"><span class="hlticks">${run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (run.sw.vs.length - 1)).toFixed(2)}%"></i>`).join('')}</span></span>`
           : panel.sliderHTML('lit-' + L.i, L.numVal, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
         const field = on ? `<input class="num" data-k="hlnum" value="${esc(BQ.fmt(run.sw.vs[S().hi || 0]))}" disabled>` : `<input class="num" data-k="litn-${L.i}" data-litn="${L.i}" value="${esc(BQ.fmt(L.numVal))}" title="${esc(t('p_value_tip'))}" ${at}>`;
-        rows.push(`<div class="lrow lnum${on ? ' on' : ''}">${name(L)}${slider}${field}${unit(L)}<button class="swbtn${on ? ' on' : ''}" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">${panel.SW}</button>${del(L)}</div>${warn}`);
+        rows.push(`<div class="lrow lnum${on ? ' on' : ''}">${name(L)}${slider}${field}${unit(L)}<button class="swbtn${on ? ' on' : ''}" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">${panel.SW}</button>${del(L)}${upop(L)}</div>${warn}`);
         if (on) rows.push(panel.swCard(run, false));
         continue;
       }
@@ -267,9 +269,11 @@
       if (L.pending) vs = `<span class="muted">${esc(t('ed_waits', L.pending))}</span>`;
       else if (v && v.m) vs = `${v.r}×${v.c}${rng === 'mat' ? '' : v.r === 2 && v.c === 2 && !phone ? ` <span class="muted">λ = ${esc(eig2(v.m))}</span>` : ''}`;
       else if (v) { if (rng) { const a = P.dispVal(L, { s: rng[0], d: v.d }), b = P.dispVal(L, { s: rng[1], d: v.d }); vs = `${esc(BQ.fmt(a.x))} … ${esc(BQ.fmt(b.x))}`; } else { const d = P.dispVal(L, v); vs = `= ${esc(BQ.fmt(d.x))}${L.unitSrc ? '' : ` <span class="muted">${esc(d.u)}</span>`}`; } }
-      rows.push(`<div class="lrow der">${name(L)}<input class="lexprin mono ghost" data-k="le-${L.i}" data-lf="expr:${L.i}" value="${esc(L.exprSrc || '')}" title="${esc(t('p_expr_tip'))}" ${at}><span class="lval">${vs}</span>${unit(L)}${del(L)}</div>${warn}`);
+      rows.push(`<div class="lrow der">${name(L)}<input class="lexprin mono ghost" data-k="le-${L.i}" data-lf="expr:${L.i}" value="${esc(L.exprSrc || '')}" title="${esc(t('p_expr_tip'))}" ${at}><span class="lval">${vs}</span>${unit(L)}${del(L)}${upop(L)}</div>${warn}`);
     }
-    return `<div class="plist${body.clientWidth < 400 ? ' ph' : ''}">${rows.join('')}</div><button class="ladd" data-pact="add">＋ ${esc(t('p_add'))}</button>`;
+    // on one line the slider only has room in a wide panel (600 px: some 160 px of slider); below that it goes
+    // under its line, at full width — a slider of 50 px cannot be aimed at
+    return `<div class="plist${body.clientWidth < 600 ? ' ph' : ''}">${rows.join('')}</div><button class="ladd" data-pact="add">＋ ${esc(t('p_add'))}</button>`;
   }
   /** Line i of Paramètres with one of its parts written again; the description stays in its column when it can. */
   function lineWith(L, part, val) {
@@ -387,6 +391,16 @@
   panel.on('click', (e) => {
     const A = app(), s = S(), q = (sel) => e.target.closest(sel);
     let el;
+    if ((el = q('.lupop [data-udom]'))) { s.ed.unitDom = el.dataset.udom || null; panel.render({ soft: true }); return true; }
+    if ((el = q('.lupop [data-usym]'))) {
+      // the unit chosen goes into the field, then into the line (the field keeps the focus until then: its own text must not come back)
+      const u = el.dataset.usym, i = s.ed.lunit, f = body.querySelector(`[data-lf="unit:${i}"]`);
+      s.ed.recentUnits = [u].concat((s.ed.recentUnits || []).filter((x) => x !== u)).slice(0, 6); s.ed.lunit = null;
+      if (f) { f.value = u; f.blur(); }
+      if (i != null) editLine(i, 'unit', u);
+      panel.render();
+      return true;
+    }
     if ((el = q('[data-pview]'))) { s.paramView = el.dataset.pview; try { localStorage.setItem('bq.pview', s.paramView); } catch (err) { /* */ } panel.render(); return true; }
     if ((el = q('[data-sweep]'))) { toggleSweep(el.dataset.sweep); return true; }
     if ((el = q('[data-swmode]'))) { A.edit(t('act_sweepcfg'), (m) => { m.sweep.mode = el.dataset.swmode; s.hi = null; }, null, { hard: true }); return true; }
@@ -445,8 +459,18 @@
     else if (panel.setText) panel.setText(id, r.text, t('act_complete'));
   }
   panel.on('mousedown', (e) => { if (e.target.closest('.pop .it, .gk, .key')) { e.preventDefault(); return true; } });
+  /** The list of units that answer what is being typed (domains on top), for the block editor and the list of parameters. */
+  panel.unitList = () => {
+    const edS = S().ed, li = BQ.langIndex(), list = BQ.units.search(edS.unitQ == null ? '' : edS.unitQ, { lang: li, dom: edS.unitDom || null, recent: edS.recentUnits, limit: 8 });
+    return `<div class="udoms">${[null, ...BQ.units.DOMAINS].map((d) => `<button data-udom="${d || ''}" class="${(edS.unitDom || null) === d ? 'on' : ''}">${esc(t('dom_' + (d || 'all')))}</button>`).join('')}</div>`
+      + (list.length ? list.map((u) => `<button class="uit" data-usym="${esc(u.sym)}"><b>${esc(u.sym)}</b><span>${esc(u.name[li])} · ${esc(u.mag[li])}</span><em>${u.ds && u.ds !== u.sym ? '= ' + esc(u.ds) : ''}</em></button>`).join('') : `<div class="muted small">${esc(t('unit_none'))}</div>`);
+  };
+  const lunitOf = (el) => { const m = el && el.dataset && /^unit:(\d+)$/.exec(el.dataset.lf || ''); return m ? +m[1] : null; };
+  panel.on('focusin', (e) => { const i = lunitOf(e.target); if (i == null || S().tab !== 'params') return; const s = S(); s.ed.lunit = i; s.ed.unitQ = ''; panel.render({ soft: true }); return true; });
+  panel.on('focusout', (e) => { if (lunitOf(e.target) == null) return; setTimeout(() => { const s = S(); if (s.ed.lunit != null && lunitOf(document.activeElement) == null) { s.ed.lunit = null; panel.render({ soft: true }); } }, 160); });
   panel.on('input', (e) => {
     const A = app(), s = S(), el = e.target;
+    if (lunitOf(el) != null) { s.ed.lunit = lunitOf(el); s.ed.unitQ = el.value; panel.render({ soft: true }); return true; }
     if (el.dataset.edta === 'params') {
       const line = TE.lineCol(el.value, el.selectionStart).line;
       s.ed.caret = el.selectionStart; s.ed.compSel = 0;

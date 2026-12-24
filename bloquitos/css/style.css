@@ -372,7 +372,6 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .ssx{flex:none; width:30px; height:30px; border:1px solid transparent; background:none; color:var(--muted); border-radius:8px; font-size:13px; line-height:1}
 @media (hover:hover){ .ssx:hover{color:var(--err); border-color:var(--err)} }
 @media (pointer:coarse){ .ssx{width:36px; height:36px} }
-@container (max-width:420px){ .hguide .gi{grid-template-columns:1fr; gap:1px} .hguide code{white-space:normal; overflow-wrap:anywhere} }
 /* a line of Paramètres, taken apart: the whole line, then each of its parts */
 .synl{display:inline-block; font-family:var(--mono); font-size:14px; font-weight:600; background:var(--edit); border:1px solid var(--line); border-radius:8px; padding:5px 10px; margin:4px 0 6px; white-space:pre-wrap}
 .synl .n, .synx .n{color:var(--accent)} .synl .u, .synx .u{color:var(--ok)} .synl .c, .synx .c{color:var(--muted); font-style:italic}
@@ -510,12 +509,13 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .lwarn{font-size:12px; color:var(--warn); padding:0 4px 5px; border-bottom:1px solid var(--grid); margin-top:-1px}
 .lsec{display:flex; align-items:center; gap:8px}
 .lsecin{font:inherit; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); flex:1 1 auto}
-/* narrow panel: the slider under its line */
+/* panel under 600 px (its usual width): the slider under its line, at full width */
 .plist.ph .lrow.lnum{grid-template-columns:minmax(0, 1fr) 76px 54px 30px 26px}
 .plist.ph .lrow.lnum .slw, .plist.ph .lrow.lnum .hlwrap{grid-column:1 / -1; grid-row:2}
 .plist.ph .lrow.der{grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) 54px 26px}
 .plist.ph .lrow.der .lexprin{grid-column:1 / -1; grid-row:2}
 .lrow .slw, .lrow .hlwrap{min-width:0}
+.lrow .lupop{grid-column:1 / -1; margin:4px 0 2px}
 .lrow .num{width:100%}
 .lu{font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .lexpr{font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}

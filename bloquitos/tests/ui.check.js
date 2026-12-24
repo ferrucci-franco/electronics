@@ -558,6 +558,33 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   S1 = await sv();
   ok('the needless step goes; the one that passes between the blocks stays (no block is crossed)', S1.via.length === 3 && S1.via[0] === 220 && S1.via[2] === 480 && !S1.btn && await ev((id) => { const r = BQ.editor.route(id), w = BQ.app.S.model.wires.find((x) => x.id === id); return BQ.app.S.model.blocks.every((b) => { const own = b.id === w.from[0] || b.id === w.to[0], d = own ? 3 : 0; return r.raw.every((p, j) => { if (j === r.raw.length - 1) return true; const q = r.raw[j + 1]; return !(Math.max(p[0], q[0]) >= b.x + d && Math.min(p[0], q[0]) <= b.x + 60 - d && Math.max(p[1], q[1]) >= b.y + d && Math.min(p[1], q[1]) <= b.y + 40 - d); }); }); }, sw), S1);
   ok('a wire on its automatic route offers neither', await ev((id) => { const w = BQ.app.S.model.wires.find((x) => x.id === id); BQ.app.edit('t', () => { delete w.via; }); BQ.app.S.sel = [{ w: id }]; BQ.app.refresh(); return !document.querySelector('.ctx [data-ctx=simp]') && !document.querySelector('.ctx [data-ctx=auto]'); }, sw));
+  // ---- parameters as a list: the slider has room to be used (under its line unless the panel is wide)
+  await pg.goto(URL + '?ex=msd'); await wait(900);
+  await ev(() => { BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'liste'; BQ.app.refresh(); }); await wait(250);
+  const sl = () => ev(() => { const row = document.querySelector('#pbody .lrow.lnum'), s = row.querySelector('.slw').getBoundingClientRect(), v = row.querySelector('.num').getBoundingClientRect(), n = row.querySelector('.lnameb, .lname').getBoundingClientRect(); return { panel: document.querySelector('#pbody').clientWidth, w: Math.round(s.width), under: s.top >= v.bottom - 1, sameLine: Math.abs((s.top + s.bottom) / 2 - (v.top + v.bottom) / 2) < 12, nameLeft: n.left }; });
+  let SL = await sl();
+  ok('in the panel at its usual width the slider is under its line, as wide as the panel', SL.panel < 600 && SL.under && SL.w > SL.panel - 40, SL);
+  await ev(() => { document.querySelector('#panel').style.width = '660px'; document.querySelector('#panel').style.flexBasis = '660px'; BQ.app.refresh(); }); await wait(300);
+  SL = await sl();
+  ok('in a wide panel it is on the line, and still wide enough to be aimed at', SL.panel >= 600 ? SL.sameLine && SL.w >= 140 : SL.under, SL);
+  await ev(() => { document.querySelector('#panel').style.width = ''; document.querySelector('#panel').style.flexBasis = ''; BQ.app.refresh(); }); await wait(200);
+  // ---- parameters as a list: the unit field has the same search as the unit of a block
+  await pg.goto(URL + '?ex=msd'); await wait(900);
+  await ev(() => { BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'liste'; BQ.app.edit('p', (m) => { m.params += '\nq = 3'; }); BQ.app.refresh(); }); await wait(250);
+  const qi = await ev(() => BQ.app.run.pm.Ls.find((L) => L.name === 'q').i), qline = () => ev((i) => BQ.app.S.model.params.split('\n')[i], qi);
+  await pg.click(`#pbody [data-lf="unit:${qi}"]`); await wait(300);
+  ok('the unit field of a parameter opens the search of units under its line', await ev((i) => { const f = document.querySelector(`#pbody [data-lf="unit:${i}"]`), pop = f.closest('.lrow').querySelector('.lupop.on'); return document.activeElement === f && !!pop && pop.querySelectorAll('[data-udom]').length >= 5 && pop.querySelectorAll('[data-usym]').length >= 4 && pop.getBoundingClientRect().top >= f.getBoundingClientRect().bottom - 2 && document.querySelectorAll('#pbody .lupop.on').length === 1; }, qi));
+  await pg.keyboard.type('pres'); await wait(300);
+  ok('typing searches by name (« pres » finds the pascal) and the field keeps what is typed', await ev((i) => { const f = document.querySelector(`#pbody [data-lf="unit:${i}"]`), syms = [...document.querySelectorAll('#pbody .lupop.on [data-usym]')].map((b) => b.dataset.usym); return document.activeElement === f && f.value === 'pres' && syms.includes('Pa'); }, qi), await ev(() => [...document.querySelectorAll('#pbody .lupop.on [data-usym]')].map((b) => b.dataset.usym)));
+  await pg.click('#pbody .lupop.on [data-usym="Pa"]'); await wait(300);
+  ok('a unit chosen in the list is written on the line of the parameter, and the search closes', /^q\s*=\s*3\s*\[Pa\]/.test(await qline()) && await ev((i) => document.querySelector(`#pbody [data-lf="unit:${i}"]`).value === 'Pa' && !document.querySelector('#pbody .lupop.on'), qi), await qline());
+  await pg.click(`#pbody [data-lf="unit:${qi}"]`); await pg.keyboard.press('Control+A'); await pg.keyboard.type('N·m'); await pg.keyboard.press('Enter'); await wait(400);
+  ok('a unit typed in full and Enter does the same', /\[N·m\]/.test(await qline()) && await ev(() => !document.querySelector('#pbody .lupop.on')), await qline());
+  await pg.click(`#pbody [data-lf="unit:${qi}"]`); await wait(250); await pg.click('#pbody .lupop.on [data-udom="therm"], #pbody .lupop.on [data-udom]:nth-child(4)'); await wait(250);
+  ok('a domain narrows the list without leaving the field', await ev((i) => document.activeElement === document.querySelector(`#pbody [data-lf="unit:${i}"]`) && document.querySelectorAll('#pbody .lupop.on [data-udom].on').length === 1 && !!document.querySelector('#pbody .lupop.on [data-usym]'), qi));
+  await pg.keyboard.press('Escape'); await wait(300);
+  ok('Escape leaves the unit as it was', /\[N·m\]/.test(await qline()) && await ev(() => !document.querySelector('#pbody .lupop.on')));
+  await ev(() => { BQ.app.S.ed.unitDom = null; });
   // ---- the name and the unit of the output signal come first in the editor of a block, before its settings and its curve
   await pg.goto(URL + '?ex=ressort'); await wait(900);
   const order = await ev(() => BQ.app.S.model.blocks.filter((b) => b.type !== 'ss' && BQ.blocks.DEFS[b.type].nout(b) === 1).map((b) => {

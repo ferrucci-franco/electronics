@@ -326,9 +326,7 @@
   function unitPop(b) {
     const edS = S().ed;
     if (!edS.unitOpen) return '';
-    const li = BQ.langIndex(), list = BQ.units.search(edS.unitQ == null ? '' : edS.unitQ, { lang: li, dom: edS.unitDom || null, recent: edS.recentUnits, limit: 8 });
-    return `<div class="udoms">${[null, ...BQ.units.DOMAINS].map((d) => `<button data-udom="${d || ''}" class="${(edS.unitDom || null) === d ? 'on' : ''}">${esc(t('dom_' + (d || 'all')))}</button>`).join('')}</div>`
-      + (list.length ? list.map((u) => `<button class="uit" data-usym="${esc(u.sym)}"><b>${esc(u.sym)}</b><span>${esc(u.name[li])} · ${esc(u.mag[li])}</span><em>${u.ds && u.ds !== u.sym ? '= ' + esc(u.ds) : ''}</em></button>`).join('') : `<div class="muted small">${esc(t('unit_none'))}</div>`);
+    return panel.unitList();
   }
   function nameUnit(b) {
     const def = BL.DEFS[b.type];

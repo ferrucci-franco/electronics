@@ -863,6 +863,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   una y otra vez el tramo más corto entre dos codos (los dos tramos vecinos pasan a ser uno, donde estaba el
   más largo), mientras el cable no pase a cruzar un bloque que rodeaba: un escalón hecho para esquivar un
   bloque queda, los que dejó el tanteo se van. `simplerVia` en `editor.js`.
+- **Lista de parámetros** (pedidos, 23/12): el deslizador va **bajo su línea**, a todo el ancho, siempre que el
+  panel mide menos de 600 px (su ancho habitual; antes solo bajo 400 px, y quedaba de 50 px); y el campo
+  **unidad** abre el mismo buscador de unidades que el editor de un bloque (dominios, búsqueda por nombre,
+  un clic la escribe).
 - **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
   título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
@@ -880,8 +884,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (136 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (197 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (95 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (205 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 
