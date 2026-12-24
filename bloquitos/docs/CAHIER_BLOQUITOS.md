@@ -119,6 +119,9 @@ la skill `plot-interactions`: aquí sí se usa la skill.
 Selector de familia (Sources · Opérations · Continu · Non linéaire · Discret) y los bloques en una tira que se
 desplaza; herramientas Sélection / Fil / Effacer.
 
+> Las cuatro familias de la paleta son **un rectángulo cortado en cuatro, pegado a los bordes**, en todos los
+> tamaños de pantalla (pedido de Franco: primero en escritorio, el 24/12 también en el teléfono).
+
 ### 5.3 Estilo de los bloques **[F]**
 
 Ajuste en ⚙ (por usuario, guardado). Cambia solo el dibujo, nunca el modelo.

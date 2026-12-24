@@ -229,14 +229,13 @@ svg.placing{cursor:copy}
 .pitem svg{flex:1 1 auto; min-height:0; overflow:visible; pointer-events:none}
 .pitem span{font-size:10.5px; line-height:1.15; color:var(--muted); max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none}
 /* names of the blocks: on two lines when they are long, rather than cut */
-/* on a computer the four families are one rectangle cut in four, flush with the edges of the palette (asked by
-   Franco: the rounded pill floated in the middle of the bar) */
-@media (min-width:900px) and (min-height:501px){
-  .pal{padding:0 10px 0 0; align-items:stretch}
-  .pal .stripw{padding:6px 0; justify-content:center}
-  #palFam{align-self:stretch; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; border:0; border-right:1px solid var(--line); border-radius:0}
-  #palFam button{min-height:0; padding:0 18px; border-radius:0; font-size:13px}
-}
+/* the four families are one rectangle cut in four, flush with the edges of the palette (asked by Franco, first
+   on a computer — the rounded pill floated in the middle of the bar — then on the phone as well) */
+.pal{padding:0 10px 0 0; padding-bottom:env(safe-area-inset-bottom); align-items:stretch}
+.pal .stripw{padding:6px 0; justify-content:center}
+#palFam{align-self:stretch; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; border:0; border-right:1px solid var(--line); border-radius:0}
+#palFam button{min-height:0; padding:0 9px; border-radius:0; font-size:12px}
+@media (min-width:900px) and (min-height:501px){ #palFam button{padding:0 18px; font-size:13px} }
 @media (min-width:900px) and (min-height:501px){ .pitem{height:74px} .pitem span{white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; text-align:center; line-height:1.12; min-height:2.24em} }
 .pblk{overflow:visible}
 
@@ -701,15 +700,15 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
   .sheetbtn{display:inline-flex; align-items:center; justify-content:center; width:40px; height:28px; padding:0; border:0; background:none; color:var(--fg)}
   .sheetbtn + .sheetbtn{border-left:1px solid var(--line)}
   .sheetbtn:disabled{color:var(--muted); opacity:.35}
-  .pal{padding:4px 6px; gap:6px}
-  #palFam button{padding:4px 7px; font-size:12px}
+  .pal{padding-right:6px; gap:6px}
+  #palFam button{padding:0 7px; font-size:12px}
   .pitem{width:64px; height:58px}
   .toast{bottom:calc(var(--sheet-h) + 14px)}
   .gut{width:112px}
 }
 @media (max-width:360px){ #tabs button{font-size:12.5px; padding-left:3px; padding-right:3px} .ptabs{padding-left:6px; padding-right:6px; gap:4px} .pbar .seg button{padding:5px 6px; font-size:12px} }
 @media (max-height:640px) and (orientation:portrait){ .app[data-sheet=half]{--sheet-h:52%} .app[data-sheet=half][data-paneltab=plots]{--sheet-h:70%} }
-@media (max-width:420px){ #palFam{border-radius:9px} #palFam button{min-height:26px; padding:3px 6px; font-size:11.5px} .brand-name{display:none} }
+@media (max-width:420px){ #palFam button{padding:0 6px; font-size:11.5px} .brand-name{display:none} }
 @media (max-height:500px){ .hdr{min-height:42px; padding-top:3px; padding-bottom:3px} .pitem{height:50px} .pitem span{display:none} }
 @media (pointer:coarse){
   :root{--lh:25px}
