@@ -625,6 +625,35 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('the box is large enough for a finger', await p2.evaluate(() => { const r = document.querySelector('label.animck').getBoundingClientRect(); return r.height >= 36 && r.width >= 34; }));
     await c2.close();
   }
+  // ---- the menu stays open when a setting is changed in it (boxes, style, language, theme); an action closes it
+  await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
+  await pg.click('[data-menu]'); await wait(250);
+  const mn = () => ev(() => { const el = document.querySelector('#menu'), q = (a) => el.querySelector(`[data-act="${a}"]`); return { open: !el.hidden, top: Math.round(el.getBoundingClientRect().top), names: q('toggle:names') && q('toggle:names').textContent.slice(0, 1), player: q('player') && q('player').textContent.slice(0, 1), din: q('style:din') && q('style:din').classList.contains('on'), ui: JSON.stringify([BQ.app.S.model.ui.names, BQ.app.S.lay.player, BQ.app.S.model.ui.style]), lang: BQ.lang, first: el.querySelector('button').textContent }; });
+  const M0 = await mn();
+  await pg.click('#menu [data-act="toggle:names"]'); await wait(250);
+  const M1 = await mn();
+  await pg.click('#menu [data-act="player"]'); await wait(250);
+  const M2 = await mn();
+  ok('ticking a box of the menu changes it and leaves the menu open, where it was, with its mark up to date', M0.open && M1.open && M2.open && M1.names !== M0.names && M2.player !== M0.player && M1.ui !== M0.ui && M2.ui !== M1.ui && M1.top === M0.top && M2.top === M0.top, [M0, M1, M2]);
+  await pg.click('#menu [data-act="style:din"]'); await wait(250);
+  const M3 = await mn();
+  await pg.click('#menu [data-lang="es"]'); await wait(300);
+  const M4 = await mn();
+  ok('so do the style of the blocks and the language (the menu is rewritten in that language)', M3.open && M3.din && M4.open && M4.lang === 'es' && M4.first !== M0.first, [M3, M4]);
+  await pg.click('#menu [data-act="examples"]'); await wait(300);
+  ok('an action (here the examples) closes it', await ev(() => document.querySelector('#menu').hidden));
+  await ev(() => { BQ.app.closeModal(); BQ.app.setLang('fr'); BQ.app.setPlayer(false); BQ.app.edit('t', (m) => { m.ui.style = 'temporel'; m.ui.names = true; }); }); await wait(200);
+  // ---- phone: the plots are found at once (a button on the diagram), and their signals are not behind a scrollbar
+  await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
+  ok('on a phone a button « Plots » stands on the diagram, clear of the status and of the zoom buttons', await ev(() => { const b = document.querySelector('#plotsBtn'), r = b.getBoundingClientRect(), s = document.querySelector('#stat').getBoundingClientRect(), z = document.querySelector('.zoomb').getBoundingClientRect(), c = document.querySelector('.cv').getBoundingClientRect(); const apart = (p, q) => p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top; return !b.hidden && r.width > 60 && r.height >= 32 && r.right <= c.right && r.top >= c.top && /\S/.test(b.textContent) && apart(r, s) && apart(r, z) && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('#plotsBtn') === b; }));
+  await pg.click('#plotsBtn'); await wait(500);
+  ok('it opens the plots, and is put away while they are shown', await ev(() => BQ.app.S.tab === 'plots' && BQ.app.S.sheet === 'half' && document.querySelector('#plotsBtn').hidden && document.querySelector('#gT0').offsetParent !== null));
+  await ev(() => { const A = BQ.app, sg = A.signals().filter((q) => !q.hidden).slice(0, 5); A.S.model.plots[0].sigs = sg.map((q) => q.key || (q.block + ':' + (q.out || 0))); A.S.model.plots[0].manual = true; A.changed({ hard: true }); }); await wait(600);
+  ok('the signals are all there, on lines of their own under the tabs, with no scrollbar across them', await ev(() => { const c = document.querySelector('#pChips'), bar = document.querySelector('.pbar').getBoundingClientRect(), tabs = document.querySelector('#pTabs').getBoundingClientRect(), chips = [...c.querySelectorAll('.chip')]; return chips.length >= 4 && c.scrollWidth <= c.clientWidth + 1 && getComputedStyle(c).overflowX === 'visible' && chips.every((k) => { const r = k.getBoundingClientRect(); return r.left >= bar.left - 1 && r.right <= bar.right + 1 && r.top >= tabs.bottom - 1; }) && /\S/.test(document.querySelector('.animck .lg').textContent) && getComputedStyle(document.querySelector('.animck .lg')).display !== 'none'; }), await ev(() => { const c = document.querySelector('#pChips'); return [c.scrollWidth, c.clientWidth, c.querySelectorAll('.chip').length]; }));
+  await pg.click('#sheetCtl [data-act=sheetdown]'); await wait(300);
+  ok('with the panel put away the button is back; it brings the plots up again', await ev(() => !document.querySelector('#plotsBtn').hidden) && await (async () => { await pg.click('#plotsBtn'); await wait(300); return ev(() => BQ.app.S.sheet === 'half' && BQ.app.S.tab === 'plots'); })());
+  await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd'); await wait(700);
+  ok('on a wide screen (plots under the diagram) there is no such button', await ev(() => document.querySelector('#plotsBtn').hidden));
   // ---- phone: the panel is put away in one touch (its tabs stay), and brought back or enlarged the same way
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   const sheet = () => ev(() => { const p = document.querySelector('#panel').getBoundingClientRect(), c = document.querySelector('#diag').getBoundingClientRect(), [dn, up] = document.querySelectorAll('#sheetCtl button'), tabs = [...document.querySelectorAll('#tabs button')]; return { st: BQ.app.S.sheet, ph: Math.round(p.height), ch: Math.round(c.height), dn: !dn.disabled, up: !up.disabled, w: [dn, up].map((b) => Math.round(b.getBoundingClientRect().width)), vis: dn.getBoundingClientRect().right <= innerWidth && dn.getBoundingClientRect().width > 0, cut: tabs.filter((b) => b.scrollWidth > b.clientWidth + 1).length, body: getComputedStyle(document.querySelector('#pbody')).display !== 'none' }; });

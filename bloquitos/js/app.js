@@ -259,6 +259,7 @@
     document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
     $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim'].filter((k) => !(k === 'plots' && app.wide())).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
     $('#app').dataset.sheet = S.sheet;
+    { const pb = $('#plotsBtn'), show = !app.wide() && !(S.tab === 'plots' && S.sheet !== 'min'); pb.hidden = !show; pb.title = t('plots_show'); $('#app').classList.toggle('haspb', show); }
     { const [dn, up] = document.querySelectorAll('#sheetCtl button'); dn.disabled = S.sheet === 'min'; up.disabled = S.sheet === 'full'; dn.title = t('sheet_down'); up.title = t('sheet_up'); dn.setAttribute('aria-label', t('sheet_down')); up.setAttribute('aria-label', t('sheet_up')); }
     $('#app').dataset.paneltab = S.tab;
     const wide = app.wide();
@@ -416,15 +417,23 @@
   // ---------------------------------------------------------------------------------------------------
   // Menus and windows
   // ---------------------------------------------------------------------------------------------------
-  function openMenu(kind, anchor) {
-    const el = $('#menu'), m = S.model;
+  function menuHTML() {
+    const m = S.model;
     const item = (act, label, on) => `<button data-act="${act}" class="${on ? 'on' : ''}">${esc(label)}</button>`;
     const sep = '<hr>';
-    el.innerHTML = item('examples', t('examples')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
+    return item('examples', t('examples')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('share', t('m_share')) + item('csv', t('m_csv')) + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
       + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values')) + item('player', (S.lay.player ? '☑ ' : '☐ ') + t('m_player'))
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
+  }
+  // What only changes a setting (the boxes, the style of the blocks, the theme, the language) leaves the menu open,
+  // with its marks brought up to date: several can be changed in a row, and the effect is seen behind it.
+  const MENU_STAYS = (act) => /^(toggle:|style:)/.test(act) || act === 'player' || act === 'theme';
+  function refillMenu() { const el = $('#menu'); if (!el.hidden && el.querySelector('[data-act="toggle:names"]')) el.innerHTML = menuHTML(); }
+  function openMenu(kind, anchor) {
+    const el = $('#menu');
+    el.innerHTML = menuHTML();
     el.hidden = false;
     const r = anchor.getBoundingClientRect();
     el.style.top = Math.min(r.bottom + 6, window.innerHeight - el.offsetHeight - 8) + 'px';
@@ -492,6 +501,8 @@
     else if (act === 'theme') { const h = document.documentElement, dark = !h.classList.contains('dark'); h.classList.toggle('dark', dark); h.classList.toggle('light', !dark); LS.set('bq.theme', dark ? 'dark' : 'light'); app.refresh(); }
     else if (act.startsWith('style:')) app.edit(t('m_style'), () => { m.ui.style = act.slice(6); }, null, { hard: true }), app.renderPalette();
     else if (act === 'player') app.setPlayer(!S.lay.player);
+    // where the plots are a tab of the panel (phone, tablet): one button on the diagram brings them up
+    else if (act === 'showplots') { S.tab = 'plots'; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); BQ.plots.resize(); }
     else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = !m.ui[k]; });
     else if (act === 'zoomin') BQ.editor.zoom(1.25);
     else if (act === 'zoomout') BQ.editor.zoom(0.8);
@@ -552,7 +563,7 @@
       if (mb) { const el = $('#menu'); if (!el.hidden && el.dataset.kind === mb.dataset.menu) { closeMenu(); return; } el.dataset.kind = mb.dataset.menu; openMenu(mb.dataset.menu, mb); return; }
       const inMenu = e.target.closest('#menu');
       const lg = e.target.closest('[data-lang]');
-      if (lg) { app.setLang(lg.dataset.lang); closeMenu(); return; }
+      if (lg) { app.setLang(lg.dataset.lang); if (inMenu) refillMenu(); else closeMenu(); return; }
       const ex = e.target.closest('[data-example]');
       if (ex) { app.closeModal(); app.openModel(BQ.examples.list()[+ex.dataset.example].build()); return; }
       const ta = e.target.closest('[data-tabact]');
@@ -573,8 +584,8 @@
       if (tab) { S.tab = tab.dataset.tab; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); return; }
       const fam = e.target.closest('[data-fam]');
       if (fam) { S.family = fam.dataset.fam; app.renderPalette(); return; }
-      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act]');
-      if (a && app.action(a.dataset.act, a)) { if (inMenu) closeMenu(); return; }
+      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #plotsBtn');
+      if (a && app.action(a.dataset.act, a)) { if (inMenu) { if (MENU_STAYS(a.dataset.act)) refillMenu(); else closeMenu(); } return; }
       const dp = e.target.closest('[data-dockpos]');
       if (dp) { app.setDock(dp.dataset.dockpos); return; }
       const lb = e.target.closest('#layCtl [data-lay]');

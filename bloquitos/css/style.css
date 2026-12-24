@@ -87,6 +87,8 @@ button:disabled{opacity:.4; cursor:default}
 .dockctl{flex:none; display:none; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card)}
 .dock .dockctl{display:inline-flex}
 .dock .pchips{flex-wrap:wrap; overflow:visible}
+/* in the panel (phone, tablet): tabs and « Animation » on one line, the signals under it, wrapped — no scrollbar across them */
+.pbody .pbar{flex-wrap:wrap; row-gap:6px} .pbody .pchips{order:3; flex-basis:100%; flex-wrap:wrap; overflow:visible; padding-bottom:0}
 .dockctl button{border:0; border-left:1px solid var(--line); background:none; color:var(--muted); width:30px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center}
 .dockctl button:first-child{border-left:0}
 .dockctl button.on{background:var(--accent-soft); color:var(--accent)}
@@ -140,6 +142,7 @@ svg.diag{position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .blk{cursor:grab}
 .bhit{fill:transparent}
 .shape{fill:var(--blk); stroke:var(--sym); stroke-width:1.8; stroke-linejoin:round}
+rect.shape{stroke-linejoin:miter}   /* square corners (asked by Franco: no rounded blocks) */
 .blk.sw .shape{stroke:var(--sw)}
 .blk.err .shape{stroke:var(--err); stroke-width:2.4; fill:var(--err-bg)}
 .blk.sel .shape{stroke:var(--sel); stroke-width:2.6; filter:drop-shadow(0 0 5px rgba(11,108,255,.45))}
@@ -179,6 +182,9 @@ svg.placing{cursor:copy}
 @media (hover:hover){ .sgn:hover circle{fill:var(--accent-soft)} .blk:hover .shape{stroke-width:2.3} }
 
 .stat{position:absolute; left:10px; top:10px; z-index:3; display:flex; align-items:center; gap:7px; max-width:calc(100% - 20px); border:1px solid var(--line); background:var(--panel); border-radius:999px; padding:5px 12px 5px 9px; font-size:12.5px; box-shadow:0 1px 4px rgba(0,0,0,.06); text-align:left}
+.plotsbtn{position:absolute; right:10px; top:10px; z-index:3; display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--accent); background:var(--panel); color:var(--accent); border-radius:999px; padding:4px 12px 4px 9px; min-height:32px; font-size:12.5px; font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.plotsbtn[hidden]{display:none}
+.app.haspb .stat{max-width:calc(100% - 128px)}
 .stat .d{flex:none; width:9px; height:9px; border-radius:50%; background:var(--ok)}
 .stat .tx{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .stat.warn .d{background:var(--warn)} .stat.err .d{background:var(--err)}
@@ -555,6 +561,7 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
 .animck .sm{display:none; font-size:11px}
 @media (pointer:coarse){ .animck{min-height:36px; padding-left:8px; padding-right:8px} .animck input{width:18px; height:18px} }
 @container (max-width:560px){ .animck .lg{display:none} .animck .sm{display:inline} }
+@container (min-width:350px){ .pbody .animck .lg{display:inline} .pbody .animck .sm{display:none} }   /* (its line is free there) */
 /* phase plane: what the animation draws */
 .phopts{flex:none; display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card)}
 .phopts[hidden]{display:none}
@@ -657,4 +664,4 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
   .ldel{width:26px; height:32px; opacity:.8}
   .swbtn{width:30px; height:30px}
 }
-@media print{ .pal, .panel, .hdr, .zoomb, .ctx, .stat{display:none !important} }
+@media print{ .pal, .panel, .hdr, .zoomb, .ctx, .stat, .plotsbtn{display:none !important} }

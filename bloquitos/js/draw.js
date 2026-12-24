@@ -126,7 +126,7 @@
     const { w, h } = g;
     if (g.shape === 'circle') return `<circle class="shape" cx="20" cy="20" r="${R}"/>`;
     if (b.type === 'gain' && style === 'laplace') return `<path class="shape" transform="${g.m}" d="M0 0V${g.h0}L${g.w0} ${g.h0 / 2}Z"/>`;
-    return `<rect class="shape" x="0" y="0" width="${w}" height="${h}" rx="5"/>`;
+    return `<rect class="shape" x="0" y="0" width="${w}" height="${h}"/>`;
   }
   /** Small labels next to the ports (signs of a sum, names of the inputs of a multi-input block). */
   function portLabels(b, g) {
