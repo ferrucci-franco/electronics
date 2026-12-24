@@ -849,6 +849,15 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   - *Barra de los tracés*: botón **✕** junto al de agrandar; se vuelven a mostrar con los botones del encabezado.
   - *Iconos «+», deshacer y rehacer*: dibujados (SVG) en vez de caracteres de la fuente, que quedaban un poco
     por debajo del centro del botón.
+- **La vista sigue a lo que se arrastra** (pedido, 23/12): al llevar un cable, un bloque, un tramo o el
+  rectángulo de selección a menos de 36 px de un borde del lienzo, el esquema se desplaza hacia ese lado (más
+  rápido cuanto más cerca del borde; nada antes de 0,18 s, para que cruzar el borde camino a la paleta no mueva
+  nada). También con el cable o el bloque que sigue al ratón sin botón. `edgeTick` en `editor.js`.
+- **Un cable seleccionado se modifica por cualquier tramo o codo** (pedido, 23/12): antes solo se movían los
+  tramos entre dos codos, y un cable de un solo codo no tenía ninguno. Ahora el primer y el último tramo
+  también se arrastran: como están atados a su puerto, al tirar de uno se agrega un escalón (dos codos más, un
+  tramo corto queda en el puerto). Los codos muestran un punto y se arrastran (mueven sus dos tramos). Un
+  escalón devuelto a su línea desaparece al soltar. `grabSeg`, `corners`, `tidyVia` en `editor.js`.
 - **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
   título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
@@ -864,7 +873,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (136 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (172 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (190 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (94 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.

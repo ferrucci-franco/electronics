@@ -463,6 +463,83 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await ev(() => { BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'texte'; BQ.app.edit('p', (m) => { m.params = '\n' + m.params; }); BQ.app.refresh(); }); await wait(250);
   await pg.click('#pbody .ta'); await pg.keyboard.press('Control+Home'); await wait(250);
   ok('the card of an empty line takes a line apart: name, value, unit, comment', await pg.locator('#pbody .synx > code').count() === 4 && await pg.locator('#pbody .synl').count() === 1 && await ev(() => !/nom = valeur/.test(document.getElementById('pbody').textContent)));
+  // ---- a drag that reaches an edge of the canvas moves the view that way
+  await pg.goto(URL + '?ex=msd'); await wait(900);
+  const eview = () => ev(() => BQ.editor.view()), ecv = await ev(() => { const r = document.querySelector('#diag').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+  const eport = await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'src'), c = document.querySelector('#diag [data-out^="' + b.id + ':"], #diag circle.port.out'), r = c.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const emx = (ecv.l + ecv.r) / 2, emy = (ecv.t + ecv.b) / 2;
+  let ev0 = await eview();
+  await pg.mouse.move(eport.x, eport.y); await pg.mouse.down(); await pg.mouse.move(eport.x + 30, eport.y + 30, { steps: 3 }); await pg.mouse.move(emx, emy, { steps: 4 }); await wait(500);
+  let ev1 = await eview();
+  ok('a wire dragged in the middle of the canvas leaves the view alone', !!(await ev(() => BQ.app.S.connect)) && ev1.x === ev0.x && ev1.y === ev0.y, [ev0, ev1]);
+  await pg.mouse.move(emx, ecv.b - 6, { steps: 4 }); await wait(60); await pg.mouse.move(emx, emy, { steps: 2 }); await wait(300);
+  ev1 = await eview();
+  ok('crossing the edge for an instant moves nothing', ev1.y === ev0.y, [ev0, ev1]);
+  await pg.mouse.move(emx, ecv.b - 6, { steps: 4 }); await wait(700);
+  ev1 = await eview();
+  ok('held near the bottom edge, the diagram goes up and the end of the wire stays under the pointer', ev1.y < ev0.y - 150 && ev1.x === ev0.x && await ev(([x, y]) => { const p = BQ.editor.toWorld(x, y), q = BQ.editor.pointer(); return Math.abs(p.x - q.x) < 1 && Math.abs(p.y - q.y) < 1; }, [emx, ecv.b - 6]), [ev0, ev1]);
+  const ey1 = ev1.y; await pg.mouse.move(emx, emy, { steps: 2 }); await wait(300);
+  ok('back in the middle, it stops', Math.abs((await eview()).y - ey1) < 30 && (await eview()).y === (await (async () => { await wait(200); return eview(); })()).y);
+  await pg.mouse.move(ecv.l + 4, ecv.t + 4, { steps: 3 }); await wait(600);
+  let ev2 = await eview();
+  ok('in a corner it goes both ways (left and top: the diagram goes right and down)', ev2.x > ev1.x + 100 && ev2.y > ey1 + 100, [ev1, ev2]);
+  await pg.mouse.move(emx, emy, { steps: 2 }); await pg.mouse.up(); await pg.keyboard.press('Escape'); await wait(200);
+  // a block
+  await ev(() => BQ.editor.fit()); await wait(200);
+  const eblk = await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'gain'), el = document.querySelector('#diag [data-b="' + b.id + '"]'), r = el.getBoundingClientRect(); return { id: b.id, x: r.left + r.width / 2, y: r.top + r.height / 2, bx: b.x }; });
+  ev0 = await eview();
+  await pg.mouse.move(eblk.x, eblk.y); await pg.mouse.down(); await pg.mouse.move(eblk.x + 20, eblk.y, { steps: 2 }); await pg.mouse.move(ecv.r - 5, eblk.y, { steps: 5 }); await wait(700);
+  ev1 = await eview();
+  const efar = await ev((id) => BQ.app.block(id).x, eblk.id);
+  ok('a block dragged to the right edge goes on moving with the view', ev1.x < ev0.x - 150 && efar - eblk.bx > (ecv.r - 5 - eblk.x) / ev0.k + 100, [ev0, ev1, eblk.bx, efar]);
+  await pg.mouse.up(); await wait(200);
+  ok('and it is dropped where the pointer is', await ev(([id, x, y]) => { const b = BQ.app.block(id), el = document.querySelector('#diag [data-b="' + id + '"]').getBoundingClientRect(); return Math.abs((el.left + el.right) / 2 - x) < 12 && Math.abs((el.top + el.bottom) / 2 - y) < 12; }, [eblk.id, ecv.r - 5, eblk.y]));
+  await ev(() => BQ.app.action('undo')); await wait(200);
+  // moving the view itself (middle button) near an edge is not followed
+  ev0 = await eview();
+  await pg.mouse.move(emx, emy); await pg.mouse.down({ button: 'middle' }); await pg.mouse.move(emx, ecv.b - 5, { steps: 4 }); await wait(500);
+  ev1 = await eview();
+  ok('moving the view by hand to an edge does not run away', Math.abs((ev1.y - ev0.y) - (ecv.b - 5 - emy)) < 2, [ev0, ev1]);
+  await pg.mouse.up({ button: 'middle' }); await wait(100);
+  // ---- a selected wire: every segment and every turn can be dragged; the first and the last one make a step
+  await pg.goto(URL); await wait(700);
+  const wid = await ev(() => { const A = BQ.app; A.load(A.blank()); const a = A.addBlock('gain', {}, 100, 100), b = A.addBlock('gain', {}, 420, 300), c = A.addBlock('abs', {}, 100, 420); A.connect([a.id, 0], [b.id, 0]); A.changed({ hard: true }); BQ.editor.view({ x: 40, y: 40, k: 1 }); const w = A.S.model.wires[0]; A.S.sel = [{ w: w.id }]; A.refresh(); return w.id; });
+  await wait(250);
+  const wv = () => ev((id) => { const w = BQ.app.S.model.wires.find((x) => x.id === id), r = BQ.editor.route(id); return { via: w.via || null, raw: r.raw, pts: r.pts }; }, wid);
+  const cl = (x, y) => ev(([x, y]) => { const r = document.querySelector('#diag').getBoundingClientRect(), v = BQ.editor.view(); return { x: r.left + v.x + x * v.k, y: r.top + v.y + y * v.k }; }, [x, y]);
+  const dragW = async (x0, y0, x1, y1) => { const a = await cl(x0, y0), b = await cl(x1, y1); await pg.mouse.move(a.x, a.y); await pg.mouse.down(); await pg.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 3 }); await pg.mouse.move(b.x, b.y, { steps: 3 }); await pg.mouse.up(); await wait(200); };
+  let W0 = await wv();
+  ok('the selected wire shows a handle on each of its turns', W0.via === null && W0.raw.length === 4 && await pg.locator('#diag circle.wh').count() === 2, W0);
+  const [Ws, Wa, Wb, We] = W0.raw;   // out → (x, ys) → (x, ye) → in
+  await dragW((Wb[0] + We[0]) / 2, We[1], (Wb[0] + We[0]) / 2, We[1] - 60);
+  let W1 = await wv();
+  ok('the last segment pulled up makes a step: the wire passes above, a stub stays on the input', W1.via && W1.via.length === 3 && W1.via[0] === Wa[0] && W1.via[1] === We[1] - 60 && W1.via[2] !== We[0] && Math.abs(W1.via[2] - We[0]) <= 20 && W1.pts.length === 6 && W1.pts[W1.pts.length - 1][1] === We[1], W1);
+  ok('undo gives the wire its automatic route back', await ev((id) => { BQ.app.action('undo'); return !BQ.app.S.model.wires.find((x) => x.id === id).via; }, wid));
+  await ev((id) => { BQ.app.S.sel = [{ w: id }]; BQ.app.refresh(); }, wid); await wait(150);
+  await dragW((Wb[0] + We[0]) / 2, We[1], (Wb[0] + We[0]) / 2, We[1] - 60);
+  await dragW((Wb[0] + We[0]) / 2, We[1] - 60, (Wb[0] + We[0]) / 2, We[1]);
+  W1 = await wv();
+  ok('the step pulled back onto its line is taken out', W1.via.length === 1 && W1.pts.length === 4, W1);
+  await dragW(Wb[0], Wb[1], Wb[0] + 40, Wb[1] - 80);
+  W1 = await wv();
+  ok('a turn dragged moves its two segments (here the vertical one, and a step for the last one)', W1.via.length === 3 && W1.via[0] === Wb[0] + 40 && W1.via[1] === Wb[1] - 80, W1);
+  await ev((id) => { const w = BQ.app.S.model.wires.find((x) => x.id === id); BQ.app.edit('t', () => { delete w.via; }); BQ.app.S.sel = [{ w: id }]; BQ.app.refresh(); }, wid); await wait(150);
+  await dragW((Ws[0] + Wa[0]) / 2, Ws[1], (Ws[0] + Wa[0]) / 2, Ws[1] - 40);
+  W1 = await wv();
+  ok('the first segment pulled makes a step at the output', W1.via.length === 3 && W1.via[0] > Ws[0] && W1.via[0] <= Ws[0] + 20 && W1.via[1] === Ws[1] - 40 && W1.via[2] === Wa[0] && W1.pts[0][1] === Ws[1], W1);
+  await dragW(Wa[0], (Wa[1] + Wb[1]) / 2, Wa[0] + 40, (Wa[1] + Wb[1]) / 2);
+  W1 = await wv();
+  ok('a segment between two turns still moves by itself', W1.via.length === 3 && W1.via[2] === Wa[0] + 40 && W1.via[1] === Ws[1] - 40, W1);
+  // a straight wire, and a wire that arrives from below (one turn, no value of its own)
+  const w2 = await ev(() => { const A = BQ.app; A.load(A.blank()); const a = A.addBlock('gain', {}, 100, 40), b = A.addBlock('gain', {}, 400, 40), s = A.addBlock('sum', {}, 400, 140), c = A.addBlock('gain', {}, 100, 220); A.connect([a.id, 0], [b.id, 0]); A.connect([c.id, 0], [s.id, 1]); A.changed({ hard: true }); BQ.editor.view({ x: 40, y: 0, k: 1 }); const ws = A.S.model.wires; A.S.sel = [{ w: ws[0].id }]; A.refresh(); return ws.map((w) => ({ id: w.id, raw: BQ.editor.route(w.id).raw })); });
+  await wait(200);
+  await dragW((w2[0].raw[0][0] + w2[0].raw[1][0]) / 2, w2[0].raw[0][1], (w2[0].raw[0][0] + w2[0].raw[1][0]) / 2, w2[0].raw[0][1] + 40);
+  ok('a straight wire pulled aside keeps a stub at each end', await ev(([id, y]) => { const w = BQ.app.S.model.wires.find((x) => x.id === id), r = BQ.editor.route(id); return w.via.length === 3 && w.via[1] === y + 40 && r.pts.length === 6 && r.pts[0][1] === y && r.pts[5][1] === y; }, [w2[0].id, w2[0].raw[0][1]]), await ev((id) => BQ.app.S.model.wires.find((x) => x.id === id).via, w2[0].id));
+  const L = w2[1].raw;
+  ok('(the second wire has one turn and arrives vertically)', L.length === 3 && Math.abs(L[1][0] - L[2][0]) < 0.5, L);
+  await ev((id) => { BQ.app.S.sel = [{ w: id }]; BQ.app.refresh(); }, w2[1].id); await wait(150);
+  await dragW(L[1][0], L[1][1], L[1][0] - 60, L[1][1] + 40);
+  ok('its turn dragged: a step at each end, the two ends still on their ports', await ev(([id, L]) => { const w = BQ.app.S.model.wires.find((x) => x.id === id), r = BQ.editor.route(id), p = r.pts; return w.via.length === 4 && w.via[1] === L[1][1] + 40 && w.via[2] === L[1][0] - 60 && p[0][0] === L[0][0] && p[0][1] === L[0][1] && p[p.length - 1][0] === L[2][0] && p[p.length - 1][1] === L[2][1] && p.length === 7; }, [w2[1].id, L]), await ev((id) => BQ.app.S.model.wires.find((x) => x.id === id).via, w2[1].id));
   // ---- the name and the unit of the output signal come first in the editor of a block, before its settings and its curve
   await pg.goto(URL + '?ex=ressort'); await wait(900);
   const order = await ev(() => BQ.app.S.model.blocks.filter((b) => b.type !== 'ss' && BQ.blocks.DEFS[b.type].nout(b) === 1).map((b) => {

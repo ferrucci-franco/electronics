@@ -41,6 +41,8 @@
   };
   ed.resize = () => {};
   /** The view (offset and scale): read it, or give one back. */
+  ed.route = (id) => R.get(id);   // the route of a wire as drawn (tests)
+  ed.pointer = () => (ptr ? { x: ptr.x, y: ptr.y } : null);   // where the pointer is, in the diagram (tests)
   ed.view = (v) => { if (v) { V.x = v.x; V.y = v.y; V.k = v.k; applyView(); } return { x: V.x, y: V.y, k: V.k }; };
   ed.freeSpot = () => {
     const r = svg.getBoundingClientRect(), c = ed.toWorld(r.left + r.width / 2, r.top + r.height / 2);
@@ -98,8 +100,11 @@
       const r = R.get(w.id);
       if (!r) continue;
       const d = D.pathD(r.pts);
-      hw += `<path class="wire${selW.has(w.id) ? ' sel' : ''}" d="${d}" marker-end="url(#arw)"/><path class="whit" data-w="${w.id}" d="${d}"/>`;
+      hw += `<path class="wire${selW.has(w.id) ? ' sel' : ''}" d="${d}" marker-end="url(#arw)"/><path class="whit${selW.has(w.id) ? ' sel' : ''}" data-w="${w.id}" d="${d}"/>`;
     }
+    // the turns of the selected wire show a handle: a turn is dragged as a segment is
+    let hh = '';
+    for (const w of m.wires) if (selW.has(w.id) && R.get(w.id)) for (const c of corners(R.get(w.id).raw)) hh += `<circle class="wh" cx="${c.x}" cy="${c.y}" r="4.2"/>`;
     for (const [key, ws] of bySrc) {
       for (let i = 1; i < ws.length; i++) {
         let best = null;
@@ -107,7 +112,7 @@
         if (best) hw += `<circle class="jdot" cx="${best[0]}" cy="${best[1]}" r="3.4"/>`;
       }
     }
-    lw.innerHTML = hw;
+    lw.innerHTML = hw + hh;
     // blocks
     let hb = '', ho = '';
     for (const b of m.blocks) {
@@ -247,6 +252,42 @@
     if (c.via.length > 16) c.via.length = 16;
   }
   /** The turns of a new wire that leaves wire w at point p: the same way up to there, then its own. */
+  const routeOf = (w) => { const gs = G.get(w.from[0]), gt = G.get(w.to[0]), box = (g) => [g.x, g.y, g.x + g.w, g.y + g.h]; return D.wirePath(gs.outs[w.from[1]], gt.ins[w.to[1]], box(gs), box(gt), w); };
+  const segLen = (raw, j) => Math.hypot(raw[j + 1][0] - raw[j][0], raw[j + 1][1] - raw[j][1]);
+  /** The turns of a route: the points where two segments that both have a length meet at a right angle. */
+  function corners(raw) {
+    const out = [];
+    for (let i = 1; i < raw.length - 1; i++) if (segLen(raw, i - 1) > 0.5 && segLen(raw, i) > 0.5 && (Math.abs(raw[i - 1][0] - raw[i][0]) < 0.5) !== (Math.abs(raw[i][0] - raw[i + 1][0]) < 0.5)) out.push({ i, x: raw[i][0], y: raw[i][1] });
+    return out;
+  }
+  /** Turns that no longer turn anything are taken out: a segment brought back to zero length leaves the two
+   *  segments around it in line, and the two values that made it go. `w.via` must be a list. */
+  function tidyVia(w) {
+    for (let guard = 0; guard < 24; guard++) {
+      const r = routeOf(w), raw = r.raw, n = r.via.length;
+      let j = 1; while (j <= n && j < raw.length - 1 && segLen(raw, j) > 0.5) j++;
+      if (j > n || j >= raw.length - 1) { w.via = r.via.slice(); return; }
+      const via = r.via.slice();
+      if (n === 1) { w.via = []; return; }
+      via.splice(j <= n - 1 ? j - 1 : j - 2, 2);
+      w.via = via;
+    }
+  }
+  /** Take hold of segment j of the route r of w (w.via = the turns of r). A segment between two turns is moved
+   *  by its own value. The first and the last one stand on their port and cannot move: pulling one makes a
+   *  step, two turns more, a short stub staying on the port. Returns which value of w.via moves the segment. */
+  function grabSeg(w, r, j, n) {
+    const raw = r.raw, m = raw.length - 1, a = raw[j], b = raw[j + 1], vert = Math.abs(a[0] - b[0]) < 0.5, len = segLen(raw, j), stub = Math.min(D.ST, len / 2);
+    if (j >= 1 && j <= n) return j - 1;
+    const cur = vert ? a[0] : a[1], dir = Math.sign(vert ? b[1] - a[1] : b[0] - a[0]) || 1;
+    if (j === 0) {
+      w.via.unshift((vert ? a[1] : a[0]) + dir * stub, cur);
+      if (m === 1) w.via.push((vert ? b[1] : b[0]) - dir * stub);   // one straight segment: its two ends each keep a stub
+      return 1;
+    }
+    w.via.push(cur, (vert ? b[1] : b[0]) - dir * stub);
+    return w.via.length - 2;
+  }
   function branchVia(w, p) {
     const r = R.get(w.id), sg = r && D.segAt(r.raw, p.x, p.y);
     if (!sg) return [];
@@ -416,10 +457,23 @@
     } else if (h.w) {
       const w = s.model.wires.find((x) => x.id === h.w), r = R.get(h.w);
       if (s.sel.some((x) => x.w === h.w)) {
-        // a selected wire: the segment under the pointer is moved
-        const sg = r && D.segAt(r.raw, g.p0.x, g.p0.y);
-        if (sg && sg.j >= 1 && sg.j <= r.via.length) { g.mode = 'seg'; g.w = w; g.j = sg.j; g.vertical = sg.vertical; A.checkpoint(t('act_wire')); w.via = r.via.slice(); }
-        else pan();
+        // a selected wire: the turn under the pointer is moved (its two segments), or else the segment under it
+        if (!r) return pan();
+        A.checkpoint(t('act_wire'));
+        w.via = r.via.slice(); tidyVia(w);
+        const r2 = routeOf(w), raw = r2.raw, n = r2.via.length, near = (g.touch ? 16 : 9) / V.k;
+        w.via = r2.via.slice();
+        let c = null; for (const q of corners(raw)) { const d = Math.hypot(q.x - g.p0.x, q.y - g.p0.y); if (d <= near && (!c || d < c.d)) c = { i: q.i, d }; }
+        const sg = c ? null : D.segAt(raw, g.p0.x, g.p0.y);
+        if (!c && !sg) return pan();
+        const js = c ? [c.i, c.i - 1] : [sg.j];                    // (the later segment first: a step added at the end moves no index)
+        g.parts = [];
+        for (const j of js) {
+          const vertical = Math.abs(raw[j][0] - raw[j + 1][0]) < 0.5, before = w.via.length, k = grabSeg(w, r2, j, n);
+          if (j === 0 && w.via.length > before) for (const q of g.parts) q.k += 2;   // a step added at the start moves the others by two
+          g.parts.push({ k, vertical });
+        }
+        g.mode = 'seg'; g.w = w;
       } else { g.mode = 'draw'; s.sel = []; s.connect = { from: w.from.slice(), via: branchVia(w, g.p0) }; }     // any other wire: a branch leaves from here
     } else if (g.touch) pan();
     else { g.mode = 'rub'; g.rub = { x0: g.p0.x, y0: g.p0.y, x1: g.p0.x, y1: g.p0.y }; }
@@ -427,10 +481,11 @@
   function hover() { if (hoverRaf) return; hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; ed.render(); }); }
   function onMove(e) {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const A = app(), s = S(), g = gest;
+    const s = S(), g = gest;
+    last = { x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' };
     if (!g) {
       // the mouse without a button: the block being placed, or the wire being drawn, follows it
-      if (e.pointerType === 'mouse' && (s.place || s.connect)) { ptr = ed.toWorld(e.clientX, e.clientY); over = s.connect ? hitOf(e.target) : {}; hover(); }
+      if (e.pointerType === 'mouse' && (s.place || s.connect)) { ptr = ed.toWorld(e.clientX, e.clientY); over = s.connect ? hitOf(e.target) : {}; hover(); edgeWatch(); }
       return;
     }
     if (g.mode === 'pinch') {
@@ -443,11 +498,19 @@
     }
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
     if (!g.mode) { if (Math.hypot(dx, dy) < (g.touch ? 9 : 4)) return; startMode(); }
-    const p = ed.toWorld(e.clientX, e.clientY);
+    if (g.mode === 'pan') { ptr = ed.toWorld(e.clientX, e.clientY); V.x = g.vx + dx; V.y = g.vy + dy; applyView(); return; }
+    track(e.clientX, e.clientY);
+    edgeWatch();
+  }
+  /* What is being dragged follows the pointer, given where it is on the screen. Everything is counted in the
+     coordinates of the diagram, so that it stays right when the view moves under a still pointer (edgeTick). */
+  function track(cx, cy) {
+    const A = app(), s = S(), g = gest, e = { clientX: cx, clientY: cy };
+    const p = ed.toWorld(cx, cy);
     ptr = p;
-    if (g.mode === 'pan') { V.x = g.vx + dx; V.y = g.vy + dy; applyView(); return; }
+    if (!g) { over = s.connect ? under(e) : {}; hover(); return; }
     if (g.mode === 'move') {
-      const mx = snap(dx / V.k), my = snap(dy / V.k);
+      const mx = snap(p.x - g.p0.x), my = snap(p.y - g.p0.y);
       for (const q of g.start) { q.b.x = q.x + mx; q.b.y = q.y + my; }
       for (const q of g.wires) q.w.via = q.via.map((v, i) => v + ((i % 2 === 0) !== q.T ? mx : my));
       ed.render();
@@ -456,12 +519,15 @@
     if (g.mode === 'rub') { g.rub.x1 = p.x; g.rub.y1 = p.y; ed.render(); return; }
     if (g.mode === 'draw') { over = under(e); ed.render(); return; }
     if (g.mode === 'seg') {
-      // magnetic: the grid, and the lines of the two ports
+      // magnetic: the grid, and (for one segment) the lines of the two ports
       const w = g.w, gs = G.get(w.from[0]).outs[w.from[1]], gt = G.get(w.to[0]).ins[w.to[1]];
-      const raw = g.vertical ? p.x : p.y, cands = g.vertical ? [gs.x + gs.dx * D.ST, gt.x + gt.dx * D.ST, gs.x, gt.x] : [gs.y + gs.dy * D.ST, gt.y + gt.dy * D.ST, gs.y, gt.y];
-      let v = snap(raw); g.guide = null;
-      for (const c of cands) if (Math.abs(raw - c) < 6) { v = c; g.guide = { o: g.vertical ? 'v' : 'h', v: c }; }
-      w.via[g.j - 1] = v;
+      g.guide = null;
+      for (const q of g.parts) {
+        const raw = q.vertical ? p.x : p.y, cands = q.vertical ? [gs.x + gs.dx * D.ST, gt.x + gt.dx * D.ST, gs.x, gt.x] : [gs.y + gs.dy * D.ST, gt.y + gt.dy * D.ST, gs.y, gt.y];
+        let v = snap(raw);
+        if (g.parts.length === 1) for (const c of cands) if (Math.abs(raw - c) < 6) { v = c; g.guide = { o: q.vertical ? 'v' : 'h', v: c }; }
+        w.via[q.k] = v;
+      }
       ed.render();
       return;
     }
@@ -472,6 +538,34 @@
       if (a !== 0 && a !== pos[i] && !pos.some((x, k) => k !== i && x === a)) { pos[i] = a; b.pos = pos; if (navigator.vibrate) navigator.vibrate(8); ed.render(); }
     }
   }
+  /* A drag that reaches an edge of the canvas moves the view that way, so that a wire can be taken to a block
+     that is out of sight (asked by Franco, 23/12/2026) — as a text scrolls when a selection reaches its edge.
+     For a wire being drawn, a block or a segment being moved, the selection rectangle, and for the wire or the
+     block that follows the mouse without a button. The nearer the edge, the faster; nothing before the pointer
+     has stayed there a moment, so that crossing the edge on the way to the palette does not move anything. */
+  const EDGE = 36, EDGE_WAIT = 180, EDGE_SPEED = 900;   // px from the edge; ms before it starts; px per second at the edge itself
+  let last = null, edgeRaf = 0, edgeSince = 0, edgeAt = 0;
+  function edgeVel() {
+    const g = gest, s = S();
+    if (!last || !(g ? ['draw', 'move', 'rub', 'seg'].includes(g.mode) : last.mouse && (s.place || s.connect))) return null;
+    const r = svg.getBoundingClientRect(), f = (d) => Math.max(0, Math.min(1, (EDGE - d) / EDGE));
+    const vx = f(last.x - r.left) - f(r.right - last.x), vy = f(last.y - r.top) - f(r.bottom - last.y);
+    return vx || vy ? { vx, vy } : null;
+  }
+  function edgeTick(now) {
+    edgeRaf = 0;
+    const v = edgeVel();
+    if (!v) { edgeSince = 0; return; }
+    if (!edgeSince) { edgeSince = now; edgeAt = now; }
+    const dt = Math.min(50, now - edgeAt); edgeAt = now;
+    if (now - edgeSince >= EDGE_WAIT) {
+      V.x += v.vx * EDGE_SPEED * dt / 1000; V.y += v.vy * EDGE_SPEED * dt / 1000;
+      applyView();
+      track(last.x, last.y);
+    }
+    edgeRaf = requestAnimationFrame(edgeTick);
+  }
+  function edgeWatch() { if (!edgeRaf && edgeVel()) edgeRaf = requestAnimationFrame(edgeTick); }
   function onUp(e) {
     pointers.delete(e.pointerId);
     const A = app(), s = S(), g = gest;
@@ -481,6 +575,7 @@
     const p = ed.toWorld(e.clientX, e.clientY);
     ptr = p;
     if (!g.mode) return click(g, e, p);
+    if (g.mode === 'seg') tidyVia(g.w);   // a step pulled back onto its line is no step any more
     if (g.mode === 'move' || g.mode === 'seg' || g.mode === 'sumport') { A.changed(); return; }
     if (g.mode === 'rub') {
       const x1 = Math.min(g.rub.x0, g.rub.x1), x2 = Math.max(g.rub.x0, g.rub.x1), y1 = Math.min(g.rub.y0, g.rub.y1), y2 = Math.max(g.rub.y0, g.rub.y1);
@@ -543,7 +638,7 @@
     svg.addEventListener('pointermove', onMove);
     svg.addEventListener('pointerup', onUp);
     svg.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (gest && gest.mode && gest.mode !== 'pan' && gest.mode !== 'pinch') { gest = null; app().changed(); } else gest = null; });
-    svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !gest && S().place) { ptr = null; ed.render(); } });
+    svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !gest) { last = null; if (S().place) { ptr = null; ed.render(); } } });
     svg.addEventListener('contextmenu', (e) => e.preventDefault());
     svg.addEventListener('dblclick', (e) => e.preventDefault());
     let wheelG = null;

@@ -132,6 +132,8 @@ svg.diag{position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .wire.sel{stroke:var(--sel); stroke-width:2.8}
 .wire.ghost{stroke:var(--sel); stroke-dasharray:5 4}
 .whit{fill:none; stroke:transparent; stroke-width:16; pointer-events:stroke; cursor:pointer}
+.whit.sel{cursor:move}
+.wh{fill:var(--card); stroke:var(--sel); stroke-width:2; pointer-events:none}
 .jdot{fill:var(--wire)}
 .wname{font:italic 600 13px var(--sans); fill:var(--accent); pointer-events:none}
 .wval{font:500 11.5px system-ui,sans-serif; font-style:normal; fill:var(--muted)}
