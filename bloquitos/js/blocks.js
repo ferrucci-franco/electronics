@@ -15,7 +15,7 @@
   // ---------------------------------------------------------------------------------------------------
   // Sources
   // ---------------------------------------------------------------------------------------------------
-  const SRC_KINDS = ['echelon', 'rampe', 'sinus', 'creneau', 'trapeze', 'impulsion', 'constante', 'formule'];
+  const SRC_KINDS = ['echelon', 'constante', 'rampe', 'sinus', 'creneau', 'trapeze', 'impulsion', 'formule'];
   const SRC_DEF = {
     echelon: { t0: '1', before: '0', after: '1' },
     rampe: { t0: '1', v0: '0', slope: '1' },

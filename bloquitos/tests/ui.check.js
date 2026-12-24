@@ -647,6 +647,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       return Math.abs(off - len / 6) < 2.5 * v.k && across < 2.5 * v.k; });
   }));
   await ev(() => { BQ.app.action('undo'); }); await wait(200);
+  // ---- sources: the constant comes right after the step, in the palette and in the kinds of the editor
+  await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd&lang=fr'); await wait(900);
+  ok('the constant is the second source, after the step, in the palette and in the editor of a source', await ev(async () => { const A = BQ.app; A.S.family = 'src'; A.renderPalette(); const pal = [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim()); A.select({ b: A.S.model.blocks.find((x) => x.type === 'src').id }, { open: true }); await new Promise((f) => setTimeout(f, 250)); const kinds = [...document.querySelectorAll('#pbody .kinds [data-kind]')].map((b) => b.dataset.kind); return /chelon/.test(pal[0]) && /Constante/.test(pal[1]) && kinds[0] === 'echelon' && kinds[1] === 'constante' && kinds.length === 8 && pal.length === 8; }), await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim())));
   // ---- the menu stays open when a setting is changed in it (boxes, style, language, theme); an action closes it
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   await pg.click('[data-menu]'); await wait(250);

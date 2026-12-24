@@ -349,7 +349,7 @@ un cable tiene prioridad y se verifica contra la deducida.
 
 | Familia | Bloque | Parámetros | Para |
 |---|---|---|---|
-| Sources | Échelon, Rampe, Sinus, Créneau, **Trapèze [F]**, Constante; **[D]** Impulsion, f(t) | valores, instantes, período; **«Un seul cycle» [F]** en Sinus, Créneau y Trapèze, desmarcado por defecto (§8.1) | todos |
+| Sources | Échelon, Constante, Rampe, Sinus, Créneau, **Trapèze [F]**; **[D]** Impulsion, f(t) | valores, instantes, período; **«Un seul cycle» [F]** en Sinus, Créneau y Trapèze, desmarcado por defecto (§8.1) | todos |
 | Opérations | Somme (signos), Gain, Produit, Division | expresiones | todos |
 | Opérations | Fonction f(u, t) | expresión (varias entradas: `u1`, `u2`…) | sin θ, √P, P = U²/R |
 | Opérations | Comparateur, Commutateur | umbral; condición | lógica 0/1 |
@@ -376,7 +376,7 @@ Referencia: `docs/mockup-bloquitos-entrees-v2.html`. Mismo orden en computadora 
    unidades (§7.3). La unidad se deduce de los parámetros que usa la entrada («✓ déduite de F»); una unidad
    de otra magnitud da un aviso. El nombre va al cable, a la frase, a las leyendas y a los ejes; un nombre ya
    usado por otra señal es un error.
-2. **Tipo**: pastillas con ícono (Échelon, Rampe, Sinus, Créneau, Trapèze, Impulsion, Constante, f(t)).
+2. **Tipo**: pastillas con ícono (Échelon, Constante, Rampe, Sinus, Créneau, Trapèze, Impulsion, f(t); la constante va justo después del escalón, pedido de Franco del 23/12).
    Cambiar de tipo cambia el bloque en su lugar (mismo cable, mismo nombre) y conserva la amplitud si es un
    parámetro con nombre.
 3. **Frase en francés** con los valores actuales: «u vaut 0 N jusqu’à t = 1 s, puis F = 10 N.»
@@ -749,7 +749,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   enlace se abre en una pestaña nueva si la actual no está vacía. Guardadas en el navegador.
 - **Menú** (pedido tras la prueba): un solo botón ☰ Menu, a la derecha del todo (ejemplos, nuevo, abrir,
   guardar, renombrar, compartir, CSV, estilo, nombres y valores).
-- **Bloques**: Sources (échelon, rampe, sinus, créneau, trapèze, impulsion, constante, formule; «Un seul
+- **Bloques**: Sources (échelon, constante, rampe, sinus, créneau, trapèze, impulsion, formule; «Un seul
   cycle»; vista previa; instantes donde se detiene el solver; fórmula equivalente y «Modifier comme formule»),
   Sommateur, Gain, Produit, Division, Fonction (1 a 4 entradas; con una entrada muestra su curva y = f(u)),
   Détecteur de seuil, Commutateur, Intégrateur (limitado, con remise sur événement), Équations d'état
@@ -924,7 +924,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (237 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (238 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
