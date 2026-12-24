@@ -656,6 +656,18 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.setViewportSize({ width: 393, height: 760 }); await wait(300);
   ok('on a phone they stay a small rounded block', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(); return f.top > pal.top + 2 && f.left > pal.left + 2 && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius !== '0px'; }));
   await pg.setViewportSize(vp0); await wait(200);
+  // ---- Laplace style: in 1/s the bar is as far from the 1 as from the s
+  await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd'); await wait(900);
+  ok('the bar of 1/s stands midway between the foot of the 1 and the top of the s, clear of both', await ev(async () => {
+    const A = BQ.app; A.edit('s', (m) => { m.ui.style = 'laplace'; }); await new Promise((f) => setTimeout(f, 300));
+    const b = A.S.model.blocks.find((x) => x.type === 'integ'), el = document.querySelector('#diag [data-b="' + b.id + '"]'), [t1, ts] = el.querySelectorAll('text.frac'), bar = el.querySelector('path.thin');
+    const cs = getComputedStyle(t1), cv = document.createElement('canvas').getContext('2d'); cv.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const m1 = cv.measureText('1'), ms = cv.measureText('s'), y1 = +t1.getAttribute('y'), ys = +ts.getAttribute('y'), yb = +/M[\d.]+ ([\d.]+)/.exec(bar.getAttribute('d'))[1], hw = parseFloat(getComputedStyle(bar).strokeWidth) / 2;
+    const above = (yb - hw) - (y1 + m1.actualBoundingBoxDescent), below = (ys - ms.actualBoundingBoxAscent) - (yb + hw);
+    window._frac = [above, below, cs.dominantBaseline];
+    return cs.dominantBaseline === 'alphabetic' && above >= 2.2 && below >= 2.2 && Math.abs(above - below) <= 0.9;
+  }), await ev(() => window._frac));
+  await ev(() => { BQ.app.action('undo'); }); await wait(200);
   // ---- the menu stays open when a setting is changed in it (boxes, style, language, theme); an action closes it
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   await pg.click('[data-menu]'); await wait(250);

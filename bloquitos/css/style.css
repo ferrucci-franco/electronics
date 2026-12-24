@@ -157,7 +157,9 @@ rect.shape{stroke-linejoin:miter}   /* square corners (asked by Franco: no round
 .intg{fill:none; stroke:var(--sym); stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; pointer-events:none}
 .btxt.sig{font-size:17px}
 .btxt.big{font-size:22px; font-weight:500}
-.btxt.frac{font:500 12.5px var(--sans)}
+/* 1/s: the two characters stand on their baselines, so that the bar is as far from the foot of the 1 as from the
+   top of the s (centred on their boxes, the 1 nearly touched the bar: a digit is taller than an s) */
+.btxt.frac{font:500 12.5px var(--sans); dominant-baseline:alphabetic}
 .stxt{font:600 10px var(--sans); fill:var(--sym); text-anchor:middle; pointer-events:none}
 .plab{font:600 10.5px system-ui,sans-serif; fill:var(--muted); dominant-baseline:central; pointer-events:none}
 .vtxt{font:500 11px system-ui,sans-serif; fill:var(--muted); text-anchor:middle; pointer-events:none}
