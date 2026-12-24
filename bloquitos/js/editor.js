@@ -138,6 +138,7 @@
       });
     }
     lb.innerHTML = hb;
+    if (gest && gest.held && Math.hypot(gest.rub.x1 - gest.rub.x0, gest.rub.y1 - gest.rub.y0) < 14 / V.k) ho += `<circle class="holdring" cx="${gest.rub.x0}" cy="${gest.rub.y0}" r="${26 / V.k}" style="stroke-width:${2.5 / V.k}px"/>`;
     if (gest && gest.rub) ho += `<rect class="rubber" x="${Math.min(gest.rub.x0, gest.rub.x1)}" y="${Math.min(gest.rub.y0, gest.rub.y1)}" width="${Math.abs(gest.rub.x1 - gest.rub.x0)}" height="${Math.abs(gest.rub.y1 - gest.rub.y0)}"/>`;
     if (gest && gest.guide) ho += gest.guide.o === 'v' ? `<path class="guide" d="M${gest.guide.v} -5000V5000"/>` : `<path class="guide" d="M-5000 ${gest.guide.v}H5000"/>`;
     // the wire being drawn: from its output, through the turns already made, to the pointer (or to the input under it)
@@ -476,7 +477,22 @@
     gest = { mode: null, hit, x0: e.clientX, y0: e.clientY, p0: p, touch: e.pointerType === 'touch', btn: e.button, shift: e.shiftKey, id: e.pointerId };
     try { svg.setPointerCapture(e.pointerId); } catch (err) { /* synthetic event */ }
     if (e.button === 1 || e.button === 2) { gest.mode = 'pan'; gest.vx = V.x; gest.vy = V.y; e.preventDefault(); }
+    /* A finger held still on the background, then dragged, draws the selection rectangle — what a mouse does by
+       click and drag (asked by Franco for his touch-screen computer, 23/12/2026). A finger dragged at once moves
+       the view, as before. A ring under the finger says that the rectangle is armed. */
+    const S0 = S(), g = gest, bg = !hit.b && !hit.w && !hit.out && !hit.in && !hit.sumport && !hit.sign;
+    if (g.touch && bg && !S0.place && !S0.connect) {
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (gest !== g || g.mode || pointers.size !== 1) return;
+        g.mode = 'rub'; g.held = true; g.rub = { x0: g.p0.x, y0: g.p0.y, x1: g.p0.x, y1: g.p0.y };
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { /* not allowed */ }
+        ed.render();
+      }, HOLD_MS);
+    }
   }
+  const HOLD_MS = 380;
+  let holdTimer = 0;
   function startMode() {
     const A = app(), s = S(), g = gest, h = g.hit;
     const pan = () => { g.mode = 'pan'; g.vx = V.x; g.vy = V.y; };

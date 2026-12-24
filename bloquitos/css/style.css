@@ -180,6 +180,7 @@ svg.conn-from .port.in, svg.conn-to .port.out{stroke:var(--sel); fill:var(--sel)
 .snapdot{fill:none; stroke:var(--sel); stroke-width:2; pointer-events:none}
 svg.placing{cursor:copy}
 .rubber{fill:rgba(47,111,222,.1); stroke:var(--sel); stroke-width:1; stroke-dasharray:4 3}
+.holdring{fill:rgba(47,111,222,.12); stroke:var(--sel); pointer-events:none}   /* a finger held on the background: the selection rectangle is armed */
 .guide{stroke:var(--sel); stroke-width:1; stroke-dasharray:4 4; opacity:.6; fill:none}
 @media (hover:hover){ .sgn:hover circle{fill:var(--accent-soft)} .blk:hover .shape{stroke-width:2.3} }
 

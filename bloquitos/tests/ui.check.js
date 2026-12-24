@@ -668,6 +668,39 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     return cs.dominantBaseline === 'alphabetic' && above >= 2.2 && below >= 2.2 && Math.abs(above - below) <= 0.9;
   }), await ev(() => window._frac));
   await ev(() => { BQ.app.action('undo'); }); await wait(200);
+  // ---- a finger held on the background, then dragged, draws the selection rectangle; dragged at once it moves the view
+  {
+    const c3 = await browser.newContext({ viewport: { width: 1366, height: 800 }, hasTouch: true }), p3 = await c3.newPage(), cdp = await c3.newCDPSession(p3);
+    await p3.goto(URL + '?ex=msd'); await p3.waitForTimeout(900);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    const G0 = await p3.evaluate(() => { const r = document.querySelector('#diag').getBoundingClientRect(), bs = BQ.app.S.model.blocks, v = BQ.editor.view(), cl = (x, y) => [r.left + v.x + x * v.k, r.top + v.y + y * v.k]; const xs = bs.map((b) => b.x), ys = bs.map((b) => b.y); return { a: cl(Math.min(...xs) - 30, Math.min(...ys) - 30), b: cl(Math.max(...xs) + 90, Math.max(...ys) + 70), n: bs.length, view: v }; });
+    // held, then dragged across the whole diagram
+    await touch('touchStart', G0.a[0], G0.a[1]); await p3.waitForTimeout(550);
+    const armed = await p3.evaluate(() => !!document.querySelector('#diag .holdring'));
+    for (let i = 1; i <= 6; i++) { await touch('touchMove', G0.a[0] + (G0.b[0] - G0.a[0]) * i / 6, G0.a[1] + (G0.b[1] - G0.a[1]) * i / 6); await p3.waitForTimeout(30); }
+    const drawing = await p3.evaluate(() => !!document.querySelector('#diag .rubber') && !document.querySelector('#diag .holdring'));
+    await touch('touchEnd'); await p3.waitForTimeout(300);
+    const R1 = await p3.evaluate(() => ({ sel: BQ.app.S.sel.filter((x) => x.b).length, view: BQ.editor.view() }));
+    ok('a finger held on the background shows a ring; dragged then, it draws the rectangle and selects the blocks inside, without moving the view', armed && drawing && R1.sel === G0.n && R1.view.x === G0.view.x && R1.view.y === G0.view.y, [armed, drawing, R1, G0.n]);
+    // dragged at once: the view moves, nothing is selected
+    await p3.evaluate(() => { BQ.app.S.sel = []; BQ.app.refresh(); });
+    await touch('touchStart', G0.a[0], G0.a[1]); await p3.waitForTimeout(40);
+    for (let i = 1; i <= 5; i++) { await touch('touchMove', G0.a[0] + 16 * i, G0.a[1] + 10 * i); await p3.waitForTimeout(20); }
+    await p3.waitForTimeout(500);
+    const mid = await p3.evaluate(() => !document.querySelector('#diag .rubber') && !document.querySelector('#diag .holdring'));
+    await touch('touchEnd'); await p3.waitForTimeout(250);
+    const R2 = await p3.evaluate(() => ({ sel: BQ.app.S.sel.length, view: BQ.editor.view() }));
+    ok('a finger dragged at once moves the view as before, and no rectangle comes later', mid && R2.sel === 0 && Math.abs(R2.view.x - G0.view.x - 80) < 3 && Math.abs(R2.view.y - G0.view.y - 50) < 3, [mid, R2, G0.view]);
+    // held and lifted without moving: nothing happens; held on a block: no rectangle (the block is selected)
+    await touch('touchStart', G0.a[0] + 80, G0.a[1] + 50); await p3.waitForTimeout(550); await touch('touchEnd'); await p3.waitForTimeout(250);
+    const R3 = await p3.evaluate(() => ({ sel: BQ.app.S.sel.length, ring: !!document.querySelector('#diag .holdring, #diag .rubber') }));
+    const bc = await p3.evaluate(() => { const b = BQ.app.S.model.blocks[0], r = document.querySelector('#diag [data-b="' + b.id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await touch('touchStart', bc[0], bc[1]); await p3.waitForTimeout(550);
+    const onBlock = await p3.evaluate(() => !!document.querySelector('#diag .holdring'));
+    await touch('touchEnd'); await p3.waitForTimeout(250);
+    ok('held and lifted, nothing is left behind; held on a block, no rectangle is armed', R3.sel === 0 && !R3.ring && !onBlock, [R3, onBlock]);
+    await c3.close();
+  }
   // ---- the menu stays open when a setting is changed in it (boxes, style, language, theme); an action closes it
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   await pg.click('[data-menu]'); await wait(250);

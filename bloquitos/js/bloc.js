@@ -359,7 +359,7 @@
         <p class="muted small">${esc(t('wire_hint'))}</p></div>`;
     }
     if (s.sel.length > 1) return `<div class="bloc"><p class="bdesc">${esc(t('ctx_multi', s.sel.length))}</p><p class="muted small">${esc(t('multi_hint'))}</p></div>`;
-    return `<div class="bloc none"><h3>${esc(t('none_title'))}</h3><ul class="hints"><li>${esc(t('none_1'))}</li><li>${esc(t('none_2'))}</li><li>${esc(t('none_3'))}</li><li>${esc(t('none_4'))}</li></ul></div>`;
+    return `<div class="bloc none"><h3>${esc(t('none_title'))}</h3><ul class="hints"><li>${esc(t('none_1'))}</li><li>${esc(t('none_2'))}</li><li>${esc(t('none_3'))}</li><li>${esc(t('none_5'))}</li><li>${esc(t('none_4'))}</li></ul></div>`;
   };
   panel.after.bloc = () => panel.placePop();
   panel.extraNames = (id) => {
