@@ -177,7 +177,7 @@
     }
     const pv = srcPreview(b), fm = kind === 'formule' ? '' : BL.srcFormula(kind, b.p);
     // the kind of signal and what it is; then what is set; then the curve that results
-    const curve = `<div class="fsec"><h4>${esc(t('src_curve'))}</h4></div><div data-live="srcpv">${pv.svg}</div><p class="muted small">${esc(t('src_curve_hint'))}</p>`;
+    const curve = `<div class="fsec"><h4>${esc(t('src_curve'))}</h4></div><div data-live="srcpv">${pv.svg}</div>`;
     // a formula is written, then its curve is read; values tuned with sliders keep the curve just above them, in view while a slider moves
     return `<div class="fsec"><h4>${esc(t('src_kind'))}</h4><button class="qm" data-srchelp="1" title="${esc(t('srch_title'))}" aria-label="${esc(t('srch_title'))}">?</button></div>
       ${chips}<p class="bdesc kd" data-live="srckd">${esc(t('srcd_' + kind))}</p>${kind === 'formule' ? rows + curve : curve + `<div class="fsec"><h4>${esc(t('src_values'))}</h4></div>` + rows}`
