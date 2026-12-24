@@ -162,6 +162,9 @@
     return u;
   };
   panel.blockLabel = (b) => (b.name ? D.dispName(b.name) + ' · ' : '') + t(b.type === 'src' ? 'src_' + b.p.kind : 'bt_' + b.type);
+  panel.blockLabelHTML = (b) => (b.name ? D.nameHTML(b.name) + ' · ' : '') + esc(t(b.type === 'src' ? 'src_' + b.p.kind : 'bt_' + b.type));
+  /** A translated sentence with a name in it, as markup: the sentence is escaped, the name comes with its index. */
+  panel.tH = (key, ...html) => esc(t(key, ...html.map((_, i) => String.fromCharCode(1 + i)))).replace(/[\u0001-\u0008]/g, (c) => html[c.charCodeAt(0) - 1]);
   const eig2 = (m) => {
     const [a, b] = m[0], [c, d] = m[1], tr = a + d, det = a * d - b * c, disc = tr * tr / 4 - det;
     return disc < 0 ? `${BQ.fmtC(tr / 2)} ± ${BQ.fmtC(Math.sqrt(-disc))}j` : `${BQ.fmtC(tr / 2 + Math.sqrt(disc))} ; ${BQ.fmtC(tr / 2 - Math.sqrt(disc))}`;
@@ -206,8 +209,8 @@
       const v = pm.vals.get(L.name), u = users.get(L.name) || { blocks: [], params: [] };
       let val = '';
       if (v && !v.m) { const d = P.dispVal(L, v); val = '= ' + BQ.fmtC(d.x) + ' ' + d.u; } else if (v) val = v.r + '×' + v.c;
-      const chips = [...u.blocks.map((b) => `<span class="bchip" data-selblock="${b.id}">▭ ${esc(panel.blockLabel(b))}</span>`), ...u.params.map((p) => `<span class="pchip">${esc(D.dispName(p))}</span>`)].join('');
-      return ['info', `<div class="irow"><b class="big">${esc(D.dispName(L.name))}</b>${TE.hasGreek(L.name) ? `<span class="muted">(${esc(TE.spell(L.name))})</span>` : ''}${L.comment ? `<span class="muted">· ${esc(L.comment)}</span>` : ''}<span class="grow"></span><b class="mono">${esc(val)}</b></div>
+      const chips = [...u.blocks.map((b) => `<span class="bchip" data-selblock="${b.id}">▭ ${panel.blockLabelHTML(b)}</span>`), ...u.params.map((p) => `<span class="pchip">${D.nameHTML(p)}</span>`)].join('');
+      return ['info', `<div class="irow"><b class="big">${D.nameHTML(L.name)}</b>${TE.hasGreek(L.name) ? `<span class="muted">(${esc(TE.spell(L.name))})</span>` : ''}${L.comment ? `<span class="muted">· ${esc(L.comment)}</span>` : ''}<span class="grow"></span><b class="mono">${esc(val)}</b></div>
         <div class="irow">${chips ? `<span class="muted">${esc(t('ed_usedby'))}</span>${chips}` : `<span class="muted">${esc(t('ed_usedbynone'))}</span>`}</div>`];
     }
     // an empty line, or a comment: how a line is written, part by part
@@ -215,12 +218,13 @@
     return ['info', `<div class="irow"><span class="muted">${esc(t('ed_syntax'))}</span></div>
       <div class="synl"><span class="n">m</span> = 2 <span class="u">[kg]</span>  <span class="c">${esc(com)}</span></div>
       <div class="synx">${part('n', 'm', 'syn_name')}${part('', '2', 'syn_value')}${part('u', '[kg]', 'syn_unit')}${part('c', com, 'syn_com')}</div>
-      <div class="irow"><span class="muted small">${esc(t('syn_more'))}</span></div>`];
+      <div class="irow"><span class="muted small">${esc(t('syn_more'))}</span></div>
+      <div class="irow"><span class="muted small">${panel.tH('syn_sub', D.nameHTML('T_amb'), D.nameHTML('x1'))}</span></div>`];
   }
   /** The sign of a sweep: a family of curves. */
   panel.SW = '<svg class="swi" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M1.5 14V2M1.5 14H14.5" style="stroke-width:1.2;opacity:.5"/><path d="M1.5 14Q3 3.5 14.5 3M1.5 14Q4.5 7.5 14.5 7M1.5 14Q6.5 11 14.5 10.8"/></svg>';
   /** The card of the sweep: what varies, between which values, and (withSlider) which run is highlighted. */
-  panel.swCard = (run, withSlider) => `<div class="swbox"><div class="swhead">${panel.SW}<b>${esc(t('sw_title', D.dispName(run.sw.key)))}</b><span class="grow"></span><button class="tbtn" data-pact="swoff">✕ ${esc(t('sw_stop'))}</button></div>
+  panel.swCard = (run, withSlider) => `<div class="swbox"><div class="swhead">${panel.SW}<b>${panel.tH('sw_title', D.nameHTML(run.sw.key))}</b><span class="grow"></span><button class="tbtn" data-pact="swoff">✕ ${esc(t('sw_stop'))}</button></div>
     <div class="swctl">${panel.swControls(run)}</div>${withSlider ? `<div class="hlrow">${panel.hlSlider(run, 'hl-card', true)}</div>` : `<div class="hlhint">${esc(t('sw_listhint'))}</div>`}</div>`;
   panel.swControls = (run) => {
     const sw = S().model.sweep, L = run.pm.defs.get(sw.key), u = L ? L.unitSrc || '' : '';
@@ -233,7 +237,7 @@
     if (!run.sw) return '';
     const n = run.sw.vs.length, i = S().hi || 0, u = run.sw.L.unitSrc || '';
     const ticks = run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (n - 1)).toFixed(2)}%"></i>`).join('');
-    return `${label ? `<span class="muted">${esc(t('sw_highlight'))}</span>` : ''}<span class="hlwrap"><input type="range" class="hlsl" data-k="${k}" data-hl="1" min="0" max="${n - 1}" step="1" value="${i}"><span class="hlticks">${ticks}</span></span><b class="hlv">${esc(D.dispName(run.sw.key))} = ${esc(BQ.fmt(run.sw.vs[i]))} ${esc(u)}</b>`;
+    return `${label ? `<span class="muted">${esc(t('sw_highlight'))}</span>` : ''}<span class="hlwrap"><input type="range" class="hlsl" data-k="${k}" data-hl="1" min="0" max="${n - 1}" step="1" value="${i}"><span class="hlticks">${ticks}</span></span><b class="hlv">${D.nameHTML(run.sw.key)} = ${esc(BQ.fmt(run.sw.vs[i]))} ${esc(u)}</b>`;
   };
   // The list is another way of writing the same text: every part of a line is edited in place — its name (a
   // click on it; the new name replaces the old one wherever it is used), its description, its value or its
@@ -247,7 +251,7 @@
     const upop = (L) => { const open = S().ed.lunit === L.i; return `<div class="upop lupop${open ? ' on' : ''}" data-live="lupop">${open ? panel.unitList() : ''}</div>`; };
     const name = (L) => `<div class="lnm">${ed === 'name:' + L.i
       ? `<input class="lname" data-k="ln-${L.i}" data-lf="name:${L.i}" value="${esc(L.name)}" ${at}>`
-      : `<button class="lnameb" data-lfe="name:${L.i}" title="${esc(t('p_rename_tip', TE.spell(L.name)))}"><b>${esc(D.dispName(L.name))}</b></button>`}<input class="lcom ghost" data-k="lc-${L.i}" data-lf="com:${L.i}" value="${esc(L.comment || '')}" placeholder="${esc(t('p_desc'))}" ${at}></div>`;
+      : `<button class="lnameb" data-lfe="name:${L.i}" title="${esc(t('p_rename_tip', TE.spell(L.name)))}"><b>${D.nameHTML(L.name)}</b></button>`}<input class="lcom ghost" data-k="lc-${L.i}" data-lf="com:${L.i}" value="${esc(L.comment || '')}" placeholder="${esc(t('p_desc'))}" ${at}></div>`;
     const raw = (L, msg) => `<div class="lrow err"><input class="lraw mono" data-k="lr-${L.i}" data-lf="raw:${L.i}" value="${esc(L.raw)}" ${at}>${del(L)}<span class="lmsg">${esc(msg)}</span></div>`;
     for (const L of pm.Ls) {
       if (L.kind === 'section') { rows.push(`<div class="lsec"><input class="lsecin ghost" data-k="ls-${L.i}" data-lf="sec:${L.i}" value="${esc(L.comment)}" ${at}>${del(L)}</div>`); continue; }
@@ -573,11 +577,11 @@
     let dyn = '';
     if (run.dyn && run.dyn.eig) {
       const d = run.dyn, md = BQ.engine.modes(d.eig), n = d.A.length;
-      const mat = n <= 6 ? `<table class="mat"><tr><th></th>${d.states.map((x) => `<th>${esc(D.dispName(x || '·'))}</th>`).join('')}</tr>${d.A.map((r, i) => `<tr><th>${esc(D.dispName(d.states[i] || '·'))}′</th>${r.map((v) => `<td>${esc(BQ.fmt(Math.abs(v) < 1e-12 ? 0 : v, 4))}</td>`).join('')}</tr>`).join('')}</table>` : `<p class="muted">${n} × ${n}</p>`;
+      const mat = n <= 6 ? `<table class="mat"><tr><th></th>${d.states.map((x) => `<th>${D.nameHTML(x || '·')}</th>`).join('')}</tr>${d.A.map((r, i) => `<tr><th>${D.nameHTML(d.states[i] || '·')}′</th>${r.map((v) => `<td>${esc(BQ.fmt(Math.abs(v) < 1e-12 ? 0 : v, 4))}</td>`).join('')}</tr>`).join('')}</table>` : `<p class="muted">${n} × ${n}</p>`;
       const open = !!S().ed.dynOpen;
       // (folded at first: eigenvalues and the matrix A are for who asks for them)
       dyn = `<div class="card fold${open ? ' open' : ''}"><button class="foldh" data-fold="dyn" aria-expanded="${open}"><i>▸</i><b>${esc(t('dyn_title'))}</b><span class="muted">${esc(t('dyn_sub'))}</span></button>${!open ? '</div>' : `<p class="muted">${esc(t(d.eq ? 'dyn_eq' : 'dyn_noeq'))}</p>
-        <div class="kv"><span>${esc(t('dyn_states'))}</span><b>${d.states.map((x, i) => esc(D.dispName(x || 'x' + (i + 1))) + ' = ' + esc(BQ.fmt(Math.abs(d.x[i]) < 1e-9 * (1 + Math.max(...d.x.map(Math.abs))) ? 0 : d.x[i], 4))).join(' · ')}</b></div>
+        <div class="kv"><span>${esc(t('dyn_states'))}</span><b>${d.states.map((x, i) => D.nameHTML(x || 'x' + (i + 1)) + ' = ' + esc(BQ.fmt(Math.abs(d.x[i]) < 1e-9 * (1 + Math.max(...d.x.map(Math.abs))) ? 0 : d.x[i], 4))).join(' · ')}</b></div>
         <h4>${esc(t('dyn_A'))}</h4>${mat}<h4>${esc(t('dyn_eig'))}</h4>
         ${md.map((q) => (q.kind === 'pair' ? `<div class="eig"><b>λ = ${esc(BQ.fmt(q.re, 4))} ± ${esc(BQ.fmt(q.im, 4))} j</b><span>${esc(t('dyn_pair', BQ.fmt(q.w0, 4), BQ.fmt(q.xi, 3), BQ.fmt(q.f, 3)))}${q.re < 0 ? ' · τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : ''}</span></div>`
           : `<div class="eig"><b>λ = ${esc(BQ.fmt(q.re, 4))}</b><span>${q.re < 0 ? 'τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : q.re > 0 ? esc(t('dyn_unstable')) : esc(t('dyn_integr'))}</span></div>`)).join('')}

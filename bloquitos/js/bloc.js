@@ -54,8 +54,9 @@
     for (const g of o.guides || []) s += g.x != null ? `<path class="mgd" d="M${X(g.x).toFixed(1)} ${tp}V${H - bt}"/>` : `<path class="mgd" d="M${l} ${Y(g.y).toFixed(1)}H${W - r}"/>`;
     for (const p of o.paths || []) s += `<path class="${p.cls || 'mln'}" d="${path(p.pts)}"${p.arrow ? ' marker-mid="url(#marw)"' : ''}/>`;
     for (const m of o.marks || []) if (isFinite(m.x) && isFinite(m.y)) s += `<circle class="${m.cls || 'mpt'}" cx="${cl(X(m.x), l, W - r).toFixed(1)}" cy="${cl(Y(m.y), tp, H - bt).toFixed(1)}" r="${m.r || 5}"/>`;
-    if (o.xl) s += `<text class="mlb" x="${W - r}" y="${H - bt - 5}" text-anchor="end">${esc(o.xl)}</text>`;
-    if (o.yl) s += `<text class="mlb" x="${l + 14}" y="${tp + 13}">${esc(o.yl)}</text>`;
+    const lab = (v) => (v && v.svg != null ? v.svg : esc(v));   // (a name comes as drawing markup, with its index)
+    if (o.xl) s += `<text class="mlb" x="${W - r}" y="${H - bt - 5}" text-anchor="end">${lab(o.xl)}</text>`;
+    if (o.yl) s += `<text class="mlb" x="${l + 14}" y="${tp + 13}">${lab(o.yl)}</text>`;
     return s + '</svg>';
   }
   const pad = (a, b2, f) => { let d = b2 - a; if (!(d > 1e-12 * Math.max(1, Math.abs(a), Math.abs(b2)))) d = Math.max(Math.abs(a) * 0.5, 1); else d *= f; return [a - d, b2 + d]; };
@@ -85,7 +86,7 @@
     for (const p of pts) { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
     const yr = pad(Math.min(lo, 0), Math.max(hi, 0), 0.12), now = Math.min(S().t, te);
     const cur = pts.length ? (() => { let k = 0; while (k < pts.length - 1 && pts[k + 1][0] <= now) k++; return pts[k][1]; })() : NaN;
-    return { svg: mini({ xr: [0, te], yr, paths: [{ pts, cls: 'mln' }], xt: [0, te / 2, te], yt: [...new Set([lo, hi, 0])], guides: now < te ? [{ x: now }] : [], marks: now < te ? [{ x: now, y: cur }] : [], xl: 't [s]', yl: D.dispName(b.name || 'u') + (b.unit ? ' [' + b.unit + ']' : '') }), breaks };
+    return { svg: mini({ xr: [0, te], yr, paths: [{ pts, cls: 'mln' }], xt: [0, te / 2, te], yt: [...new Set([lo, hi, 0])], guides: now < te ? [{ x: now }] : [], marks: now < te ? [{ x: now, y: cur }] : [], xl: 't [s]', yl: { svg: D.nameSVG(b.name || 'u') + esc(b.unit ? ' [' + b.unit + ']' : '') } }), breaks };
   }
   /** The curve y = f(u) of a « Fonction » block with one input (parameters at their current values). */
   function fnChr(b) {
@@ -139,7 +140,7 @@
     if (res && ii >= 0 && oi >= 0) marks.push({ x: A.valueAt(res, ii, S().t), y: A.valueAt(res, oi, S().t) });
     const yr = pad(Math.min(y0, 0), Math.max(y1, 0), 0.14);
     const names = def.ins ? def.ins(b) : [''], src = S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === 0), sb = src && A.block(src.from[0]);
-    return mini({ h: 190, xr: [lo, hi], yr, paths, marks, guides, xt: [...new Set(ks.concat([0]))].slice(0, 5), yt: [...new Set((ch.relay ? [ch.relay.yl, ch.relay.yh] : ch.fric ? [ch.fric.Fs, -ch.fric.Fs, ch.fric.Fc] : ks.map((q) => ch.f(q))).concat([0]))].slice(0, 5), xl: D.dispName(names[0] || (sb && sb.name) || 'u'), yl: D.dispName(b.name || 'y') });
+    return mini({ h: 190, xr: [lo, hi], yr, paths, marks, guides, xt: [...new Set(ks.concat([0]))].slice(0, 5), yt: [...new Set((ch.relay ? [ch.relay.yl, ch.relay.yh] : ch.fric ? [ch.fric.Fs, -ch.fric.Fs, ch.fric.Fc] : ks.map((q) => ch.f(q))).concat([0]))].slice(0, 5), xl: { svg: D.nameSVG(names[0] || (sb && sb.name) || 'u') }, yl: { svg: D.nameSVG(b.name || 'y') } });
   }
 
   // ---------------------------------------------------------------------------------------------------
@@ -153,7 +154,7 @@
     if (kind === 'formule') {
       const run = app().run, names = new Set([...run.pm.defs.keys(), 't']), err = errsOf(b).find((e) => e.param === 'fx');
       const lines = String(b.p.fx).split('\n');
-      rows = `<div class="row"><label>${D.dispName(b.name || 'u')}(t) =</label></div>` + TE.html({ id: 'fx', cls: 'small nogut', text: b.p.fx, noGut: true, label: t('src_formule'), rows: lines.map((raw, i) => ({ html: TE.exprLineHTML(raw, err && err.pos && lines.length === 1 ? err.pos : null, names), err: !!err && i === 0 })) })
+      rows = `<div class="row"><label>${D.nameHTML(b.name || 'u')}(t) =</label></div>` + TE.html({ id: 'fx', cls: 'small nogut', text: b.p.fx, noGut: true, label: t('src_formule'), rows: lines.map((raw, i) => ({ html: TE.exprLineHTML(raw, err && err.pos && lines.length === 1 ? err.pos : null, names), err: !!err && i === 0 })) })
         + `<div class="rhint" data-live="rh-fx">${err ? `<span class="e">✕ ${esc(app().errText(err))}</span>` : ''}</div><p class="muted small">${esc(t('fx_help'))}</p>`
         + `<div class="pop${S().ed.comp && S().ed.compFor === 'fx' ? ' on' : ''}" data-live="pop">${S().ed.comp && S().ed.compFor === 'fx' ? TE.popupHTML(S().ed.comp, S().ed.compSel || 0, t) : ''}</div>`;
     } else {
@@ -168,7 +169,7 @@
     const pv = srcPreview(b), fm = kind === 'formule' ? '' : BL.srcFormula(kind, b.p);
     const br = pv.breaks.length ? `<div class="kv left"><span>${esc(t('src_breaks'))}</span><b>${pv.breaks.slice(0, 6).map((x) => esc(BQ.fmt(x, 4))).join(' ; ')}${pv.breaks.length > 6 ? ' …' : ''} s</b></div>` : '';
     return `<p class="bdesc">${esc(t('srcd_' + kind))}</p>${chips}<div data-live="srcpv">${pv.svg}${br}</div>${rows}`
-      + (fm ? `<div class="formula"><div data-live="srcfm"><span class="muted">${esc(t('src_equiv'))}</span><code>${esc(D.dispName(b.name || 'u'))}(t) = ${esc(fm)}</code></div><button class="fix sec" data-bact="toformula">${esc(t('src_toformula'))}</button></div>` : '');
+      + (fm ? `<div class="formula"><div data-live="srcfm"><span class="muted">${esc(t('src_equiv'))}</span><code>${D.nameHTML(b.name || 'u')}(t) = ${esc(fm)}</code></div><button class="fix sec" data-bact="toformula">${esc(t('src_toformula'))}</button></div>` : '');
   }
   function sumEditor(b) {
     const A = app(), m = S().model, n = b.p.signs.length;
@@ -203,10 +204,10 @@
       const R = BL.ssOf(b), names = new Set([...pm.defs.keys(), ...R.states.map((s) => s.name), ...R.inputs, ...R.aux.map((a) => a.name), 't']);
       const all = R.errs.concat(cerr.map((e) => Object.assign({ line: e.pos ? e.pos.line : 0, s: e.pos && e.pos.s, e: e.pos && e.pos.e }, { code: e.code, args: e.args })));
       rows = raws.map((raw, i) => { const e = all.find((x) => x.line === i); return { html: TE.ssLineHTML(raw, e ? { s: e.s == null ? 0 : e.s, e: e.e == null ? raw.length : e.e } : null, names), err: !!e }; });
-      const e = all[0], xs = R.states.map((s) => D.dispName(s.name)).join(', ') || '—';
+      const e = all[0], xs = R.states.map((s) => D.nameHTML(s.name)).join(', ') || '—';
       nlErr = e || null;
       info = (e && e.line >= 0 ? `<div class="berr">✕ ${esc(t('ed_line', e.line + 1))} : ${esc(A.errText(e))}${e.code === 'undef' && !pm.defs.has(e.args[0]) ? ` <button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : ''}</div>` : '')
-        + `<div class="kv"><span>${esc(t('ss_found'))}</span><b>${esc(xs)}</b></div>`;
+        + `<div class="kv"><span>${esc(t('ss_found'))}</span><b>${xs}</b></div>`;
     }
     const edS = S().ed, comp = edS.comp && edS.compFor === 'ss' ? edS.comp : null, empty = !text.trim(), form = !lin && edS.ssView !== 'text';
     // Nothing written yet: not an error in red, but where to start.
@@ -255,7 +256,7 @@
     const x = (k, lab) => `<button class="ssx" data-ssact="${k}" aria-label="${esc(lab)}" title="${esc(lab)}">✕</button>`;
     const st = R.states.map((q, i) => `<div class="ssst">
         <div class="ssh"><span>${esc(t('ss_f_state'))}</span>${nm('s:' + i, q.name, t('ss_f_name'))}${x('dels:' + i, t('ss_f_dels', dn(q.name)))}</div>
-        <div class="ssg"><label>d${esc(dn(q.name))}/dt =</label>${f('sd:' + i, q.src.trim(), '', 'ssd')}<label>${esc(dn(q.name))}(0) =</label>${f('s0:' + i, q.x0, '0')}${f('su:' + i, R.unit[q.name], t('ss_f_unit'), 'ssu')}</div>${err('sd:' + i, 's0:' + i)}
+        <div class="ssg"><label>d${D.nameHTML(q.name)}/dt =</label>${f('sd:' + i, q.src.trim(), '', 'ssd')}<label>${D.nameHTML(q.name)}(0) =</label>${f('s0:' + i, q.x0, '0')}${f('su:' + i, R.unit[q.name], t('ss_f_unit'), 'ssu')}</div>${err('sd:' + i, 's0:' + i)}
       </div>`).join('');
     const ax = R.aux.map((q, i) => `<div class="ssr ssa">${nm('a:' + i, q.name, t('ss_f_name'))}<label>=</label>${f('ae:' + i, q.src.trim(), '')}${x('dela:' + i, t('ss_f_dela', dn(q.name)))}</div>${err('ae:' + i)}`).join('');
     const sec = ssSec, text = (k) => b.p[k];
@@ -312,7 +313,7 @@
     fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true }) + `<button class="btn sm fxbtn" data-fxhelp="f">ƒ ${esc(t('fx_open'))}</button>`,
     seuil: (b) => seg(b, 'op', [['>', t('seuil_gt')], ['<', t('seuil_lt')]]) + row(b, 's', { label: esc(t('lab_seuil')) }),
     commut: (b) => row(b, 's', { label: esc(t('lab_seuil')) }),
-    integ: (b) => row(b, 'x0', { label: esc(t('lab_x0', D.dispName(b.name || 'x'))), unit: b.unit })
+    integ: (b) => row(b, 'x0', { label: panel.tH('lab_x0', D.nameHTML(b.name || 'x')), unit: b.unit })
       + check(b, 'lim', t('integ_lim'), t('integ_lim_note')) + (b.p.lim ? row(b, 'lo', { label: esc(t('lab_lo')), unit: b.unit }) + row(b, 'hi', { label: esc(t('lab_hi')), unit: b.unit }) : '')
       + check(b, 'reset', t('integ_reset'), t('integ_reset_note')) + (b.p.reset ? row(b, 'rv', { label: esc(t('lab_rv')), expr: true }) : ''),
     sat: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_lim' : 'lab_hi')) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_lo')) })),
@@ -353,7 +354,7 @@
       const sb = A.block(w.from[0]), run = A.shown(), i = sb ? sigIdx(sb, w.from[1]) : -1;
       let v = '', mm = '';
       if (run && run.res && i >= 0) { const Y = run.res.Y[i]; let lo = Infinity, hi = -Infinity; for (let k = 0; k < Y.length; k++) { if (Y[k] < lo) lo = Y[k]; if (Y[k] > hi) hi = Y[k]; } v = BQ.fmt(A.valueAt(run.res, i, s.t)) + (sb.unit ? ' ' + sb.unit : ''); mm = BQ.fmt(lo) + ' … ' + BQ.fmt(hi) + (sb.unit ? ' ' + sb.unit : ''); }
-      return `<div class="bloc"><div class="bhead"><div><h3>${esc(t('wire_title'))} ${esc(D.dispName(sb && sb.name || ''))}</h3><span class="muted">${esc(t('wire_from', sb ? panel.blockLabel(sb) : '?', panel.blockLabel(A.block(w.to[0]))))}</span></div></div>
+      return `<div class="bloc"><div class="bhead"><div><h3>${esc(t('wire_title'))} ${D.nameHTML(sb && sb.name || '')}</h3><span class="muted">${esc(t('wire_from', sb ? panel.blockLabel(sb) : '?', panel.blockLabel(A.block(w.to[0]))))}</span></div></div>
         <div data-live="winfo"><div class="kv"><span>${esc(t('wire_at', BQ.fmt(s.t, 3)))}</span><b>${esc(v || '—')}</b></div><div class="kv"><span>${esc(t('wire_range'))}</span><b>${esc(mm || '—')}</b></div></div>
         <p class="muted small">${esc(t('wire_hint'))}</p></div>`;
     }

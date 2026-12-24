@@ -9,7 +9,24 @@
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const SUBD = '₀₁₂₃₄₅₆₇₈₉';
   /** x0 -> x₀, ω0 -> ω₀ (outside the text editor, the final digits of a name are a subscript) */
-  const dispName = (n) => String(n).replace(/^(.*?\D)(\d+)$/, (_, a, d) => a + d.replace(/\d/g, (c) => SUBD[c]));
+  /* How a name is shown. What follows the first underscore is an index, written below the line: P_thermal is P
+     with « thermal » as its index (as in LaTeX). Digits at the end need no underscore: x1 is x with index 1.
+     Further underscores separate indices (x_i_j: « i,j »). A final prime (v') stays on the line. The name
+     itself does not change: expressions, files and the CSV keep P_thermal.
+     Three writings: nameHTML for the page and for Plotly (<sub>), nameSVG for the diagram (a shifted tspan),
+     dispName where only plain text can go (tooltips, messages): there digits become ₁₂₃ and the rest stays. */
+  const nameParts = (n) => {
+    n = String(n == null ? '' : n);
+    const pr = /'+$/.exec(n), prime = pr ? pr[0] : '', core = prime ? n.slice(0, -prime.length) : n;
+    const m = /^([^_]+)_+(.*[^_])$/.exec(core);
+    if (m) return [m[1], m[2].replace(/_+/g, ','), prime];
+    const d = /^(.*?\D)(\d+)$/.exec(core);
+    return d ? [d[1], d[2], prime] : [core, '', prime];
+  };
+  const dispName = (n) => { const [b, i, pr] = nameParts(n); return i && /^\d+$/.test(i) ? b + i.replace(/\d/g, (c) => SUBD[c]) + pr : String(n == null ? '' : n); };
+  const nameHTML = (n) => { const [b, i, pr] = nameParts(n); return esc(b) + (i ? '<sub>' + esc(i) + '</sub>' : '') + esc(pr); };
+  // (dy, not baseline-shift, which Firefox does not draw; the empty-looking tspan brings the line back for what follows)
+  const nameSVG = (n) => { const [b, i, pr] = nameParts(n); return esc(b) + (i ? '<tspan class="nsub" dy="0.34em" font-size="72%">' + esc(i) + '</tspan><tspan dy="-0.245em">&#8203;</tspan>' : '') + esc(pr); };
   const ICON = {
     echelon: 'M2 14H10V3H24', rampe: 'M2 14H8L24 3', sinus: 'M2 8.5C5 0 8 0 11 8.5S17 17 20 8.5 23 2 24 4', creneau: 'M2 14H5V3H11V14H17V3H23',
     trapeze: 'M2 14H5L9 3H15L19 14H24', impulsion: 'M2 14H9V3H14V14H24', constante: 'M2 8H24',
@@ -115,7 +132,7 @@
   function portLabels(b, g) {
     const D = BQ.blocks.DEFS[b.type];
     let s = '';
-    const inside = (p, txt) => `<text class="plab" x="${(p.x - p.dx * 5).toFixed(1)}" y="${(p.y - p.dy * 8).toFixed(1)}" text-anchor="${p.dx < 0 ? 'start' : p.dx > 0 ? 'end' : 'middle'}">${esc(dispName(txt))}</text>`;
+    const inside = (p, txt) => `<text class="plab" x="${(p.x - p.dx * 5).toFixed(1)}" y="${(p.y - p.dy * 8).toFixed(1)}" text-anchor="${p.dx < 0 ? 'start' : p.dx > 0 ? 'end' : 'middle'}">${nameSVG(txt)}</text>`;
     if (b.type === 'sum') {
       g.ins.forEach((p, i) => {
         const minus = b.p.signs[i] === '-', ch = minus ? '−' : '+';
@@ -217,5 +234,5 @@
   }
   const pathD = (pts) => 'M' + pts.map((p) => (+p[0].toFixed(1)) + ' ' + (+p[1].toFixed(1))).join('L');
 
-  BQ.draw = { G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, wirePath, segAt, divergence, pathD, simplify, dispName, esc, ICON, sumPos, labelOf, SUM_AUTO };
+  BQ.draw = { G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, wirePath, segAt, divergence, pathD, simplify, dispName, nameHTML, nameSVG, nameParts, esc, ICON, sumPos, labelOf, SUM_AUTO };
 })(typeof window !== 'undefined' ? window : globalThis);

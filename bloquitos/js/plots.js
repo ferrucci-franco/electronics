@@ -15,7 +15,8 @@
   const theme = () => { const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim(); return { paper: v('--card') || '#fff', grid: v('--grid') || '#e6ebf3', fg: v('--fg') || '#111', muted: v('--muted') || '#667', dark: document.documentElement.classList.contains('dark') }; };
   const colors = () => COL[document.documentElement.classList.contains('dark') ? 'dark' : 'light'];
   const texts = () => ({ fitX: t('fit_x'), fitY: t('fit_y'), fitAll: t('fit_all'), legendShow: t('legend_show'), legendHide: t('legend_hide'), zoomHint: t('zoom_hint') });
-  const label = (s) => D.dispName(s.name) + (s.unit ? ' [' + s.unit + ']' : '');
+  // (markup: <sub> for the index of a name, read by the page and by Plotly alike; the plain text is for an <option>)
+  const label = (s) => D.nameHTML(s.name) + (s.unit ? ' [' + esc(s.unit) + ']' : ''), labelText = (s) => D.dispName(s.name) + (s.unit ? ' [' + s.unit + ']' : '');
   const tab = () => { const s = S(); if (!['time', 'phase'].includes(s.plotTab)) s.plotTab = 'time'; return s.plotTab; };
   const P0 = () => S().model.plots[0];
 
@@ -132,7 +133,7 @@
   function sigMenu(anchor) {
     const el = $('#menu'), cur = new Set(plots.sigList().map((s) => s.key)), A = app();
     const sig = A.signals().filter((s) => s.name);
-    el.innerHTML = `<div class="mh">${esc(t('pl_signals'))}</div>` + (sig.length ? sig.map((s) => `<button data-sig="${esc(s.key)}" class="${cur.has(s.key) ? 'on' : ''}">${cur.has(s.key) ? '☑' : '☐'} ${esc(label(s))}${s.hidden ? ' <i class="muted">(' + esc(t('pl_state')) + ')</i>' : ''}</button>`).join('') : `<div class="mh">${esc(t('pl_nosignal'))}</div>`);
+    el.innerHTML = `<div class="mh">${esc(t('pl_signals'))}</div>` + (sig.length ? sig.map((s) => `<button data-sig="${esc(s.key)}" class="${cur.has(s.key) ? 'on' : ''}">${cur.has(s.key) ? '☑' : '☐'} <span>${label(s)}</span>${s.hidden ? ' <i class="muted">(' + esc(t('pl_state')) + ')</i>' : ''}</button>`).join('') : `<div class="mh">${esc(t('pl_nosignal'))}</div>`);
     if (anchor) {
       el.hidden = false; el.dataset.kind = 'sigs';
       const r = anchor.getBoundingClientRect();
@@ -146,9 +147,9 @@
     $('#pTabs').innerHTML = [['time', t('pt_time')], ['phase', t('pt_phase')]].map(([k, l]) => `<button data-ptab="${k}" class="${tb === k ? 'on' : ''}">${esc(l)}</button>`).join('');
     let h = '';
     if (run && run.sys) {
-      if (tb === 'time') h = plots.sigList().map((q) => `<span class="chip"><i style="background:${q.color}"></i>${esc(label(q))}<button data-rmsig="${esc(q.key)}" aria-label="${esc(t('pl_remove'))}">✕</button></span>`).join('') + `<button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button>`;
+      if (tb === 'time') h = plots.sigList().map((q) => `<span class="chip"><i style="background:${q.color}"></i><span>${label(q)}</span><button data-rmsig="${esc(q.key)}" aria-label="${esc(t('pl_remove'))}">✕</button></span>`).join('') + `<button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button>`;
       else if (tb === 'phase') {
-        const ph = phaseSigs(run), opt = (sel) => ph.all.filter((q) => q.name).map((q) => `<option value="${esc(q.key)}"${sel && sel.key === q.key ? ' selected' : ''}>${esc(label(q))}</option>`).join('');
+        const ph = phaseSigs(run), opt = (sel) => ph.all.filter((q) => q.name).map((q) => `<option value="${esc(q.key)}"${sel && sel.key === q.key ? ' selected' : ''}>${esc(labelText(q))}</option>`).join('');
         h = `<label class="axl">x <select data-axis="x">${opt(ph.x)}</select></label><label class="axl">y <select data-axis="y">${opt(ph.y)}</select></label>`
           + (drawn.fieldPossible ? `<button class="chip${s.noField ? '' : ' on'}" data-pact="field">${esc(t('ph_field'))}</button>` : '')
           + (extra.length ? `<button class="chip" data-pact="clearextra">✕ ${esc(t('ph_clear'))}</button>` : '');
@@ -181,7 +182,7 @@
       if (!hl) { hl = document.createElement('div'); hl.id = 'plHl'; hl.className = 'plhl'; $('#player').appendChild(hl); }
       const key = run.sw.vs.join(',') + '|' + run.sw.key + '|' + BQ.lang;
       if (hl.dataset.key !== key) { hl.dataset.key = key; hl.innerHTML = BQ.panel.hlSlider(run, 'hl-player', false); }
-      else { const i = hl.querySelector('input'); if (document.activeElement !== i) i.value = s.hi || 0; hl.querySelector('.hlv').textContent = D.dispName(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) + ' ' + (run.sw.L.unitSrc || ''); }
+      else { const i = hl.querySelector('input'); if (document.activeElement !== i) i.value = s.hi || 0; hl.querySelector('.hlv').innerHTML = D.nameHTML(run.sw.key) + ' = ' + esc(BQ.fmt(run.sw.vs[s.hi || 0]) + ' ' + (run.sw.L.unitSrc || '')); }
     } else if (hl) hl.remove();
   }
 
@@ -296,8 +297,8 @@
           });
         }
         const res = run.res, Y = res.Y[q.idx]; ext(Y);
-        const name = runs && one ? nm + ' · ' + D.dispName(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : nm;
-        data.push({ x: res.t, y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(s.hi || 0, run.runs.length, dark) : q.color, width: runs ? 3 : 2.2 }, hovertemplate: '<b>' + esc(D.dispName(q.name)) + '</b><br>t = %{x:.4g} s<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
+        const name = runs && one ? nm + ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : nm;
+        data.push({ x: res.t, y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(s.hi || 0, run.runs.length, dark) : q.color, width: runs ? 3 : 2.2 }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>t = %{x:.4g} s<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
         corner.push(Object.assign(thin(res.t, Y, 12), { w: 1 }));
       }
       const last = row || gi === groups.length - 1, yr = span(lo, hiV, 0.08), xr = [0, te];
@@ -377,7 +378,7 @@
     if (anim) data.push({ x: X, y: Y, type: 'scatter', mode: 'lines', line: { color: th.muted, width: 1.2 }, opacity: o.full ? 0.5 : 0, showlegend: false, hoverinfo: 'skip' });
     const part = anim ? travelled(run.res, ph.x.idx, ph.y.idx, o.trace ? s.t : -1) : { x: X, y: Y, tx: Array.from(run.res.t, (v) => BQ.fmt(v, 3)) };
     drawn.phTrace = data.length;
-    data.push({ x: part.x, y: part.y, type: 'scatter', mode: 'lines', name: t('ph_traj') + (runs ? ' · ' + D.dispName(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : ''), line: { color: col, width: runs ? 3 : 2.4 }, text: part.tx, hovertemplate: 't = %{text} s<br>' + esc(D.dispName(ph.x.name)) + ' = %{x:.4g}<br>' + esc(D.dispName(ph.y.name)) + ' = %{y:.4g}<extra></extra>' });
+    data.push({ x: part.x, y: part.y, type: 'scatter', mode: 'lines', name: esc(t('ph_traj')) + (runs ? ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : ''), line: { color: col, width: runs ? 3 : 2.4 }, text: part.tx, hovertemplate: 't = %{text} s<br>' + esc(D.dispName(ph.x.name)) + ' = %{x:.4g}<br>' + esc(D.dispName(ph.y.name)) + ' = %{y:.4g}<extra></extra>' });
     data.push({ x: [X[0]], y: [Y[0]], type: 'scatter', mode: 'markers', name: 't = 0', marker: { color: th.paper, size: 9, line: { color: col, width: 2.4 } }, hoverinfo: 'skip' });
     if (run.dyn && run.dyn.eq && ix >= 0 && iy >= 0) data.push({ x: [run.dyn.x[ix]], y: [run.dyn.x[iy]], type: 'scatter', mode: 'markers', name: t('ph_eq'), marker: { color: th.fg, size: 10, symbol: 'x-thin', line: { width: 2.4, color: th.fg } }, hovertemplate: esc(t('ph_eq')) + '<br>%{x:.4g} ; %{y:.4g}<extra></extra>' });
     const fr = anim ? phaseFrame(run, th, lay.xaxis.range, lay.yaxis.range, cell) : { shapes: [], annotations: [] };

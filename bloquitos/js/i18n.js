@@ -435,6 +435,7 @@
     syn_com: ['un commentaire, après % (facultatif)', 'a comment, after % (optional)', 'un comentario, después de % (opcional)'],
     syn_ex_com: ['masse', 'mass', 'masa'],
     syn_more: ['Une ligne qui commence par % est un titre. Le bouton αβ écrit les lettres grecques.', 'A line that starts with % is a heading. The αβ button writes Greek letters.', 'Una línea que empieza con % es un título. El botón αβ escribe las letras griegas.'],
+    syn_sub: ['Ce qui suit un tiret bas s\'affiche en indice : T_amb donne {0}. Les chiffres à la fin aussi, sans tiret : x1 donne {1}.', 'What follows an underscore is shown as an index: T_amb gives {0}. So are digits at the end, with no underscore: x1 gives {1}.', 'Lo que sigue a un guion bajo se muestra como subíndice: T_amb da {0}. Los números al final también, sin guion: x1 da {1}.'],
     errs_undef: ['inconnu', 'unknown', 'desconocido'],
     errs_cycle: ['boucle', 'loop', 'lazo'],
     errs_dup: ['en double', 'duplicate', 'duplicado'],

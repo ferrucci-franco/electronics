@@ -69,7 +69,7 @@
       const u = BQ.units.dimStr(v.d);
       return '= ' + BQ.fmt(v.s) + (u ? ' ' + u : '') + rng;
     }
-    if (b.type === 'integ' && !(BQ.blocks.isNum(b.p.x0) && +b.p.x0 === 0)) { const v = num(b.p.x0); return v ? D.dispName(b.name || 'x') + '(0) = ' + BQ.fmt(v.s) : ''; }
+    if (b.type === 'integ' && !(BQ.blocks.isNum(b.p.x0) && +b.p.x0 === 0)) { const v = num(b.p.x0); return v ? { svg: D.nameSVG(b.name || 'x') + esc('(0) = ' + BQ.fmt(v.s)) } : ''; }
     if (b.type === 'src') return t('src_' + b.p.kind) + (b.p.one ? ' ×1' : '');
     return '';
   }
@@ -123,12 +123,12 @@
       // name of the signal (and its value at the instant shown), above the block
       if (m.ui.names && b.name && BQ.blocks.nout(b) === 1 && b.type !== 'ss') {
         const key = b.id + ':0';
-        let txt = esc(D.dispName(b.name));
+        let txt = D.nameSVG(b.name);
         if (m.ui.values && shown && shown.res && sigIdx.has(key)) { const v = A.cleanAt(shown.res, sigIdx.get(key), s.t); if (isFinite(v)) txt += `<tspan class="wval"> = ${esc(BQ.fmt(v, 3))}${b.unit ? ' ' + esc(b.unit) : ''}</tspan>`; }
         hb += `<text class="wname" x="${b.x + g.w / 2}" y="${b.y - (g.shape === 'circle' ? 3 : 7)}" text-anchor="middle">${txt}</text>`;
       }
       const note = blockNote(b, run);
-      if (note || err) hb += `<text class="vtxt${err ? ' err' : ''}" x="${b.x + g.w / 2}" y="${b.y + g.h + 14}">${esc(err ? t('err_short') : note)}</text>`;
+      if (note || err) hb += `<text class="vtxt${err ? ' err' : ''}" x="${b.x + g.w / 2}" y="${b.y + g.h + 14}">${err ? esc(t('err_short')) : note.svg || esc(note)}</text>`;
       g.outs.forEach((p, k) => { ho += `<circle class="port out" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="3.1"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y + p.dy * 4}" r="13"/>`; });
       g.ins.forEach((p, i) => {
         const used = inUse.has(b.id + ':' + i);

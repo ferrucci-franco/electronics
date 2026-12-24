@@ -872,6 +872,14 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   miembro de la ecuación de x, se puede trazar y cablear. Si esa ecuación usa una entrada, la salida depende de
   la entrada al instante (un lazo sin integrador se señala como lazo algebraico). Las entradas son escalares:
   no hay señales vectoriales (los corchetes tras un nombre son su unidad); el texto de ayuda lo dice.
+- **Subíndices en los nombres** (decidido con Franco, 23/12): lo que sigue al primer guion bajo de un nombre se
+  muestra como subíndice (`P_thermal` → P con «thermal» abajo, como en LaTeX); los números al final siguen sin
+  necesitar guion (`x1`). Más guiones bajos separan índices (`x_i_j` → «i,j»); una prima final queda en la
+  línea (`v_1'`). Solo cambia cómo se muestra: en las expresiones, los archivos y el CSV el nombre sigue siendo
+  `P_thermal`, y al renombrar se ve tal como se escribe. Vale para parámetros, señales, estados y entradas, en
+  el esquema, el panel y los tracés (leyenda, ejes, chips). En `draw.js`: `nameHTML` (página y Plotly,
+  `<sub>`), `nameSVG` (esquema; tspan desplazado con `dy`, porque Firefox no dibuja `baseline-shift`) y
+  `dispName` (texto plano de tooltips y mensajes: ahí solo los dígitos pasan a ₁₂₃).
 - **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
   título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
@@ -889,7 +897,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (209 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (214 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
