@@ -371,6 +371,7 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .hguide p{margin:6px 0 0}
 .hguide .btn{margin-top:8px}
 .hguide.start{border-color:var(--accent); background:var(--accent-soft)}
+.hguide.ssask{border-color:var(--err)} .hguide.ssask p{margin:0 0 7px} .askb{display:flex; flex-wrap:wrap; gap:8px; margin-top:4px}
 /* state-space equations as a form */
 .ssmode{margin:2px 0 4px; font-size:12.5px; color:var(--muted); line-height:1.4}
 .ssview{display:flex; justify-content:flex-end; margin:2px 0 4px}
@@ -581,7 +582,7 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
 /* the switch of the animation bar, in the bar of the plots */
 /* measurement cursors A and B on the time plots (js/cursors.js) */
 .curbtn{flex:none; margin-left:auto; gap:5px} .curbtn + .animck{margin-left:0}
-.curbtn svg{fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round} .curbtn svg .wv{stroke-width:1.3; opacity:.75}
+.curbtn .ab{font-weight:700; letter-spacing:.02em}   /* (the same mark as in unditas) */
 .curbtn[hidden]{display:none}
 @container (max-width:560px){ .curbtn .lg{display:none} .curbtn{padding:2px 8px} }
 @container (min-width:350px){ .pbody .curbtn .lg{display:inline} }

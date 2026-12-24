@@ -201,7 +201,28 @@
       <div data-live="sumins">${ins}</div><button class="ladd" data-bact="addin">＋ ${esc(t('sum_add'))}</button>
       <p class="muted small">${esc(t(b.p.shape === 'rect' ? 'sum_hint_rect' : 'sum_hint'))}</p>`;
   }
+  const ssDrop = (b) => { const s = S(); s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); };
+  /** « Équations » ↔ « Système linéaire »: the block holds one system, so the other writing is that of the same
+   *  system. When it has none (equations that are not linear, matrices in error), nothing is switched: a card
+   *  says why and offers to erase the system. */
+  function ssMode(b, to) {
+    const s = S();
+    s.ed.ssAsk = null; s.ed.comp = null;
+    if (b.p.mode === to) { panel.render(); return; }
+    const r = BL.ssSwitch(b.p, to);
+    if (!r.ok) { s.ed.ssAsk = Object.assign({ id: b.id, to }, r); panel.render(); return; }
+    app().edit(t('act_edit'), () => { Object.assign(b.p, r.patch); ssDrop(b); }, null, { hard: true });
+  }
+  function ssAsk(b, ask) {
+    const toLin = ask.to === 'lin', hard = ['errors', 'noinput'].includes(ask.why);
+    const title = toLin ? (hard ? 'ssq_t_no' : 'ssq_t_nl') : 'ssq_t_lin';
+    const why = toLin ? t('ssq_w_' + ask.why, ask.eq || '', ask.part || '') : t('ssq_w_linerr');
+    return `${seg({ p: { mode: ask.to } }, 'mode', [['nl', t('ss_nl')], ['lin', t('ss_lin')]])}
+      <div class="hguide ssask"><h4>${esc(t(title))}</h4>${toLin && !hard ? `<p>${esc(t('ssq_p_nl'))}</p>` : ''}<p>${esc(why)}</p><p class="muted">${esc(t('ssq_one'))}</p>
+      <div class="askb"><button class="btn" data-ssask="back">${esc(t(toLin ? 'ssq_back_nl' : 'ssq_back_lin'))}</button><button class="btn danger" data-ssask="clear">${esc(t(toLin ? 'ssq_clear_lin' : 'ssq_clear_nl'))}</button></div></div>`;
+  }
   function ssEditor(b) {
+    { const ask = S().ed.ssAsk; if (ask && ask.id === b.id && ask.to !== b.p.mode) return ssAsk(b, ask); if (ask) S().ed.ssAsk = null; }
     const A = app(), lin = b.p.mode === 'lin', text = lin ? b.p.lin : b.p.nl, raws = text.split('\n'), pm = A.run.pm;
     const cerr = errsOf(b).filter((e) => e.param === (lin ? 'lin' : 'nl'));
     let rows, info = '', nlErr = null;
@@ -357,6 +378,7 @@
   }
   panel.tabs.bloc = () => {
     const A = app(), s = S(), b = A.selBlock(), w = A.selWire();
+    if (s.ed.ssAsk && (!b || s.ed.ssAsk.id !== b.id)) s.ed.ssAsk = null;   // (the question about a state-space block does not outlive a look elsewhere)
     if (b) {
       const def = BL.DEFS[b.type], g = D.geom(Object.assign({}, b, { x: 0, y: 0, flip: false }));
       const es = errsOf(b).filter((e) => !e.param), runErr = A.run.res && A.run.res.error && A.run.res.error.block === b.id ? A.run.res.error : null;
@@ -462,6 +484,13 @@
     if (!b || s.tab !== 'bloc') return;
     let el;
     if ((el = q('[data-kind]'))) { if (el.dataset.kind !== b.p.kind) A.edit(t('act_kind'), () => BL.setSrcKind(b, el.dataset.kind), null, { hard: true }); return true; }
+    if ((el = q('[data-ssask]'))) {
+      const ask = s.ed.ssAsk; s.ed.ssAsk = null;
+      if (el.dataset.ssask === 'clear' && ask) A.edit(t('act_edit'), () => { Object.assign(b.p, { mode: ask.to, nl: '', in: '', out: '', lin: '' }); delete b.p.twin; delete b.p.lnames; ssDrop(b); }, null, { hard: true });
+      else panel.render();
+      return true;
+    }
+    if ((el = q('[data-bpo]')) && b.type === 'ss' && el.dataset.bpo.startsWith('mode:')) { ssMode(b, el.dataset.bpo.slice(5)); return true; }
     if ((el = q('[data-bpo]'))) { const [k, v] = el.dataset.bpo.split(':'); A.edit(t('act_edit'), () => { b.p[k] = v; if (b.type === 'fn' && k === 'n') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= +v)); if (b.type === 'ss') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); }, null, { hard: true }); return true; }
     if ((el = q('[data-sgn]'))) { const i = +el.dataset.sgn; A.edit(t('act_sign'), () => { const a = b.p.signs.split(''); a[i] = a[i] === '-' ? '+' : '-'; b.p.signs = a.join(''); if (b.autoNeg) delete b.autoNeg[i]; }, null, { hard: true }); return true; }
     if ((el = q('[data-rmin]'))) { A.edit(t('sum_rm'), () => A.sumRemoveInput(b, +el.dataset.rmin), null, { hard: true }); return true; }

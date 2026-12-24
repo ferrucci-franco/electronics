@@ -70,6 +70,7 @@ const D = BQ.blocks.DEFS, fam = {
   'sh_*': ['steps', 'events', 'methods', 'dt', 'auto', 'rk4', 'euler', 'auto_pro', 'rk4_pro', 'euler_pro', 'auto_con', 'rk4_con', 'euler_con'],
   'errs_*': ['undef', 'cycle', 'dup', 'unit', 'novalue', 'comma', 'syntax'],
   'err_run_*': ['nan', 'diverge', 'toomany', 'stepsmall', 'zeno', 'chatter'],
+  'ssq_w_*': ['product', 'division', 'power', 'function', 'logic', 'time', 'affine', 'matrix', 'noinput', 'errors'],
   'err_*': ['char', 'incomplete', 'paren', 'bracket', 'unexpected', 'div0', 'matmul', 'matsize', 'matop', 'fn', 'arity', 'fnmat', 'domain', 'matnest', 'matempty', 'matrow', 'syntax', 'matrun', 'dimsum', 'dimexp', 'dimargs', 'dimfn',
     'namedigit', 'name', 'line', 'reserved', 'novalue', 'bracketextra', 'unitbracket', 'afterunit', 'comma', 'unitnobracket', 'cycle', 'undef', 'undefsug', 'duplicate', 'tparam', 'unitempty', 'unitunknown', 'unitmismatch', 'lookalike',
     'period', 'duty', 'trise', 'tfall', 'tflat', 'tperiod', 'order', 'fsfc', 'fricint', 'tablefmt', 'tabledup', 'needscalar', 'ssname', 'ssdup', 'ssline', 'ssnostate', 'ssempty', 'ssloop', 'ssabc', 'sssize', 'unconnected', 'algloop', 'empty', 'internal'],

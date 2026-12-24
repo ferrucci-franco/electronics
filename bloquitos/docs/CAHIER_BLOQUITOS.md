@@ -208,7 +208,7 @@ su valor, «Atténuer». Los valores del diagrama siguen a la curva resaltada.
 
 #### Cursores de medida A y B (23/12/2026, pedido de Franco: «lo mismo que unditas, sin la recta entre los dos puntos; tiene que andar en móvil») — `js/cursors.js`
 
-- Botón **Curseurs** en la barra de los tracés (vista Temps). Dos cursores, A y B: cada uno es una línea
+- Botón **A|B Curseurs** en la barra de los tracés (vista Temps; la marca «A|B» es la de unditas, el primer icono dibujado no gustó). Dos cursores, A y B: cada uno es una línea
   vertical en un instante, atada a una curva (selector), con un punto donde corta esa curva. Las líneas cruzan
   todos los gráficos de tiempo (comparten el eje t); el punto se dibuja solo en el gráfico de su curva. B va en
   punteado cuando está sobre la misma curva que A. **No hay recta entre los dos puntos.**
@@ -518,6 +518,27 @@ Sorties :   y = x
 - Las funciones discontinuas dentro de las ecuaciones generan sus eventos solas (§10.2).
 
 ### 9.2 Modo lineal (matrices, sintaxis MATLAB)
+
+> **Un bloque, un solo sistema (23/12/2026, pedido de Franco).** Antes el bloque guardaba dos textos
+> independientes (`nl` y `lin`) y al apretar «Système linéaire (A, B, C, D)» mostraba unas matrices que no
+> tenían nada que ver con las ecuaciones: «es como que un bloque tiene dos modelos». Ahora las ecuaciones y
+> las matrices son **dos escrituras del mismo sistema** (`BL.ssSwitch`, `ssToLin`, `ssFromLin` en `blocks.js`):
+> - **Ecuaciones → matrices**: si el sistema es lineal, se escriben sus A, B, C, D con los parámetros por
+>   nombre (`A = [0 1; -k/m -c/m]`). Los cálculos intermedios que dependen de los estados entran en las
+>   matrices; los que no (p. ej. `w = 2*pi*f`) quedan como línea propia. Salidas que son una derivada o un
+>   cálculo intermedio dan sus filas de C y D.
+> - **Si no es lineal** no se cambia nada: una tarjeta dice «Ce système n'est pas linéaire», que no se puede
+>   escribir con cuatro matrices, **en qué ecuación y por qué** (producto de dos magnitudes del sistema,
+>   división por una, potencia, función — `sin(θ)` —, comparación, el tiempo t, o un término constante), y
+>   ofrece «Revenir aux équations» o **«Effacer le système et écrire des matrices»**. Mientras tanto el bloque
+>   sigue simulando con sus ecuaciones. Un sistema lineal sin entradas tampoco pasa (B necesita una columna).
+> - **Matrices → ecuaciones**: siempre posible si las matrices están completas y escritas elemento por
+>   elemento; salen `x1' = …` (o con los nombres que el sistema tenía si vino de ecuaciones). Matrices
+>   incompletas o con error: misma tarjeta, con «Revenir aux matrices» o borrar.
+> - Ir a mirar la otra escritura y volver **sin tocarla** devuelve el texto tal como se había tecleado
+>   (`p.twin`); solo se reescribe si la escritura mostrada cambió.
+> - Tests: `tests/ssforms.test.js` (30: textos de la conversión, motivos de rechazo y **misma respuesta
+>   simulada** por las dos escrituras) y 12 verificaciones en `tests/ui.check.js`.
 
 ```
 A  = [0 1; -k/m -c/m]
@@ -988,8 +1009,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (293 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/layout.check.js` (101 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (306 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/layout.check.js` (102 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

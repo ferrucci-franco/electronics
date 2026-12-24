@@ -274,6 +274,170 @@
     Object.assign(R, { A: A.m, B: B.m, C: C.m, D: D.m, x0: x0.m.map((r) => r[0]), n, nin: m, nout: p });
     return R;
   }
+  // ---------------------------------------------------------------------------------------------------
+  // One system, two writings. A block holds ONE system: its equations and its four matrices are the same
+  // thing written two ways, so going from one to the other rewrites it. Equations that are not linear have
+  // no matrices: ssToLin says why instead of showing matrices that would be another system.
+  // ---------------------------------------------------------------------------------------------------
+  const nNum = (v) => ({ k: 'num', v }), isN = (n, v) => !!n && n.k === 'num' && (v === undefined || n.v === v);
+  const nNeg = (a) => (isN(a) ? nNum(-a.v) : a.k === 'neg' ? a.a : { k: 'neg', a });
+  /** The sign of a term taken out of it: -k/m → (−, k/m), so that a sum reads « a − k/m·x » and not « a + -k/m·x ». */
+  const pull = (n) => { if (n.k === 'neg') { const q = pull(n.a); return { neg: !q.neg, n: q.n }; } if (isN(n) && n.v < 0) return { neg: true, n: nNum(-n.v) }; if (n.k === 'bin' && (n.op === '*' || n.op === '/')) { const q = pull(n.a); if (q.neg) return { neg: true, n: { k: 'bin', op: n.op, a: q.n, b: n.b } }; } return { neg: false, n }; };
+  const nMul = (a, b) => {
+    if (isN(a, 0) || isN(b, 0)) return nNum(0);
+    if (isN(a, 1)) return b; if (isN(b, 1)) return a;
+    if (isN(a) && isN(b)) return nNum(a.v * b.v);
+    const qa = pull(a), qb = pull(b);
+    if (qa.neg || qb.neg) { const m = nMul(qa.n, qb.n); return qa.neg !== qb.neg ? nNeg(m) : m; }
+    if (a.k === 'bin' && a.op === '/' && isN(a.a, 1)) return { k: 'bin', op: '/', a: b, b: a.b };   // 1/m · u → u/m
+    return { k: 'bin', op: '*', a, b };
+  };
+  const nDiv = (a, b) => { if (isN(a, 0)) return nNum(0); if (isN(b, 1)) return a; const q = pull(a); return q.neg ? nNeg(nDiv(q.n, b)) : { k: 'bin', op: '/', a, b }; };
+  const nAdd = (a, b) => { if (!a || isN(a, 0)) return b || nNum(0); if (!b || isN(b, 0)) return a; if (isN(a) && isN(b)) return nNum(a.v + b.v); const q = pull(b); return q.neg ? { k: 'bin', op: '-', a, b: q.n } : { k: 'bin', op: '+', a, b }; };
+  const PREC = { '||': 1, '&&': 2, '+': 4, '-': 4, '*': 5, '/': 5, '^': 7 };
+  const precOf = (n) => (n.k === 'bin' ? PREC[n.op] || 3 : n.k === 'neg' || n.k === 'not' ? 6 : isN(n) && n.v < 0 ? 6 : 9);
+  /** An expression tree written back as text. sp: spaces around + and − (an equation); without, it can stand
+   *  as one element of a matrix, where a space starts the next element. */
+  function exprText(n, sp) {
+    const w = (x, min, strict) => { const q = exprText(x, sp), pr = precOf(x); return pr < min || (strict && pr === min) ? '(' + exprText(x, true) + ')' : q; };
+    switch (n.k) {
+      case 'num': return String(+(+n.v).toPrecision(12));
+      case 'id': return n.n;
+      case 'neg': return '-' + w(n.a, 5);
+      case 'not': return '!' + w(n.a, 6);
+      case 'tr': return w(n.a, 9) + "'";
+      case 'call': return n.f + '(' + n.args.map((x) => exprText(x, true)).join(', ') + ')';
+      case 'bin': { const pr = precOf(n), o = n.op, tight = o === '*' || o === '/' || o === '^' || (!sp && (o === '+' || o === '-')); return w(n.a, pr, o === '^') + (tight ? o : ' ' + o + ' ') + w(n.b, o === '^' ? 6 : pr, o === '-' || o === '/'); }
+      default: return '?';
+    }
+  }
+  /** As one element of a matrix: anything that would hold a space goes between parentheses. */
+  const elemText = (n) => (precOf(n) <= 4 ? '(' + exprText(n, true) + ')' : exprText(n, false));
+  const ssNL = (why, node, arg) => Object.assign(new Error(why), { nl: why, node, arg });
+  /** An expression as a sum « coefficient × variable » plus a term free of variables — or the reason why it is
+   *  not one (ssNL). vars: the states and the inputs; sub: the intermediate values that depend on them. */
+  function linForm(n, vars, sub) {
+    const lf = (x) => linForm(x, vars, sub), pure = (f) => f.c.size === 0, K = (f) => f.k || nNum(0);
+    const scale = (f, g) => ({ c: new Map([...f.c].map(([v, x]) => [v, g(x)])), k: f.k ? g(f.k) : null });
+    switch (n.k) {
+      case 'num': return { c: new Map(), k: n };
+      case 'id':
+        if (vars.has(n.n)) return { c: new Map([[n.n, nNum(1)]]), k: null };
+        if (sub.has(n.n)) { const f = sub.get(n.n); return { c: new Map(f.c), k: f.k }; }
+        if (n.n === 't') throw ssNL('time', n);
+        return { c: new Map(), k: n };
+      case 'neg': return scale(lf(n.a), nNeg);
+      case 'bin': {
+        const a = lf(n.a), b = lf(n.b), o = n.op;
+        if (o === '+' || o === '-') {
+          const c = new Map(a.c);
+          for (const [v, x] of b.c) c.set(v, nAdd(c.get(v), o === '-' ? nNeg(x) : x));
+          return { c, k: a.k || b.k ? nAdd(a.k, b.k ? (o === '-' ? nNeg(b.k) : b.k) : null) : null };
+        }
+        if (o === '*') { if (pure(a)) return scale(b, (x) => nMul(K(a), x)); if (pure(b)) return scale(a, (x) => nMul(x, K(b))); throw ssNL('product', n); }
+        if (o === '/') { if (!pure(b)) throw ssNL('division', n); return scale(a, (x) => nDiv(x, K(b))); }
+        if (pure(a) && pure(b)) return { c: new Map(), k: { k: 'bin', op: o, a: K(a), b: K(b) } };
+        if (o === '^' && pure(b) && isN(K(b), 1)) return a;
+        throw ssNL(o === '^' ? 'power' : 'logic', n);
+      }
+      case 'call': { const fs = n.args.map(lf); if (fs.every(pure)) return { c: new Map(), k: { k: 'call', f: n.f, args: fs.map(K) } }; throw ssNL('function', n, n.f); }
+      case 'not': { const f = lf(n.a); if (pure(f)) return { c: new Map(), k: { k: 'not', a: K(f) } }; throw ssNL('logic', n); }
+      default: throw ssNL('matrix', n);
+    }
+  }
+  const matText = (M) => '[' + M.map((r) => r.map(elemText).join(' ')).join('; ') + ']';
+  /** The four matrices of the system written by equations.
+   *  → { ok: true, lin, names } or { ok: false, why, eq, part } (why: 'errors', 'noinput', 'affine', 'product',
+   *  'division', 'power', 'function', 'logic', 'time', 'matrix'; eq: the line at fault; part: the piece of it). */
+  function ssToLin(p) {
+    const R = parseSS(p.nl, p.in, p.out);
+    if (!R.states.length && !String(p.nl || '').trim()) return { ok: true, lin: '', names: null };
+    if (R.errs.length || R.states.some((q) => !q.ast) || R.aux.some((q) => !q.ast)) return { ok: false, why: 'errors' };
+    const xs = R.states.map((q) => q.name), us = R.inputs.slice(), vars = new Set([...xs, ...us]), sub = new Map(), keep = [];
+    let eq = '';
+    try {
+      for (const a of R.aux) { eq = a.name; const f = linForm(a.ast, vars, sub); if (f.c.size) sub.set(a.name, f); else keep.push(a); }   // (a value free of states and inputs stays a line of its own)
+      const lin0 = (f, node) => { if (f.k && !isN(f.k, 0)) throw ssNL('affine', f.k); return f; };
+      const fx = R.states.map((q) => { eq = q.name + "'"; return lin0(linForm(q.ast, vars, sub)); });
+      const fy = R.outputs.map((o) => {
+        eq = o;
+        if (o.endsWith("'")) return fx[xs.indexOf(o.slice(0, -1))];
+        if (xs.includes(o)) return { c: new Map([[o, nNum(1)]]), k: null };
+        if (sub.has(o)) return lin0(sub.get(o));
+        if (us.includes(o)) return { c: new Map([[o, nNum(1)]]), k: null };
+        throw ssNL('affine', { k: 'id', n: o });
+      });
+      if (!us.length) return { ok: false, why: 'noinput' };   // (said only of a system that is linear: « not linear » comes first)
+      const row = (f, names) => names.map((v) => f.c.get(v) || nNum(0));
+      const A = fx.map((f) => row(f, xs)), B = fx.map((f) => row(f, us)), C = fy.map((f) => row(f, xs)), D = fy.map((f) => row(f, us));
+      const x0 = R.states.map((q) => { try { return [E.parse(String(q.x0 == null || !String(q.x0).trim() ? '0' : q.x0))]; } catch (e) { return [nNum(0)]; } });
+      const dZero = D.every((r) => r.every((x) => isN(x, 0)));
+      const lines = keep.map((a) => a.name + ' = ' + a.src.trim()).concat(['A  = ' + matText(A), 'B  = ' + matText(B), 'C  = ' + matText(C), 'D  = ' + (dZero ? '0' : D.length === 1 && D[0].length === 1 ? elemText(D[0][0]) : matText(D)), 'x0 = ' + matText(x0)]);
+      return { ok: true, lin: lines.join('\n'), names: { x: xs, u: us, y: R.outputs.slice() } };
+    } catch (e) {
+      if (!e.nl) throw e;
+      return { ok: false, why: e.nl, eq, part: e.node ? exprText(e.node, true) : '', arg: e.arg };
+    }
+  }
+  const RE_LINE = /^\s*([A-Za-zα-ωΑ-Ωµ_][\wα-ωΑ-Ωµ]*)\s*=\s*(.+?)\s*$/;
+  /** The equations of the system written by its four matrices. → { ok: true, nl, in, out } or { ok: false, why: 'errors' }. */
+  function ssFromLin(p) {
+    const text = String(p.lin || '');
+    if (!text.trim()) return { ok: true, nl: '', in: '', out: '' };
+    const M = {}, aux = [];
+    try {
+      for (const raw of text.split('\n')) {
+        const [code] = BQ.params.splitComment(raw);
+        if (!code.trim()) continue;
+        const m = RE_LINE.exec(code);
+        if (!m) return { ok: false, why: 'errors' };
+        if (['A', 'B', 'C', 'D', 'x0'].includes(m[1])) { const n = E.parse(m[2]); M[m[1]] = n.k === 'mat' ? n.rows : [[n]]; } else aux.push(m[1] + ' = ' + m[2]);
+      }
+    } catch (e) { return { ok: false, why: 'errors' }; }
+    const { A, B, C } = M;
+    if (!A || !B || !C) return { ok: false, why: 'errors' };
+    const n = A.length, m = B[0] ? B[0].length : 0, q = C.length, rect = (X, r, c) => X.length === r && X.every((row) => row.length === c);
+    if (!n || !m || !q || !rect(A, n, n) || !rect(B, n, m) || !rect(C, q, n)) return { ok: false, why: 'errors' };
+    let D = M.D, x0 = M.x0;
+    if (!D || (D.length === 1 && D[0].length === 1 && isN(D[0][0], 0))) D = Array.from({ length: q }, () => Array.from({ length: m }, () => nNum(0)));
+    if (!rect(D, q, m)) return { ok: false, why: 'errors' };
+    if (!x0) x0 = Array.from({ length: n }, () => [nNum(0)]);
+    if (x0.length === 1 && x0[0].length === n && n > 1) x0 = x0[0].map((v) => [v]);
+    if (!rect(x0, n, 1)) return { ok: false, why: 'errors' };
+    // the names the system had when it was written by equations, if it still has the same sizes
+    const L = p.lnames || {}, isId = (v) => /^[A-Za-zα-ωΑ-Ωµ_][\wα-ωΑ-Ωµ]*$/.test(v), gen = (c, k) => Array.from({ length: k }, (_, i) => (k === 1 ? c : c + (i + 1)));
+    const okN = (a, k) => Array.isArray(a) && a.length === k && a.every(isId) && new Set(a).size === k;
+    const xs = okN(L.x, n) ? L.x : gen('x', n), us = okN(L.u, m) ? L.u : gen('u', m), id = (v) => ({ k: 'id', n: v });
+    const sum = (ra, rb) => { let acc = null; ra.forEach((c, j) => { acc = nAdd(acc, nMul(c, id(xs[j]))); }); rb.forEach((c, j) => { acc = nAdd(acc, nMul(c, id(us[j]))); }); return exprText(acc || nNum(0), true); };
+    const lines = aux.slice(), outs = [], used = new Set([...xs, ...us]);
+    A.forEach((r, i) => lines.push(xs[i] + "' = " + sum(r, B[i])));
+    C.forEach((r, j) => {
+      const one = r.filter((c) => !isN(c, 0)), k = r.findIndex((c) => isN(c, 1));
+      if (one.length === 1 && k >= 0 && D[j].every((c) => isN(c, 0))) { outs.push(xs[k]); return; }   // the output is a state: no line for it
+      let nm = L.y && L.y.length === q && isId(L.y[j] || '') && !used.has(L.y[j]) ? L.y[j] : (q === 1 ? 'y' : 'y' + (j + 1));
+      while (used.has(nm)) nm += '_';
+      used.add(nm); outs.push(nm); lines.push(nm + ' = ' + sum(r, D[j]));
+    });
+    x0.forEach((r, i) => lines.push(xs[i] + '(0) = ' + exprText(r[0], true)));
+    return { ok: true, nl: lines.join('\n'), in: us.join(', '), out: outs.join(', ') };
+  }
+  /** Rewrites the system of a block in the other way (to: 'lin' or 'nl'). → { ok: true, patch } with what to put
+   *  in b.p, or { ok: false, why, … }. While the writing shown has not been changed since the last passage, the
+   *  other one is given back as it was typed (`twin`), not rebuilt: going to look at the matrices and coming
+   *  back leaves the equations as the user wrote them. */
+  function ssSwitch(p, to) {
+    const tw = p.twin, sameNl = !!tw && tw.nl === p.nl && tw.in === p.in && tw.out === p.out, sameLin = !!tw && tw.lin === p.lin;
+    if (to === 'lin') {
+      if (sameNl) return { ok: true, patch: { mode: 'lin', lin: tw.lin } };
+      const r = ssToLin(p);
+      if (!r.ok) return r;
+      return { ok: true, patch: { mode: 'lin', lin: r.lin, lnames: r.names, twin: { nl: p.nl, in: p.in, out: p.out, lin: r.lin } } };
+    }
+    if (sameLin) return { ok: true, patch: { mode: 'nl', nl: tw.nl, in: tw.in, out: tw.out } };
+    const r = ssFromLin(p);
+    if (!r.ok) return r;
+    return { ok: true, patch: { mode: 'nl', nl: r.nl, in: r.in, out: r.out, twin: { nl: r.nl, in: r.in, out: r.out, lin: p.lin } } };
+  }
   const linCache = new Map();
   function ssShape(b) {
     if (b.p.mode === 'lin') {
@@ -551,6 +715,6 @@
   }
   const nin = (b) => DEFS[b.type].nin(b), nout = (b) => DEFS[b.type].nout(b);
 
-  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssShape, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

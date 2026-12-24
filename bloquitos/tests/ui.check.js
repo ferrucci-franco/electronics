@@ -510,6 +510,45 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('phone: no error in the page', e4.length === 0, e4.slice(0, 3));
     await c4.close();
   }
+  // ---- state-space block: equations and matrices are two writings of one system
+  await pg.goto(URL + '?ex=ss&lang=fr'); await wait(900);
+  await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'ss' && x.p.mode === 'nl'); BQ.app.select({ b: b.id }, { open: true }); }); await wait(300);
+  const ssP = () => ev(() => Object.assign({}, BQ.app.selBlock().p)), ssEnd = () => ev(() => { const A = BQ.app, r = A.run.res, b = A.selBlock(); return r && !r.error ? A.run.sys.signals.filter((q) => q.block === b.id && !q.hidden).map((q) => +r.Y[q.idx][r.t.length - 1].toFixed(9)) : null; });
+  const ss0 = await ssP(), end0 = await ssEnd();
+  await pg.click('#pbody [data-bpo="mode:lin"]'); await wait(400);
+  const ss1 = await ssP();
+  ok('« Système linéaire » on linear equations shows the matrices of THOSE equations, parameters by name', ss1.mode === 'lin' && ss1.lin === 'A  = [0 1; -k/m -c/m]\nB  = [0; 1/m]\nC  = [1 0; 0 1]\nD  = 0\nx0 = [0; 0]' && await pg.locator('#pbody .ssask').count() === 0, ss1.lin);
+  ok('the block still gives the same curves, and keeps its wires', JSON.stringify(await ssEnd()) === JSON.stringify(end0) && end0.length === 2 && await ev(() => { const b = BQ.app.selBlock(); return BQ.app.S.model.wires.filter((w) => w.to[0] === b.id || w.from[0] === b.id).length > 0 && BQ.app.run.errors.length === 0; }), [end0, await ssEnd()]);
+  await pg.click('#pbody [data-bpo="mode:nl"]'); await wait(400);
+  ok('back to « Équations » without touching the matrices: the equations as they were typed', await ev((p0) => { const p = BQ.app.selBlock().p; return p.mode === 'nl' && p.nl === p0.nl && p.in === p0.in && p.out === p0.out; }, ss0));
+  await pg.click('#pbody [data-bpo="mode:lin"]'); await wait(300);
+  await ev(() => { const b = BQ.app.selBlock(); BQ.app.edit('m', () => { b.p.lin = b.p.lin.replace('-c/m', '-3*c/m'); }, null, { hard: true }); }); await wait(300);
+  await pg.click('#pbody [data-bpo="mode:nl"]'); await wait(400);
+  ok('matrices changed, then « Équations »: the equations of the changed system, with the names it had', await ev(() => { const p = BQ.app.selBlock().p; return p.mode === 'nl' && p.nl.split('\n')[1] === "v' = -k/m*x - 3*c/m*v + F/m" && p.in === 'F' && p.out === 'x, v'; }), (await ssP()).nl);
+  await ev(() => { const b = BQ.app.selBlock(); BQ.app.edit('m', () => { b.p.nl = "x' = v\nv' = (F - c*v - k*sin(x))/m"; }, null, { hard: true }); }); await wait(300);
+  const endNL = await ssEnd();
+  await pg.click('#pbody [data-bpo="mode:lin"]'); await wait(300);
+  ok('equations that are not linear: no matrices are shown; a card says the system is not linear, and why', await ev(() => { const c = document.querySelector('#pbody .ssask'), p = BQ.app.selBlock().p; return !!c && p.mode === 'nl' && c.querySelector('h4').textContent === BQ.t('ssq_t_nl') && c.textContent.includes("v'") && c.textContent.includes('sin(x)') && c.textContent.includes('A, B, C, D') && !document.querySelector('#pbody textarea[data-edta="ss"]') && document.querySelector('#pbody [data-bpo="mode:lin"]').classList.contains('on'); }), await ev(() => (document.querySelector('#pbody .ssask') || {}).textContent));
+  ok('meanwhile the block is still its equations: the simulation has not changed', JSON.stringify(await ssEnd()) === JSON.stringify(endNL) && endNL !== null);
+  await pg.click('#pbody [data-ssask="back"]'); await wait(250);
+  ok('« Revenir aux équations »: the equations, untouched', await ev(() => !document.querySelector('#pbody .ssask') && BQ.app.selBlock().p.mode === 'nl' && BQ.app.selBlock().p.nl.includes('sin(x)') && document.querySelector('#pbody [data-bpo="mode:nl"]').classList.contains('on')));
+  await pg.click('#pbody [data-bpo="mode:lin"]'); await wait(250);
+  await pg.click('#pbody [data-ssask="clear"]'); await wait(400);
+  ok('« Effacer le système et écrire des matrices »: an empty linear system, ready to be written — nothing left of the equations', await ev(() => { const p = BQ.app.selBlock().p; return p.mode === 'lin' && p.lin === '' && p.nl === '' && p.in === '' && p.out === '' && !p.twin && !document.querySelector('#pbody .ssask') && !!document.querySelector('#pbody .hguide.start [data-ssex]'); }), await ssP());
+  await pg.click('#pbody [data-bpo="mode:nl"]'); await wait(300);
+  ok('an empty system is empty both ways', await ev(() => { const p = BQ.app.selBlock().p; return p.mode === 'nl' && p.nl === '' && !document.querySelector('#pbody .ssask'); }));
+  await pg.keyboard.press('Control+z'); await wait(200); await pg.keyboard.press('Control+z'); await wait(400);
+  ok('undo brings the erased equations back', await ev(() => BQ.app.selBlock() && BQ.app.selBlock().p.nl.includes('sin(x)') && BQ.app.selBlock().p.mode === 'nl'), (await ssP()).nl);
+  await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'ss' && x.p.mode === 'lin'); BQ.app.select({ b: b.id }, { open: true }); }); await wait(300);
+  await pg.click('#pbody [data-bpo="mode:nl"]'); await wait(400);
+  ok('a block written by matrices, then « Équations »: the equations of those matrices, not an unrelated default', await ev(() => { const p = BQ.app.selBlock().p; return p.mode === 'nl' && p.nl === "x1' = x2\nx2' = -k/m*x1 - c/m*x2 + u/m\nx1(0) = 0\nx2(0) = 0" && p.in === 'u' && p.out === 'x1' && BQ.app.run.errors.length === 0; }), await ssP());
+  await pg.click('#pbody [data-bpo="mode:lin"]'); await wait(300);
+  await ev(() => { const b = BQ.app.selBlock(); BQ.app.edit('m', () => { b.p.lin = 'A = [0 1; -1 0]\nB = [0; 1]'; }, null, { hard: true }); }); await wait(300);
+  await pg.click('#pbody [data-bpo="mode:nl"]'); await wait(300);
+  ok('matrices that are not complete: no equations are made up; a card says to correct them, or to erase', await ev(() => { const c = document.querySelector('#pbody .ssask'); return !!c && BQ.app.selBlock().p.mode === 'lin' && c.querySelector('h4').textContent === BQ.t('ssq_t_lin') && !!c.querySelector('[data-ssask="back"]') && !!c.querySelector('[data-ssask="clear"]'); }));
+  await ev(() => { const o = BQ.app.S.model.blocks.find((x) => x.type !== 'ss'); BQ.app.select({ b: o.id }, { open: true }); }); await wait(200);
+  await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'ss' && x.p.mode === 'lin'); BQ.app.select({ b: b.id }, { open: true }); }); await wait(250);
+  ok('the card does not stay when another block was looked at in between', await pg.locator('#pbody .ssask').count() === 0 && await pg.locator('#pbody textarea[data-edta="ss"]').count() === 1);
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const pz = (id, dy) => ev(([id, dy]) => { const g = document.getElementById(id), r = g.getBoundingClientRect(), z = g._fullLayout._size, x0 = g._fullLayout.xaxis.range.slice(), y0 = g._fullLayout.yaxis.range.slice(); const px = r.left + z.l + 0.25 * z.w, py = r.top + z.t + 0.5 * z.h; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: dy, clientX: px, clientY: py }); g.dispatchEvent(e); return { stopped: e.defaultPrevented, x0, y0, x1: g._fullLayout.xaxis.range.slice(), y1: g._fullLayout.yaxis.range.slice() }; }, [id, dy]);
