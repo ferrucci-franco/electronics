@@ -420,6 +420,96 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('#mbox [data-act=closemodal]'); await wait(150);
   await openB('commut');
   ok('inputs left unconnected are said in one line, by their names', await ev(() => { const e = document.querySelectorAll('#pbody .berr'); return e.length === 1 && /«1», «c» et «0»/.test(e[0].textContent); }), await ev(() => [...document.querySelectorAll('#pbody .berr')].map((x) => x.textContent)));
+  // ---- measurement cursors A and B on the time plots (as in unditas, without the line between the two points)
+  await pg.goto(URL + '?ex=msd&lang=fr'); await wait(1000);
+  const cst = () => ev(() => Object.assign({}, BQ.cursors.state));
+  // pixel (in the page) of an instant on a time plot, at mid-height of its plotting area; and what is drawn there
+  const cgeo = (i, x) => ev(([i2, x2]) => { const gd = document.getElementById('gT' + i2), r = gd.getBoundingClientRect(), xa = gd._fullLayout.xaxis, ya = gd._fullLayout.yaxis; return { x: r.left + xa._offset + xa.d2p(x2), y: r.top + ya._offset + ya._length / 2, range: xa.range.slice(), yr: ya.range.slice() }; }, [i, x]);
+  ok('a « Curseurs » button stands in the bar of the time plots', await ev(() => { const b = document.getElementById('curBtn'); return !b.hidden && !b.classList.contains('on') && document.getElementById('curBox').hidden; }));
+  await pg.click('#curBtn'); await wait(500);
+  ok('on: A at a quarter and B at three quarters of the view, both on the first curve', await ev(() => { const c = BQ.cursors.state, cx = BQ.plots.curCtx(); return c.on && Math.abs(c.a - 0.25 * cx.te) < 1e-9 && Math.abs(c.b - 0.75 * cx.te) < 1e-9 && c.ka === cx.list[0].key && c.kb === c.ka && document.getElementById('curBtn').classList.contains('on'); }));
+  ok('each time plot shows the two lines and their tabs; the dots are on the plot of the curve; nothing joins the two points', await ev(() => { const cells = [...document.querySelectorAll('#pvTime .cell')].filter((c) => !c.hidden); return cells.length === 2 && cells.every((c) => c.querySelectorAll('.curov .curln').length === 2 && c.querySelectorAll('.curov .curtab').length === 2 && !c.querySelector('.curov svg, .curov line')) && cells[0].querySelectorAll('.curdot').length === 2 && cells[1].querySelectorAll('.curdot').length === 0 && !!cells[0].querySelector('.curln-b.dash'); }));
+  ok('the lines stand at their instants and the dots on the curve', await ev(() => { const c = BQ.cursors.state, cx = BQ.plots.curCtx(), gd = cx.groups[0].gd, xa = gd._fullLayout.xaxis, ya = gd._fullLayout.yaxis, cell = cx.groups[0].cell, s = cx.list[0]; return ['a', 'b'].every((w) => { const ln = cell.querySelector('.curln-' + w), dot = cell.querySelector('.curdot-' + w), y = BQ.cursors.valueAt(cx.res.t, cx.res.Y[s.idx], c[w]); return Math.abs(parseFloat(ln.style.left) - (xa._offset + xa.d2p(c[w]))) < 0.2 && Math.abs(parseFloat(dot.style.top) - (ya._offset + ya.d2p(y))) < 0.2; }); }));
+  ok('the box reads t and the value at each cursor, Δt, Δy, the slope and 1/Δt', await ev(() => { const c = BQ.cursors.state, cx = BQ.plots.curCtx(), s = cx.list[0], f = (v) => BQ.fmt(v, 5).replace('-', '−'), ya = BQ.cursors.valueAt(cx.res.t, cx.res.Y[s.idx], c.a), yb = BQ.cursors.valueAt(cx.res.t, cx.res.Y[s.idx], c.b), tx = (id) => document.getElementById(id).textContent; return tx('curVa').includes('t = ' + f(c.a) + ' s') && tx('curVa').includes('= ' + f(ya) + ' m') && tx('curVb').includes('= ' + f(yb) + ' m') && tx('curVd').includes('Δt = ' + f(c.b - c.a) + ' s') && tx('curVd').includes('Δy = ' + f(yb - ya) + ' m') && tx('curVd').includes('Δy/Δt = ' + f((yb - ya) / (c.b - c.a)) + ' m/s') && tx('curVd').includes('1/Δt = ' + f(1 / (c.b - c.a)) + ' Hz'); }), await ev(() => document.getElementById('curBox').textContent));
+  { const c0 = await cst(), g0 = await cgeo(0, c0.a), g1 = await cgeo(0, 2);
+    await pg.mouse.move(g0.x + 2, g0.y); await pg.mouse.down(); await pg.mouse.move((g0.x + g1.x) / 2, g0.y + 10, { steps: 4 }); await pg.mouse.move(g1.x, g0.y + 20, { steps: 4 }); await pg.mouse.up(); await wait(250);
+    const c1 = await cst(), g2 = await cgeo(0, 0);
+    ok('a line dragged with the mouse follows the pointer; the other stays, and the plot is not zoomed', Math.abs(c1.a - 2) < 0.03 && c1.b === c0.b && g2.range[0] === g0.range[0] && g2.range[1] === g0.range[1] && g2.yr[1] === g0.yr[1], [c1.a, c1.b, g2.range]);
+    const gb = await cgeo(1, c1.b), gb2 = await cgeo(1, c1.b + 0.5);
+    await pg.mouse.move(gb.x, gb.y); await pg.keyboard.down('Control'); await pg.mouse.down(); await pg.mouse.move(gb2.x, gb.y, { steps: 5 }); await pg.mouse.up(); await pg.keyboard.up('Control'); await wait(250);
+    const c2 = await cst();
+    ok('Ctrl + drag, on any of the plots, moves the two cursors together', Math.abs(c2.b - c1.b - 0.5) < 0.03 && Math.abs((c2.b - c2.a) - (c1.b - c1.a)) < 1e-9, [c2.a, c2.b]);
+    const tabB = await ev(() => { const r = document.querySelector('#cT0 .curtab-b').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }), g3 = await cgeo(0, 3);
+    await pg.mouse.move(tabB[0], tabB[1]); await pg.mouse.down(); await pg.mouse.move(g3.x, tabB[1], { steps: 5 }); await pg.mouse.up(); await wait(250);
+    ok('a cursor is also dragged by its tab', Math.abs((await cst()).b - 3) < 0.03, (await cst()).b);
+    await pg.mouse.move(g3.x + 60, g3.y - 30); await pg.mouse.down(); await pg.mouse.move(g3.x + 140, g3.y + 30, { steps: 5 }); await pg.mouse.up(); await wait(400);
+    const gz = await cgeo(0, 0);
+    ok('away from the lines, a drag still draws the zoom box of the plot — and the lines follow the new view', gz.range[1] - gz.range[0] < g0.range[1] - g0.range[0] - 0.5 && await ev(() => { const c = BQ.cursors.state, cx = BQ.plots.curCtx(), xa = cx.groups[0].gd._fullLayout.xaxis, ln = cx.groups[0].cell.querySelector('.curln-a'); return !ln || Math.abs(parseFloat(ln.style.left) - (xa._offset + xa.d2p(c.a))) < 0.2; }), gz.range);
+    ok('a cursor left out of the view keeps its tab at the edge it went past', await ev(() => { const c = BQ.cursors.state, r = BQ.plots.curCtx().groups[0].gd._fullLayout.xaxis.range; const out = ['a', 'b'].filter((w) => c[w] < r[0] || c[w] > r[1]); return out.length > 0 && out.every((w) => { const tb = document.querySelector('#cT0 .curtab-' + w); return tb.classList.contains('edge') && /[‹›]/.test(tb.textContent) && !document.querySelector('#cT0 .curln-' + w); }); }), await ev(() => [BQ.cursors.state.a, BQ.cursors.state.b, BQ.plots.curCtx().groups[0].gd._fullLayout.xaxis.range]));
+    const edge = await ev(() => { const tb = document.querySelector('#cT0 .curtab.edge'), r = tb.getBoundingClientRect(); return { w: tb.dataset.cursor, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }), mid = await ev(() => { const gd = document.getElementById('gT0'), r = gd.getBoundingClientRect(), xa = gd._fullLayout.xaxis; return { x: r.left + xa._offset + xa._length / 2, t: (xa.range[0] + xa.range[1]) / 2 }; });
+    await pg.mouse.move(edge.x, edge.y); await pg.mouse.down(); await pg.mouse.move(mid.x, edge.y, { steps: 5 }); await pg.mouse.up(); await wait(250);
+    ok('grabbing the tab at the edge brings the cursor back into the view', Math.abs((await cst())[edge.w] - mid.t) < 0.03, [(await cst())[edge.w], mid.t]);
+    await pg.mouse.dblclick(g3.x + 100, g3.y - 40); await wait(500);
+  }
+  await ev(() => { BQ.cursors.state.a = 0; BQ.cursors.state.step = 'max'; BQ.cursors.sync(); }); await wait(100);
+  await pg.click('#curBox [data-curstep="a:1"]'); await wait(200);
+  const pk1 = (await cst()).a;
+  ok('› takes A to the next maximum of its curve', await ev(() => { const c = BQ.cursors.state, cx = BQ.plots.curCtx(), s = cx.list.find((q) => q.key === c.ka); return c.a > 0 && c.a === BQ.cursors.findTarget(cx.res.t, cx.res.Y[s.idx], 0, 'max', 1); }), pk1);
+  await ev(() => { BQ.cursors.state.b = BQ.cursors.state.a; BQ.cursors.sync(); }); await pg.click('#curBox [data-curstep="b:1"]'); await wait(200);
+  ok('B on the following maximum: Δt is the pseudo-period, 1/Δt its frequency', await ev(() => { const c = BQ.cursors.state; return c.b > c.a + 0.1 && document.getElementById('curVd').textContent.includes('1/Δt = ' + BQ.fmt(1 / (c.b - c.a), 5) + ' Hz'); }), await cst());
+  await pg.click('#curBox [data-curstep="b:-1"]'); await wait(200);
+  ok('‹ goes back to the previous one; the two tabs, at the same place, stand one above the other', (await cst()).b === pk1 && await ev(() => { const a = document.querySelector('#cT0 .curtab-a').getBoundingClientRect(), b = document.querySelector('#cT0 .curtab-b').getBoundingClientRect(); return b.bottom <= a.top; }));
+  await pg.click('#curBox [data-curtarget="sample"]'); await wait(150);
+  { const r = await ev(() => { const b = document.querySelector('#curBox [data-curstep="a:1"]').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }), a0 = (await cst()).a;
+    await pg.mouse.move(r[0], r[1]); await pg.mouse.down(); await wait(900); await pg.mouse.up(); await wait(150);
+    const a1 = (await cst()).a, dt = await ev(() => BQ.plots.curCtx().res.t[1] - BQ.plots.curCtx().res.t[0]);
+    ok('« point »: an arrow steps sample by sample, and goes on while it is held', (a1 - a0) / dt > 3.5 && Math.abs((a1 - a0) / dt - Math.round((a1 - a0) / dt)) < 1e-6, [(a1 - a0) / dt]);
+    await wait(300); ok('released, it stops', (await cst()).a === a1); }
+  await ev(() => { const s = document.querySelector('#curBox [data-cursig="b"]'); s.value = BQ.plots.curCtx().list[1].key; s.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(250);
+  ok('B put on another curve: its dot goes to the plot of that curve, its line is no longer dashed, Δy has no unit', await ev(() => { const c = BQ.cursors.state, cx = BQ.plots.curCtx(); return c.kb === cx.list[1].key && document.querySelectorAll('#cT1 .curdot-b').length === 1 && document.querySelectorAll('#cT0 .curdot-b').length === 0 && !document.querySelector('.curln-b.dash') && /Δy=[−\d,.e+]+Δy\/Δt/.test(document.getElementById('curVd').textContent.replace(/\s+/g, '')) && /m\/s/.test(document.getElementById('curVb').textContent); }), await ev(() => document.getElementById('curVd').textContent));
+  ok('what « copy » puts in the clipboard: six lines, values with their units', await ev(() => { const l = BQ.cursors.readingText().split('\n'); return l.length === 6 && /^A\tt = .* s\tx = .* m$/.test(l[0]) && /^B\t/.test(l[1]) && /^Δt = /.test(l[2]) && /^1\/Δt = .* Hz$/.test(l[5]); }), await ev(() => BQ.cursors.readingText()));
+  await ev(() => BQ.plots.addSignal(BQ.plots.curCtx().list[1].key)); await wait(400);
+  ok('the curve of a cursor is taken off the plots: the cursor goes to a curve that is left', await ev(() => { const c = BQ.cursors.state, cx = BQ.plots.curCtx(); return cx.list.length === 1 && c.kb === cx.list[0].key && document.querySelectorAll('#cT0 .curdot').length === 2; }));
+  await pg.click('[data-ptab="phase"]'); await wait(400);
+  ok('no cursors in the phase plane', await ev(() => document.getElementById('curBox').hidden && document.getElementById('curBtn').hidden));
+  await pg.click('[data-ptab="time"]'); await wait(400);
+  ok('back on the time plots they are where they were', await ev(() => !document.getElementById('curBox').hidden && document.querySelectorAll('#cT0 .curln').length === 2));
+  await pg.click('#curBox [data-curact="close"]'); await wait(300);
+  ok('✕ in the box removes the cursors, and the plots take the room back', await ev(() => { const pv = document.querySelector('.pviews'); return !BQ.cursors.state.on && document.getElementById('curBox').hidden && !pv.classList.contains('curside') && !pv.classList.contains('curtop') && [...document.querySelectorAll('.curov')].every((o) => o.hidden) && !document.getElementById('curBtn').classList.contains('on'); }));
+  // with a finger: the tabs
+  {
+    const c4 = await browser.newContext({ viewport: { width: 393, height: 800 }, hasTouch: true, isMobile: true }), p4 = await c4.newPage(), cdp4 = await c4.newCDPSession(p4), e4 = [];
+    p4.on('pageerror', (e) => e4.push(String(e)));
+    await p4.goto(URL + '?ex=msd&lang=fr'); await p4.waitForTimeout(900);
+    await p4.evaluate(() => { const A = BQ.app; A.S.tab = 'plots'; A.S.sheet = 'full'; A.refresh(); BQ.plots.resize(); }); await p4.waitForTimeout(500);
+    await p4.evaluate(() => document.getElementById('curBtn').click()); await p4.waitForTimeout(600);
+    const tch = (type, x, y) => cdp4.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    const st4 = () => p4.evaluate(() => Object.assign({}, BQ.cursors.state, { range: document.getElementById('gT0')._fullLayout.xaxis.range.slice(), sy: document.querySelector('#pbody').scrollTop }));
+    const tabOf = (w) => p4.evaluate((w2) => { const r = document.querySelector('#cT0 .curtab-' + w2).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; }, w);
+    const pxPerS = await p4.evaluate(() => { const xa = document.getElementById('gT0')._fullLayout.xaxis; return xa.d2p(1) - xa.d2p(0); });
+    ok('phone: the reading stands above the plots, inside the width; the tabs are the size of a finger', await p4.evaluate(() => { const b = document.getElementById('curBox').getBoundingClientRect(), pv = document.querySelector('.pviews'); return pv.classList.contains('curtop') && b.left >= 0 && b.right <= innerWidth + 0.5 && [...document.querySelectorAll('#curBox *')].every((el) => el.getBoundingClientRect().right <= innerWidth + 0.5) && document.querySelector('#cT0 .curtab-a').getBoundingClientRect().width >= 28; }));
+    const s0 = await st4(), ta = await tabOf('a');
+    await tch('touchStart', ta[0], ta[1]); await p4.waitForTimeout(60);
+    for (let k = 1; k <= 6; k++) { await tch('touchMove', ta[0] + 10 * k, ta[1] - 2 * k); await p4.waitForTimeout(20); }
+    await tch('touchEnd'); await p4.waitForTimeout(250);
+    const s1 = await st4();
+    ok('a tab dragged with a finger moves its cursor; the plot is not panned and the page does not scroll', Math.abs((s1.a - s0.a) - 60 / pxPerS) < 0.06 && s1.b === s0.b && s1.range[0] === s0.range[0] && s1.range[1] === s0.range[1] && s1.sy === s0.sy, [s0.a, s1.a, 60 / pxPerS, s1.range]);
+    const tb = await tabOf('b');
+    await tch('touchStart', tb[0], tb[1]); await p4.waitForTimeout(600);
+    const pairOn = await p4.evaluate(() => document.body.classList.contains('cur-pair'));
+    for (let k = 1; k <= 6; k++) { await tch('touchMove', tb[0] - 8 * k, tb[1]); await p4.waitForTimeout(20); }
+    await tch('touchEnd'); await p4.waitForTimeout(250);
+    const s2 = await st4();
+    ok('a tab held still, then dragged, moves the two cursors together', pairOn && Math.abs((s2.b - s1.b) + 48 / pxPerS) < 0.06 && Math.abs((s2.b - s2.a) - (s1.b - s1.a)) < 1e-9 && !(await p4.evaluate(() => document.body.classList.contains('cur-pair'))), [s1.a, s1.b, s2.a, s2.b]);
+    const free = await p4.evaluate(() => { const gd = document.getElementById('gT0'), r = gd.getBoundingClientRect(), xa = gd._fullLayout.xaxis, ya = gd._fullLayout.yaxis, c = BQ.cursors.state; const x = xa._offset + xa.d2p((c.a + c.b) / 2); return [r.left + x, r.top + ya._offset + ya._length / 3]; });
+    await tch('touchStart', free[0], free[1]); await p4.waitForTimeout(60);
+    for (let k = 1; k <= 8; k++) { await tch('touchMove', free[0] - 6 * k, free[1]); await p4.waitForTimeout(40); }
+    await tch('touchEnd'); await p4.waitForTimeout(400);
+    const s3 = await st4();
+    ok('a finger away from the cursors still pans the plot, and the cursors keep their instants', s3.range[0] > s2.range[0] + 0.05 && s3.a === s2.a && s3.b === s2.b, [s2.range, s3.range]);
+    ok('phone: no error in the page', e4.length === 0, e4.slice(0, 3));
+    await c4.close();
+  }
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const pz = (id, dy) => ev(([id, dy]) => { const g = document.getElementById(id), r = g.getBoundingClientRect(), z = g._fullLayout._size, x0 = g._fullLayout.xaxis.range.slice(), y0 = g._fullLayout.yaxis.range.slice(); const px = r.left + z.l + 0.25 * z.w, py = r.top + z.t + 0.5 * z.h; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: dy, clientX: px, clientY: py }); g.dispatchEvent(e); return { stopped: e.defaultPrevented, x0, y0, x1: g._fullLayout.xaxis.range.slice(), y1: g._fullLayout.yaxis.range.slice() }; }, [id, dy]);

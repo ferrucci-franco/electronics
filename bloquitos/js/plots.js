@@ -74,8 +74,9 @@
   // ---------------------------------------------------------------------------------------------------
   plots.init = () => {
     host = $('#plots');
-    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><label class="animck" data-tt="pl_anim_tip"><input type="checkbox" id="plOn"><span class="lg" data-t="pl_anim"></span><span class="sm" aria-hidden="true">▶</span></label><div class="dockctl" id="dockCtl"><button data-dockpos="max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19.500 4.500l-6 6M4.500 19.500l6-6"/></svg></button><button data-dockpos="off"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div></div>
+    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><button class="chip curbtn" id="curBtn" data-tt="cur_tip" hidden><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M8 3v18M16 3v18"/><path d="M2.5 15c3-9 6.5-9 9.5-3s6.5 6 9.5-3" class="wv"/></svg><span class="lg" data-t="cur_btn"></span></button><label class="animck" data-tt="pl_anim_tip"><input type="checkbox" id="plOn"><span class="lg" data-t="pl_anim"></span><span class="sm" aria-hidden="true">▶</span></label><div class="dockctl" id="dockCtl"><button data-dockpos="max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19.500 4.500l-6 6M4.500 19.500l6-6"/></svg></button><button data-dockpos="off"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div></div>
       <div class="pviews">
+        <div class="curbox" id="curBox" hidden></div>
         <div class="pview" id="pvTime">${[0, 1, 2].map((i) => `<div class="cell" id="cT${i}"${i ? ' hidden' : ''}><div class="gd" id="gT${i}"></div></div>`).join('')}</div>
         <div class="pview" id="pvPhase" hidden><div class="cell"><div class="gd" id="gP"></div></div></div>
         <div class="pnote" id="pNote" hidden></div>
@@ -83,6 +84,7 @@
       <div class="player" id="player"><button class="plb" data-pl="reset" id="plReset">⟲</button><button class="plb pri" data-pl="play" id="plPlay">▶</button>
         <input type="range" id="plT" min="0" max="1000" step="1" value="1000"><span class="plv" id="plV"></span><button class="plb sp" data-pl="speed" id="plSpeed"></button><span class="phopts" id="phOpts" hidden></span></div>`;
     gT = [0, 1, 2].map((i) => $('#gT' + i)); gP = $('#gP');
+    BQ.cursors.init(host);
     [...gT, gP].forEach(pinchZoom);
     /* With a finger, the controls of the animation answer the finger itself, when it lifts. A phone turns a tap
        into a click late, and may drop it when the page changes under the finger meanwhile — which it does all
@@ -171,6 +173,7 @@
       }
     }
     $('#pChips').innerHTML = h;
+    $('#curBtn').hidden = !(run && run.res && run.sys && tb === 'time');
     renderPlayer();
   }
   const PHO = [['full', 'ph_o_full'], ['trace', 'ph_o_trace'], ['vec', 'ph_o_vec'], ['dvec', 'ph_o_dvec'], ['zoom', 'ph_o_zoom']];
@@ -270,17 +273,21 @@
   function drawNow() {
     const A = app(), s = S(), run = A.shown(), tb = tab();
     renderBars(run);
+    drawn.cur = null;
     if (!visible()) { drawn.force = true; return; }
     const ok = !!(run && run.res && run.sys);
+    // the reading of the cursors stands beside the plots when there is width for it, above them otherwise
+    { const pv = $('#pvTime').parentNode, on = BQ.cursors.state.on && ok && tb === 'time', side = on && host.clientWidth >= 760; pv.classList.toggle('curside', side); pv.classList.toggle('curtop', on && !side); pv.classList.toggle('curflat', side && pv.clientHeight < 300); if (!on) $('#curBox').hidden = true; }
     $('#pvTime').hidden = !(ok && tb === 'time'); $('#pvPhase').hidden = !(ok && tb === 'phase');
     const note = $('#pNote');
     note.hidden = ok;
-    if (!ok) { note.innerHTML = `<div>${esc(t('pl_nothing'))}</div>`; return; }
+    if (!ok) { note.innerHTML = `<div>${esc(t('pl_nothing'))}</div>`; BQ.cursors.sync(); return; }
     host.classList.toggle('stale', A.run !== run);
     const th = theme();
     if (tb === 'time') drawTime(run, th);
     else drawPhase(run, th);
-    const size = host.clientWidth + 'x' + host.clientHeight + tb + (tb === 'time' ? drawn.ng : '');
+    BQ.cursors.sync();
+    const size = host.clientWidth + 'x' + host.clientHeight + tb + (tb === 'time' ? drawn.ng : '') + (drawn.cur && BQ.cursors.state.on ? 'c' + $('#curBox').offsetWidth + 'x' + $('#curBox').offsetHeight : '');
     if (size !== lastSize || drawn.force) { lastSize = size; [...gT, gP].forEach((gd) => { if (gd.offsetParent !== null && gd.data) root.Plotly.Plots.resize(gd); }); }
     drawn.force = false; drawn.tab = tb;
     if (drawn.barsStale) { drawn.barsStale = false; renderBars(run); }
@@ -326,12 +333,15 @@
       lay.showlegend = g.sigs.length > 1 || !!runs;
       keepView(gd, lay, { x: xr, y: yr });
       root.Plotly.react(gd, data, lay, CFG);
-      if (!piT) { piT = root.PlotInteractions.install([gd], { linkX: true, texts }); gd._bqIn = true; hookClick(gd); }
+      if (!piT) { piT = root.PlotInteractions.install([gd], { linkX: true, texts, claim: (g2, e) => BQ.cursors.claim(g2, e) }); gd._bqIn = true; hookClick(gd); }
       else if (!gd._bqIn) { piT.add(gd); gd._bqIn = true; hookClick(gd); }
       piT.setFitView(gd, { x: xr, y: yr });
     });
     for (let gi = groups.length; gi < 3; gi++) { const cell = $('#cT' + gi); if (!cell.hidden) { cell.hidden = true; } }
+    drawn.cur = { res: run.res, te, list, groups: groups.map((g, gi) => ({ gd: gT[gi], cell: $('#cT' + gi), sigs: g.sigs })) };
   }
+  /** What the cursors need: the result shown, its duration, the curves plotted and the plot each one is on. */
+  plots.curCtx = () => drawn.cur || null;
   function hookClick(gd) { gd.on('plotly_click', (ev) => { if (S().lay.player && ev && ev.points && ev.points[0] && isFinite(ev.points[0].x)) { stop(); setT(+ev.points[0].x); } }); }
 
   function fieldData(run, ix, iy, xr, yr, th) {

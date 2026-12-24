@@ -579,6 +579,44 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
 .player[hidden]{display:none}
 .player.noanim > .plb, .player.noanim > #plT, .player.noanim > .plv, .player.noanim > .phopts{display:none}
 /* the switch of the animation bar, in the bar of the plots */
+/* measurement cursors A and B on the time plots (js/cursors.js) */
+.curbtn{flex:none; margin-left:auto; gap:5px} .curbtn + .animck{margin-left:0}
+.curbtn svg{fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round} .curbtn svg .wv{stroke-width:1.3; opacity:.75}
+.curbtn[hidden]{display:none}
+@container (max-width:560px){ .curbtn .lg{display:none} .curbtn{padding:2px 8px} }
+@container (min-width:350px){ .pbody .curbtn .lg{display:inline} }
+.pviews.curside{flex-direction:row} .pviews.curside .pview, .pviews.curside .pnote{min-width:0}
+.curbox{flex:none; display:flex; flex-direction:column; gap:6px; padding:6px 10px 8px; font-size:12.5px; background:var(--card); font-variant-numeric:tabular-nums}
+.curbox[hidden]{display:none}
+.pviews.curside .curbox{order:2; width:256px; border-left:1px solid var(--line); overflow-y:auto}
+.pviews.curtop .curbox{border-bottom:1px solid var(--line)}
+.curhead{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.curhead > b{font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-right:auto}
+.curtg{display:flex; align-items:center; gap:6px; color:var(--muted); white-space:nowrap} .curtg .seg button{padding:3px 7px; font-size:12px}
+.pviews.curside .curtg{order:3; flex-basis:100%}
+.curcopy, .curx{flex:none; width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:8px; padding:0; cursor:pointer; font-size:13px}
+.curcopy svg{fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round} .curcopy.ok{color:var(--ok, #1a9c5b); border-color:currentColor}
+.currow{display:grid; grid-template-columns:auto minmax(0, 1fr) auto auto; align-items:center; gap:4px 6px}
+.curl{flex:none; display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:5px; color:#fff; font-size:12px; font-weight:700}
+.currow select{min-width:0; width:100%; height:28px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); font:inherit; padding:0 6px}
+.curstep{width:30px; height:28px; border:1px solid var(--line); background:var(--card); color:var(--accent); border-radius:8px; padding:0; font-size:17px; line-height:1; font-weight:700; cursor:pointer; touch-action:manipulation}
+.curv{grid-column:2 / -1; display:flex; flex-wrap:wrap; gap:0 14px; white-space:nowrap}
+.curd{display:flex; flex-wrap:wrap; gap:1px 14px; padding-top:5px; border-top:1px solid var(--line); white-space:nowrap}
+.pviews.curside .curd{display:grid; grid-template-columns:1fr; gap:1px 10px}
+.pviews.curside.curflat .curhint, .pviews.curside.curflat .curhead > b{display:none}
+.pviews.curside.curflat .curbox{gap:4px; padding-top:4px; width:344px} .pviews.curside.curflat .curtg{order:0; flex-basis:auto; margin-right:auto}
+.pviews.curside.curflat .curd{grid-template-columns:1fr 1fr}
+@container (max-width:520px){ .pviews.curtop .curhead > b{display:none} .pviews.curtop .curtg{margin-right:auto} }
+.curhint{margin:0; font-size:11.5px; color:var(--muted)}
+@media (pointer:coarse){ .curstep{width:40px; height:36px} .currow select{height:36px} .curcopy, .curx{width:36px; height:36px} .curtg .seg button{padding:7px 9px} }
+.curov{position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:2} .curov[hidden]{display:none}
+.curln{position:absolute; width:0; border-left:1.5px solid; transform:translateX(-0.75px)} .curln.dash{border-left-style:dashed}
+.curdot{position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; border:2px solid var(--card); box-shadow:0 0 0 1px rgba(0,0,0,.35); box-sizing:border-box}
+.curtab{position:absolute; transform:translate(-50%, -50%); display:flex; align-items:center; justify-content:center; border-radius:6px; color:#fff; font-size:11.5px; font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.35); border:1.5px solid var(--card); box-sizing:border-box}
+.curtab.edge{opacity:.85; font-size:11px}
+body.cur-pair .curln{border-left-width:3px}
+body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
+.gd.cur-near .nsewdrag{cursor:ew-resize !important}
 .animck{flex:none; margin-left:auto; display:inline-flex; align-items:center; gap:5px; font-size:12.5px; color:var(--muted); cursor:pointer; white-space:nowrap; min-height:28px; padding:0 2px}
 .animck input{width:15px; height:15px; margin:0; accent-color:var(--accent)}
 .animck .sm{display:none; font-size:11px}

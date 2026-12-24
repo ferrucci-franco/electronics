@@ -206,6 +206,28 @@ su valor, «Atténuer». Los valores del diagrama siguen a la curva resaltada.
   «approx.»).
 - **Barrido en todos los tracés**: degradé de color y barra de color como leyenda.
 
+#### Cursores de medida A y B (23/12/2026, pedido de Franco: «lo mismo que unditas, sin la recta entre los dos puntos; tiene que andar en móvil») — `js/cursors.js`
+
+- Botón **Curseurs** en la barra de los tracés (vista Temps). Dos cursores, A y B: cada uno es una línea
+  vertical en un instante, atada a una curva (selector), con un punto donde corta esa curva. Las líneas cruzan
+  todos los gráficos de tiempo (comparten el eje t); el punto se dibuja solo en el gráfico de su curva. B va en
+  punteado cuando está sobre la misma curva que A. **No hay recta entre los dos puntos.**
+- Lectura: t y valor en A y en B, Δt, Δy, pendiente Δy/Δt y 1/Δt (Hz); botón para copiar. Va **al costado de
+  los gráficos** cuando hay 760 px o más, **encima** en los demás casos (teléfono, tracés al costado). No es
+  una caja flotante como en unditas: no tapa las curvas ni hay que moverla.
+- Ratón: se arrastra la línea (a 5 px) o su pestaña; Ctrl + arrastrar mueve los dos. Fuera de las líneas el
+  gráfico conserva su zoom y su desplazamiento.
+- Dedo (reglas de `utils/cursor-handles.js` de unditas): pestaña A / B al pie de cada línea, del tamaño de un
+  dedo; un cursor fuera de la vista deja su pestaña en el borde por donde salió (‹A, B›) y al agarrarla
+  vuelve; la pestaña no tapa el punto de su curva; dos pestañas muy juntas se apilan. Pestaña mantenida un
+  instante (450 ms) y luego arrastrada: los dos juntos.
+- Flechas ‹ › por cursor: van al punto, máximo, mínimo o cero siguiente o anterior de su curva (se elige una
+  vez para las cuatro flechas) y repiten mientras se mantienen. Dos máximos seguidos dan el pseudo-período en
+  Δt y su frecuencia en 1/Δt.
+- El estado (encendido, instantes, curvas) vive en la sesión; no se guarda en el archivo.
+- Tests: `tests/cursors.test.js` (19: valor interpolado, saltos, pestañas) y 27 verificaciones en
+  `tests/ui.check.js` con ratón y con dedo simulado.
+
 ### 5.8 Deslizadores de resorte **[F]**
 
 **[F]** (22/12, tras la prueba) Los deslizadores de un valor (vista Liste de Paramètres, Réglages de un
@@ -966,8 +988,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (266 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (99 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (293 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/layout.check.js` (101 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

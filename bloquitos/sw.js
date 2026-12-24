@@ -6,7 +6,7 @@ const CACHE = 'bloquitos-dev';   // the publication writes the commit of the app
 const FILES = ['./', 'index.html', 'css/style.css', 'icon.svg',
   'js/vendor/plotly-basic.min.js', 'js/vendor/qrcode.js', 'js/plot-interactions.js', 'js/fullscreen.js',
   'js/expr.js', 'js/units.js', 'js/params.js', 'js/blocks.js', 'js/eig.js', 'js/engine.js', 'js/i18n.js', 'js/draw.js',
-  'js/examples.js', 'js/textedit.js', 'js/editor.js', 'js/plots.js', 'js/panel.js', 'js/bloc.js', 'js/app.js', 'js/update.js'];
+  'js/examples.js', 'js/textedit.js', 'js/editor.js', 'js/plots.js', 'js/cursors.js', 'js/panel.js', 'js/bloc.js', 'js/app.js', 'js/update.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).catch(() => {}).then(() => self.skipWaiting()));
