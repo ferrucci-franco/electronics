@@ -30,10 +30,24 @@
   const ICON = {
     echelon: 'M2 14H10V3H24', rampe: 'M2 14H8L24 3', sinus: 'M2 8.5C5 0 8 0 11 8.5S17 17 20 8.5 23 2 24 4', creneau: 'M2 14H5V3H11V14H17V3H23',
     trapeze: 'M2 14H5L9 3H15L19 14H24', impulsion: 'M2 14H9V3H14V14H24', constante: 'M2 8H24',
+    bruit: 'M2 9H4V4H6V12H8V6H10V15H12V8H14V2H16V11H18V5H20V13H22V8H24', zoh: 'M2 15H6V11H10V8H14V5H18V3H24',
     sat: 'M2 14H7L19 3H24', dz: 'M2 15L8 8.5H18L24 2', relay: 'M2 14H16V3H24M24 3H10V14', sign: 'M2 14H13V3H24', abs: 'M3 3L13 14L23 3',
     table: 'M2 14L8 11L13 5L19 3L24 3', fric: 'M2 15L13 11V6L24 2', integDin: 'M3 14H9L22 3', gainDin: 'M3 14H9V5H23',
   };
   const exprLabel = (s) => { s = String(s).trim(); return s.length <= 11 ? s : '…'; };
+  // what a transfer-function block writes on itself: H(s) as a fraction, or its differential equation (plain text)
+  const tfMemo = new Map();
+  const tfLabel = (b) => {
+    const key = b.p.num + '\u0001' + b.p.den;
+    if (!tfMemo.has(key)) {
+      let T = null; try { T = BQ.blocks.tfText(b.p, 'y', 'u'); } catch (e) { T = null; }
+      const ok = T && T.num != null, long = (x) => x.length > 36;
+      tfMemo.set(key, !ok || long(T.num) || long(T.den) || long(T.lhs) || long(T.rhs) ? { num: 'N(s)', den: 'D(s)', lhs: 'Σ aᵢ·y⁽ⁱ⁾', rhs: 'Σ bⱼ·u⁽ʲ⁾' } : T);
+      if (tfMemo.size > 200) tfMemo.delete(tfMemo.keys().next().value);
+    }
+    return tfMemo.get(key);
+  };
+  const SUPM = '⁰¹²³⁴⁵⁶⁷⁸⁹';
   const labelOf = (b) => (b.type === 'gain' ? exprLabel(b.p.k) : b.type === 'fn' ? exprLabel(b.p.f) : '');
   const SUM_AUTO = [180, 270, 90, 225, 135, 315, 45];
 
@@ -61,10 +75,11 @@
       const L = labelOf(b).length;
       if (b.type === 'sum') w = 40;
       else if (b.type === 'ss') w = 140;
+      else if (b.type === 'tf') { const T = tfLabel(b), n = Math.max(T.num.length, T.den.length, T.lhs.length, T.rhs.length + 2); w = Math.max(80, Math.min(260, 20 * Math.ceil((n * 6.4 + 18) / 20))); }
       else if (L > 8) w = 100; else if (L > 5) w = 80;
       const np = Math.max(ni, no);
       h = np <= 1 ? 40 : G * (np + 1);
-      if (b.type === 'ss') h = Math.max(60, h);
+      if (b.type === 'ss' || b.type === 'tf') h = Math.max(60, h);
       for (let i = 0; i < ni; i++) ins.push({ x: 0, y: ni === 1 ? h / 2 : G * (i + 1) + (h - G * (ni + 1)) / 2, dx: -1, dy: 0, ux: -1, uy: 0 });
       for (let k = 0; k < no; k++) outs.push({ x: w, y: no === 1 ? h / 2 : G * (k + 1) + (h - G * (no + 1)) / 2, dx: 1, dy: 0, ux: 1, uy: 0 });
     }
@@ -121,6 +136,22 @@
       case 'integ': return style === 'laplace' ? `<text class="btxt frac" x="${cx}" y="${cy - 3.6}">1</text><path class="thin" d="M${cx - 8} ${cy}H${cx + 8}"/><text class="btxt frac" x="${cx}" y="${cy + 10.2}">s</text>` : style === 'din' ? icon(ICON.integDin, w, h, 1.5) : `<path class="intg" d="M${cx + 6.2} ${cy - 9.6}C${cx + 5.6} ${cy - 13.2} ${cx + 1.9} ${cy - 13} ${cx + 1.4} ${cy - 8.4}L${cx - 1.4} ${cy + 8.4}C${cx - 1.9} ${cy + 13} ${cx - 5.6} ${cy + 13.2} ${cx - 6.2} ${cy + 9.6}"/>`;   // drawn, not typed: a font puts the sign where it likes
       case 'ss': { const s = `<text class="btxt mono" x="${g.w0 / 2}" y="${g.h0 / 2 - 9}">${b.p.mode === 'lin' ? 'ẋ = Ax + Bu' : 'ẋ = f(x, u)'}</text><text class="btxt mono" x="${g.w0 / 2}" y="${g.h0 / 2 + 10}">${b.p.mode === 'lin' ? 'y = Cx + Du' : 'y = g(x, u)'}</text>`; return g.rot % 2 ? `<g transform="${g.rot === 1 ? 'matrix(0 1 -1 0 ' + g.h0 + ' 0)' : 'matrix(0 -1 1 0 0 ' + g.w0 + ')'}">${s}</g>` : s; }
       case 'minmax': return txt(b.p.op === 'max' ? 'max' : 'min', 'btxt mono');
+      case 'tf': {
+        // Laplace: the fraction N(s)/D(s). The other styles: the differential equation, the output on top
+        const T = tfLabel(b), X = g.w0 / 2, Y = g.h0 / 2, bar = Math.max(T.num.length, T.den.length) * 3.3 + 4;
+        const q = style === 'laplace'
+          ? `<text class="btxt mono" x="${X}" y="${Y - 10}">${esc(T.num)}</text><path class="thin" d="M${X - bar} ${Y}H${X + bar}"/><text class="btxt mono" x="${X}" y="${Y + 11}">${esc(T.den)}</text>`
+          : `<text class="btxt mono" x="${X}" y="${Y - 9}">${esc(T.lhs)}</text><text class="btxt mono" x="${X}" y="${Y + 10}">= ${esc(T.rhs)}</text>`;
+        return g.rot % 2 ? `<g transform="${g.rot === 1 ? 'matrix(0 1 -1 0 ' + g.h0 + ' 0)' : 'matrix(0 -1 1 0 0 ' + g.w0 + ')'}">${q}</g>` : q;
+      }
+      case 'deriv': {
+        const fr = (a, c2, wd) => `<text class="btxt frac" x="${cx}" y="${cy - 3.6}">${a}</text><path class="thin" d="M${cx - wd} ${cy}H${cx + wd}"/><text class="btxt frac" x="${cx}" y="${cy + 10.2}">${c2}</text>`;
+        if (style === 'laplace') return b.p.mode === 'filt' ? fr('s', 'τs + 1', 18) : txt('s', 'btxt');
+        return fr('d', 'dt', 9) + (b.p.mode === 'filt' ? `<text class="stxt" x="${w - 9}" y="12">τ</text>` : '');
+      }
+      case 'delay': return txt('z⁻¹', 'btxt');
+      case 'delayn': { const n = String(b.p.n).trim(); return txt('z⁻' + (/^\d{1,3}$/.test(n) ? n.replace(/\d/g, (c) => SUPM[c]) : 'ᴺ'), 'btxt'); }
+      case 'zoh': return icon(ICON.zoh, w, h, 1.5);
       case 'sat': case 'dz': case 'relay': case 'sign': case 'abs': case 'table': case 'fric':
         return `<path class="axis" d="M${cx} ${cy - 13}V${cy + 13}M${cx - 20} ${cy}H${cx + 20}"/>` + icon(ICON[b.type], w, h, 1.5);
     }

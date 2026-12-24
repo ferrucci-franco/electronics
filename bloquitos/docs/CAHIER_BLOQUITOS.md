@@ -473,6 +473,43 @@ Referencia: `docs/mockup-bloquitos-sommateurs-v2.html`.
 - **Nombre y ecuación [D]**: con una entrada + y una −, el bloque se llama «Comparateur» («e = r − ym : l’écart
   entre la consigne et la mesure»); si no, «Somme», con su ecuación (`e = r − ym + d`).
 
+## 8 bis. Bloques agregados el 24/12/2026 **[F]**
+
+Pedido de Franco: «faltan bloques: a) función de transferencia o ec. dif. de orden N; b) sistemas discretos;
+c) ruido; d) derivador». Familias de la paleta: Sources, Opérations, Dynamique, **Discret**, Non linéaire
+(cinco botones: dos columnas, el quinto a todo lo ancho).
+
+**Fonction de transfert** (`tf`, familia Dynamique). Dos listas de coeficientes, del grado más alto al más
+bajo (`m c k`, `[m c k]` o `m, c, k`; números, parámetros o expresiones). El editor muestra **las dos
+escrituras a la vez**: H(s) como fracción y la ecuación diferencial con los nombres reales de las señales
+(`m·x″ + c·x′ + k·x = F`), para que quien no conoce H(s) lea la ecuación. Sobre el bloque: la ecuación en
+estilo Temporel y DIN, la fracción en estilo Laplace. Por dentro: forma canónica controlable (`tfSim` →
+`linSim`, compartido con las matrices de Équations d'état). Numerador de grado mayor que el denominador:
+rechazado, con la explicación. Condiciones iniciales y(0), y′(0)… solo si el numerador es una constante.
+
+**Dérivée** (`deriv`, familia Dynamique), dos modos explícitos:
+- **Exacte** (por defecto): el motor deriva **a través del esquema**. Cada bloque sabe dar la derivada de su
+  salida a partir de las de sus entradas (`dif` en `blocks.js`): la de un integrador es su entrada; fuentes
+  continuas (rampa, seno que arranca en su valor medio, trapecio, fórmula sin saltos) por fórmula; suma,
+  ganancia, producto, división, función (derivadas parciales por diferencia sobre la expresión misma), tabla,
+  saturación, zona muerta, valor absoluto, mín/máx; salidas de Fonction de transfert y de Équations d'état
+  (estados). No se resta nada entre dos pasos: no depende del paso ni agrega estados.
+  Lo que no tiene derivada se **rechaza nombrando el bloque**: una fuente que salta (escalón, cuadrada,
+  pulso), un relé, signo, umbral, conmutador (`derjump`); un ruido o una señal muestreada (`derdisc`); otra
+  derivada exacta (`dertwice`: una por camino); lo demás (`dernot`). El editor ofrece «Passer en Filtrée».
+  Una derivada que alimenta lo que deriva sale como lazo algebraico.
+- **Filtrée**: s/(τ·s + 1), un estado, que arranca sobre su entrada (sin golpe en t = 0).
+- No existe la diferencia numérica entre pasos de Simulink.
+
+**Discret** (familia nueva): `delay` (z⁻¹), `delayn` (z⁻ᴺ, N entero de 1 a 10 000), `zoh` (bloqueador). Ver §11.3.
+
+**Bruit** (fuente): gaussiano (media, σ, Box–Muller) o uniforme (mín, máx), con **semilla** (mulberry32): un
+valor por instante k·Ts, mantenido entre medio; la misma semilla repite la serie. Así un paso de Runge–Kutta
+ve una señal constante y el resultado no depende del método (test: integral = Ts·Σ valores, con paso
+automático y con Euler). La vista previa de la fuente dibuja la misma serie que usará la simulación.
+
+Ejemplos nuevos: `transfert`, `echantillonne`, `recurrence` (puramente discreto, eje k), `bruit`.
+
 ## 9. Bloque «Équations d'état» **[F]**
 
 Un bloque con dos modos, elegidos con un selector en la pestaña Bloc. El texto se escribe en el **mismo
@@ -667,7 +704,27 @@ extrapolación **Valeur constante | Prolonger la pente**.
   evento (cambio de modo, reinicio, salto) y el integrador **vuelve a arrancar**.
 - En cada salto se guardan **dos puntos** (antes y después) para dibujar el salto vertical.
 
-### 11.3 Tiempo discreto (preparado desde la v1, bloques después) **[F]**
+### 11.3 Tiempo discreto **[F]**
+
+> **Hecho el 24/12/2026 (pedido de Franco), con un cambio respecto de lo previsto abajo: un solo Ts para todo
+> el esquema** («no entiendo la idea de un Ts para cada bloque»). `model.sim.Ts` (por defecto 0,1 s; acepta un
+> parámetro) se edita en la pestaña Simulation —visible solo si el esquema tiene bloques muestreados— y desde
+> el editor de cualquiera de ellos. Varios períodos (multi-frecuencia) quedan para más adelante.
+> - Instante k·Ts (`sys.sample`): 1) los retardos y los ruidos toman su valor nuevo, sin leer nada; 2) los
+>   bloqueadores leen su entrada, en el orden del esquema (por eso un bloqueador cuenta como salida directa:
+>   un lazo bloqueador → suma → bloqueador sin retardo es un lazo algebraico); 3) los retardos leen la suya,
+>   para el instante siguiente. Se lee en el instante mismo, no un poco después. En t = 0 no hay paso 1.
+> - Un instante de muestreo que coincide con el final de la simulación también se procesa.
+> - Δt del resultado: divide Ts (cada instante k·Ts es una muestra); si **todo** es muestreado y no hay
+>   estados continuos, Δt = Ts, un punto por instante, sin integrar nada.
+> - Señales muestreadas (`signals[].disc`): salidas de los bloques muestreados y de los bloques sin memoria
+>   alimentados solo por ellas; se trazan en escalera.
+> - «Axe des tracés» (Simulation): tiempo t o **n.º de muestra k = t / Ts**; los cursores leen entonces k y Δk.
+> - Errores: `tsbad` (Ts no positivo), `tsmany` (durée / Ts > 200 000).
+> - Tests en `tests/newblocks.test.js`: retardo, retardo N y bloqueador de una rampa; acumulador; primer orden
+>   discreto contra 1 − aᵏ; integrador con corrección muestreada contra su recurrencia exacta, también con RK4
+>   de paso que no divide Ts.
+
 
 - Cada bloque discreto tiene su período Ts y un desfase. Sus instantes son eventos de tiempo calculados como
   **k·Ts con un contador entero** (no sumando Ts). Varios períodos conviven; el próximo evento es el mínimo.
@@ -1012,8 +1069,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (306 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/layout.check.js` (102 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (330 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (125), `tests/layout.check.js` (110 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 
@@ -1024,8 +1081,9 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   de la salida de un bloque es una etiqueta que escribe el usuario.
 - Export `.mat` y «Ouvrir dans unditas» (§12).
 - Visita guiada y quiz (fase 6).
-- Bloques de tiempo discreto, cables vectoriales (§9.3), subsistemas, Fonction de transfert, barrido de dos
-  parámetros.
+- PID discreto y función de transferencia en z, varios períodos de muestreo, retardo puro continuo, cables
+  vectoriales (§9.3), subsistemas, barrido de dos parámetros. (Fonction de transfert, Dérivée, bloques
+  discretos y Bruit: hechos el 24/12, §8 bis y §11.3.)
 - Cables sueltos: un cable siempre termina en una entrada (no queda a medio dibujar al cerrar la app).
 - En los tracés: un punto sobre cada curva en el cursor (hay la línea vertical), «Empiler», pestañas de tracés
   creadas por el usuario (hay tres vistas fijas), flechas x→ y dx/dt, superficies de conmutación en el plano de

@@ -15,7 +15,7 @@
   // ---------------------------------------------------------------------------------------------------
   // Sources
   // ---------------------------------------------------------------------------------------------------
-  const SRC_KINDS = ['echelon', 'constante', 'rampe', 'sinus', 'creneau', 'trapeze', 'impulsion', 'formule'];
+  const SRC_KINDS = ['echelon', 'constante', 'rampe', 'sinus', 'creneau', 'trapeze', 'impulsion', 'bruit', 'formule'];
   const SRC_DEF = {
     echelon: { t0: '1', before: '0', after: '1' },
     rampe: { t0: '1', v0: '0', slope: '1' },
@@ -24,6 +24,7 @@
     trapeze: { low: '0', high: '1', t0: '1', tr: '0.5', pw: '1', tf: '0.5', T: '4', one: false },
     impulsion: { H: '1', t0: '1', d: '0.5' },
     constante: { C: '1' },
+    bruit: { law: 'gauss', mean: '0', sigma: '1', lo: '-1', hi: '1', seed: '1' },
     formule: { fx: 'step(t - 1)' },
   };
   // fields of each kind: [key, unit kind]  ('U' = the unit of the signal, 'U/s', or a fixed unit)
@@ -35,6 +36,7 @@
     trapeze: [['low', 'U'], ['high', 'U'], ['t0', 's'], ['tr', 's'], ['pw', 's'], ['tf', 's'], ['T', 's'], ['one', '']],
     impulsion: [['H', 'U'], ['t0', 's'], ['d', 's']],
     constante: [['C', 'U']],
+    bruit: [],                 // (its fields depend on the law: see srcEditor)
     formule: [],
   };
   const isNum = (s) => /^\s*-?\d+(\.\d+)?\s*$/.test(String(s));
@@ -80,11 +82,11 @@
   function srcShape(kind, P, one) {
     switch (kind) {
       case 'echelon': return { f: (t) => (t >= P.t0 ? P.after : P.before), next: (t) => (t < P.t0 ? P.t0 : Infinity) };
-      case 'rampe': return { f: (t) => (t >= P.t0 ? P.v0 + P.slope * (t - P.t0) : P.v0), next: (t) => (t < P.t0 ? P.t0 : Infinity) };
+      case 'rampe': return { f: (t) => (t >= P.t0 ? P.v0 + P.slope * (t - P.t0) : P.v0), df: (t) => (t >= P.t0 ? P.slope : 0), next: (t) => (t < P.t0 ? P.t0 : Infinity) };
       case 'sinus': {
         const T = P.per, w = TWO_PI / T, ph = P.phi * Math.PI / 180, t1 = P.t0 + T;
         if (!(T > 0)) return { err: ['period', []] };
-        return { f: (t) => (t < P.t0 || (one && t >= t1) ? P.off : P.off + P.A * Math.sin(w * (t - P.t0) + ph)), next: (t) => (t < P.t0 ? P.t0 : one && t < t1 ? t1 : Infinity) };
+        return { f: (t) => (t < P.t0 || (one && t >= t1) ? P.off : P.off + P.A * Math.sin(w * (t - P.t0) + ph)), df: (t) => (t < P.t0 || (one && t >= t1) ? 0 : P.A * w * Math.cos(w * (t - P.t0) + ph)), jump: Math.abs(P.A * Math.sin(ph)) > 1e-12 * Math.abs(P.A), next: (t) => (t < P.t0 ? P.t0 : one && t < t1 ? t1 : Infinity) };
       }
       case 'creneau': {
         const T = P.T, th = P.r / 100 * T;
@@ -109,6 +111,12 @@
             const s = tau < tr ? tau / tr : tau < tr + pw ? 1 : tau < sp ? (sp - tau) / tf : 0;
             return low + (high - low) * s;
           },
+          df: (t) => {
+            let tau = t - t0;
+            if (tau < 0) return 0;
+            if (!one) tau -= Math.floor(tau / T) * T;
+            return tau < tr ? (high - low) / tr : tau < tr + pw ? 0 : tau < sp ? -(high - low) / tf : 0;
+          },
           next: (t) => {
             const offs = [0, tr, tr + pw, sp];
             if (one) { for (const o of offs) if (t < t0 + o) return t0 + o; return Infinity; }
@@ -117,7 +125,7 @@
         };
       }
       case 'impulsion': return { f: (t) => (t >= P.t0 && t < P.t0 + P.d ? P.H : 0), next: (t) => (t < P.t0 ? P.t0 : t < P.t0 + P.d ? P.t0 + P.d : Infinity) };
-      case 'constante': return { f: () => P.C, next: () => Infinity };
+      case 'constante': return { f: () => P.C, df: () => 0, next: () => Infinity };
     }
     return { err: ['syntax', []] };
   }
@@ -143,14 +151,50 @@
     }
     return out.sort((a, b) => a - b);
   }
+  /** d/dt of a function of t alone, by difference inside [lo, hi] (the interval between two events, where it is
+   *  smooth): centred when there is room on both sides, else three points on the side that has it. */
+  function dtIn(g, t, h, lo, hi) {
+    if (t - h >= lo && t + h <= hi) return (g(t + h) - g(t - h)) / (2 * h);
+    if (t + 2 * h <= hi) return (-3 * g(t) + 4 * g(t + h) - g(t + 2 * h)) / (2 * h);
+    if (t - 2 * h >= lo) return (3 * g(t) - 4 * g(t - h) + g(t - 2 * h)) / (2 * h);
+    const a = Math.max(lo, t - h), z = Math.min(hi, t + h);
+    return z > a ? (g(z) - g(a)) / (z - a) : 0;
+  }
+  /** A seeded generator (mulberry32): the same seed gives the same sequence, run after run. state → [value in [0, 1[, next state] */
+  const rnd = (a) => { a = (a + 0x6D2B79F5) | 0; let q = Math.imul(a ^ (a >>> 15), 1 | a); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return [((q ^ (q >>> 14)) >>> 0) / 4294967296, a]; };
+  /** The values of a noise source: draw(state) → [value, next state]. Gaussian by Box–Muller (two draws a value). */
+  function noiseDraw(law, P) {
+    if (law === 'unif') return (st) => { const [u, s1] = rnd(st); return [P.lo + (P.hi - P.lo) * u, s1]; };
+    return (st) => { const [u1, s1] = rnd(st), [u2, s2] = rnd(s1); return [P.mean + P.sigma * Math.sqrt(-2 * Math.log(1 - u1)) * Math.cos(TWO_PI * u2), s2]; };
+  }
+  const seedOf = (v) => (Math.round(Math.abs(v)) * 2654435761 + 12345) | 0;
+  /** The first n values of a noise (for the preview of the source). */
+  function noiseSeq(law, P, seed, n) { const d = noiseDraw(law, P), out = []; let st = seedOf(seed); for (let i = 0; i < n; i++) { const [v, s1] = d(st); out.push(v); st = s1; } return out; }
   function srcSim(b, cx) {
     const kind = b.p.kind, o = cx.outp(0), y = cx.y;
+    if (kind === 'bruit') {
+      // not a function of time that a Runge–Kutta step could evaluate anywhere: a sequence, one value per
+      // sampling instant k·Ts, held in between — so the solver sees a signal constant over each of its steps
+      const law = b.p.law === 'unif' ? 'unif' : 'gauss', P = law === 'unif' ? { lo: cx.P('lo'), hi: cx.P('hi') } : { mean: cx.P('mean'), sigma: cx.P('sigma') }, seed = cx.P('seed');
+      if (law === 'unif' && !(P.lo < P.hi)) cx.err('order', [], 'lo');
+      if (law === 'gauss' && !(P.sigma >= 0)) cx.err('positive0', [], 'sigma');
+      cx.Ts();
+      const dv = cx.disc(0), ds = cx.disc(0), draw = noiseDraw(law, P), next = (c) => { const [v, s1] = draw(c.d[ds]); c.d[dv] = v; c.d[ds] = s1; };
+      cx.smp({ shift: next });
+      return { pc: true, nodif: 'derdisc', out: (c) => { y[o] = c.d[dv]; }, init: (c) => { c.d[ds] = seedOf(seed); next(c); } };
+    }
     if (kind === 'formule') {
       const gs = [];
       const f = cx.fn(b.p.fx, { t: (c) => c.t }, 'fx', (g) => gs.push(g));
       const times = scanEvents(gs, cx.tEnd);
       cx.tev((t) => { for (const te of times) if (te > t) return te; return Infinity; });
-      return { out: (c) => { y[o] = f(c); } };
+      // its derivative: by difference of the formula itself (a pure function of t), inside the current interval
+      const dif = () => {
+        const cc = { t: 0 }, at = (t) => { cc.t = t; return f(cc); }, sc = 1e-6 * Math.max(1, cx.tEnd);
+        for (const te of times) if (Math.abs(at(te + 1e-9 * sc * 1e6) - at(te - 1e-9 * sc * 1e6)) > 1e-6 * Math.max(1, Math.abs(at(te)))) throw { code: 'derjump' };
+        return { f: (c) => dtIn(at, c.t, sc, c.tlo + 1e-3 * sc, c.thi - 1e-3 * sc), deps: [] };
+      };
+      return { out: (c) => { y[o] = f(c); }, dif };
     }
     const P = {};
     for (const [k] of SRC_FIELDS[kind]) {
@@ -161,8 +205,9 @@
     const sh = srcShape(kind, P, !!b.p.one);
     if (sh.err) { cx.err(sh.err[0], sh.err[1], sh.key); return { out: () => {} }; }
     cx.tev(sh.next);
-    const f = sh.f;
-    return { out: (c) => { y[o] = f(c.t); } };
+    const f = sh.f, df = sh.df;
+    // a kind that jumps (step, square, pulse, a sine that does not start at zero) has no derivative there
+    return { pc: kind === 'constante', nodif: 'derjump', out: (c) => { y[o] = f(c.t); }, dif: df && !sh.jump ? () => ({ f: (c) => df(c.t), deps: [] }) : null };
   }
 
   // ---------------------------------------------------------------------------------------------------
@@ -438,6 +483,80 @@
     if (!r.ok) return r;
     return { ok: true, patch: { mode: 'nl', nl: r.nl, in: r.in, out: r.out, twin: { nl: r.nl, in: r.in, out: r.out, lin: p.lin } } };
   }
+  // ---------------------------------------------------------------------------------------------------
+  // Transfer function / differential equation of order n: one list of coefficients for each side
+  // ---------------------------------------------------------------------------------------------------
+  /** « 1 0.4 1 », « [m c k] », « m, c, k »: coefficients, highest order first. → { asts, v (numbers, with vals), err } */
+  function coefList(text, vals) {
+    let s = String(text == null ? '' : text).trim();
+    if (s.startsWith('[') && s.endsWith(']')) s = s.slice(1, -1);
+    s = s.replace(/[,;]/g, ' ').trim();
+    if (!s) return { asts: [], v: [], err: { code: 'tfempty', args: [] } };
+    let ast;
+    try { ast = E.parse('[' + s + ']'); } catch (ex) { return { asts: [], v: [], err: { code: ex.code || 'syntax', args: ex.args || [] } }; }
+    const asts = ast.k === 'mat' ? ast.rows[0] : [ast];
+    if (!vals) return { asts, v: null };
+    const v = [];
+    for (const a of asts) {
+      try { const r = E.evalStatic(a, (name) => { if (!vals.has(name)) throw { code: 'undef', args: [name] }; return vals.get(name); }, () => {}); if (r.m) throw { code: 'needscalar', args: [] }; v.push(r.s); }
+      catch (ex) { return { asts, v: [], err: { code: ex.code || 'syntax', args: ex.args || [] } }; }
+    }
+    return { asts, v };
+  }
+  /** What a transfer-function block holds: orders, coefficient trees by order (num, den), numbers (a, b) with vals. */
+  function tfInfo(p, vals) {
+    const N = coefList(p.num, vals), Dn = coefList(p.den, vals);
+    if (Dn.err) return { err: Dn.err, key: 'den' };
+    if (N.err) return { err: N.err, key: 'num' };
+    const terms = (asts) => asts.map((a, i) => ({ a, k: asts.length - 1 - i }));
+    const info = { n: Dn.asts.length - 1, m: N.asts.length - 1, num: terms(N.asts), den: terms(Dn.asts) };
+    if (info.m > info.n) return Object.assign(info, { err: { code: 'tfimproper', args: [info.m, info.n] }, key: 'num' });
+    if (vals) { if (Dn.v[0] === 0) return Object.assign(info, { err: { code: 'tfden0', args: [] }, key: 'den' }); info.a = Dn.v; info.b = N.v; }
+    return info;
+  }
+  const SUPD = '⁰¹²³⁴⁵⁶⁷⁸⁹', sup = (k) => String(k).replace(/\d/g, (c) => SUPD[c]);
+  /** The terms of a polynomial, zero ones left out: [{ neg, coef (text, '' when it is 1), k }] */
+  function polyTerms(terms) {
+    const out = [];
+    for (const { a, k } of terms) { if (isN(a, 0)) continue; const q = pull(a); out.push({ neg: q.neg, coef: isN(q.n, 1) ? '' : q.n.k === 'bin' ? '(' + exprText(q.n, true) + ')' : exprText(q.n, true), k }); }
+    return out;
+  }
+  /** « m·s² + c·s + k »: sym(k) writes the symbol of order k ('' when the term has none). */
+  function polyText(terms, sym) {
+    const T = polyTerms(terms);
+    if (!T.length) return '0';
+    return T.map((q, i) => { const sy = sym(q.k), body = q.coef && sy ? q.coef + '·' + sy : q.coef || sy || '1'; return (i ? (q.neg ? ' − ' : ' + ') : q.neg ? '−' : '') + body; }).join('');
+  }
+  const symS = (k) => (k === 0 ? '' : k === 1 ? 's' : 's' + sup(k));
+  const symD = (name) => (k) => name + (k <= 3 ? "'".repeat(k) : '⁽' + sup(k) + '⁾');
+  /** The two writings of the block as plain text: { num, den } of H(s), and the equation « lhs = rhs ». */
+  function tfText(p, yName, uName) {
+    const I = tfInfo(p, null);
+    if (I.err && !I.den) return { err: I.err };
+    return { n: I.n, m: I.m, num: polyText(I.num, symS), den: polyText(I.den, symS), lhs: polyText(I.den, symD(yName || 'y')), rhs: polyText(I.num, symD(uName || 'u')), err: I.err || null };
+  }
+  function tfSim(b, cx) {
+    const I = tfInfo(b.p, cx.vals), y = cx.y;
+    if (I.err) { cx.err(I.err.code, I.err.args, I.key); return { out: () => {} }; }
+    const n = I.n, an = I.a[0], al = [], be = [];                  // al[i], be[i]: coefficients of order i, divided by aₙ
+    for (let i = 0; i <= n; i++) { al[i] = I.a[n - i] / an; be[i] = (I.b[I.m - i] === undefined ? 0 : I.b[I.m - i]) / an; }
+    if (n === 0) { const g = be[0], i = cx.inp(0), o = cx.outp(0); return { direct: true, out: () => { y[o] = g * y[i]; }, dif: (k, Dd) => { const d = Dd(0); return { f: (c) => g * d.f(c), deps: d.deps }; } }; }
+    // controllable form: z₁' = z₂ … zₙ' = u − Σ αᵢ·zᵢ₊₁ ; y = Σ (βᵢ − βₙ·αᵢ)·zᵢ₊₁ + βₙ·u
+    const A = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i < n - 1 ? (j === i + 1 ? 1 : 0) : -al[j])));
+    const B = Array.from({ length: n }, (_, i) => [i === n - 1 ? 1 : 0]), C = [Array.from({ length: n }, (_, i) => be[i] - be[n] * al[i])], D = [[be[n]]];
+    // initial conditions y(0), y'(0)…: they are states only when the right-hand side has no derivative of the input
+    let x0 = new Array(n).fill(0);
+    const ic = String(b.p.ic || '').trim();
+    if (ic) {
+      const L = coefList(ic, cx.vals);
+      if (L.err) cx.err(L.err.code, L.err.args, 'ic');
+      else if (I.m > 0) cx.err('tficnum', [], 'ic');
+      else if (L.v.length > n) cx.err('tficlen', [n], 'ic');
+      else if (be[0] === 0) cx.err('tficnum', [], 'ic');
+      else x0 = x0.map((_, i) => (L.v[i] || 0) / be[0]);
+    }
+    return linSim(cx, { A, B, C, D, n, nin: 1, nout: 1, x0 }, false);
+  }
   const linCache = new Map();
   function ssShape(b) {
     if (b.p.mode === 'lin') {
@@ -458,24 +577,35 @@
     const R = ssOf(b);
     return { nin: R.inputs.length, nout: Math.max(1, R.outputs.length), R };
   }
+  /** ẋ = A·x + B·u, y = C·x + D·u with numeric matrices: states, outputs, and the exact derivative of an output. */
+  function linSim(cx, R, hidden) {
+    const y = cx.y, { A, B, C, D, n } = R, m = R.nin, p = R.nout;
+    const xi = R.x0.map((v, i) => cx.state(v, 'x' + (i + 1)));
+    const ins = Array.from({ length: m }, (_, j) => cx.inp(j)), outs = Array.from({ length: p }, (_, k) => cx.outp(k));
+    const hid = hidden ? xi.map((_, i) => cx.hidden('x' + (i + 1), '')) : [];
+    const direct = D.some((r) => r.some((v) => v !== 0));
+    const dxi = (c, i) => { let s = 0; for (let j = 0; j < n; j++) s += A[i][j] * c.x[xi[j]]; for (let j = 0; j < m; j++) s += B[i][j] * y[ins[j]]; return s; };
+    return {
+      direct, xi,
+      out: (c) => {
+        for (let i = 0; i < hid.length; i++) y[hid[i]] = c.x[xi[i]];
+        for (let k = 0; k < p; k++) { let s = 0; for (let i = 0; i < n; i++) s += C[k][i] * c.x[xi[i]]; if (direct) for (let j = 0; j < m; j++) s += D[k][j] * y[ins[j]]; y[outs[k]] = s; }
+      },
+      der: (c, dx) => { for (let i = 0; i < n; i++) dx[xi[i]] = dxi(c, i); },
+      // d/dt of output k = C·ẋ + D·u̇: ẋ is known (it is the equation), u̇ is asked upstream only where D is not zero
+      dif: (k, Dd) => {
+        const du = D[k].map((v, j) => (v !== 0 ? Dd(j) : null)), deps = ins.slice();
+        for (const q of du) if (q) deps.push(...q.deps);
+        return { f: (c) => { let s = 0; for (let i = 0; i < n; i++) if (C[k][i] !== 0) s += C[k][i] * dxi(c, i); for (let j = 0; j < m; j++) if (du[j]) s += D[k][j] * du[j].f(c); return s; }, deps };
+      },
+    };
+  }
   function ssSim(b, cx) {
     const y = cx.y;
     if (b.p.mode === 'lin') {
       const R = ssLin(b.p.lin, cx.vals);
       if (R.errs.length) { const e = R.errs[0]; cx.err(e.code, e.args, 'lin', e); return { out: () => {} }; }
-      const { A, B, C, D, n } = R, m = R.nin, p = R.nout;
-      const xi = R.x0.map((v, i) => cx.state(v, 'x' + (i + 1)));
-      const ins = Array.from({ length: m }, (_, j) => cx.inp(j)), outs = Array.from({ length: p }, (_, k) => cx.outp(k));
-      const hid = xi.map((_, i) => cx.hidden('x' + (i + 1), ''));
-      const direct = D.some((r) => r.some((v) => v !== 0));
-      return {
-        direct,
-        out: (c) => {
-          for (let i = 0; i < n; i++) y[hid[i]] = c.x[xi[i]];
-          for (let k = 0; k < p; k++) { let s = 0; for (let i = 0; i < n; i++) s += C[k][i] * c.x[xi[i]]; if (direct) for (let j = 0; j < m; j++) s += D[k][j] * y[ins[j]]; y[outs[k]] = s; }
-        },
-        der: (c, dx) => { for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < n; j++) s += A[i][j] * c.x[xi[j]]; for (let j = 0; j < m; j++) s += B[i][j] * y[ins[j]]; dx[xi[i]] = s; } },
-      };
+      return linSim(cx, R, true);
     }
     const R = ssOf(b);
     if (R.errs.length) { const e = R.errs[0]; cx.err(e.code, e.args, 'nl', e); return { out: () => {} }; }
@@ -527,6 +657,8 @@
       direct,
       out: (c) => { for (const [h, i] of hid) y[h] = c.x[i]; for (const [o, f] of outs) y[o] = f(c); },
       der: (c, dx) => { for (let i = 0; i < eqs.length; i++) dx[idx[i]] = eqs[i](c); },
+      // an output that is a state: its derivative is its equation. Any other output is not derived here.
+      dif: (k) => { const d = R.states.findIndex((S) => S.name === R.outputs[k]); if (d < 0) throw { code: 'dernot' }; return { f: (c) => eqs[d](c), deps: R.inputs.map((_, j) => cx.inp(j)) }; },
     };
   }
 
@@ -564,6 +696,15 @@
     if (!(lo < hi)) cx.err('order', [], b.p.sym ? 'hi' : 'lo');
     return [lo, hi];
   };
+  /** y[k] = u[k − N]: a line of N values, one read and one written at each sampling instant. */
+  function delaySim(b, cx, fixed) {
+    const i = cx.inp(0), o = cx.outp(0), y = cx.y, y0 = cx.P('y0'), N = fixed || cx.P('n');
+    if (!(Number.isInteger(N) && N >= 1 && N <= 10000)) { cx.err('delayn', [], 'n'); return { out: () => {} }; }
+    cx.Ts();
+    const cur = cx.disc(y0), head = cx.disc(0), line = Array.from({ length: N }, () => cx.disc(y0));
+    cx.smp({ shift: (c) => { c.d[cur] = c.d[line[c.d[head]]]; }, grab: (c) => { const h = c.d[head]; c.d[line[h]] = y[i]; c.d[head] = (h + 1) % N; } });
+    return { pc: true, nodif: 'derdisc', out: (c) => { y[o] = c.d[cur]; } };
+  }
   const DEFS = {
     src: { fam: 'src', p: { kind: 'echelon' }, nin: zero, nout: one, sim: srcSim },
     sum: {
@@ -571,29 +712,36 @@
       sim: (b, cx) => {
         const n = b.p.signs.length, y = cx.y, o = cx.outp(0), idx = [], sg = [];
         for (let i = 0; i < n; i++) { idx.push(cx.inp(i)); sg.push(b.p.signs[i] === '-' ? -1 : 1); }
-        return { direct: true, out: () => { let s = 0; for (let i = 0; i < n; i++) s += sg[i] * y[idx[i]]; y[o] = s; } };
+        return { direct: true, alg: true, out: () => { let s = 0; for (let i = 0; i < n; i++) s += sg[i] * y[idx[i]]; y[o] = s; }, dif: (k, Dd) => { const d = sg.map((_, i) => Dd(i)); return { f: (c) => { let s = 0; for (let i = 0; i < n; i++) s += sg[i] * d[i].f(c); return s; }, deps: [].concat(...d.map((q) => q.deps)) }; } };
       },
     },
-    gain: { fam: 'ops', p: { k: '1' }, nin: one, nout: one, sim: (b, cx) => { const k = cx.P('k'), i = cx.inp(0), o = cx.outp(0), y = cx.y; return { direct: true, out: () => { y[o] = k * y[i]; } }; } },
-    prod: { fam: 'ops', p: {}, nin: () => 2, nout: one, sim: (b, cx) => { const a = cx.inp(0), c2 = cx.inp(1), o = cx.outp(0), y = cx.y; return { direct: true, out: () => { y[o] = y[a] * y[c2]; } }; } },
-    div: { fam: 'ops', p: {}, nin: () => 2, nout: one, ins: () => ['×', '÷'], sim: (b, cx) => { const a = cx.inp(0), c2 = cx.inp(1), o = cx.outp(0), y = cx.y; return { direct: true, out: () => { y[o] = y[a] / y[c2]; } }; } },
+    gain: { fam: 'ops', p: { k: '1' }, nin: one, nout: one, sim: (b, cx) => { const k = cx.P('k'), i = cx.inp(0), o = cx.outp(0), y = cx.y; return { direct: true, alg: true, out: () => { y[o] = k * y[i]; }, dif: (q, Dd) => { const d = Dd(0); return { f: (c) => k * d.f(c), deps: d.deps }; } }; } },
+    prod: { fam: 'ops', p: {}, nin: () => 2, nout: one, sim: (b, cx) => { const a = cx.inp(0), c2 = cx.inp(1), o = cx.outp(0), y = cx.y; return { direct: true, alg: true, out: () => { y[o] = y[a] * y[c2]; }, dif: (q, Dd) => { const d1 = Dd(0), d2 = Dd(1); return { f: (c) => d1.f(c) * y[c2] + y[a] * d2.f(c), deps: [a, c2, ...d1.deps, ...d2.deps] }; } }; } },
+    div: { fam: 'ops', p: {}, nin: () => 2, nout: one, ins: () => ['×', '÷'], sim: (b, cx) => { const a = cx.inp(0), c2 = cx.inp(1), o = cx.outp(0), y = cx.y; return { direct: true, alg: true, out: () => { y[o] = y[a] / y[c2]; }, dif: (q, Dd) => { const d1 = Dd(0), d2 = Dd(1); return { f: (c) => (d1.f(c) * y[c2] - y[a] * d2.f(c)) / (y[c2] * y[c2]), deps: [a, c2, ...d1.deps, ...d2.deps] }; } }; } },
     fn: {
       fam: 'ops', p: { f: 'sin(u)', n: '1' }, nin: (b) => Math.max(1, Math.min(4, +b.p.n || 1)), nout: one,
       ins: (b) => (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + (i + 1)) : ['']),
       sim: (b, cx) => {
         const n = Math.max(1, Math.min(4, +b.p.n || 1)), y = cx.y, o = cx.outp(0), vars = { t: (c) => c.t };
         for (let i = 0; i < n; i++) { const k = cx.inp(i); vars['u' + (i + 1)] = () => y[k]; if (i === 0) vars.u = vars.u1; }
-        const f = cx.fn(b.p.f, vars, 'f');
-        return { direct: true, out: (c) => { y[o] = f(c); } };
+        const f = cx.fn(b.p.f, vars, 'f'), ks = Array.from({ length: n }, (_, i) => cx.inp(i)), usesT = /(^|[^\w.])t([^\w(]|$)/.test(String(b.p.f));
+        // chain rule: the partial derivatives of the expression are taken by difference on the expression itself
+        const dif = (q, Dd) => {
+          const d = ks.map((_, i) => Dd(i));
+          const part = (c, k) => { const v = y[k], h = 1e-6 * Math.max(1, Math.abs(v)); y[k] = v + h; const hi = f(c); y[k] = v - h; const lo = f(c); y[k] = v; return (hi - lo) / (2 * h); };
+          const partT = (c) => { const t0 = c.t, h = 1e-6 * Math.max(1, cx.tEnd), v = dtIn((tt) => { c.t = tt; return f(c); }, t0, h, c.tlo, c.thi); c.t = t0; return v; };
+          return { f: (c) => { let s = usesT ? partT(c) : 0; for (let i = 0; i < n; i++) s += part(c, ks[i]) * d[i].f(c); return s; }, deps: [...ks, ...[].concat(...d.map((x) => x.deps))] };
+        };
+        return { direct: true, alg: !usesT, out: (c) => { y[o] = f(c); }, dif };
       },
     },
     seuil: {
       fam: 'ops', p: { s: '0', op: '>' }, nin: one, nout: one,
-      sim: (b, cx) => { const s = cx.P('s'), i = cx.inp(0), o = cx.outp(0), y = cx.y, gt = b.p.op !== '<'; cx.zc(() => y[i] - s); return { direct: true, out: () => { y[o] = (gt ? y[i] > s : y[i] < s) ? 1 : 0; } }; },
+      sim: (b, cx) => { const s = cx.P('s'), i = cx.inp(0), o = cx.outp(0), y = cx.y, gt = b.p.op !== '<'; cx.zc(() => y[i] - s); return { direct: true, alg: true, nodif: 'derjump', out: () => { y[o] = (gt ? y[i] > s : y[i] < s) ? 1 : 0; } }; },
     },
     commut: {
       fam: 'ops', p: { s: '0.5' }, nin: () => 3, nout: one, ins: () => ['1', 'c', '0'],
-      sim: (b, cx) => { const s = cx.P('s'), a = cx.inp(0), cc = cx.inp(1), d = cx.inp(2), o = cx.outp(0), y = cx.y; cx.zc(() => y[cc] - s); return { direct: true, out: () => { y[o] = y[cc] > s ? y[a] : y[d]; } }; },
+      sim: (b, cx) => { const s = cx.P('s'), a = cx.inp(0), cc = cx.inp(1), d = cx.inp(2), o = cx.outp(0), y = cx.y; cx.zc(() => y[cc] - s); return { direct: true, alg: true, nodif: 'derjump', out: () => { y[o] = y[cc] > s ? y[a] : y[d]; } }; },
     },
     integ: {
       fam: 'cont', p: { x0: '0', lim: false, lo: '0', hi: '1', reset: false, rv: '0' }, nin: (b) => (b.p.reset ? 2 : 1), nout: one, ins: (b) => (b.p.reset ? ['', '↺'] : ['']),
@@ -615,6 +763,7 @@
         return {
           out: (c) => { y[o] = c.x[xi]; },
           der: (c, dx) => { dx[xi] = di >= 0 && c.d[di] !== 0 ? 0 : y[u]; },
+          dif: () => ({ f: (c) => (di >= 0 && c.d[di] !== 0 ? 0 : y[u]), deps: [u] }),      // the derivative of an integral is what is integrated
           init: b.p.lim ? (c) => { if (c.x[xi] >= hi && y[u] > 0) c.d[di] = 1; else if (c.x[xi] <= lo && y[u] < 0) c.d[di] = -1; } : null,
         };
       },
@@ -626,21 +775,48 @@
       outs: (b) => (b.p.mode === 'lin' ? Array.from({ length: ssShape(b).nout }, (_, i) => (ssShape(b).nout > 1 ? 'y' + (i + 1) : 'y')) : ssShape(b).R.outputs),
       sim: ssSim,
     },
+    // d/dt. « exact »: the engine derives through the diagram (the derivative of an integrator's output is its
+    // input, that of a source is known, sums, gains, products and functions follow the chain rule): nothing is
+    // differenced in time, so the result does not depend on the step. « filt »: s/(τ·s + 1), for what has no
+    // derivative (noise, sampled signals, jumps). Never the difference over the last step.
+    deriv: {
+      fam: 'cont', p: { mode: 'exact', tau: '0.01' }, nin: one, nout: one,
+      sim: (b, cx) => {
+        const i = cx.inp(0), o = cx.outp(0), y = cx.y;
+        if (b.p.mode !== 'filt') return { direct: true, exact: { i, o }, nodif: 'dertwice', out: () => {} };
+        const tau = cx.P('tau');
+        if (!(tau > 0)) cx.err('positive', [], 'tau');
+        const xi = cx.state(0, '');
+        return {
+          direct: true, out: (c) => { y[o] = (y[i] - c.x[xi]) / tau; }, der: (c, dx) => { dx[xi] = (y[i] - c.x[xi]) / tau; },
+          init: (c) => { c.x[xi] = y[i]; },                       // starts on its input: no kick at t = 0
+          dif: (q, Dd) => { const d = Dd(0); return { f: (c) => (d.f(c) - (y[i] - c.x[xi]) / tau) / tau, deps: [i, ...d.deps] }; },
+        };
+      },
+    },
+    tf: { fam: 'cont', p: { num: '1', den: '1 0.4 1', ic: '' }, nin: one, nout: one, sim: tfSim },
+    // ---- sampled blocks: they change only at the instants k·Ts (Ts: one period for the whole diagram)
+    delay: { fam: 'disc', p: { n: '1', y0: '0' }, nin: one, nout: one, sim: (b, cx) => delaySim(b, cx, 1) },
+    delayn: { fam: 'disc', p: { n: '5', y0: '0' }, nin: one, nout: one, sim: (b, cx) => delaySim(b, cx, null) },
+    zoh: {
+      fam: 'disc', p: {}, nin: one, nout: one,
+      sim: (b, cx) => { const i = cx.inp(0), o = cx.outp(0), y = cx.y; cx.Ts(); const dm = cx.disc(0); cx.smp({ hold: (c) => { c.d[dm] = y[i]; } }); return { direct: true, pc: true, nodif: 'derdisc', out: (c) => { y[o] = c.d[dm]; } }; },
+    },
     sat: {
       fam: 'nl', p: { hi: '1', lo: '-1', sym: true }, nin: one, nout: one,
       chr: (b, cx) => { const [lo, hi] = satLim(b, cx); return { f: (u) => Math.min(hi, Math.max(lo, u)), kinks: [lo, hi] }; },
-      sim: (b, cx) => { const [lo, hi] = satLim(b, cx), i = cx.inp(0), o = cx.outp(0), y = cx.y; cx.zc(() => y[i] - hi); cx.zc(() => y[i] - lo); return { direct: true, out: () => { const u = y[i]; y[o] = u > hi ? hi : u < lo ? lo : u; } }; },
+      sim: (b, cx) => { const [lo, hi] = satLim(b, cx), i = cx.inp(0), o = cx.outp(0), y = cx.y; cx.zc(() => y[i] - hi); cx.zc(() => y[i] - lo); return { direct: true, alg: true, out: () => { const u = y[i]; y[o] = u > hi ? hi : u < lo ? lo : u; }, dif: (q, Dd) => { const d = Dd(0); return { f: (c) => (y[i] > lo && y[i] < hi ? d.f(c) : 0), deps: [i, ...d.deps] }; } }; },
     },
     dz: {
       fam: 'nl', p: { hi: '0.5', lo: '-0.5', sym: true }, nin: one, nout: one,
       chr: (b, cx) => { const [lo, hi] = satLim(b, cx); return { f: (u) => (u > hi ? u - hi : u < lo ? u - lo : 0), kinks: [lo, hi] }; },
-      sim: (b, cx) => { const [lo, hi] = satLim(b, cx), i = cx.inp(0), o = cx.outp(0), y = cx.y; cx.zc(() => y[i] - hi); cx.zc(() => y[i] - lo); return { direct: true, out: () => { const u = y[i]; y[o] = u > hi ? u - hi : u < lo ? u - lo : 0; } }; },
+      sim: (b, cx) => { const [lo, hi] = satLim(b, cx), i = cx.inp(0), o = cx.outp(0), y = cx.y; cx.zc(() => y[i] - hi); cx.zc(() => y[i] - lo); return { direct: true, alg: true, out: () => { const u = y[i]; y[o] = u > hi ? u - hi : u < lo ? u - lo : 0; }, dif: (q, Dd) => { const d = Dd(0); return { f: (c) => (y[i] > hi || y[i] < lo ? d.f(c) : 0), deps: [i, ...d.deps] }; } }; },
     },
-    sign: { fam: 'nl', p: {}, nin: one, nout: one, chr: () => ({ f: Math.sign, kinks: [0] }), sim: (b, cx) => { const i = cx.inp(0), o = cx.outp(0), y = cx.y; cx.zc(() => y[i]); return { direct: true, out: () => { y[o] = Math.sign(y[i]); } }; } },
-    abs: { fam: 'nl', p: {}, nin: one, nout: one, chr: () => ({ f: Math.abs, kinks: [0] }), sim: (b, cx) => { const i = cx.inp(0), o = cx.outp(0), y = cx.y; cx.zc(() => y[i]); return { direct: true, out: () => { y[o] = Math.abs(y[i]); } }; } },
+    sign: { fam: 'nl', p: {}, nin: one, nout: one, chr: () => ({ f: Math.sign, kinks: [0] }), sim: (b, cx) => { const i = cx.inp(0), o = cx.outp(0), y = cx.y; cx.zc(() => y[i]); return { direct: true, alg: true, nodif: 'derjump', out: () => { y[o] = Math.sign(y[i]); } }; } },
+    abs: { fam: 'nl', p: {}, nin: one, nout: one, chr: () => ({ f: Math.abs, kinks: [0] }), sim: (b, cx) => { const i = cx.inp(0), o = cx.outp(0), y = cx.y; cx.zc(() => y[i]); return { direct: true, alg: true, out: () => { y[o] = Math.abs(y[i]); }, dif: (q, Dd) => { const d = Dd(0); return { f: (c) => Math.sign(y[i]) * d.f(c), deps: [i, ...d.deps] }; } }; } },
     minmax: {
       fam: 'nl', p: { op: 'min' }, nin: () => 2, nout: one,
-      sim: (b, cx) => { const a = cx.inp(0), c2 = cx.inp(1), o = cx.outp(0), y = cx.y, mn = b.p.op !== 'max'; cx.zc(() => y[a] - y[c2]); return { direct: true, out: () => { y[o] = mn ? Math.min(y[a], y[c2]) : Math.max(y[a], y[c2]); } }; },
+      sim: (b, cx) => { const a = cx.inp(0), c2 = cx.inp(1), o = cx.outp(0), y = cx.y, mn = b.p.op !== 'max'; cx.zc(() => y[a] - y[c2]); return { direct: true, alg: true, out: () => { y[o] = mn ? Math.min(y[a], y[c2]) : Math.max(y[a], y[c2]); }, dif: (q, Dd) => { const d1 = Dd(0), d2 = Dd(1); return { f: (c) => ((mn ? y[a] <= y[c2] : y[a] >= y[c2]) ? d1.f(c) : d2.f(c)), deps: [a, c2, ...d1.deps, ...d2.deps] }; } }; },
     },
     relay: {
       fam: 'nl', p: { uh: '1', ul: '-1', yh: '1', yl: '0', init: 'low' }, nin: one, nout: one,
@@ -651,7 +827,7 @@
         const di = cx.disc(b.p.init === 'high' ? 1 : 0);
         cx.zc((c) => (c.d[di] ? -1 : y[i] - uh), 1, (c) => { c.d[di] = 1; });
         cx.zc((c) => (c.d[di] ? ul - y[i] : -1), 1, (c) => { c.d[di] = 0; });
-        return { direct: true, mode: (c) => c.d[di], out: (c) => { y[o] = c.d[di] ? yh : yl; }, init: (c) => { if (y[i] > uh) c.d[di] = 1; else if (y[i] < ul) c.d[di] = 0; } };
+        return { direct: true, alg: true, nodif: 'derjump', mode: (c) => c.d[di], out: (c) => { y[o] = c.d[di] ? yh : yl; }, init: (c) => { if (y[i] > uh) c.d[di] = 1; else if (y[i] < ul) c.d[di] = 0; } };
       },
     },
     table: {
@@ -662,7 +838,8 @@
         if (r.err) { cx.err(r.err.code, r.err.args, 'pts'); return { out: () => {} }; }
         const f = tableFn(r.pts, b.p.extrap);
         for (const p of r.pts) cx.zc(() => y[i] - p[0]);
-        return { direct: true, out: () => { y[o] = f(y[i]); } };
+        const slope = (u) => { const h = 1e-7 * Math.max(1, Math.abs(u)); return (f(u + h) - f(u - h)) / (2 * h); };
+        return { direct: true, alg: true, out: () => { y[o] = f(y[i]); }, dif: (q, Dd) => { const d = Dd(0); return { f: (c) => slope(y[i]) * d.f(c), deps: [i, ...d.deps] }; } };
       },
     },
     fric: {
@@ -689,12 +866,13 @@
       },
     },
   };
-  const FAMILIES = ['src', 'ops', 'cont', 'nl'];
+  const FAMILIES = ['src', 'ops', 'cont', 'disc', 'nl'];
   // what the palette offers: [type, preset of p]
   const PALETTE = {
     src: SRC_KINDS.map((k) => ['src', { kind: k }]),
     ops: [['sum', {}], ['gain', {}], ['prod', {}], ['div', {}], ['fn', {}], ['seuil', {}], ['commut', {}]],
-    cont: [['integ', {}], ['ss', {}]],
+    cont: [['integ', {}], ['deriv', {}], ['tf', {}], ['ss', {}]],
+    disc: [['delay', {}], ['delayn', {}], ['zoh', {}]],
     nl: [['sat', {}], ['dz', {}], ['relay', {}], ['fric', {}], ['table', {}], ['sign', {}], ['abs', {}], ['minmax', {}]],
   };
   function create(type, preset) {
@@ -709,12 +887,14 @@
     keep[old.kind] = old;
     const p = keep[kind] || Object.assign({ kind }, JSON.parse(JSON.stringify(SRC_DEF[kind])));
     if (!keep[kind] && amp != null && !isNum(amp)) { for (const k of ['after', 'high', 'H', 'C', 'A']) if (k in p) p[k] = amp; }
-    if (kind === 'formule' && !keep[kind]) p.fx = srcFormula(old.kind, old);
+    if (kind === 'formule' && !keep[kind]) p.fx = srcFormula(old.kind, old) || SRC_DEF.formule.fx;
     p.kind = kind;
     b.p = p;
   }
   const nin = (b) => DEFS[b.type].nin(b), nout = (b) => DEFS[b.type].nout(b);
+  /** Does the diagram hold a block that lives at the sampling instants (a delay, a hold, a noise)? */
+  const usesTs = (model) => model.blocks.some((b) => DEFS[b.type].fam === 'disc' || (b.type === 'src' && b.p.kind === 'bruit'));
 
-  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, polyTerms, polyText, noiseSeq, usesTs, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

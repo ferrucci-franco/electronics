@@ -302,6 +302,11 @@
     drawn.ng = groups.length + (row ? 'r' : '');
     $('#pvTime').classList.toggle('side', row);
     const runs = run.runs ? run.runs.filter((r) => r.res) : null, hi = run.runs ? run.runs[s.hi || 0] : null, one = list.length === 1;
+    // sampled signals are drawn as stairs; with « n° d'échantillon k » the axis reads k = t / Ts
+    const disc = new Map(run.sys.signals.map((z) => [z.idx, !!z.disc])), km = !!(s.model.sim.xk && run.sys.sampled), kx = km ? 1 / run.sys.Ts : 1;
+    const xMemo = new Map(), X = (T) => { if (kx === 1) return T; if (!xMemo.has(T)) xMemo.set(T, Float64Array.from(T, (v) => Math.round(v * kx * 1e9) / 1e9)); return xMemo.get(T); };
+    const kxChanged = drawn.kx !== undefined && (drawn.kx !== kx || drawn.km !== km);
+    drawn.kx = kx; drawn.km = km;
     groups.forEach((g, gi) => {
       const gd = gT[gi], cell = $('#cT' + gi);
       cell.hidden = false;
@@ -315,21 +320,22 @@
           runs.forEach((r, k) => {
             if (r === hi) return;
             const Y = r.res.Y[q.idx]; ext(Y);
-            data.push({ x: r.res.t, y: Y, type: 'scatter', mode: 'lines', line: { color: one ? swColor(run.runs.indexOf(r), run.runs.length, dark) : q.color, width: 1.2 }, opacity: one ? 0.85 : 0.3, showlegend: false, hoverinfo: 'skip' });
+            data.push({ x: X(r.res.t), y: Y, type: 'scatter', mode: 'lines', line: { color: one ? swColor(run.runs.indexOf(r), run.runs.length, dark) : q.color, width: 1.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, opacity: one ? 0.85 : 0.3, showlegend: false, hoverinfo: 'skip' });
           });
         }
         const res = run.res, Y = res.Y[q.idx]; ext(Y);
         const name = runs && one ? nm + ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : nm;
-        data.push({ x: res.t, y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(s.hi || 0, run.runs.length, dark) : q.color, width: runs ? 3 : 2.2 }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>t = %{x:.4g} s<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
-        corner.push(Object.assign(thin(res.t, Y, 12), { w: 1 }));
+        data.push({ x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(s.hi || 0, run.runs.length, dark) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
+        corner.push(Object.assign(thin(X(res.t), Y, 12), { w: 1 }));
       }
-      const last = row || gi === groups.length - 1, yr = span(lo, hiV, 0.08), xr = [0, te];
+      const last = row || gi === groups.length - 1, yr = span(lo, hiV, 0.08), xr = [0, te * kx];
       lay.xaxis.range = xr.slice(); lay.yaxis.range = yr.slice();
       lay.xaxis.showticklabels = last; lay.margin.b = last ? lay.margin.b : 10;
-      if (last) lay.xaxis.title = axTitle('t [s]', th);
+      if (last) lay.xaxis.title = axTitle(km ? 'k' : 't [s]', th);
       lay.yaxis.title = axTitle(g.sigs.length === 1 ? label(g.sigs[0]) : g.unit ? '[' + g.unit + ']' : '', th);
-      lay.shapes = [cursor(s.t, th, s.t < te - 1e-9 || s.playing)];
+      lay.shapes = [cursor(s.t * kx, th, s.t < te - 1e-9 || s.playing)];
       lay.legend = legend(xr, yr, corner, false, th, cell);
+      if (kxChanged) gd._bqFit = null;                       // (another axis: a zoom kept from the old one would mean nothing)
       lay.showlegend = g.sigs.length > 1 || !!runs;
       keepView(gd, lay, { x: xr, y: yr });
       root.Plotly.react(gd, data, lay, CFG);
@@ -338,15 +344,15 @@
       piT.setFitView(gd, { x: xr, y: yr });
     });
     for (let gi = groups.length; gi < 3; gi++) { const cell = $('#cT' + gi); if (!cell.hidden) { cell.hidden = true; } }
-    drawn.cur = { res: run.res, te, list, groups: groups.map((g, gi) => ({ gd: gT[gi], cell: $('#cT' + gi), sigs: g.sigs })) };
+    drawn.cur = { res: run.res, te, kx, km, list, groups: groups.map((g, gi) => ({ gd: gT[gi], cell: $('#cT' + gi), sigs: g.sigs })) };
   }
   /** What the cursors need: the result shown, its duration, the curves plotted and the plot each one is on. */
   plots.curCtx = () => drawn.cur || null;
-  function hookClick(gd) { gd.on('plotly_click', (ev) => { if (S().lay.player && ev && ev.points && ev.points[0] && isFinite(ev.points[0].x)) { stop(); setT(+ev.points[0].x); } }); }
+  function hookClick(gd) { gd.on('plotly_click', (ev) => { if (S().lay.player && ev && ev.points && ev.points[0] && isFinite(ev.points[0].x)) { stop(); setT(+ev.points[0].x / (drawn.kx || 1)); } }); }
 
   function fieldData(run, ix, iy, xr, yr, th) {
     const sys = run.sys, X = new Float64Array(2), dx = new Float64Array(2), xs = [], ys = [], NX = 17, NY = 12;
-    sys.c.d = []; sys.c.tlo = 0; sys.c.thi = Infinity;
+    sys.c.d = sys.d0.slice(); sys.c.tlo = 0; sys.c.thi = Infinity;
     const hx = (xr[1] - xr[0]) / NX, hy = (yr[1] - yr[0]) / NY, tt = Math.min(S().t, run.opt.tEnd);
     for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) {
       const gx = xr[0] + hx * (i + 0.5), gy = yr[0] + hy * (j + 0.5);
@@ -477,7 +483,7 @@
     if (run && run.res && visible()) {
       const th = theme(), tb = tab();
       try {
-        if (tb === 'time') gT.forEach((gd) => { if (gd.offsetParent !== null && gd.layout && gd.layout.shapes && gd.layout.shapes.length) root.Plotly.relayout(gd, { 'shapes[0].x0': s.t, 'shapes[0].x1': s.t, 'shapes[0].opacity': s.t < te - 1e-9 || s.playing ? 0.55 : 0 }); });
+        if (tb === 'time') gT.forEach((gd) => { if (gd.offsetParent !== null && gd.layout && gd.layout.shapes && gd.layout.shapes.length) root.Plotly.relayout(gd, { 'shapes[0].x0': s.t * (drawn.kx || 1), 'shapes[0].x1': s.t * (drawn.kx || 1), 'shapes[0].opacity': s.t < te - 1e-9 || s.playing ? 0.55 : 0 }); });
         else if (tb === 'phase' && drawn.ph && gP.layout && s.lay.player) {
           const o = s.lay.ph, z = o.zoom ? zoomRange(run) : null, fl = gP._fullLayout;
           const xr = z ? z.x : fl.xaxis.range, yr = z ? z.y : fl.yaxis.range, fr = phaseFrame(run, th, xr, yr, gP.parentNode);

@@ -5,7 +5,7 @@
   const BQ = root.BQ = root.BQ || {};
   const L = (fr, en, es) => [fr, en, es][BQ.langIndex ? BQ.langIndex() : 0];
   function mk(name) {
-    const m = { app: 'bloquitos', v: 1, name, nid: 1, blocks: [], wires: [], params: '', plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01' }, ui: { style: 'temporel', names: true, values: true } };
+    const m = { app: 'bloquitos', v: 1, name, nid: 1, blocks: [], wires: [], params: '', plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true } };
     let n = 0;
     const B = (type, p, x, y, extra) => { const b = BQ.blocks.create(type, p); Object.assign(b, { id: 'b' + (++n), x, y, flip: false, name: '', unit: '' }, extra || {}); m.blocks.push(b); return b; };
     const W = (a, b, i, o, extra) => { m.wires.push(Object.assign({ id: 'w' + (++n), from: [a.id, o || 0], to: [b.id, i || 0] }, extra || {})); };
@@ -221,6 +221,75 @@
     m.sim.tEnd = '25';
     return done();
   }
+  function transfert() {
+    const { m, B, W, done } = mk(L('Fonction de transfert', 'Transfer function', 'Función de transferencia'));
+    m.params = al([
+      ['% ' + L('Le masse – ressort – amortisseur, en un seul bloc', 'The mass – spring – damper, in one block', 'El masa – resorte – amortiguador, en un solo bloque')],
+      ['F = 10 [N]', L('force appliquée', 'applied force', 'fuerza aplicada')],
+      ['m = 2 [kg]', L('masse', 'mass', 'masa')],
+      ['c = 4 [N·s/m]', L('amortissement', 'damping', 'amortiguamiento')],
+      ['k = 40 [N/m]', L('raideur', 'stiffness', 'rigidez')],
+    ]);
+    const u = B('src', { kind: 'echelon', t0: '0.5', before: '0', after: 'F' }, 40, 80, { name: 'F', unit: 'N' });
+    const h = B('tf', { num: '1', den: 'm c k' }, 180, 70, { name: 'x', unit: 'm' });
+    const d = B('deriv', { mode: 'exact' }, 420, 80, { name: 'v', unit: 'm/s' });
+    W(u, h); W(h, d);
+    m.plots[0].sigs = [h.id + ':0', d.id + ':0'];
+    m.sim.tEnd = '6';
+    return done();
+  }
+  function echantillonne() {
+    const { m, B, W, done } = mk(L('Correcteur échantillonné', 'Sampled controller', 'Corrector muestreado'));
+    m.params = al([
+      ['% ' + L('Un premier ordre commandé par un calculateur', 'A first-order system driven by a computer', 'Un primer orden mandado por un calculador')],
+      ['r  = 1', L('consigne', 'set point', 'consigna')],
+      ['Kp = 3', L('gain du correcteur : essayez 8', 'gain of the controller: try 8', 'ganancia del corrector: pruebe 8')],
+      ['K  = 1', L('gain du procédé', 'gain of the process', 'ganancia del proceso')],
+      ['τ  = 2 [s]', L('constante de temps du procédé', 'time constant of the process', 'constante de tiempo del proceso')],
+    ]);
+    const r = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'r' }, 40, 80, { name: 'r' });
+    const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], name: 'e' });
+    const g = B('gain', { k: 'Kp' }, 240, 80);
+    const z = B('zoh', {}, 340, 80, { name: 'u' });
+    const h = B('tf', { num: 'K', den: 'τ 1' }, 440, 70, { name: 'y' });
+    W(r, s, 0); W(s, g); W(g, z); W(z, h); W(h, s, 1);
+    m.plots[0].sigs = [r.id + ':0', h.id + ':0', z.id + ':0'];
+    m.sim.tEnd = '12'; m.sim.Ts = '0.5';
+    return done();
+  }
+  function recurrence() {
+    const { m, B, W, done } = mk(L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'));
+    m.params = al([
+      ['% y[k+1] = a·y[k] + (1 − a)·u[k]'],
+      ['a = 0.8', L('mémoire : entre 0 et 1', 'memory: between 0 and 1', 'memoria: entre 0 y 1')],
+    ]);
+    const u = B('src', { kind: 'constante', C: '1' }, 40, 80, { name: 'u' });
+    const g = B('gain', { k: '1 - a' }, 150, 80);
+    const s = B('sum', { signs: '++' }, 270, 80, { pos: [180, 270] });
+    const d = B('delay', { y0: '0' }, 350, 80, { name: 'y' });
+    const ga = B('gain', { k: 'a' }, 350, 180, { flip: true });
+    W(u, g); W(g, s, 0); W(s, d); W(d, ga); W(ga, s, 1);
+    m.plots[0].sigs = [d.id + ':0'];
+    m.sim.tEnd = '25'; m.sim.Ts = '1'; m.sim.xk = true;
+    return done();
+  }
+  function bruitDerivee() {
+    const { m, B, W, done } = mk(L('Mesure bruitée et dérivée', 'Noisy measurement and derivative', 'Medida con ruido y derivada'));
+    m.params = al([
+      ['% ' + L('Dériver une mesure : pourquoi il faut filtrer', 'Deriving a measurement: why it must be filtered', 'Derivar una medida: por qué hay que filtrar')],
+      ['σ = 0.02', L('écart-type du bruit de mesure', 'standard deviation of the measurement noise', 'desviación estándar del ruido de medida')],
+      ['τ = 0.1 [s]', L('constante de temps de la dérivée filtrée : essayez 0.01', 'time constant of the filtered derivative: try 0.01', 'constante de tiempo de la derivada filtrada: pruebe 0.01')],
+    ]);
+    const x = B('src', { kind: 'sinus', A: '1', f: '0.5', mode: 'f', phi: '0', off: '0', t0: '0' }, 40, 60, { name: 'x' });
+    const n = B('src', { kind: 'bruit', law: 'gauss', mean: '0', sigma: 'σ', seed: '1' }, 40, 180, { name: 'n' });
+    const s = B('sum', { signs: '++' }, 180, 180, { pos: [180, 90], name: 'mesure' });
+    const de = B('deriv', { mode: 'exact' }, 380, 60, { name: 'dx_exacte' });
+    const df = B('deriv', { mode: 'filt', tau: 'τ' }, 380, 180, { name: 'dx_filtrée' });
+    W(x, de); W(n, s, 0); W(x, s, 1); W(s, df);
+    m.plots[0].sigs = [de.id + ':0', df.id + ':0'];
+    m.sim.tEnd = '6'; m.sim.Ts = '0.01';
+    return done();
+  }
   const LIST = [
     { id: 'msd', build: msd, title: () => L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador'), desc: () => L('Le schéma-bloc de base : deux intégrateurs, deux retours. Dépassement, ξ et ω₀.', 'The basic block diagram: two integrators, two feedbacks. Overshoot, ξ and ω₀.', 'El esquema básico: dos integradores, dos realimentaciones. Sobreimpulso, ξ y ω₀.') },
     { id: 'rc', build: rc, title: () => L('Circuit RC et créneau', 'RC circuit and square wave', 'Circuito RC y onda cuadrada'), desc: () => L('Un premier ordre : la constante de temps τ = RC, avec des unités électriques.', 'A first-order system: the time constant τ = RC, with electrical units.', 'Un primer orden: la constante de tiempo τ = RC, con unidades eléctricas.') },
@@ -231,6 +300,10 @@
     { id: 'ressort', build: ressort, title: () => L('Ressort à butée', 'Hardening spring', 'Resorte con tope'), desc: () => L('Masse – ressort – amortisseur avec un ressort non linéaire : sa raideur augmente et l\'allongement ne dépasse jamais x_max.', 'Mass – spring – damper with a non-linear spring: its stiffness grows and the stretch never exceeds x_max.', 'Masa – resorte – amortiguador con un resorte no lineal: su rigidez aumenta y el alargamiento nunca supera x_max.') },
     { id: 'deuxblocs', build: deuxBlocs, title: () => L('Deux masses, trois ressorts', 'Two masses, three springs', 'Dos masas, tres resortes'), desc: () => L('Deux masses entre deux murs, reliées par trois ressorts, avec frottement visqueux et une force sur la première : le schéma-bloc complet.', 'Two masses between two walls, joined by three springs, with viscous friction and a force on the first one: the full block diagram.', 'Dos masas entre dos paredes, unidas por tres resortes, con rozamiento viscoso y una fuerza sobre la primera: el diagrama de bloques completo.') },
     { id: 'deuxmasses', build: deuxMasses, title: () => L('Deux masses couplées (équations)', 'Two coupled masses (equations)', 'Dos masas acopladas (ecuaciones)'), desc: () => L('Quatre états écrits en équations : deux modes propres et des battements.', 'Four states written as equations: two modes and beats.', 'Cuatro estados escritos como ecuaciones: dos modos propios y batidos.') },
+    { id: 'transfert', build: transfert, title: () => L('Fonction de transfert', 'Transfer function', 'Función de transferencia'), desc: () => L('Le même second ordre en un seul bloc, donné par ses coefficients : H(s) et l\'équation différentielle. Sa vitesse par une dérivée exacte.', 'The same second-order system in one block, given by its coefficients: H(s) and the differential equation. Its speed by an exact derivative.', 'El mismo segundo orden en un solo bloque, dado por sus coeficientes: H(s) y la ecuación diferencial. Su velocidad por una derivada exacta.') },
+    { id: 'echantillonne', build: echantillonne, title: () => L('Correcteur échantillonné', 'Sampled controller', 'Corrector muestreado'), desc: () => L('Un procédé continu commandé toutes les Ts secondes à travers un bloqueur : la commande en escalier, et l\'effet de Kp et de Ts sur la stabilité.', 'A continuous process driven every Ts seconds through a hold: the staircase command, and the effect of Kp and Ts on stability.', 'Un proceso continuo mandado cada Ts segundos a través de un retenedor: el mando en escalera, y el efecto de Kp y de Ts sobre la estabilidad.') },
+    { id: 'recurrence', build: recurrence, title: () => L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'), desc: () => L('Un schéma purement discret, y[k+1] = a·y[k] + (1 − a)·u[k], tracé en fonction du numéro d\'échantillon k.', 'A purely discrete diagram, y[k+1] = a·y[k] + (1 − a)·u[k], plotted against the sample number k.', 'Un esquema puramente discreto, y[k+1] = a·y[k] + (1 − a)·u[k], trazado en función del número de muestra k.') },
+    { id: 'bruit', build: bruitDerivee, title: () => L('Mesure bruitée et dérivée', 'Noisy measurement and derivative', 'Medida con ruido y derivada'), desc: () => L('Une mesure avec du bruit : sa dérivée filtrée comparée à la dérivée exacte du signal. Le compromis du choix de τ.', 'A measurement with noise: its filtered derivative compared with the exact derivative of the signal. The trade-off in choosing τ.', 'Una medida con ruido: su derivada filtrada comparada con la derivada exacta de la señal. El compromiso al elegir τ.') },
   ];
   BQ.examples = { list: () => LIST };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;

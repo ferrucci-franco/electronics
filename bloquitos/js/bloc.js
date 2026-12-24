@@ -67,7 +67,15 @@
     const A = app(), run = A.run, te = run.opt.tEnd, pts = [];
     let breaks = [];
     const kind = b.p.kind, i = run.res && !run.res.error ? sigIdx(b, 0) : -1;
-    if (kind !== 'formule') {
+    if (kind === 'bruit') {
+      // the very sequence the simulation will use (same seed), as stairs of width Ts
+      const Ts = tsNum(), un = b.p.law === 'unif', Pn = un ? { lo: numP(b, 'lo'), hi: numP(b, 'hi') } : { mean: numP(b, 'mean'), sigma: numP(b, 'sigma') }, seed = numP(b, 'seed');
+      if (isFinite(Ts) && isFinite(seed) && Object.values(Pn).every(isFinite) && (un ? Pn.lo < Pn.hi : Pn.sigma >= 0)) {
+        const n = Math.min(600, Math.floor(te / Ts * (1 + 1e-9)) + 1), sq = BL.noiseSeq(un ? 'unif' : 'gauss', Pn, seed, n);
+        sq.forEach((v, k) => { pts.push([k * Ts, v]); pts.push([Math.min(te, (k + 1) * Ts), v]); });
+      }
+    }
+    if (kind !== 'formule' && kind !== 'bruit') {
       const Pn = {};
       for (const [k] of BL.SRC_FIELDS[kind]) { if (k === 'one') continue; if (k === 'fT') Pn.per = b.p.mode === 'T' ? numP(b, 'T') : 1 / numP(b, 'f'); else Pn[k] = numP(b, k); }
       const sh = Object.values(Pn).every(isFinite) ? BL.srcShape(kind, Pn, !!b.p.one) : { err: 1 };
@@ -154,6 +162,14 @@
   // Editors
   // ---------------------------------------------------------------------------------------------------
   const SRC_RANGE = { r: [1, 99, 1], phi: [-180, 180, 1] };
+  /** The sampling period of the diagram: its number, or NaN. */
+  const tsNum = () => { const m = S().model, r = P.evalExpr(String(m.sim.Ts != null && String(m.sim.Ts).trim() !== '' ? m.sim.Ts : '0.1'), vals()); return r.err || r.v.m || !(r.v.s > 0) ? NaN : r.v.s; };
+  /** The row of Ts in the editor of a sampled block: there is one Ts for the whole diagram, set from any of them. */
+  function tsRow() {
+    const m = S().model, src = m.sim.Ts == null ? '' : String(m.sim.Ts), v = tsNum(), e = app().run.errors.find((x) => x.sim === 'Ts');
+    const hint = e || !isFinite(v) ? `<span class="e">✕ ${esc(t(e ? 'err_' + e.code : 'err_tsbad'))}</span>` : !BL.isNum(src || '0.1') ? `<span>= ${esc(BQ.fmt(v))} s</span>` : '';
+    return `<div class="row${e || !isFinite(v) ? ' err' : ''}"><label>${esc(t('ts_lab'))}</label><div class="rf"><input class="fld mono" data-k="sim-Ts" data-sim="Ts" value="${esc(src)}" placeholder="0.1" spellcheck="false" autocapitalize="off" autocomplete="off"><span class="un">s</span></div><div class="rhint" data-live="rh-Ts">${hint}</div></div><p class="muted small">${esc(t('ts_note'))}</p>`;
+  }
   function srcEditor(b) {
     const kind = b.p.kind, U = b.unit || '';
     const chips = `<div class="kinds">${BL.SRC_KINDS.map((k) => `<button data-kind="${k}" class="${k === kind ? 'on' : ''}" title="${esc(t('src_' + k))}">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="30" height="20"><path d="${D.ICON[k]}"/></svg>`}<span>${esc(t('src_' + k))}</span></button>`).join('')}</div>`;
@@ -166,6 +182,11 @@
         + `<div class="rhint" data-live="rh-fx">${err ? `<span class="e">✕ ${esc(app().errText(err))}</span>` : ''}</div>`
         + `<p class="muted small">${esc(t('fx_help'))}</p><button class="btn sm fxbtn" data-fxhelp="fx">ƒ ${esc(t('fx_open'))}</button>`
         + `<div class="pop${S().ed.comp && S().ed.compFor === 'fx' ? ' on' : ''}" data-live="pop">${S().ed.comp && S().ed.compFor === 'fx' ? TE.popupHTML(S().ed.comp, S().ed.compSel || 0, t) : ''}</div>`;
+    } else if (kind === 'bruit') {
+      const un = b.p.law === 'unif';
+      rows = seg(b, 'law', [['gauss', t('noise_gauss')], ['unif', t('noise_unif')]])
+        + (un ? row(b, 'lo', { label: esc(t('sf_lo')), unit: U }) + row(b, 'hi', { label: esc(t('sf_hi')), unit: U }) : row(b, 'mean', { label: esc(t('sf_mean')), unit: U }) + row(b, 'sigma', { label: esc(t('sf_sigma')), unit: U }))
+        + row(b, 'seed', { label: esc(t('sf_seed')), expr: true }) + `<p class="muted small">${esc(t('noise_seed_note'))}</p>` + tsRow() + `<p class="muted small">${esc(t('noise_ts_note'))}</p>`;
     } else {
       for (const [k, u] of BL.SRC_FIELDS[kind]) {
         const unit = u === 'U' ? U : u === 'U/s' ? (U ? U + '/s' : '') : u;
@@ -175,7 +196,7 @@
         else rows += row(b, k, { label: esc(t('sf_' + k)), unit, range: SRC_RANGE[k] });
       }
     }
-    const pv = srcPreview(b), fm = kind === 'formule' ? '' : BL.srcFormula(kind, b.p);
+    const pv = srcPreview(b), fm = kind === 'formule' || kind === 'bruit' ? '' : BL.srcFormula(kind, b.p);
     // the kind of signal and what it is; then what is set; then the curve that results
     const curve = `<div class="fsec"><h4>${esc(t('src_curve'))}</h4></div><div data-live="srcpv">${pv.svg}</div>`;
     // a formula is written, then its curve is read; values tuned with sliders keep the curve just above them, in view while a slider moves
@@ -186,7 +207,7 @@
   /** The eight kinds of source, each with its drawing, what it is and what is set. */
   function srcHelp() {
     app().modal(`<div class="mhead"><h2>${esc(t('srch_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
-      <div class="shelp"><p>${esc(t('srch_intro'))}</p>${BL.SRC_KINDS.map((k) => `<div class="shm srck"><div class="srci">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="44" height="29"><path d="${D.ICON[k]}"/></svg>`}</div><div><b>${esc(t('src_' + k))}</b><p>${esc(t('srcd_' + k))}</p>${k === 'formule' ? '' : `<p class="muted">${esc(t('srch_set'))} ${BL.SRC_FIELDS[k].filter(([f]) => f !== 'one').map(([f]) => esc(f === 'fT' ? t('sf_f') + ' / ' + t('sf_T') : t('sf_' + f))).join(' · ')}</p>`}</div></div>`).join('')}
+      <div class="shelp"><p>${esc(t('srch_intro'))}</p>${BL.SRC_KINDS.map((k) => `<div class="shm srck"><div class="srci">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="44" height="29"><path d="${D.ICON[k]}"/></svg>`}</div><div><b>${esc(t('src_' + k))}</b><p>${esc(t('srcd_' + k))}</p>${k === 'formule' ? '' : `<p class="muted">${esc(t('srch_set'))} ${(k === 'bruit' ? ['mean', 'sigma', 'lo', 'hi', 'seed'].map((f) => [f]) : BL.SRC_FIELDS[k]).filter(([f]) => f !== 'one').map(([f]) => esc(f === 'fT' ? t('sf_f') + ' / ' + t('sf_T') : t('sf_' + f))).join(' · ')}${k === 'bruit' ? ' · Ts' : ''}</p>`}</div></div>`).join('')}
       <p>${esc(t('srch_more'))}</p></div>`);
   }
   function sumEditor(b) {
@@ -345,8 +366,30 @@
     return { nl: text() };
   }
   const ssApply = (b, patch, key) => { if (!patch || Object.keys(patch).every((k) => patch[k] === b.p[k])) return false; app().edit(t('act_edit'), () => { Object.assign(b.p, patch); }, key || null, key ? undefined : { hard: true }); return true; };
+  /** The name of the signal that enters input i of a block (for the equations written with real names), or a default. */
+  const inName = (b, i, dflt) => { const w = S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === i), src = w && app().block(w.from[0]); return src && src.name && BL.nout(src) === 1 ? src.name : dflt; };
+  const polyHTML = (terms, sym) => { const T = BL.polyTerms(terms); if (!T.length) return '0'; return T.map((q2, i) => { const sy = sym(q2.k), body = q2.coef && sy ? esc(q2.coef) + '·' + sy : esc(q2.coef) || sy || '1'; return (i ? (q2.neg ? ' − ' : ' + ') : q2.neg ? '−' : '') + body; }).join(''); };
+  const symSH = (k) => (k === 0 ? '' : '<i>s</i>' + (k > 1 ? '<sup>' + k + '</sup>' : ''));
+  const symDH = (nm) => (k) => nm + (k <= 3 ? '′'.repeat(k) : '<sup>(' + k + ')</sup>');
+  /** Transfer function: the two lists of coefficients, then the two writings of the same system, side by side. */
+  function tfEditor(b) {
+    const I = BL.tfInfo(b.p, null), ok = I.num && I.den, yN = D.nameHTML(b.name || 'y'), uN = D.nameHTML(inName(b, 0, 'u'));
+    const shown = ok ? `<div class="tfcard"><h4>${esc(t('tf_t_h'))}</h4><div class="tfh"><span>H(<i>s</i>) =</span><span class="tffr"><span>${polyHTML(I.num, symSH)}</span><span>${polyHTML(I.den, symSH)}</span></span></div>
+        <h4>${esc(t('tf_t_ode'))}</h4><div class="tfode">${polyHTML(I.den, symDH(yN))} = ${polyHTML(I.num, symDH(uN))}</div><p class="muted small">${esc(t('tf_same'))}</p></div>` : '';
+    const n = ok ? I.n : 0, names = Array.from({ length: Math.min(n, 4) }, (_, k) => D.dispName(b.name || 'y') + '′'.repeat(k) + '(0)').join(', ') + (n > 4 ? '…' : '');
+    const ic = !ok || n === 0 ? '' : I.m === 0 ? row(b, 'ic', { label: esc(t('tf_ic')), expr: true }).replace('data-bp="ic"', `data-bp="ic" placeholder="${esc(t('tf_ic_ph'))}"`) + `<p class="muted small">${esc(t('tf_ic_hint', names))}</p>` : `<p class="muted small">${esc(t('tf_ic_no'))}</p>`;
+    return row(b, 'num', { label: esc(t('tf_num')), expr: true }) + row(b, 'den', { label: esc(t('tf_den')), expr: true }) + `<p class="muted small">${esc(t('tf_hint'))}</p><div data-live="tfshown">${shown}</div>${ic}`;
+  }
+  const derEditor = (b) => {
+    const filt = b.p.mode === 'filt', e = errsOf(b).find((x) => /^der/.test(x.code) && x.block === b.id);
+    return seg(b, 'mode', [['exact', t('der_exact')], ['filt', t('der_filt')]]) + `<p class="bdesc kd">${esc(t(filt ? 'der_filt_d' : 'der_exact_d'))}</p>`
+      + (filt ? row(b, 'tau', { label: esc(t('lab_tau')), unit: 's' }) : e ? `<button class="fix sec" data-bact="tofilt">${esc(t('der_tofilt'))}</button>` : '');
+  };
   const EDIT = {
-    src: srcEditor, sum: sumEditor, ss: ssEditor,
+    src: srcEditor, sum: sumEditor, ss: ssEditor, tf: tfEditor, deriv: derEditor,
+    delay: (b) => row(b, 'y0', { label: esc(t('lab_y0')), unit: b.unit }) + tsRow(),
+    delayn: (b) => row(b, 'n', { label: esc(t('lab_dn')), expr: true }) + row(b, 'y0', { label: esc(t('lab_y0')), unit: b.unit }) + tsRow(),
+    zoh: () => tsRow(),
     gain: (b) => row(b, 'k', { label: esc(t('lab_gain')) }),
     prod: () => '', div: () => '',
     fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true }) + `<button class="btn sm fxbtn" data-fxhelp="f">ƒ ${esc(t('fx_open'))}</button>`,
@@ -499,6 +542,7 @@
     if ((el = q('[data-bact]'))) {
       const a = el.dataset.bact;
       if (a === 'toformula') A.edit(t('src_toformula'), () => BL.setSrcKind(b, 'formule'), null, { hard: true });
+      else if (a === 'tofilt') A.edit(t('act_edit'), () => { b.p.mode = 'filt'; }, null, { hard: true });
       else if (a === 'addin') { if (b.p.signs.length < (b.p.shape === 'rect' ? 8 : 7)) A.edit(t('sum_add'), () => { b.p.signs += '+'; b.pos = D.sumPos(b); }, null, { hard: true }); }
       return true;
     }

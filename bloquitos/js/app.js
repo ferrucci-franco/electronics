@@ -20,7 +20,7 @@
   app.blank = () => ({
     app: 'bloquitos', v: 1, name: t('untitled'), nid: 1, blocks: [], wires: [], params: '',
     sweep: { on: false, key: '', mode: 'plage', from: 1, to: 10, n: 8, log: false, txt: '' },
-    plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01' }, ui: { style: 'temporel', names: true, values: true },
+    plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true },
   });
   app.normalize = (m) => {
     const b = app.blank();
@@ -244,7 +244,7 @@
   app.selWire = () => (S.sel.length === 1 && S.sel[0].w ? S.model.wires.find((w) => w.id === S.sel[0].w) : null);
   let toastT = 0;
   app.toast = (msg) => { const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); };
-  app.errText = (e) => (e ? BQ.t('err_' + e.code, ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.args || [])) : '');
+  app.errText = (e) => (e ? BQ.t('err_' + e.code, ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])) : '');
 
   app.renderHeader = () => {
     const u = $('#btnUndo'), r = $('#btnRedo');

@@ -75,14 +75,15 @@
 
   // ---------------------------------------------------------------- state
   const sigOf = (cx, which) => { const k = which === 'a' ? C.ka : C.kb; return cx.list.find((q) => q.key === k) || null; };
-  const clampX = (cx, x) => Math.max(0, Math.min(cx.te, x));
+  const kxOf = (cx) => cx.kx || 1, clampX = (cx, x) => Math.max(0, Math.min(cx.te * kxOf(cx), x));
   /** Brings the state in line with what is plotted: curves that still exist, instants inside the simulation. */
   function settle(cx) {
     if (!cx.list.length) return false;
+    if (C.kx !== kxOf(cx) || C.km !== !!cx.km) { C.kx = kxOf(cx); C.km = !!cx.km; C.a = C.b = null; }        // (the axis changed between t and k: the cursors start again)
     if (!sigOf(cx, 'a')) C.ka = cx.list[0].key;
     if (!sigOf(cx, 'b')) C.kb = C.ka;
-    const g = cx.groups[0], xa = g && g.gd._fullLayout && g.gd._fullLayout.xaxis, r = xa && xa.range ? [Math.max(0, +xa.range[0]), Math.min(cx.te, +xa.range[1])] : [0, cx.te];
-    const span = r[1] > r[0] ? r : [0, cx.te];
+    const g = cx.groups[0], xa = g && g.gd._fullLayout && g.gd._fullLayout.xaxis, r = xa && xa.range ? [Math.max(0, +xa.range[0]), Math.min(cx.te * kxOf(cx), +xa.range[1])] : [0, cx.te * kxOf(cx)];
+    const span = r[1] > r[0] ? r : [0, cx.te * kxOf(cx)];
     if (!Number.isFinite(C.a)) C.a = span[0] + 0.25 * (span[1] - span[0]);
     if (!Number.isFinite(C.b)) C.b = span[0] + 0.75 * (span[1] - span[0]);
     C.a = clampX(cx, C.a); C.b = clampX(cx, C.b);
@@ -107,7 +108,7 @@
       if (px < f.left - 0.5 || px > f.right + 0.5) continue;
       parts.push(`<div class="curln curln-${it.k}${it.k === 'b' && same ? ' dash' : ''}" style="left:${px.toFixed(1)}px;top:${f.top.toFixed(1)}px;height:${Math.max(0, f.bottom - f.top).toFixed(1)}px;border-left-color:${it.s.color}"></div>`);
       if (g.sigs.some((q) => q.key === it.s.key)) {
-        const y = f.top + f.ya.d2p(cur.valueAt(cx.res.t, cx.res.Y[it.s.idx], it.x));
+        const y = f.top + f.ya.d2p(cur.valueAt(cx.res.t, cx.res.Y[it.s.idx], it.x / kxOf(cx)));
         if (isFinite(y) && y >= f.top - 0.5 && y <= f.bottom + 0.5) { dotY[it.k] = y; dots.push(`<div class="curdot curdot-${it.k}" style="left:${px.toFixed(1)}px;top:${y.toFixed(1)}px;background:${it.s.color}"></div>`); }
       }
     }
@@ -126,15 +127,17 @@
   const num = (v) => (v === Infinity ? '∞' : v === -Infinity ? '−∞' : isFinite(v) ? esc(BQ.fmt(v, 5)).replace('-', '−') : '—');
   function reading(cx) {
     const sa = sigOf(cx, 'a'), sb = sigOf(cx, 'b'), T = cx.res.t;
-    const ya = sa ? cur.valueAt(T, cx.res.Y[sa.idx], C.a) : NaN, yb = sb ? cur.valueAt(T, cx.res.Y[sb.idx], C.b) : NaN;
+    const kx = kxOf(cx), ya = sa ? cur.valueAt(T, cx.res.Y[sa.idx], C.a / kx) : NaN, yb = sb ? cur.valueAt(T, cx.res.Y[sb.idx], C.b / kx) : NaN;
     const dt = C.b - C.a, dy = yb - ya, sameUnit = !!sa && !!sb && (sa.unit || '') === (sb.unit || '');
-    return { sa, sb, ya, yb, dt, dy, sameUnit, slope: dt !== 0 ? dy / dt : NaN, inv: dt !== 0 ? 1 / Math.abs(dt) : Infinity };
+    return { sa, sb, ya, yb, dt, dy, sameUnit, k: !!cx.km, slope: dt !== 0 ? dy / dt : NaN, inv: dt !== 0 ? 1 / Math.abs(dt) : Infinity };
   }
   function fillValues(cx) {
     const box = document.getElementById('curBox'); if (!box) return;
     const r = reading(cx), D = BQ.draw, nm = (s) => (s ? D.nameHTML(s.name) : 'y');
-    const row = (s, x, y) => `<span>t = ${num(x)} s</span><span>${nm(s)} = ${num(y)}${unitOf(s)}</span>`;
+    const row = (s, x, y) => `<span>${r.k ? 'k = ' + num(x) : 't = ' + num(x) + ' s'}</span><span>${nm(s)} = ${num(y)}${unitOf(s)}</span>`;
     const du = r.sameUnit ? unitOf(r.sa) : '', su = r.sameUnit ? ' ' + esc((r.sa.unit || '') + '/s') : '';
+    // on the axis of sample numbers: the gap in samples and the change of value; no slope nor frequency
+    if (r.k) { const put2 = (id, h) => { const el = box.querySelector('#' + id); if (el) el.innerHTML = h; }; put2('curVa', row(r.sa, C.a, r.ya)); put2('curVb', row(r.sb, C.b, r.yb)); put2('curVd', `<span><b>Δk</b> = ${num(r.dt)}</span><span><b>Δy</b> = ${num(r.dy)}${du}</span>`); return; }
     const put = (id, h) => { const el = box.querySelector('#' + id); if (el) el.innerHTML = h; };
     put('curVa', row(r.sa, C.a, r.ya)); put('curVb', row(r.sb, C.b, r.yb));
     put('curVd', `<span><b>Δt</b> = ${num(r.dt)} s</span><span><b>Δy</b> = ${num(r.dy)}${du}</span><span><b>Δy/Δt</b> = ${num(r.slope)}${su}</span><span><b>1/Δt</b> = ${num(r.inv)} Hz</span>`);
@@ -142,6 +145,7 @@
   cur.readingText = () => {
     const cx = ctx(); if (!cx || !settle(cx)) return '';
     const r = reading(cx), f = (v) => (isFinite(v) ? BQ.fmt(v, 6) : String(v)), u = (s) => (s && s.unit ? ' ' + s.unit : ''), n = (s) => (s ? s.name : 'y');
+    if (r.k) return [`A\tk = ${f(C.a)}\t${n(r.sa)} = ${f(r.ya)}${u(r.sa)}`, `B\tk = ${f(C.b)}\t${n(r.sb)} = ${f(r.yb)}${u(r.sb)}`, `Δk = ${f(r.dt)}`, `Δy = ${f(r.dy)}${r.sameUnit ? u(r.sa) : ''}`].join('\n');
     return [`A\tt = ${f(C.a)} s\t${n(r.sa)} = ${f(r.ya)}${u(r.sa)}`, `B\tt = ${f(C.b)} s\t${n(r.sb)} = ${f(r.yb)}${u(r.sb)}`,
       `Δt = ${f(r.dt)} s`, `Δy = ${f(r.dy)}${r.sameUnit ? u(r.sa) : ''}`, `Δy/Δt = ${f(r.slope)}${r.sameUnit ? ' ' + (r.sa.unit || '') + '/s' : ''}`, `1/Δt = ${f(r.inv)} Hz`].join('\n');
   };
@@ -200,7 +204,7 @@
     const cx = ctx(), f = cx && frameOf(drag.gd); if (!f) return;
     const x = xOf(f, pt(e).clientX - drag.gd.getBoundingClientRect().left); if (!isFinite(x)) return;
     drag.x = x;
-    if (drag.pair) { let d = x - drag.x0; d = Math.max(-Math.min(drag.a0, drag.b0), Math.min(cx.te - Math.max(drag.a0, drag.b0), d)); C.a = drag.a0 + d; C.b = drag.b0 + d; }
+    if (drag.pair) { let d = x - drag.x0; d = Math.max(-Math.min(drag.a0, drag.b0), Math.min(cx.te * kxOf(cx) - Math.max(drag.a0, drag.b0), d)); C.a = drag.a0 + d; C.b = drag.b0 + d; }
     else C[drag.which] = clampX(cx, x);
     refresh();
   }
@@ -243,12 +247,13 @@
   function step(which, dir) {
     const cx = ctx(); if (!cx || !settle(cx)) return false;
     const s = sigOf(cx, which); if (!s) return false;
-    const x = cur.findTarget(cx.res.t, cx.res.Y[s.idx], C[which], C.step, dir);
-    if (x == null) return false;
+    const xt = cur.findTarget(cx.res.t, cx.res.Y[s.idx], C[which] / kxOf(cx), C.step, dir);
+    if (xt == null) return false;
+    const x = xt * kxOf(cx);
     C[which] = clampX(cx, x);
     // a cursor stepped out of the view brings the view with it
     const g = cx.groups[0], f = g && frameOf(g.gd);
-    if (f && f.xa.range && (C[which] < f.xa.range[0] || C[which] > f.xa.range[1]) && root.Plotly) { const w = f.xa.range[1] - f.xa.range[0], lo = Math.max(0, Math.min(cx.te - w, C[which] - w / 2)); root.Plotly.relayout(g.gd, { 'xaxis.range': [lo, lo + w] }); }
+    if (f && f.xa.range && (C[which] < f.xa.range[0] || C[which] > f.xa.range[1]) && root.Plotly) { const w = f.xa.range[1] - f.xa.range[0], lo = Math.max(0, Math.min(cx.te * kxOf(cx) - w, C[which] - w / 2)); root.Plotly.relayout(g.gd, { 'xaxis.range': [lo, lo + w] }); }
     refresh();
     return true;
   }

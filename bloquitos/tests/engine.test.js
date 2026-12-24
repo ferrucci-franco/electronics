@@ -129,7 +129,7 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   M = mk({ kind: 'formule', fx: 'F*step(t - 1) - F*step(t - 4) + (t > 6)*2' }); r = run(M); near('formula: integral', r.at(M.i, 8), 34, 1e-8);
   truthy('formula: events found at 1, 4, 6', [1, 4, 6].every((v) => r.res.events.some((e) => Math.abs(e.t - v) < 1e-9)));
   for (const kind of BQ.blocks.SRC_KINDS) {
-    if (kind === 'formule') continue;
+    if (kind === 'formule' || kind === 'bruit') continue;      // (a noise is a sequence, not a formula of t)
     const p = Object.assign({ kind }, BQ.blocks.SRC_DEF[kind], { t0: '0.7' }); const a = mk(p, 5), ra = run(a);
     const b = mk({ kind: 'formule', fx: BQ.blocks.srcFormula(kind, p) }, 5), rb = run(b);
     near('equivalent formula of ' + kind, rb.at(b.i, 5), ra.at(a.i, 5), 1e-6);

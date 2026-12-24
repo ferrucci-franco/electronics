@@ -594,6 +594,8 @@
       <div class="row3"><label>${esc(t('sim_tend'))}</label><input class="fld" data-k="sim-tEnd" data-sim="tEnd" value="${esc(m.sim.tEnd)}"><span class="un">s</span></div>
       <div class="row3"><label>${esc(t('sim_dt'))}</label><input class="fld" data-k="sim-dt" data-sim="dt" value="${esc(m.sim.dt || '')}" placeholder="${esc(t('sim_dtauto'))}" inputmode="decimal"><span class="un">s</span></div>
       <p class="muted small" data-live="simdt">${res && res.dt ? esc(t('sim_dtnote', BQ.fmt(res.dt, 4), res.t.length)) + (opt.dt > 0 && Math.abs(res.dt - opt.dt) > 1e-9 * opt.dt ? ' ' + esc(t('sim_dtclamp')) : '') : esc(t('sim_dtwhy'))}</p>
+      <div data-live="simts">${BQ.blocks.usesTs(m) ? `<div class="row3"><label>${esc(t('ts_lab'))}</label><input class="fld" data-k="sim-Ts" data-sim="Ts" value="${esc(m.sim.Ts == null ? '' : m.sim.Ts)}" placeholder="0.1"><span class="un">s</span></div>
+        <div class="row3"><label>${esc(t('sim_xk'))}</label><div class="seg sm"><button data-simxk="0" class="${m.sim.xk ? '' : 'on'}">${esc(t('sim_xk_t'))}</button><button data-simxk="1" class="${m.sim.xk ? 'on' : ''}">${esc(t('sim_xk_k'))}</button></div><span></span></div>${m.sim.xk ? `<p class="muted small">${esc(t('sim_xk_note'))}</p>` : ''}` : ''}</div>
       <div class="row3"><label>${esc(t('sim_method'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></label><div class="seg sm" data-live="meth">${meth}</div><span></span></div>
       <div data-live="simh">${m.sim.method !== 'auto' ? `<div class="row3"><label>${esc(t('sim_h'))}</label><input class="fld" data-k="sim-h" data-sim="h" value="${esc(m.sim.h)}"><span class="un">s</span></div><p class="muted small">${esc(t('sim_hnote'))}</p>` : `<p class="muted small">${esc(t('sim_autonote'))}</p>`}</div>
       <div class="kv" data-live="simstats">${res ? `<span>${esc(t('sim_stats'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></span><b>${esc(t('sim_statsv', res.stats.steps, t(res.events.length === 1 ? 'sim_ev1' : 'sim_evn', res.events.length), BQ.fmt(run.ms, 2)))}</b>` : ''}</div>
@@ -604,6 +606,7 @@
   panel.on('click', (e) => {
     const A = app(), el = e.target.closest('[data-method]');
     if (el) { A.edit(t('sim_method'), (m) => { m.sim.method = el.dataset.method; }); return true; }
+    { const xk = e.target.closest('[data-simxk]'); if (xk) { A.edit(t('act_simcfg'), (m) => { m.sim.xk = xk.dataset.simxk === '1'; }); return true; } }
     if (e.target.closest('[data-fold=dyn]')) { S().ed.dynOpen = !S().ed.dynOpen; panel.render(); return true; }
     if (e.target.closest('[data-simhelp]')) { simHelp(); return true; }
     const a = e.target.closest('.simtab [data-act]');

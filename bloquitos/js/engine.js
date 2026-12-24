@@ -41,6 +41,21 @@
     for (const w of model.wires) inSrc.set(w.to[0] + ':' + w.to[1], w.from);
     const hiddenSig = [];
     const x0 = [], d0 = [], zcs = [], tevs = [], states = [], integState = new Map();
+    // sampled blocks: one period Ts for the whole diagram (asked by the blocks that need it)
+    const smps = [];
+    let Ts = 0, tsAsked = false;
+    const tEndC = o.tEnd || (model.sim && +model.sim.tEnd) || 10;
+    const askTs = (blockId) => {
+      if (tsAsked) return Ts;
+      tsAsked = true;
+      const r = BQ.params.evalExpr(String(model.sim && model.sim.Ts != null && String(model.sim.Ts).trim() !== '' ? model.sim.Ts : '0.1'), vals);
+      const v = r.err || r.v.m ? NaN : r.v.s;
+      if (!(v > 0) || !isFinite(v)) { errors.push({ block: blockId, code: 'tsbad', args: [], sim: 'Ts' }); return 0; }
+      if (tEndC / v > 200000) { errors.push({ block: blockId, code: 'tsmany', args: [], sim: 'Ts' }); return 0; }
+      Ts = v;
+      tevs.push((t) => (Math.floor(t / Ts + 1e-9) + 1) * Ts);
+      return Ts;
+    };
     // the builders keep the signal array in a constant: it exists before they run, with room for the hidden
     // signals they ask for (the states of the « Équations d'état » blocks)
     const y = new Float64Array(sig.length + 32 * blocks.length + 64);
@@ -48,7 +63,7 @@
     const nodes = [];
     for (const b of blocks) {
       const def = DEFS[b.type];
-      const node = { b, ins: [], out: null, der: null, init: null, direct: false, mode: null };
+      const node = { b, ins: [], out: null, der: null, init: null, direct: false, mode: null, dif: null, nodif: null, exact: null, pc: false, alg: false, smp: null, deps: null };
       const ni = def.nin(b);
       for (let i = 0; i < ni; i++) {
         const s = inSrc.get(b.id + ':' + i);
@@ -58,7 +73,8 @@
       nodes.push(node);
       if (node.ins.includes(-1)) continue;
       const cx = {
-        y, vals, tEnd: o.tEnd || (model.sim && +model.sim.tEnd) || 10,
+        y, vals, tEnd: tEndC,
+        Ts: () => askTs(b.id), smp: (q) => { node.smp = q; },
         inp: (i) => node.ins[i], outp: (k) => outIdx.get(b.id)[k],
         srcBlock: (i) => { const s = inSrc.get(b.id + ':' + i); return s ? byId.get(s[0]) : null; },
         err: (code, args, param, pos) => errors.push({ block: b.id, code, args: args || [], param, pos }),
@@ -90,10 +106,33 @@
       };
       let r = null;
       try { r = def.sim(b, cx); } catch (ex) { errors.push({ block: b.id, code: ex.code || 'internal', args: ex.args || [String(ex && ex.message || ex)] }); }
-      if (r) { node.out = r.out; node.der = r.der || null; node.init = r.init || null; node.direct = !!r.direct; node.mode = r.mode || null; }
+      if (r) { node.out = r.out; node.der = r.der || null; node.init = r.init || null; node.direct = !!r.direct; node.mode = r.mode || null; node.dif = r.dif || null; node.nodif = r.nodif || null; node.exact = r.exact || null; node.pc = !!r.pc; node.alg = !!r.alg; }
+    }
+    // exact derivatives: each « d/dt » block asks the block upstream for the derivative of its signal, which asks
+    // its own inputs in turn (chain rule) until a block that knows it outright (an integrator, a source)
+    const nodeOf = new Map(nodes.map((n) => [n.b.id, n]));
+    {
+      const memo = new Map(), busy = new Set();
+      const diff = (idx) => {
+        if (memo.has(idx)) return memo.get(idx);
+        const n = nodeOf.get(sig[idx].block);
+        if (busy.has(idx)) throw { code: 'derloop', blocks: [n.b.id] };
+        busy.add(idx);
+        let r;
+        try {
+          if (!n.dif) throw { code: n.nodif || 'dernot' };
+          r = n.dif(sig[idx].k, (i) => diff(n.ins[i]));
+        } catch (ex) { busy.delete(idx); if (ex && ex.code && !ex.blocks) ex.blocks = [n.b.id]; throw ex; }
+        busy.delete(idx); memo.set(idx, r);
+        return r;
+      };
+      for (const n of nodes) {
+        if (!n.exact || n.ins.includes(-1)) continue;
+        try { const d = diff(n.exact.i), oi = n.exact.o; n.out = (c) => { y[oi] = d.f(c); }; n.deps = [...new Set(d.deps)].map((q) => sig[q].block); }
+        catch (ex) { if (!ex || !ex.code) throw ex; errors.push({ block: n.b.id, code: ex.code, args: [], via: (ex.blocks || [])[0] || null }); }      // (via: the block that cannot be derived — named in the message, not marked as wrong)
+      }
     }
     // topological order on the direct-feedthrough edges
-    const nodeOf = new Map(nodes.map((n) => [n.b.id, n]));
     const order = [], mark = new Map();
     let loop = null;
     function visit(n, path) {
@@ -105,6 +144,7 @@
         const ni = DEFS[n.b.type].nin(n.b);
         for (let i = 0; i < ni; i++) { const s = inSrc.get(n.b.id + ':' + i); if (s && nodeOf.has(s[0])) visit(nodeOf.get(s[0]), path.concat(n)); }
       }
+      if (n.deps) for (const id of n.deps) if (nodeOf.has(id)) visit(nodeOf.get(id), path.concat(n));      // what an exact derivative reads
       mark.set(n, 2);
       order.push(n);
     }
@@ -118,11 +158,18 @@
       const b = byId.get(s.block), def = DEFS[b.type];
       const outs = def.outs ? def.outs(b) : null;
       const name = outs && def.nout(b) > 0 && (b.type === 'ss') ? outs[s.k] : (b.name || '');
-      return { idx, block: s.block, k: s.k, name, unit: b.unit || '', hidden: false };
+      return { idx, block: s.block, k: s.k, name, unit: b.unit || '', hidden: false, disc: false };
     });
+    // signals that change only at the sampling instants (drawn as stairs): the outputs of the sampled blocks, and
+    // of the memoryless blocks fed only by such signals
+    for (const n of order) {
+      const pc = n.pc || (n.alg && n.ins.length > 0 && n.ins.every((q) => q >= 0 && signals[q].disc));
+      if (pc) for (const q of outIdx.get(n.b.id)) signals[q].disc = true;
+    }
     for (const h of hiddenSig) signals.push({ idx: h.idx, block: h.block, k: -1, name: h.name, unit: h.unit, hidden: true });
     const outs = order.filter((n) => n.out).map((n) => n.out), ders = nodes.filter((n) => n.der).map((n) => n.der), inits = nodes.filter((n) => n.init).map((n) => n.init);
     const c = { t: 0, x: null, d: null, tlo: 0, thi: Infinity };
+    const shifts = nodes.filter((n) => n.smp && n.smp.shift).map((n) => n.smp.shift), holds = order.filter((n) => n.smp && n.smp.hold).map((n) => n.smp.hold), grabs = nodes.filter((n) => n.smp && n.smp.grab).map((n) => n.smp.grab);
     const sys = {
       nx: x0.length, x0: Float64Array.from(x0), d0: d0.slice(), ny: sig.length + nh, y, c, signals, states, zcs, order: order.map((n) => n.b.id),
       modes: nodes.filter((n) => n.mode).map((n) => ({ block: n.b.id, f: n.mode })),
@@ -136,6 +183,19 @@
       },
       rhs: (t, x, dx) => { sys.evalOut(t, x); for (let i = 0; i < ders.length; i++) ders[i](c, dx); },
       init: () => { for (const f of inits) f(c); },
+      Ts, sampled: Ts > 0 && shifts.length + holds.length + grabs.length > 0,
+      allDisc: x0.length === 0 && signals.every((q) => q.disc),      // nothing changes between two sampling instants
+      /** A sampling instant k·Ts. 1) the delays and the noises take their new value (nothing is read); 2) the
+       *  holds read their input, in the order of the diagram; 3) the delays read theirs, for the next instant.
+       *  At t = 0 there is nothing to shift: the initial values are the outputs. */
+      sample: (t, x, first) => {
+        // read at the instant itself (it opens the current interval, so the sources are already on their new side)
+        const ev = () => { c.t = t; c.x = x; for (let i = 0; i < outs.length; i++) outs[i](c); };
+        if (!first) { ev(); for (const f of shifts) f(c); }
+        for (const f of holds) { ev(); f(c); }
+        ev();
+        for (const f of grabs) f(c);
+      },
     };
     return { sys, errors, pm };
   }
@@ -157,7 +217,11 @@
     const rtol = o.rtol || 1e-6, atol = o.atol || 1e-9;
     // The result is sampled with a constant period Δt (as OpenModelica does), so that a Fourier transform or any
     // processing by samples can be run on it: Δt given, or the simulated time / 2000.
-    const dtOut = o.dt > 0 ? Math.min(Math.max(o.dt, tEnd / 200000), tEnd / 10) : tEnd / (o.nOut || 2000), nOut = Math.floor(tEnd / dtOut * (1 + 1e-12));
+    // With sampled blocks and no Δt asked, Δt divides Ts: every sampling instant is a sample of the result. A
+    // diagram where everything is sampled gives one point per instant k·Ts, no more: Δt = Ts.
+    const dtAuto = tEnd / (o.nOut || 2000);
+    const dtOut = o.dt > 0 ? Math.min(Math.max(o.dt, tEnd / 200000), tEnd / 10) : sys.sampled ? (sys.allDisc ? sys.Ts : sys.Ts / Math.max(1, Math.round(sys.Ts / dtAuto))) : dtAuto, nOut = Math.floor(tEnd / dtOut * (1 + 1e-9));
+    const isHit = (tt) => sys.sampled && Math.abs(tt / sys.Ts - Math.round(tt / sys.Ts)) < 1e-7;
     const hFix = method === 'auto' ? 0 : Math.max(+o.h || tEnd / 1000, tEnd / 2e6);
     const res = { t: [], Y: Array.from({ length: ny }, () => []), events: [], stats: { steps: 0, rejected: 0, evals: 0 }, error: null, warnings: [], modes: sys.modes.map(() => []) };
     let x = Float64Array.from(sys.x0);
@@ -179,6 +243,7 @@
 
     // start
     sys.evalOut(0, x); sys.init(); sys.evalOut(0, x);
+    if (sys.sampled) { sys.sample(0, x, true); sys.evalOut(0, x); }
     if (badValue(0)) return finish();
     record(0);
     resetSigns();
@@ -319,7 +384,7 @@
       sys.evalOut(t, x);
       if (badValue(t)) break;
       record(t);
-      if (toStop && t < tEnd) advanceTimeEvent();
+      if (toStop && (t < tEnd || isHit(t))) advanceTimeEvent();        // (a sampling instant that ends the simulation is still one)
     }
     // after a jump (a source edge, a reset, a mode change): the switching functions that jumped across zero
     // fire at once, and so on while something changes
@@ -346,6 +411,7 @@
       for (let k = 0; k < nz; k++) { const s1 = sgn(sys.zcs[k].g(c)); if (s1 !== 0) before[k] = s1; }
       c.tlo = c.thi; c.thi = sys.nextTev(c.tlo);
       if (!(c.thi > c.tlo)) c.thi = Infinity;
+      if (isHit(t)) sys.sample(t, x, false);
       cascade(before);
       sys.evalOut(t, x);
       record(t);

@@ -233,7 +233,8 @@ svg.placing{cursor:copy}
    on a computer — the rounded pill floated in the middle of the bar — then on the phone as well) */
 .pal{padding:0 10px 0 0; padding-bottom:env(safe-area-inset-bottom); align-items:stretch}
 .pal .stripw{padding:6px 0; justify-content:center}
-#palFam{align-self:stretch; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; border:0; border-right:1px solid var(--line); border-radius:0}
+#palFam{align-self:stretch; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; border:0; border-right:1px solid var(--line); border-radius:0}
+#palFam button:last-child:nth-child(odd){grid-column:1 / -1}       /* five families: the last one takes the whole row */
 #palFam button{min-height:0; padding:0 9px; border-radius:0; font-size:12px}
 @media (min-width:900px) and (min-height:501px){ #palFam button{padding:0 18px; font-size:13px} }
 @media (min-width:900px) and (min-height:501px){ .pitem{height:74px} .pitem span{white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; text-align:center; line-height:1.12; min-height:2.24em} }
@@ -370,6 +371,15 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .hguide p{margin:6px 0 0}
 .hguide .btn{margin-top:8px}
 .hguide.start{border-color:var(--accent); background:var(--accent-soft)}
+/* transfer function: its two writings */
+.tfcard{border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:8px 0; background:var(--card)}
+.tfcard h4{margin:0 0 6px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted)}
+.tfcard h4 + div{margin-bottom:12px}
+.tfh{display:flex; align-items:center; gap:8px; font-size:16px; flex-wrap:wrap}
+.tffr{display:inline-flex; flex-direction:column; align-items:center; text-align:center}
+.tffr > span{padding:2px 8px} .tffr > span:first-child{border-bottom:1.5px solid var(--fg)}
+.tfode{font-size:16px; overflow-wrap:anywhere}
+.tfcard i{font-style:italic}
 .hguide.ssask{border-color:var(--err)} .hguide.ssask p{margin:0 0 7px} .askb{display:flex; flex-wrap:wrap; gap:8px; margin-top:4px}
 /* state-space equations as a form */
 .ssmode{margin:2px 0 4px; font-size:12.5px; color:var(--muted); line-height:1.4}
