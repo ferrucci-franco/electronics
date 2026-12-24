@@ -226,6 +226,14 @@ svg.placing{cursor:copy}
 .pitem svg{flex:1 1 auto; min-height:0; overflow:visible; pointer-events:none}
 .pitem span{font-size:10.5px; line-height:1.15; color:var(--muted); max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none}
 /* names of the blocks: on two lines when they are long, rather than cut */
+/* on a computer the four families are one rectangle cut in four, flush with the edges of the palette (asked by
+   Franco: the rounded pill floated in the middle of the bar) */
+@media (min-width:900px) and (min-height:501px){
+  .pal{padding:0 10px 0 0; align-items:stretch}
+  .pal .stripw{padding:6px 0; justify-content:center}
+  #palFam{align-self:stretch; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; border:0; border-right:1px solid var(--line); border-radius:0}
+  #palFam button{min-height:0; padding:0 18px; border-radius:0; font-size:13px}
+}
 @media (min-width:900px) and (min-height:501px){ .pitem{height:74px} .pitem span{white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; text-align:center; line-height:1.12; min-height:2.24em} }
 .pblk{overflow:visible}
 

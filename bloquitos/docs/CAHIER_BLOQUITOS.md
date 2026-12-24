@@ -907,6 +907,9 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     la app va a 14 px).
   - *Estilo Laplace*: el texto de una ganancia va en el centro de gravedad del triángulo (a un tercio de la
     base), no en el centro de la caja, en las cuatro orientaciones y volteado.
+- **Familias de la paleta en escritorio** (pedido, 23/12): en pantallas de 900 px o más, las cuatro familias son
+  un rectángulo cortado en cuatro, pegado a los bordes izquierdo, superior e inferior de la paleta (antes, un
+  bloque redondeado flotando en la barra). En el teléfono sigue siendo el bloque redondeado.
 - **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
   título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
@@ -924,7 +927,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (238 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (240 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
