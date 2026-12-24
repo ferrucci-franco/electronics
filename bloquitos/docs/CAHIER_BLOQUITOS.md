@@ -880,6 +880,11 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   el esquema, el panel y los tracés (leyenda, ejes, chips). En `draw.js`: `nameHTML` (página y Plotly,
   `<sub>`), `nameSVG` (esquema; tspan desplazado con `dy`, porque Firefox no dibuja `baseline-shift`) y
   `dispName` (texto plano de tooltips y mensajes: ahí solo los dígitos pasan a ₁₂₃).
+- **Teléfono: achicar el panel en un toque** (pedido, 23/12, desde el iPhone: «no hay manera fácil de
+  minimizar»): el botón único, que solo alternaba entre medio y pantalla completa, pasó a ser dos, **⌄ y ⌃**:
+  cada uno cambia un tamaño (solo pestañas ↔ medio ↔ pantalla completa) y se apaga en su extremo. La barrita de
+  arriba es más alta (para el dedo) y un toque en ella guarda el panel o lo trae de vuelta; arrastrarla sigue
+  funcionando.
 - **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
   título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
@@ -897,7 +902,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (214 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (220 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.

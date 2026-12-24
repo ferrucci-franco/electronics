@@ -259,6 +259,7 @@
     document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
     $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim'].filter((k) => !(k === 'plots' && app.wide())).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
     $('#app').dataset.sheet = S.sheet;
+    { const [dn, up] = document.querySelectorAll('#sheetCtl button'); dn.disabled = S.sheet === 'min'; up.disabled = S.sheet === 'full'; dn.title = t('sheet_down'); up.title = t('sheet_up'); dn.setAttribute('aria-label', t('sheet_down')); up.setAttribute('aria-label', t('sheet_up')); }
     $('#app').dataset.paneltab = S.tab;
     const wide = app.wide();
     $('#app').classList.toggle('nopanel', !S.lay.panel);
@@ -495,7 +496,8 @@
     else if (act === 'zoomin') BQ.editor.zoom(1.25);
     else if (act === 'zoomout') BQ.editor.zoom(0.8);
     else if (act === 'zoomfit') BQ.editor.fit();
-    else if (act === 'sheet') { S.sheet = S.sheet === 'full' ? 'half' : S.sheet === 'half' ? 'full' : 'half'; app.refresh(); BQ.plots.resize(); }
+    // the sheet of the phone has three sizes: one button makes it smaller (down to its tabs alone), the other larger
+    else if (act === 'sheetdown' || act === 'sheetup') { const o = ['min', 'half', 'full'], i = Math.max(0, o.indexOf(S.sheet)); S.sheet = o[Math.max(0, Math.min(2, i + (act === 'sheetup' ? 1 : -1)))]; app.refresh(); BQ.plots.resize(); }
     else return false;
     return true;
   };
@@ -683,7 +685,7 @@
       const y0 = e.clientY; let moved = false;
       grab.setPointerCapture(e.pointerId);
       const mv = (ev) => { const dy = ev.clientY - y0; if (Math.abs(dy) > 24) { moved = true; S.sheet = dy < 0 ? (S.sheet === 'min' ? 'half' : 'full') : (S.sheet === 'full' ? 'half' : 'min'); app.refresh(); BQ.plots.resize(); grab.removeEventListener('pointermove', mv); } };
-      const up = () => { grab.removeEventListener('pointermove', mv); grab.removeEventListener('pointerup', up); if (!moved) { S.sheet = S.sheet === 'min' ? 'half' : S.sheet === 'half' ? 'full' : 'min'; app.refresh(); BQ.plots.resize(); } };
+      const up = () => { grab.removeEventListener('pointermove', mv); grab.removeEventListener('pointerup', up); if (!moved) { S.sheet = S.sheet === 'min' ? 'half' : S.sheet === 'half' ? 'min' : 'half'; app.refresh(); BQ.plots.resize(); } };   // a tap: put away / bring back
       grab.addEventListener('pointermove', mv); grab.addEventListener('pointerup', up);
     });
   };

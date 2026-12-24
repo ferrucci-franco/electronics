@@ -606,6 +606,29 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await wait(200);
   ok('on the diagram the name of a signal has its index as a shifted, smaller part of the same text', await ev(() => { const el = [...document.querySelectorAll('#diag text.wname')].find((x) => /^a/.test(x.textContent) && /cc/.test(x.textContent)); if (!el) return false; const sub = el.querySelector('tspan.nsub'); return !!sub && sub.textContent === 'cc' && sub.getBoundingClientRect().height < el.getBoundingClientRect().height && sub.getBoundingClientRect().bottom >= el.firstChild.parentNode.getBoundingClientRect().top; }));
   ok('in the plots the legend and the chips show it the same way', await ev(() => { const A = BQ.app, g = A.S.model.blocks.find((x) => x.type === 'gain'); A.S.model.plots[0].sigs = [g.id + ':0']; A.S.model.plots[0].manual = true; A.changed({ hard: true }); return true; }) && await (async () => { await wait(700); return ev(() => { const chip = document.querySelector('#pChips .chip'); const gd = document.getElementById('gT0'); const ax = gd && gd.layout && gd.layout.yaxis && gd.layout.yaxis.title && gd.layout.yaxis.title.text; return !!chip && /a<sub>cc<\/sub>/.test(chip.innerHTML) && /a<sub>cc<\/sub>/.test(String(ax || '')) && gd.querySelectorAll('.ytitle tspan, .g-ytitle tspan').length >= 1; }); })(), await ev(() => [document.querySelector('#pChips') && document.querySelector('#pChips').innerHTML.slice(0, 200), document.getElementById('gT0').layout.yaxis.title]));
+  // ---- phone: the panel is put away in one touch (its tabs stay), and brought back or enlarged the same way
+  await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
+  const sheet = () => ev(() => { const p = document.querySelector('#panel').getBoundingClientRect(), c = document.querySelector('#diag').getBoundingClientRect(), [dn, up] = document.querySelectorAll('#sheetCtl button'), tabs = [...document.querySelectorAll('#tabs button')]; return { st: BQ.app.S.sheet, ph: Math.round(p.height), ch: Math.round(c.height), dn: !dn.disabled, up: !up.disabled, w: [dn, up].map((b) => Math.round(b.getBoundingClientRect().width)), vis: dn.getBoundingClientRect().right <= innerWidth && dn.getBoundingClientRect().width > 0, cut: tabs.filter((b) => b.scrollWidth > b.clientWidth + 1).length, body: getComputedStyle(document.querySelector('#pbody')).display !== 'none' }; });
+  let SH = await sheet();
+  ok('the panel of the phone has two buttons, smaller and larger, both there and wide enough for a finger; no tab is cut', SH.st === 'half' && SH.dn && SH.up && SH.vis && SH.w.every((w) => w >= 29) && SH.cut === 0, SH);
+  const ch0 = SH.ch;
+  await pg.click('#sheetCtl [data-act=sheetdown]'); await wait(300);
+  SH = await sheet();
+  ok('« smaller » puts the panel away: its tabs alone stay, the diagram takes the room; it cannot go lower', SH.st === 'min' && SH.ph <= 70 && !SH.body && SH.ch > ch0 + 150 && !SH.dn && SH.up, SH);
+  await pg.click('#sheetCtl [data-act=sheetup]'); await wait(300);
+  ok('« larger » brings it back', (await sheet()).st === 'half' && (await sheet()).body);
+  await pg.click('#sheetCtl [data-act=sheetup]'); await wait(300);
+  SH = await sheet();
+  ok('« larger » again: the whole screen; it cannot go higher', SH.st === 'full' && !SH.up && SH.dn && SH.ph > 600, SH);
+  await pg.click('#sheetCtl [data-act=sheetdown]'); await pg.click('#sheetCtl [data-act=sheetdown]'); await wait(300);
+  await pg.click('#tabs [data-tab=params]'); await wait(300);
+  ok('put away, a tab opens it again on that tab', await ev(() => BQ.app.S.sheet === 'half' && BQ.app.S.tab === 'params'));
+  const gb = await ev(() => { const r = document.querySelector('#grab').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }; });
+  await pg.mouse.click(gb.x, gb.y); await wait(300);
+  const afterTap = (await sheet()).st;
+  await pg.mouse.click(gb.x, (await ev(() => { const r = document.querySelector('#grab').getBoundingClientRect(); return r.top + r.height / 2; }))); await wait(300);
+  ok('the bar on top is tall enough to be hit; a tap on it puts the panel away, another brings it back', gb.h >= 18 && afterTap === 'min' && (await sheet()).st === 'half', [gb, afterTap]);
+  await pg.setViewportSize(vp0); await wait(300);
   // ---- the name and the unit of the output signal come first in the editor of a block, before its settings and its curve
   await pg.goto(URL + '?ex=ressort'); await wait(900);
   const order = await ev(() => BQ.app.S.model.blocks.filter((b) => b.type !== 'ss' && BQ.blocks.DEFS[b.type].nout(b) === 1).map((b) => {
