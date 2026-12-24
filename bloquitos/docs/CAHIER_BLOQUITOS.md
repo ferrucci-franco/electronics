@@ -917,6 +917,15 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   instante (0,38 s) sobre el fondo y luego arrastrado traza el rectángulo de selección, como clic y arrastre
   con el ratón; un anillo bajo el dedo avisa que el rectángulo está armado. Un dedo arrastrado enseguida sigue
   moviendo la vista. Sobre un bloque no se arma nada.
+- **Un bloque empuja la línea que tiene delante** (pedido, 23/12): un cable trazado a mano guarda sus codos
+  donde se pusieron; al mover uno de sus dos bloques, un codo podía quedar detrás de la salida (o pasada la
+  entrada) y el cable corría por debajo del bloque. Ahora el primer codo queda siempre un tramo (20 px) por
+  delante de la salida y el último un tramo antes de la entrada (`keepClear` en `draw.js`). No se guarda nada:
+  si el bloque vuelve, la línea está donde se había puesto. Si los dos extremos no dejan lugar (un solo codo,
+  bloques demasiado cerca), se usa el trazado automático. Tampoco se puede arrastrar un tramo por encima de su
+  propio bloque. **Pendiente** (Franco: «ninguna línea puede pasar por debajo de un bloque»): un cable todavía
+  puede pasar por debajo de un *tercer* bloque (uno soltado sobre el cable, o uno que queda en el camino del
+  trazado automático); eso pide un trazado que rodee obstáculos.
 - **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
   título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
@@ -934,7 +943,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (244 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (249 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.

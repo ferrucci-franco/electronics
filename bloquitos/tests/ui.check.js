@@ -701,6 +701,26 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('held and lifted, nothing is left behind; held on a block, no rectangle is armed', R3.sel === 0 && !R3.ring && !onBlock, [R3, onBlock]);
     await c3.close();
   }
+  // ---- a block that is moved pushes the line in front of it: a wire shaped by hand never runs kcUnder its own block
+  await pg.setViewportSize(vp0); await pg.goto(URL); await wait(700);
+  const kc = await ev(() => { const A = BQ.app; A.load(A.blank()); const a = A.addBlock('integ', {}, 100, 200), b = A.addBlock('gain', {}, 500, 60); A.connect([a.id, 0], [b.id, 0]); A.changed({ hard: true }); BQ.editor.view({ x: 40, y: 0, k: 1 }); const w = A.S.model.wires[0]; A.edit('v', () => { w.via = [260]; }); return { a: a.id, b: b.id, w: w.id }; });
+  await wait(200);
+  const kcUnder = (ids) => ev(([ids, wid]) => { const r = BQ.editor.route(wid).raw; return ids.some((id) => { const g = BQ.draw.geom(BQ.app.block(id)), x1 = g.x + 2, y1 = g.y + 2, x2 = g.x + g.w - 2, y2 = g.y + g.h - 2; return r.some((p, j) => { if (j === r.length - 1) return false; const q = r[j + 1]; return Math.max(p[0], q[0]) >= x1 && Math.min(p[0], q[0]) <= x2 && Math.max(p[1], q[1]) >= y1 && Math.min(p[1], q[1]) <= y2; }); }); }, [ids, kc.w]);
+  const kcLine = () => ev((wid) => BQ.editor.route(wid).raw[1][0], kc.w);
+  ok('(the wire turns 100 px ahead of the output, where it was put)', (await kcLine()) === 260 && !(await kcUnder([kc.a, kc.b])));
+  const kcC = await ev((id) => { const r = document.querySelector('#diag [data-b="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, kc.a);
+  await pg.mouse.move(kcC[0], kcC[1]); await pg.mouse.down(); await pg.mouse.move(kcC[0] + 40, kcC[1], { steps: 3 }); await pg.mouse.move(kcC[0] + 160, kcC[1], { steps: 6 }); await wait(150);
+  const kcPushed = await ev(([id, wid]) => { const g = BQ.draw.geom(BQ.app.block(id)); return { out: g.outs[0].x, line: BQ.editor.route(wid).raw[1][0], stored: BQ.app.S.model.wires.find((x) => x.id === wid).via[0] }; }, [kc.a, kc.w]);
+  ok('dragged past that turn, the block pushes the line: it stays a stub ahead of the output, and the wire does not run kcUnder the block', kcPushed.line === kcPushed.out + 20 && kcPushed.line > 260 && !(await kcUnder([kc.a, kc.b])), kcPushed);
+  await pg.mouse.move(kcC[0], kcC[1], { steps: 6 }); await pg.mouse.up(); await wait(200);
+  ok('brought back, the block leaves the line where it had been put', (await kcLine()) === 260 && await ev((wid) => BQ.app.S.model.wires.find((x) => x.id === wid).via[0] === 260, kc.w));
+  // the same at the input, and when a segment is dragged towards its own block
+  await ev(([b, wid]) => { const A = BQ.app, blk = A.block(b), w = A.S.model.wires.find((x) => x.id === wid); A.edit('m', () => { blk.x = 200; blk.y = 60; }); A.changed({ hard: true }); }, [kc.b, kc.w]); await wait(200);
+  ok('the target moved before the turn: the line stays a stub before its input (or the route becomes the automatic one)', !(await kcUnder([kc.a, kc.b])), await ev((wid) => BQ.editor.route(wid).raw, kc.w));
+  await ev(([b, wid]) => { const A = BQ.app; A.edit('m', () => { A.block(b).x = 500; }); A.S.sel = [{ w: wid }]; A.changed({ hard: true }); A.refresh(); }, [kc.b, kc.w]); await wait(200);
+  { const r0 = await ev((wid) => BQ.editor.route(wid).raw, kc.w), c = await ev(([x, y]) => { const r = document.querySelector('#diag').getBoundingClientRect(), v = BQ.editor.view(); return [r.left + v.x + x * v.k, r.top + v.y + y * v.k]; }, [r0[1][0], (r0[1][1] + r0[2][1]) / 2]);
+    await pg.mouse.move(c[0], c[1]); await pg.mouse.down(); await pg.mouse.move(c[0] - 30, c[1], { steps: 3 }); await pg.mouse.move(c[0] - 200, c[1], { steps: 6 }); await pg.mouse.up(); await wait(200); }
+  ok('a segment dragged back over its own block stops a stub ahead of the output', await ev(([a, wid]) => { const g = BQ.draw.geom(BQ.app.block(a)); return BQ.editor.route(wid).raw[1][0] === g.outs[0].x + 20; }, [kc.a, kc.w]) && !(await kcUnder([kc.a, kc.b])), await ev((wid) => [BQ.editor.route(wid).raw, BQ.app.S.model.wires.find((x) => x.id === wid).via], kc.w));
   // ---- the menu stays open when a setting is changed in it (boxes, style, language, theme); an action closes it
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   await pg.click('[data-menu]'); await wait(250);

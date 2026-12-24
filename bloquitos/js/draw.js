@@ -195,6 +195,20 @@
    *  end, the pointer while a wire is drawn). Returns { pts (drawn), raw (every turn, raw[j] → raw[j + 1] is
    *  segment j; segments 1 … via.length can be moved, segment j stands at via[j − 1]), via (the turns used),
    *  T (true: the wire leaves vertically, the list starts with a y) }. */
+  /* A wire shaped by hand keeps its turns where they were put, and its two blocks move: a turn could be left
+     behind its own output, or past its own input, and the wire would then run under the block. So the first
+     turn always stays a stub ahead of the output, and the last one a stub before the input: a block that is
+     moved pushes the line that stands in front of it (asked by Franco, 23/12/2026). Nothing is stored: if the
+     block goes back, the line is where it was. Returns null when the two ends leave no room (one turn, the
+     blocks too close): the automatic route is then used. */
+  function keepClear(via, s, e, horiz, endGap) {
+    const n = via.length; if (!n) return via;
+    const v = via.slice(), ahead = (x) => (x - s.x) * s.dx >= ST - 1e-6;
+    if (!ahead(v[0])) v[0] = s.x + s.dx * ST;
+    const L = n - 1, ec = horiz ? e.x : e.y, ed = horiz ? e.dx : e.dy;
+    if (ed && (v[L] - ec) * ed < endGap - 1e-6) v[L] = ec + ed * endGap;
+    return ahead(v[0]) ? v : null;
+  }
   function wirePath(S, P, sBox, tBox, w, free) {
     const T = S.dy !== 0;
     // (a port at 45°: the wire arrives vertically 15 px away, then goes in at an angle)
@@ -203,7 +217,11 @@
     const horiz = free ? null : e.dy === 0;
     let via = w && Array.isArray(w.via) && w.via.every(isFinite) ? w.via : null;
     if (free) via = via || [];
-    else via = fitVia(s, e, horiz, via || autoVia(s, e, horiz, T ? trBox(sBox) : sBox, T ? trBox(tBox || sBox) : tBox || sBox));
+    else {
+      const auto = () => autoVia(s, e, horiz, T ? trBox(sBox) : sBox, T ? trBox(tBox || sBox) : tBox || sBox);
+      via = fitVia(s, e, horiz, via || auto());
+      if (w && Array.isArray(w.via)) via = keepClear(via, s, e, horiz, P.diag ? 4 : ST) || fitVia(s, e, horiz, auto());
+    }
     const raw = [[s.x, s.y]];
     let cx = s.x, cy = s.y;
     via.forEach((v, i) => { if (i % 2 === 0) cx = v; else cy = v; raw.push([cx, cy]); });
