@@ -2,7 +2,7 @@
  *
  * A tab left open (a lab PC, a phone) goes on running the version it loaded. The publication writes the commit
  * of the app in version.json and in <html data-build> (tools/stamp.js); the page compares the two when it
- * starts, when its tab comes back into view and every quarter of an hour. A difference shows a notice with
+ * starts, each time its window or its tab is come back to, and every three minutes while it is in view. A difference shows a notice with
  * « Recharger » and « Plus tard »: the reload is never imposed (someone may be in the middle of a diagram).
  * Same idea as unditas (timeseries-explorer, src/app/version-check.js).
  *
@@ -10,7 +10,11 @@
 (function () {
   'use strict';
   const BQ = (typeof window !== 'undefined' ? (window.BQ = window.BQ || {}) : {});
-  const RECHECK_MS = 15 * 60 * 1000;   // at most one look per quarter of an hour
+  // A look is one request of some sixty bytes. Coming back to the window is when a new version is expected
+  // (the author publishes, then returns to the page), so that is looked at once, with only a short pause between
+  // two looks; a page left in view (a lab PC during a session) looks by itself every few minutes.
+  const LOOK_MS = 20 * 1000;           // at least this long between two looks
+  const TIMER_MS = 3 * 60 * 1000;      // a page in view looks by itself this often
   const RETRY_MS = 10 * 60 * 1000;     // a reload that still lands on the old version: the server is catching up; no notice for that long
   const TIMEOUT_MS = 10 * 1000, PARAM = 'build', KEY = 'bq.reload';
 
@@ -31,7 +35,7 @@
   const cleanUrl = (href) => { const u = new URL(href); if (!u.searchParams.has(PARAM)) return { url: u.toString(), changed: false, arrived: '' }; const arrived = norm(u.searchParams.get(PARAM)); u.searchParams.delete(PARAM); return { url: u.toString(), changed: true, arrived }; };
   const readAttempt = (store, now) => { try { const o = JSON.parse((store && store.getItem(KEY)) || 'null'), b = norm(o && o.build), at = Number(o && o.at); return b && isFinite(at) && at <= now && now - at < RETRY_MS ? b : ''; } catch (e) { return ''; } };
 
-  const U = BQ.update = { norm, same, decide, reloadUrl, cleanUrl, readAttempt, RECHECK_MS, RETRY_MS };
+  const U = BQ.update = { norm, same, decide, reloadUrl, cleanUrl, readAttempt, LOOK_MS, TIMER_MS, RETRY_MS };
   if (typeof module !== 'undefined' && module.exports) { module.exports = U; return; }
   if (typeof document === 'undefined') return;
 
@@ -81,7 +85,7 @@
     if (!U.supported()) return Promise.resolve(null);
     if (busy) return busy;
     const now = Date.now();
-    if (!(o && o.force) && lastAt && now - lastAt < RECHECK_MS) return Promise.resolve(null);
+    if (!(o && o.force) && lastAt && now - lastAt < U.LOOK_MS) return Promise.resolve(null);
     lastAt = now;
     busy = (async () => {
       const rem = await remote();
@@ -100,9 +104,12 @@
     try { const c = cleanUrl(location.href); arrived = c.arrived; if (c.changed) history.replaceState(history.state, '', c.url); } catch (e) { arrived = ''; }
     // the notice follows the language of the app
     new MutationObserver(U.render).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-    if (!U.supported()) return;
+    // (from file:// or in a copy without a version, check() answers at once that there is nothing to look for)
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') U.check(); });
-    setInterval(() => { if (document.visibilityState === 'visible') U.check(); }, RECHECK_MS);
+    // (another window in front leaves the tab « visible »: coming back to the window is a focus, not a visibility change)
+    window.addEventListener('focus', () => U.check());
+    window.addEventListener('online', () => U.check());
+    setInterval(() => { if (document.visibilityState === 'visible') U.check(); }, TIMER_MS);
     U.check();
   };
   if (document.readyState === 'complete') U.init(); else window.addEventListener('load', U.init);

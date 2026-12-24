@@ -869,8 +869,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   página; quiero lo mismo aquí»). La publicación escribe el commit del último cambio de la app en
   `version.json`, en `<html data-build>` y como `?v=…` detrás de cada script y hoja de estilos de la página
   (`tools/stamp.js`, paso «Bloquitos - write its version in the published copy» de `deploy-pages.yml`; el
-  código del repo no lleva versión). La página compara su versión con `version.json` al abrir, cuando la
-  pestaña vuelve a verse y cada 15 min (`js/update.js`). Si son distintas, muestra «Une nouvelle version est
+  código del repo no lleva versión). La página compara su versión con `version.json` al abrir, cada vez que
+  se vuelve a su ventana o a su pestaña (con 20 s como mínimo entre dos consultas) y cada 3 min mientras está
+  a la vista (`js/update.js`; al principio era cada 15 min y solo al cambiar de pestaña: Franco no llegaba a
+  ver el aviso). Si son distintas, muestra «Une nouvelle version est
   disponible» con **Recharger** y **Plus tard**; nunca recarga sola. «Recharger» guarda los esquemas y abre la
   página con `?build=…`, que ningún caché tiene; al llegar, ese parámetro se quita de la dirección. Si la
   página que vuelve sigue siendo la vieja, no insiste durante 10 min (sin bucle). «Plus tard» calla el aviso
@@ -878,7 +880,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (136 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (196 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (197 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (95 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
