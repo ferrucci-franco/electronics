@@ -573,7 +573,7 @@
       if (tab) { S.tab = tab.dataset.tab; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); return; }
       const fam = e.target.closest('[data-fam]');
       if (fam) { S.family = fam.dataset.fam; app.renderPalette(); return; }
-      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .pbar [data-act]');
+      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act]');
       if (a && app.action(a.dataset.act, a)) { if (inMenu) closeMenu(); return; }
       const dp = e.target.closest('[data-dockpos]');
       if (dp) { app.setDock(dp.dataset.dockpos); return; }

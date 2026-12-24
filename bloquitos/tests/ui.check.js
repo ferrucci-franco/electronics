@@ -606,15 +606,41 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await wait(200);
   ok('on the diagram the name of a signal has its index as a shifted, smaller part of the same text', await ev(() => { const el = [...document.querySelectorAll('#diag text.wname')].find((x) => /^a/.test(x.textContent) && /cc/.test(x.textContent)); if (!el) return false; const sub = el.querySelector('tspan.nsub'); return !!sub && sub.textContent === 'cc' && sub.getBoundingClientRect().height < el.getBoundingClientRect().height && sub.getBoundingClientRect().bottom >= el.firstChild.parentNode.getBoundingClientRect().top; }));
   ok('in the plots the legend and the chips show it the same way', await ev(() => { const A = BQ.app, g = A.S.model.blocks.find((x) => x.type === 'gain'); A.S.model.plots[0].sigs = [g.id + ':0']; A.S.model.plots[0].manual = true; A.changed({ hard: true }); return true; }) && await (async () => { await wait(700); return ev(() => { const chip = document.querySelector('#pChips .chip'); const gd = document.getElementById('gT0'); const ax = gd && gd.layout && gd.layout.yaxis && gd.layout.yaxis.title && gd.layout.yaxis.title.text; return !!chip && /a<sub>cc<\/sub>/.test(chip.innerHTML) && /a<sub>cc<\/sub>/.test(String(ax || '')) && gd.querySelectorAll('.ytitle tspan, .g-ytitle tspan').length >= 1; }); })(), await ev(() => [document.querySelector('#pChips') && document.querySelector('#pChips').innerHTML.slice(0, 200), document.getElementById('gT0').layout.yaxis.title]));
+  // ---- phone: the controls of the animation answer a finger at once, and once (also while it plays)
+  {
+    const c2 = await browser.newContext({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true }), p2 = await c2.newPage();
+    await p2.goto(URL + '?ex=msd&tab=plots'); await p2.waitForTimeout(1000);
+    const st2 = () => p2.evaluate(() => ({ player: BQ.app.S.lay.player, playing: BQ.app.S.playing, checked: document.querySelector('#plOn').checked }));
+    await p2.tap('label.animck'); await p2.waitForTimeout(400);
+    const a1 = await st2();
+    await p2.tap('#plPlay'); await p2.waitForTimeout(500);
+    const a2 = await st2();
+    await p2.tap('#plPlay'); await p2.waitForTimeout(400);
+    const a3 = await st2();
+    await p2.tap('#plPlay'); await p2.waitForTimeout(400);
+    await p2.tap('label.animck'); await p2.waitForTimeout(900);
+    const a4 = await st2();
+    ok('a tap turns « Animation » on, plays, pauses — each once', a1.player && a1.checked && !a1.playing && a2.playing && !a3.playing && a3.player, [a1, a2, a3]);
+    ok('while the animation plays, a tap on « Animation » unticks it and stops it, and it stays so', !a4.player && !a4.playing && !a4.checked, a4);
+    ok('the box is large enough for a finger', await p2.evaluate(() => { const r = document.querySelector('label.animck').getBoundingClientRect(); return r.height >= 36 && r.width >= 34; }));
+    await c2.close();
+  }
   // ---- phone: the panel is put away in one touch (its tabs stay), and brought back or enlarged the same way
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   const sheet = () => ev(() => { const p = document.querySelector('#panel').getBoundingClientRect(), c = document.querySelector('#diag').getBoundingClientRect(), [dn, up] = document.querySelectorAll('#sheetCtl button'), tabs = [...document.querySelectorAll('#tabs button')]; return { st: BQ.app.S.sheet, ph: Math.round(p.height), ch: Math.round(c.height), dn: !dn.disabled, up: !up.disabled, w: [dn, up].map((b) => Math.round(b.getBoundingClientRect().width)), vis: dn.getBoundingClientRect().right <= innerWidth && dn.getBoundingClientRect().width > 0, cut: tabs.filter((b) => b.scrollWidth > b.clientWidth + 1).length, body: getComputedStyle(document.querySelector('#pbody')).display !== 'none' }; });
   let SH = await sheet();
-  ok('the panel of the phone has two buttons, smaller and larger, both there and wide enough for a finger; no tab is cut', SH.st === 'half' && SH.dn && SH.up && SH.vis && SH.w.every((w) => w >= 29) && SH.cut === 0, SH);
-  const ch0 = SH.ch;
+  ok('the panel of the phone has two buttons, smaller and larger, both there and wide enough for a finger; no tab is cut', SH.st === 'half' && SH.dn && SH.up && SH.vis && SH.w.every((w) => w >= 36) && SH.cut === 0, SH);
+  for (const [w, font] of [[393, ''], [320, ''], [393, 'DejaVu Sans'], [320, 'DejaVu Sans']]) {
+    await pg.setViewportSize({ width: w, height: 700 });
+    const cuts = [];
+    for (const lg of ['fr', 'en', 'es']) { await pg.goto(URL + '?ex=msd&lang=' + lg); await wait(500); if (font) { await pg.addStyleTag({ content: `*{font-family:"${font}" !important}` }); await wait(150); } const c = await ev(() => [...document.querySelectorAll('#tabs button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)); if (c.length) cuts.push(lg + ': ' + c.join(' ')); }
+    ok(`no tab of the panel is cut at ${w} px, in the three languages${font ? ', with a wider font (' + font + ')' : ''}`, cuts.length === 0, cuts);
+  }
+  await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
+  const ch0 = (await sheet()).ch;
   await pg.click('#sheetCtl [data-act=sheetdown]'); await wait(300);
   SH = await sheet();
-  ok('« smaller » puts the panel away: its tabs alone stay, the diagram takes the room; it cannot go lower', SH.st === 'min' && SH.ph <= 70 && !SH.body && SH.ch > ch0 + 150 && !SH.dn && SH.up, SH);
+  ok('« smaller » puts the panel away: its tabs alone stay, the diagram takes the room; it cannot go lower', SH.st === 'min' && SH.ph <= 84 && !SH.body && SH.ch > ch0 + 150 && !SH.dn && SH.up, SH);
   await pg.click('#sheetCtl [data-act=sheetup]'); await wait(300);
   ok('« larger » brings it back', (await sheet()).st === 'half' && (await sheet()).body);
   await pg.click('#sheetCtl [data-act=sheetup]'); await wait(300);

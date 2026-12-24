@@ -84,6 +84,21 @@
         <input type="range" id="plT" min="0" max="1000" step="1" value="1000"><span class="plv" id="plV"></span><button class="plb sp" data-pl="speed" id="plSpeed"></button><span class="phopts" id="phOpts" hidden></span></div>`;
     gT = [0, 1, 2].map((i) => $('#gT' + i)); gP = $('#gP');
     [...gT, gP].forEach(pinchZoom);
+    /* With a finger, the controls of the animation answer the finger itself, when it lifts. A phone turns a tap
+       into a click late, and may drop it when the page changes under the finger meanwhile — which it does all
+       the time while the animation runs (reported from an iPhone: « Animation » could not be unticked while it
+       played). The click the browser may still send afterwards for the same control is ignored. */
+    const TAPS = 'label.animck, [data-pl], [data-pho]', keyOf = (el) => el.id || el.dataset.pl || el.dataset.pho || 'animck';
+    let tap = null, tapped = { key: '', at: 0 }, own = false;
+    host.addEventListener('pointerdown', (e) => { const el = e.pointerType === 'touch' && e.target.closest && e.target.closest(TAPS); tap = el ? { el, x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+    host.addEventListener('pointercancel', () => { tap = null; });
+    host.addEventListener('pointerup', (e) => {
+      const q = tap; tap = null;
+      if (!q || e.pointerType !== 'touch' || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 12 || performance.now() - q.t > 800 || !host.contains(q.el)) return;
+      tapped = { key: keyOf(q.el), at: performance.now() };
+      own = true; try { (q.el.matches('label') ? q.el.querySelector('input') : q.el).click(); } finally { own = false; }
+    });
+    host.addEventListener('click', (e) => { const el = !own && e.target.closest && e.target.closest(TAPS); if (el && keyOf(el) === tapped.key && performance.now() - tapped.at < 700) { e.preventDefault(); e.stopPropagation(); } }, true);
     host.addEventListener('click', (e) => {
       const A = app(), s = S();
       let el;

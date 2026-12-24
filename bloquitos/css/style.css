@@ -109,7 +109,7 @@ button:disabled{opacity:.4; cursor:default}
 @media (hover:hover){ .layctl button:hover{border-color:var(--c)} }
 .app.nopanel .panel{display:none}
 .panel{flex:none; width:var(--panel-w, clamp(390px, 33vw, 520px)); max-width:60vw; position:relative; display:flex; flex-direction:column; background:var(--panel); border-left:1px solid var(--line); min-height:0}
-.grab, .ptabs .sheetctl{display:none}
+.grabrow{display:none}
 .split{position:absolute; left:-5px; top:0; bottom:0; width:10px; cursor:col-resize; z-index:9; touch-action:none}
 .split:hover, .split.on{background:linear-gradient(90deg, transparent 3px, var(--accent) 3px, var(--accent) 6px, transparent 6px)}
 .ptabs{flex:none; display:flex; align-items:center; gap:6px; padding:8px 10px 6px}
@@ -553,6 +553,7 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
 .animck{flex:none; margin-left:auto; display:inline-flex; align-items:center; gap:5px; font-size:12.5px; color:var(--muted); cursor:pointer; white-space:nowrap; min-height:28px; padding:0 2px}
 .animck input{width:15px; height:15px; margin:0; accent-color:var(--accent)}
 .animck .sm{display:none; font-size:11px}
+@media (pointer:coarse){ .animck{min-height:36px; padding-left:8px; padding-right:8px} .animck input{width:18px; height:18px} }
 @container (max-width:560px){ .animck .lg{display:none} .animck .sm{display:inline} }
 /* phase plane: what the animation draws */
 .phopts{flex:none; display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card)}
@@ -615,17 +616,20 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
 @media (max-width:899px) and (orientation:portrait), (max-width:560px){
   .main{display:block}
   .work{position:absolute; left:0; right:0; top:0; bottom:var(--sheet-h)}
-  .app[data-sheet=min]{--sheet-h:58px} .app[data-sheet=half]{--sheet-h:46%} .app[data-sheet=half][data-paneltab=plots]{--sheet-h:58%} .app[data-sheet=full]{--sheet-h:58px}
+  .app[data-sheet=min]{--sheet-h:80px} .app[data-sheet=half]{--sheet-h:46%} .app[data-sheet=half][data-paneltab=plots]{--sheet-h:58%} .app[data-sheet=full]{--sheet-h:80px}
   .panel{position:absolute; left:0; right:0; bottom:0; height:var(--sheet-h); width:auto; max-width:none; border-left:0; border-top:1px solid var(--line); border-radius:16px 16px 0 0; box-shadow:0 -6px 22px rgba(10,20,50,.16); z-index:8; padding-bottom:env(safe-area-inset-bottom)}
   .app[data-sheet=full] .panel{height:100%; border-radius:0}
   .app[data-sheet=min] .pbody{display:none}
   .split, .layctl{display:none}
   .app.nopanel .panel{display:flex}
-  .grab{display:flex; justify-content:center; padding:9px 0 7px; margin-bottom:-4px; touch-action:none; cursor:grab}   /* (a strip a finger can hit) */
+  /* on top of the sheet: the bar (dragged, or tapped to put the sheet away and back), and at its right the two
+     buttons smaller / larger — on a row of their own, so that the tabs keep the whole width in every language */
+  .grabrow{display:block; position:relative; flex:none; height:34px}
+  .grab{display:flex; align-items:center; justify-content:center; height:34px; touch-action:none; cursor:grab}
   .grab i{width:44px; height:5px; border-radius:3px; background:var(--line)}
-  .ptabs{padding-top:2px}
-  .ptabs .sheetctl{display:inline-flex; flex:none; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--card)}
-  .sheetbtn{display:inline-flex; align-items:center; justify-content:center; width:36px; min-height:36px; padding:0; border:0; background:none; color:var(--fg)}
+  .ptabs{padding-top:0}
+  .sheetctl{position:absolute; right:10px; top:4px; display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card)}
+  .sheetbtn{display:inline-flex; align-items:center; justify-content:center; width:40px; height:28px; padding:0; border:0; background:none; color:var(--fg)}
   .sheetbtn + .sheetbtn{border-left:1px solid var(--line)}
   .sheetbtn:disabled{color:var(--muted); opacity:.35}
   .pal{padding:4px 6px; gap:6px}
@@ -634,7 +638,7 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
   .toast{bottom:calc(var(--sheet-h) + 14px)}
   .gut{width:112px}
 }
-@media (max-width:360px){ #tabs button{font-size:12.5px; padding-left:3px; padding-right:3px} .ptabs{padding-left:6px; padding-right:6px; gap:4px} .sheetbtn{width:29px} .pbar .seg button{padding:5px 6px; font-size:12px} }
+@media (max-width:360px){ #tabs button{font-size:12.5px; padding-left:3px; padding-right:3px} .ptabs{padding-left:6px; padding-right:6px; gap:4px} .pbar .seg button{padding:5px 6px; font-size:12px} }
 @media (max-height:640px) and (orientation:portrait){ .app[data-sheet=half]{--sheet-h:52%} .app[data-sheet=half][data-paneltab=plots]{--sheet-h:70%} }
 @media (max-width:420px){ #palFam{border-radius:9px} #palFam button{min-height:26px; padding:3px 6px; font-size:11.5px} .brand-name{display:none} }
 @media (max-height:500px){ .hdr{min-height:42px; padding-top:3px; padding-bottom:3px} .pitem{height:50px} .pitem span{display:none} }
