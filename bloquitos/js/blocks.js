@@ -535,6 +535,66 @@
     if (I.err && !I.den) return { err: I.err };
     return { n: I.n, m: I.m, num: polyText(I.num, symS), den: polyText(I.den, symS), lhs: polyText(I.den, symD(yName || 'y')), rhs: polyText(I.num, symD(uName || 'u')), err: I.err || null };
   }
+  // ---- the same, as LaTeX (the page renders it with KaTeX)
+  /** A name of the app in LaTeX: what follows the first underscore, or the digits at the end, is an index
+   *  (the rule of draw.js nameParts); a name of several letters is kept together. */
+  function nameTeX(name) {
+    const n = String(name == null ? '' : name);
+    let base = n, idx = '';
+    const m = /^([^_]+)_+(.*[^_])$/.exec(n), d = m ? null : /^(.*?\D)(\d+)$/.exec(n);
+    if (m) { base = m[1]; idx = m[2].replace(/_+/g, ','); } else if (d) { base = d[1]; idx = d[2]; }
+    const safe = (x) => x.replace(/[\\{}$&#%^~]/g, '').replace(/_/g, '\\_');
+    const one = (x) => ([...x].length === 1 ? safe(x) : '\\mathit{' + safe(x) + '}');
+    return one(base) + (idx ? '_{' + (/^[\d,]+$/.test(idx) || [...idx].length === 1 ? safe(idx) : '\\mathrm{' + safe(idx) + '}') + '}' : '');
+  }
+  const TEXFN = { sin: '\\sin', cos: '\\cos', tan: '\\tan', asin: '\\arcsin', acos: '\\arccos', atan: '\\arctan', sinh: '\\sinh', cosh: '\\cosh', tanh: '\\tanh', ln: '\\ln', log: '\\ln', log10: '\\log_{10}', min: '\\min', max: '\\max' };
+  /** An expression tree in LaTeX: fractions as fractions, products by a thin space, functions by their names. */
+  function exprTeX(n) {
+    const par = (x) => '\\left(' + exprTeX(x) + '\\right)', w = (x, min) => (precOf(x) < min ? par(x) : exprTeX(x));
+    switch (n.k) {
+      case 'num': { const t = String(+(+n.v).toPrecision(12)), e = /^(-?[\d.]+)e([+-]?\d+)$/.exec(t); return e ? e[1] + '\\times 10^{' + (+e[2]) + '}' : t; }
+      case 'id': return n.n === 'pi' ? '\\pi' : nameTeX(n.n);
+      case 'neg': return '-' + w(n.a, 5);
+      case 'not': return '\\lnot ' + w(n.a, 6);
+      case 'call': {
+        const a = n.args;
+        if (n.f === 'sqrt' && a.length === 1) return '\\sqrt{' + exprTeX(a[0]) + '}';
+        if (n.f === 'abs' && a.length === 1) return '\\left|' + exprTeX(a[0]) + '\\right|';
+        if (n.f === 'exp' && a.length === 1) return '\\mathrm{e}^{' + exprTeX(a[0]) + '}';
+        return (TEXFN[n.f] || '\\operatorname{' + n.f.replace(/_/g, '\\_') + '}') + '\\left(' + a.map(exprTeX).join(',\\,') + '\\right)';
+      }
+      case 'bin': {
+        const o = n.op;
+        if (o === '/') return '\\frac{' + exprTeX(n.a) + '}{' + exprTeX(n.b) + '}';
+        if (o === '^') return (n.a.k === 'id' || isN(n.a) && n.a.v >= 0 ? exprTeX(n.a) : '{' + w(n.a, 8) + '}') + '^{' + exprTeX(n.b) + '}';
+        if (o === '*') return w(n.a, 5) + (isN(n.a) && isN(n.b) ? '\\cdot ' : '\\,') + w(n.b, 5);
+        if (o === '+') return w(n.a, 4) + ' + ' + w(n.b, 4);
+        if (o === '-') return w(n.a, 4) + ' - ' + w(n.b, 5);
+        const rel = { '<=': '\\le', '>=': '\\ge', '==': '=', '!=': '\\ne', '&&': '\\land', '||': '\\lor' }[o] || o;
+        return w(n.a, 4) + ' ' + rel + ' ' + w(n.b, 4);
+      }
+      default: return '?';
+    }
+  }
+  /** A polynomial in LaTeX; sym(k) writes the symbol of order k ('' when the term has none). */
+  function polyTeX(terms, sym) {
+    const out = [];
+    for (const { a, k } of terms) {
+      if (isN(a, 0)) continue;
+      const q = pull(a), sy = sym(k), one = isN(q.n, 1), c = one ? '' : precOf(q.n) <= 4 ? '\\left(' + exprTeX(q.n) + '\\right)' : exprTeX(q.n);
+      out.push((out.length ? (q.neg ? ' - ' : ' + ') : q.neg ? '-' : '') + (c && sy ? c + '\\,' + sy : c || sy || '1'));
+    }
+    return out.length ? out.join('') : '0';
+  }
+  const texS = (k) => (k === 0 ? '' : k === 1 ? 's' : 's^{' + k + '}');
+  /** dᵏ(name)/dtᵏ, written in full: the student who does not know H(s) reads the derivatives. */
+  const texD = (name) => (k) => (k === 0 ? nameTeX(name) : '\\dfrac{\\mathrm{d}' + (k > 1 ? '^{' + k + '}' : '') + nameTeX(name) + '}{\\mathrm{d}t' + (k > 1 ? '^{' + k + '}' : '') + '}');
+  /** The two writings of a transfer-function block in LaTeX: { h: « H(s) = N/D », ode: « … = … » }. */
+  function tfTeX(p, yName, uName) {
+    const I = tfInfo(p, null);
+    if (!I.num || !I.den) return null;
+    return { h: 'H(s) = \\dfrac{' + polyTeX(I.num, texS) + '}{' + polyTeX(I.den, texS) + '}', ode: polyTeX(I.den, texD(yName || 'y')) + ' = ' + polyTeX(I.num, texD(uName || 'u')) };
+  }
   function tfSim(b, cx) {
     const I = tfInfo(b.p, cx.vals), y = cx.y;
     if (I.err) { cx.err(I.err.code, I.err.args, I.key); return { out: () => {} }; }
@@ -895,6 +955,6 @@
   /** Does the diagram hold a block that lives at the sampling instants (a delay, a hold, a noise)? */
   const usesTs = (model) => model.blocks.some((b) => DEFS[b.type].fam === 'disc' || (b.type === 'src' && b.p.kind === 'bruit'));
 
-  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, polyTerms, polyText, noiseSeq, usesTs, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

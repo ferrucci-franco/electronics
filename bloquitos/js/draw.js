@@ -37,12 +37,14 @@
   const exprLabel = (s) => { s = String(s).trim(); return s.length <= 11 ? s : '…'; };
   // what a transfer-function block writes on itself: H(s) as a fraction, or its differential equation (plain text)
   const tfMemo = new Map();
+  const TF_ICON = { num: 'N(s)', den: 'D(s)', lhs: 'aₙ·y⁽ⁿ⁾ + … + a₀·y', rhs: 'b₀·u + …' };       // (a small icon cannot hold the real coefficients)
   const tfLabel = (b) => {
+    if (b.icon) return TF_ICON;
     const key = b.p.num + '\u0001' + b.p.den;
     if (!tfMemo.has(key)) {
       let T = null; try { T = BQ.blocks.tfText(b.p, 'y', 'u'); } catch (e) { T = null; }
       const ok = T && T.num != null, long = (x) => x.length > 36;
-      tfMemo.set(key, !ok || long(T.num) || long(T.den) || long(T.lhs) || long(T.rhs) ? { num: 'N(s)', den: 'D(s)', lhs: 'Σ aᵢ·y⁽ⁱ⁾', rhs: 'Σ bⱼ·u⁽ʲ⁾' } : T);
+      tfMemo.set(key, !ok || long(T.num) || long(T.den) || long(T.lhs) || long(T.rhs) ? TF_ICON : T);
       if (tfMemo.size > 200) tfMemo.delete(tfMemo.keys().next().value);
     }
     return tfMemo.get(key);

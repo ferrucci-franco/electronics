@@ -13,7 +13,7 @@ const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
 const src = read(ROOT, 'index.html'), swSrc = read(ROOT, 'sw.js');
 ok('the source page carries an empty version', /<html lang="fr" data-build="">/.test(src) && !/\?v=/.test(src));
 ok('the source service worker has its development cache name', /const CACHE = 'bloquitos-dev';/.test(swSrc));
-const scripts = [...src.matchAll(/<script src="(js\/[^"]+)"/g)].map((m) => m[1]), styles = [...src.matchAll(/<link rel="stylesheet" href="(css\/[^"]+)"/g)].map((m) => m[1]);
+const scripts = [...src.matchAll(/<script src="(js\/[^"]+)"/g)].map((m) => m[1]), styles = [...src.matchAll(/<link rel="stylesheet" href="((?:js|css)\/[^"]+)"/g)].map((m) => m[1]);   // (the style sheet of KaTeX is under js/vendor)
 ok('the page loads update.js last', scripts[scripts.length - 1] === 'js/update.js', scripts.slice(-2));
 const cached = [...swSrc.matchAll(/'((?:js|css)\/[^']+)'/g)].map((m) => m[1]);
 ok('every script and style of the page is in the offline copy', scripts.concat(styles).every((f) => cached.includes(f)), scripts.concat(styles).filter((f) => !cached.includes(f)));

@@ -479,6 +479,18 @@ Pedido de Franco: «faltan bloques: a) función de transferencia o ec. dif. de o
 c) ruido; d) derivador». Familias de la paleta: Sources, Opérations, Dynamique, **Discret**, Non linéaire
 (cinco botones: dos columnas, el quinto a todo lo ancho).
 
+> **Fórmulas con LaTeX (24/12/2026, pedido de Franco: «inaceptable, tienes que usar algún paquete LaTeX»).**
+> La primera tarjeta de la función de transferencia dibujaba la fracción con HTML a mano; en el iPhone la barra
+> quedaba del ancho del numerador y el denominador se partía. Ahora toda fórmula mostrada en los editores se
+> compone con **KaTeX** (`js/vendor/katex`, la misma copia 0.16.45 que usan las otras apps del sitio en
+> `pendulum/lib/katex`; solo las fuentes woff2; en el service worker para uso sin conexión): `panel.tex` /
+> `panel.math`, con el LaTeX generado por `BL.tfTeX`, `exprTeX`, `nameTeX` (`blocks.js`). La ecuación
+> diferencial se escribe con d/dt en fracciones (m d²x/dt² + c dx/dt + k x = F). También pasan por KaTeX la
+> línea del derivador, de los retardos, del bloqueador y la de las matrices A, B, C, D. Una fórmula más ancha
+> que el panel se desplaza dentro de su línea. **Sobre el esquema el texto de los bloques sigue en la sans de
+> la app** (pedido anterior: una sola familia tipográfica en el lienzo). Verificado en WebKit con perfil de
+> iPhone (barra tan ancha como el denominador, numerador centrado), además de Chrome.
+
 **Fonction de transfert** (`tf`, familia Dynamique). Dos listas de coeficientes, del grado más alto al más
 bajo (`m c k`, `[m c k]` o `m, c, k`; números, parámetros o expresiones). El editor muestra **las dos
 escrituras a la vez**: H(s) como fracción y la ecuación diferencial con los nombres reales de las señales

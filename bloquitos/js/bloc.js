@@ -272,7 +272,7 @@
     const edS = S().ed, comp = edS.comp && edS.compFor === 'ss' ? edS.comp : null, empty = !text.trim(), form = !lin && edS.ssView !== 'text';
     // Nothing written yet: not an error in red, but where to start.
     const start = empty ? `<div class="hguide start"><h4>${esc(t('ss_empty'))}</h4><p>${esc(t(lin ? 'ss_empty_lin' : form ? 'ss_empty_form' : 'ss_empty_nl'))}</p><button class="btn" data-ssex="${lin ? 'lin' : 'nl'}">${esc(t('ss_ex_btn'))}</button></div>` : '';
-    const head = `${seg(b, 'mode', [['nl', t('ss_nl')], ['lin', t('ss_lin')]])}<p class="ssmode">${esc(t(lin ? 'ss_mode_lin' : 'ss_mode_nl'))}</p>`;
+    const head = `${seg(b, 'mode', [['nl', t('ss_nl')], ['lin', t('ss_lin')]])}<p class="ssmode">${esc(t(lin ? 'ss_mode_lin' : 'ss_mode_nl'))}</p>${lin ? panel.math('\\dot{x} = A\\,x + B\\,u \\qquad y = C\\,x + D\\,u', 'ẋ = A·x + B·u,  y = C·x + D·u') : ''}`;
     if (form) return head + ssForm(b, cerr, start);
     if (empty) info = start;
     const guide = (G, title) => `<div class="hguide"><h4>${esc(t(title))}</h4>${G.map(([c, k]) => `<div class="gi"><code>${esc(c)}</code><span>${esc(t(k))}</span></div>`).join('')}<p>${esc(t('ss_g_params'))}</p></div>`;
@@ -368,28 +368,31 @@
   const ssApply = (b, patch, key) => { if (!patch || Object.keys(patch).every((k) => patch[k] === b.p[k])) return false; app().edit(t('act_edit'), () => { Object.assign(b.p, patch); }, key || null, key ? undefined : { hard: true }); return true; };
   /** The name of the signal that enters input i of a block (for the equations written with real names), or a default. */
   const inName = (b, i, dflt) => { const w = S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === i), src = w && app().block(w.from[0]); return src && src.name && BL.nout(src) === 1 ? src.name : dflt; };
-  const polyHTML = (terms, sym) => { const T = BL.polyTerms(terms); if (!T.length) return '0'; return T.map((q2, i) => { const sy = sym(q2.k), body = q2.coef && sy ? esc(q2.coef) + '·' + sy : esc(q2.coef) || sy || '1'; return (i ? (q2.neg ? ' − ' : ' + ') : q2.neg ? '−' : '') + body; }).join(''); };
-  const symSH = (k) => (k === 0 ? '' : '<i>s</i>' + (k > 1 ? '<sup>' + k + '</sup>' : ''));
-  const symDH = (nm) => (k) => nm + (k <= 3 ? '′'.repeat(k) : '<sup>(' + k + ')</sup>');
-  /** Transfer function: the two lists of coefficients, then the two writings of the same system, side by side. */
+  /** [output, input] names to write a formula with: the real ones, or y and u when they would be the same letter. */
+  const ioNames = (b) => { const y = b.name || 'y', u = inName(b, 0, null); return !u || u === y ? (b.name && u && u !== y ? [y, u] : !u && y !== 'u' ? [y, 'u'] : ['y', 'u']) : [y, u]; };
+  /** Transfer function: the two lists of coefficients, then the two writings of the same system, typeset. */
   function tfEditor(b) {
-    const I = BL.tfInfo(b.p, null), ok = I.num && I.den, yN = D.nameHTML(b.name || 'y'), uN = D.nameHTML(inName(b, 0, 'u'));
-    const shown = ok ? `<div class="tfcard"><h4>${esc(t('tf_t_h'))}</h4><div class="tfh"><span>H(<i>s</i>) =</span><span class="tffr"><span>${polyHTML(I.num, symSH)}</span><span>${polyHTML(I.den, symSH)}</span></span></div>
-        <h4>${esc(t('tf_t_ode'))}</h4><div class="tfode">${polyHTML(I.den, symDH(yN))} = ${polyHTML(I.num, symDH(uN))}</div><p class="muted small">${esc(t('tf_same'))}</p></div>` : '';
-    const n = ok ? I.n : 0, names = Array.from({ length: Math.min(n, 4) }, (_, k) => D.dispName(b.name || 'y') + '′'.repeat(k) + '(0)').join(', ') + (n > 4 ? '…' : '');
+    const I = BL.tfInfo(b.p, null), ok = I.num && I.den, [yName, uName] = ioNames(b);
+    const X = ok ? BL.tfTeX(b.p, yName, uName) : null, T = ok ? BL.tfText(b.p, yName, uName) : null;
+    const shown = X ? `<div class="tfcard"><h4>${esc(t('tf_t_h'))}</h4>${panel.math(X.h, 'H(s) = (' + T.num + ') / (' + T.den + ')')}
+        <h4>${esc(t('tf_t_ode'))}</h4>${panel.math(X.ode, T.lhs + ' = ' + T.rhs)}<p class="muted small">${esc(t('tf_same'))}</p></div>` : '';
+    const n = ok ? I.n : 0, names = Array.from({ length: Math.min(n, 4) }, (_, k) => D.dispName(yName) + '′'.repeat(k) + '(0)').join(', ') + (n > 4 ? '…' : '');
     const ic = !ok || n === 0 ? '' : I.m === 0 ? row(b, 'ic', { label: esc(t('tf_ic')), expr: true }).replace('data-bp="ic"', `data-bp="ic" placeholder="${esc(t('tf_ic_ph'))}"`) + `<p class="muted small">${esc(t('tf_ic_hint', names))}</p>` : `<p class="muted small">${esc(t('tf_ic_no'))}</p>`;
     return row(b, 'num', { label: esc(t('tf_num')), expr: true }) + row(b, 'den', { label: esc(t('tf_den')), expr: true }) + `<p class="muted small">${esc(t('tf_hint'))}</p><div data-live="tfshown">${shown}</div>${ic}`;
   }
   const derEditor = (b) => {
     const filt = b.p.mode === 'filt', e = errsOf(b).find((x) => /^der/.test(x.code) && x.block === b.id);
-    return seg(b, 'mode', [['exact', t('der_exact')], ['filt', t('der_filt')]]) + `<p class="bdesc kd">${esc(t(filt ? 'der_filt_d' : 'der_exact_d'))}</p>`
+    const [yN, uN] = ioNames(b).map(BL.nameTeX);
+    return seg(b, 'mode', [['exact', t('der_exact')], ['filt', t('der_filt')]])
+      + (filt ? panel.math('H(s) = \\dfrac{s}{\\tau\\,s + 1}', 'H(s) = s / (τ·s + 1)') : panel.math(yN + '(t) = \\dfrac{\\mathrm{d}' + uN + '}{\\mathrm{d}t}', 'y = du/dt'))
+      + `<p class="bdesc kd">${esc(t(filt ? 'der_filt_d' : 'der_exact_d'))}</p>`
       + (filt ? row(b, 'tau', { label: esc(t('lab_tau')), unit: 's' }) : e ? `<button class="fix sec" data-bact="tofilt">${esc(t('der_tofilt'))}</button>` : '');
   };
   const EDIT = {
     src: srcEditor, sum: sumEditor, ss: ssEditor, tf: tfEditor, deriv: derEditor,
-    delay: (b) => row(b, 'y0', { label: esc(t('lab_y0')), unit: b.unit }) + tsRow(),
-    delayn: (b) => row(b, 'n', { label: esc(t('lab_dn')), expr: true }) + row(b, 'y0', { label: esc(t('lab_y0')), unit: b.unit }) + tsRow(),
-    zoh: () => tsRow(),
+    delay: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '[k] = ' + BL.nameTeX(ioNames(b)[1]) + '[k-1]', 'y[k] = u[k − 1]') + row(b, 'y0', { label: esc(t('lab_y0')), unit: b.unit }) + tsRow(),
+    delayn: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '[k] = ' + BL.nameTeX(ioNames(b)[1]) + '[k-N]', 'y[k] = u[k − N]') + row(b, 'n', { label: esc(t('lab_dn')), expr: true }) + row(b, 'y0', { label: esc(t('lab_y0')), unit: b.unit }) + tsRow(),
+    zoh: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '(t) = ' + BL.nameTeX(ioNames(b)[1]) + '(k\\,T_s) \\qquad k\\,T_s \\le t < (k+1)\\,T_s', 'y(t) = u(k·Ts),  k·Ts ≤ t < (k + 1)·Ts') + tsRow(),
     gain: (b) => row(b, 'k', { label: esc(t('lab_gain')) }),
     prod: () => '', div: () => '',
     fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true }) + `<button class="btn sm fxbtn" data-fxhelp="f">ƒ ${esc(t('fx_open'))}</button>`,
@@ -425,7 +428,9 @@
     if (b) {
       const def = BL.DEFS[b.type], g = D.geom(Object.assign({}, b, { x: 0, y: 0, flip: false }));
       const es = errsOf(b).filter((e) => !e.param), runErr = A.run.res && A.run.res.error && A.run.res.error.block === b.id ? A.run.res.error : null;
-      const head = `<div class="bhead"><svg class="pblk" viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${Math.min(66, g.w + 6)}" height="${Math.min(46, (g.h + 6) * Math.min(1, 66 / (g.w + 6)))}">${D.shapeSVG(Object.assign({}, b, { flip: false }), g, s.model.ui.style)}${D.symbol(Object.assign({}, b, { flip: false }), g, s.model.ui.style)}</svg><div><h3>${esc(typeName(b))}</h3><span class="muted">${esc(t('fam_' + def.fam))}</span></div></div>`;
+      // (the icon of a transfer function shows the general form: its own coefficients would be unreadable at that size)
+      const ib = Object.assign({}, b, { flip: false, rot: 0, icon: b.type === 'tf' }), ig = b.type === 'tf' ? D.geom(ib) : g;
+      const head = `<div class="bhead"><svg class="pblk" viewBox="-3 -3 ${ig.w + 6} ${ig.h + 6}" width="${Math.min(b.type === 'tf' ? 110 : 66, ig.w + 6)}" height="${Math.min(46, (ig.h + 6) * Math.min(1, (b.type === 'tf' ? 110 : 66) / (ig.w + 6)))}">${D.shapeSVG(ib.icon ? ib : Object.assign({}, b, { flip: false }), ig, s.model.ui.style)}${D.symbol(ib.icon ? ib : Object.assign({}, b, { flip: false }), ig, s.model.ui.style)}</svg><div><h3>${esc(typeName(b))}</h3><span class="muted">${esc(t('fam_' + def.fam))}</span></div></div>`;
       const un = es.filter((e) => e.code === 'unconnected'), rest = es.filter((e) => e.code !== 'unconnected'), pn = def.ins ? def.ins(b) : [];
       const inName = (e) => (pn[e.port] ? '«' + pn[e.port] + '»' : String(e.port + 1));
       const unTxt = un.length > 1 ? t('err_unconnected_n', un.slice(0, -1).map(inName).join(', '), inName(un[un.length - 1])) : un.length ? t('err_unconnected', inName(un[0])) : '';

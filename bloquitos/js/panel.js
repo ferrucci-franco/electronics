@@ -164,6 +164,14 @@
   panel.blockLabel = (b) => (b.name ? D.dispName(b.name) + ' · ' : '') + t(b.type === 'src' ? 'src_' + b.p.kind : 'bt_' + b.type);
   panel.blockLabelHTML = (b) => (b.name ? D.nameHTML(b.name) + ' · ' : '') + esc(t(b.type === 'src' ? 'src_' + b.p.kind : 'bt_' + b.type));
   /** A translated sentence with a name in it, as markup: the sentence is escaped, the name comes with its index. */
+  /** A formula in LaTeX, rendered by KaTeX (js/vendor/katex, the copy the other apps of the site use). display:
+   *  on its own line. plain: what to show if KaTeX is not there. */
+  panel.tex = (src, display, plain) => {
+    try { if (root.katex) return root.katex.renderToString(src, { displayMode: !!display, throwOnError: false, strict: 'ignore', output: 'html' }); } catch (e) { /* falls back to the plain text */ }
+    return `<span class="texplain">${esc(plain == null ? src : plain)}</span>`;
+  };
+  /** A formula on its own line in an editor (scrolls sideways if it is wider than the panel). */
+  panel.math = (src, plain) => `<div class="bmath">${panel.tex(src, true, plain)}</div>`;
   panel.tH = (key, ...html) => esc(t(key, ...html.map((_, i) => String.fromCharCode(1 + i)))).replace(/[\u0001-\u0008]/g, (c) => html[c.charCodeAt(0) - 1]);
   const eig2 = (m) => {
     const [a, b] = m[0], [c, d] = m[1], tr = a + d, det = a * d - b * c, disc = tr * tr / 4 - det;
