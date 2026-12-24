@@ -625,6 +625,28 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('the box is large enough for a finger', await p2.evaluate(() => { const r = document.querySelector('label.animck').getBoundingClientRect(); return r.height >= 36 && r.width >= 34; }));
     await c2.close();
   }
+  // ---- the help window on the simulation is a text to be read: a little larger than the rest, more so under a finger
+  {
+    const sizes = [];
+    for (const touch of [false, true]) {
+      const c2 = await browser.newContext({ viewport: { width: 393, height: 760 }, hasTouch: touch, isMobile: touch }), p2 = await c2.newPage();
+      await p2.goto(URL + '?ex=msd&tab=sim'); await p2.waitForTimeout(800);
+      await p2.evaluate(() => document.querySelector('.simtab [data-simhelp]').click()); await p2.waitForTimeout(300);
+      sizes.push(await p2.evaluate(() => { const q = (s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize); const m = document.querySelector('.shelp').closest('.mcard, .modal > *').getBoundingClientRect(); return { p: q('.shelp p'), h: q('.shelp h3'), body: parseFloat(getComputedStyle(document.body).fontSize), fits: m.left >= 0 && m.right <= innerWidth && document.querySelector('.shelp').scrollWidth <= document.querySelector('.shelp').clientWidth + 1 }; }));
+      await c2.close();
+    }
+    ok('its text is larger than the text of the app (15 px; 16 px on a touch screen), and still fits the window', sizes[0].p === 15 && sizes[1].p === 16 && sizes.every((z) => z.p > z.body && z.h > z.p && z.fits), sizes);
+  }
+  // ---- Laplace style: the text of a gain stands at the centre of gravity of its triangle, whichever way it points
+  await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd'); await wait(900);
+  ok('in a triangle the text is a third of the way from the base, on the axis, for the four directions and flipped', await ev(async () => {
+    const A = BQ.app, gs = A.S.model.blocks.filter((x) => x.type === 'gain'); A.edit('s', (m) => { m.ui.style = 'laplace'; gs[0].rot = 0; gs[0].flip = false; gs[1].rot = 0; gs[1].flip = true; if (gs[2]) { gs[2].rot = 1; gs[2].flip = false; } }); A.changed({ hard: true });
+    await new Promise((f) => setTimeout(f, 300));
+    return gs.slice(0, 3).every((b) => { const el = document.querySelector('#diag [data-b="' + b.id + '"]'), sh = el.querySelector('.shape').getBoundingClientRect(), tx = el.querySelector('text.btxt').getBoundingClientRect(), g = BQ.draw.geom(b), tip = g.outs[0], v = BQ.editor.view(), horiz = Math.abs(tip.dx) > 0.5;
+      const c = { x: (tx.left + tx.right) / 2, y: (tx.top + tx.bottom) / 2 }, box = { x: (sh.left + sh.right) / 2, y: (sh.top + sh.bottom) / 2 }, len = (horiz ? sh.width : sh.height), off = horiz ? (c.x - box.x) * -tip.dx : (c.y - box.y) * -tip.dy, across = horiz ? Math.abs(c.y - box.y) : Math.abs(c.x - box.x);
+      return Math.abs(off - len / 6) < 2.5 * v.k && across < 2.5 * v.k; });
+  }));
+  await ev(() => { BQ.app.action('undo'); }); await wait(200);
   // ---- the menu stays open when a setting is changed in it (boxes, style, language, theme); an action closes it
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   await pg.click('[data-menu]'); await wait(250);

@@ -108,7 +108,11 @@
         }
         return `<text class="btxt sig" x="${cx}" y="${cy}">Σ</text>`;
       }
-      case 'gain': return style === 'din' && labelOf(b).length <= 3 ? icon(ICON.gainDin, w, h, 1.1) + `<text class="stxt" x="${cx}" y="12">${esc(labelOf(b))}</text>` : txt(labelOf(b), 'btxt mono');
+      case 'gain':
+        // in a triangle the text stands at its centre of gravity, a third of the way from the base — not at the
+        // middle of the box, which is too near the tip (wherever the tip points: block turned or flipped)
+        if (style === 'laplace') { const tip = g.outs[0], tx = cx + (cx - (tip.x - b.x)) / 3, ty = cy + (cy - (tip.y - b.y)) / 3; return `<text class="btxt mono" x="${tx}" y="${ty}">${esc(labelOf(b))}</text>`; }
+        return style === 'din' && labelOf(b).length <= 3 ? icon(ICON.gainDin, w, h, 1.1) + `<text class="stxt" x="${cx}" y="12">${esc(labelOf(b))}</text>` : txt(labelOf(b), 'btxt mono');
       case 'prod': return txt('×', 'btxt big');
       case 'div': return txt('÷', 'btxt big');
       case 'fn': return txt(labelOf(b) === '…' ? 'f(u)' : labelOf(b), 'btxt mono');

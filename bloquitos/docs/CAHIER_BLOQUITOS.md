@@ -903,6 +903,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   - *Menú*: cambiar un ajuste (las casillas, el estilo de los bloques, el idioma, el tema) ya no cierra el
     menú; sus marcas se actualizan en el lugar. Una acción (ejemplos, abrir, guardar…) sí lo cierra.
   - *Bloques*: esquinas rectas (antes redondeadas, radio 5).
+  - *Ventana de ayuda de la simulación*: texto un poco más grande (15 px; 16 px en pantalla táctil; el resto de
+    la app va a 14 px).
+  - *Estilo Laplace*: el texto de una ganancia va en el centro de gravedad del triángulo (a un tercio de la
+    base), no en el centro de la caja, en las cuatro orientaciones y volteado.
 - **Nombre y unidad de la señal, arriba** (pedido, 23/12): en el editor de un bloque van justo después del
   título y de la descripción, antes de los ajustes y de la curva (antes quedaban al final, bajo la gráfica).
 - **Aviso de versión nueva** (pedido de Franco, 23/12/2026: «unditas avisa con un mensaje para recargar la
@@ -920,7 +924,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (235 verificaciones con ratón y
+  copia publicada y decisión del aviso), `tests/ui.check.js` (237 verificaciones con ratón y
   teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
