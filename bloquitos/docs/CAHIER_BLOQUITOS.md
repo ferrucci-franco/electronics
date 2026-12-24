@@ -370,6 +370,25 @@ bouilloire avec thermostat; RLC série à saturation magnétique; masse sur rail
 
 ### 8.1 Editor de una entrada (pestaña Bloc) **[F][D]**
 
+> **Orden actual de todos los editores (23/12/2026, pedido de Franco: «no se entiende qué hay que hacer, no hay
+> ayuda sobre el tipo de entradas, el plot viene antes que la función, no hay ayuda popup»).** Título → una
+> sola línea de errores de conexión («Las entradas «1», «c» y «0» no están conectadas») → qué es el bloque →
+> nombre y unidad de su señal → lo que se ajusta. Regla para la curva: **lo que se escribe** (la fórmula de
+> una fuente, la expresión de un bloque Fonction, los puntos de una Tabla) va **antes** de su curva; **lo que
+> se ajusta con deslizadores** (las otras fuentes, saturación, zona muerta, relé, rozamiento) tiene la curva
+> **justo encima** de los deslizadores, para verla mientras se mueven. Cada curva lleva un título («Le signal
+> obtenu», «La caractéristique obtenue»).
+> Entrada: título «Type de signal» con un «?» que abre la ventana **Les signaux d'entrée** (las ocho formas,
+> con su dibujo, qué es cada una y qué se ajusta). Fórmula: campo `u(t) =`, una línea de ayuda con ejemplos y
+> el botón «ƒ Fonctions et opérateurs…» (misma ventana que el bloque Fonction, con `t` como única variable y
+> ejemplos en `t`); la curva se calcula con la fórmula misma (antes dependía de la última simulación y
+> desaparecía si otro bloque tenía un error). Se quitó la línea «Le solveur s'arrête à t = …».
+> En la ventana de funciones, los ejemplos van justo después de las variables; un ejemplo **reemplaza** el
+> campo, una función se escribe en el cursor (o al final si nunca se puso el cursor en el campo).
+> Bajo los valores de cualquier bloque: «Chaque valeur peut être un nombre, un paramètre (m) ou une
+> expression (2*pi*f)», con un enlace a la misma ventana en modo solo lectura.
+> Mini gráficas: los nombres de los ejes van fuera del área de trazado (el nombre de la señal tapaba la curva).
+
 Referencia: `docs/mockup-bloquitos-entrees-v2.html`. Mismo orden en computadora y en teléfono:
 
 1. **Nombre y unidad a la vista [F]**, bajo el título: «Nom du signal [u]» y «Unité [N]» con la búsqueda de
@@ -947,8 +966,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (250 verificaciones con ratón y
-  teclado en un navegador), `tests/layout.check.js` (96 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (266 verificaciones con ratón y
+  teclado en un navegador), `tests/layout.check.js` (99 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

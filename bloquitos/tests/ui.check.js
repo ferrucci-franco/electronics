@@ -377,6 +377,49 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('the window lists variables, operators, constants, every function and examples', await ev(() => { const fn = Object.keys(BQ.expr.FN).filter((k) => k !== 'log'), txt = [...document.querySelectorAll('#mbox .fxi code')].map((c) => c.textContent); return document.querySelectorAll('#mbox .fxw h3').length === 5 && fn.every((k) => txt.some((x) => x.startsWith(k + '('))); }));
   await pg.click('#mbox [data-fxins="tanh()"]'); await wait(250);
   ok('a click on a function wraps what was selected and leaves the caret inside', await ev(() => { const b = BQ.app.selBlock(), f = document.activeElement; return b.p.f === 'k*tanh(u)' && f.dataset.k === 'bp-f' && f.selectionStart === 8; }), await ev(() => [BQ.app.selBlock().p.f, document.activeElement.dataset.k, document.activeElement.selectionStart]));
+  await pg.click('#pbody [data-fxhelp]'); await wait(200);
+  ok('in the window the examples come right after the variables, before the list of functions', await ev(() => { const h = [...document.querySelectorAll('#mbox .fxw h3')].map((x) => x.textContent); return h[0] === BQ.t('fx_g_var') && h[1] === BQ.t('fx_g_ex'); }));
+  await pg.click('#mbox [data-fxins="u^2"]'); await wait(250);
+  ok('an example is a whole expression: it replaces what the field holds', await ev(() => BQ.app.selBlock().p.f === 'u^2' && document.querySelector('[data-k="bp-f"]').value === 'u^2'), await ev(() => BQ.app.selBlock().p.f));
+  // ---- every editor in the same order; a formula before its curve; help on the kinds of source and on what a value may be
+  await pg.goto(URL + '?ex=frottement&lang=fr'); await wait(900);
+  const made = await ev(() => { const A = BQ.app, out = {}; let x = 40; for (const ty of Object.keys(BQ.blocks.DEFS)) { if (ty === 'src') continue; out[ty] = A.addBlock(ty, {}, x, 600).id; x += 90; } out.fx = A.addBlock('src', { kind: 'formule' }, x, 600).id; out.sin = A.addBlock('src', { kind: 'sinus' }, x + 90, 600).id; A.changed({ hard: true }); return out; });
+  const openB = async (k) => { await ev((id) => BQ.app.select({ b: id }, { open: true }), made[k]); await wait(220); };
+  const orderBad = [];
+  for (const k of Object.keys(made)) {
+    await openB(k);
+    const r = await ev(() => { const top = (q) => { const el = document.querySelector('#pbody ' + q); return el ? el.getBoundingClientRect().top + document.querySelector('#pbody').scrollTop : null; };
+      const b = BQ.app.selBlock(), d = top('.bloc > .bdesc'), n = top('.bsig'), c = top('[data-live="chr"]'), f = top('[data-bp], textarea[data-edta]'), typed = b.type === 'fn' || b.type === 'table';
+      return { d, n, c, f, typed, ok: d != null && (n == null || d < n) && (c == null || f == null || (typed ? f < c : c < f)) && (c == null || !!document.querySelector('#pbody .fsec + [data-live="chr"]')) }; });
+    if (!r.ok) orderBad.push([k, r]);
+  }
+  ok('every block editor: what the block is, the name of its signal, then its values — a typed expression or table before its curve, a curve tuned with sliders just above them, each curve under a title', orderBad.length === 0, orderBad);
+  await openB('fx');
+  ok('formula source: the field, its line of help and the functions button come before the curve', await ev(() => { const y = (q) => document.querySelector('#pbody ' + q).getBoundingClientRect().top; return y('textarea[data-edta="fx"]') < y('[data-fxhelp="fx"]') && y('[data-fxhelp="fx"]') < y('[data-live="srcpv"]'); }));
+  ok('the curve of a formula is drawn from the formula itself, even while other blocks are in error', await ev(() => BQ.app.run.errors.length > 0 && !!document.querySelector('#pbody [data-live="srcpv"] svg.mini path.mln')), await ev(() => BQ.app.run.errors.length));
+  ok('no line about where the solver stops in the editor of a source', await ev(() => !/solveur|solver/i.test(document.querySelector('#pbody').textContent)));
+  ok('the names of the axes stand outside the plotting area, clear of the curve', await ev(() => { const sv = document.querySelector('#pbody [data-live="srcpv"] svg.mini'), bg = sv.querySelector('.mbg').getBoundingClientRect(), l = [...sv.querySelectorAll('.mlb')].map((x) => x.getBoundingClientRect()); return l.length === 2 && l.every((r) => r.bottom <= bg.top + 0.5 || r.top >= bg.bottom - 0.5); }));
+  await pg.click('#pbody [data-srchelp]'); await wait(200);
+  ok('« ? » beside « Type de signal » opens a window with the eight kinds, what each is and what is set', await ev(() => { const c = document.querySelectorAll('#mbox .srck'); return c.length === 8 && [...c].every((x) => x.querySelector('b').textContent && x.querySelector('p').textContent) && [...c].filter((x) => x.querySelector('p.muted')).length === 7; }));
+  await pg.click('#mbox [data-act=closemodal]'); await wait(150);
+  await pg.click('#pbody [data-fxhelp="fx"]'); await wait(200);
+  ok('the window of a formula source knows only t as a variable and gives examples in t', await ev(() => { const c = [...document.querySelectorAll('#mbox .fxi code')].map((x) => x.textContent); return c.includes('t') && !c.includes('u') && c.includes('2*step(t - 1)') && c.includes('mod(t, 2) < 1'); }));
+  await pg.click('#mbox [data-fxins="sin()"]'); await wait(250);
+  ok('a function goes to the end of a field the caret was never put in', await ev(() => { const b = BQ.app.selBlock(), ta = document.querySelector('#pbody textarea[data-edta="fx"]'); return /sin\(\)$/.test(b.p.fx) && ta.value === b.p.fx && document.activeElement === ta && ta.selectionStart === ta.value.length - 1; }), await ev(() => BQ.app.selBlock().p.fx));
+  await pg.click('#pbody [data-fxhelp="fx"]'); await wait(200);
+  await pg.click('#mbox [data-fxins="exp(-t/2)*sin(5*t)"]'); await wait(300);
+  ok('an example replaces the formula, and the curve follows', await ev(() => { const b = BQ.app.selBlock(); return b.p.fx === 'exp(-t/2)*sin(5*t)' && document.querySelector('#pbody textarea[data-edta="fx"]').value === b.p.fx && !!document.querySelector('#pbody [data-live="srcpv"] svg.mini path.mln'); }), await ev(() => BQ.app.selBlock().p.fx));
+  await ev(() => { const b = BQ.app.selBlock(); BQ.app.edit('f', () => { b.p.fx = '2*('; }, null, { hard: true }); }); await wait(250);
+  ok('a formula that cannot be read: a sentence in place of the curve, no stale curve', await ev(() => !!document.querySelector('#pbody [data-live="srcpv"] .mini.none') && document.querySelector('#pbody [data-live="srcpv"] .mini.none').textContent === BQ.t('src_nopreview_fx')));
+  await openB('sin');
+  ok('a source tuned with sliders: its curve stands above its values, under « Le signal obtenu »', await ev(() => { const y = (q) => document.querySelector('#pbody ' + q).getBoundingClientRect().top, h = [...document.querySelectorAll('#pbody .fsec h4')].map((x) => x.textContent); return y('[data-live="srcpv"]') < y('[data-bp]') && h.join('|') === [BQ.t('src_kind'), BQ.t('src_curve'), BQ.t('src_values')].join('|'); }));
+  await openB('gain');
+  ok('under the values of a block, one line says what a value may be, with a link to the window', await pg.locator('#pbody .fhint [data-fxhelp=""]').count() === 1);
+  await pg.click('#pbody .fhint [data-fxhelp]'); await wait(200);
+  ok('opened from there the window only informs: nothing to click, no input variable', await ev(() => document.querySelectorAll('#mbox [data-fxins]').length === 0 && document.querySelectorAll('#mbox .fxi').length > 20 && ![...document.querySelectorAll('#mbox .fxi code')].some((c) => c.textContent === 'u')));
+  await pg.click('#mbox [data-act=closemodal]'); await wait(150);
+  await openB('commut');
+  ok('inputs left unconnected are said in one line, by their names', await ev(() => { const e = document.querySelectorAll('#pbody .berr'); return e.length === 1 && /«1», «c» et «0»/.test(e[0].textContent); }), await ev(() => [...document.querySelectorAll('#pbody .berr')].map((x) => x.textContent)));
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const pz = (id, dy) => ev(([id, dy]) => { const g = document.getElementById(id), r = g.getBoundingClientRect(), z = g._fullLayout._size, x0 = g._fullLayout.xaxis.range.slice(), y0 = g._fullLayout.yaxis.range.slice(); const px = r.left + z.l + 0.25 * z.w, py = r.top + z.t + 0.5 * z.h; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: dy, clientX: px, clientY: py }); g.dispatchEvent(e); return { stopped: e.defaultPrevented, x0, y0, x1: g._fullLayout.xaxis.range.slice(), y1: g._fullLayout.yaxis.range.slice() }; }, [id, dy]);

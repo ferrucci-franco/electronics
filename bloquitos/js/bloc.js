@@ -42,21 +42,21 @@
   // Small plots drawn in SVG (preview of a source, characteristic of a non-linear block)
   // ---------------------------------------------------------------------------------------------------
   function mini(o) {
-    const W = 320, H = o.h || 168, l = 44, r = 12, tp = 10, bt = 22, xr = o.xr, yr = o.yr;
+    const W = 320, H = o.h || 190, l = 44, r = 12, tp = o.yl ? 24 : 10, bt = o.xl ? 36 : 22, xr = o.xr, yr = o.yr;   // (a row above for the name of y, one below the graduations for the name of x)
     const X = (x) => l + (x - xr[0]) / (xr[1] - xr[0]) * (W - l - r), Y = (y) => H - bt - (y - yr[0]) / (yr[1] - yr[0]) * (H - tp - bt);
     const cl = (v, a, b2) => Math.max(a, Math.min(b2, v));
     const path = (pts) => { let d = '', pen = false; for (const p of pts) { if (!p || !isFinite(p[0]) || !isFinite(p[1])) { pen = false; continue; } d += (pen ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + cl(Y(p[1]), -20, H + 20).toFixed(1); pen = true; } return d; };
     let s = `<svg class="mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><rect class="mbg" x="${l}" y="${tp}" width="${W - l - r}" height="${H - tp - bt}"/>`;
     if (yr[0] < 0 && yr[1] > 0) s += `<path class="max" d="M${l} ${Y(0).toFixed(1)}H${W - r}"/>`;
     if (xr[0] < 0 && xr[1] > 0) s += `<path class="max" d="M${X(0).toFixed(1)} ${tp}V${H - bt}"/>`;
-    for (const v of o.xt || []) if (v >= xr[0] && v <= xr[1]) s += `<path class="mtk" d="M${X(v).toFixed(1)} ${H - bt}v4"/><text class="mtx" x="${X(v).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(BQ.fmt(v, 3))}</text>`;
+    for (const v of o.xt || []) if (v >= xr[0] && v <= xr[1]) s += `<path class="mtk" d="M${X(v).toFixed(1)} ${H - bt}v4"/><text class="mtx" x="${X(v).toFixed(1)}" y="${H - bt + 16}" text-anchor="middle">${esc(BQ.fmt(v, 3))}</text>`;
     for (const v of o.yt || []) if (v >= yr[0] && v <= yr[1]) s += `<path class="mtk" d="M${l - 4} ${Y(v).toFixed(1)}h4"/><text class="mtx" x="${l - 7}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${esc(BQ.fmt(v, 3))}</text>`;
     for (const g of o.guides || []) s += g.x != null ? `<path class="mgd" d="M${X(g.x).toFixed(1)} ${tp}V${H - bt}"/>` : `<path class="mgd" d="M${l} ${Y(g.y).toFixed(1)}H${W - r}"/>`;
     for (const p of o.paths || []) s += `<path class="${p.cls || 'mln'}" d="${path(p.pts)}"${p.arrow ? ' marker-mid="url(#marw)"' : ''}/>`;
     for (const m of o.marks || []) if (isFinite(m.x) && isFinite(m.y)) s += `<circle class="${m.cls || 'mpt'}" cx="${cl(X(m.x), l, W - r).toFixed(1)}" cy="${cl(Y(m.y), tp, H - bt).toFixed(1)}" r="${m.r || 5}"/>`;
     const lab = (v) => (v && v.svg != null ? v.svg : esc(v));   // (a name comes as drawing markup, with its index)
-    if (o.xl) s += `<text class="mlb" x="${W - r}" y="${H - bt - 5}" text-anchor="end">${lab(o.xl)}</text>`;
-    if (o.yl) s += `<text class="mlb" x="${l + 14}" y="${tp + 13}">${lab(o.yl)}</text>`;
+    if (o.xl) s += `<text class="mlb" x="${W - r}" y="${H - 5}" text-anchor="end">${lab(o.xl)}</text>`;
+    if (o.yl) s += `<text class="mlb" x="${l - 4}" y="${tp - 9}">${lab(o.yl)}</text>`;
     return s + '</svg>';
   }
   const pad = (a, b2, f) => { let d = b2 - a; if (!(d > 1e-12 * Math.max(1, Math.abs(a), Math.abs(b2)))) d = Math.max(Math.abs(a) * 0.5, 1); else d *= f; return [a - d, b2 + d]; };
@@ -80,10 +80,17 @@
         for (const x of [...ts].sort((a, c) => a - c)) pts.push([x, sh.f(x)]);
       }
     }
-    if (!pts.length && i >= 0 && A.run.res) { const R = A.run.res, st = Math.max(1, Math.floor(R.t.length / 700)); for (let k = 0; k < R.t.length; k++) if (k % st === 0 || (k > 0 && R.t[k] === R.t[k - 1]) || (k + 1 < R.t.length && R.t[k] === R.t[k + 1])) pts.push([R.t[k], R.Y[i][k]]); if (kind === 'formule') breaks = R.events.filter((e) => e.time).map((e) => e.t); }
-    if (!pts.length) return { svg: `<div class="mini none">${esc(t('src_nopreview'))}</div>`, breaks: [] };
+    if (kind === 'formule') {
+      const E = BQ.expr, vs = vals();
+      try {
+        const ast = E.parse(String(b.p.fx)), N = 960;
+        for (let k = 0; k <= N; k++) { const x = te * k / N, v = E.evalStatic(ast, (name) => { if (name === 't') return { s: x, d: E.D0 }; if (!vs.has(name)) throw { code: 'undef' }; return vs.get(name); }, () => {}); pts.push([x, v.m ? NaN : v.s]); }
+        if (!pts.some((q) => isFinite(q[1]))) pts.length = 0;
+      } catch (e) { pts.length = 0; }
+    }
+    if (!pts.length) return { svg: `<div class="mini none">${esc(t(kind === 'formule' ? 'src_nopreview_fx' : 'src_nopreview'))}</div>`, breaks: [] };
     let lo = Infinity, hi = -Infinity;
-    for (const p of pts) { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
+    for (const p of pts) { if (!isFinite(p[1])) continue; if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
     const yr = pad(Math.min(lo, 0), Math.max(hi, 0), 0.12), now = Math.min(S().t, te);
     const cur = pts.length ? (() => { let k = 0; while (k < pts.length - 1 && pts[k + 1][0] <= now) k++; return pts[k][1]; })() : NaN;
     return { svg: mini({ xr: [0, te], yr, paths: [{ pts, cls: 'mln' }], xt: [0, te / 2, te], yt: [...new Set([lo, hi, 0])], guides: now < te ? [{ x: now }] : [], marks: now < te ? [{ x: now, y: cur }] : [], xl: 't [s]', yl: { svg: D.nameSVG(b.name || 'u') + esc(b.unit ? ' [' + b.unit + ']' : '') } }), breaks };
@@ -152,10 +159,12 @@
     const chips = `<div class="kinds">${BL.SRC_KINDS.map((k) => `<button data-kind="${k}" class="${k === kind ? 'on' : ''}" title="${esc(t('src_' + k))}">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="30" height="20"><path d="${D.ICON[k]}"/></svg>`}<span>${esc(t('src_' + k))}</span></button>`).join('')}</div>`;
     let rows = '';
     if (kind === 'formule') {
+      // what is written comes first: the name of the signal, the expression, what it may hold; its curve follows
       const run = app().run, names = new Set([...run.pm.defs.keys(), 't']), err = errsOf(b).find((e) => e.param === 'fx');
       const lines = String(b.p.fx).split('\n');
       rows = `<div class="row"><label>${D.nameHTML(b.name || 'u')}(t) =</label></div>` + TE.html({ id: 'fx', cls: 'small nogut', text: b.p.fx, noGut: true, label: t('src_formule'), rows: lines.map((raw, i) => ({ html: TE.exprLineHTML(raw, err && err.pos && lines.length === 1 ? err.pos : null, names), err: !!err && i === 0 })) })
-        + `<div class="rhint" data-live="rh-fx">${err ? `<span class="e">✕ ${esc(app().errText(err))}</span>` : ''}</div><p class="muted small">${esc(t('fx_help'))}</p>`
+        + `<div class="rhint" data-live="rh-fx">${err ? `<span class="e">✕ ${esc(app().errText(err))}</span>` : ''}</div>`
+        + `<p class="muted small">${esc(t('fx_help'))}</p><button class="btn sm fxbtn" data-fxhelp="fx">ƒ ${esc(t('fx_open'))}</button>`
         + `<div class="pop${S().ed.comp && S().ed.compFor === 'fx' ? ' on' : ''}" data-live="pop">${S().ed.comp && S().ed.compFor === 'fx' ? TE.popupHTML(S().ed.comp, S().ed.compSel || 0, t) : ''}</div>`;
     } else {
       for (const [k, u] of BL.SRC_FIELDS[kind]) {
@@ -167,9 +176,18 @@
       }
     }
     const pv = srcPreview(b), fm = kind === 'formule' ? '' : BL.srcFormula(kind, b.p);
-    const br = pv.breaks.length ? `<div class="kv left"><span>${esc(t('src_breaks'))}</span><b>${pv.breaks.slice(0, 6).map((x) => esc(BQ.fmt(x, 4))).join(' ; ')}${pv.breaks.length > 6 ? ' …' : ''} s</b></div>` : '';
-    return `<p class="bdesc">${esc(t('srcd_' + kind))}</p>${chips}<div data-live="srcpv">${pv.svg}${br}</div>${rows}`
+    // the kind of signal and what it is; then what is set; then the curve that results
+    const curve = `<div class="fsec"><h4>${esc(t('src_curve'))}</h4></div><div data-live="srcpv">${pv.svg}</div><p class="muted small">${esc(t('src_curve_hint'))}</p>`;
+    // a formula is written, then its curve is read; values tuned with sliders keep the curve just above them, in view while a slider moves
+    return `<div class="fsec"><h4>${esc(t('src_kind'))}</h4><button class="qm" data-srchelp="1" title="${esc(t('srch_title'))}" aria-label="${esc(t('srch_title'))}">?</button></div>
+      ${chips}<p class="bdesc kd" data-live="srckd">${esc(t('srcd_' + kind))}</p>${kind === 'formule' ? rows + curve : curve + `<div class="fsec"><h4>${esc(t('src_values'))}</h4></div>` + rows}`
       + (fm ? `<div class="formula"><div data-live="srcfm"><span class="muted">${esc(t('src_equiv'))}</span><code>${D.nameHTML(b.name || 'u')}(t) = ${esc(fm)}</code></div><button class="fix sec" data-bact="toformula">${esc(t('src_toformula'))}</button></div>` : '');
+  }
+  /** The eight kinds of source, each with its drawing, what it is and what is set. */
+  function srcHelp() {
+    app().modal(`<div class="mhead"><h2>${esc(t('srch_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
+      <div class="shelp"><p>${esc(t('srch_intro'))}</p>${BL.SRC_KINDS.map((k) => `<div class="shm srck"><div class="srci">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="44" height="29"><path d="${D.ICON[k]}"/></svg>`}</div><div><b>${esc(t('src_' + k))}</b><p>${esc(t('srcd_' + k))}</p>${k === 'formule' ? '' : `<p class="muted">${esc(t('srch_set'))} ${BL.SRC_FIELDS[k].filter(([f]) => f !== 'one').map(([f]) => esc(f === 'fT' ? t('sf_f') + ' / ' + t('sf_T') : t('sf_' + f))).join(' · ')}</p>`}</div></div>`).join('')}
+      <p>${esc(t('srch_more'))}</p></div>`);
   }
   function sumEditor(b) {
     const A = app(), m = S().model, n = b.p.signs.length;
@@ -178,7 +196,7 @@
       const auto = b.autoNeg && b.autoNeg[i] && b.p.signs[i] === '-';
       return `<div class="sumrow"><button class="sgnb ${b.p.signs[i] === '-' ? 'm' : 'p'}" data-sgn="${i}" title="${esc(t('sum_toggle'))}">${b.p.signs[i] === '-' ? '−' : '+'}</button><span class="grow">${sb ? esc(panel.blockLabel(sb)) : `<i class="muted">${esc(t('sum_free'))}</i>`}${auto ? ` <small class="tagauto">${esc(t('sum_auto'))}</small>` : ''}</span>${n > 1 ? `<button class="tbtn" data-rmin="${i}" title="${esc(t('sum_rm'))}">✕</button>` : ''}</div>`;
     }).join('');
-    return `<p class="bdesc">${esc(t('bd_sum'))}</p>${seg(b, 'shape', [['cercle', t('sum_circle')], ['rect', t('sum_rect')]], t('sum_shape'))}
+    return `${seg(b, 'shape', [['cercle', t('sum_circle')], ['rect', t('sum_rect')]], t('sum_shape'))}
       <div class="row"><label>${esc(t('sum_signs'))}</label><div class="rf"><input class="fld mono" data-k="bp-signs" data-bp="signs" value="${esc(b.p.signs)}" spellcheck="false" autocomplete="off"><span class="un"></span></div><div class="rhint"></div></div>
       <div data-live="sumins">${ins}</div><button class="ladd" data-bact="addin">＋ ${esc(t('sum_add'))}</button>
       <p class="muted small">${esc(t(b.p.shape === 'rect' ? 'sum_hint_rect' : 'sum_hint'))}</p>`;
@@ -212,7 +230,7 @@
     const edS = S().ed, comp = edS.comp && edS.compFor === 'ss' ? edS.comp : null, empty = !text.trim(), form = !lin && edS.ssView !== 'text';
     // Nothing written yet: not an error in red, but where to start.
     const start = empty ? `<div class="hguide start"><h4>${esc(t('ss_empty'))}</h4><p>${esc(t(lin ? 'ss_empty_lin' : form ? 'ss_empty_form' : 'ss_empty_nl'))}</p><button class="btn" data-ssex="${lin ? 'lin' : 'nl'}">${esc(t('ss_ex_btn'))}</button></div>` : '';
-    const head = `<p class="bdesc">${esc(t('bd_ss'))}</p>${seg(b, 'mode', [['nl', t('ss_nl')], ['lin', t('ss_lin')]])}<p class="ssmode">${esc(t(lin ? 'ss_mode_lin' : 'ss_mode_nl'))}</p>`;
+    const head = `${seg(b, 'mode', [['nl', t('ss_nl')], ['lin', t('ss_lin')]])}<p class="ssmode">${esc(t(lin ? 'ss_mode_lin' : 'ss_mode_nl'))}</p>`;
     if (form) return head + ssForm(b, cerr, start);
     if (empty) info = start;
     const guide = (G, title) => `<div class="hguide"><h4>${esc(t(title))}</h4>${G.map(([c, k]) => `<div class="gi"><code>${esc(c)}</code><span>${esc(t(k))}</span></div>`).join('')}<p>${esc(t('ss_g_params'))}</p></div>`;
@@ -343,12 +361,19 @@
       const def = BL.DEFS[b.type], g = D.geom(Object.assign({}, b, { x: 0, y: 0, flip: false }));
       const es = errsOf(b).filter((e) => !e.param), runErr = A.run.res && A.run.res.error && A.run.res.error.block === b.id ? A.run.res.error : null;
       const head = `<div class="bhead"><svg class="pblk" viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${Math.min(66, g.w + 6)}" height="${Math.min(46, (g.h + 6) * Math.min(1, 66 / (g.w + 6)))}">${D.shapeSVG(Object.assign({}, b, { flip: false }), g, s.model.ui.style)}${D.symbol(Object.assign({}, b, { flip: false }), g, s.model.ui.style)}</svg><div><h3>${esc(typeName(b))}</h3><span class="muted">${esc(t('fam_' + def.fam))}</span></div></div>`;
-      const errs = `<div data-live="berr">${es.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
-      const desc = ['src', 'sum', 'ss'].includes(b.type) ? '' : `<p class="bdesc">${esc(t('bd_' + b.type))}</p>`;
+      const un = es.filter((e) => e.code === 'unconnected'), rest = es.filter((e) => e.code !== 'unconnected'), pn = def.ins ? def.ins(b) : [];
+      const inName = (e) => (pn[e.port] ? '«' + pn[e.port] + '»' : String(e.port + 1));
+      const unTxt = un.length > 1 ? t('err_unconnected_n', un.slice(0, -1).map(inName).join(', '), inName(un[un.length - 1])) : un.length ? t('err_unconnected', inName(un[0])) : '';
+      const errs = `<div data-live="berr">${unTxt ? `<div class="berr">✕ ${esc(unTxt)}</div>` : ''}${rest.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
+      const desc = t('bd_' + b.type).split('\n').map((x) => `<p class="bdesc">${esc(x)}</p>`).join('');
       const chr = def.chr || (b.type === 'fn' && +b.p.n <= 1) ? `<div data-live="chr">${charPlot(b)}</div><p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : 'chr_hint'))}</p>` : '';
-      const after = b.type === 'fric' || b.type === 'fn';
-      // the name and the unit of the signal that leaves the block come first: they say what the block gives, before how
-      return `<div class="bloc">${head}${errs}${desc}${nameUnit(b)}${after ? '' : chr}${EDIT[b.type](b)}${after ? chr : ''}</div>`;
+      const body = EDIT[b.type](b);
+      // every value of a block may be a number, a parameter or an expression: said once, with the window that lists what an expression may hold
+      const fh = /data-bp="/.test(body) && b.type !== 'fn' && !(b.type === 'src' && b.p.kind === 'formule') ? `<p class="muted small fhint">${esc(t('fld_hint'))} <button class="lnk" data-fxhelp="">${esc(t('fx_open'))}</button></p>` : '';
+      // what the block is, then the name of its signal. What is typed (an expression, points) comes before its curve;
+      // what is tuned with sliders keeps its curve just above them, in view while a slider moves.
+      const typed = b.type === 'fn' || b.type === 'table', chrT = chr ? `<div class="fsec"><h4>${esc(t(b.type === 'fric' ? 'chr_title_fric' : 'chr_title'))}</h4></div>` + chr : '';
+      return `<div class="bloc">${head}${errs}${desc}${nameUnit(b)}${typed ? body + chrT : chrT + body}${fh}</div>`;
     }
     if (w) {
       const sb = A.block(w.from[0]), run = A.shown(), i = sb ? sigIdx(sb, w.from[1]) : -1;
@@ -391,12 +416,28 @@
   ];
   const fxKey = (code) => 'fx_' + (code.replace(/\(.*$/, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'x');
   const FXK = { 'u': 'fx_u', 'u1, u2…': 'fx_un', 't': 'fx_t', '+  −  *  /': 'fx_arith', '^': 'fx_pow', '( )': 'fx_par', '<  <=  >  >=  ==  !=': 'fx_cmp', '&&  ||  !': 'fx_logic', 'pi': 'fx_pi', 'e': 'fx_e', 'u^2': 'fx_ex1', 'u1*cos(u2)': 'fx_ex2', 'u*(t > 2)': 'fx_ex3', 'min(max(u, -1), 1)': 'fx_ex4', 'sign(u)*sqrt(abs(u))': 'fx_ex5' };
+  const FX_VAR = { fn: [['u', 'u'], ['u1, u2…', 'u1'], ['t', 't']], fx: [['t', 't']] };
+  const FX_EX = {
+    fx: [['2*step(t - 1)', 'fx_exs1'], ['ramp(t - 1) - ramp(t - 3)', 'fx_exs2'], ['sin(2*pi*t)', 'fx_exs3'], ['exp(-t/2)*sin(5*t)', 'fx_exs4'], ['(t > 1)*(t < 3)', 'fx_exs5'], ['mod(t, 2) < 1', 'fx_exs6']],
+    '': [['1/m', 'fx_exg1'], ['2*pi*f', 'fx_exg2'], ['sqrt(k/m)', 'fx_exg3']],
+  };
+  // the fields the user has put the caret in: in the others an insertion goes to the end, not to a caret nobody placed
+  const fxTouched = new WeakSet();
+  if (typeof document !== 'undefined') document.addEventListener('focusin', (e) => { if (e.target && e.target.closest && e.target.closest('#pbody')) fxTouched.add(e.target); });
+  const fxField = (key) => document.querySelector(`#pbody [data-k="bp-${key}"], #pbody textarea[data-edta="${key}"]`);
+  /** What an expression may hold. key: the field it is opened for ('f': a Fonction block; 'fx': the formula of a
+   *  source; '': any value field — then nothing is written, the window only informs). */
   function fxWindow(key) {
-    const A = app(), f = document.querySelector(`#pbody [data-k="bp-${key}"]`);
-    S().ed.fx = { key, pos: f && f.selectionStart != null ? f.selectionStart : null, end: f && f.selectionEnd != null ? f.selectionEnd : null };
-    const line = ([code, ins]) => { const tag = ins ? 'button' : 'div'; return `<${tag} class="fxi"${ins ? ` data-fxins="${esc(ins)}"` : ''}><code>${esc(code)}</code><span>${esc(t(FXK[code] || fxKey(code)))}</span></${tag}>`; };
+    const A = app(), f = key ? fxField(key) : null, ctx = key === 'fx' ? 'fx' : key ? 'fn' : '';
+    const car = f && fxTouched.has(f) && f.selectionStart != null;
+    S().ed.fx = key ? { key, pos: car ? f.selectionStart : null, end: car ? f.selectionEnd : null } : null;
+    // (an example is a whole expression: it replaces what the field holds; the rest is written at the caret)
+    const line = ([code, ins, k], rep) => { const tag = ins && key ? 'button' : 'div'; return `<${tag} class="fxi"${ins && key ? ` data-fxins="${esc(ins)}"${rep ? ' data-fxrep="1"' : ''}` : ''}><code>${esc(code)}</code><span>${esc(t(k || FXK[code] || fxKey(code)))}</span></${tag}>`; };
+    const all = FX.map(([g, items]) => (g === 'fx_g_var' ? [g, FX_VAR[ctx] || []] : g === 'fx_g_ex' && FX_EX[ctx] ? [g, FX_EX[ctx].map(([c, k]) => [c, c, k])] : [g, items])).filter(([, items]) => items.length);
+    // the examples come right after the variables: they answer « what do I write? » before the list of every function
+    const ord = ['fx_g_var', 'fx_g_ex'], groups = all.filter(([g]) => ord.includes(g)).sort((x, y) => ord.indexOf(x[0]) - ord.indexOf(y[0])).concat(all.filter(([g]) => !ord.includes(g)));
     A.modal(`<div class="mhead"><h2>${esc(t('fx_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
-      <p class="muted">${esc(t('fx_intro'))}</p><div class="fxw">${FX.map(([g, items]) => `<h3>${esc(t(g))}</h3><div class="fxg">${items.map(line).join('')}</div>`).join('')}</div>`);
+      <p class="muted">${esc(t(key ? 'fx_intro' : 'fx_intro_ro'))}</p><div class="fxw">${groups.map(([g, items]) => `<h3>${esc(t(g))}</h3><div class="fxg">${items.map((it) => line(it, g === 'fx_g_ex')).join('')}</div>`).join('')}</div>`);
   }
   document.addEventListener('click', (e) => {
     const el = e.target.closest && e.target.closest('#mbox [data-fxins]');
@@ -405,14 +446,15 @@
     if (!b || !fx) return;
     const v = String(b.p[fx.key] == null ? '' : b.p[fx.key]), ins = el.dataset.fxins, a = fx.pos == null ? v.length : Math.min(fx.pos, v.length), z = fx.end == null ? a : Math.min(Math.max(fx.end, a), v.length);
     // a function takes what was selected as its argument; the caret ends inside its parentheses
-    const call = /\(\)$/.test(ins) && ins.length > 2, sel = v.slice(a, z), txt = call ? ins.slice(0, -1) + sel + ')' : ins, caret = a + (call ? txt.length - 1 : txt.length);
+    const rep = !!el.dataset.fxrep, call = !rep && /\(\)$/.test(ins) && ins.length > 2, sel = v.slice(a, z), txt = call ? ins.slice(0, -1) + sel + ')' : ins, caret = rep ? txt.length : a + (call ? txt.length - 1 : txt.length);
     A.closeModal();
-    A.edit(t('act_edit'), () => { b.p[fx.key] = v.slice(0, a) + txt + v.slice(z); }, null, { hard: true });
-    const f = document.querySelector(`#pbody [data-k="bp-${fx.key}"]`);
+    A.edit(t('act_edit'), () => { b.p[fx.key] = rep ? txt : v.slice(0, a) + txt + v.slice(z); }, null, { hard: true });
+    const f = fxField(fx.key);
     if (f) { f.focus(); try { f.setSelectionRange(caret, caret); } catch (err) { /* not a text field */ } }
   });
   panel.on('click', (e) => {
     { const fh = e.target.closest('[data-fxhelp]'); if (fh) { fxWindow(fh.dataset.fxhelp); return true; } }
+    if (e.target.closest('[data-srchelp]')) { srcHelp(); return true; }
     { const sv = e.target.closest('[data-ssview]'); if (sv) { S().ed.ssView = sv.dataset.ssview; S().ed.comp = null; panel.render(); return true; } }
     { const sa = e.target.closest('[data-ssact]'), b = app().selBlock(); if (sa && b && b.type === 'ss') { ssApply(b, ssEdit(b, sa.dataset.ssact, '')); return true; } }
     { const sx = e.target.closest('[data-ssex]'), b = app().selBlock(); if (sx && b) { const k = sx.dataset.ssex; app().edit(t('act_edit'), () => { Object.assign(b.p, ssExample(k)); }, null, { hard: true }); return true; } }

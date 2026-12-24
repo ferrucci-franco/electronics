@@ -297,6 +297,15 @@ input[type=range]:disabled{opacity:.4}
 .uit{display:flex; align-items:baseline; gap:10px; border:0; border-top:1px solid var(--grid); background:none; padding:8px 10px; text-align:left; min-height:38px}
 .uit:hover{background:var(--accent-soft)}
 .uit b{flex:none; min-width:54px; font-family:var(--mono)} .uit span{flex:1 1 auto; min-width:0; color:var(--muted); font-size:12.5px} .uit em{flex:none; font-style:normal; font-family:var(--mono); font-size:12px; color:var(--muted)}
+/* a title inside an editor (« Type de signal », « Le signal obtenu »), with its « ? » */
+.fsec{display:flex; align-items:center; gap:6px; margin-top:4px}
+.fsec h4{margin:0; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted)}
+.bdesc.kd{margin-top:-2px}
+.lnk{border:0; background:none; padding:0; font:inherit; color:var(--accent); text-decoration:underline; cursor:pointer}
+.fhint{margin-top:2px}
+.srck{display:flex; gap:12px; align-items:flex-start} .srck p{margin:2px 0 0}
+.srci{flex:none; width:52px; height:36px; display:flex; align-items:center; justify-content:center; border:1px solid var(--line); border-radius:8px; color:var(--fg)}
+.srci svg path{fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round} .srci .fx{font:italic 600 15px var(--sans)}
 .kinds{display:grid; grid-template-columns:repeat(4, 1fr); gap:5px}
 .kinds button{display:flex; flex-direction:column; align-items:center; gap:2px; border:1px solid var(--line); background:var(--card); border-radius:9px; padding:6px 2px 4px; min-height:52px; font-size:11px; color:var(--muted)}
 .kinds button svg path{fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round}
