@@ -509,7 +509,7 @@ rechazado, con la explicación. Condiciones iniciales y(0), y′(0)… solo si e
   Lo que no tiene derivada se **rechaza nombrando el bloque**: una fuente que salta (escalón, cuadrada,
   pulso), un relé, signo, umbral, conmutador (`derjump`); un ruido o una señal muestreada (`derdisc`); otra
   derivada exacta (`dertwice`: una por camino); lo demás (`dernot`). El editor ofrece «Passer en Filtrée».
-  Una derivada que alimenta lo que deriva sale como lazo algebraico.
+  Una derivada que alimenta lo que deriva sale como lazo algebraico (rechazado, §11.1 bis).
 - **Filtrée**: s/(τ·s + 1), un estado, que arranca sobre su entrada (sin golpe en t = 0).
 - No existe la diferencia numérica entre pasos de Simulink.
 
@@ -724,9 +724,78 @@ extrapolación **Valeur constante | Prolonger la pente**.
 
 - Cada salida de integrador (y cada estado de Équations d'état) es un **estado**; los demás bloques son
   algebraicos.
-- Orden topológico del grafo algebraico. Un ciclo sin integrador ni retardo es un **lazo algebraico**: error
-  claro («Boucle sans intégrateur») con los bloques del lazo resaltados. Sin resolución automática en la v1.
+- Orden topológico del grafo algebraico. Un ciclo sin integrador ni retardo es un **lazo algebraico**. En la
+  v1 era un error; desde el 24/12 se resuelve cuando se puede y se muestra siempre (§11.1 bis).
 - Entrada sin conectar: error con el puerto resaltado. Salida sin usar: se acepta.
+
+### 11.1 bis Lazos algebraicos **[F]** (24/12/2026)
+
+Pedidos de Franco, por voz: marcar el lazo entero como Simulink (que pinta de amarillo sus cables), en
+anaranjado; después, «resolver los lazos lineales y los no lineales sin salto», y que el lazo «se marque en
+todo caso, sea resoluble o no», con «un botoncito chiquito al lado de la píldora que diga mostrar lazo».
+
+**Detección.** Los bloques que se leen unos a otros en el mismo instante se agrupan en componentes fuertemente
+conexas (Tarjan, `components` en `compile`). Una componente con ciclo es un lazo; dos ciclos que comparten un
+bloque son un solo lazo. Cada lazo se describe entero (`describe`): sus bloques en el orden de la señal y
+**todos** los cables por los que uno de sus bloques lee a otro (en una componente, cada uno de esos cables
+está en un ciclo). Las ramas que salen del lazo y el cable de la fuente no forman parte.
+
+**Lo que se resuelve.** Un lazo de bloques continuos: sumas, ganancias, productos, divisiones, funciones,
+tablas, saturación, zona muerta, valor absoluto, mín/máx, y funciones de transferencia o ecuaciones de estado
+con paso directo (incluida la derivada filtrada).
+- Incógnitas (`tearOf`): se sacan bloques, primero el que más lee y es leído dentro del lazo, hasta que nada
+  gira; sus salidas son las incógnitas z. Un lazo simple tiene una; dos lazos acoplados sin bloque común, dos.
+- En cada evaluación (`loopSolver`) se busca z tal que F(z) = z, con F = «poner z, correr los bloques del lazo,
+  leer de nuevo». Arranque en el valor de la evaluación anterior. Tolerancia: |F(z) − z| ≤ 10⁻¹²·(1 + |z|).
+  - Una incógnita: Newton con la pendiente por diferencia; en cuanto el residuo cambia de signo, la solución
+    queda entre dos valores y se cierra por falsa posición con una bisección cada tres. Si Newton se estanca
+    junto a una esquina (saturación con ganancia grande delante), se camina con pasos que se duplican hasta el
+    cambio de signo. Un lazo de sumas y ganancias sale en una iteración.
+  - Varias incógnitas: Newton con jacobiano por diferencias y paso amortiguado; si falla, otra vez con las
+    diferencias del otro lado.
+- El lazo resuelto es una sola función en el orden de evaluación: eventos, instantes k·Ts, el pasado del
+  retardo puro, el barrido y la linealización (valores propios) ven señales ya resueltas.
+- `res.stats.loopSolves` y `loopIters` cuentan evaluaciones e iteraciones; la pestaña Simulation muestra el
+  promedio por cálculo.
+
+**Lo que se rechaza al leer el esquema** (`algloop`, con `why` y `via` = el bloque que lo impide):
+- `jump`: un bloque cuya salida salta (relé, signo, umbral, conmutador, rozamiento seco);
+- `smp`: un bloque muestreado (bloqueador, ruido); se pide un z⁻¹ en el lazo;
+- `der`: una derivada exacta que depende de sí misma.
+Una derivada exacta **después** de un lazo resuelto tampoco se calcula (`derloop`: no se deriva a través del
+lazo); el mensaje propone «Filtrée».
+
+**Lo que falla durante el cálculo** (`res.error`, con `loop` = índice del lazo y el instante):
+- `algsing`: la pendiente del residuo es nula, el lazo tiene ganancia 1 (y = u + y);
+- `algconv`: no hay valor que satisfaga los bloques (y = y² + 1), o los bloques saltan.
+Un lazo con varias soluciones (realimentación positiva a través de una saturación) da la que está cerca de la
+anterior, y salta a otra cuando esa desaparece: es un comparador con histéresis.
+
+**Cómo se ve.**
+- Anaranjado (`--loop`, `#f76707`; oscuro `#ff8a1f`): cables del lazo con trazo de 2,8 px sobre una banda
+  clara de 9 px y flecha anaranjada; bloques con borde anaranjado y fondo claro. El anaranjado del barrido
+  (`--sw`) es solo un borde fino de bloque, sin fondo ni cables. Un cable del lazo seleccionado toma el azul de
+  selección y conserva su banda.
+- **Lazo no resuelto** (rechazado o fallado en el cálculo): anaranjado encendido de entrada; la píldora de
+  estado da el error, que dice «marquée en orange» y qué lo corta.
+- **Lazo resuelto**: la simulación corre; la píldora dice «Simulation à jour · boucle algébrique résolue» y el
+  anaranjado se enciende con el botón.
+- Botón `#loopBtn` junto a la píldora (`.statrow`): «Montrer la boucle / Masquer la boucle» (plural con
+  varios lazos), visible solo si el esquema tiene un lazo. Un clic en la píldora hace lo mismo cuando no hay
+  error (con error, sigue seleccionando el bloque). En un teléfono el botón pasa bajo la píldora, y el ajuste
+  del esquema a la vista deja ese lugar libre. La elección se olvida al cambiar de esquema o cuando el lazo
+  cambia de clase (resuelto ↔ no resuelto).
+- Ventana «?» de Simulation: sección «Les boucles algébriques» (qué se resuelve y qué no).
+
+Ejemplo `contrereaction` («Amplificateur à contre-réaction»): ganancia A = 1000, saturación ±Vsat y retorno
+β = 0,1; la salida vale u/β mientras no sature.
+
+Tests: `tests/engine.test.js` (lazo descrito; e = u − 2e en cada muestra; y = cos y → 0,739085133215;
+x′ = y con y = (1 − x) − 3y contra 1 − e^(−t/4), paso automático y RK4, valor propio −1/4; dos lazos acoplados
+con dos incógnitas; dos lazos separados; saturación en zona lineal y saturada; amplificador con A = 10³, 10⁵
+y 10⁷; función de transferencia con paso directo; lazo singular; lazo sin solución a partir de t = 0,55;
+relé, signo y bloqueador rechazados; bloqueador y retardo puro después de un lazo resuelto; derivada exacta
+después de un lazo) y `tests/ui.check.js` (píldora, botón, colores, error, teléfono en tres idiomas).
 
 ### 11.2 Bucle de eventos (desde la v1)
 
@@ -1101,10 +1170,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   página que vuelve sigue siendo la vieja, no insiste durante 10 min (sin bucle). «Plus tard» calla el aviso
   para esa versión. Sin red, desde `file://` o sin versión escrita, no hace nada. El nombre del caché del
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
-- **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
+- **Tests**: `tests/engine.test.js` (178 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (338 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (146), `tests/layout.check.js` (112 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (356 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/layout.check.js` (115 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

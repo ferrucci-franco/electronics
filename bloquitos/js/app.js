@@ -142,7 +142,7 @@
     const opt = app.simOptions(pm);
     const run = { pm, opt, errors: [], sys: null, res: null, runs: null, sw: null, dyn: null, blockErr: new Map() };
     const c = BQ.engine.compile(m, { pm, tEnd: opt.tEnd });
-    run.errors = c.errors;
+    run.errors = c.errors; run.loops = c.loops || [];
     for (const e of c.errors) { if (e.block && !run.blockErr.has(e.block)) run.blockErr.set(e.block, e); if (e.blocks) for (const id of e.blocks) if (!run.blockErr.has(id)) run.blockErr.set(id, e); }
     if (c.sys) {
       run.sys = c.sys;
@@ -244,7 +244,27 @@
   app.selWire = () => (S.sel.length === 1 && S.sel[0].w ? S.model.wires.find((w) => w.id === S.sel[0].w) : null);
   let toastT = 0;
   app.toast = (msg) => { const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); };
-  app.errText = (e) => (e ? BQ.t('err_' + e.code, ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])) : '');
+  /** The algebraic loops of the diagram: those that could not be solved (refused when the diagram is read, or
+   *  left without solution during the run) and those that are solved at each evaluation. */
+  app.loops = () => {
+    const run = app.run, open = [], solved = [];
+    if (run) {
+      for (const e of run.errors) if (e.code === 'algloop') open.push({ blocks: e.blocks || [], wires: e.wires || [] });
+      const ls = run.sys && run.sys.loops ? run.sys.loops : run.loops || [], bad = run.res && run.res.error && run.res.error.loop != null ? run.res.error.loop : -1;
+      for (const L of ls) (L.k === bad ? open : solved).push({ blocks: L.blocks, wires: L.wires });
+    }
+    return { open, solved, n: open.length + solved.length };
+  };
+  /** Are the loops drawn in orange? One that is not solved: yes, without being asked. Solved ones: when the
+   *  user asks (the button beside the state of the simulation). The choice is forgotten when the loops change kind
+   *  or when another diagram is shown. */
+  app.loopsShown = () => {
+    const L = app.loops(), key = app.tabIdx + (L.open.length ? ':open' : L.solved.length ? ':solved' : ':none');
+    if (app.loopKey !== key) { app.loopKey = key; app.loopAsk = null; }
+    return L.n > 0 && (app.loopAsk != null ? app.loopAsk : L.open.length > 0);
+  };
+  app.toggleLoops = () => { const on = app.loopsShown(); app.loopAsk = !on; app.refresh(); };
+  app.errText = (e) => (e ? BQ.t('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])) : '');
 
   app.renderHeader = () => {
     const u = $('#btnUndo'), r = $('#btnRedo');
@@ -502,6 +522,7 @@
     else if (act.startsWith('style:')) app.edit(t('m_style'), () => { m.ui.style = act.slice(6); }, null, { hard: true }), app.renderPalette();
     else if (act === 'player') app.setPlayer(!S.lay.player);
     // where the plots are a tab of the panel (phone, tablet): one button on the diagram brings them up
+    else if (act === 'toggleloops') app.toggleLoops();
     else if (act === 'showplots') { S.tab = 'plots'; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); BQ.plots.resize(); }
     else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = !m.ui[k]; });
     else if (act === 'zoomin') BQ.editor.zoom(1.25);
@@ -584,7 +605,7 @@
       if (tab) { S.tab = tab.dataset.tab; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); return; }
       const fam = e.target.closest('[data-fam]');
       if (fam) { S.family = fam.dataset.fam; app.renderPalette(); return; }
-      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #plotsBtn');
+      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #plotsBtn, #loopBtn');
       if (a && app.action(a.dataset.act, a)) { if (inMenu) { if (MENU_STAYS(a.dataset.act)) refillMenu(); else closeMenu(); } return; }
       const dp = e.target.closest('[data-dockpos]');
       if (dp) { app.setDock(dp.dataset.dockpos); return; }
@@ -595,7 +616,7 @@
     });
     $('#tabbar').addEventListener('dblclick', (e) => { const ct = e.target.closest('[data-ctab]'); if (ct && !e.target.closest('.ctab-x, input')) app.renameTab(+ct.dataset.ctab); });
     $('#fileIn').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) f.text().then((txt) => app.open(txt)); e.target.value = ''; });
-    $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const id = e ? e.block : app.run && app.run.res && app.run.res.error ? app.run.res.error.block : null; if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } });
+    $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const id = e ? e.block : app.run && app.run.res && app.run.res.error ? app.run.res.error.block : null; if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } else if (app.loops().n) app.toggleLoops(); });
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .spring');

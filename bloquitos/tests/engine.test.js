@@ -202,7 +202,10 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   truthy("the outputs are named x, v, v', x'", P("x' = v\nv' = -x", '', "x, v, v' [m/s²], dx/dt").outputs.join() === "x,v,v',x'" && P("x' = v\nv' = -x", '', "v' [m/s²]").unit["v'"] === 'm/s²');
   truthy("the derivative of something that is no state is refused, on the outputs field; so is « u' » among the inputs", P("x' = -x + u", 'u', "u'").errs[0].code === 'ssnoder' && P("x' = -x + u", 'u', "u'").errs[0].line === -2 && P("x' = -x", "u'", 'x').errs[0].code === 'ssname');
   const loop = B('ss', { mode: 'nl', in: 'u', out: "x'", nl: "x' = -x + u\nx(0) = 1" }), g1 = B('gain', { k: '0.5' }), rl2 = run({ blocks: [loop, g1], wires: [W(loop, 0, g1, 0), W(g1, 0, loop, 0)], params: '', sim: { tEnd: 1 } });
-  truthy("x' fed back to the input without an integrator is an algebraic loop, and is said", rl2.errors.length > 0 && /loop|boucle|alg/i.test(rl2.errors[0].code), rl2.errors[0]);
+  // x' = −x + u with u = 0.5·x': an algebraic loop, solved (x' = −2·x → x' = −2·e^(−2t))
+  truthy("x' fed back to the input without an integrator is an algebraic loop, which is solved", !rl2.errors && rl2.sys.loops.length === 1 && rl2.sys.loops[0].blocks.length === 2 && !rl2.res.error, rl2.errors || rl2.res.error);
+  worst = 0; for (const t of [0.1, 0.4, 0.7, 1]) worst = Math.max(worst, Math.abs(rl2.at(loop, t, 0) + 2 * Math.exp(-2 * t)));
+  near("… x' = −2·e^(−2t)", worst, 0, 1e-5);
   const old = { mode: 'nl', nl: "entrées: u\nx' = -x + u\nsorties: x" }; BQ.blocks.ssMigrate(old);
   const kept = { mode: 'nl', in: 'u', out: '', nl: "x' = -x + u" }; BQ.blocks.ssMigrate(kept);
   truthy('a saved block is migrated once; one already in the present form is left alone', old.in === 'u' && old.out === 'x' && old.nl === "x' = -x + u" && kept.out === '' && kept.nl === "x' = -x + u" && BQ.blocks.create('ss', { mode: 'lin' }).p.in === 'u');
@@ -218,34 +221,103 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
 {
   const u = B('src', { kind: 'constante', C: '1' }), S = B('sum', { signs: '+-' }), g = B('gain', { k: '2' });
   let r = EN.compile({ blocks: [u, S, g], wires: [W(u, 0, S, 0), W(g, 0, S, 1), W(S, 0, g, 0)], params: '', sim: { tEnd: 1 } });
-  truthy('algebraic loop named', r.errors[0].code === 'algloop' && r.errors[0].blocks.length === 2);
+  truthy('a loop of a sum and a gain is not an error any more: it is solved', r.errors.length === 0 && !!r.sys && r.sys.loops.length === 1);
   {
-    // the loop is reported whole: its blocks in the order of the signal, and the wires that close it
-    const wk = (e) => e.wires.map((w) => w.from[0] + '>' + w.to[0] + ':' + w.to[1]).join(' '), same = (a, b) => a.length === b.length && a.every((v, k) => v === b[k]);
-    // (the list may start at any block of the loop: it is turned to start at `first` before being compared)
-    const turned = (a, first) => { const k = a.indexOf(first); return k < 0 ? [] : a.slice(k).concat(a.slice(0, k)); };
-    let e = r.errors[0];
-    truthy('loop of two blocks: both blocks, the two wires between them, not the wire that comes from the source', r.errors.length === 1 && same(turned(e.blocks, S.id), [S.id, g.id]) && same(turned(wk(e).split(' '), S.id + '>' + g.id + ':0'), [S.id + '>' + g.id + ':0', g.id + '>' + S.id + ':1']) === true, e);
-    // a loop of three blocks with a branch that leaves it (to a gain and an integrator) and a source that enters it
-    const sat = B('sat', {}), out = B('gain', { k: '3' }), ig = B('integ', {});
-    r = EN.compile({ blocks: [u, out, S, ig, g, sat], wires: [W(u, 0, S, 0), W(sat, 0, S, 1), W(S, 0, g, 0), W(g, 0, sat, 0), W(g, 0, out, 0), W(out, 0, ig, 0)], params: '', sim: { tEnd: 1 } });
-    e = r.errors[0];
-    truthy('loop of three blocks with a side branch: the three blocks in the order of the signal', r.errors.length === 1 && e.code === 'algloop' && same(turned(e.blocks, S.id), [S.id, g.id, sat.id]) === true, e);
-    truthy('… its three wires in the same order, and neither the branch nor the source wire', same(turned(wk(e).split(' '), S.id + '>' + g.id + ':0'), [S.id + '>' + g.id + ':0', g.id + '>' + sat.id + ':0', sat.id + '>' + S.id + ':1']) === true, wk(e));
-    truthy('… each wire given by its two ends (block and port)', e.wires.every((w) => Array.isArray(w.from) && Array.isArray(w.to) && w.from.length === 2 && w.to.length === 2) === true);
-    // an integrator in the loop: no loop any more
-    r = EN.compile({ blocks: [u, S, ig, g], wires: [W(u, 0, S, 0), W(g, 0, S, 1), W(S, 0, ig, 0), W(ig, 0, g, 0)], params: '', sim: { tEnd: 1 } });
-    truthy('with an integrator in the loop: no error', r.errors.length === 0 && !!r.sys);
-    // two loops that share nothing: both are reported, each with its own blocks and wires
-    const S2 = B('sum', { signs: '+-' }), h2 = B('gain', { k: '0.5' });
-    r = EN.compile({ blocks: [u, S, g, S2, h2], wires: [W(u, 0, S, 0), W(g, 0, S, 1), W(S, 0, g, 0), W(u, 0, S2, 0), W(h2, 0, S2, 1), W(S2, 0, h2, 0)], params: '', sim: { tEnd: 1 } });
-    const L = r.errors.filter((q) => q.code === 'algloop');
-    truthy('two separate loops: two errors, each with its two blocks and two wires', L.length === 2 && r.errors.length === 2 && L.every((q) => q.blocks.length === 2 && q.wires.length === 2) && same(L.map((q) => q.blocks.slice().sort().join()).sort(), [[S.id, g.id].sort().join(), [S2.id, h2.id].sort().join()].sort()) === true, L);
-    // two loops through the same summer: every block and wire reported is on a loop
-    const k1 = B('gain', { k: '1' }), k2 = B('gain', { k: '2' }), S3 = B('sum', { signs: '+--' });
-    r = EN.compile({ blocks: [u, S3, k1, k2], wires: [W(u, 0, S3, 0), W(k1, 0, S3, 1), W(k2, 0, S3, 2), W(S3, 0, k1, 0), W(S3, 0, k2, 0)], params: '', sim: { tEnd: 1 } });
-    const all = r.errors.filter((q) => q.code === 'algloop');
-    truthy('two loops through one summer: at least one whole loop, and the source is in none', all.length >= 1 && all.every((q) => q.blocks.length === 2 && q.blocks.includes(S3.id) && !q.blocks.includes(u.id) && q.wires.length === 2 && q.wires.every((w) => w.from[0] !== u.id)) === true, all);
+    // ---- algebraic loops. Each one is described whole (blocks in the order of the signal, wires that close it),
+    // solved when its blocks are continuous, refused when one of them jumps, is sampled or is an exact derivative.
+    const wk = (e) => e.wires.map((w) => w.from[0] + '>' + w.to[0] + ':' + w.to[1]), same = (a, b) => a.length === b.length && a.every((v, k) => v === b[k]);
+    const turned = (a, first) => { const k = a.indexOf(first); return k < 0 ? [] : a.slice(k).concat(a.slice(0, k)); };   // (the list may start at any block of the loop)
+    const sim = (blocks, wires, o, params) => run({ blocks, wires, params: params || '', sim: { tEnd: (o && o.tEnd) || 2 } }, o);
+    const every = (name, q, b, f, tol) => { const Y = q.sigOf(b), T = q.res.t; let w = 0, at = -1; for (let i = 0; i < T.length; i++) { const d = Math.abs(Y[i] - f(T[i], i)); if (!(d <= w)) { w = d; at = T[i]; } } count++; if (!(w <= tol) || T.length < 100 || q.res.error) { fails++; console.log('FAIL', name, JSON.stringify({ worst: w, at, n: T.length, error: q.res.error })); } };
+    const sine = () => B('src', { kind: 'sinus', A: '2', f: '1', mode: 'f', phi: '0', off: '1', t0: '0' });
+
+    // 1. y = u − K·y: u/(1 + K) at every sample
+    let us = sine(), L = r.sys.loops[0], q = sim([us, S, g], [W(us, 0, S, 0), W(g, 0, S, 1), W(S, 0, g, 0)]);
+    truthy('the loop is described: its two blocks in the order of the signal, its two wires, not the wire of the source', same(turned(L.blocks, S.id), [S.id, g.id]) && same(turned(wk(L), S.id + '>' + g.id + ':0'), [S.id + '>' + g.id + ':0', g.id + '>' + S.id + ':1']) === true, L);
+    truthy('one unknown is enough for it', L.unknowns === 1, L.unknowns);
+    every('e = u − 2·e → e = u/3, at every sample', q, S, (t, i) => q.sigOf(us)[i] / 3, 1e-13);
+    every('… and the gain gives 2·u/3', q, g, (t, i) => 2 * q.sigOf(us)[i] / 3, 1e-13);
+    truthy('the iterations are counted, and a loop of sums and gains takes one per evaluation at most', q.res.stats.loopSolves > 500 && q.res.stats.loopIters <= q.res.stats.loopSolves, q.res.stats);
+    // 2. y = cos(y): the fixed point 0.7390851332…
+    { const f = B('fn', { f: 'cos(u)', n: '1' }), qq = sim([f], [W(f, 0, f, 0)]);
+      every('y = cos(y): 0.739085133215…', qq, f, () => 0.7390851332151607, 1e-12);
+      truthy('a block that reads itself is a loop of one block and one wire', qq.sys.loops.length === 1 && same(qq.sys.loops[0].blocks, [f.id]) && same(wk(qq.sys.loops[0]), [f.id + '>' + f.id + ':0']) === true); }
+    // 3. a loop inside a system with an integrator: x' = y, y = (1 − x) − 3·y → x = 1 − exp(−t/4)
+    { const one = B('src', { kind: 'constante', C: '1' }), e = B('sum', { signs: '+--' }), k = B('gain', { k: '3' }), x = B('integ', { x0: '0' });
+      const bl = [one, e, k, x], ws = [W(one, 0, e, 0), W(x, 0, e, 1), W(k, 0, e, 2), W(e, 0, k, 0), W(e, 0, x, 0)];
+      const qa = sim(bl, ws, { tEnd: 8 }), qr = sim(bl, ws, { tEnd: 8, method: 'rk4', h: 0.01 });
+      every("x' = y with y = (1 − x) − 3·y: x = 1 − e^(−t/4), automatic step", qa, x, (t) => 1 - Math.exp(-t / 4), 2e-7);
+      every('… y = (1 − x)/4 at every sample', qa, e, (t, i) => (1 - qa.sigOf(x)[i]) / 4, 1e-13);
+      every('… the same with RK4, h = 0.01', qr, x, (t) => 1 - Math.exp(-t / 4), 1e-9);
+      truthy('… automatic and fixed step agree', Math.abs(qa.at(x, 8) - qr.at(x, 8)) < 1e-6, [qa.at(x, 8), qr.at(x, 8)]);
+      const dyn = EN.dynamics(qa.sys, qa.res);
+      truthy('… the linearized system sees through the loop: one eigenvalue, −1/4', !!dyn && dyn.eig.length === 1 && Math.abs(dyn.eig[0].re + 0.25) < 1e-6 && Math.abs(dyn.eig[0].im) < 1e-9, dyn && dyn.eig); }
+    // 4. two loops that share no block, coupled: a = u − 0.5·b + 0.1·d, b = 2·a, c = b − 0.5·d, d = 3·c → a = u/1.76
+    { const uu = sine(), a = B('sum', { signs: '+-+' }), b = B('gain', { k: '2' }), hb = B('gain', { k: '0.5' }), c = B('sum', { signs: '+-' }), d = B('gain', { k: '3' }), hd = B('gain', { k: '0.5' }), kd = B('gain', { k: '0.1' });
+      const qq = sim([uu, a, b, hb, c, d, hd, kd], [W(uu, 0, a, 0), W(hb, 0, a, 1), W(kd, 0, a, 2), W(a, 0, b, 0), W(b, 0, hb, 0), W(b, 0, c, 0), W(hd, 0, c, 1), W(c, 0, d, 0), W(d, 0, hd, 0), W(d, 0, kd, 0)]);
+      truthy('two coupled loops: one group of seven blocks, two unknowns', qq.sys.loops.length === 1 && qq.sys.loops[0].blocks.length === 7 && qq.sys.loops[0].unknowns === 2 && !qq.sys.loops[0].blocks.includes(uu.id), qq.sys.loops.map((x) => [x.blocks.length, x.unknowns]));
+      truthy('… every wire between two of its blocks is marked (nine), the wire of the source is not', qq.sys.loops[0].wires.length === 9 && qq.sys.loops[0].wires.every((w) => w.from[0] !== uu.id) === true, qq.sys.loops[0].wires.length);
+      every('… a = u/1.76', qq, a, (t, i) => qq.sigOf(uu)[i] / 1.76, 1e-12);
+      every('… d = 2.4·a', qq, d, (t, i) => 2.4 * qq.sigOf(uu)[i] / 1.76, 1e-12); }
+    // 5. two separate loops: two loops, one unknown each
+    { const uu = sine(), S1 = B('sum', { signs: '+-' }), g1 = B('gain', { k: '2' }), S2 = B('sum', { signs: '+-' }), h2 = B('gain', { k: '0.5' });
+      const qq = sim([uu, S1, g1, S2, h2], [W(uu, 0, S1, 0), W(g1, 0, S1, 1), W(S1, 0, g1, 0), W(uu, 0, S2, 0), W(h2, 0, S2, 1), W(S2, 0, h2, 0)]);
+      truthy('two separate loops: two loops of two blocks and two wires', qq.sys.loops.length === 2 && qq.sys.loops.every((x) => x.blocks.length === 2 && x.wires.length === 2 && x.unknowns === 1) === true);
+      every('… u/3 in the first', qq, S1, (t, i) => qq.sigOf(uu)[i] / 3, 1e-13); every('… u/1.5 in the second', qq, S2, (t, i) => qq.sigOf(uu)[i] / 1.5, 1e-13); }
+    // 6. a saturation in the loop: y = sat(u − 2·y) between −1 and 1 → clamp(u/3): linear zone and saturated zone
+    { const uu = B('src', { kind: 'sinus', A: '6', f: '0.5', mode: 'f', phi: '0', off: '0', t0: '0' }), e = B('sum', { signs: '+-' }), st = B('sat', { lo: '-1', hi: '1' }), k = B('gain', { k: '2' });
+      const qq = sim([uu, e, st, k], [W(uu, 0, e, 0), W(k, 0, e, 1), W(e, 0, st, 0), W(st, 0, k, 0)], { tEnd: 4 });
+      const Y = qq.sigOf(st), U = qq.sigOf(uu);
+      truthy('saturation in a loop: both zones are met in the run', Y.some((v) => v === 1) && Y.some((v) => v === -1) && Y.some((v) => Math.abs(v) < 0.5));
+      every('… y = u/3 where that is within the limits, ±1 beyond', qq, st, (t, i) => Math.max(-1, Math.min(1, U[i] / 3)), 1e-9);
+      // a very large gain before the saturation (an amplifier with feedback): the corner is steep, the solution still exact
+      for (const A of [1000, 1e5, 1e7]) {
+        const u2 = B('src', { kind: 'sinus', A: '1.5', f: '1', mode: 'f', phi: '0', off: '0', t0: '0' }), e2 = B('sum', { signs: '+-' }), a2 = B('gain', { k: String(A) }), s2 = B('sat', { hi: '12' }), fb = B('gain', { k: '0.1' });
+        const q2 = sim([u2, e2, a2, s2, fb], [W(u2, 0, e2, 0), W(fb, 0, e2, 1), W(e2, 0, a2, 0), W(a2, 0, s2, 0), W(s2, 0, fb, 0)]);
+        every('amplifier of gain ' + A + ' with feedback 0.1 and saturation ±12: y = clamp(A·u/(1 + 0.1·A)) through the corners', q2, s2, (t, i) => Math.max(-12, Math.min(12, A * q2.sigOf(u2)[i] / (1 + 0.1 * A))), 1e-11);
+      } }
+    // 7. a transfer function with direct feedthrough in a loop: (s + 2)/(s + 1) with unit feedback → y = 2/3 − e^(−1.5·t)/6
+    { const one = B('src', { kind: 'constante', C: '1' }), e = B('sum', { signs: '+-' }), h = B('tf', { num: '1 2', den: '1 1' });
+      const qq = sim([one, e, h], [W(one, 0, e, 0), W(h, 0, e, 1), W(e, 0, h, 0)], { tEnd: 4 });
+      every('a transfer function that lets its input through, in a loop: the closed-loop step response', qq, h, (t) => 2 / 3 - Math.exp(-1.5 * t) / 6, 2e-7); }
+    // 8. what the solver cannot do is said at the instant it happens, with the loop
+    { const uu = sine(), S1 = B('sum', { signs: '++' }), qq = sim([uu, S1], [W(uu, 0, S1, 0), W(S1, 0, S1, 1)]);
+      truthy('y = u + y (loop gain 1): stopped at t = 0, « no single solution », the loop named', !!qq.res.error && qq.res.error.code === 'algsing' && qq.res.error.t === 0 && qq.res.error.loop === 0 && qq.res.error.block === S1.id, qq.res.error);
+      const rp = B('src', { kind: 'rampe', t0: '0', v0: '0', slope: '1' }), f = B('fn', { f: 'u^2 + 0.3', n: '2' });
+      // y = y² + t − 0.3 has a solution only while t ≤ 0.55 (1 − 4·(t − 0.3) ≥ 0)
+      const f2 = B('fn', { f: 'u1^2 + u2 - 0.3', n: '2' }), q2 = sim([rp, f2], [W(f2, 0, f2, 0), W(rp, 0, f2, 1)]);
+      truthy('y = y² + t − 0.3: solved while a solution exists, then stopped near t = 0.55 with « could not be solved »', !!q2.res.error && (q2.res.error.code === 'algconv' || q2.res.error.code === 'algsing') && q2.res.error.t > 0.5 && q2.res.error.t < 0.6 && q2.res.error.loop === 0, q2.res.error);
+      const T = q2.res.t, Y = q2.sigOf(f2); let w = 0; for (let i = 0; i < T.length; i++) if (T[i] < 0.5) w = Math.max(w, Math.abs(Y[i] - (1 - Math.sqrt(1 - 4 * (T[i] - 0.3))) / 2));
+      truthy('… and before that, the value is the root that starts from 0', w < 1e-9 && T.length > 20, w); }
+    // 9. refused: a block that jumps, a sampled block; each time the whole loop and the block that prevents it
+    { const uu = sine(), S1 = B('sum', { signs: '+-' }), rl = B('relay', {}), k = B('gain', { k: '2' });
+      let c = EN.compile({ blocks: [uu, S1, k, rl], wires: [W(uu, 0, S1, 0), W(rl, 0, S1, 1), W(S1, 0, k, 0), W(k, 0, rl, 0)], params: '', sim: { tEnd: 1 } }), e = c.errors[0];
+      truthy('a relay in a loop: refused, the relay named, the three blocks and three wires given', !c.sys && c.errors.length === 1 && e.code === 'algloop' && e.why === 'jump' && e.via === rl.id && same(turned(e.blocks, S1.id), [S1.id, k.id, rl.id]) && same(turned(wk(e), S1.id + '>' + k.id + ':0'), [S1.id + '>' + k.id + ':0', k.id + '>' + rl.id + ':0', rl.id + '>' + S1.id + ':1']) === true, c.errors);
+      const sg = B('sign', {}); c = EN.compile({ blocks: [uu, S1, sg], wires: [W(uu, 0, S1, 0), W(sg, 0, S1, 1), W(S1, 0, sg, 0)], params: '', sim: { tEnd: 1 } });
+      truthy('a sign block in a loop: refused the same way', !c.sys && c.errors[0].code === 'algloop' && c.errors[0].why === 'jump' && c.errors[0].via === sg.id);
+      const z = B('zoh', {}); c = EN.compile({ blocks: [uu, S1, z], wires: [W(uu, 0, S1, 0), W(z, 0, S1, 1), W(S1, 0, z, 0)], params: '', sim: { tEnd: 1, Ts: '0.1' } });
+      truthy('a hold in a loop: refused, « sampled »', !c.sys && c.errors[0].code === 'algloop' && c.errors[0].why === 'smp' && c.errors[0].via === z.id, c.errors);
+      // a loop with a side branch: the branch is not part of it
+      const out = B('gain', { k: '3' }), ig = B('integ', {});
+      c = EN.compile({ blocks: [uu, out, S1, ig, k, rl], wires: [W(uu, 0, S1, 0), W(rl, 0, S1, 1), W(S1, 0, k, 0), W(k, 0, rl, 0), W(k, 0, out, 0), W(out, 0, ig, 0)], params: '', sim: { tEnd: 1 } }); e = c.errors[0];
+      truthy('a loop with a branch that leaves it: neither the branch nor the source is in the loop', c.errors.length === 1 && same(turned(e.blocks, S1.id), [S1.id, k.id, rl.id]) && e.wires.length === 3 && e.wires.every((w) => w.to[0] !== out.id && w.from[0] !== uu.id) === true, e); }
+    // 10. an integrator in the loop: no loop at all
+    { const uu = sine(), S1 = B('sum', { signs: '+-' }), ig = B('integ', {}), k = B('gain', { k: '2' });
+      const c = EN.compile({ blocks: [uu, S1, ig, k], wires: [W(uu, 0, S1, 0), W(k, 0, S1, 1), W(S1, 0, ig, 0), W(ig, 0, k, 0)], params: '', sim: { tEnd: 1 } });
+      truthy('with an integrator in the loop: no algebraic loop', c.errors.length === 0 && c.sys.loops.length === 0); }
+    // 11. with sampled blocks around it: a hold after a solved loop reads the solved value at k·Ts
+    { const uu = sine(), S1 = B('sum', { signs: '+-' }), k = B('gain', { k: '2' }), z = B('zoh', {});
+      const qq = run({ blocks: [uu, S1, k, z], wires: [W(uu, 0, S1, 0), W(k, 0, S1, 1), W(S1, 0, k, 0), W(S1, 0, z, 0)], params: '', sim: { tEnd: 2, Ts: '0.1' } });
+      every('a hold after a solved loop: the solved value u/3 taken at each k·Ts', qq, z, (t) => (1 + 2 * Math.sin(2 * Math.PI * Math.floor(t / 0.1 + 1e-9) * 0.1)) / 3, 1e-9); }
+    // 12. a pure delay fed by a solved loop reads its past
+    { const uu = sine(), S1 = B('sum', { signs: '+-' }), k = B('gain', { k: '2' }), d = B('tdelay', { tau: '0.25', y0: '0' });
+      const qq = sim([uu, S1, k, d], [W(uu, 0, S1, 0), W(k, 0, S1, 1), W(S1, 0, k, 0), W(S1, 0, d, 0)]);
+      every('a pure delay after a solved loop: u(t − τ)/3', qq, d, (t) => (t < 0.25 - 1e-9 ? 0 : (1 + 2 * Math.sin(2 * Math.PI * (t - 0.25))) / 3), 1e-6); }
+    // 13. an exact derivative after a solved loop: refused with its own message (not derived through the loop)
+    { const uu = sine(), S1 = B('sum', { signs: '+-' }), k = B('gain', { k: '2' }), dv = B('deriv', {});
+      const c = EN.compile({ blocks: [uu, S1, k, dv], wires: [W(uu, 0, S1, 0), W(k, 0, S1, 1), W(S1, 0, k, 0), W(S1, 0, dv, 0)], params: '', sim: { tEnd: 1 } });
+      truthy('an exact derivative of a signal of a solved loop: refused, the derivative block marked', !c.sys && c.errors.length === 1 && c.errors[0].code === 'derloop' && c.errors[0].block === dv.id && [S1.id, k.id].includes(c.errors[0].via) === true, c.errors);
+      truthy('… and the loop is still described, so that the diagram can show it', c.loops.length === 1 && same(turned(c.loops[0].blocks, S1.id), [S1.id, k.id]) === true, c.loops); }
   }
   r = EN.compile({ blocks: [u, g], wires: [], params: '', sim: { tEnd: 1 } }); truthy('unconnected input', r.errors[0].code === 'unconnected' && r.errors[0].block === g.id);
   const g2 = B('gain', { k: 'kk' }); r = EN.compile({ blocks: [u, g2], wires: [W(u, 0, g2, 0)], params: 'k = 1', sim: { tEnd: 1 } }); truthy('unknown parameter in a block', r.errors[0].code === 'undef' && r.errors[0].param === 'k');

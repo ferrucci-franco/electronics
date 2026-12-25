@@ -67,13 +67,13 @@ const D = BQ.blocks.DEFS, fam = {
   'sf_*': [...new Set(Object.values(BQ.blocks.SRC_FIELDS).flat().map((x) => x[0]).filter((x) => x !== 'fT'))].concat(['f', 'T']),
   'dock_*': ['bottom', 'side'],
   'fx_*': ['sqrt', 'abs', 'sign', 'exp', 'ln', 'log10', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'min', 'max', 'mod', 'floor', 'ceil', 'round', 'step', 'ramp', 'u', 'un', 't', 'arith', 'pow', 'par', 'cmp', 'logic', 'pi', 'e', 'ex1', 'ex2', 'ex3', 'ex4', 'ex5', 'g_var', 'g_op', 'g_const', 'g_fn', 'g_ex'],
-  'sh_*': ['steps', 'events', 'methods', 'dt', 'auto', 'rk4', 'euler', 'auto_pro', 'rk4_pro', 'euler_pro', 'auto_con', 'rk4_con', 'euler_con'],
+  'sh_*': ['steps', 'events', 'loops', 'methods', 'dt', 'auto', 'rk4', 'euler', 'auto_pro', 'rk4_pro', 'euler_pro', 'auto_con', 'rk4_con', 'euler_con'],
   'errs_*': ['undef', 'cycle', 'dup', 'unit', 'novalue', 'comma', 'syntax'],
-  'err_run_*': ['nan', 'diverge', 'toomany', 'stepsmall', 'zeno', 'chatter'],
+  'err_run_*': ['nan', 'diverge', 'toomany', 'stepsmall', 'zeno', 'chatter', 'algsing', 'algconv'],
   'ssq_w_*': ['product', 'division', 'power', 'function', 'logic', 'time', 'affine', 'matrix', 'noinput', 'errors'],
   'err_*': ['char', 'incomplete', 'paren', 'bracket', 'unexpected', 'div0', 'matmul', 'matsize', 'matop', 'fn', 'arity', 'fnmat', 'domain', 'matnest', 'matempty', 'matrow', 'syntax', 'matrun', 'dimsum', 'dimexp', 'dimargs', 'dimfn',
     'namedigit', 'name', 'line', 'reserved', 'novalue', 'bracketextra', 'unitbracket', 'afterunit', 'comma', 'unitnobracket', 'cycle', 'undef', 'undefsug', 'duplicate', 'tparam', 'unitempty', 'unitunknown', 'unitmismatch', 'lookalike',
-    'period', 'duty', 'trise', 'tfall', 'tflat', 'tperiod', 'order', 'fsfc', 'fricint', 'tablefmt', 'tabledup', 'needscalar', 'ssname', 'ssdup', 'ssline', 'ssnostate', 'ssempty', 'ssloop', 'ssabc', 'sssize', 'unconnected', 'algloop', 'empty', 'internal'],
+    'period', 'duty', 'trise', 'tfall', 'tflat', 'tperiod', 'order', 'fsfc', 'fricint', 'tablefmt', 'tabledup', 'needscalar', 'ssname', 'ssdup', 'ssline', 'ssnostate', 'ssempty', 'ssloop', 'ssabc', 'sssize', 'unconnected', 'algloop', 'algloop_jump', 'algloop_smp', 'algloop_der', 'empty', 'internal'],
 };
 for (const u of used) {
   if (u.endsWith('*')) { ok('i18n family ' + u + ' is known to the test', !!fam[u], u); for (const x of fam[u] || []) ok('i18n ' + u.slice(0, -1) + x, !!K[u.slice(0, -1) + x]); }

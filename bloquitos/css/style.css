@@ -191,10 +191,20 @@ svg.placing{cursor:copy}
 .guide{stroke:var(--sel); stroke-width:1; stroke-dasharray:4 4; opacity:.6; fill:none}
 @media (hover:hover){ .sgn:hover circle{fill:var(--accent-soft)} .blk:hover .shape{stroke-width:2.3} }
 
-.stat{position:absolute; left:10px; top:10px; z-index:3; display:flex; align-items:center; gap:7px; max-width:calc(100% - 20px); border:1px solid var(--line); background:var(--panel); border-radius:999px; padding:5px 12px 5px 9px; font-size:12.5px; box-shadow:0 1px 4px rgba(0,0,0,.06); text-align:left}
+/* the state of the simulation, top left, and beside it the button that shows an algebraic loop (it goes under the
+   pill when the two do not fit side by side: a phone) */
+.statrow{position:absolute; left:10px; top:10px; z-index:3; display:flex; flex-wrap:wrap; align-items:center; gap:6px; max-width:calc(100% - 20px); pointer-events:none}
+.statrow > *{pointer-events:auto}
+.stat{display:flex; align-items:center; gap:7px; min-width:0; max-width:100%; flex:0 1 auto; border:1px solid var(--line); background:var(--panel); border-radius:999px; padding:5px 12px 5px 9px; font-size:12.5px; box-shadow:0 1px 4px rgba(0,0,0,.06); text-align:left}
+.loopbtn{flex:none; display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--loop); background:var(--panel); color:var(--loop); border-radius:999px; padding:4px 11px 4px 9px; min-height:28px; font-size:12.5px; font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.06); white-space:nowrap}
+.loopbtn::before{content:""; width:14px; height:9px; border:2.2px solid var(--loop); border-radius:5px; box-sizing:border-box}
+.loopbtn.on{background:var(--loop); color:#fff} .loopbtn.on::before{border-color:#fff}
+html.dark .loopbtn.on{color:#1b1206} html.dark .loopbtn.on::before{border-color:#1b1206}
+.loopbtn[hidden]{display:none}
+@media (pointer:coarse){ .loopbtn{min-height:34px} }
 .plotsbtn{position:absolute; right:10px; top:10px; z-index:3; display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--accent); background:var(--panel); color:var(--accent); border-radius:999px; padding:4px 12px 4px 9px; min-height:32px; font-size:12.5px; font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.06)}
 .plotsbtn[hidden]{display:none}
-.app.haspb .stat{max-width:calc(100% - 128px)}
+.app.haspb .statrow{max-width:calc(100% - 128px)}
 .stat .d{flex:none; width:9px; height:9px; border-radius:50%; background:var(--ok)}
 .stat .tx{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .stat.warn .d{background:var(--warn)} .stat.err .d{background:var(--err)}
@@ -742,4 +752,4 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
   .ldel{width:26px; height:32px; opacity:.8}
   .swbtn{width:30px; height:30px}
 }
-@media print{ .pal, .panel, .hdr, .zoomb, .ctx, .stat, .plotsbtn{display:none !important} }
+@media print{ .pal, .panel, .hdr, .zoomb, .ctx, .statrow, .plotsbtn{display:none !important} }

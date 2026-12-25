@@ -576,7 +576,7 @@
     const sec = (k, body) => `<h3>${esc(t('sh_' + k))}</h3>${body}`, p = (k) => `<p>${esc(t(k))}</p>`;
     const meth = (k) => `<div class="shm"><b>${esc(t('meth_' + k))}</b><p>${esc(t('sh_' + k))}</p><p class="pro"><i>+</i> ${esc(t('sh_' + k + '_pro'))}</p><p class="con"><i>−</i> ${esc(t('sh_' + k + '_con'))}</p></div>`;
     app().modal(`<div class="mhead"><h2>${esc(t('sh_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
-      <div class="shelp">${sec('steps', p('sh_steps_1') + p('sh_steps_2'))}${sec('events', p('sh_events_1') + p('sh_events_2'))}
+      <div class="shelp">${sec('steps', p('sh_steps_1') + p('sh_steps_2'))}${sec('events', p('sh_events_1') + p('sh_events_2'))}${sec('loops', p('sh_loops_1') + p('sh_loops_2'))}
       ${sec('methods', meth('auto') + meth('rk4') + meth('euler') + p('sh_methods_tip'))}${sec('dt', p('sh_dt_1'))}</div>`);
   }
   panel.tabs.sim = () => {
@@ -607,6 +607,7 @@
       <div class="row3"><label>${esc(t('sim_method'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></label><div class="seg sm" data-live="meth">${meth}</div><span></span></div>
       <div data-live="simh">${m.sim.method !== 'auto' ? `<div class="row3"><label>${esc(t('sim_h'))}</label><input class="fld" data-k="sim-h" data-sim="h" value="${esc(m.sim.h)}"><span class="un">s</span></div><p class="muted small">${esc(t('sim_hnote'))}</p>` : `<p class="muted small">${esc(t('sim_autonote'))}</p>`}</div>
       <div class="kv" data-live="simstats">${res ? `<span>${esc(t('sim_stats'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></span><b>${esc(t('sim_statsv', res.stats.steps, t(res.events.length === 1 ? 'sim_ev1' : 'sim_evn', res.events.length), BQ.fmt(run.ms, 2)))}</b>` : ''}</div>
+      <div class="kv" data-live="simloops">${res && res.stats.loopSolves ? `<span>${esc(t('sim_loops'))}</span><b>${esc(t(run.sys.loops.length === 1 ? 'sim_loopv1' : 'sim_loopvn', run.sys.loops.length, BQ.fmt(res.stats.loopIters / res.stats.loopSolves, 2)))}</b>` : ''}</div>
       <div data-live="dyn">${dyn}</div>
       <div class="card"><h3>${esc(t('sim_export'))}</h3><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button><button class="btn" data-act="save">${esc(t('m_save'))}</button><button class="btn" data-act="share">${esc(t('m_share'))}</button></div></div>
     </div>`;

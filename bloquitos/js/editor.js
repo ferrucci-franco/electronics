@@ -33,7 +33,9 @@
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     for (const b of m.blocks) { const g = D.geom(b); x1 = Math.min(x1, g.x - 14); y1 = Math.min(y1, g.y - 22); x2 = Math.max(x2, g.x + g.w + 14); y2 = Math.max(y2, g.y + g.h + 20); }
     for (const rr of R.values()) for (const p of rr.pts) { x1 = Math.min(x1, p[0]); y1 = Math.min(y1, p[1]); x2 = Math.max(x2, p[0]); y2 = Math.max(y2, p[1]); }
-    const padX = 30, padT = 46, padB = 58;
+    // (room at the top for the state of the simulation, two lines high on a phone when a loop button is under it)
+    const row = document.querySelector('.statrow'), rowH = row ? row.getBoundingClientRect().height : 0;
+    const padX = 30, padT = Math.max(46, rowH > 40 ? rowH + 18 : 0), padB = 58;
     V.k = Math.min(1.6, Math.max(0.3, Math.min((r.width - 2 * padX) / Math.max(60, x2 - x1), (r.height - padT - padB) / Math.max(40, y2 - y1))));
     V.x = (r.width - (x1 + x2) * V.k) / 2; V.y = padT + ((r.height - padT - padB) - (y1 + y2) * V.k) / 2 + 0;
     V.y = (r.height + padT - padB) / 2 - (y1 + y2) / 2 * V.k;
@@ -85,7 +87,7 @@
     if (run && run.sw) { for (const b of m.blocks) for (const k in b.p) { if (typeof b.p[k] === 'string' && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(b.p[k])) swBlocks.add(b.id); } }
     // an algebraic loop is shown whole, in orange: its blocks and the wires that close it
     const loopB = new Set(), loopW = new Set();
-    if (run) for (const e of run.errors) if (e.code === 'algloop') { for (const id of e.blocks || []) loopB.add(id); for (const w of e.wires || []) loopW.add(w.to[0] + ':' + w.to[1]); }
+    if (A.loopsShown()) { const Ls = A.loops(); for (const L of Ls.open.concat(Ls.solved)) { for (const id of L.blocks) loopB.add(id); for (const w of L.wires) loopW.add(w.to[0] + ':' + w.to[1]); } }
     // wires
     let hw = '', hl = '';
     const bySrc = new Map(), inUse = new Set();
@@ -186,6 +188,11 @@
     else if (run.pm.nErr) { cls = 'warn'; txt = t('st_perr', run.pm.nErr); }
     else if (res && unstable(res)) { cls = 'warn'; txt = t('st_unstable'); }
     else if (run.sw) txt = t('st_sweep', run.sw.vs.length);
+    // algebraic loops: said in the pill when they are solved, and a button beside it shows them on the diagram
+    const Ls = A.loops(), lb = document.getElementById('loopBtn');
+    if (!cls && Ls.solved.length) txt += ' · ' + (Ls.solved.length === 1 ? t('st_loop1') : t('st_loopn', Ls.solved.length));
+    lb.hidden = !Ls.n;
+    if (Ls.n) { const on = A.loopsShown(), lt = t((on ? 'loop_hide' : 'loop_show') + (Ls.n > 1 ? 's' : '')); lb.textContent = lt; lb.title = lt; lb.classList.toggle('on', on); lb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     el.className = 'stat ' + cls;
     el.querySelector('.tx').textContent = txt;
     el.title = txt;

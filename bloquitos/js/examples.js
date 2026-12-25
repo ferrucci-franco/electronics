@@ -276,6 +276,25 @@
     m.sim.tEnd = '25';
     return done();
   }
+  function contreReaction() {
+    const { m, B, W, done } = mk(L('Amplificateur à contre-réaction', 'Amplifier with feedback', 'Amplificador realimentado'));
+    m.params = al([
+      ['% ' + L('Un gain A très grand, rebouclé par β : la sortie vaut à peu près u/β', 'A very large gain A, fed back through β: the output is about u/β', 'Una ganancia A muy grande, realimentada por β: la salida vale aproximadamente u/β')],
+      ['Um   = 1 [V]', L("amplitude de l'entrée : essayez 1.5", 'amplitude of the input: try 1.5', 'amplitud de la entrada: pruebe 1.5')],
+      ['A    = 1000', L('gain de l\'amplificateur : essayez 10, puis 100000', 'gain of the amplifier: try 10, then 100000', 'ganancia del amplificador: pruebe 10 y luego 100000')],
+      ['β    = 0.1', L('part de la sortie ramenée à l\'entrée', 'share of the output brought back to the input', 'parte de la salida devuelta a la entrada')],
+      ['Vsat = 12 [V]', L('la sortie ne dépasse pas ±Vsat', 'the output stays within ±Vsat', 'la salida no pasa de ±Vsat')],
+    ]);
+    const u = B('src', { kind: 'sinus', A: 'Um', f: '1', mode: 'f', phi: '0', off: '0', t0: '0' }, 40, 80, { name: 'u', unit: 'V' });
+    const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], name: 'ε', unit: 'V' });
+    const a = B('gain', { k: 'A' }, 240, 80);
+    const st = B('sat', { hi: 'Vsat' }, 350, 80, { name: 'y', unit: 'V' });
+    const fb = B('gain', { k: 'β' }, 290, 170, { flip: true, name: 'r', unit: 'V' });
+    W(u, s, 0); W(s, a); W(a, st); W(st, fb); W(fb, s, 1);
+    m.plots[0].sigs = [u.id + ':0', st.id + ':0'];
+    m.sim.tEnd = '2';
+    return done();
+  }
   function recurrence() {
     const { m, B, W, done } = mk(L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'));
     m.params = al([
@@ -322,6 +341,7 @@
     { id: 'transfert', build: transfert, title: () => L('Fonction de transfert', 'Transfer function', 'Función de transferencia'), desc: () => L('Le même second ordre en un seul bloc, donné par ses coefficients : H(s) et l\'équation différentielle. Sa vitesse par une dérivée exacte.', 'The same second-order system in one block, given by its coefficients: H(s) and the differential equation. Its speed by an exact derivative.', 'El mismo segundo orden en un solo bloque, dado por sus coeficientes: H(s) y la ecuación diferencial. Su velocidad por una derivada exacta.') },
     { id: 'echantillonne', build: echantillonne, title: () => L('Correcteur échantillonné', 'Sampled controller', 'Corrector muestreado'), desc: () => L('Un procédé continu commandé toutes les Ts secondes à travers un bloqueur : la commande en escalier, et l\'effet de Kp et de Ts sur la stabilité.', 'A continuous process driven every Ts seconds through a hold: the staircase command, and the effect of Kp and Ts on stability.', 'Un proceso continuo mandado cada Ts segundos a través de un retenedor: el mando en escalera, y el efecto de Kp y de Ts sobre la estabilidad.') },
     { id: 'tempsmort', build: tempsMort, title: () => L('Régulation avec temps mort', 'Control with dead time', 'Regulación con tiempo muerto'), desc: () => L('Un procédé du premier ordre mesuré avec un retard pur, dans une boucle : plus le retard est long, moins on peut monter le gain avant que la boucle oscille.', 'A first-order process measured with a pure delay, in a loop: the longer the delay, the less the gain can be raised before the loop oscillates.', 'Un proceso de primer orden medido con un retardo puro, en un lazo: cuanto más largo el retardo, menos se puede subir la ganancia antes de que el lazo oscile.') },
+    { id: 'contrereaction', build: contreReaction, title: () => L('Amplificateur à contre-réaction', 'Amplifier with feedback', 'Amplificador realimentado'), desc: () => L("Un gain très grand rebouclé par β, sans intégrateur ni retard : une boucle algébrique, que le calcul résout à chaque instant. La sortie vaut u/β tant qu'elle ne sature pas, presque sans dépendre de A.", 'A very large gain fed back through β, with no integrator or delay: an algebraic loop, which the computation solves at each instant. The output is u/β as long as it does not saturate, almost whatever A is.', 'Una ganancia muy grande realimentada por β, sin integrador ni retardo: un lazo algebraico, que el cálculo resuelve en cada instante. La salida vale u/β mientras no sature, casi sin depender de A.') },
     { id: 'recurrence', build: recurrence, title: () => L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'), desc: () => L('Un schéma purement discret, y[k+1] = a·y[k] + (1 − a)·u[k], tracé en fonction du numéro d\'échantillon k.', 'A purely discrete diagram, y[k+1] = a·y[k] + (1 − a)·u[k], plotted against the sample number k.', 'Un esquema puramente discreto, y[k+1] = a·y[k] + (1 − a)·u[k], trazado en función del número de muestra k.') },
     { id: 'bruit', build: bruitDerivee, title: () => L('Mesure bruitée et dérivée', 'Noisy measurement and derivative', 'Medida con ruido y derivada'), desc: () => L('Une mesure avec du bruit : sa dérivée filtrée comparée à la dérivée exacte du signal. Le compromis du choix de τ.', 'A measurement with noise: its filtered derivative compared with the exact derivative of the signal. The trade-off in choosing τ.', 'Una medida con ruido: su derivada filtrada comparada con la derivada exacta de la señal. El compromiso al elegir τ.') },
   ];

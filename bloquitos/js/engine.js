@@ -135,11 +135,25 @@
         catch (ex) { if (!ex || !ex.code) throw ex; errors.push({ block: n.b.id, code: ex.code, args: [], via: (ex.blocks || [])[0] || null }); }      // (via: the block that cannot be derived — named in the message, not marked as wrong)
       }
     }
-    // topological order on the direct-feedthrough edges
-    // A loop without memory is reported whole: its blocks in the order the signal runs through them, and the
-    // wires that close it (so that the diagram can show the path, not only the blocks).
-    const order = [], mark = new Map(), loops = [];
+    // Order of evaluation, on the direct-feedthrough edges (a block that reads its input to give its output).
+    // Blocks that read one another at the same instant form an algebraic loop: they are grouped (strongly
+    // connected components). A loop of continuous blocks is solved at each evaluation (see loopSolver); a loop
+    // with a block whose output jumps, a sampled block or an exact derivative is refused. Either way the loop is
+    // described whole — its blocks in the order of the signal and the wires that close it — so that the
+    // diagram can show it.
+    const order = [], loops = [];
     const wireTo = new Map(model.wires.map((w) => [w.to[0] + ':' + w.to[1], w]));
+    /** What a block reads at the same instant: { n: the block read, q: the signal (or -1), w: the wire | dep: block id } */
+    const readsOf = new Map();
+    for (const n of nodes) {
+      const r = [];
+      if (n.direct) {
+        const ni = DEFS[n.b.type].nin(n.b);
+        for (let i = 0; i < ni; i++) { const w = wireTo.get(n.b.id + ':' + i); if (w && nodeOf.has(w.from[0])) r.push({ n: nodeOf.get(w.from[0]), q: n.ins[i], w }); }
+      }
+      if (n.deps) for (const id of n.deps) if (nodeOf.has(id)) r.push({ n: nodeOf.get(id), q: -1, dep: id });      // what an exact derivative reads
+      readsOf.set(n, r);
+    }
     /** The wires by which the output of block `from` reaches block `to` (shortest way, backwards from `to`): what an
      *  exact derivative reads is not always its own input, but a signal further up the chain it derives. */
     const wayBack = (from, to) => {
@@ -157,38 +171,82 @@
       }
       return [];
     };
-    // path: the blocks being visited, each one reading the next; edges[k]: how path[k] reads path[k + 1]
-    function visit(n, path, edges, edge) {
-      const m = mark.get(n);
-      if (m === 2) return;
-      if (m === 1) {
-        const j = path.indexOf(n), ns = path.slice(j), es = edges.slice(j + 1).concat([edge]);      // es[k]: ns[k] reads ns[k + 1] (the last one reads ns[0])
-        // in the order of the signal: ns[0] → ns[last] → … → ns[1] → ns[0]
-        const bl = [ns[0].b.id], ws = [];
-        for (let k = ns.length - 1; k >= 0; k--) {
-          const e = es[k], reader = ns[k].b.id;
-          if (e.w) ws.push(e.w);
-          else for (const w of wayBack(e.dep, reader)) { ws.push(w); if (w.to[0] !== reader && !bl.includes(w.to[0])) bl.push(w.to[0]); }
-          if (k > 0) bl.push(reader);
+    /** Strongly connected components of the blocks of `set` (Tarjan), each given after those it reads. */
+    const components = (list, set) => {
+      const idx = new Map(), low = new Map(), on = new Set(), st = [], out = [];
+      let k = 0;
+      const go = (n) => {
+        idx.set(n, k); low.set(n, k); k++; st.push(n); on.add(n);
+        for (const r of readsOf.get(n)) {
+          if (!set.has(r.n)) continue;
+          if (!idx.has(r.n)) { go(r.n); if (low.get(r.n) < low.get(n)) low.set(n, low.get(r.n)); }
+          else if (on.has(r.n) && idx.get(r.n) < low.get(n)) low.set(n, idx.get(r.n));
         }
-        const blocks = [...new Set(bl)];
-        if (!loops.some((L) => L.blocks.length === blocks.length && blocks.every((id) => L.blocks.includes(id)))) loops.push({ blocks, wires: ws.map((w) => ({ from: w.from.slice(), to: w.to.slice() })) });
-        return;
+        if (low.get(n) === idx.get(n)) { const comp = []; let m; do { m = st.pop(); on.delete(m); comp.push(m); } while (m !== n); out.push(comp); }
+      };
+      for (const n of list) if (!idx.has(n)) go(n);
+      return out;
+    };
+    const cyclic = (comp) => comp.length > 1 || readsOf.get(comp[0]).some((r) => r.n === comp[0]);
+    /** A loop as shown on the diagram: every block of the component, walked the way the signal goes, and every
+     *  wire by which one of them reads another (in a component, each such wire is on a loop). */
+    const describe = (comp) => {
+      const set = new Set(comp), inOrder = nodes.filter((n) => set.has(n));
+      const next = new Map(inOrder.map((n) => [n, []]));                        // block → those that read it, with the wires in between
+      for (const n of inOrder) for (const r of readsOf.get(n)) if (set.has(r.n)) next.get(r.n).push({ to: n, ws: r.w ? [r.w] : wayBack(r.dep, n.b.id) });
+      const bl = [], ws = [], seen = new Set();
+      const walk = (n) => {
+        seen.add(n); bl.push(n.b.id);
+        for (const e of next.get(n)) for (const w of e.ws) { if (!ws.includes(w)) ws.push(w); if (w.to[0] !== e.to.b.id && !bl.includes(w.to[0])) bl.push(w.to[0]); }
+        for (const e of next.get(n)) if (!seen.has(e.to)) walk(e.to);
+      };
+      walk(inOrder[0]);
+      // the wires in the order of the blocks they leave
+      const rank = new Map(bl.map((id, k) => [id, k]));
+      ws.sort((p, q) => rank.get(p.from[0]) - rank.get(q.from[0]));
+      return { blocks: bl, wires: ws.map((w) => ({ from: w.from.slice(), to: w.to.slice() })) };
+    };
+    /** The signals to guess in a loop that is solved: blocks are taken out, the one read and reading most first,
+     *  until nothing turns round any more; the outputs of those blocks that the loop reads are the unknowns. */
+    const tearOf = (comp) => {
+      const set = new Set(comp), torn = new Set();
+      for (;;) {
+        const cs = components(nodes.filter((n) => set.has(n)), set).filter(cyclic);
+        if (!cs.length) break;
+        for (const cc of cs) {
+          const s2 = new Set(cc);
+          let best = null, bv = -1;
+          for (const n of nodes) {
+            if (!s2.has(n)) continue;
+            const nin = readsOf.get(n).filter((r) => s2.has(r.n)).length, nout = cc.reduce((a, m) => a + readsOf.get(m).filter((r) => r.n === n).length, 0);
+            if (nin * nout > bv) { bv = nin * nout; best = n; }
+          }
+          torn.add(best); set.delete(best);
+        }
       }
-      mark.set(n, 1);
-      const p2 = path.concat(n), e2 = edges.concat([edge]);
-      if (n.direct) {
-        const ni = DEFS[n.b.type].nin(n.b);
-        for (let i = 0; i < ni; i++) { const w = wireTo.get(n.b.id + ':' + i); if (w && nodeOf.has(w.from[0])) visit(nodeOf.get(w.from[0]), p2, e2, { w }); }
-      }
-      if (n.deps) for (const id of n.deps) if (nodeOf.has(id)) visit(nodeOf.get(id), p2, e2, { dep: id });      // what an exact derivative reads
-      mark.set(n, 2);
-      order.push(n);
+      // evaluation order inside the loop: each block after those it reads, the torn ones being taken as known
+      const ord = [], done = new Set(), cset = new Set(comp);
+      const put = (n) => { if (done.has(n)) return; done.add(n); for (const r of readsOf.get(n)) if (cset.has(r.n) && !torn.has(r.n)) put(r.n); ord.push(n); };
+      for (const n of nodes) if (cset.has(n)) put(n);
+      const zs = [];
+      for (const n of ord) for (const r of readsOf.get(n)) if (torn.has(r.n) && r.q >= 0 && !zs.includes(r.q)) zs.push(r.q);
+      return { ord, zs };
+    };
+    for (const comp of components(nodes, new Set(nodes))) {
+      if (!cyclic(comp)) { order.push(comp[0]); continue; }
+      const d = describe(comp);
+      // what cannot be in a loop that is solved: an output that jumps, a block that changes only at k·Ts, an exact derivative
+      const inComp = nodes.filter((n) => comp.includes(n));
+      const bad = inComp.find((n) => n.exact) || inComp.find((n) => n.smp || n.nodif === 'derdisc') || inComp.find((n) => n.mode || n.nodif === 'derjump');
+      if (bad) { errors.push({ block: d.blocks[0], code: 'algloop', why: bad.exact ? 'der' : bad.smp || bad.nodif === 'derdisc' ? 'smp' : 'jump', via: bad.b.id, args: [], blocks: d.blocks, wires: d.wires }); for (const n of inComp) order.push(n); continue; }
+      const tr = tearOf(comp);
+      const L = { k: loops.length, blocks: d.blocks, wires: d.wires, nodes: tr.ord, zs: tr.zs, fail: null, failed: false, solve: null };
+      loops.push(L);
+      for (const n of tr.ord) { n.loop = L; order.push(n); }
     }
-    for (const n of nodes) visit(n, [], [], null);
-    for (const L of loops) errors.push({ block: L.blocks[0], code: 'algloop', args: [], blocks: L.blocks, wires: L.wires });
     if (!blocks.length) errors.push({ block: null, code: 'empty', args: [] });
-    if (errors.length) return { sys: null, errors, pm };
+    // (the loops that would be solved are given even when something else prevents the simulation: the diagram can show them)
+    if (errors.length) return { sys: null, errors, pm, loops: loops.map((L) => ({ k: L.k, blocks: L.blocks, wires: L.wires, unknowns: L.zs.length })) };
 
     // names and units of the signals
     const signals = sig.map((s, idx) => {
@@ -204,7 +262,11 @@
       if (pc) for (const q of outIdx.get(n.b.id)) signals[q].disc = true;
     }
     for (const h of hiddenSig) signals.push({ idx: h.idx, block: h.block, k: -1, name: h.name, unit: h.unit, hidden: true });
-    const outs = order.filter((n) => n.out).map((n) => n.out), ders = nodes.filter((n) => n.der).map((n) => n.der), inits = nodes.filter((n) => n.init).map((n) => n.init);
+    const algStats = { solves: 0, iters: 0 };
+    for (const L of loops) L.solve = loopSolver(L.nodes.filter((n) => n.out).map((n) => n.out), L.zs, y, L, algStats);
+    const outs = [];
+    for (const n of order) { if (!n.loop) { if (n.out) outs.push(n.out); } else if (n.loop.nodes[0] === n) outs.push(n.loop.solve); }
+    const ders = nodes.filter((n) => n.der).map((n) => n.der), inits = nodes.filter((n) => n.init).map((n) => n.init);
     const c = { t: 0, x: null, d: null, tlo: 0, thi: Infinity };
     const shifts = nodes.filter((n) => n.smp && n.smp.shift).map((n) => n.smp.shift), holds = order.filter((n) => n.smp && n.smp.hold).map((n) => n.smp.hold), grabs = nodes.filter((n) => n.smp && n.smp.grab).map((n) => n.smp.grab);
     const sys = {
@@ -221,6 +283,7 @@
       rhs: (t, x, dx) => { sys.evalOut(t, x); for (let i = 0; i < ders.length; i++) ders[i](c, dx); },
       init: () => { for (const f of inits) f(c); },
       hcap, hists, flags,
+      loops: loops.map((L) => ({ k: L.k, blocks: L.blocks, wires: L.wires, unknowns: L.zs.length, state: L })), algStats,
       Ts, sampled: Ts > 0 && shifts.length + holds.length + grabs.length > 0,
       allDisc: x0.length === 0 && signals.every((q) => q.disc),      // nothing changes between two sampling instants
       /** A sampling instant k·Ts. 1) the delays and the noises take their new value (nothing is read); 2) the
@@ -235,7 +298,153 @@
         for (const f of grabs) f(c);
       },
     };
-    return { sys, errors, pm };
+    return { sys, errors, pm, loops: sys.loops };
+  }
+
+  // ---------------------------------------------------------------------------------------------------
+  // Algebraic loops
+  // ---------------------------------------------------------------------------------------------------
+  /** One function that gives the outputs of the blocks of a loop. fs: their output functions, in an order
+   *  where each block comes after those it reads, the unknowns zi (signals of y) being taken as known. The
+   *  unknowns z are such that F(z) = z, F being « put z in y, run the blocks, read the same signals back »:
+   *  the residual is g(z) = F(z) − z. Started from the values of the last evaluation.
+   *  - One unknown (the usual case): Newton with the slope taken by difference, until the residual is small or
+   *    changes sign; from then on the solution is caught between two values and false position, with a
+   *    bisection every third time, closes in on it. A corner (a saturation) is no obstacle, and a loop of sums
+   *    and gains comes out at the first iteration.
+   *  - Several unknowns: Newton with the Jacobian by differences, the step halved as long as the residual does
+   *    not go down; if that fails, once more with the differences taken on the other side.
+   *  No solution found: the signals are left without value and L.fail says why ('sing': the slope of g is
+   *  zero, as in y = u + y; 'conv': the residual does not go to zero — no solution, or the blocks jump). */
+  function loopSolver(fs, zi, y, L, stats) {
+    const m = zi.length, nf = fs.length;
+    const z = new Float64Array(m), zt = new Float64Array(m), F0 = new Float64Array(m), Ft = new Float64Array(m), dz = new Float64Array(m);
+    const J = Array.from({ length: m }, () => new Float64Array(m + 1));
+    const evalAt = (c, zz, out) => { for (let i = 0; i < m; i++) y[zi[i]] = zz[i]; for (let i = 0; i < nf; i++) fs[i](c); for (let i = 0; i < m; i++) out[i] = y[zi[i]]; };
+    const give = (c, why) => { L.fail = why; L.failed = true; L.why = why; for (let i = 0; i < m; i++) zt[i] = NaN; evalAt(c, zt, Ft); for (let i = 0; i < m; i++) y[zi[i]] = NaN; };
+    const relOf = (it) => (it < 2 ? 1e-3 : it < 4 ? 1e-5 : 1e-7);      // a wide difference first: exact for sums and gains whatever the rounding; narrower if the iterations go on (a curve, a corner)
+    if (m === 1) {
+      const q = zi[0];
+      const G = (c, v) => { y[q] = v; for (let i = 0; i < nf; i++) fs[i](c); return y[q] - v; };      // (leaves in y the outputs of the blocks for this value)
+      const T = (v) => 1e-12 * (1 + Math.abs(v));
+      return (c) => {
+        stats.solves++;
+        L.fail = null;
+        let a = isFinite(y[q]) ? y[q] : 0, ga = G(c, a), last = a;
+        if (!isFinite(ga)) { a = 0; ga = G(c, 0); last = 0; if (!isFinite(ga)) return give(c, 'conv'); }
+        const done = () => { if (last !== a) G(c, a); };
+        let b = 0, gb = 0, br = false;
+        for (let it = 0; it < 40 && !br; it++) {
+          if (Math.abs(ga) <= T(a)) return done();
+          stats.iters++;
+          const h = relOf(it) * Math.max(1, Math.abs(a)), g1 = G(c, a + h);
+          last = a + h;
+          if (!isFinite(g1)) return give(c, 'conv');
+          if (Math.abs(g1) <= T(a + h)) { a += h; ga = g1; continue; }
+          if ((g1 > 0) !== (ga > 0)) { b = a + h; gb = g1; br = true; break; }
+          const sl = (g1 - ga) / h;
+          if (!(Math.abs(sl) > 1e-9 * Math.max(1, Math.abs(sl + 1)))) return give(c, 'sing');
+          const step = -ga / sl, g00 = Math.abs(ga);
+          let lam = 1, ok = false;
+          for (let k = 0; k < 40; k++) {
+            const v = a + lam * step, gv = G(c, v);
+            last = v;
+            if (isFinite(gv)) {
+              if (Math.abs(gv) <= T(v) || Math.abs(gv) < Math.abs(ga) && (gv > 0) === (ga > 0)) { a = v; ga = gv; ok = true; break; }
+              if ((gv > 0) !== (ga > 0)) { b = v; gb = gv; br = true; ok = true; break; }
+            }
+            lam /= 2;
+          }
+          if (br || Math.abs(ga) <= T(a)) continue;
+          if (ok && Math.abs(ga) <= 0.5 * g00) continue;
+          // little or no progress (the slope just measured is not the slope on this side of a corner): walk away
+          // from here with doubling strides, one way then the other, until the residual changes sign
+          for (const dir of step > 0 ? [1, -1] : [-1, 1]) {
+            let d = Math.max(Math.abs(lam * step), 1e-13 * (1 + Math.abs(a)));
+            for (let k = 0; k < 70 && !br; k++, d *= 2) {
+              const v = a + dir * d, gv = G(c, v);
+              last = v;
+              if (!isFinite(gv)) break;
+              if (Math.abs(gv) <= T(v)) { a = v; ga = gv; br = false; ok = true; d = -1; break; }
+              if ((gv > 0) !== (ga > 0)) { b = v; gb = gv; br = true; }
+            }
+            if (br || d < 0) break;
+          }
+          if (!br && !ok) return give(c, 'conv');
+        }
+        if (!br) { if (Math.abs(ga) <= T(a)) return done(); return give(c, 'conv'); }
+        // the solution is between a and b
+        let wa = ga, wb = gb, side = 0;
+        for (let it = 0; it < 240; it++) {
+          let v = it % 3 === 2 ? (a + b) / 2 : (a * wb - b * wa) / (wb - wa);
+          if (!(v > Math.min(a, b) && v < Math.max(a, b))) v = (a + b) / 2;
+          if (v === a || v === b) break;                              // nothing left between them
+          if (it > 0) stats.iters++;                                  // (the first one closes the iteration that found the two sides)
+          const gv = G(c, v);
+          last = v;
+          if (!isFinite(gv)) return give(c, 'conv');
+          if (Math.abs(gv) <= T(v)) return;
+          if ((gv > 0) === (ga > 0)) { a = v; ga = gv; wa = gv; if (side === 1) wb /= 2; side = 1; }
+          else { b = v; gb = gv; wb = gv; if (side === 2) wa /= 2; side = 2; }
+        }
+        // the two values touch and the residual is not zero: the blocks jump there
+        if (Math.abs(gb) < Math.abs(ga)) { a = b; ga = gb; }
+        if (Math.abs(ga) <= 1e-9 * (1 + Math.abs(a))) return done();
+        return give(c, 'conv');
+      };
+    }
+    const norm = (F, zz) => { let v = 0; for (let i = 0; i < m; i++) { const d = Math.abs(F[i] - zz[i]); if (!(d <= v)) v = d; } return v; };      // (NaN stays NaN)
+    const tol = (zz) => { let v = 0; for (let i = 0; i < m; i++) v = Math.max(v, Math.abs(zz[i])); return 1e-12 * (1 + v); };
+    /** dz such that J·dz = −g, J being the Jacobian of g at z by differences of relative size rel (its sign: the side). false: no inverse. */
+    const newton = (c, rel) => {
+      for (let j = 0; j < m; j++) {
+        const hj = rel * Math.max(1, Math.abs(z[j]));
+        for (let i = 0; i < m; i++) zt[i] = z[i];
+        zt[j] += hj;
+        evalAt(c, zt, Ft);
+        for (let i = 0; i < m; i++) J[i][j] = (Ft[i] - F0[i]) / hj - (i === j ? 1 : 0);
+      }
+      for (let i = 0; i < m; i++) J[i][m] = -(F0[i] - z[i]);
+      for (let k = 0; k < m; k++) {
+        let p = k, big = 0;
+        for (let i = k; i < m; i++) if (Math.abs(J[i][k]) > big) { big = Math.abs(J[i][k]); p = i; }
+        let scale = 1; for (let j = k; j < m; j++) scale = Math.max(scale, Math.abs(J[p][j]));
+        if (!(big > 1e-9 * scale)) return false;
+        if (p !== k) { const tmp = J[p]; J[p] = J[k]; J[k] = tmp; }
+        for (let i = k + 1; i < m; i++) { const f = J[i][k] / J[k][k]; if (f) for (let j = k; j <= m; j++) J[i][j] -= f * J[k][j]; }
+      }
+      for (let i = m - 1; i >= 0; i--) { let v = J[i][m]; for (let j = i + 1; j < m; j++) v -= J[i][j] * dz[j]; dz[i] = v / J[i][i]; }
+      return true;
+    };
+    return (c) => {
+      stats.solves++;
+      L.fail = null;
+      for (let i = 0; i < m; i++) z[i] = isFinite(y[zi[i]]) ? y[zi[i]] : 0;
+      evalAt(c, z, F0);
+      let gn = norm(F0, z);
+      if (!isFinite(gn)) { z.fill(0); evalAt(c, z, F0); gn = norm(F0, z); if (!isFinite(gn)) return give(c, 'conv'); }
+      let last = true;                                                // does y hold the outputs for z?
+      for (let it = 0; it < 80; it++) {
+        if (gn <= tol(z)) { if (!last) evalAt(c, z, F0); return; }
+        stats.iters++;
+        let ok = false;
+        for (const side of [1, -1]) {
+          if (!newton(c, side * relOf(it))) { if (side === 1) return give(c, 'sing'); break; }
+          last = false;
+          let lam = 1;
+          for (let k = 0; k < 30; k++) {
+            for (let i = 0; i < m; i++) zt[i] = z[i] + lam * dz[i];
+            evalAt(c, zt, Ft);
+            const gt = norm(Ft, zt);
+            if (gt < gn || gt <= tol(zt)) { for (let i = 0; i < m; i++) { z[i] = zt[i]; F0[i] = Ft[i]; } gn = gt; ok = true; last = true; break; }
+            lam /= 2;
+          }
+          if (ok) break;
+        }
+        if (!ok) return give(c, 'conv');
+      }
+      return give(c, 'conv');
+    };
   }
 
   // ---------------------------------------------------------------------------------------------------
@@ -279,13 +488,23 @@
     const readZc = (out) => { for (let k = 0; k < nz; k++) out[k] = sys.zcs[k].g(c); };
     const resetSigns = () => { for (let k = 0; k < nz; k++) sg[k] = sgn(sys.zcs[k].g(c)); };
     const fail = (code, t, args) => { res.error = { code, t, args: args || [] }; };
+    // a loop that could not be solved at the point just evaluated: the run stops there, and the loop is named
+    const loopFailed = (t, sticky) => {
+      const L = sys.loops.find((q) => q.state.fail) || (sticky ? sys.loops.find((q) => q.state.failed) : null);
+      if (!L) return false;
+      fail(L.state.fail === 'sing' || (!L.state.fail && L.state.why === 'sing') ? 'algsing' : 'algconv', t, []); res.error.block = L.blocks[0]; res.error.loop = L.k;
+      return true;
+    };
     const badValue = (t) => {
+      if (loopFailed(t)) return true;
       for (let i = 0; i < ny; i++) if (!isFinite(y[i])) { const s = sys.signals.find((q) => q.idx === i); fail(Math.abs(y[i]) === Infinity ? 'diverge' : 'nan', t, [s ? s.block : null]); res.error.block = s ? s.block : null; return true; }
       for (let i = 0; i < n; i++) if (!isFinite(x[i]) || Math.abs(x[i]) > 1e150) { fail('diverge', t, []); res.error.block = sys.states[i] ? sys.states[i].block : null; return true; }
       return false;
     };
 
     // start
+    sys.algStats.solves = 0; sys.algStats.iters = 0;
+    for (const L of sys.loops) { L.state.fail = null; L.state.failed = false; }
     sys.evalOut(0, x); sys.init(); sys.evalOut(0, x);
     if (sys.sampled) { sys.sample(0, x, true); sys.evalOut(0, x); }
     if (badValue(0)) return finish();
@@ -335,7 +554,7 @@
           res.stats.rejected++;
           h = hs * (bad || !isFinite(errn) ? 0.2 : Math.max(0.2, 0.9 * Math.pow(errn, -0.2)));
           fsal = true;                                       // k1 is still valid
-          if (h < hmin) { sys.evalOut(t, x); if (!badValue(t)) fail(bad ? 'diverge' : 'stepsmall', t); break; }
+          if (h < hmin) { sys.evalOut(t, x); if (!badValue(t) && !loopFailed(t, true)) fail(bad ? 'diverge' : 'stepsmall', t); break; }
           continue;
         }
         h = hs * Math.min(5, Math.max(0.2, 0.9 * Math.pow(Math.max(errn, 1e-10), -0.2)));
@@ -485,6 +704,7 @@
       const tLast = res.t.length ? res.t[res.t.length - 1] : 0;
       uniform();
       res.xEnd = Float64Array.from(x); res.dEnd = c.d.slice(); res.tEndReached = tLast;
+      if (sys.loops.length) { res.stats.loopSolves = sys.algStats.solves; res.stats.loopIters = sys.algStats.iters; }
       return res;
     }
     return finish();
