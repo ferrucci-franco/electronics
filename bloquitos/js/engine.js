@@ -136,23 +136,57 @@
       }
     }
     // topological order on the direct-feedthrough edges
-    const order = [], mark = new Map();
-    let loop = null;
-    function visit(n, path) {
+    // A loop without memory is reported whole: its blocks in the order the signal runs through them, and the
+    // wires that close it (so that the diagram can show the path, not only the blocks).
+    const order = [], mark = new Map(), loops = [];
+    const wireTo = new Map(model.wires.map((w) => [w.to[0] + ':' + w.to[1], w]));
+    /** The wires by which the output of block `from` reaches block `to` (shortest way, backwards from `to`): what an
+     *  exact derivative reads is not always its own input, but a signal further up the chain it derives. */
+    const wayBack = (from, to) => {
+      const prev = new Map([[to, null]]), q = [to];
+      for (let h = 0; h < q.length; h++) {
+        const id = q[h], b = byId.get(id); if (!b) continue;
+        const ni = DEFS[b.type].nin(b);
+        for (let i = 0; i < ni; i++) {
+          const w = wireTo.get(id + ':' + i);
+          if (!w || prev.has(w.from[0])) continue;
+          prev.set(w.from[0], w);
+          if (w.from[0] === from) { const ws = []; for (let x = w; x; x = prev.get(x.to[0])) ws.push(x); return ws; }       // (in the order of the signal: from → … → to)
+          q.push(w.from[0]);
+        }
+      }
+      return [];
+    };
+    // path: the blocks being visited, each one reading the next; edges[k]: how path[k] reads path[k + 1]
+    function visit(n, path, edges, edge) {
       const m = mark.get(n);
       if (m === 2) return;
-      if (m === 1) { if (!loop) loop = path.slice(path.indexOf(n)).map((q) => q.b.id); return; }
+      if (m === 1) {
+        const j = path.indexOf(n), ns = path.slice(j), es = edges.slice(j + 1).concat([edge]);      // es[k]: ns[k] reads ns[k + 1] (the last one reads ns[0])
+        // in the order of the signal: ns[0] → ns[last] → … → ns[1] → ns[0]
+        const bl = [ns[0].b.id], ws = [];
+        for (let k = ns.length - 1; k >= 0; k--) {
+          const e = es[k], reader = ns[k].b.id;
+          if (e.w) ws.push(e.w);
+          else for (const w of wayBack(e.dep, reader)) { ws.push(w); if (w.to[0] !== reader && !bl.includes(w.to[0])) bl.push(w.to[0]); }
+          if (k > 0) bl.push(reader);
+        }
+        const blocks = [...new Set(bl)];
+        if (!loops.some((L) => L.blocks.length === blocks.length && blocks.every((id) => L.blocks.includes(id)))) loops.push({ blocks, wires: ws.map((w) => ({ from: w.from.slice(), to: w.to.slice() })) });
+        return;
+      }
       mark.set(n, 1);
+      const p2 = path.concat(n), e2 = edges.concat([edge]);
       if (n.direct) {
         const ni = DEFS[n.b.type].nin(n.b);
-        for (let i = 0; i < ni; i++) { const s = inSrc.get(n.b.id + ':' + i); if (s && nodeOf.has(s[0])) visit(nodeOf.get(s[0]), path.concat(n)); }
+        for (let i = 0; i < ni; i++) { const w = wireTo.get(n.b.id + ':' + i); if (w && nodeOf.has(w.from[0])) visit(nodeOf.get(w.from[0]), p2, e2, { w }); }
       }
-      if (n.deps) for (const id of n.deps) if (nodeOf.has(id)) visit(nodeOf.get(id), path.concat(n));      // what an exact derivative reads
+      if (n.deps) for (const id of n.deps) if (nodeOf.has(id)) visit(nodeOf.get(id), p2, e2, { dep: id });      // what an exact derivative reads
       mark.set(n, 2);
       order.push(n);
     }
-    for (const n of nodes) visit(n, []);
-    if (loop) errors.push({ block: loop[0], code: 'algloop', args: [], blocks: loop });
+    for (const n of nodes) visit(n, [], [], null);
+    for (const L of loops) errors.push({ block: L.blocks[0], code: 'algloop', args: [], blocks: L.blocks, wires: L.wires });
     if (!blocks.length) errors.push({ block: null, code: 'empty', args: [] });
     if (errors.length) return { sys: null, errors, pm };
 

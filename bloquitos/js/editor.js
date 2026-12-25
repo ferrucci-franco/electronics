@@ -83,8 +83,11 @@
     if (shown && shown.sys) for (const q of shown.sys.signals) if (!q.hidden) sigIdx.set(q.block + ':' + q.k, q.idx);
     const swBlocks = new Set();
     if (run && run.sw) { for (const b of m.blocks) for (const k in b.p) { if (typeof b.p[k] === 'string' && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(b.p[k])) swBlocks.add(b.id); } }
+    // an algebraic loop is shown whole, in orange: its blocks and the wires that close it
+    const loopB = new Set(), loopW = new Set();
+    if (run) for (const e of run.errors) if (e.code === 'algloop') { for (const id of e.blocks || []) loopB.add(id); for (const w of e.wires || []) loopW.add(w.to[0] + ':' + w.to[1]); }
     // wires
-    let hw = '';
+    let hw = '', hl = '';
     const bySrc = new Map(), inUse = new Set();
     for (const w of m.wires) {
       const gs = G.get(w.from[0]), gt = G.get(w.to[0]);
@@ -100,7 +103,9 @@
       const r = R.get(w.id);
       if (!r) continue;
       const d = D.pathD(r.pts);
-      hw += `<path class="wire${selW.has(w.id) ? ' sel' : ''}" d="${d}" marker-end="url(#arw)"/><path class="whit${selW.has(w.id) ? ' sel' : ''}" data-w="${w.id}" d="${d}"/>`;
+      const lp = loopW.has(w.to[0] + ':' + w.to[1]);
+      if (lp) hl += `<path class="wloop" d="${d}"/>`;          // (a wide pale band under the wire: it stays visible when the wire is selected)
+      hw += `<path class="wire${lp ? ' loop' : ''}${selW.has(w.id) ? ' sel' : ''}" d="${d}" marker-end="url(#${lp ? 'arwl' : 'arw'})"/><path class="whit${selW.has(w.id) ? ' sel' : ''}" data-w="${w.id}" d="${d}"/>`;
     }
     // the turns of the selected wire show a handle: a turn is dragged as a segment is
     let hh = '';
@@ -112,12 +117,12 @@
         if (best) hw += `<circle class="jdot" cx="${best[0]}" cy="${best[1]}" r="3.4"/>`;
       }
     }
-    lw.innerHTML = hw + hh;
+    lw.innerHTML = hl + hw + hh;
     // blocks
     let hb = '', ho = '';
     for (const b of m.blocks) {
       const g = G.get(b.id), err = run && run.blockErr.get(b.id);
-      const cls = 'blk' + (selB.has(b.id) ? ' sel' : '') + (err ? ' err' : '') + (swBlocks.has(b.id) ? ' sw' : '') + ' t-' + b.type;
+      const cls = 'blk' + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : '') + (swBlocks.has(b.id) ? ' sw' : '') + ' t-' + b.type;
       hb += `<g class="${cls}" data-b="${b.id}" transform="translate(${b.x} ${b.y})"><rect class="bhit" x="-6" y="-6" width="${g.w + 12}" height="${g.h + 12}" rx="8"/>${D.shapeSVG(b, g, style)}${D.symbol(b, g, style)}</g>`;
       hb += D.portLabels(b, g);
       // name of the signal (and its value at the instant shown), above the block

@@ -177,7 +177,11 @@ const exact2 = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * M
   // a derivative that depends on itself: v' = (F − c·d/dt(v))/m is an algebraic loop
   { const uu = step('F'), s2 = B('sum', { signs: '+-' }), g2 = B('gain', { k: '1/m' }), i2 = B('integ', {}), dd = der(), gc2 = B('gain', { k: 'c' });
     const q = run([uu, s2, g2, i2, dd, gc2], [W(uu, s2, 0), W(gc2, s2, 1), W(s2, g2), W(g2, i2), W(i2, dd), W(dd, gc2)]);
-    truthy('a derivative that feeds what it derives: an algebraic loop, with the derivative block in it', q.code === 'algloop' && q.errors[0].blocks.includes(dd.id), q.errors); }
+    truthy('a derivative that feeds what it derives: an algebraic loop, with the derivative block in it', q.code === 'algloop' && q.errors[0].blocks.includes(dd.id), q.errors);
+    // the loop is given whole: the derivative reads what enters the integrator, so the way goes through the integrator
+    const e = q.errors[0], turn = (a, f) => { const k = a.indexOf(f); return k < 0 ? [] : a.slice(k).concat(a.slice(0, k)); }, eq = (a, b) => a.length === b.length && a.every((v, k) => v === b[k]);
+    truthy('… its blocks in the order of the signal (derivative, gain c, summer, gain 1/m, integrator), without the source', q.errors.length === 1 && eq(turn(e.blocks, dd.id), [dd.id, gc2.id, s2.id, g2.id, i2.id]) === true, e.blocks);
+    truthy('… and its five wires, in the same order; the wire of the source is not one of them', eq(turn(e.wires.map((w) => w.from[0] + '>' + w.to[0] + ':' + w.to[1]), dd.id + '>' + gc2.id + ':0'), [dd.id + '>' + gc2.id + ':0', gc2.id + '>' + s2.id + ':1', s2.id + '>' + g2.id + ':0', g2.id + '>' + i2.id + ':0', i2.id + '>' + dd.id + ':0']) === true, e.wires); }
   // PD correction of a double integrator with the exact derivative of the error: x'' = Kp·(r − x) − Kd·x'
   { const rr = B('src', { kind: 'constante', C: '1' }), e = B('sum', { signs: '+-' }), kp = B('gain', { k: '4' }), dd = der(), kd = B('gain', { k: '1' }), su = B('sum', { signs: '++' }), i1 = B('integ', {}), i2 = B('integ', {});
     const q = run([rr, e, kp, dd, kd, su, i1, i2], [W(rr, e, 0), W(i2, e, 1), W(e, kp), W(e, dd), W(dd, kd), W(kp, su, 0), W(kd, su, 1), W(su, i1), W(i1, i2)], { tEnd: 8 });

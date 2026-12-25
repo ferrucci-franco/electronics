@@ -6,7 +6,7 @@
   --bg:#f3f6fb; --panel:#ffffff; --card:#ffffff; --soft:#f1f5fc; --line:#d9e2f1; --grid:#e6ebf3; --fg:#111827; --muted:#5d667a;
   --accent:#2f6fde; --accent-fg:#ffffff; --accent-soft:#e4edff; --sel:#0b6cff;
   --canvas:#fbfcff; --dot:#c5cfe2; --sym:#1b2236; --wire:#2b3450; --blk:#ffffff;
-  --neg:#d6336c; --ok:#1f9d55; --warn:#b76e00; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --sw:#e8710a; --pan:#7c3aed;
+  --neg:#d6336c; --ok:#1f9d55; --warn:#b76e00; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --sw:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --pan:#7c3aed;
   --tk-num:#0b63c5; --tk-name:#7c2d92; --tk-unit:#0f7b6c; --tk-com:#7a8499; --tk-fn:#9a5b00; --tk-sec:#374151;
   --scroll-track:#e4ebf7; --scroll-thumb:#a8bbdb; --shadow:0 6px 22px rgba(20,30,60,.14);
   --lh:22px; --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
@@ -16,7 +16,7 @@ html.dark{
   --bg:#0b0e15; --panel:#111624; --card:#131a2b; --soft:#18203a; --line:#27324f; --grid:#222c45; --fg:#eaf0ff; --muted:#a3adc4;
   --accent:#6d9cff; --accent-fg:#08101f; --accent-soft:#1c2a4d; --sel:#7fb0ff;
   --canvas:#0e1321; --dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --blk:#161e33;
-  --neg:#ff7aa8; --ok:#4ade80; --warn:#fbbf24; --warn-bg:#33270a; --err:#ff7b72; --err-bg:#3a1512; --sw:#ffa94d; --pan:#b79cff;
+  --neg:#ff7aa8; --ok:#4ade80; --warn:#fbbf24; --warn-bg:#33270a; --err:#ff7b72; --err-bg:#3a1512; --sw:#ffa94d; --loop:#ff8a1f; --loop-bg:#3b2209; --pan:#b79cff;
   --tk-num:#7cc0ff; --tk-name:#e0a3f5; --tk-unit:#5fd3bf; --tk-com:#7f8aa6; --tk-fn:#f0c070; --tk-sec:#cfd8ee;
   --scroll-track:#131b2e; --scroll-thumb:#415374; --shadow:0 10px 30px rgba(0,0,0,.5);
 }
@@ -132,6 +132,12 @@ svg.diag{position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .arwh{fill:var(--wire)}
 .wire{fill:none; stroke:var(--wire); stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; pointer-events:none}
 .wire.sel{stroke:var(--sel); stroke-width:2.8}
+/* an algebraic loop: its wires in orange over a pale band, its blocks in the same orange (the sweep's orange is a
+   thin outline with no fill, and never shows at the same time: a diagram with a loop is not simulated) */
+.wloop{fill:none; stroke:var(--loop); stroke-width:9; opacity:.24; stroke-linejoin:round; stroke-linecap:round; pointer-events:none}
+.wire.loop{stroke:var(--loop); stroke-width:2.8}
+.wire.loop.sel{stroke:var(--sel); stroke-width:2.8}
+.arwh.loop{fill:var(--loop)}
 .wire.ghost{stroke:var(--sel); stroke-dasharray:5 4}
 .whit{fill:none; stroke:transparent; stroke-width:16; pointer-events:stroke; cursor:pointer}
 .whit.sel{cursor:move}
@@ -145,6 +151,7 @@ svg.diag{position:absolute; inset:0; width:100%; height:100%; display:block; tou
 rect.shape{stroke-linejoin:miter}   /* square corners (asked by Franco: no rounded blocks) */
 .blk.sw .shape{stroke:var(--sw)}
 .blk.err .shape{stroke:var(--err); stroke-width:2.4; fill:var(--err-bg)}
+.blk.loop .shape{stroke:var(--loop); stroke-width:2.8; fill:var(--loop-bg)}
 .blk.sel .shape{stroke:var(--sel); stroke-width:2.6; filter:drop-shadow(0 0 5px rgba(11,108,255,.45))}
 .ico{fill:none; stroke:var(--sym); stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke}
 .axis{fill:none; stroke:var(--muted); stroke-width:.8; opacity:.55}

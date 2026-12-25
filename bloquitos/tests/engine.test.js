@@ -219,6 +219,34 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   const u = B('src', { kind: 'constante', C: '1' }), S = B('sum', { signs: '+-' }), g = B('gain', { k: '2' });
   let r = EN.compile({ blocks: [u, S, g], wires: [W(u, 0, S, 0), W(g, 0, S, 1), W(S, 0, g, 0)], params: '', sim: { tEnd: 1 } });
   truthy('algebraic loop named', r.errors[0].code === 'algloop' && r.errors[0].blocks.length === 2);
+  {
+    // the loop is reported whole: its blocks in the order of the signal, and the wires that close it
+    const wk = (e) => e.wires.map((w) => w.from[0] + '>' + w.to[0] + ':' + w.to[1]).join(' '), same = (a, b) => a.length === b.length && a.every((v, k) => v === b[k]);
+    // (the list may start at any block of the loop: it is turned to start at `first` before being compared)
+    const turned = (a, first) => { const k = a.indexOf(first); return k < 0 ? [] : a.slice(k).concat(a.slice(0, k)); };
+    let e = r.errors[0];
+    truthy('loop of two blocks: both blocks, the two wires between them, not the wire that comes from the source', r.errors.length === 1 && same(turned(e.blocks, S.id), [S.id, g.id]) && same(turned(wk(e).split(' '), S.id + '>' + g.id + ':0'), [S.id + '>' + g.id + ':0', g.id + '>' + S.id + ':1']) === true, e);
+    // a loop of three blocks with a branch that leaves it (to a gain and an integrator) and a source that enters it
+    const sat = B('sat', {}), out = B('gain', { k: '3' }), ig = B('integ', {});
+    r = EN.compile({ blocks: [u, out, S, ig, g, sat], wires: [W(u, 0, S, 0), W(sat, 0, S, 1), W(S, 0, g, 0), W(g, 0, sat, 0), W(g, 0, out, 0), W(out, 0, ig, 0)], params: '', sim: { tEnd: 1 } });
+    e = r.errors[0];
+    truthy('loop of three blocks with a side branch: the three blocks in the order of the signal', r.errors.length === 1 && e.code === 'algloop' && same(turned(e.blocks, S.id), [S.id, g.id, sat.id]) === true, e);
+    truthy('… its three wires in the same order, and neither the branch nor the source wire', same(turned(wk(e).split(' '), S.id + '>' + g.id + ':0'), [S.id + '>' + g.id + ':0', g.id + '>' + sat.id + ':0', sat.id + '>' + S.id + ':1']) === true, wk(e));
+    truthy('… each wire given by its two ends (block and port)', e.wires.every((w) => Array.isArray(w.from) && Array.isArray(w.to) && w.from.length === 2 && w.to.length === 2) === true);
+    // an integrator in the loop: no loop any more
+    r = EN.compile({ blocks: [u, S, ig, g], wires: [W(u, 0, S, 0), W(g, 0, S, 1), W(S, 0, ig, 0), W(ig, 0, g, 0)], params: '', sim: { tEnd: 1 } });
+    truthy('with an integrator in the loop: no error', r.errors.length === 0 && !!r.sys);
+    // two loops that share nothing: both are reported, each with its own blocks and wires
+    const S2 = B('sum', { signs: '+-' }), h2 = B('gain', { k: '0.5' });
+    r = EN.compile({ blocks: [u, S, g, S2, h2], wires: [W(u, 0, S, 0), W(g, 0, S, 1), W(S, 0, g, 0), W(u, 0, S2, 0), W(h2, 0, S2, 1), W(S2, 0, h2, 0)], params: '', sim: { tEnd: 1 } });
+    const L = r.errors.filter((q) => q.code === 'algloop');
+    truthy('two separate loops: two errors, each with its two blocks and two wires', L.length === 2 && r.errors.length === 2 && L.every((q) => q.blocks.length === 2 && q.wires.length === 2) && same(L.map((q) => q.blocks.slice().sort().join()).sort(), [[S.id, g.id].sort().join(), [S2.id, h2.id].sort().join()].sort()) === true, L);
+    // two loops through the same summer: every block and wire reported is on a loop
+    const k1 = B('gain', { k: '1' }), k2 = B('gain', { k: '2' }), S3 = B('sum', { signs: '+--' });
+    r = EN.compile({ blocks: [u, S3, k1, k2], wires: [W(u, 0, S3, 0), W(k1, 0, S3, 1), W(k2, 0, S3, 2), W(S3, 0, k1, 0), W(S3, 0, k2, 0)], params: '', sim: { tEnd: 1 } });
+    const all = r.errors.filter((q) => q.code === 'algloop');
+    truthy('two loops through one summer: at least one whole loop, and the source is in none', all.length >= 1 && all.every((q) => q.blocks.length === 2 && q.blocks.includes(S3.id) && !q.blocks.includes(u.id) && q.wires.length === 2 && q.wires.every((w) => w.from[0] !== u.id)) === true, all);
+  }
   r = EN.compile({ blocks: [u, g], wires: [], params: '', sim: { tEnd: 1 } }); truthy('unconnected input', r.errors[0].code === 'unconnected' && r.errors[0].block === g.id);
   const g2 = B('gain', { k: 'kk' }); r = EN.compile({ blocks: [u, g2], wires: [W(u, 0, g2, 0)], params: 'k = 1', sim: { tEnd: 1 } }); truthy('unknown parameter in a block', r.errors[0].code === 'undef' && r.errors[0].param === 'k');
   const g3 = B('gain', { k: 'A' }); r = EN.compile({ blocks: [u, g3], wires: [W(u, 0, g3, 0)], params: 'A = [1 2]', sim: { tEnd: 1 } }); truthy('a matrix where a number is needed', r.errors[0].code === 'needscalar');
