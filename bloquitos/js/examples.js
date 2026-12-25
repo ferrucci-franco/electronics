@@ -313,6 +313,31 @@
     m.sim.tEnd = '0.04';
     return done();
   }
+  function moteur() {
+    const { m, B, W, done } = mk(L('Moteur à courant continu', 'DC motor', 'Motor de corriente continua'));
+    m.params = al([
+      ['% ' + L('Le courant réagit en L/R = 0,5 ms, la vitesse en près de 1 s : un système raide', 'The current reacts in L/R = 0.5 ms, the speed in almost 1 s: a stiff system', 'La corriente reacciona en L/R = 0,5 ms, la velocidad en casi 1 s: un sistema rígido')],
+      ['U = 24 [V]', L("tension d'alimentation", 'supply voltage', 'tensión de alimentación')],
+      ['R = 1 [Ω]', L("résistance de l'induit", 'armature resistance', 'resistencia del inducido')],
+      ['L = 0.5 [mH]', L("inductance de l'induit", 'armature inductance', 'inductancia del inducido')],
+      ['K = 0.1 [V*s]', L('constante du moteur', 'motor constant', 'constante del motor')],
+      ['J = 0.01 [kg*m^2]', L('inertie', 'inertia', 'inercia')],
+      ['f = 0.001 [N*m*s]', L('frottement visqueux', 'viscous friction', 'rozamiento viscoso')],
+      ['Cr = 0.5 [N*m]', L('couple résistant, appliqué à t = 6 s', 'load torque, applied at t = 6 s', 'par resistente, aplicado en t = 6 s')],
+    ]);
+    const u = B('src', { kind: 'echelon', t0: '0.5', before: '0', after: 'U' }, 40, 80, { name: 'u', unit: 'V' });
+    const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], unit: 'V' });
+    const e = B('tf', { num: '1', den: 'L R' }, 240, 70, { name: 'i', unit: 'A' });
+    const k = B('gain', { k: 'K' }, 400, 80, { name: 'Cm', unit: 'N·m' });
+    const s2 = B('sum', { signs: '+-' }, 520, 80, { pos: [180, 90], unit: 'N·m' });
+    const c = B('src', { kind: 'echelon', t0: '6', before: '0', after: 'Cr' }, 430, 0, { name: 'C', unit: 'N·m' });
+    const g = B('tf', { num: '1', den: 'J f' }, 600, 70, { name: 'Ω', unit: 'rad/s' });
+    const fb = B('gain', { k: 'K' }, 400, 180, { flip: true, name: 'E', unit: 'V' });
+    W(u, s, 0); W(s, e); W(e, k); W(k, s2, 0); W(c, s2, 1); W(s2, g); W(g, fb); W(fb, s, 1);
+    m.plots[0].sigs = [g.id + ':0', e.id + ':0'];
+    m.sim.tEnd = '10';
+    return done();
+  }
   function recurrence() {
     const { m, B, W, done } = mk(L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'));
     m.params = al([
@@ -359,6 +384,7 @@
     { id: 'transfert', build: transfert, title: () => L('Fonction de transfert', 'Transfer function', 'Función de transferencia'), desc: () => L('Le même second ordre en un seul bloc, donné par ses coefficients : H(s) et l\'équation différentielle. Sa vitesse par une dérivée exacte.', 'The same second-order system in one block, given by its coefficients: H(s) and the differential equation. Its speed by an exact derivative.', 'El mismo segundo orden en un solo bloque, dado por sus coeficientes: H(s) y la ecuación diferencial. Su velocidad por una derivada exacta.') },
     { id: 'echantillonne', build: echantillonne, title: () => L('Correcteur échantillonné', 'Sampled controller', 'Corrector muestreado'), desc: () => L('Un procédé continu commandé toutes les Ts secondes à travers un bloqueur : la commande en escalier, et l\'effet de Kp et de Ts sur la stabilité.', 'A continuous process driven every Ts seconds through a hold: the staircase command, and the effect of Kp and Ts on stability.', 'Un proceso continuo mandado cada Ts segundos a través de un retenedor: el mando en escalera, y el efecto de Kp y de Ts sobre la estabilidad.') },
     { id: 'tempsmort', build: tempsMort, title: () => L('Régulation avec temps mort', 'Control with dead time', 'Regulación con tiempo muerto'), desc: () => L('Un procédé du premier ordre mesuré avec un retard pur, dans une boucle : plus le retard est long, moins on peut monter le gain avant que la boucle oscille.', 'A first-order process measured with a pure delay, in a loop: the longer the delay, the less the gain can be raised before the loop oscillates.', 'Un proceso de primer orden medido con un retardo puro, en un lazo: cuanto más largo el retardo, menos se puede subir la ganancia antes de que el lazo oscile.') },
+    { id: 'moteur', build: moteur, title: () => L('Moteur à courant continu', 'DC motor', 'Motor de corriente continua'), desc: () => L("Une partie électrique très rapide (0,5 ms) et une partie mécanique lente (1 s) dans la même boucle : un système « raide ». Le calcul automatique passe à une méthode implicite, et le démarrage, puis l'effet d'un couple résistant, se lisent sur les courbes.", 'A very fast electrical part (0.5 ms) and a slow mechanical part (1 s) in the same loop: a “stiff” system. The automatic computation goes over to an implicit method, and the start, then the effect of a load torque, are read on the curves.', 'Una parte eléctrica muy rápida (0,5 ms) y una parte mecánica lenta (1 s) en el mismo lazo: un sistema «rígido». El cálculo automático pasa a un método implícito, y el arranque, y después el efecto de un par resistente, se leen en las curvas.') },
     { id: 'contrereaction', build: contreReaction, title: () => L('Amplificateur à contre-réaction', 'Amplifier with feedback', 'Amplificador realimentado'), desc: () => L("Un gain très grand rebouclé par β, sans intégrateur ni retard : une boucle algébrique, que le calcul résout à chaque instant. La sortie vaut u/β tant qu'elle ne sature pas, presque sans dépendre de A.", 'A very large gain fed back through β, with no integrator or delay: an algebraic loop, which the computation solves at each instant. The output is u/β as long as it does not saturate, almost whatever A is.', 'Una ganancia muy grande realimentada por β, sin integrador ni retardo: un lazo algebraico, que el cálculo resuelve en cada instante. La salida vale u/β mientras no sature, casi sin depender de A.') },
     { id: 'diode', build: diode, title: () => L('Diode et résistance en série', 'Diode and series resistor', 'Diodo y resistencia en serie'), desc: () => L("Le courant dépend de la tension de la diode par une exponentielle, et cette tension dépend du courant : une boucle algébrique non linéaire, résolue par itérations à chaque instant. La résistance ne reçoit que les alternances positives, moins 0,6 V environ.", 'The current depends on the diode voltage through an exponential, and that voltage depends on the current: a non-linear algebraic loop, solved by iterations at every instant. The resistor only gets the positive half-waves, less about 0.6 V.', 'La corriente depende de la tensión del diodo por una exponencial, y esa tensión depende de la corriente: un lazo algebraico no lineal, resuelto por iteraciones en cada instante. La resistencia solo recibe los semiciclos positivos, menos unos 0,6 V.') },
     { id: 'recurrence', build: recurrence, title: () => L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'), desc: () => L('Un schéma purement discret, y[k+1] = a·y[k] + (1 − a)·u[k], tracé en fonction du numéro d\'échantillon k.', 'A purely discrete diagram, y[k+1] = a·y[k] + (1 − a)·u[k], plotted against the sample number k.', 'Un esquema puramente discreto, y[k+1] = a·y[k] + (1 − a)·u[k], trazado en función del número de muestra k.') },

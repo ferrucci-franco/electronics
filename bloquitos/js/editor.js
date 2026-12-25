@@ -75,6 +75,34 @@
     if (b.type === 'src') return t('src_' + b.p.kind) + (b.p.one ? ' ×1' : '');
     return '';
   }
+  /** What a wire from → to must go around, or better not touch (js/draw.js, wirePath). id: the wire itself. */
+  let labelBoxes = null;
+  function obstacles(from, to, id) {
+    const m = S().model, others = [], mine = [], busy = [];
+    for (const [bid, g] of G) if (bid !== from[0] && bid !== to[0]) others.push(D.hitBox(g));
+    if (!labelBoxes) {
+      labelBoxes = [];
+      for (const b of m.blocks) {
+        const g = G.get(b.id), cx = g.x + g.w / 2;
+        if (m.ui.names && b.name) labelBoxes.push([cx - 36, g.y - 22, cx + 36, g.y - 4]);
+        if (blockNote(b, app().run)) labelBoxes.push([cx - 36, g.y + g.h + 4, cx + 36, g.y + g.h + 18]);
+      }
+    }
+    for (const w of m.wires) {
+      if (w.id === id || !R.has(w.id)) continue;
+      const pts = R.get(w.id).pts, l = w.from[0] === from[0] && w.from[1] === from[1] ? mine : busy;
+      for (let j = 0; j < pts.length - 1; j++) l.push([pts[j], pts[j + 1]]);
+    }
+    return { others, own: [D.hitBox(G.get(from[0])), D.hitBox(G.get(to[0]))], soft: labelBoxes, mine, busy };
+  }
+  /** The route of w around the blocks, or null when the plain one runs under none of them. */
+  function around(w) {
+    const gs = G.get(w.from[0]), gt = G.get(w.to[0]), box = (g) => [g.x, g.y, g.x + g.w, g.y + g.h], pts = R.get(w.id).pts, others = [];
+    for (const [bid, g] of G) if (bid !== w.from[0] && bid !== w.to[0]) others.push(D.hitBox(g));
+    if (!BQ.router.crosses(pts, others, [D.hitBox(gs), D.hitBox(gt)])) return null;
+    const r = D.wirePath(gs.outs[w.from[1]], gt.ins[w.to[1]], box(gs), box(gt), w, false, obstacles(w.from, w.to, w.id));
+    return r.around ? r : null;
+  }
   ed.render = () => {
     const A = app(), s = S(), m = s.model, run = A.run, style = m.ui.style;
     const selB = new Set(s.sel.filter((x) => x.b).map((x) => x.b)), selW = new Set(s.sel.filter((x) => x.w).map((x) => x.w));
@@ -94,13 +122,16 @@
     for (const w of m.wires) {
       const gs = G.get(w.from[0]), gt = G.get(w.to[0]);
       if (!gs || !gt || !gs.outs[w.from[1]] || !gt.ins[w.to[1]]) continue;
-      const r = D.wirePath(gs.outs[w.from[1]], gt.ins[w.to[1]], box(gs), box(gt), w);
-      R.set(w.id, r);
+      R.set(w.id, D.wirePath(gs.outs[w.from[1]], gt.ins[w.to[1]], box(gs), box(gt), w));
       inUse.add(w.to[0] + ':' + w.to[1]);
       const key = w.from[0] + ':' + w.from[1];
       if (!bySrc.has(key)) bySrc.set(key, []);
       bySrc.get(key).push(w);
     }
+    // no wire runs under a block: those that would are taken around it, one after the other (each one sees where
+    // the others stand, so that two signals do not end up on the same line)
+    labelBoxes = null;
+    for (const w of m.wires) if (R.has(w.id)) { const r = around(w); if (r) R.set(w.id, r); }
     for (const w of m.wires) {
       const r = R.get(w.id);
       if (!r) continue;
@@ -158,7 +189,7 @@
     if (c && ptr) {
       if (c.from && G.get(c.from[0])) {
         const gs = G.get(c.from[0]), Sp = gs.outs[c.from[1]], tin = over.in && G.get(over.in[0]) ? G.get(over.in[0]).ins[over.in[1]] : null;
-        const r = tin ? D.wirePath(Sp, tin, box(gs), box(G.get(over.in[0])), { via: c.via.length ? c.via : null }) : D.wirePath(Sp, { x: snap(ptr.x), y: snap(ptr.y), dx: 0, dy: 0 }, box(gs), null, { via: c.via }, true);
+        const r = tin ? D.wirePath(Sp, tin, box(gs), box(G.get(over.in[0])), { via: c.via.length ? c.via : null }, false, obstacles(c.from, over.in, null)) : D.wirePath(Sp, { x: snap(ptr.x), y: snap(ptr.y), dx: 0, dy: 0 }, box(gs), null, { via: c.via }, true);
         ho += `<path class="wire ghost" d="${D.pathD(r.pts)}"/>` + (tin ? `<circle class="snapdot" cx="${tin.x}" cy="${tin.y}" r="7"/>` : '');
       } else if (c.to && G.get(c.to[0])) {
         const P = G.get(c.to[0]).ins[c.to[1]];
@@ -218,7 +249,7 @@
     else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.some((x) => x.b) ? turn : '') + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
     else if (A.selBlock()) h = turn + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
     else if (A.selWire()) {
-      const w = A.selWire(), man = Array.isArray(w.via), simp = man && R.get(w.id) && !(gest && gest.mode === 'seg') && simplerVia(w).length < R.get(w.id).via.length;
+      const w = A.selWire(), man = Array.isArray(w.via), simp = man && R.get(w.id) && !(gest && gest.mode === 'seg') && simplerVia(w).length < routeOf(w).via.length;
       // (« Simplifier » only when it would take turns out; « Automatique » gives the route of the app back)
       h = `<span class="tag ${man ? 'man' : ''}">${esc(t(man ? 'ctx_manual' : 'ctx_autoroute'))}</span>` + (simp ? btn('simp', '∟ ' + esc(t('ctx_simplify')), t('ctx_simplify_tip')) : '') + (man ? btn('auto', '↺ ' + esc(t('ctx_reroute')), t('ctx_reroute_tip')) : '') + btn('plot', '📈 ' + esc(t('ctx_plot'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
     }
@@ -271,6 +302,7 @@
     if (c.via.length > 16) c.via.length = 16;
   }
   /** The turns of a new wire that leaves wire w at point p: the same way up to there, then its own. */
+  // (its plain route: what the user or the app shaped, before it is taken around the blocks)
   const routeOf = (w) => { const gs = G.get(w.from[0]), gt = G.get(w.to[0]), box = (g) => [g.x, g.y, g.x + g.w, g.y + g.h]; return D.wirePath(gs.outs[w.from[1]], gt.ins[w.to[1]], box(gs), box(gt), w); };
   const segLen = (raw, j) => Math.hypot(raw[j + 1][0] - raw[j][0], raw[j + 1][1] - raw[j][1]);
   /** The turns of a route: the points where two segments that both have a length meet at a right angle. */

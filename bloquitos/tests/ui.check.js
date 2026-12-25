@@ -23,6 +23,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const URL = 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });      // (the offer of the first visit has its own checks, further on)
   const pg = await ctx.newPage(), errors = [];
   pg.on('pageerror', (e) => errors.push(e.message));
   await pg.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
@@ -313,7 +314,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('a click unfolds it', await pg.locator('.simtab .fold.open table.mat').count() === 1);
   await pg.click('[data-fold=dyn]'); await wait(120);
   await pg.click('.simtab [data-simhelp] >> nth=0'); await wait(150);
-  ok('« ? » opens a window that explains steps, events, algebraic loops and the three methods', await ev(() => !document.getElementById('modal').hidden && document.querySelectorAll('#mbox .shm').length === 3 && document.querySelectorAll('#mbox h3').length === 5));
+  ok('« ? » opens a window that explains steps, events, algebraic loops and the four methods', await ev(() => !document.getElementById('modal').hidden && document.querySelectorAll('#mbox .shm').length === 4 && document.querySelectorAll('#mbox h3').length === 5));
   await pg.keyboard.press('Escape'); await wait(100);
   const tw = await ev(() => { const a = document.getElementById('tabs').getBoundingClientRect(), b = document.getElementById('pbody').getBoundingClientRect(); return [a.width, b.width]; });
   ok('the tabs of the panel take its whole width', tw[0] > tw[1] - 30, tw);
@@ -697,6 +698,83 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click('#loopBtn'); await wait(200); }
   { const v = await ev(() => { const L = BQ.examples.list(), k = L.findIndex((q) => q.id === 'diode'); const out = []; for (const lang of ['fr', 'en', 'es']) { BQ.lang = lang; out.push(L[k].title() + ' | ' + L[k].desc().length); } BQ.lang = 'fr'; return (L[k - 1].id === 'contrereaction' && out.every((q) => q.length > 20)) || out; });
     ok('it comes right after the feedback amplifier in the list of examples, with a title and a description in the three languages', v === true, v); }
+  // ---- no wire runs under a block (js/router.js)
+  await pg.goto(URL + '?ex=msd'); await wait(900);
+  {
+    const under = () => ev(() => { const m = BQ.app.S.model, out = []; for (const w of m.wires) { const r = BQ.editor.route(w.id), bx = (b) => BQ.draw.hitBox(BQ.draw.geom(b)), oth = m.blocks.filter((b) => b.id !== w.from[0] && b.id !== w.to[0]).map(bx); if (BQ.router.crosses(r.pts, oth, [])) out.push(w.id); } return out; });
+    const at = (x, y) => ev(([x, y]) => { const v = BQ.editor.view(), r = document.getElementById('diag').getBoundingClientRect(); return [r.left + v.x + x * v.k, r.top + v.y + y * v.k]; }, [x, y]);
+    const before = await ev(() => BQ.app.S.model.wires.map((w) => BQ.editor.route(w.id).pts));
+    // the gain c is dragged with the mouse down onto the wire that comes back from x
+    const [c0, w0] = await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'gain' && x.p.k === 'c'), g = BQ.draw.geom(b); return [[b.x + g.w / 2, b.y + g.h / 2 + 6], [b.x, b.y]]; });
+    const p0 = await at(...c0), p1 = await at(520 + 30, 200 + 26);
+    await pg.mouse.move(...p0); await pg.mouse.down(); await pg.mouse.move((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, { steps: 6 }); await pg.mouse.move(...p1, { steps: 6 });
+    const during = await under(); await pg.mouse.up(); await wait(250);
+    const v = await ev(() => { const m = BQ.app.S.model; return { around: m.wires.filter((w) => BQ.editor.route(w.id).around).length, stored: m.wires.filter((w) => w.via).length, err: BQ.app.run.errors.length }; });
+    ok('a block dragged onto a wire: the wire goes around it, while it is dragged too; nothing is stored', during.length === 0 && (await under()).length === 0 && v.around >= 1 && v.stored === 0 && v.err === 0, [during, await under(), v]);
+    await pg.keyboard.press('Control+z'); await wait(250);
+    ok('the block put back: every wire is as it was', JSON.stringify(await ev(() => BQ.app.S.model.wires.map((w) => BQ.editor.route(w.id).pts))) === JSON.stringify(before) && w0.length === 2, null);
+    // a wire that goes around a block can still be taken by hand: what is dragged becomes the user's own shape
+    await ev(() => { const A = BQ.app; A.edit('x', () => { A.addBlock('sat', null, 210, 160); }, null, { hard: true }); }); await wait(200);
+    const q = await ev(() => { const m = BQ.app.S.model, w = m.wires.find((x) => BQ.editor.route(x.id).around); if (!w) return null; const r = BQ.editor.route(w.id).raw; let best = 1; for (let j = 1; j < r.length - 1; j++) { const L = (k) => Math.hypot(r[k + 1][0] - r[k][0], r[k + 1][1] - r[k][1]); if (L(j) > L(best)) best = j; } return { id: w.id, x: (r[best][0] + r[best + 1][0]) / 2, y: (r[best][1] + r[best + 1][1]) / 2, hor: Math.abs(r[best][1] - r[best + 1][1]) < 1 }; });
+    if (q) { const a = await at(q.x, q.y), b = await at(q.x + (q.hor ? 0 : 20), q.y + (q.hor ? 20 : 0)); await pg.mouse.click(...a); await wait(150); await pg.mouse.move(...a); await pg.mouse.down(); await pg.mouse.move(...b, { steps: 5 }); await pg.mouse.up(); await wait(250); }
+    const v2 = q && await ev((id) => { const w = BQ.app.S.model.wires.find((x) => x.id === id); return Array.isArray(w.via) && w.via.length > 0; }, q.id);
+    ok('a wire taken around a block can be dragged: it keeps the shape given, and still runs under no block', !!q && v2 === true && (await under()).length === 0, [q, v2, await under()]);
+  }
+  // ---- stiff systems: « Automatique » goes over to the implicit method and says so
+  await pg.goto(URL + '?ex=moteur&tab=sim'); await wait(1100);
+  { const v = await ev(() => { const A = BQ.app, r = A.run.res, sg = A.run.sys.signals, Y = (nm) => r.Y[sg.find((z) => z.name === nm).idx], K = 0.1, f = 0.001, w = Y('Ω'), k6 = Math.round(5.99 / r.dt), tx = document.querySelector('[data-live=simh]').textContent; const w1 = K * 24 / (K * K + f) * (1 - Math.exp(-(5.49) * (K * K + f) / 0.01)); return (!A.run.errors.length && !r.error && r.stats.implicit > 50 && r.stats.steps < 600 && Math.abs(w[k6] - w1) < 0.3 && /méthode implicite/.test(tx)) || [A.run.errors, r.error, r.stats, w[k6], w1, tx]; });
+    ok('example « Moteur à courant continu »: simulated in a few hundred steps with the implicit method, said in the Simulation tab; the speed is the expected one', v === true, v); }
+  await pg.click('[data-method=radau]'); await wait(300);
+  { const v = await ev(() => { const A = BQ.app, r = A.run.res, tx = document.querySelector('[data-live=simh]').textContent; return (A.S.model.sim.method === 'radau' && !r.error && r.stats.implicit === r.stats.steps && !document.querySelector('[data-sim=h]') && document.querySelectorAll('[data-method]').length === 4) || [r.stats, tx]; });
+    ok('« Implicite » can be chosen: every step is implicit, no step size to give', v === true, v); }
+  await pg.click('[data-simhelp]'); await wait(200);
+  ok('the window on the computation explains the four methods', await ev(() => document.querySelectorAll('#mbox .shm').length === 4 && /raides/.test(document.querySelector('#mbox').textContent)) === true);
+  await pg.keyboard.press('Escape'); await wait(150);
+  // ---- guided tour (js/tour.js)
+  for (const [dev, vw, vh, touch] of [['computer', 1366, 768, false], ['phone', 390, 700, true]]) {
+    const ct = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' }), pt = await ct.newPage(), errs = [];
+    pt.on('pageerror', (e) => errs.push(e.message));
+    await pt.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await pt.goto(URL); await pt.waitForTimeout(900);
+    const step = () => pt.evaluate(() => BQ.tour.state().step), until = async (k) => { for (let i = 0; i < 40; i++) { if (await step() === k) return true; await pt.waitForTimeout(100); } return false; };
+    const ring = (i) => pt.evaluate((i) => { const r = [...document.querySelectorAll('.tourring:not([hidden])')][i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, i), tap = (x, y) => (touch ? pt.touchscreen.tap(x, y) : pt.mouse.click(x, y));
+    const clear = () => pt.evaluate(() => { const c = document.getElementById('tour').getBoundingClientRect(), inW = c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight; return inW && [...document.querySelectorAll('.tourring:not([hidden])')].every((q) => { const r = q.getBoundingClientRect(); return r.left >= c.right || r.right <= c.left || r.top >= c.bottom || r.bottom <= c.top; }); });
+    ok(dev + ': the very first visit offers the tour', await pt.evaluate(() => !!document.getElementById('tourInvite')) === true);
+    await pt.click('[data-tour=start]'); await pt.waitForTimeout(400);
+    const n0 = await pt.evaluate(() => BQ.app.tabs.length); let okc = await clear();
+    await tap(...await ring(0)); await pt.waitForTimeout(300); okc = okc && await clear();
+    await tap(...await ring(0)); await pt.waitForTimeout(300); okc = okc && await clear();
+    await tap(...await ring(0));
+    ok(dev + ': the tour opens in a tab of its own; family, block, place on the diagram: three touches and the integrator is there', n0 === 2 && await until('wire') === true, [n0, await step()]);
+    await pt.waitForTimeout(300); okc = okc && await clear();
+    { const a = await ring(0), b = await ring(1); if (touch) { await tap(...a); await pt.waitForTimeout(150); await tap(...b); } else { await pt.mouse.move(...a); await pt.mouse.down(); await pt.mouse.move((a[0] + b[0]) / 2, a[1], { steps: 4 }); await pt.mouse.move(...b, { steps: 4 }); await pt.mouse.up(); } }
+    ok(dev + ': the wire drawn from one ring to the other', await until('curve') === true, await step());
+    await pt.waitForTimeout(300); okc = okc && await clear();
+    if (touch) { await tap(...await ring(0)); await pt.waitForTimeout(900); ok(dev + ': the curve stays in view until « Suivant »', await step() === 'curve' && await pt.evaluate(() => BQ.app.S.tab === 'plots') === true); okc = okc && await clear(); }
+    await pt.click('[data-tour=next]'); await until('block'); await pt.waitForTimeout(300); okc = okc && await clear();
+    { const a = await ring(0); await tap(...a); await pt.waitForTimeout(80); await tap(...a); }
+    ok(dev + ': the double click on the step opens its settings, the field to change is in view', await until('value') === true && await pt.evaluate(() => { const f = document.querySelector('#pbody [data-bp="after"]').getBoundingClientRect(), b = document.getElementById('pbody').getBoundingClientRect(); return f.top >= b.top - 1 && f.bottom <= b.bottom + 1; }) === true, await step());
+    await pt.waitForTimeout(300); okc = okc && await clear();
+    await pt.fill('#pbody [data-bp="after"]', '3'); await pt.evaluate(() => document.activeElement.blur());
+    ok(dev + ': the value typed, the ramp is three times as steep', await until('tabs') === true && await pt.evaluate(() => { const r = BQ.app.run.res, i = BQ.app.run.sys.signals.find((q) => q.name === 'x').idx; return Math.abs(r.Y[i][r.t.length - 1] - 12) < 1e-6; }) === true, await step());
+    await pt.waitForTimeout(300); okc = okc && await clear();
+    await pt.click('[data-tour=next]'); await until('end'); await pt.waitForTimeout(300); okc = okc && await clear();
+    ok(dev + ': at every step the card is whole on the screen and hides none of what it points at', okc === true);
+    await pt.click('#tour .btn[data-tour=stop]');
+    ok(dev + ': the end leaves nothing behind, and no error', await pt.evaluate(() => !document.querySelector('.tour, .tourring')) === true && errs.length === 0, errs);
+    await pt.waitForTimeout(400); await pt.reload(); await pt.waitForTimeout(800);
+    ok(dev + ': the next visit does not offer it again', await pt.evaluate(() => !document.getElementById('tourInvite')) === true);
+    await pt.click('.menub'); await pt.click('#menu [data-act=tour]'); await pt.waitForTimeout(300);
+    for (let i = 0; i < 7 && await step(); i++) { const s0 = await step(); const b = await pt.$('#tour [data-tour=do], #tour [data-tour=next], #tour .btn[data-tour=stop]'); await b.click(); for (let j = 0; j < 20 && await step() === s0; j++) { await pt.waitForTimeout(100); const nx = await pt.$('#tour [data-tour=next]'); if (nx && await step() === s0 && s0 === 'curve') await nx.click(); } }
+    ok(dev + ': from the menu too; « Le faire pour moi » goes through it to the end', await step() === null && await pt.evaluate(() => BQ.app.S.model.blocks.length === 2 && BQ.app.S.model.wires.length === 1 && BQ.app.S.model.blocks[0].p.after === '3') === true, await step());
+    await ct.close();
+  }
+  { const ct = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' }), pt = await ct.newPage(); await pt.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await pt.goto(URL + '?ex=rc'); await pt.waitForTimeout(700); ok('a page opened on an example does not offer the tour', await pt.evaluate(() => !document.getElementById('tourInvite') && !BQ.tour.state().on) === true);
+    await pt.goto(URL + '?tour=1'); await pt.waitForTimeout(700); ok('the address …?tour=1 starts it', await pt.evaluate(() => BQ.tour.state().step === 'place' && location.search === '') === true);
+    await pt.click('[data-lang=en]'); await pt.waitForTimeout(200); ok('the language changed during the tour: its text follows', await pt.evaluate(() => /Place a block/.test(document.getElementById('tour').textContent)) === true);
+    await pt.click('#tabbar [data-ctab="0"]'); await pt.waitForTimeout(300); ok('another diagram shown: the tour gives way', await pt.evaluate(() => !BQ.tour.state().on && !document.querySelector('.tour, .tourring')) === true);
+    await ct.close(); }
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const pz = (id, dy) => ev(([id, dy]) => { const g = document.getElementById(id), r = g.getBoundingClientRect(), z = g._fullLayout._size, x0 = g._fullLayout.xaxis.range.slice(), y0 = g._fullLayout.yaxis.range.slice(); const px = r.left + z.l + 0.25 * z.w, py = r.top + z.t + 0.5 * z.h; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: dy, clientX: px, clientY: py }); g.dispatchEvent(e); return { stopped: e.defaultPrevented, x0, y0, x1: g._fullLayout.xaxis.range.slice(), y1: g._fullLayout.yaxis.range.slice() }; }, [id, dy]);

@@ -854,7 +854,20 @@ después de un lazo) y `tests/ui.check.js` (píldora, botón, colores, error, te
   amplitud crece («Instable : l'amplitude croît · Euler h = 0,1 s»); «Divergence» si explota.
 - **Verlet: fuera de la v1** (un método simpléctico necesita separar posiciones y velocidades, cosa que un
   diagrama arbitrario no dice; el bloque Équations d'état podría permitirlo más adelante).
-- Rigidez: los modelos del curso no son rígidos; si hiciera falta, TR-BDF2 adaptado de `transient.js`.
+- **Implicite** y rigidez **[F]** (24/12/2026): Radau IIA de 3 etapas, orden 5 (Hairer & Wanner, §IV.8), implícito
+  y L-estable, paso adaptativo. Newton simplificado sobre las 3 etapas, matriz I − h·A⊗J factorizada entera (los
+  esquemas tienen pocos estados), J por diferencias y conservada mientras Newton converge rápido; curva dentro del
+  paso por el polinomio de colocación. La estimación del error no se filtra por segunda vez después de un salto
+  (RADAU5 sí lo hace): el transitorio rápido dentro del paso también se dibuja.
+  - **Automatique cambia solo**: mide la velocidad más rápida del sistema con las dos últimas etapas de
+    Dormand–Prince (h·λ > 2,5 durante 15 pasos, y más de 500 pasos por delante) y pasa a Radau; vuelve al
+    explícito cuando h·‖J‖ < 1,5 durante 12 pasos. Un esquema no rígido da el mismo resultado que antes.
+  - Convive con eventos, bloques muestreados, retardo puro, lazos algebraicos y barrido. `stats.implicit`: pasos
+    implícitos. La pestaña Simulation lo dice («Système raide : …»); la ventana «?» explica los cuatro métodos.
+  - Ejemplo `moteur` (motor de corriente continua: L/R = 0,5 ms, mecánica cerca de 1 s).
+  - Medido: 1 µs y 1 s en cascada, 10 s simulados: 2 720 143 pasos y 3 s antes, 133 pasos y 4 ms ahora.
+  - Tests `tests/stiff.test.js` (28): cascada 1 µs / 1 s, Prothero–Robinson con λ hasta 10⁹, Robertson, Van der Pol
+    con ε = 10⁻⁶, rectificador con diodo y capacitor, retardo y bloqueador junto a un bloque de 1 µs.
 
 ### 11.5 Linealización y equilibrio
 
@@ -1050,7 +1063,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   una expresión puede contener (variables, operadores, constantes, las 24 funciones con una frase cada una,
   ejemplos); un clic en una línea la escribe en el campo, en el lugar del cursor (una función envuelve lo
   que estaba seleccionado).
-- **Simulation**: durée, Automatique (Dormand–Prince con eventos), RK4, Euler, tarjeta Dynamique
+- **Simulation**: durée, Automatique (Dormand–Prince con eventos, e implícito si el sistema es rígido), Implicite (Radau), RK4, Euler, tarjeta Dynamique
   (linealización, A, valores propios, ω₀, ξ, τ), **plegada por defecto** (pedido). Un **«?»** junto a
   «Méthode» y a «Dernier calcul» abre una ventana que explica, para quien no los conoce, qué son los pasos y
   los eventos, los tres métodos con sus ventajas e inconvenientes, y el paso de muestreo (pedido). Las notas
@@ -1164,9 +1177,20 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   delante de la salida y el último un tramo antes de la entrada (`keepClear` en `draw.js`). No se guarda nada:
   si el bloque vuelve, la línea está donde se había puesto. Si los dos extremos no dejan lugar (un solo codo,
   bloques demasiado cerca), se usa el trazado automático. Tampoco se puede arrastrar un tramo por encima de su
-  propio bloque. **Pendiente** (Franco: «ninguna línea puede pasar por debajo de un bloque»): un cable todavía
-  puede pasar por debajo de un *tercer* bloque (uno soltado sobre el cable, o uno que queda en el camino del
-  trazado automático); eso pide un trazado que rodee obstáculos.
+  propio bloque.
+- **Ningún cable pasa por debajo de un bloque** (Franco: «ninguna línea puede pasar por debajo de un bloque»;
+  hecho el 24/12, `js/router.js`): cada cable se traza primero como antes; solo si ese trazado cruza un bloque se
+  busca otro, el más barato sobre una grilla hecha con los bordes de los bloques (largo, codos, nombres que
+  conviene no tapar, cables de otras señales que no hay que superponer). En un cable trazado a mano es más barato
+  quedarse en la línea del usuario: se aparta solo para pasar el bloque. No se guarda nada: si el bloque se va, el
+  cable vuelve a ser el de antes. Un cable así desviado se puede arrastrar, y lo que se arrastra pasa a ser la
+  forma del usuario. Tests: `tests/router.test.js` (400 esquemas al azar, 3816 cables, 1149 cruzaban un bloque,
+  ninguno después; ejemplos sin cambio).
+- **Visita guiada** (pedida el 24/12, `js/tour.js`): el alumno arma su primer esquema en siete pasos (poner el
+  integrador, conectar, ver la curva, abrir un bloque, cambiar un valor, las pestañas, los ejemplos). Cada paso
+  muestra con un anillo dónde tocar y espera a que esté hecho en la app misma; «Le faire pour moi» lo hace por él.
+  Se abre en su propia pestaña. Se ofrece una sola vez, en la primera visita (no si se llega por un enlace a un
+  esquema o a un ejemplo); después está en el menú y en la dirección `…/bloquitos/?tour=1`.
 - **Nombre de la señal junto a la salida cuando el tope está ocupado** (pedido, 23/12: «¿qué es ese e = 0 en
   la línea vertical?»): el nombre (y el valor) de la señal de salida va encima del bloque, centrado; si por el
   tope llega o sale un cable (sumador alimentado desde arriba, bloque girado), quedaba escrito sobre ese cable
@@ -1188,8 +1212,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (178 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (371 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/layout.check.js` (116 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (400 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/router.test.js` (12), `tests/layout.check.js` (127 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 
@@ -1199,8 +1223,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
 - Propagación de unidades por los cables y sus avisos (§7.4): la dimensión se verifica en Paramètres; la unidad
   de la salida de un bloque es una etiqueta que escribe el usuario.
 - Export `.mat` y «Ouvrir dans unditas» (§12).
-- Visita guiada y quiz (fase 6).
-- PID discreto y función de transferencia en z, varios períodos de muestreo, retardo puro continuo, cables
+- Quiz (fase 6).
+- PID discreto y función de transferencia en z, varios períodos de muestreo, cables
   vectoriales (§9.3), subsistemas, barrido de dos parámetros. (Fonction de transfert, Dérivée, bloques
   discretos y Bruit: hechos el 24/12, §8 bis y §11.3.)
 - Cables sueltos: un cable siempre termina en una entrada (no queda a medio dibujar al cerrar la app).

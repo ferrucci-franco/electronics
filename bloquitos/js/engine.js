@@ -458,9 +458,122 @@
     D1 = -12715105075 / 11282082432, D3 = 87487479700 / 32700410799, D4 = -10690763975 / 1880347072,
     D5 = 701980252875 / 199316789632, D6 = -1453857185 / 822651844, D7 = 69997945 / 29380423;
 
+  /* Stiff systems: Radau IIA, 3 stages, order 5 (Hairer & Wanner, Solving Ordinary Differential Equations II,
+   * §IV.8; the family of methods to which RADAU5 belongs). It is implicit and L-stable: its step follows the
+   * curve, not the shortest time constant, where an explicit method must keep h below about 3 times that constant
+   * for the whole run even when nothing moves at that scale any more.
+   * The three stages solve Z = h·(A ⊗ I)·F(x + Z) by simplified Newton: one matrix I − h·A ⊗ J, factorised once
+   * and kept as long as the step and the convergence allow it. The diagrams have few states: the 3n × 3n matrix
+   * is factorised as it is. */
+  const S6 = Math.sqrt(6), RC1 = (4 - S6) / 10, RC2 = (4 + S6) / 10,
+    RA = [[(88 - 7 * S6) / 360, (296 - 169 * S6) / 1800, (-2 + 3 * S6) / 225], [(296 + 169 * S6) / 1800, (88 + 7 * S6) / 360, (-2 - 3 * S6) / 225], [(16 - S6) / 36, (16 + S6) / 36, 1 / 9]],
+    RG = (6 + Math.cbrt(81) - Math.cbrt(9)) / 30,                      // the real eigenvalue of A
+    RD1 = -(13 + 7 * S6) / 3, RD2 = (-13 + 7 * S6) / 3, RD3 = -1 / 3;     // weights of the error estimate
+  /** LU with row exchanges, in place (rows of M); returns the exchanges, or null when M has no inverse. */
+  function luFactor(M) {
+    const n = M.length, piv = new Int32Array(n);
+    for (let k = 0; k < n; k++) {
+      let p = k, big = 0;
+      for (let i = k; i < n; i++) { const v = Math.abs(M[i][k]); if (v > big) { big = v; p = i; } }
+      if (!(big > 0) || !isFinite(big)) return null;
+      piv[k] = p;
+      if (p !== k) { const q = M[p]; M[p] = M[k]; M[k] = q; }
+      const rk = M[k], d = rk[k];
+      for (let i = k + 1; i < n; i++) { const r = M[i], f = r[k] / d; r[k] = f; if (f !== 0) for (let j = k + 1; j < n; j++) r[j] -= f * rk[j]; }
+    }
+    return piv;
+  }
+  function luSolve(M, piv, b) {
+    const n = M.length;
+    for (let k = 0; k < n; k++) { const p = piv[k]; if (p !== k) { const q = b[p]; b[p] = b[k]; b[k] = q; } }
+    for (let i = 1; i < n; i++) { const r = M[i]; let v = b[i]; for (let j = 0; j < i; j++) v -= r[j] * b[j]; b[i] = v; }
+    for (let i = n - 1; i >= 0; i--) { const r = M[i]; let v = b[i]; for (let j = i + 1; j < n; j++) v -= r[j] * b[j]; b[i] = v / r[i]; }
+  }
+  /** One step of Radau IIA for x' = f(t, x). step(t, x, k1, h, xn, sc) → the size of the error (≤ 1: accepted), or
+   *  NaN when Newton does not converge (the caller makes h smaller). interp gives x inside the last step. */
+  function radau(n, rhs, stats) {
+    const J = Array.from({ length: n }, () => new Float64Array(n)), z = [0, 1, 2].map(() => new Float64Array(n)), f = [0, 1, 2].map(() => new Float64Array(n));
+    const xt = new Float64Array(n), fp = new Float64Array(n), b = new Float64Array(3 * n), er = new Float64Array(n), x0 = new Float64Array(n);
+    let M = null, piv = null, E = null, pivE = null, hLU = 0, okJ = false, fresh = false, h0 = 0, had = false, rate = 0;
+    const jac = (t, x, k1) => {
+      for (let j = 0; j < n; j++) xt[j] = x[j];
+      for (let j = 0; j < n; j++) {
+        const d = Math.sqrt(2.2e-16 * Math.max(1e-5, Math.abs(x[j])));
+        xt[j] = x[j] + d; const dd = xt[j] - x[j];
+        rhs(t, xt, fp);
+        for (let i = 0; i < n; i++) J[i][j] = (fp[i] - k1[i]) / dd;
+        xt[j] = x[j];
+      }
+      stats.jacs = (stats.jacs || 0) + 1; okJ = true; fresh = true;
+    };
+    const factor = (h) => {
+      M = Array.from({ length: 3 * n }, () => new Float64Array(3 * n)); E = Array.from({ length: n }, () => new Float64Array(n));
+      for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) M[p * n + i][q * n + j] = (p === q && i === j ? 1 : 0) - h * RA[p][q] * J[i][j];
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) E[i][j] = (i === j ? 1 : 0) - h * RG * J[i][j];
+      piv = luFactor(M); pivE = luFactor(E); hLU = h;
+      return !!(piv && pivE);
+    };
+    /** x inside the step just made: the polynomial through its start and its three stages. */
+    const poly = (th, zz, i) => {
+      const a = th * (th - RC2) * (th - 1) / (RC1 * (RC1 - RC2) * (RC1 - 1)), c = th * (th - RC1) * (th - 1) / (RC2 * (RC2 - RC1) * (RC2 - 1)), d = th * (th - RC1) * (th - RC2) / ((1 - RC1) * (1 - RC2));
+      return a * zz[0][i] + c * zz[1][i] + d * zz[2][i];
+    };
+    return {
+      reset: () => { okJ = false; had = false; },                     // the system has changed (an event): nothing of the last step holds
+      interp: (th, out) => { for (let i = 0; i < n; i++) out[i] = x0[i] + poly(th, z, i); },
+      /** Largest rate of J (a bound of the eigenvalues), to see when the system is no longer stiff. */
+      rho: () => { let m = 0; for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < n; j++) s += Math.abs(J[i][j]); m = Math.max(m, s); } return m; },
+      step(t, x, k1, h, xn, atol, rtol) {
+        if (!okJ) jac(t, x, k1);
+        const sc = (i) => atol + rtol * Math.abs(x[i]);
+        for (let tries = 0; tries < 2; tries++) {
+          if (!M || hLU !== h || fresh) { if (!factor(h)) return NaN; fresh = false; }
+          // starting values: the polynomial of the last step carried on (or zero)
+          const zs = z.map((q) => Float64Array.from(q));
+          const start = had && h0 > 0;
+          for (const [p, cc] of [[0, RC1], [1, RC2], [2, 1]]) for (let i = 0; i < n; i++) z[p][i] = start ? x0[i] + poly(1 + cc * h / h0, zs, i) - x[i] : 0;
+          let dn0 = 0, ok = false, th = 0;
+          const fnt = Math.max(1e-10 / rtol, Math.min(0.03, Math.sqrt(rtol)));
+          for (let it = 0; it < 10; it++) {
+            for (const [p, cc] of [[0, RC1], [1, RC2], [2, 1]]) { for (let i = 0; i < n; i++) xt[i] = x[i] + z[p][i]; rhs(t + cc * h, xt, f[p]); }
+            for (let p = 0; p < 3; p++) for (let i = 0; i < n; i++) b[p * n + i] = h * (RA[p][0] * f[0][i] + RA[p][1] * f[1][i] + RA[p][2] * f[2][i]) - z[p][i];
+            luSolve(M, piv, b);
+            let dn = 0; for (let p = 0; p < 3; p++) for (let i = 0; i < n; i++) { const q = b[p * n + i] / sc(i); dn += q * q; z[p][i] += b[p * n + i]; }
+            dn = Math.sqrt(dn / (3 * n));
+            stats.newton = (stats.newton || 0) + 1;
+            if (!isFinite(dn)) break;
+            if (dn === 0) { ok = true; break; }
+            if (it > 0) { th = dn / dn0; if (th >= 0.99) break; if (th / (1 - th) * dn <= fnt) { ok = true; break; } } else if (dn <= 1e-3 * fnt) { ok = true; break; }
+            dn0 = dn;
+          }
+          if (!ok) {
+            for (let p = 0; p < 3; p++) z[p].set(zs[p]);
+            // once more with the matrix J of this very point, and from zero
+            if (tries === 0) { jac(t, x, k1); had = false; continue; }
+            return NaN;
+          }
+          rate = th;
+          // error: E⁻¹·γ0·h·(k1 + combination of the stages)
+          const w = (i) => RG * (RD1 * z[0][i] + RD2 * z[1][i] + RD3 * z[2][i]);
+          for (let i = 0; i < n; i++) er[i] = h * RG * k1[i] + w(i);
+          luSolve(E, pivE, er);
+          const size = () => { let q = 0; for (let i = 0; i < n; i++) { const v = er[i] / (atol + rtol * Math.max(Math.abs(x[i]), Math.abs(x[i] + z[2][i]))); q += v * v; } return Math.sqrt(q / n); };
+          // (RADAU5 filters this estimate a second time after a jump, because the end of the step is right even
+          //  when a fast transient has died inside it. Here the inside counts: the curve is read there.)
+          const e = size();
+          for (let i = 0; i < n; i++) xn[i] = x[i] + z[2][i];
+          this.back = () => { for (let p = 0; p < 3; p++) z[p].set(zs[p]); };
+          this.keep = () => { x0.set(x); h0 = h; had = true; if (rate > 1e-3) okJ = false; };
+          return e;
+        }
+        return NaN;
+      },
+    };
+  }
+
   function simulate(sys, o) {
     o = o || {};
-    const tEnd = o.tEnd || 10, method = o.method || 'auto', n = sys.nx, c = sys.c, y = sys.y, ny = sys.ny;
+    const tEnd = o.tEnd || 10, method = o.method || 'auto', vari = method === 'auto' || method === 'radau', n = sys.nx, c = sys.c, y = sys.y, ny = sys.ny;
     const rtol = o.rtol || 1e-6, atol = o.atol || 1e-9;
     // The result is sampled with a constant period Δt (as OpenModelica does), so that a Fourier transform or any
     // processing by samples can be run on it: Δt given, or the simulated time / 2000.
@@ -469,7 +582,7 @@
     const dtAuto = tEnd / (o.nOut || 2000);
     const dtOut = o.dt > 0 ? Math.min(Math.max(o.dt, tEnd / 200000), tEnd / 10) : sys.sampled ? (sys.allDisc ? sys.Ts : sys.Ts / Math.max(1, Math.round(sys.Ts / dtAuto))) : dtAuto, nOut = Math.floor(tEnd / dtOut * (1 + 1e-9));
     const isHit = (tt) => sys.sampled && Math.abs(tt / sys.Ts - Math.round(tt / sys.Ts)) < 1e-7;
-    const hFix = method === 'auto' ? 0 : Math.min(Math.max(+o.h || tEnd / 1000, tEnd / 2e6), sys.hcap);     // (never a step longer than a pure delay)
+    const hFix = vari ? 0 : Math.min(Math.max(+o.h || tEnd / 1000, tEnd / 2e6), sys.hcap);     // (never a step longer than a pure delay)
     const res = { t: [], Y: Array.from({ length: ny }, () => []), events: [], stats: { steps: 0, rejected: 0, evals: 0 }, error: null, warnings: [], modes: sys.modes.map(() => []) };
     let x = Float64Array.from(sys.x0);
     c.d = sys.d0.slice(); c.x = x; c.tlo = 0; c.thi = sys.nextTev(0);
@@ -510,7 +623,11 @@
     if (badValue(0)) return finish();
     record(0);
     resetSigns();
-    let t = 0, kOut = 1, h = method === 'auto' ? Math.min(tEnd / 200, 1e-3 * tEnd + 1e-6) : hFix, fsal = false;
+    let t = 0, kOut = 1, h = vari ? Math.min(tEnd / 200, 1e-3 * tEnd + 1e-6) : hFix, fsal = false;
+    // « Automatique » starts with the explicit method and goes over to the implicit one when the system is stiff
+    let impl = method === 'radau', stiffN = 0, easyN = 0, after = 0;
+    const rad = vari && n ? radau(n, rhs, res.stats) : null;
+    if (!n) impl = false;
     let lastEvT = -1, evBurst = 0;
     const hmax = Math.min(tEnd / 100, sys.hcap), hmin = 1e-13 * tEnd;
     // continuous extension of the last step: value of the states at t + th·h
@@ -524,12 +641,30 @@
     while (t < tEnd * (1 - 1e-14)) {
       if (res.stats.steps > 4e6) { fail('toomany', t); break; }
       const tstop = Math.min(tEnd, c.thi);
-      let hs = method === 'auto' ? Math.min(h, hmax) : hFix;
+      let hs = vari ? Math.min(h, hmax) : hFix;
       let toStop = false;
       if (t + hs >= tstop - 1e-12 * Math.max(1, Math.abs(tstop)) || tstop - (t + hs) < 0.01 * hs) { hs = tstop - t; toStop = true; }
       if (hs <= 0) { advanceTimeEvent(); continue; }
       if (!fsal) rhs(t, x, k1);
-      if (method === 'auto') {
+      if (impl) {
+        const e = rad.step(t, x, k1, hs, xn, atol, rtol);
+        if (!(e <= 1)) {
+          res.stats.rejected++; after = 1;
+          if (e > 1) rad.back();
+          h = hs * (e > 1 ? Math.max(0.1, 0.9 * Math.pow(e, -0.25)) : 0.25);
+          fsal = true;
+          if (h < hmin) { sys.evalOut(t, x); if (!badValue(t) && !loopFailed(t, true)) fail('stepsmall', t); break; }
+          continue;
+        }
+        rad.keep(); dense = rad.interp;
+        const q = Math.min(8, Math.max(0.2, 0.9 * Math.pow(Math.max(e, 1e-10), -0.25)));
+        if (!(toStop && hs < h)) h = q > 1 && (q < 1.2 || after) ? hs : hs * q;       // (a step kept as it is spares a factorisation)
+        after = 0;
+        res.stats.implicit = (res.stats.implicit || 0) + 1;
+        rhs(t + hs, xn, k7);
+        // back to the explicit method where the system is no longer stiff
+        if (method === 'auto') { if (hs * rad.rho() < 1.5) { if (++easyN >= 12) { impl = false; easyN = 0; stiffN = 0; } } else easyN = 0; }
+      } else if (vari) {
         for (let i = 0; i < n; i++) xt[i] = x[i] + hs * A21 * k1[i];
         rhs(t + hs / 5, xt, k2);
         for (let i = 0; i < n; i++) xt[i] = x[i] + hs * (A31 * k1[i] + A32 * k2[i]);
@@ -558,6 +693,17 @@
           continue;
         }
         h = hs * Math.min(5, Math.max(0.2, 0.9 * Math.pow(Math.max(errn, 1e-10), -0.2)));
+        // stiff? (Hairer & Wanner, §IV.2: the last two stages stand at the same instant; how much f differs between
+        // them, next to how much x does, is the fastest rate of the system. The step stays at the limit of
+        // stability of the method, h·λ ≈ 3.3 (a little under it on average), step after step: accuracy would allow a
+        // longer one; a step chosen for its accuracy has h·λ below 1.5.) Changing method
+        // is worth it only if many such steps are left.
+        if (n) {
+          let a = 0, b2 = 0;
+          for (let i = 0; i < n; i++) { const p = k7[i] - k6[i], q = xn[i] - xt[i]; a += p * p; b2 += q * q; }
+          if (b2 > 0 && hs * Math.sqrt(a / b2) > 2.5) { easyN = 0; if (++stiffN >= 15 && (tEnd - t) / hs > 500) { impl = true; stiffN = 0; rad.reset(); after = 0; } }
+          else if (stiffN && ++easyN >= 6) { stiffN = 0; easyN = 0; }
+        }
         for (let i = 0; i < n; i++) {
           const yd = xn[i] - x[i], bs = hs * k1[i] - yd;
           rc[0][i] = x[i]; rc[1][i] = yd; rc[2][i] = bs; rc[3][i] = yd - hs * k7[i] - bs;
@@ -634,7 +780,8 @@
         resetSigns();
         if (!changed) event.list.forEach((f, q) => { if (sg[f.k] === 0) sg[f.k] = newSide[q]; });
         fsal = false;
-        if (method === 'auto') h = Math.min(h, Math.max(hs * thEnd, 1e-6 * tEnd));
+        if (vari) h = Math.min(h, Math.max(hs * thEnd, 1e-6 * tEnd));
+        if (rad) rad.reset();
         // events piling up (bouncing ball at rest, chattering): stop instead of looping for ever
         if (t - lastEvT < 1e-7 * tEnd) { if (++evBurst > 60) { fail('zeno', t, []); res.error.block = sys.zcs[event.list[0].k].block; break; } } else evBurst = 0;
         lastEvT = t;
@@ -643,7 +790,7 @@
       }
       x.set(xn); t = toStop ? tstop : tNew;
       for (let k = 0; k < nz; k++) { const s1 = sgn(g1[k]); if (s1 !== 0) sg[k] = s1; }
-      if (method === 'auto') { k1.set(k7); fsal = true; } else fsal = false;
+      if (vari) { k1.set(k7); fsal = true; } else fsal = false;
       sys.evalOut(t, x);
       if (badValue(t)) break;
       record(t);
@@ -680,7 +827,8 @@
       record(t);
       resetSigns();
       fsal = false;
-      if (method === 'auto') h = Math.min(h, Math.max(1e-4 * tEnd, (c.thi - c.tlo) / 20));
+      if (vari) h = Math.min(h, Math.max(1e-4 * tEnd, (c.thi - c.tlo) / 20));
+      if (rad) rad.reset();
     }
     /** Only the instants k·Δt are kept. The solver has recorded more (the end of each of its steps, both sides
      *  of each event); at an instant where something jumps, the value after the jump is the sample. */

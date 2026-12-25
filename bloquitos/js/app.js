@@ -398,7 +398,7 @@
     const m = k === app.tabIdx ? S.model : tb.model, inp = document.createElement('input');
     inp.className = 'ctab-in'; inp.value = m.name || ''; inp.spellcheck = false;
     el.replaceWith(inp); inp.focus(); inp.select();
-    const done = (keep) => { if (!inp.isConnected) return; const v = inp.value.trim().slice(0, 60); inp.remove(); if (keep && v && v !== m.name) { if (k === app.tabIdx) app.checkpoint(t('act_rename')); m.name = v; app.store(); } $('#tabbar').dataset.html = ''; app.renderHeader(); };
+    const done = (keep) => { if (!inp.isConnected) return; const v = inp.value.trim().slice(0, 60); inp.remove(); if (keep && v && v !== m.name) { if (k === app.tabIdx) app.checkpoint(t('act_dname')); m.name = v; app.store(); } $('#tabbar').dataset.html = ''; app.renderHeader(); };
     inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); });
     inp.addEventListener('blur', () => done(true));
   };
@@ -441,7 +441,7 @@
     const m = S.model;
     const item = (act, label, on) => `<button data-act="${act}" class="${on ? 'on' : ''}">${esc(label)}</button>`;
     const sep = '<hr>';
-    return item('examples', t('examples')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
+    return item('examples', t('examples')) + item('tour', t('m_tour')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('share', t('m_share')) + item('csv', t('m_csv')) + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
       + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values')) + item('player', (S.lay.player ? '☑ ' : '☐ ') + t('m_player'))
@@ -509,6 +509,7 @@
     else if (act === 'redo') app.redo();
     else if (act === 'examples') examplesWindow();
     else if (act === 'closemodal') app.closeModal();
+    else if (act === 'tour') BQ.tour.start();
     else if (act === 'new') app.newTab(app.blank());
     else if (act === 'rename') app.renameTab(app.tabIdx);
     else if (act === 'dock') app.setDock(S.lay.dock === 'off' ? 'show' : 'off');
@@ -543,7 +544,7 @@
     app.refresh(); BQ.plots.resize();
   };
   app.saveLay = saveLay;
-  app.setLang = (l) => { BQ.lang = l; LS.set('bq.lang', l); document.documentElement.lang = l; if (S.model.name === BQ.tIn('untitled', app._lang0)) S.model.name = t('untitled'); app._lang0 = l; $('#tabbar').dataset.html = ''; app.renderPalette(); app.refresh(); BQ.plots.refreshTexts(); BQ.plots.render(true); if (app.fs) app.fs.refresh && app.fs.refresh(); };
+  app.setLang = (l) => { BQ.lang = l; LS.set('bq.lang', l); document.documentElement.lang = l; if (S.model.name === BQ.tIn('untitled', app._lang0)) S.model.name = t('untitled'); app._lang0 = l; $('#tabbar').dataset.html = ''; app.renderPalette(); app.refresh(); BQ.plots.refreshTexts(); BQ.plots.render(true); if (app.fs) app.fs.refresh && app.fs.refresh(); if (BQ.tour) BQ.tour.langChanged(); };
 
   // ---------------------------------------------------------------------------------------------------
   // Start
@@ -578,6 +579,10 @@
     app.renderPalette();
     app.changed({ hard: true });
     BQ.editor.fit();
+    // the very first visit: a tour is offered; ?tour=1 (a link for students) starts it
+    const first = !LS.get('bq.tabs') && !LS.get('bq.model') && !arrive;
+    if (q.get('tour') === '1') { history.replaceState(null, '', location.pathname); setTimeout(() => BQ.tour.start(), 60); }
+    else if (first && !BQ.tour.seen()) BQ.tour.invite(true);
 
     document.addEventListener('click', (e) => {
       const mb = e.target.closest('[data-menu]');

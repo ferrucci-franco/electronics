@@ -571,17 +571,17 @@
   // ---------------------------------------------------------------------------------------------------
   // Simulation
   // ---------------------------------------------------------------------------------------------------
-  /** What « steps », « events » and the three methods mean, for a student who meets them for the first time. */
+  /** What « steps », « events » and the four methods mean, for a student who meets them for the first time. */
   function simHelp() {
     const sec = (k, body) => `<h3>${esc(t('sh_' + k))}</h3>${body}`, p = (k) => `<p>${esc(t(k))}</p>`;
     const meth = (k) => `<div class="shm"><b>${esc(t('meth_' + k))}</b><p>${esc(t('sh_' + k))}</p><p class="pro"><i>+</i> ${esc(t('sh_' + k + '_pro'))}</p><p class="con"><i>−</i> ${esc(t('sh_' + k + '_con'))}</p></div>`;
     app().modal(`<div class="mhead"><h2>${esc(t('sh_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
       <div class="shelp">${sec('steps', p('sh_steps_1') + p('sh_steps_2'))}${sec('events', p('sh_events_1') + p('sh_events_2'))}${sec('loops', p('sh_loops_1') + p('sh_loops_2'))}
-      ${sec('methods', meth('auto') + meth('rk4') + meth('euler') + p('sh_methods_tip'))}${sec('dt', p('sh_dt_1'))}</div>`);
+      ${sec('methods', meth('auto') + meth('radau') + meth('rk4') + meth('euler') + p('sh_methods_tip'))}${sec('dt', p('sh_dt_1'))}</div>`);
   }
   panel.tabs.sim = () => {
     const A = app(), m = S().model, run = A.run, res = run.res, opt = run.opt;
-    const meth = ['auto', 'rk4', 'euler'].map((k) => `<button data-method="${k}" class="${m.sim.method === k ? 'on' : ''}">${esc(t('meth_' + k))}</button>`).join('');
+    const meth = ['auto', 'radau', 'rk4', 'euler'].map((k) => `<button data-method="${k}" class="${m.sim.method === k ? 'on' : ''}">${esc(t('meth_' + k))}</button>`).join('');
     let dyn = '';
     if (run.dyn && run.dyn.eig) {
       const d = run.dyn, md = BQ.engine.modes(d.eig), n = d.A.length;
@@ -605,7 +605,7 @@
       <div data-live="simts">${BQ.blocks.usesTs(m) ? `<div class="row3"><label>${esc(t('ts_lab'))}</label><input class="fld" data-k="sim-Ts" data-sim="Ts" value="${esc(m.sim.Ts == null ? '' : m.sim.Ts)}" placeholder="0.1"><span class="un">s</span></div>
         <div class="row3"><label>${esc(t('sim_xk'))}</label><div class="seg sm"><button data-simxk="0" class="${m.sim.xk ? '' : 'on'}">${esc(t('sim_xk_t'))}</button><button data-simxk="1" class="${m.sim.xk ? 'on' : ''}">${esc(t('sim_xk_k'))}</button></div><span></span></div>${m.sim.xk ? `<p class="muted small">${esc(t('sim_xk_note'))}</p>` : ''}` : ''}</div>
       <div class="row3"><label>${esc(t('sim_method'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></label><div class="seg sm" data-live="meth">${meth}</div><span></span></div>
-      <div data-live="simh">${m.sim.method !== 'auto' ? `<div class="row3"><label>${esc(t('sim_h'))}</label><input class="fld" data-k="sim-h" data-sim="h" value="${esc(m.sim.h)}"><span class="un">s</span></div><p class="muted small">${esc(t('sim_hnote'))}</p>` : `<p class="muted small">${esc(t('sim_autonote'))}</p>`}</div>
+      <div data-live="simh">${m.sim.method === 'rk4' || m.sim.method === 'euler' ? `<div class="row3"><label>${esc(t('sim_h'))}</label><input class="fld" data-k="sim-h" data-sim="h" value="${esc(m.sim.h)}"><span class="un">s</span></div><p class="muted small">${esc(t('sim_hnote'))}</p>` : `<p class="muted small">${esc(m.sim.method === 'radau' ? t('sim_radaunote') : res && res.stats.implicit ? t('sim_stiff', res.stats.implicit, res.stats.steps) : t('sim_autonote'))}</p>`}</div>
       <div class="kv" data-live="simstats">${res ? `<span>${esc(t('sim_stats'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></span><b>${esc(t('sim_statsv', res.stats.steps, t(res.events.length === 1 ? 'sim_ev1' : 'sim_evn', res.events.length), BQ.fmt(run.ms, 2)))}</b>` : ''}</div>
       <div class="kv" data-live="simloops">${res && res.stats.loopSolves ? `<span>${esc(t('sim_loops'))}</span><b>${esc(t(run.sys.loops.length === 1 ? 'sim_loopv1' : 'sim_loopvn', run.sys.loops.length, BQ.fmt(res.stats.loopIters / res.stats.loopSolves, 2)))}</b>` : ''}</div>
       <div data-live="dyn">${dyn}</div>

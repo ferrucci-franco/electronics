@@ -23,9 +23,10 @@ los tests.
 | `js/units.js` | Unidades: analizador de unidades compuestas, catálogo por dominio, buscador |
 | `js/params.js` | El texto de Paramètres: `nom = valeur [unité]  % commentaire`, errores y correcciones |
 | `js/blocks.js` | Catálogo de bloques: parámetros, puertos y comportamiento (`sim`) |
-| `js/engine.js` | Compilación del esquema, integración (Dormand–Prince 5(4), RK4, Euler) con eventos, linealización, medidas |
+| `js/engine.js` | Compilación del esquema, integración (Dormand–Prince 5(4), Radau IIA 5 para sistemas rígidos, RK4, Euler) con eventos, linealización, medidas |
 | `js/eig.js` | Valores propios (tomado de `circuit-simulator/js/transient.js`) |
 | `js/i18n.js` | Textos FR · EN · ES y formato de los números |
+| `js/router.js` | Trazado que rodea los bloques, cuando el camino normal de un cable pasaría por debajo de uno |
 | `js/draw.js` | Geometría y dibujo de los bloques (Temporel, Laplace, DIN; giro y espejo), camino de los cables a partir de sus codos (`w.via`) |
 | `js/examples.js` | Los ejemplos |
 | `js/textedit.js` | Editor de texto coloreado, autocompletado de unidades, nombres y letras griegas |
@@ -37,6 +38,7 @@ los tests.
 | `js/vendor/` | Plotly (basic) y generador de QR |
 | `sw.js` | Service worker: red primero, caché si no hay red |
 | `js/update.js` | Aviso «hay una versión nueva» con Recargar / Más tarde (compara `<html data-build>` con `version.json`) |
+| `js/tour.js` | Visita guiada (primera visita, menú, `?tour=1`) |
 | `js/nozoom.js` | En pantalla táctil, dos dedos (o un doble toque) nunca hacen zoom de la página entera; siguen haciendo zoom del esquema y de los tracés |
 | `tools/stamp.js` | Escribe la versión (commit) en la copia publicada: lo llama `deploy-pages.yml`; el código del repo no lleva versión |
 

@@ -756,3 +756,17 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
   .swbtn{width:30px; height:30px}
 }
 @media print{ .pal, .panel, .hdr, .zoomb, .ctx, .statrow, .plotsbtn{display:none !important} }
+
+/* ---- guided tour (js/tour.js): a card that never covers what it talks about, and rings on what to touch ---- */
+.tour{position:fixed; z-index:28; width:min(340px, calc(100vw - 20px)); padding:12px 14px 13px; border:1.5px solid var(--accent); border-radius:12px; background:var(--card); color:var(--fg); box-shadow:0 10px 32px rgba(10,20,50,.24); opacity:0; transition:left .22s, top .22s, opacity .2s}
+.tour.on{opacity:1}
+.tour.ok{border-color:#1f9d57} .tour.ok .tourn{background:#1f9d57}
+.tourh{display:flex; align-items:center; gap:9px} .tourh b{flex:1; min-width:0; font-size:15px}
+.tourn{flex:none; font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; background:var(--accent); color:var(--accent-fg)}
+.tour .updx{margin:-5px -6px -5px 0}
+.tour p{margin:7px 0 10px; font-size:14px; line-height:1.45}
+.tourb{display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px}
+.tour.invite{left:50%; top:calc(50% - 40px); transform:translate(-50%, -50%)}
+.tourring{position:fixed; z-index:27; pointer-events:none; border:3px solid var(--accent); border-radius:12px; animation:tourpulse 1.3s ease-in-out infinite}
+@keyframes tourpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent)} 50%{box-shadow:0 0 0 7px color-mix(in srgb, var(--accent) 12%, transparent)}}
+@media (prefers-reduced-motion:reduce){ .tourring{animation:none} .tour{transition:none} }

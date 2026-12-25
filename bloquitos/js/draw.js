@@ -246,7 +246,13 @@
     if (ed && (v[L] - ec) * ed < endGap - 1e-6) v[L] = ec + ed * endGap;
     return ahead(v[0]) ? v : null;
   }
-  function wirePath(S, P, sBox, tBox, w, free) {
+  /* obs (what else stands in the diagram): { others: boxes of the other blocks, own: those of its two blocks, soft: boxes better not crossed,
+     mine: segments of the wires of the same signal, busy: those of the other signals }. A route that runs under
+     a block is then replaced by one that goes around it (js/router.js); r.around says so. Without obs: the plain
+     route, as the user or the app shaped it. */
+  /** What a block covers: its box, or the square around the circle of a sum (whose box is a little larger). */
+  const hitBox = (g) => (g.shape === 'circle' ? [g.x + 20 - R, g.y + 20 - R, g.x + 20 + R, g.y + 20 + R] : [g.x, g.y, g.x + g.w, g.y + g.h]);
+  function wirePath(S, P, sBox, tBox, w, free, obs) {
     const T = S.dy !== 0;
     // (a port at 45°: the wire arrives vertically 15 px away, then goes in at an angle)
     const A = P.diag ? { x: P.x + P.dx * 15, y: P.y + P.dy * 15, dx: 0, dy: P.dy } : P;
@@ -259,14 +265,26 @@
       via = fitVia(s, e, horiz, via || auto());
       if (w && Array.isArray(w.via)) via = keepClear(via, s, e, horiz, P.diag ? 4 : ST) || fitVia(s, e, horiz, auto());
     }
-    const raw = [[s.x, s.y]];
-    let cx = s.x, cy = s.y;
-    via.forEach((v, i) => { if (i % 2 === 0) cx = v; else cy = v; raw.push([cx, cy]); });
-    if (free) { if (via.length % 2 === 0) raw.push([e.x, cy]); else raw.push([cx, e.y]); raw.push([e.x, e.y]); }
-    else if (horiz) { if (via.length) raw.push([cx, e.y]); raw.push([e.x, e.y]); }
-    else { raw.push([e.x, cy]); raw.push([e.x, e.y]); }
+    const turns = (via) => {
+      const raw = [[s.x, s.y]];
+      let cx = s.x, cy = s.y;
+      via.forEach((v, i) => { if (i % 2 === 0) cx = v; else cy = v; raw.push([cx, cy]); });
+      if (free) { if (via.length % 2 === 0) raw.push([e.x, cy]); else raw.push([cx, e.y]); raw.push([e.x, e.y]); }
+      else if (horiz) { if (via.length) raw.push([cx, e.y]); raw.push([e.x, e.y]); }
+      else { raw.push([e.x, cy]); raw.push([e.x, e.y]); }
+      return raw;
+    };
+    let raw = turns(via), around = false;
+    if (obs && !free) {
+      const f = T ? trBox : (b) => b, fs = T ? (l) => l.map((g) => g.map((q) => [q[1], q[0]])) : (l) => l;
+      const others = obs.others.map(f), own = obs.own.map(f), tail = P.diag ? raw.concat([T ? [P.y, P.x] : [P.x, P.y]]) : raw;
+      if (BQ.router.crosses(raw, others, own) || BQ.router.crosses(tail, others, [])) {
+        const v = BQ.router.route(s, e, { others, own, soft: obs.soft.map(f), keep: w && Array.isArray(w.via) ? raw : null, mine: fs(obs.mine), busy: fs(obs.busy), end: P.diag ? 6 : ST });
+        if (v) { via = v; raw = turns(v); around = true; }
+      }
+    }
     const real = T ? raw.map((p) => [p[1], p[0]]) : raw;
-    return { pts: simplify(P.diag ? real.concat([[P.x, P.y]]) : real), raw: real, via, T };
+    return { pts: simplify(P.diag ? real.concat([[P.x, P.y]]) : real), raw: real, via, T, around };
   }
   /** Which segment of a path is nearest to a point: { j, d, vertical } */
   function segAt(raw, x, y) {
@@ -293,5 +311,5 @@
   }
   const pathD = (pts) => 'M' + pts.map((p) => (+p[0].toFixed(1)) + ' ' + (+p[1].toFixed(1))).join('L');
 
-  BQ.draw = { G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, wirePath, segAt, divergence, pathD, simplify, dispName, nameHTML, nameSVG, nameParts, esc, ICON, sumPos, labelOf, SUM_AUTO };
+  BQ.draw = { G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, hitBox, wirePath, segAt, divergence, pathD, simplify, dispName, nameHTML, nameSVG, nameParts, esc, ICON, sumPos, labelOf, SUM_AUTO };
 })(typeof window !== 'undefined' ? window : globalThis);
