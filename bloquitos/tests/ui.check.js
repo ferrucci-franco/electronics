@@ -631,6 +631,30 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       ok(dev + ': the three guards are in place (style, Safari gesture events, two-finger move); one finger is left alone', v === true, v); }
     await cz.close();
   }
+  // ---- phone: a tap on a block selects it and leaves the panel as it is; « Réglages » or a double tap opens it
+  {
+    const cz = await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), p = await cz.newPage(), errs = [];
+    p.on('pageerror', (e) => errs.push(e.message)); await p.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await p.goto(URL + '?ex=msd'); await p.waitForTimeout(1000);
+    const st = () => p.evaluate(() => ({ sheet: BQ.app.S.sheet, tab: BQ.app.S.tab, sel: BQ.app.S.sel.map((x) => (x.b ? BQ.app.block(x.b).name || BQ.app.block(x.b).type : 'wire')).join(), set: !!document.querySelector('#ctx [data-ctx=set]') }));
+    const pos = (nm) => p.evaluate((nm) => { const b = BQ.app.S.model.blocks.find((x) => x.name === nm || (x.type === 'gain' && x.p.k === nm)), g = BQ.draw.geom(b), v = BQ.editor.view(), r = document.getElementById('diag').getBoundingClientRect(); return [r.left + v.x + (g.x + g.w / 2) * v.k, r.top + v.y + (g.y + g.h / 2) * v.k]; }, nm);
+    const tap = async (nm) => { await p.touchscreen.tap(...await pos(nm)); await p.waitForTimeout(550); };
+    await p.tap('#sheetCtl [data-act=sheetdown]'); await p.waitForTimeout(300);
+    await tap('x'); let a = await st(); await tap('v'); let b = await st();
+    ok('phone: with the panel put away, a tap on a block selects it and the panel does not come up', a.sheet === 'min' && a.sel === 'x' && a.set === true && b.sheet === 'min' && b.sel === 'v', [a, b]);
+    const fit = await p.evaluate(() => { const c = document.getElementById('ctx'), r = c.getBoundingClientRect(); return c.scrollWidth <= c.clientWidth && r.left >= 0 && r.right <= innerWidth && [...c.querySelectorAll('button')].every((q) => q.getAttribute('title')); });
+    ok('phone: the whole bar of the block is in view, each sign with its name', fit === true, fit);
+    // the block k, low in the diagram: still in view once the panel has come up
+    await p.evaluate(() => { const v = BQ.editor.view(), r = document.getElementById('diag').getBoundingClientRect(), b = BQ.app.S.model.blocks.find((x) => x.type === 'gain' && x.p.k === 'k'), g = BQ.draw.geom(b); BQ.editor.view({ k: 1, x: r.width / 2 - g.x - g.w / 2, y: r.height - 130 - g.y }); }); await p.waitForTimeout(150);
+    await tap('k'); await p.tap('#ctx [data-ctx=set]'); await p.waitForTimeout(400); a = await st();
+    const vis = await p.evaluate(() => { const g = document.querySelector('.blk[data-b="' + BQ.app.S.sel[0].b + '"]').getBoundingClientRect(), d = document.getElementById('diag').getBoundingClientRect(), c = document.getElementById('ctx').getBoundingClientRect(); return g.top >= d.top && g.bottom <= c.top + 1; });
+    ok('phone: « Réglages » opens the settings of the block, which stays in view above the bar', a.sheet === 'half' && a.tab === 'bloc' && a.set === false && vis === true, [a, vis]);
+    await p.tap('#tabs [data-tab=plots]'); await p.waitForTimeout(400); await p.evaluate(() => BQ.editor.fit()); await p.waitForTimeout(150); await tap('x'); a = await st();
+    ok('phone: with the plots open, a tap on a block keeps the plots', a.tab === 'plots' && a.sheet === 'half' && a.sel === 'x' && a.set === true, a);
+    await p.tap('#sheetCtl [data-act=sheetdown]'); await p.waitForTimeout(300); { const q = await pos('v'); await p.touchscreen.tap(...q); await p.waitForTimeout(80); await p.touchscreen.tap(...q); await p.waitForTimeout(400); } a = await st();
+    ok('phone: a double tap opens the settings too', a.sheet === 'half' && a.tab === 'bloc' && a.sel === 'v' && errs.length === 0, [a, errs]);
+    await cz.close();
+  }
   // ---- the pure delay in continuous time
   await pg.goto(URL + '?ex=tempsmort'); await wait(1200);
   { const v = await ev(() => { const A = BQ.app, m = A.S.model, d = m.blocks.find((x) => x.type === 'tdelay'), h = m.blocks.find((x) => x.type === 'tf'), r = A.run.res, sg = A.run.sys.signals, Y = r.Y[sg.find((z) => z.block === d.id).idx], X = r.Y[sg.find((z) => z.block === h.id).idx], k = Math.round(1 / r.dt); if (A.run.errors.length || Math.abs(k * r.dt - 1) > 1e-9) return [A.run.errors, k, r.dt]; let w = 0; for (let i = k; i < Y.length; i++) w = Math.max(w, Math.abs(Y[i] - X[i - k])); return w < 1e-6 || w; }); ok('example « Régulation avec temps mort »: it runs, the measured output is the process output 1 s later', v === true, v); }

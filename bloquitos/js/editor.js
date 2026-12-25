@@ -243,15 +243,18 @@
     const A = app(), s = S(), el = document.getElementById('ctx');
     let h = '';
     const btn = (act, label, title) => `<button data-ctx="${act}" title="${esc(title || label)}">${label}</button>`;
-    const turn = btn('rot', '⟳ ' + esc(t('ctx_rot')), t('ctx_rot') + ' (R)') + btn('flip', '⇋ ' + esc(t('ctx_flip')), t('ctx_flip') + ' (F)');
+    // a sign and a word; on a phone the sign alone, so that the whole bar is in view (title, aria-label: the word)
+    const ib = (act, sign, key, tip) => `<button data-ctx="${act}" title="${esc(t(key) + (tip || ''))}" aria-label="${esc(t(key))}">${sign}<i class="lb"> ${esc(t(key))}</i></button>`;
+    const turn = ib('rot', '⟳', 'ctx_rot', ' (R)') + ib('flip', '⇋', 'ctx_flip', ' (F)'), dup = ib('dup', '⧉', 'ctx_dup'), del = ib('del', '🗑', 'ctx_del');
+    const set = A.settingsShown() ? '' : btn('set', '⚙ ' + esc(t('ctx_set')), t('ctx_set'));
     if (s.place) h = `<span>${esc(t('ctx_place', t(s.place.type === 'src' ? 'src_' + s.place.preset.kind : 'bt_' + s.place.type)))}</span>` + turn + btn('cancel', '✕', t('cancel'));
     else if (s.connect) h = `<span>${esc(t(s.connect.from ? 'ctx_conn_from' : 'ctx_conn_to'))}</span>` + btn('cancel', esc(t('cancel')));
-    else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.some((x) => x.b) ? turn : '') + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
-    else if (A.selBlock()) h = turn + btn('dup', '⧉ ' + esc(t('ctx_dup'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
+    else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.some((x) => x.b) ? turn : '') + dup + del;
+    else if (A.selBlock()) h = set + turn + dup + del;
     else if (A.selWire()) {
       const w = A.selWire(), man = Array.isArray(w.via), simp = man && R.get(w.id) && !(gest && gest.mode === 'seg') && simplerVia(w).length < routeOf(w).via.length;
       // (« Simplifier » only when it would take turns out; « Automatique » gives the route of the app back)
-      h = `<span class="tag ${man ? 'man' : ''}">${esc(t(man ? 'ctx_manual' : 'ctx_autoroute'))}</span>` + (simp ? btn('simp', '∟ ' + esc(t('ctx_simplify')), t('ctx_simplify_tip')) : '') + (man ? btn('auto', '↺ ' + esc(t('ctx_reroute')), t('ctx_reroute_tip')) : '') + btn('plot', '📈 ' + esc(t('ctx_plot'))) + btn('del', '🗑 ' + esc(t('ctx_del')));
+      h = `<span class="tag ${man ? 'man' : ''}">${esc(t(man ? 'ctx_manual' : 'ctx_autoroute'))}</span>` + (simp ? btn('simp', '∟ ' + esc(t('ctx_simplify')), t('ctx_simplify_tip')) : '') + (man ? btn('auto', '↺<i class="lb"> ' + esc(t('ctx_reroute')) + '</i>', t('ctx_reroute_tip')) : '') + btn('plot', '📈 ' + esc(t('ctx_plot')), t('ctx_plot')) + del;
     }
     if (el.innerHTML !== h) el.innerHTML = h;
     el.classList.toggle('on', !!h);
@@ -501,6 +504,7 @@
     const A = app(), s = S();
     if (act === 'cancel') ed.cancel();
     else if (act === 'del') deleteSel();
+    else if (act === 'set') A.openBlock(s.sel[0].b);
     else if (act === 'dup') pasteClip(clipOf(s.sel.filter((x) => x.b).map((x) => x.b)), 30);
     else if (act === 'flip') turnSel(true);
     else if (act === 'rot') turnSel(false);
@@ -722,7 +726,7 @@
         // a second click on the same block within a moment: its properties (the panel comes back if it was put away)
         const now = performance.now(), dbl = lastBlk && lastBlk.id === h.b && now - lastBlk.t < 420;
         lastBlk = dbl ? null : { id: h.b, t: now };
-        if (dbl) A.openBlock(h.b, !g.touch); else A.select({ b: h.b }, { open: true });
+        if (dbl) A.openBlock(h.b, !g.touch); else A.select({ b: h.b }, { keepTab: A.phone() });              // (on a phone the panel does not come up by itself)
       }
       return;
     }

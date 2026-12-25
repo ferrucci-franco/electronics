@@ -232,12 +232,30 @@
     if (sel && !(o && o.keepTab)) { S.tab = 'bloc'; if (S.sheet === 'min' && (o && o.open)) S.sheet = 'half'; }
     app.refresh();
   };
+  /** The phone layout, where the panel is a sheet over the diagram (same condition as in css/style.css). There, a
+   *  tap on a block only selects it: the sheet stays as it is, and « Réglages » in the bar of the block, or a
+   *  double tap, opens it (asked by Franco, 25/12/2026: it used to come up at every tap). */
+  const PHONE = window.matchMedia('(max-width:899px) and (orientation:portrait), (max-width:560px)');
+  app.phone = () => PHONE.matches;
+  /** Are the settings of the selected block in view? */
+  app.settingsShown = () => S.tab === 'bloc' && (app.phone() ? S.sheet !== 'min' : S.lay.panel);
+  /** The sheet that comes up takes the lower part of the diagram: the block whose settings it shows is brought back
+   *  into what is left, above the blue bar, if it is not there. */
+  function reveal(b) {
+    if (!b || S.sheet === 'full') return;
+    const r = $('#diag').getBoundingClientRect(), v = BQ.editor.view(), g = BQ.draw.geom(b), c = $('#ctx').getBoundingClientRect(), row = document.querySelector('.statrow').getBoundingClientRect();
+    const top = Math.max(0, row.bottom - r.top) + 26, bot = (c.height ? c.top - r.top : r.height) - 24, x0 = v.x + g.x * v.k, x1 = v.x + (g.x + g.w) * v.k, y0 = v.y + g.y * v.k, y1 = v.y + (g.y + g.h) * v.k;
+    const dx = x0 < 14 ? 14 - x0 : x1 > r.width - 14 ? r.width - 14 - x1 : 0;
+    const dy = bot - top < y1 - y0 ? top - y0 : y1 > bot ? bot - y1 : y0 < top ? top - y0 : 0;
+    if (dx || dy) { BQ.editor.view({ k: v.k, x: v.x + dx, y: v.y + dy }); }
+  }
   /** Double click (or double tap) on a block: its properties, wherever the panel was. */
   app.openBlock = (id, focus) => {
     S.sel = [{ b: id }]; S.tab = 'bloc';
     if (!S.lay.panel) { S.lay.panel = true; saveLay(); }
     if (S.sheet === 'min') S.sheet = 'half';
     app.refresh(); BQ.editor.resize(); BQ.plots.resize();
+    if (app.phone()) reveal(app.block(id));
     if (focus) { const f = document.querySelector('#pbody input.fld:not([disabled]), #pbody textarea'); if (f) { f.focus({ preventScroll: true }); if (f.select && f.tagName === 'INPUT') f.select(); } }
   };
   app.selBlock = () => (S.sel.length === 1 && S.sel[0].b ? app.block(S.sel[0].b) : null);

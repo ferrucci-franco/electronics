@@ -1050,6 +1050,11 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   botón del panel. Las pestañas del panel (Bloc, Paramètres, Simulation) ocupan todo su ancho.
 - **Doble clic o doble toque en un bloque**: abre sus propiedades (pestaña Bloc; el panel vuelve si estaba
   oculto; con ratón, el primer campo queda listo para escribir) (pedido tras la prueba).
+- **Teléfono: tocar un bloque solo lo selecciona** (pedido, 25/12): el panel inferior ya no sube solo, y si está
+  abierto en otra pestaña (Tracés, Paramètres) se queda en ella. Los ajustes se abren con **«⚙ Réglages»**, primer
+  botón de la barra azul del bloque, o con un doble toque; el bloque queda a la vista por encima del panel. En el
+  teléfono los demás botones de esa barra son solo su signo, así entra entera (antes «Supprimer» quedaba cortado).
+  En tableta acostada y computadora, el panel está al costado y no cambia nada.
 - **Barra de animación** (⟲ ▶, instante mostrado) **oculta por defecto**: se enciende con la casilla
   «Animation» de la barra de los tracés o en el menú. Sin ella, el esquema y los gráficos muestran el final de
   la corrida. Con un barrido queda a la vista el deslizador de la curva resaltada (pedido tras la prueba).
@@ -1219,7 +1224,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (178 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (404 verificaciones con ratón,
+  copia publicada y decisión del aviso), `tests/ui.check.js` (409 verificaciones con ratón,
   teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/csv.test.js` (39), `tests/router.test.js` (12), `tests/layout.check.js` (127 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.

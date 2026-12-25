@@ -216,6 +216,7 @@ html.dark .loopbtn.on{color:#1b1206} html.dark .loopbtn.on::before{border-color:
 .ctx.on{display:flex}
 .ctx button{border:0; background:rgba(255,255,255,.16); color:inherit; border-radius:9px; padding:7px 11px; min-height:36px; font-weight:600; font-size:13px}
 .ctx button:hover{background:rgba(255,255,255,.3)}
+.ctx .lb{font-style:normal}
 .ctx span{padding:0 8px; font-size:13px; font-weight:600}
 .ctx .tag{font-weight:500; opacity:.85} .ctx .tag.man{opacity:1}
 .zoomb{position:absolute; right:10px; bottom:10px; z-index:3; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:11px; overflow:hidden; background:var(--panel); box-shadow:0 1px 4px rgba(0,0,0,.06)}
@@ -734,8 +735,13 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
   #palFam button{padding:0 7px; font-size:12px}
   .pitem{width:64px; height:58px}
   .toast{bottom:calc(var(--sheet-h) + 14px)}
+  /* the bar of the selected block: signs alone, all of them in view */
+  .ctx .lb, .ctx .tag{display:none}
+  .ctx button{min-width:42px; min-height:40px; flex:none}
+  .ctx span{white-space:normal; flex:0 1 auto; min-width:0; line-height:1.2; font-size:12.5px}
   .gut{width:112px}
 }
+@media (max-width:374px){ .ctx{gap:3px; padding:3px} .ctx button{min-width:36px; padding:7px 6px; font-size:12.5px} .ctx span{padding:0 4px; font-size:12px} }
 @media (max-width:360px){ #tabs button{font-size:12.5px; padding-left:3px; padding-right:3px} .ptabs{padding-left:6px; padding-right:6px; gap:4px} .pbar .seg button{padding:5px 6px; font-size:12px} }
 @media (max-height:640px) and (orientation:portrait){ .app[data-sheet=half]{--sheet-h:52%} .app[data-sheet=half][data-paneltab=plots]{--sheet-h:70%} }
 @media (max-width:420px){ #palFam button{padding:0 6px; font-size:11.5px} .brand-name{display:none} }

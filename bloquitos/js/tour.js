@@ -36,7 +36,7 @@
       hold: () => !app().wide(),                                       // (the curve has just appeared: the user says when to go on)
      
       done: () => !app().wide() && S().tab === 'plots' && S().sheet !== 'min', info: () => app().wide(), act: () => { if (!app().wide()) app().action('showplots'); else if (S().lay.dock === 'off') app().setDock('show'); } },
-    { k: 'block', enter: () => { if (!app().wide()) { S().sheet = 'min'; S().tab = 'bloc'; S().sel = []; app().refresh(); } else { S().sel = []; app().refresh(); } }, where: () => [ofBlock(src(), 8)],
+    { k: 'block', enter: () => { if (!app().wide()) { S().sheet = 'min'; S().tab = 'bloc'; S().sel = []; app().refresh(); } else { S().sel = []; app().refresh(); } }, where: () => { const set = S().sel.length === 1 && S().sel[0].b === src().id ? el('#ctx [data-ctx=set]') : null; return [set && app().phone() ? set : ofBlock(src(), 8)]; },
       done: () => { const s = S(); return s.sel.length === 1 && s.sel[0].b === src().id && s.tab === 'bloc' && s.sheet !== 'min' && s.lay.panel; }, act: () => app().openBlock(src().id) },
     { k: 'value', enter: () => { T.v0 = src().p.after; const f = $('#pbody [data-bp="after"]'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (f) f.scrollIntoView({ block: 'center' }); }, where: () => { const f = $('#pbody [data-bp="after"]'); if (!f) return [ofBlock(src(), 8)]; return [el('#pbody [data-bp="after"]')]; },
       done: () => { const v = src().p.after; return String(v) !== String(T.v0) && !!app().run && !app().run.errors.length && !!app().run.res && document.activeElement !== $('#pbody [data-bp="after"]'); }, act: () => app().edit(t('act_edit'), () => { src().p.after = '3'; }, null, { hard: true }) },
@@ -98,7 +98,7 @@
     if (!card) return;
     const s = STEPS[at], info = (s.info && s.info()) || (doneAt && s.hold && s.hold()), last = at === STEPS.length - 1;
     card.innerHTML = `<div class="tourh"><span class="tourn">${at + 1} / ${STEPS.length}</span><b>${esc(t('tour_' + s.k + '_t'))}</b><button type="button" class="updx" data-tour="stop" title="${esc(t('tour_quit'))}" aria-label="${esc(t('tour_quit'))}">✕</button></div>
-      <p>${esc(t('tour_' + s.k + ((s.k === 'curve' || s.k === 'value') && !app().wide() ? '_m' : '')))}</p>
+      <p>${esc(t('tour_' + s.k + (((s.k === 'curve' || s.k === 'value') && !app().wide()) || (s.k === 'block' && app().phone()) ? '_m' : '')))}</p>
       <div class="tourb">${last ? `<button type="button" class="btn" data-tour="examples">${esc(t('tour_examples'))}</button><button type="button" class="btn pri" data-tour="stop">${esc(t('tour_finish'))}</button>` : info ? `<button type="button" class="btn pri" data-tour="next">${esc(t('tour_next'))}</button>` : `<button type="button" class="btn" data-tour="do">${esc(t('tour_do'))}</button>`}</div>`;
   }
   T.render = () => { render(); lastPos = ''; };
