@@ -1,0 +1,49 @@
+/* The curves as a CSV file (js/csv.js): one run, and a sweep whose runs unditas.com opens as objects.
+ * node tests/csv.test.js */
+'use strict';
+for (const f of ['expr', 'units', 'params', 'blocks', 'i18n', 'eig', 'engine', 'router', 'draw', 'examples', 'csv']) require('../js/' + f + '.js');
+const EN = BQ.engine, CSV = BQ.csv;
+let count = 0, fails = 0;
+const ok = (name, c, info) => { count++; if (c !== true) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info).slice(0, 600)); } };
+const read = (txt) => { const L = txt.split('\r\n'), split = (l) => [...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)].map((m) => m[1].replace(/^"|"$/g, '').replace(/""/g, '"')).slice(0, l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).length); return { head: split(L[0]), rows: L.slice(1).map((l) => l.split(',')) }; };
+/** How unditas cuts a column name into objects and a leaf (its src/parsers/csv-tree-grouping.js, splitDottedName),
+ *  after the unit in square brackets at the end has been taken off. */
+const cut = (h) => { const name = h.replace(/\s*\[[^\]]+\]\s*$/, ''), out = []; let a = 0; for (let i = 1; i < name.length - 1; i++) if (name[i] === '.' && /[\p{L}\p{N}_\])]/u.test(name[i - 1]) && /[\p{L}_]/u.test(name[i + 1])) { out.push(name.slice(a, i)); a = i + 1; } out.push(name.slice(a)); return out; };
+const sweep = (id, key, vs, tEnd) => {
+  const m = BQ.examples.list().find((e) => e.id === id).build(), pm = BQ.params.build(m.params), L = pm.defs.get(key); let signals = null;
+  const runs = vs.map((v) => { const vals = BQ.params.revalue(pm, { [key]: v }), c = EN.compile(m, { pm, vals, tEnd }); if (!signals) signals = c.sys.signals.map((s) => ({ name: s.name || 'Gain', unit: s.unit, idx: s.idx })); return { v, res: EN.simulate(c.sys, { tEnd, method: 'auto' }) }; });
+  return { signals, runs, key, unit: L.unitSrc };
+};
+// ---------------------------------------------------------------- one run
+{
+  const o = { signals: [{ name: 'x', unit: 'm', idx: 0 }, { name: 'Gain', unit: '', idx: 1 }, { name: 'Gain', unit: '', idx: 2 }], res: { t: [0, 0.1], Y: [[1, 2.5], [3, 4], [5, NaN]] } }, r = read(CSV.text(o));
+  ok('one run: t, then one column per signal; two blocks without a name are told apart', JSON.stringify(r) === JSON.stringify({ head: ['t [s]', 'x [m]', 'Gain', 'Gain_2'], rows: [['0', '1', '3', '5'], ['0.1', '2.5', '4', 'NaN']] }), r);
+}
+// ---------------------------------------------------------------- sweeps of the examples
+for (const [id, key, vs, tEnd] of [['msd', 'k', [2.5, 10, 20.25], 10], ['rc', 'R', [0.5, 1, 2], 5], ['moteur', 'J', [0.005, 0.01, 0.02], 10], ['tempsmort', 'τ', [0.2, 1, 2], 20], ['thermostat', 'Ta', [-5.5, 0, 5], 10], ['pendule', 'θ0', [10, 90, 170], 5]]) {
+  const o = sweep(id, key, vs, tEnd), txt = CSV.text(o), r = read(txt), n = o.signals.length, H = r.head.slice(1).map(cut);
+  ok(id + ': one time column, then every signal of every run', r.head[0] === 't [s]' && r.head.length === 1 + n * vs.length && r.rows.length === 2001 && r.rows.every((l) => l.length === r.head.length), [r.head.length, r.rows.length]);
+  ok(id + ': each value of ' + key + ' is one object, named after it; the signals keep their names', H.every((p) => p.length === 2) && new Set(H.map((p) => p[0])).size === vs.length && vs.every((v, k) => H.slice(k * n, (k + 1) * n).every((p) => p[0].startsWith(key + ' = ' + v)) && JSON.stringify(H.slice(k * n, (k + 1) * n).map((p) => p[1])) === JSON.stringify(H.slice(0, n).map((p) => p[1]))), H.slice(0, 3));
+  ok(id + ': all the names differ', new Set(r.head).size === r.head.length);
+  let bad = 0; o.runs.forEach((q, k) => o.signals.forEach((s, j) => { for (let i = 0; i < r.rows.length; i += 37) if (+r.rows[i][1 + k * n + j] !== +q.res.Y[s.idx][i].toPrecision(10)) bad++; }));
+  ok(id + ': every value is in the column of its run', bad === 0, bad);
+}
+// ---------------------------------------------------------------- names of the objects
+{
+  const names = (key, vs, u) => CSV.objects(key, vs, u), cuts = (key, vs, u) => names(key, vs, u).map((n) => cut(n + '.x [m]'));
+  ok('the unit of the parameter is in the name', names('k', [10], 'N/m')[0] === 'k = 10 N/m');
+  for (const [u, v] of [['%', 50], ['N.m', 1.5], ['°C', -3], ['°', 10], ['N*m*s', 0.001], ['m/s²', 9.81], ['', 1e-7], ['Ω', 4.7], ["'", 2]]) { const c = cuts('p_1', [v, v * 2], u); ok('unit « ' + u + ' »: the name is still one object and one signal', c.every((q) => q.length === 2 && q[1] === 'x') && c[0][0] !== c[1][0], c); }
+  ok('values that differ only far after the point have different names', new Set(names('k', [1.000001, 1.000002, 1.000003], '')).size === 3, names('k', [1.000001, 1.000002, 1.000003], ''));
+  const r = read(CSV.text({ signals: [{ name: '2x', unit: '', idx: 0 }], runs: [{ v: 1, res: { t: [0], Y: [[1]] } }, { v: 2, res: { t: [0], Y: [[2]] } }], key: 'k', unit: '' }));
+  ok('a signal whose name begins with a digit stays inside its object', r.head.slice(1).every((h) => cut(h).length === 2), r.head);
+}
+// ---------------------------------------------------------------- runs that do not share all their instants
+{
+  const S = [{ name: 'x', unit: '', idx: 0 }], R = (t) => ({ t, Y: [t.map((v) => 10 * v)] });
+  let r = read(CSV.text({ signals: S, runs: [{ v: 1, res: R([0, 1]) }, { v: 2, res: R([0, 1, 2]) }, { v: 3, res: null }], key: 'k', unit: '' }));
+  ok('a run that stopped early has empty cells after its end; one without a result is left out', JSON.stringify(r.rows) === JSON.stringify([['0', '0', '0'], ['1', '10', '10'], ['2', '', '20']]) && r.head.length === 3, r);
+  r = read(CSV.text({ signals: S, runs: [{ v: 1, res: R([0, 1, 2]) }, { v: 2, res: R([0, 0.5, 1, 1.5, 2]) }, { v: 3, res: R([0, 0.75, 1.5]) }], key: 'Ts', unit: 's' }));
+  ok('runs sampled at different periods: every instant once, in order, each run on its own', JSON.stringify(r.rows) === JSON.stringify([['0', '0', '0', '0'], ['0.5', '', '5', ''], ['0.75', '', '', '7.5'], ['1', '10', '10', ''], ['1.5', '', '15', '15'], ['2', '20', '20', '']]), r.rows);
+}
+console.log(fails ? fails + ' FAILED of ' + count : 'curves as CSV: ' + count + ' checks passed');
+process.exit(fails ? 1 : 0);

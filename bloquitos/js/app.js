@@ -425,13 +425,11 @@
   app.csv = () => {
     const r = app.shown();
     if (!r || !r.res) { app.toast(t('csv_none')); return; }
-    const sig = app.signals(), q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
-    const head = (extra) => extra.concat(['t [s]'], sig.map((s) => s.name + (s.unit ? ' [' + s.unit + ']' : ''))).map(q).join(',');
-    const rows = [];
-    const body = (res, pre) => { for (let i = 0; i < res.t.length; i++) rows.push(pre.concat([res.t[i]], sig.map((s) => res.Y[s.idx][i])).map((v) => (typeof v === 'number' ? +v.toPrecision(10) : v)).join(',')); };
-    if (r.runs) { rows.push(head([r.sw.key])); for (const run of r.runs) if (run.res) body(run.res, [run.v]); }
-    else { rows.push(head([])); body(r.res, []); }
-    download(fileBase() + '.csv', '\uFEFF' + rows.join('\r\n'), 'text/csv');
+    // a sweep: every curve of every run, one object per value of the parameter (js/csv.js)
+    const o = { signals: app.signals(), res: r.res };
+    if (r.runs) { o.runs = r.runs; o.key = r.sw.key; o.unit = r.sw.L.unitSrc; }
+    download(fileBase() + (r.runs ? '_' + r.sw.key : '') + '.csv', '\uFEFF' + BQ.csv.text(o), 'text/csv');
+    if (r.runs) { const n = r.runs.filter((q) => q.res).length; app.toast(t('csv_sweep', n, r.sw.key) + (n < r.runs.length ? ' ' + t('csv_sweepmiss', r.runs.length - n) : '')); }
   };
 
   // ---------------------------------------------------------------------------------------------------

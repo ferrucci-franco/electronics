@@ -7,7 +7,7 @@ const FILES = ['./', 'index.html', 'css/style.css', 'icon.svg',
   'js/vendor/plotly-basic.min.js', 'js/vendor/qrcode.js', 'js/vendor/katex/katex.min.js', 'js/vendor/katex/katex.min.css',
   ...['Main-Regular', 'Main-Italic', 'Main-Bold', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => 'js/vendor/katex/fonts/KaTeX_' + f + '.woff2'), 'js/plot-interactions.js', 'js/fullscreen.js',
   'js/expr.js', 'js/units.js', 'js/params.js', 'js/blocks.js', 'js/eig.js', 'js/engine.js', 'js/i18n.js', 'js/router.js', 'js/draw.js',
-  'js/examples.js', 'js/textedit.js', 'js/editor.js', 'js/plots.js', 'js/cursors.js', 'js/panel.js', 'js/bloc.js', 'js/tour.js', 'js/app.js', 'js/nozoom.js', 'js/update.js'];
+  'js/examples.js', 'js/textedit.js', 'js/editor.js', 'js/plots.js', 'js/cursors.js', 'js/panel.js', 'js/bloc.js', 'js/csv.js', 'js/tour.js', 'js/app.js', 'js/nozoom.js', 'js/update.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).catch(() => {}).then(() => self.skipWaiting()));

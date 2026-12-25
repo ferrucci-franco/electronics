@@ -885,7 +885,14 @@ puntos para tracés y exportes.
 
 - **Modelo**: JSON (bloques, cables con nombre y unidad, parámetros con nombre, tracés, barrido, ajustes).
   Guardado por pestaña en `localStorage`, archivo `.bloquitos.json`, **enlace compartible + QR** (`share.js`).
-- **CSV**: todas las señales, nombre y unidad en el encabezado; con barrido, formato largo.
+- **CSV** (`js/csv.js`): todas las señales, nombre y unidad en el encabezado. Con un barrido **[F]** (25/12/2026):
+  todas las curvas de todas las corridas, una sola columna de tiempo, y cada columna con el valor del parámetro en
+  su nombre: `k = 10 N/m.x [m]`. unditas lee lo que va antes del punto como un objeto, así que cada valor del
+  barrido es un objeto con sus señales (`x`, `v`…). El punto decimal (`k = 2.5`) no corta; un punto en la unidad se
+  escribe `·`, y una unidad que no termina en letra va entre paréntesis (`D = 50 (%)`). Se usa el punto y no
+  «|» porque con «|» unditas elige solo de qué lado está el objeto, y agrupaba por señal cuando había más corridas
+  que señales. Una corrida que se cortó deja celdas vacías; si se barre el período de muestreo, van todos los
+  instantes y cada corrida llena los suyos. El archivo se llama `<esquema>_<parámetro>.csv`.
 - **`.mat`** (formato que leen unditas y `read_mat.py`, a partir de `guide-om-result.js`), unidad entre
   corchetes en la descripción; con barrido, la corrida resaltada.
 - Después: «Ouvrir dans unditas» (hace falta un receptor `postMessage` en unditas, tarea aparte en
@@ -1072,8 +1079,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   por defecto o el «Pas d'échantillonnage Δt» que se escriba (entre 10 y 200 000 puntos); en un instante donde
   algo salta, la muestra es el valor después del salto. El solver sigue deteniéndose exactamente en cada
   discontinuidad; los instantes de los eventos quedan aparte. El CSV sale con ese mismo Δt.
-- **Archivos**: guardado automático en el navegador, `.bloquitos.json`, enlace compartible con QR, CSV (formato
-  largo con barrido). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?plot=phase` el
+- **Archivos**: guardado automático en el navegador, `.bloquitos.json`, enlace compartible con QR, CSV (con
+  barrido, todas las curvas, un objeto de unditas por valor). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?plot=phase` el
   plano de fase; `?lang=es` un idioma.
 - **Estilos** Temporel, Laplace y DIN; claro / oscuro; FR · EN · ES; pantalla completa; sin conexión después
   de la primera visita (service worker).
@@ -1212,8 +1219,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (178 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (400 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/router.test.js` (12), `tests/layout.check.js` (127 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (404 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/csv.test.js` (39), `tests/router.test.js` (12), `tests/layout.check.js` (127 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

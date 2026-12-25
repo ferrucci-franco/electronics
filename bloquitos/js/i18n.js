@@ -113,6 +113,8 @@
     share_copy: ['Copier le lien', 'Copy the link', 'Copiar el enlace'],
     share_noqr: ['Lien trop long pour un code QR.', 'Link too long for a QR code.', 'Enlace demasiado largo para un código QR.'],
     csv_none: ['Rien à exporter : la simulation n\'a pas de résultat.', 'Nothing to export: the simulation has no result.', 'Nada que exportar: la simulación no tiene resultado.'],
+    csv_sweep: ['Balayage exporté : {0} valeurs de {1}, chacune avec toutes ses courbes.', 'Sweep exported: {0} values of {1}, each one with all its curves.', 'Barrido exportado: {0} valores de {1}, cada uno con todas sus curvas.'],
+    csv_sweepmiss: ['({0} sans résultat)', '({0} without a result)', '({0} sin resultado)'],
     file_bad: ['Ce fichier n\'est pas un schéma Bloquitos.', 'This file is not a Bloquitos diagram.', 'Este archivo no es un esquema de Bloquitos.'],
     undo_what: ['Annuler : {0} (Ctrl+Z)', 'Undo: {0} (Ctrl+Z)', 'Deshacer: {0} (Ctrl+Z)'],
     undo_none: ['Rien à annuler', 'Nothing to undo', 'Nada que deshacer'],

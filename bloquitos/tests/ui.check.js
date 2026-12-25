@@ -730,6 +730,19 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('[data-simhelp]'); await wait(200);
   ok('the window on the computation explains the four methods', await ev(() => document.querySelectorAll('#mbox .shm').length === 4 && /raides/.test(document.querySelector('#mbox').textContent)) === true);
   await pg.keyboard.press('Escape'); await wait(150);
+  // ---- the curves of a sweep as a CSV file: one object per value, all the curves
+  await pg.goto(URL + '?ex=msd'); await wait(900);
+  {
+    const take = async () => { const [d] = await Promise.all([pg.waitForEvent('download'), ev(() => BQ.app.action('csv'))]); return { name: d.suggestedFilename(), txt: require('fs').readFileSync(await d.path(), 'utf8').replace(/^\uFEFF/, '') }; };
+    const one = await take(), n = await ev(() => BQ.app.signals().length);
+    ok('without a sweep: t and one column per signal', one.txt.split('\r\n')[0].split(',').length === 1 + n && !/ = /.test(one.txt.split('\r\n')[0]), one.txt.slice(0, 200));
+    await ev(() => BQ.app.edit('x', (m) => { Object.assign(m.sweep, { on: true, key: 'k', mode: 'liste', txt: '10; 20.5; 40' }); }, null, { hard: true })); await wait(500);
+    const sw = await take(), L = sw.txt.split('\r\n'), H = L[0].split(',').map((h) => h.slice(1, -1));
+    ok('with a sweep of k: every signal for each of the 3 values, on one time column', H[0] === 't [s]' && H.length === 1 + 3 * n && L.length === 2002 && ['k = 10 N/m.x [m]', 'k = 20.5 N/m.x [m]', 'k = 40 N/m.x [m]'].every((h) => H.includes(h)) && /_k\.csv$/.test(sw.name), [sw.name, H.length, H.slice(0, 3)]);
+    const v = await ev(() => { const r = BQ.app.run, i = BQ.app.signals().find((s) => s.name === 'x').idx; return r.runs.map((q) => q.res.Y[i][700]); }), row = L[701].split(',');
+    ok('… each column holds the curve of its own run', [10, 20.5, 40].every((k, j) => Math.abs(+row[H.indexOf('k = ' + k + ' N/m.x [m]')] - v[j]) <= 1e-9 * Math.abs(v[j])), [v]);
+    ok('… and it is said what the file holds', await ev(() => /3 valeurs de k/.test(document.body.textContent)) === true);
+  }
   // ---- guided tour (js/tour.js)
   for (const [dev, vw, vh, touch] of [['computer', 1366, 768, false], ['phone', 390, 700, true]]) {
     const ct = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' }), pt = await ct.newPage(), errs = [];
