@@ -43,6 +43,33 @@ for (const lang of ['fr', 'en', 'es']) {
   let d = 0; for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - b[i]));
   ok('equations ≡ matrices', d < 1e-5, d);
 }
+// the diode and its series resistor: a non-linear algebraic loop, against the closed form of the circuit
+// (Lambert's function W: i = (Vt/R)·W(x) − Is, with x = (Is·R/Vt)·exp((ve + Is·R)/Vt))
+{
+  BQ.lang = 'fr';
+  // W from ln(x), so that a large argument (a source of 50 V gives x = e^1934) does not overflow
+  const lambertWln = (Lx) => { if (Lx < 0) { const x = Math.exp(Lx); let w = x; for (let k = 0; k < 60; k++) { const e = Math.exp(w), f = w * e - x; w -= f / (e * (w + 1) - (w + 2) * f / (2 * w + 2)); } return w; } let w = Lx > 1 ? Lx - Math.log(Lx) : 0.6; for (let k = 0; k < 80; k++) w -= (w + Math.log(w) - Lx) / (1 + 1 / w); return w; };
+  ok('W(1) = 0.567143…, W(e) = 1, W(10⁻⁹) = 10⁻⁹ − 10⁻¹⁸, W(e^1000) + ln W = 1000', Math.abs(lambertWln(0) - 0.5671432904097838) < 1e-14 && Math.abs(lambertWln(1) - 1) < 1e-14 && Math.abs(lambertWln(Math.log(1e-9)) - (1e-9 - 1e-18)) < 1e-23 && Math.abs(lambertWln(1000) + Math.log(lambertWln(1000)) - 1000) < 1e-11, [lambertWln(0), lambertWln(1), lambertWln(Math.log(1e-9)), lambertWln(1000)]);
+  const Is = 1e-12, Vt = 0.02585, R = 1000, exact = (ve) => (Vt / R) * lambertWln(Math.log(Is * R / Vt) + (ve + Is * R) / Vt) - Is;
+  for (const method of ['auto', 'rk4']) {
+    const m = BQ.examples.list().find((e) => e.id === 'diode').build(), c = BQ.engine.compile(m, { tEnd: 0.04 });
+    ok('diode (' + method + '): one loop of one unknown, solved, nothing refused', c.errors.length === 0 && c.loops.length === 1 && c.loops[0].unknowns === 1 && c.loops[0].blocks.length === 3, [c.errors, c.loops.length]);
+    const r = BQ.engine.simulate(c.sys, { tEnd: 0.04, method, h: 2e-5 }), Y = (nm) => r.Y[c.sys.signals.find((q) => q.name === nm).idx], ve = Y('ve'), vd = Y('vd'), i = Y('i'), vR = Y('vR');
+    let wi = 0, wk = 0, wr = 0, imax = 0, vdmax = 0, imin = 0;
+    for (let k = 0; k < r.t.length; k++) { const ie = exact(ve[k]); wi = Math.max(wi, Math.abs(i[k] - ie) / (Math.abs(ie) + 1e-9)); wk = Math.max(wk, Math.abs(ve[k] - vd[k] - vR[k])); wr = Math.max(wr, Math.abs(vR[k] - R * i[k])); imax = Math.max(imax, i[k]); imin = Math.min(imin, i[k]); vdmax = Math.max(vdmax, vd[k]); }
+    ok('diode (' + method + '): the current is the exact one at every sample (relative error < 10⁻⁸)', !r.error && wi < 1e-8, [r.error, wi]);
+    ok('diode (' + method + '): ve = vd + vR and vR = R·i hold at every sample', wk < 1e-12 && wr < 1e-12, [wk, wr]);
+    ok('diode (' + method + '): 4.43 mA and 0.574 V at the peak, −1 pA when blocked', Math.abs(imax - 4.4259e-3) < 2e-7 && Math.abs(vdmax - 0.57415) < 2e-5 && Math.abs(imin + 1e-12) < 1e-15, [imax, vdmax, imin]);
+    ok('diode (' + method + '): a few iterations per solution', r.stats.loopIters / r.stats.loopSolves < 6, r.stats.loopIters / r.stats.loopSolves);
+  }
+  // a source of 50 V and of 0.2 V: same loop, same accuracy
+  for (const Vm of ['50', '0.2']) {
+    const m = BQ.examples.list().find((e) => e.id === 'diode').build(); m.params = m.params.replace('Vm = 5 [V]', 'Vm = ' + Vm + ' [V]');
+    const c = BQ.engine.compile(m, { tEnd: 0.04 }), r = BQ.engine.simulate(c.sys, { tEnd: 0.04, method: 'auto' }), ve = r.Y[c.sys.signals.find((q) => q.name === 've').idx], i = r.Y[c.sys.signals.find((q) => q.name === 'i').idx];
+    let wi = 0, vmax = 0; for (let k = 0; k < r.t.length; k++) { const ie = exact(ve[k]); wi = Math.max(wi, Math.abs(i[k] - ie) / (Math.abs(ie) + 1e-9)); vmax = Math.max(vmax, ve[k]); }
+    ok('diode with a source of ' + Vm + ' V: exact too', !r.error && Math.abs(vmax - +Vm) < 1e-9 && wi < 1e-8, [r.error, vmax, wi]);
+  }
+}
 // texts: three languages for every key, same placeholders; every key used by the code exists
 const K = BQ.i18n.K;
 for (const k in K) {

@@ -686,6 +686,17 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       ok('phone, ' + lang + ': a tap on the button shows the loop, and the longer label still fits', n === 4 && f.in === true && f.apart === true && f.whole === true, [n, f]);
     }
     await ph.close(); }
+  // ---- a non-linear algebraic loop: the diode and its series resistor
+  await pg.goto(URL + '?ex=diode'); await wait(1200);
+  { const v = await ev(() => { const A = BQ.app, r = A.run.res, sg = A.run.sys.signals, Y = (nm) => r.Y[sg.find((z) => z.name === nm).idx], ve = Y('ve'), vd = Y('vd'), i = Y('i'), vR = Y('vR'); if (A.run.errors.length || r.error) return [A.run.errors, r.error];
+      let w = 0, wd = 0, imax = 0; for (let k = 0; k < i.length; k++) { w = Math.max(w, Math.abs(ve[k] - vd[k] - vR[k])); const id = 1e-12 * (Math.exp(vd[k] / 0.02585) - 1); wd = Math.max(wd, Math.abs(i[k] - id) / (Math.abs(id) + 1e-9)); imax = Math.max(imax, i[k]); }
+      return (w < 1e-12 && wd < 1e-8 && Math.abs(imax - 4.4259e-3) < 2e-7 && A.run.sys.loops.length === 1 && i.length > 1000) || [w, wd, imax]; });
+    ok('example « Diode et résistance en série »: simulated; the loop law and the law of the diode hold at every sample, 4.43 mA at the peak', v === true, v); }
+  { const a = await loopState(); await pg.click('#loopBtn'); await wait(250); const b = await loopState();
+    ok('its loop is solved and said so; « Montrer la boucle » turns the three blocks and the three wires of the loop orange, not the wire of the source', a.btn === true && a.on === false && /boucle algébrique résolue/.test(a.pill) && a.loopW === 0 && b.on === true && b.loopW === 3 && b.wires === 4 && b.loopB.split(',').length === 3 && b.srcMarked === false && b.errB === 0, [a, b]);
+    await pg.click('#loopBtn'); await wait(200); }
+  { const v = await ev(() => { const L = BQ.examples.list(), k = L.findIndex((q) => q.id === 'diode'); const out = []; for (const lang of ['fr', 'en', 'es']) { BQ.lang = lang; out.push(L[k].title() + ' | ' + L[k].desc().length); } BQ.lang = 'fr'; return (L[k - 1].id === 'contrereaction' && out.every((q) => q.length > 20)) || out; });
+    ok('it comes right after the feedback amplifier in the list of examples, with a title and a description in the three languages', v === true, v); }
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const pz = (id, dy) => ev(([id, dy]) => { const g = document.getElementById(id), r = g.getBoundingClientRect(), z = g._fullLayout._size, x0 = g._fullLayout.xaxis.range.slice(), y0 = g._fullLayout.yaxis.range.slice(); const px = r.left + z.l + 0.25 * z.w, py = r.top + z.t + 0.5 * z.h; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: dy, clientX: px, clientY: py }); g.dispatchEvent(e); return { stopped: e.defaultPrevented, x0, y0, x1: g._fullLayout.xaxis.range.slice(), y1: g._fullLayout.yaxis.range.slice() }; }, [id, dy]);
@@ -1010,7 +1021,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('held and lifted, nothing is left behind; held on a block, no rectangle is armed', R3.sel === 0 && !R3.ring && !onBlock, [R3, onBlock]);
     await c3.close();
   }
-  // ---- a block that is moved pushes the line in front of it: a wire shaped by hand never runs kcUnder its own block
+  // ---- a block that is moved pushes the line in front of it: a wire shaped by hand never runs under its own block
   await pg.setViewportSize(vp0); await pg.goto(URL); await wait(700);
   const kc = await ev(() => { const A = BQ.app; A.load(A.blank()); const a = A.addBlock('integ', {}, 100, 200), b = A.addBlock('gain', {}, 500, 60); A.connect([a.id, 0], [b.id, 0]); A.changed({ hard: true }); BQ.editor.view({ x: 40, y: 0, k: 1 }); const w = A.S.model.wires[0]; A.edit('v', () => { w.via = [260]; }); return { a: a.id, b: b.id, w: w.id }; });
   await wait(200);

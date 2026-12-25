@@ -790,6 +790,15 @@ anterior, y salta a otra cuando esa desaparece: es un comparador con histéresis
 Ejemplo `contrereaction` («Amplificateur à contre-réaction»): ganancia A = 1000, saturación ±Vsat y retorno
 β = 0,1; la salida vale u/β mientras no sature.
 
+Ejemplo `diode` («Diode et résistance en série», pedido de Franco el 24/12: faltaba un lazo **no lineal**; el
+de arriba es lineal por tramos). Fuente senoidal ve (Vm = 5 V, 50 Hz), sumador vd = ve − vR, bloque Fonction
+i = Is·(exp(vd/Vt) − 1) y ganancia R en el retorno (vR = R·i): la corriente depende de la tensión del diodo por
+una exponencial y esa tensión depende de la corriente. Una incógnita, unas 3 iteraciones por cálculo. Se ve la
+rectificación de media onda con la caída de 0,6 V; el editor del bloque Fonction muestra la característica del
+diodo con el punto de funcionamiento. Verificado en cada muestra contra la solución exacta del circuito
+(función W de Lambert, error relativo < 10⁻⁸) con Vm = 0,2, 5 y 50 V, paso automático y RK4
+(`tests/examples.test.js`).
+
 Tests: `tests/engine.test.js` (lazo descrito; e = u − 2e en cada muestra; y = cos y → 0,739085133215;
 x′ = y con y = (1 − x) − 3y contra 1 − e^(−t/4), paso automático y RK4, valor propio −1/4; dos lazos acoplados
 con dos incógnitas; dos lazos separados; saturación en zona lineal y saturada; amplificador con A = 10³, 10⁵
@@ -1179,8 +1188,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (178 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (356 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/layout.check.js` (115 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (371 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/layout.check.js` (116 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

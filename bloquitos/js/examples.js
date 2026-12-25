@@ -295,6 +295,24 @@
     m.sim.tEnd = '2';
     return done();
   }
+  function diode() {
+    const { m, B, W, done } = mk(L('Diode et résistance en série', 'Diode and series resistor', 'Diodo y resistencia en serie'));
+    m.params = al([
+      ['% ' + L('Loi des mailles : ve = vd + R·i     Diode : i = Is·(exp(vd/Vt) − 1)', 'Loop law: ve = vd + R·i     Diode: i = Is·(exp(vd/Vt) − 1)', 'Ley de mallas: ve = vd + R·i     Diodo: i = Is·(exp(vd/Vt) − 1)')],
+      ['Vm = 5 [V]', L('amplitude de la source : essayez 1, puis 50', 'amplitude of the source: try 1, then 50', 'amplitud de la fuente: pruebe 1 y luego 50')],
+      ['R  = 1 [kΩ]', L('résistance en série', 'series resistor', 'resistencia en serie')],
+      ['Is = 1 [pA]', L('courant de saturation de la diode', 'saturation current of the diode', 'corriente de saturación del diodo')],
+      ['Vt = 25.85 [mV]', L('tension thermique à 27 °C', 'thermal voltage at 27 °C', 'tensión térmica a 27 °C')],
+    ]);
+    const u = B('src', { kind: 'sinus', A: 'Vm', f: '50', mode: 'f', phi: '0', off: '0', t0: '0' }, 40, 80, { name: 've', unit: 'V' });
+    const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], name: 'vd', unit: 'V' });
+    const d = B('fn', { f: 'Is*(exp(u/Vt) - 1)', n: '1' }, 250, 80, { name: 'i', unit: 'A' });
+    const r = B('gain', { k: 'R' }, 250, 170, { flip: true, name: 'vR', unit: 'V' });
+    W(u, s, 0); W(s, d); W(d, r); W(r, s, 1);
+    m.plots[0].sigs = [u.id + ':0', r.id + ':0', s.id + ':0'];
+    m.sim.tEnd = '0.04';
+    return done();
+  }
   function recurrence() {
     const { m, B, W, done } = mk(L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'));
     m.params = al([
@@ -342,6 +360,7 @@
     { id: 'echantillonne', build: echantillonne, title: () => L('Correcteur échantillonné', 'Sampled controller', 'Corrector muestreado'), desc: () => L('Un procédé continu commandé toutes les Ts secondes à travers un bloqueur : la commande en escalier, et l\'effet de Kp et de Ts sur la stabilité.', 'A continuous process driven every Ts seconds through a hold: the staircase command, and the effect of Kp and Ts on stability.', 'Un proceso continuo mandado cada Ts segundos a través de un retenedor: el mando en escalera, y el efecto de Kp y de Ts sobre la estabilidad.') },
     { id: 'tempsmort', build: tempsMort, title: () => L('Régulation avec temps mort', 'Control with dead time', 'Regulación con tiempo muerto'), desc: () => L('Un procédé du premier ordre mesuré avec un retard pur, dans une boucle : plus le retard est long, moins on peut monter le gain avant que la boucle oscille.', 'A first-order process measured with a pure delay, in a loop: the longer the delay, the less the gain can be raised before the loop oscillates.', 'Un proceso de primer orden medido con un retardo puro, en un lazo: cuanto más largo el retardo, menos se puede subir la ganancia antes de que el lazo oscile.') },
     { id: 'contrereaction', build: contreReaction, title: () => L('Amplificateur à contre-réaction', 'Amplifier with feedback', 'Amplificador realimentado'), desc: () => L("Un gain très grand rebouclé par β, sans intégrateur ni retard : une boucle algébrique, que le calcul résout à chaque instant. La sortie vaut u/β tant qu'elle ne sature pas, presque sans dépendre de A.", 'A very large gain fed back through β, with no integrator or delay: an algebraic loop, which the computation solves at each instant. The output is u/β as long as it does not saturate, almost whatever A is.', 'Una ganancia muy grande realimentada por β, sin integrador ni retardo: un lazo algebraico, que el cálculo resuelve en cada instante. La salida vale u/β mientras no sature, casi sin depender de A.') },
+    { id: 'diode', build: diode, title: () => L('Diode et résistance en série', 'Diode and series resistor', 'Diodo y resistencia en serie'), desc: () => L("Le courant dépend de la tension de la diode par une exponentielle, et cette tension dépend du courant : une boucle algébrique non linéaire, résolue par itérations à chaque instant. La résistance ne reçoit que les alternances positives, moins 0,6 V environ.", 'The current depends on the diode voltage through an exponential, and that voltage depends on the current: a non-linear algebraic loop, solved by iterations at every instant. The resistor only gets the positive half-waves, less about 0.6 V.', 'La corriente depende de la tensión del diodo por una exponencial, y esa tensión depende de la corriente: un lazo algebraico no lineal, resuelto por iteraciones en cada instante. La resistencia solo recibe los semiciclos positivos, menos unos 0,6 V.') },
     { id: 'recurrence', build: recurrence, title: () => L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'), desc: () => L('Un schéma purement discret, y[k+1] = a·y[k] + (1 − a)·u[k], tracé en fonction du numéro d\'échantillon k.', 'A purely discrete diagram, y[k+1] = a·y[k] + (1 − a)·u[k], plotted against the sample number k.', 'Un esquema puramente discreto, y[k+1] = a·y[k] + (1 − a)·u[k], trazado en función del número de muestra k.') },
     { id: 'bruit', build: bruitDerivee, title: () => L('Mesure bruitée et dérivée', 'Noisy measurement and derivative', 'Medida con ruido y derivada'), desc: () => L('Une mesure avec du bruit : sa dérivée filtrée comparée à la dérivée exacte du signal. Le compromis du choix de τ.', 'A measurement with noise: its filtered derivative compared with the exact derivative of the signal. The trade-off in choosing τ.', 'Una medida con ruido: su derivada filtrada comparada con la derivada exacta de la señal. El compromiso al elegir τ.') },
   ];
