@@ -151,6 +151,10 @@
         if (style === 'laplace') return b.p.mode === 'filt' ? fr('s', 'τs + 1', 18) : txt('s', 'btxt');
         return fr('d', 'dt', 9) + (b.p.mode === 'filt' ? `<text class="stxt" x="${w - 9}" y="12">τ</text>` : '');
       }
+      case 'tdelay':
+        // Laplace: e^(−τs). The other styles: a step and the same step, later
+        if (style === 'laplace') return `<text class="btxt big" x="${cx - 8}" y="${cy + 2}">e</text><text class="stxt" x="${cx + 7}" y="${cy - 5}">−τs</text>`;
+        return `<g transform="translate(${w / 2 - 13 * 1.5} ${h / 2 - 8.5 * 1.5}) scale(1.5)"><path class="ico" style="opacity:.45" stroke-dasharray="2 2" d="M2 14H7V4H24"/><path class="ico" d="M2 14H15V4H24"/><path class="thin" d="M8 9.5H13.5M11.5 7.5L13.5 9.5L11.5 11.5"/></g>`;
       case 'delay': return txt('z⁻¹', 'btxt');
       case 'delayn': { const n = String(b.p.n).trim(); return txt('z⁻' + (/^\d{1,3}$/.test(n) ? n.replace(/\d/g, (c) => SUPM[c]) : 'ᴺ'), 'btxt'); }
       case 'zoh': return icon(ICON.zoh, w, h, 1.5);

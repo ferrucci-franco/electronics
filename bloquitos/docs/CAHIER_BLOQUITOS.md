@@ -513,6 +513,28 @@ rechazado, con la explicación. Condiciones iniciales y(0), y′(0)… solo si e
 - **Filtrée**: s/(τ·s + 1), un estado, que arranca sobre su entrada (sin golpe en t = 0).
 - No existe la diferencia numérica entre pasos de Simulink.
 
+**Retard pur** (`tdelay`, familia Dynamique, agregado el 24/12 por la tarde): y(t) = u(t − τ), H(s) = e^(−τ·s).
+Parámetros: τ (s) y la salida antes de t = τ. Es el tiempo muerto de un proceso con transporte (tubería, cinta,
+sensor alejado) y lo que limita la ganancia de un lazo.
+- Por dentro no es un estado: el bloque **guarda el pasado de su entrada** (cada punto que el motor conserva:
+  pasos, puntos de la grilla de salida, los dos lados de cada evento; `cx.hist`) y lee u(t − τ) por
+  interpolación (polinomio por 4 puntos vecinos del mismo tramo; un tramo plano se devuelve tal cual).
+- El motor **no da un paso más largo que τ** (`cx.hcap`, `sys.hcap`: vale para el paso automático y para
+  Euler/RK4): así nunca se lee un pasado que todavía no existe, y un lazo que pasa por el retardo queda
+  explícito (el retardo **corta un lazo algebraico**, como un integrador).
+- **Los saltos atraviesan el retardo como saltos**: se para en t = τ y, cuando la entrada salta en t, se
+  planifica una parada en t + τ (`cx.tevNew`); la salida muestra el escalón limpio, no una rampa.
+  Un salto se distingue del redondeo entre los dos lados de una parada (umbral 10⁻⁷ del máximo visto).
+- τ = 0: deja pasar la entrada. τ < 0: `positive0`. Duración/τ > 200 000: `tdsmall` (demasiados pasos).
+- La derivada exacta no lo atraviesa (`dernot`, el retardo nombrado). «Valores propios» del panel
+  Simulation: no se calculan con un retardo (el sistema ya no tiene un número finito de polos).
+- Dibujo: e^(−τs) en estilo Laplace; en Temporel y DIN, un escalón y el mismo escalón más tarde.
+- Tests (`tests/newblocks.test.js`, §5): seno, rampa y t² retardados en cada muestra; escalón y cuadrada que
+  salen exactamente τ después; la ecuación con retardo x′(t) = −x(t − 1) contra su solución exacta por
+  tramos (paso automático y RK4); lazo retardo + ganancia sin integrador (escalera 1; 1,5; 1,75…);
+  1/(2s + 1)·e^(−s) en lazo cerrado: estable con Kp = 3,7, inestable con 3,9 (teoría: 3,807).
+- Ejemplo `tempsmort` («Régulation avec temps mort»).
+
 **Discret** (familia nueva): `delay` (z⁻¹), `delayn` (z⁻ᴺ, N entero de 1 a 10 000), `zoh` (bloqueador). Ver §11.3.
 
 **Bruit** (fuente): gaussiano (media, σ, Box–Muller) o uniforme (mín, máx), con **semilla** (mulberry32): un
@@ -520,7 +542,7 @@ valor por instante k·Ts, mantenido entre medio; la misma semilla repite la seri
 ve una señal constante y el resultado no depende del método (test: integral = Ts·Σ valores, con paso
 automático y con Euler). La vista previa de la fuente dibuja la misma serie que usará la simulación.
 
-Ejemplos nuevos: `transfert`, `echantillonne`, `recurrence` (puramente discreto, eje k), `bruit`.
+Ejemplos nuevos: `transfert`, `tempsmort`, `echantillonne`, `recurrence` (puramente discreto, eje k), `bruit`.
 
 ## 9. Bloque «Équations d'état» **[F]**
 
@@ -1081,8 +1103,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (140 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (330 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (125), `tests/layout.check.js` (110 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (338 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (146), `tests/layout.check.js` (112 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 

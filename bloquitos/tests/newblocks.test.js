@@ -195,5 +195,55 @@ const exact2 = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * M
     near('the exact derivative of a filtered derivative is allowed', q7.at(d7, 5.2), -w3 * w3 / Math.sqrt(1 + w3 * w3 * tau * tau) * Math.sin(w3 * 5.2 - Math.atan(w3 * tau)), 1e-4);
     truthy('τ zero or negative: said', run([sn3, der({ mode: 'filt', tau: '0' })], [], {}).errors.some((e) => e.code === 'positive' || e.code === 'unconnected')); }
 }
+// ---------------------------------------------------------------- 5. pure delay in continuous time
+{
+  const dl = (p) => B('tdelay', p || {});
+  // a sine through a delay of 0.7 s
+  let s = B('src', { kind: 'sinus', A: '2', f: '0.5', mode: 'f', phi: '0', off: '1', t0: '0' }), d = dl({ tau: '0.7', y0: '-3' }), r = run([s, d], [W(s, d)]);
+  every('y(t) = u(t − τ): a sine delayed by 0.7 s, at every sample', r, d, (t) => (t < 0.7 - 1e-9 ? -3 : 1 + 2 * Math.sin(Math.PI * (t - 0.7))), 1e-6);
+  near('before t = τ the output is its starting value', r.at(d, 0.3), -3, 0);
+  truthy('no step of the solver is longer than the delay', r.sys.hcap === 0.7);
+  // a faster sine and a short delay: the interpolation of the past stays accurate
+  s = B('src', { kind: 'sinus', A: '1', f: '4', mode: 'f', phi: '0', off: '0', t0: '0' }); d = dl({ tau: '0.0137' }); r = run([s, d], [W(s, d)]);
+  every('a 4 Hz sine delayed by 13.7 ms (83 points of the result per period): within 10⁻⁴', r, d, (t) => (t < 0.0137 - 1e-9 ? 0 : Math.sin(8 * Math.PI * (t - 0.0137))), 1e-4);
+  every('… and within 10⁻⁶ once the past holds a few points', r, d, (t) => Math.sin(8 * Math.PI * (t - 0.0137)), 2e-6, 20);
+  // a step at t = 1 comes out at t = 1 + τ exactly, as a jump
+  let u = step(5, 1); d = dl({ tau: '0.8' }); r = run([u, d], [W(u, d)]);
+  { const Y = r.Y(d), T = r.res.t; let worst = 0; for (let i = 0; i < T.length; i++) worst = Math.max(worst, Math.abs(Y[i] - (T[i] >= 1.8 - 1e-9 ? 5 : 0)));
+    truthy('a step delayed by 0.8 s: a clean jump at t = 1.8, nothing before, nothing smeared', worst === 0, worst);
+    truthy('the solver stopped at t = τ and at the instant the jump comes out', r.res.events.some((e) => Math.abs(e.t - 1.8) < 1e-9) && r.res.events.some((e) => Math.abs(e.t - 0.8) < 1e-9)); }
+  // a square wave: every edge comes out τ later
+  u = B('src', { kind: 'creneau', low: '0', high: '1', t0: '0', T: '2', r: '50' }); d = dl({ tau: '0.3' }); r = run([u, d], [W(u, d)]);
+  every('a square wave delayed by 0.3 s: every edge', r, d, (t) => (t < 0.3 - 1e-9 ? 0 : ((t - 0.3) % 2) < 1 - 1e-9 ? 1 : (t - 0.3) % 2 > 1 + 1e-9 ? 0 : NaN), 0, 0);
+  // a ramp, and the output of an integrator
+  const rp = B('src', { kind: 'rampe', t0: '0', v0: '0', slope: '2' }), ig = B('integ', {}), d1 = dl({ tau: '1.5' }), d2 = dl({ tau: '0.5' });
+  r = run([rp, ig, d1, d2], [W(rp, d1), W(rp, ig), W(ig, d2)]);
+  every('a ramp delayed by 1.5 s', r, d1, (t) => (t < 1.5 ? 0 : 2 * (t - 1.5)), 1e-9);
+  every('the integral of a ramp (t²), delayed by 0.5 s', r, d2, (t) => (t < 0.5 ? 0 : (t - 0.5) * (t - 0.5)), 1e-8);
+  // a delay differential equation with a known solution: x'(t) = −x(t − 1), x = 1 for t ≤ 0 (method of steps)
+  { const x = B('integ', { x0: '1' }), dd = dl({ tau: '1', y0: '1' }), g = B('gain', { k: '-1' });
+    const sol = (t) => (t <= 1 ? 1 - t : t <= 2 ? 1 - t + (t - 1) * (t - 1) / 2 : t <= 3 ? 1 - t + (t - 1) * (t - 1) / 2 - Math.pow(t - 2, 3) / 6 : 1 - t + (t - 1) * (t - 1) / 2 - Math.pow(t - 2, 3) / 6 + Math.pow(t - 3, 4) / 24);
+    const q = run([x, dd, g], [W(x, dd), W(dd, g), W(g, x)], { tEnd: 4 });
+    every("x'(t) = −x(t − 1): the exact solution by pieces, at every sample (automatic step)", q, x, sol, 2e-7);
+    const q4 = run([x, dd, g], [W(x, dd), W(dd, g), W(g, x)], { tEnd: 4 }, { method: 'rk4', h: 0.01 });
+    every('… with RK4, h = 0.01', q4, x, sol, 2e-7);
+    const q5 = run([x, dd, g], [W(x, dd), W(dd, g), W(g, x)], { tEnd: 4 }, { method: 'rk4', h: 2.5 });
+    truthy('a fixed step longer than the delay is cut to the delay', q5.res.stats.steps >= 4 && Math.abs(q5.at(x, 4) - sol(4)) < 0.02, [q5.res.stats.steps, q5.at(x, 4), sol(4)]); }
+  // a loop made of a delay alone (no integrator): y(t) = u(t − τ) + 0.5·y(t − τ), a staircase of period τ
+  { const uu = B('src', { kind: 'constante', C: '1' }), sm = B('sum', { signs: '++' }), dd = dl({ tau: '0.5' }), g = B('gain', { k: '0.5' });
+    const q = run([uu, sm, dd, g], [W(uu, sm, 0), W(g, sm, 1), W(sm, dd), W(dd, g)], { tEnd: 4 });
+    truthy('a delay breaks an algebraic loop', !q.errors);
+    every('a loop through a delay alone: the staircase 1, 1.5, 1.75… with a step every τ', q, dd, (t) => { const k = Math.floor(t / 0.5 + 1e-9); return k < 1 ? 0 : 2 * (1 - Math.pow(0.5, k)); }, 1e-12); }
+  // a first-order process with dead time under proportional control: stable for a small gain, unstable for a large one
+  { const loop = (Kp) => { const rr = step(1), e = B('sum', { signs: '+-' }), kp = B('gain', { k: String(Kp) }), h = B('tf', { num: '1', den: '2 1' }), dd = dl({ tau: '1' }); const q = run([rr, e, kp, h, dd], [W(rr, e, 0), W(dd, e, 1), W(e, kp), W(kp, h), W(h, dd)], { tEnd: 60 }); const Y = q.Y(dd), mx = (a, z) => { let m = 0; for (let i = Math.floor(Y.length * a); i < Math.floor(Y.length * z); i++) m = Math.max(m, Math.abs(Y[i] - Kp / (1 + Kp))); return m; }; return { end: mx(0.8, 1), growth: mx(0.8, 1) / mx(0.6, 0.8) }; };
+    const k2 = loop(2), k5 = loop(5), k37 = loop(3.7), k39 = loop(3.9);
+    truthy('dead time in a loop: Kp = 2 settles on Kp/(1 + Kp), Kp = 5 oscillates and grows', k2.end < 1e-4 && k5.end > 5 && k5.growth > 2, [k2, k5]);
+    // 1/(2s + 1)·e^(−s): the loop is at its limit for ω + atan(2ω) = π → ω ≈ 1.8366, Kp = √(1 + 4ω²) ≈ 3.807
+    truthy('… and the limit of stability is where the theory puts it (Kp ≈ 3.807): 3.7 dies out, 3.9 grows', k37.growth < 0.95 && k39.growth > 1.05, [k37, k39]); }
+  truthy('τ = 0: the block lets its input through', (() => { const s2 = B('src', { kind: 'sinus' }), d0 = dl({ tau: '0' }), q = run([s2, d0], [W(s2, d0)]); return q.Y(d0).every((v, k) => v === q.Y(s2)[k]); })());
+  truthy('τ negative, or so small that the simulation would take more than 200 000 steps: said', (() => { const s2 = B('src', { kind: 'sinus' }); const bad = (p, sim) => { const d0 = dl(p); return run([s2, d0], [W(s2, d0)], sim).code; }; return bad({ tau: '-1' }, {}) === 'positive0' && bad({ tau: '1e-6' }, { tEnd: 10 }) === 'tdsmall'; })());
+  truthy('the exact derivative does not go through a delay: refused, the delay named', (() => { const s2 = B('src', { kind: 'sinus' }), d0 = dl({ tau: '0.5' }), dv = B('deriv', {}), q = run([s2, d0, dv], [W(s2, d0), W(d0, dv)]); return q.code === 'dernot' && q.errors[0].via === d0.id; })());
+  truthy('run twice: the same result (the memory of the delay starts empty each time)', (() => { const s2 = B('src', { kind: 'sinus' }), d0 = dl({ tau: '0.5' }), model = { blocks: [s2, d0], wires: [W(s2, d0)], params: PARAMS, sim: { tEnd: 3 } }, c = EN.compile(model), i0 = c.sys.signals.find((q) => q.block === d0.id).idx, a = EN.simulate(c.sys, { tEnd: 3 }), b2 = EN.simulate(c.sys, { tEnd: 3 }); return a.Y[i0].length === b2.Y[i0].length && a.Y[i0].every((v, k) => v === b2.Y[i0][k]); })());
+}
 console.log(fails ? fails + ' FAILED of ' + count : 'new blocks: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

@@ -390,6 +390,7 @@
   };
   const EDIT = {
     src: srcEditor, sum: sumEditor, ss: ssEditor, tf: tfEditor, deriv: derEditor,
+    tdelay: (b) => { const [yN, uN] = ioNames(b).map(BL.nameTeX); return panel.math(yN + '(t) = ' + uN + '(t - \\tau) \\qquad H(s) = \\mathrm{e}^{-\\tau s}', 'y(t) = u(t − τ),  H(s) = e^(−τ·s)') + row(b, 'tau', { label: esc(t('lab_td')), unit: 's' }) + row(b, 'y0', { label: esc(t('lab_td_y0')), unit: b.unit }) + `<p class="muted small">${esc(t('td_note'))}</p>`; },
     delay: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '[k] = ' + BL.nameTeX(ioNames(b)[1]) + '[k-1]', 'y[k] = u[k − 1]') + row(b, 'y0', { label: esc(t('lab_y0')), unit: b.unit }) + tsRow(),
     delayn: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '[k] = ' + BL.nameTeX(ioNames(b)[1]) + '[k-N]', 'y[k] = u[k − N]') + row(b, 'n', { label: esc(t('lab_dn')), expr: true }) + row(b, 'y0', { label: esc(t('lab_y0')), unit: b.unit }) + tsRow(),
     zoh: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '(t) = ' + BL.nameTeX(ioNames(b)[1]) + '(k\\,T_s) \\qquad k\\,T_s \\le t < (k+1)\\,T_s', 'y(t) = u(k·Ts),  k·Ts ≤ t < (k + 1)·Ts') + tsRow(),

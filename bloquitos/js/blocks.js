@@ -756,6 +756,54 @@
     if (!(lo < hi)) cx.err('order', [], b.p.sym ? 'hi' : 'lo');
     return [lo, hi];
   };
+  /** Pure delay in continuous time, y(t) = u(t − τ) (transfer e^(−τ·s)). The block keeps what its input was at
+   *  every point the solver keeps, and reads it back τ earlier, by interpolation. No step is longer than τ, so
+   *  what is read is always already known; a jump of the input is planned to come out τ later, and the solver
+   *  stops there. Before t = τ the output is y0. */
+  function tdelaySim(b, cx) {
+    const i = cx.inp(0), o = cx.outp(0), y = cx.y, tau = cx.P('tau'), y0 = cx.P('y0');
+    if (!(tau >= 0)) { cx.err('positive0', [], 'tau'); return { out: () => {} }; }
+    if (tau === 0) return { direct: true, out: () => { y[o] = y[i]; }, dif: (k, Dd) => Dd(0) };
+    if (cx.tEnd / tau > 200000) { cx.err('tdsmall', [], 'tau'); return { out: () => {} }; }
+    cx.hcap(tau);
+    let T = [], V = [], brk = [tau], vmax = 0;
+    cx.tev((t) => { for (let q = 0; q < brk.length; q++) if (brk[q] > t * (1 + 1e-12) + 1e-300) return brk[q]; return Infinity; });
+    cx.hist((c, t) => {
+      const v = y[i], n = T.length;
+      if (Math.abs(v) > vmax) vmax = Math.abs(v);
+      if (n && T[n - 1] === t) {
+        // a second value at the same instant, and a different one: the input has jumped; the jump comes out τ
+        // later. (The two sides of an instant where the solver merely stopped differ by a rounding: not a jump.)
+        if (Math.abs(v - V[n - 1]) > 1e-7 * vmax) { const tb = t + tau; if (tb <= cx.tEnd * (1 + 1e-12) && (!brk.length || tb > brk[brk.length - 1] * (1 + 1e-12))) { brk.push(tb); cx.tevNew(); } }
+        else return;                                                  // (the same point twice: kept once)
+      }
+      T.push(t); V.push(v);
+    });
+    const at = (s) => {
+      const n = T.length;
+      if (!n) return y0;
+      if (s >= T[n - 1]) return V[n - 1];
+      let lo = 0, hi = n - 1;                                   // the last point at or before s (after a jump: its new side)
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= s) lo = m; else hi = m; }
+      const a = lo, z = lo + 1, t0 = T[a], t1 = T[z];
+      // through the neighbours too when they are on the same smooth piece (not across a jump)
+      // (a neighbour almost on top of an end of the interval adds nothing: the next one is taken instead)
+      const near = 0.2 * (t1 - t0), P = [];
+      let pre = a > 0 && T[a - 1] < t0 ? a - 1 : -1, post = z < n - 1 && T[z + 1] > t1 ? z + 1 : -1;
+      if (pre > 0 && t0 - T[pre] < near && T[pre - 1] < T[pre]) pre--;
+      if (post >= 0 && post < n - 1 && T[post] - t1 < near && T[post + 1] > T[post]) post++;
+      if (pre >= 0) P.push(pre); P.push(a, z); if (post >= 0) P.push(post);
+      if (P.every((q) => V[q] === V[a])) return V[a];           // (a flat piece is given back as it is, to the last digit)
+      let r = 0;
+      for (let p = 0; p < P.length; p++) { let w = 1; for (let q = 0; q < P.length; q++) if (q !== p) w *= (s - T[P[q]]) / (T[P[p]] - T[P[q]]); r += w * V[P[p]]; }
+      return r;
+    };
+    return {
+      nodif: 'dernot',
+      out: (c) => { const s = c.t - tau; y[o] = s < 0 ? y0 : at(s); },
+      init: () => { T = []; V = []; brk = [tau]; vmax = 0; },
+    };
+  }
   /** y[k] = u[k − N]: a line of N values, one read and one written at each sampling instant. */
   function delaySim(b, cx, fixed) {
     const i = cx.inp(0), o = cx.outp(0), y = cx.y, y0 = cx.P('y0'), N = fixed || cx.P('n');
@@ -855,6 +903,7 @@
       },
     },
     tf: { fam: 'cont', p: { num: '1', den: '1 0.4 1', ic: '' }, nin: one, nout: one, sim: tfSim },
+    tdelay: { fam: 'cont', p: { tau: '1', y0: '0' }, nin: one, nout: one, sim: tdelaySim },
     // ---- sampled blocks: they change only at the instants k·Ts (Ts: one period for the whole diagram)
     delay: { fam: 'disc', p: { n: '1', y0: '0' }, nin: one, nout: one, sim: (b, cx) => delaySim(b, cx, 1) },
     delayn: { fam: 'disc', p: { n: '5', y0: '0' }, nin: one, nout: one, sim: (b, cx) => delaySim(b, cx, null) },
@@ -931,7 +980,7 @@
   const PALETTE = {
     src: SRC_KINDS.map((k) => ['src', { kind: k }]),
     ops: [['sum', {}], ['gain', {}], ['prod', {}], ['div', {}], ['fn', {}], ['seuil', {}], ['commut', {}]],
-    cont: [['integ', {}], ['deriv', {}], ['tf', {}], ['ss', {}]],
+    cont: [['integ', {}], ['deriv', {}], ['tf', {}], ['tdelay', {}], ['ss', {}]],
     disc: [['delay', {}], ['delayn', {}], ['zoh', {}]],
     nl: [['sat', {}], ['dz', {}], ['relay', {}], ['fric', {}], ['table', {}], ['sign', {}], ['abs', {}], ['minmax', {}]],
   };

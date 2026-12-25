@@ -212,6 +212,7 @@ const SCREENS = [
   ['cursors, plots beside the diagram', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { BQ.app.setDock('side'); BQ.cursors.toggle(true); BQ.plots.resize(); }); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body', async (pg) => pg.evaluate(() => { BQ.cursors.toggle(false); BQ.app.setDock('bottom'); BQ.plots.resize(); })],
   ['state equations that are not linear, asked as matrices', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(BQ.examples.list().find((q) => q.id === 'pendule').build()); const b = A.S.model.blocks.find((x) => x.type === 'ss'); A.select({ b: b.id }, { open: true }); A.S.sheet = 'full'; A.refresh(); }); await pg.waitForTimeout(250); await pg.evaluate(() => document.querySelector('#pbody [data-bpo="mode:lin"]').click()); }, panelRoot, async (pg) => pg.evaluate(() => { BQ.app.S.ed.ssAsk = null; })],
   ['example: sampled controller, Simulation tab with Ts', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(BQ.examples.list().find((q) => q.id === 'echantillonne').build()); }); await pg.waitForTimeout(250); await tab(pg, 'sim'); }, 'body'],
+  ['example: control with dead time', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(BQ.examples.list().find((q) => q.id === 'tempsmort').build()); }); await pg.waitForTimeout(250); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body'],
   ['example: recurrence on the axis of sample numbers', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(BQ.examples.list().find((q) => q.id === 'recurrence').build()); }); await pg.waitForTimeout(250); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body'],
   ['window: functions and operators', async (pg) => { await ex(pg, 6); await pg.evaluate(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'fn'); BQ.app.select({ b: b.id }, { open: true }); BQ.app.S.sheet = 'full'; BQ.app.refresh(); document.querySelector('#pbody [data-fxhelp]').click(); }); }, '#mbox'],
   ['window: the kinds of source', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'src'); BQ.app.select({ b: b.id }, { open: true }); BQ.app.S.sheet = 'full'; BQ.app.refresh(); document.querySelector('#pbody [data-srchelp]').click(); }); }, '#mbox'],
@@ -236,7 +237,7 @@ const SCREENS = [
   ['dark theme', async (pg) => { await ex(pg, 4); await pg.evaluate(() => { document.documentElement.classList.remove('light'); document.documentElement.classList.add('dark'); BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { document.documentElement.classList.remove('dark'); document.documentElement.classList.add('light'); BQ.app.refresh(); })],
 ];
 /* the editor of every block of the palette */
-const NBLOCKS = 32;
+const NBLOCKS = 33;
 for (let i = 0; i < NBLOCKS; i++) SCREENS.push(['block editor ' + i, async (pg) => {
   if (i === 0) pg._ids = await allBlocks(pg);
   if (pg._ids.length !== NBLOCKS) throw new Error('the palette has ' + pg._ids.length + ' blocks: update NBLOCKS');

@@ -42,8 +42,8 @@
     const hiddenSig = [];
     const x0 = [], d0 = [], zcs = [], tevs = [], states = [], integState = new Map();
     // sampled blocks: one period Ts for the whole diagram (asked by the blocks that need it)
-    const smps = [];
-    let Ts = 0, tsAsked = false;
+    const smps = [], hists = [], flags = { tevNew: false };      // tevNew: a block has just planned a new instant where to stop
+    let Ts = 0, tsAsked = false, hcap = Infinity;
     const tEndC = o.tEnd || (model.sim && +model.sim.tEnd) || 10;
     const askTs = (blockId) => {
       if (tsAsked) return Ts;
@@ -75,6 +75,9 @@
       const cx = {
         y, vals, tEnd: tEndC,
         Ts: () => askTs(b.id), smp: (q) => { node.smp = q; },
+        // a block that reads the past of a signal: hist(c, t) is called at every point the solver keeps, in the
+        // order of time; hcap(v): no step longer than v (what is read must already be known)
+        hist: (f) => { hists.push(f); }, hcap: (v) => { if (v > 0 && v < hcap) hcap = v; }, tevNew: () => { flags.tevNew = true; },
         inp: (i) => node.ins[i], outp: (k) => outIdx.get(b.id)[k],
         srcBlock: (i) => { const s = inSrc.get(b.id + ':' + i); return s ? byId.get(s[0]) : null; },
         err: (code, args, param, pos) => errors.push({ block: b.id, code, args: args || [], param, pos }),
@@ -183,6 +186,7 @@
       },
       rhs: (t, x, dx) => { sys.evalOut(t, x); for (let i = 0; i < ders.length; i++) ders[i](c, dx); },
       init: () => { for (const f of inits) f(c); },
+      hcap, hists, flags,
       Ts, sampled: Ts > 0 && shifts.length + holds.length + grabs.length > 0,
       allDisc: x0.length === 0 && signals.every((q) => q.disc),      // nothing changes between two sampling instants
       /** A sampling instant k·Ts. 1) the delays and the noises take their new value (nothing is read); 2) the
@@ -222,14 +226,20 @@
     const dtAuto = tEnd / (o.nOut || 2000);
     const dtOut = o.dt > 0 ? Math.min(Math.max(o.dt, tEnd / 200000), tEnd / 10) : sys.sampled ? (sys.allDisc ? sys.Ts : sys.Ts / Math.max(1, Math.round(sys.Ts / dtAuto))) : dtAuto, nOut = Math.floor(tEnd / dtOut * (1 + 1e-9));
     const isHit = (tt) => sys.sampled && Math.abs(tt / sys.Ts - Math.round(tt / sys.Ts)) < 1e-7;
-    const hFix = method === 'auto' ? 0 : Math.max(+o.h || tEnd / 1000, tEnd / 2e6);
+    const hFix = method === 'auto' ? 0 : Math.min(Math.max(+o.h || tEnd / 1000, tEnd / 2e6), sys.hcap);     // (never a step longer than a pure delay)
     const res = { t: [], Y: Array.from({ length: ny }, () => []), events: [], stats: { steps: 0, rejected: 0, evals: 0 }, error: null, warnings: [], modes: sys.modes.map(() => []) };
     let x = Float64Array.from(sys.x0);
     c.d = sys.d0.slice(); c.x = x; c.tlo = 0; c.thi = sys.nextTev(0);
     const k1 = new Float64Array(n), k2 = new Float64Array(n), k3 = new Float64Array(n), k4 = new Float64Array(n), k5 = new Float64Array(n), k6 = new Float64Array(n), k7 = new Float64Array(n);
     const xt = new Float64Array(n), xn = new Float64Array(n), xi = new Float64Array(n), rc = [0, 1, 2, 3, 4].map(() => new Float64Array(n));
     const rhs = (t, xx, dx) => { res.stats.evals++; sys.rhs(t, xx, dx); };
-    const record = (t) => { res.t.push(t); for (let i = 0; i < ny; i++) res.Y[i].push(y[i]); for (let i = 0; i < sys.modes.length; i++) res.modes[i].push(sys.modes[i].f(c)); };
+    const nh = sys.hists.length;
+    const record = (t) => {
+      res.t.push(t); for (let i = 0; i < ny; i++) res.Y[i].push(y[i]); for (let i = 0; i < sys.modes.length; i++) res.modes[i].push(sys.modes[i].f(c));
+      // the blocks that read the past note this point; one of them may plan an instant where to stop (the jump it
+      // has just seen will come out of it later): the current interval ends there
+      if (nh) { for (let i = 0; i < nh; i++) sys.hists[i](c, t); if (sys.flags.tevNew) { sys.flags.tevNew = false; const nx = sys.nextTev(t); if (nx < c.thi) c.thi = nx; } }
+    };
     const sgn = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
     const nz = sys.zcs.length, sg = new Int8Array(nz), g1 = new Float64Array(nz);
     const readZc = (out) => { for (let k = 0; k < nz; k++) out[k] = sys.zcs[k].g(c); };
@@ -249,7 +259,7 @@
     resetSigns();
     let t = 0, kOut = 1, h = method === 'auto' ? Math.min(tEnd / 200, 1e-3 * tEnd + 1e-6) : hFix, fsal = false;
     let lastEvT = -1, evBurst = 0;
-    const hmax = tEnd / 100, hmin = 1e-13 * tEnd;
+    const hmax = Math.min(tEnd / 100, sys.hcap), hmin = 1e-13 * tEnd;
     // continuous extension of the last step: value of the states at t + th·h
     let dense = null;
     const interp5 = (th, out) => { const th1 = 1 - th; for (let i = 0; i < n; i++) out[i] = rc[0][i] + th * (rc[1][i] + th1 * (rc[2][i] + th * (rc[3][i] + th1 * rc[4][i]))); };
@@ -384,7 +394,7 @@
       sys.evalOut(t, x);
       if (badValue(t)) break;
       record(t);
-      if (toStop && (t < tEnd || isHit(t))) advanceTimeEvent();        // (a sampling instant that ends the simulation is still one)
+      if (toStop && (t < tEnd || c.thi <= tEnd * (1 + 1e-12))) advanceTimeEvent();     // (an instant where something jumps is processed even when it ends the simulation)
     }
     // after a jump (a source edge, a reset, a mode change): the switching functions that jumped across zero
     // fire at once, and so on while something changes
@@ -479,6 +489,7 @@
   function dynamics(sys, res) {
     const n = sys.nx;
     if (!n || !res || res.error) return null;
+    if (sys.sampled || sys.hcap < Infinity) return null;      // eigenvalues of A alone would not describe a sampled or delayed system
     const t = res.tEndReached;
     sys.c.d = res.dEnd.slice(); sys.c.tlo = t - 1e-9; sys.c.thi = Infinity;
     let x = Float64Array.from(res.xEnd), eq = false;

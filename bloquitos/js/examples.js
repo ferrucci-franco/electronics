@@ -257,6 +257,25 @@
     m.sim.tEnd = '12'; m.sim.Ts = '0.5';
     return done();
   }
+  function tempsMort() {
+    const { m, B, W, done } = mk(L('Régulation avec temps mort', 'Control with dead time', 'Regulación con tiempo muerto'));
+    m.params = al([
+      ['% ' + L('Un premier ordre mesuré avec un retard : une douche, un four, un tuyau', 'A first-order process measured with a delay: a shower, an oven, a pipe', 'Un primer orden medido con retardo: una ducha, un horno, una tubería')],
+      ['r  = 1', L('consigne', 'set point', 'consigna')],
+      ['Kp = 2', L('gain du correcteur : instable au-delà de 3,8', 'gain of the controller: unstable above 3.8', 'ganancia del corrector: inestable por encima de 3,8')],
+      ['T  = 2 [s]', L('constante de temps du procédé', 'time constant of the process', 'constante de tiempo del proceso')],
+      ['τ  = 1 [s]', L('temps mort : essayez 0.2, puis 2', 'dead time: try 0.2, then 2', 'tiempo muerto: pruebe 0.2 y luego 2')],
+    ]);
+    const r = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'r' }, 40, 80, { name: 'r' });
+    const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], name: 'e' });
+    const g = B('gain', { k: 'Kp' }, 240, 80, { name: 'u' });
+    const h = B('tf', { num: '1', den: 'T 1' }, 340, 70, { name: 'x' });
+    const d = B('tdelay', { tau: 'τ', y0: '0' }, 500, 80, { name: 'y' });
+    W(r, s, 0); W(s, g); W(g, h); W(h, d); W(d, s, 1);
+    m.plots[0].sigs = [r.id + ':0', h.id + ':0', d.id + ':0'];
+    m.sim.tEnd = '25';
+    return done();
+  }
   function recurrence() {
     const { m, B, W, done } = mk(L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'));
     m.params = al([
@@ -302,6 +321,7 @@
     { id: 'deuxmasses', build: deuxMasses, title: () => L('Deux masses couplées (équations)', 'Two coupled masses (equations)', 'Dos masas acopladas (ecuaciones)'), desc: () => L('Quatre états écrits en équations : deux modes propres et des battements.', 'Four states written as equations: two modes and beats.', 'Cuatro estados escritos como ecuaciones: dos modos propios y batidos.') },
     { id: 'transfert', build: transfert, title: () => L('Fonction de transfert', 'Transfer function', 'Función de transferencia'), desc: () => L('Le même second ordre en un seul bloc, donné par ses coefficients : H(s) et l\'équation différentielle. Sa vitesse par une dérivée exacte.', 'The same second-order system in one block, given by its coefficients: H(s) and the differential equation. Its speed by an exact derivative.', 'El mismo segundo orden en un solo bloque, dado por sus coeficientes: H(s) y la ecuación diferencial. Su velocidad por una derivada exacta.') },
     { id: 'echantillonne', build: echantillonne, title: () => L('Correcteur échantillonné', 'Sampled controller', 'Corrector muestreado'), desc: () => L('Un procédé continu commandé toutes les Ts secondes à travers un bloqueur : la commande en escalier, et l\'effet de Kp et de Ts sur la stabilité.', 'A continuous process driven every Ts seconds through a hold: the staircase command, and the effect of Kp and Ts on stability.', 'Un proceso continuo mandado cada Ts segundos a través de un retenedor: el mando en escalera, y el efecto de Kp y de Ts sobre la estabilidad.') },
+    { id: 'tempsmort', build: tempsMort, title: () => L('Régulation avec temps mort', 'Control with dead time', 'Regulación con tiempo muerto'), desc: () => L('Un procédé du premier ordre mesuré avec un retard pur, dans une boucle : plus le retard est long, moins on peut monter le gain avant que la boucle oscille.', 'A first-order process measured with a pure delay, in a loop: the longer the delay, the less the gain can be raised before the loop oscillates.', 'Un proceso de primer orden medido con un retardo puro, en un lazo: cuanto más largo el retardo, menos se puede subir la ganancia antes de que el lazo oscile.') },
     { id: 'recurrence', build: recurrence, title: () => L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'), desc: () => L('Un schéma purement discret, y[k+1] = a·y[k] + (1 − a)·u[k], tracé en fonction du numéro d\'échantillon k.', 'A purely discrete diagram, y[k+1] = a·y[k] + (1 − a)·u[k], plotted against the sample number k.', 'Un esquema puramente discreto, y[k+1] = a·y[k] + (1 − a)·u[k], trazado en función del número de muestra k.') },
     { id: 'bruit', build: bruitDerivee, title: () => L('Mesure bruitée et dérivée', 'Noisy measurement and derivative', 'Medida con ruido y derivada'), desc: () => L('Une mesure avec du bruit : sa dérivée filtrée comparée à la dérivée exacte du signal. Le compromis du choix de τ.', 'A measurement with noise: its filtered derivative compared with the exact derivative of the signal. The trade-off in choosing τ.', 'Una medida con ruido: su derivada filtrada comparada con la derivada exacta de la señal. El compromiso al elegir τ.') },
   ];
