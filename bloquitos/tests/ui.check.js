@@ -608,6 +608,28 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('#pbody [data-bpo="law:unif"]'); await wait(400);
   ok('« Uniforme »: minimum and maximum take the place of mean and σ, and every value stays between them', await ev(() => { const A = BQ.app, b = A.selBlock(), Y = A.run.res.Y[A.run.sys.signals.find((z) => z.block === b.id).idx]; return !!document.querySelector('#pbody [data-bp="lo"]') && !!document.querySelector('#pbody [data-bp="hi"]') && !document.querySelector('#pbody [data-bp="sigma"]') && Array.from(Y).every((v) => v >= -1 && v < 1) && A.run.errors.length === 0; }));
   ok('the new families of the palette: « Dynamique » has the derivative and the transfer function, « Discret » the delays and the hold', await ev(() => { const A = BQ.app, names = (f) => { A.S.family = f; A.renderPalette(); return [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title); }; const c = names('cont'), d = names('disc'); A.S.family = 'src'; A.renderPalette(); return c.join('|') === [BQ.t('bt_integ'), BQ.t('bt_deriv'), BQ.t('bt_tf'), BQ.t('bt_tdelay'), BQ.t('bt_ss')].join('|') && d.join('|') === [BQ.t('bt_delay'), BQ.t('bt_delayn'), BQ.t('bt_zoh')].join('|'); }));
+  // ---- phone and tablet: two fingers never zoom the page itself (js/nozoom.js), they still zoom the diagram
+  for (const [dev, vw, vh] of [['phone', 393, 800], ['tablet', 820, 1180]]) {
+    const cz = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), pz = await cz.newPage(), cdz = await cz.newCDPSession(pz);
+    await pz.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await pz.goto(URL + '?ex=msd'); await pz.waitForTimeout(1000);
+    // raw touch points: Chrome's compositor turns them into a real page zoom when nothing forbids it
+    const pinch = async (x, y, from, to) => { const pts = (d) => [{ x: x - d, y, id: 0 }, { x: x + d, y, id: 1 }], n = 12; await cdz.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(from) }); for (let i = 1; i <= n; i++) { await cdz.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(from + (to - from) * i / n) }); await pz.waitForTimeout(16); } await cdz.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pz.waitForTimeout(350); };
+    const mid = (sel) => pz.evaluate((sel) => { const e = document.querySelector(sel), r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; }, sel);
+    const scale = () => pz.evaluate(() => visualViewport.scale);
+    for (const [name, sel, tab] of [['the header', '.brand', null], ['the families of the palette', '#palFam', null], ['the panel', '#pbody', 'params'], ['a window', '#mbox', 'help']]) {
+      if (tab) { await pz.evaluate((tab) => { const A = BQ.app; A.S.tab = tab === 'help' ? 'sim' : tab; A.S.sheet = 'half'; A.refresh(); if (tab === 'help') document.querySelector('#pbody [data-simhelp], #pbody .qm').click(); }, tab); await pz.waitForTimeout(400); }
+      const at = await mid(sel); await pinch(at[0], at[1], 14, 90);
+      const sc = await scale(); ok(dev + ': two fingers spread on ' + name + ' do not zoom the page', sc === 1, sc);
+      if (tab === 'help') { await pz.keyboard.press('Escape'); await pz.waitForTimeout(200); }
+    }
+    await pz.evaluate(() => { BQ.app.S.sheet = 'min'; BQ.app.refresh(); }); await pz.waitForTimeout(300);
+    { const v0 = await pz.evaluate(() => JSON.stringify(BQ.editor.view())), at = await mid('#cv'); await pinch(at[0], at[1], 14, 90);
+      const r = await pz.evaluate(() => ({ s: visualViewport.scale, v: JSON.stringify(BQ.editor.view()) })); ok(dev + ': on the diagram they zoom the diagram, not the page', r.s === 1 && r.v !== v0, r); }
+    { const v = await pz.evaluate(() => { const ta = getComputedStyle(document.documentElement).touchAction, ev = (type, o) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.assign(e, o || {}); document.querySelector('#palFam').dispatchEvent(e); return e.defaultPrevented; }; const two = ev('touchmove', { touches: [{}, {}] }), one = ev('touchmove', { touches: [{}] }), gs = ev('gesturestart'), gc = ev('gesturechange'); return (ta === 'pan-x pan-y' && two && !one && gs && gc) || [ta, two, one, gs, gc]; });
+      ok(dev + ': the three guards are in place (style, Safari gesture events, two-finger move); one finger is left alone', v === true, v); }
+    await cz.close();
+  }
   // ---- the pure delay in continuous time
   await pg.goto(URL + '?ex=tempsmort'); await wait(1200);
   { const v = await ev(() => { const A = BQ.app, m = A.S.model, d = m.blocks.find((x) => x.type === 'tdelay'), h = m.blocks.find((x) => x.type === 'tf'), r = A.run.res, sg = A.run.sys.signals, Y = r.Y[sg.find((z) => z.block === d.id).idx], X = r.Y[sg.find((z) => z.block === h.id).idx], k = Math.round(1 / r.dt); if (A.run.errors.length || Math.abs(k * r.dt - 1) > 1e-9) return [A.run.errors, k, r.dt]; let w = 0; for (let i = k; i < Y.length; i++) w = Math.max(w, Math.abs(Y[i] - X[i - k])); return w < 1e-6 || w; }); ok('example « Régulation avec temps mort »: it runs, the measured output is the process output 1 s later', v === true, v); }

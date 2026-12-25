@@ -22,6 +22,9 @@ html.dark{
 }
 *{box-sizing:border-box}
 html,body{height:100%; margin:0}
+/* two fingers never zoom the page itself (js/nozoom.js); a page zoomed all the same can be pinched back */
+html{touch-action:pan-x pan-y}
+html.pagezoom{touch-action:auto}
 body{background:var(--bg); color:var(--fg); font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; overflow:hidden;
   -webkit-user-select:none; user-select:none; caret-color:transparent; -webkit-tap-highlight-color:transparent; overscroll-behavior:none}
 input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea{-webkit-user-select:text; user-select:text; caret-color:auto}

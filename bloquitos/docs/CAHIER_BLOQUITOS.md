@@ -1064,6 +1064,13 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     los dos ejes, y la página ya no se agranda; los tracés temporales siguen con la x enlazada. Está en
     `plots.js` (`pinchZoom`), no en el módulo compartido `plot-interactions.js`, que ya trata el pellizco con
     dos dedos en pantalla táctil. La rueda sola sigue sin hacer zoom sobre un tracé.
+  - **Zoom de la página bloqueado en teléfono y tableta** (pedido, 24/12): dos dedos sobre el encabezado, la
+    paleta, el panel o una ventana hacían zoom de toda la página, y volver al tamaño natural era difícil. Ahora
+    dos dedos solo hacen zoom del esquema y de los tracés; en el resto no hacen nada, y el doble toque tampoco.
+    Tres guardas (`css/style.css`: `html{touch-action:pan-x pan-y}`; `js/nozoom.js`: eventos `gesturestart` /
+    `gesturechange` de Safari y `touchmove` con dos dedos). Si la página llega igual a estar ampliada (ajuste
+    del navegador), se deja libre para poder volver. El pellizco del trackpad y Ctrl + rueda en una computadora
+    no cambian. Contradice a propósito la regla común «no bloquear el zoom»: decisión de Franco para esta app.
   - *Puntos de salida de los bloques*: radio 3,1 en vez de 4,2.
   - *Équations d'état*: vista **Champs** (§9.1); un bloque vacío ya no muestra un error en rojo sino una
     tarjeta «Le bloc est vide» con el botón «Écrire un exemple»; en la vista Texte, la guía es una tabla con una

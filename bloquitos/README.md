@@ -37,6 +37,7 @@ los tests.
 | `js/vendor/` | Plotly (basic) y generador de QR |
 | `sw.js` | Service worker: red primero, caché si no hay red |
 | `js/update.js` | Aviso «hay una versión nueva» con Recargar / Más tarde (compara `<html data-build>` con `version.json`) |
+| `js/nozoom.js` | En pantalla táctil, dos dedos (o un doble toque) nunca hacen zoom de la página entera; siguen haciendo zoom del esquema y de los tracés |
 | `tools/stamp.js` | Escribe la versión (commit) en la copia publicada: lo llama `deploy-pages.yml`; el código del repo no lleva versión |
 
 Agregar un bloque: su entrada en `DEFS` y en `PALETTE` (`js/blocks.js`), su dibujo en `symbol` (`js/draw.js`),
