@@ -371,6 +371,205 @@
     m.sim.tEnd = '6'; m.sim.Ts = '0.01';
     return done();
   }
+  // ----- thermal, fluids, filters, control: systems that are none of the exercises of the course (their solution
+  // must not be found here: kettle, heated bar, open thermal system, inclined rail, RLC with a saturable core)
+  function cafe() {
+    const { m, B, W, done } = mk(L('Le café qui refroidit', 'Coffee cooling down', 'El café que se enfría'));
+    m.params = al([
+      ['% ' + L('Une tasse posée sur la table', 'A cup left on the table', 'Una taza sobre la mesa')],
+      ['T0 = 85 [°C]', L('température du café servi', 'temperature when served', 'temperatura al servirlo')],
+      ['Ta = 25 [°C]', L('température de la pièce', 'room temperature', 'temperatura del ambiente')],
+      ['m  = 0.15 [kg]', L('masse de café', 'mass of coffee', 'masa de café')],
+      ['c  = 4180 [J/(kg·K)]', L('capacité thermique massique', 'specific heat', 'calor específico')],
+      ['G  = 0.5 [W/K]', L('échange avec la pièce : grand pour une tasse fine', 'exchange with the room: large for a thin cup', 'intercambio con el ambiente: grande para una taza fina')],
+      ['C  = m*c [J/K]', L('capacité thermique', 'heat capacity', 'capacidad térmica')],
+      ['τ  = C/G [s]', L('constante de temps', 'time constant', 'constante de tiempo')],
+    ]);
+    const f = B('fn', { f: 'G*(u - Ta)', n: '1' }, 280, 180, { flip: true, name: 'P', unit: 'W' });
+    const g = B('gain', { k: '-1/C' }, 160, 80);
+    const T = B('integ', { x0: 'T0' }, 280, 80, { name: 'T', unit: '°C' });
+    W(f, g); W(g, T); W(T, f);
+    m.sweep = { on: true, key: 'G', mode: 'liste', from: 0.1, to: 1, n: 4, log: false, txt: '0.2 ; 0.5 ; 1' };
+    m.plots[0].sigs = [T.id + ':0'];
+    m.sim.tEnd = '3600';
+    return done();
+  }
+  function maison() {
+    const { m, B, W, done } = mk(L("Maison : l'air et les murs", 'House: the air and the walls', 'Casa: el aire y las paredes'));
+    m.params = al([
+      ['% ' + L("L'air s'échauffe vite, les murs lentement", 'The air warms up fast, the walls slowly', 'El aire se calienta rápido, las paredes lentamente')],
+      ['P  = 3000 [W]', L('chauffage, coupé au bout de 48 h', 'heating, switched off after 48 h', 'calefacción, cortada a las 48 h')],
+      ['Tm = 10 [°C]', L('température extérieure moyenne', 'mean outside temperature', 'temperatura exterior media')],
+      ['ΔT = 5 [K]', L("amplitude du jour et de la nuit", 'amplitude of day and night', 'amplitud del día y la noche')],
+      ['Ca = 1e6 [J/K]', L("capacité thermique de l'air et des meubles", 'heat capacity of the air and furniture', 'capacidad térmica del aire y los muebles')],
+      ['Cw = 2e7 [J/K]', L('capacité thermique des murs', 'heat capacity of the walls', 'capacidad térmica de las paredes')],
+      ['Gi = 400 [W/K]', L('échange air – murs', 'exchange air – walls', 'intercambio aire – paredes')],
+      ['Ge = 150 [W/K]', L('échange murs – extérieur', 'exchange walls – outside', 'intercambio paredes – exterior')],
+      ['Gf = 60 [W/K]', L('échange direct par les fenêtres', 'direct exchange through the windows', 'intercambio directo por las ventanas')],
+      ['j  = 24 [h]', L('un jour', 'one day', 'un día')],
+    ]);
+    const e = B('src', { kind: 'sinus', A: 'ΔT', f: '1/j', mode: 'f', phi: '0', off: 'Tm', t0: '0' }, 40, 60, { name: 'Te', unit: '°C' });
+    const p = B('src', { kind: 'echelon', t0: '2*j', before: 'P', after: '0' }, 40, 160, { name: 'Pch', unit: 'W' });
+    const s = B('ss', { mode: 'nl', in: 'Te, P', out: 'Ta, Tw', nl: "Ta' = (P - Gi*(Ta - Tw) - Gf*(Ta - Te))/Ca\nTw' = (Gi*(Ta - Tw) - Ge*(Tw - Te))/Cw\nTa(0) = 18 [°C]\nTw(0) = 16 [°C]" }, 220, 80, { unit: '°C' });
+    W(e, s, 0); W(p, s, 1);
+    m.plots[0].sigs = [s.id + ':0', s.id + ':1', e.id + ':0'];
+    m.sim.tEnd = '345600';
+    return done();
+  }
+  function reservoir() {
+    const { m, B, W, done } = mk(L('Réservoir qui se vide', 'Tank emptying', 'Tanque que se vacía'));
+    m.params = al([
+      ['% ' + L('Écoulement par un trou au fond : loi de Torricelli', 'Flow through a hole at the bottom: Torricelli’s law', 'Salida por un orificio en el fondo: ley de Torricelli')],
+      ['h0 = 1 [m]', L("hauteur d'eau au départ", 'water level at the start', 'altura de agua al inicio')],
+      ['S  = 0.5 [m²]', L('section du réservoir', 'section of the tank', 'sección del tanque')],
+      ['a  = 5 [cm²]', L('section du trou', 'section of the hole', 'sección del orificio')],
+      ['Qe = 1.5 [L/s]', L('débit du robinet, ouvert à t = 600 s', 'flow of the tap, opened at t = 600 s', 'caudal de la canilla, abierta en t = 600 s')],
+      ['g  = 9.81 [m/s²]', L('pesanteur', 'gravity', 'gravedad')],
+    ]);
+    const q = B('src', { kind: 'echelon', t0: '600', before: '0', after: 'Qe' }, 40, 80, { name: 'qe', unit: 'm³/s' });
+    const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270] });
+    const k = B('gain', { k: '1/S' }, 240, 80);
+    const h = B('integ', { x0: 'h0' }, 350, 80, { name: 'h', unit: 'm' });
+    const f = B('fn', { f: 'a*sqrt(2*g*max(u, 0))', n: '1' }, 290, 180, { flip: true, name: 'qs', unit: 'm³/s' });
+    W(q, s, 0); W(s, k); W(k, h); W(h, f); W(f, s, 1);
+    m.plots[0].sigs = [h.id + ':0', f.id + ':0'];
+    m.sim.tEnd = '3600';
+    return done();
+  }
+  function communicants() {
+    const { m, B, W, done } = mk(L('Vases communicants', 'Communicating vessels', 'Vasos comunicantes'));
+    m.params = al([
+      ['% ' + L('Deux réservoirs reliés par un tuyau fin', 'Two tanks joined by a thin pipe', 'Dos tanques unidos por un tubo fino')],
+      ['h1 = 1 [m]', L('hauteur au départ, à gauche', 'level at the start, left', 'altura inicial, izquierda')],
+      ['h2 = 0.2 [m]', L('hauteur au départ, à droite', 'level at the start, right', 'altura inicial, derecha')],
+      ['S1 = 0.2 [m²]', L('section à gauche', 'section, left', 'sección, izquierda')],
+      ['S2 = 0.4 [m²]', L('section à droite', 'section, right', 'sección, derecha')],
+      ['K  = 1e-3 [m²/s]', L("débit par mètre d'écart de niveau", 'flow per metre of difference in level', 'caudal por metro de diferencia de nivel')],
+    ]);
+    const s = B('sum', { signs: '+-' }, 10, 80, { pos: [90, 270], name: 'Δh', unit: 'm' });
+    const k = B('gain', { k: 'K' }, 170, 80, { name: 'q', unit: 'm³/s' });
+    const g1 = B('gain', { k: '-1/S1' }, 310, 20), i1 = B('integ', { x0: 'h1' }, 430, 20, { name: 'h1', unit: 'm' });
+    const g2 = B('gain', { k: '1/S2' }, 310, 140), i2 = B('integ', { x0: 'h2' }, 430, 140, { name: 'h2', unit: 'm' });
+    W(s, k); W(k, g1); W(k, g2); W(g1, i1); W(g2, i2);
+    W(i1, s, 0, 0, { via: [530, -30, 30] }); W(i2, s, 1, 0, { via: [530, 220, 30] });
+    m.plots[0].sigs = [i1.id + ':0', i2.id + ':0'];
+    m.sim.tEnd = '800';
+    return done();
+  }
+  function niveau() {
+    const { m, B, W, done } = mk(L('Régulation de niveau', 'Level control', 'Control de nivel'));
+    m.params = al([
+      ['% ' + L('Une pompe remplit un réservoir percé', 'A pump fills a tank with a hole', 'Una bomba llena un tanque con un orificio')],
+      ['hc = 1 [m]', L('consigne', 'set point', 'consigna')],
+      ['Kp = 0.02 [m²/s]', L('débit demandé par mètre d\'erreur', 'flow asked for per metre of error', 'caudal pedido por metro de error')],
+      ['Qm = 4 [L/s]', L('débit maximal de la pompe', 'largest flow of the pump', 'caudal máximo de la bomba')],
+      ['S  = 0.5 [m²]', L('section du réservoir', 'section of the tank', 'sección del tanque')],
+      ['a  = 5 [cm²]', L('section du trou', 'section of the hole', 'sección del orificio')],
+      ['g  = 9.81 [m/s²]', L('pesanteur', 'gravity', 'gravedad')],
+    ]);
+    const c = B('src', { kind: 'echelon', t0: '10', before: '0', after: 'hc' }, 40, 80, { name: 'hc', unit: 'm' });
+    const e = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], name: 'e', unit: 'm' });
+    const k = B('gain', { k: 'Kp' }, 240, 80);
+    const p = B('sat', { lo: '0', hi: 'Qm' }, 350, 80, { name: 'qe', unit: 'm³/s' });
+    const s = B('sum', { signs: '+-' }, 470, 80, { pos: [180, 270] });
+    const gs = B('gain', { k: '1/S' }, 550, 80);
+    const h = B('integ', { x0: '0' }, 660, 80, { name: 'h', unit: 'm' });
+    const f = B('fn', { f: 'a*sqrt(2*g*max(u, 0))', n: '1' }, 600, 180, { flip: true, name: 'qs', unit: 'm³/s' });
+    W(c, e, 0); W(e, k); W(k, p); W(p, s, 0); W(s, gs); W(gs, h); W(h, f); W(f, s, 1); W(h, e, 1, 0, { via: [760, 270] });
+    m.plots[0].sigs = [c.id + ':0', h.id + ':0', p.id + ':0', f.id + ':0'];
+    m.sim.tEnd = '900';
+    return done();
+  }
+  function passeBas() {
+    const { m, B, W, done } = mk(L('Filtre passe-bas', 'Low-pass filter', 'Filtro pasabajos'));
+    m.params = al([
+      ['% ' + L('Garder le signal lent, enlever le parasite rapide', 'Keep the slow signal, take away the fast disturbance', 'Conservar la señal lenta, quitar la perturbación rápida')],
+      ['f1 = 1 [Hz]', L('fréquence du signal utile', 'frequency of the wanted signal', 'frecuencia de la señal útil')],
+      ['f2 = 50 [Hz]', L('fréquence du parasite', 'frequency of the disturbance', 'frecuencia de la perturbación')],
+      ['fc = 5 [Hz]', L('fréquence de coupure : essayez 1, puis 50', 'cut-off frequency: try 1, then 50', 'frecuencia de corte: pruebe 1 y luego 50')],
+      ['τ  = 1/(2*π*fc) [s]', L('constante de temps', 'time constant', 'constante de tiempo')],
+    ]);
+    const u = B('src', { kind: 'sinus', A: '1', f: 'f1', mode: 'f', phi: '0', off: '0', t0: '0' }, 40, 80, { name: L('utile', 'signal', 'señal'), unit: 'V' });
+    const n = B('src', { kind: 'sinus', A: '0.3', f: 'f2', mode: 'f', phi: '0', off: '0', t0: '0' }, 40, 180, { name: L('parasite', 'noise', 'ruido'), unit: 'V' });
+    const s = B('sum', { signs: '++' }, 170, 80, { pos: [180, 270], name: L('entrée', 'input', 'entrada'), unit: 'V' });
+    const f = B('tf', { num: '1', den: 'τ 1' }, 260, 70, { name: L('sortie', 'output', 'salida'), unit: 'V' });
+    W(u, s, 0); W(n, s, 1); W(s, f);
+    m.plots[0].sigs = [s.id + ':0', f.id + ':0'];
+    m.sim.tEnd = '2';
+    return done();
+  }
+  function passeBas2() {
+    const { m, B, W, done } = mk(L('Filtre du second ordre : le facteur Q', 'Second-order filter: the Q factor', 'Filtro de segundo orden: el factor Q'));
+    m.params = al([
+      ['% ' + L('Q petit : lent ; Q grand : la sortie dépasse et oscille', 'Small Q: slow; large Q: the output overshoots and rings', 'Q chico: lento; Q grande: la salida se pasa y oscila')],
+      ['f0 = 10 [Hz]', L('fréquence propre', 'natural frequency', 'frecuencia propia')],
+      ['Q  = 0.7', L('facteur de qualité', 'quality factor', 'factor de calidad')],
+      ['ω0 = 2*π*f0 [rad/s]', L('pulsation propre', 'natural angular frequency', 'pulsación propia')],
+    ]);
+    const u = B('src', { kind: 'echelon', t0: '0.05', before: '0', after: '1' }, 40, 80, { name: L('entrée', 'input', 'entrada'), unit: 'V' });
+    const f = B('tf', { num: 'ω0^2', den: '1 ω0/Q ω0^2' }, 170, 70, { name: L('sortie', 'output', 'salida'), unit: 'V' });
+    W(u, f);
+    m.sweep = { on: true, key: 'Q', mode: 'liste', from: 0.3, to: 5, n: 4, log: true, txt: '0.3 ; 0.7 ; 1.5 ; 5' };
+    m.plots[0].sigs = [f.id + ':0'];
+    m.sim.tEnd = '0.6';
+    return done();
+  }
+  function passeBande() {
+    const { m, B, W, done } = mk(L('Filtre passe-bande et harmoniques', 'Band-pass filter and harmonics', 'Filtro pasabanda y armónicos'));
+    m.params = al([
+      ['% ' + L('Sortir une sinusoïde d\'un créneau', 'Get a sine wave out of a square wave', 'Sacar una senoidal de una onda cuadrada')],
+      ['f  = 10 [Hz]', L('fréquence du créneau', 'frequency of the square wave', 'frecuencia de la onda cuadrada')],
+      ['f0 = 10 [Hz]', L("fréquence du filtre : 30 donne l'harmonique 3", 'frequency of the filter: 30 gives the 3rd harmonic', 'frecuencia del filtro: 30 da el armónico 3')],
+      ['Q  = 10', L('facteur de qualité : sélectivité du filtre', 'quality factor: how selective the filter is', 'factor de calidad: selectividad del filtro')],
+      ['ω0 = 2*π*f0 [rad/s]', L('pulsation du filtre', 'angular frequency of the filter', 'pulsación del filtro')],
+    ]);
+    const u = B('src', { kind: 'creneau', low: '-1', high: '1', T: '1/f', r: '50', t0: '0' }, 40, 80, { name: L('créneau', 'square', 'cuadrada'), unit: 'V' });
+    const f = B('tf', { num: 'ω0/Q 0', den: '1 ω0/Q ω0^2' }, 170, 70, { name: L('sortie', 'output', 'salida'), unit: 'V' });
+    W(u, f);
+    m.plots[0].sigs = [u.id + ':0', f.id + ':0'];
+    m.sim.tEnd = '1.5';
+    return done();
+  }
+  function pi() {
+    const { m, B, W, done } = mk(L('Correcteur PI', 'PI controller', 'Controlador PI'));
+    m.params = al([
+      ['% ' + L("L'intégrale annule l'erreur qui reste avec P seul", 'The integral removes the error left by P alone', 'La integral anula el error que queda con P solo')],
+      ['r  = 1', L('consigne', 'set point', 'consigna')],
+      ['Kp = 2', L('gain proportionnel', 'proportional gain', 'ganancia proporcional')],
+      ['Ki = 1 [1/s]', L('gain intégral : 0 = P seul', 'integral gain: 0 = P alone', 'ganancia integral: 0 = P solo')],
+      ['T  = 2 [s]', L('constante de temps du procédé', 'time constant of the process', 'constante de tiempo del proceso')],
+      ['d  = -0.5', L('perturbation, à t = 15 s', 'disturbance, at t = 15 s', 'perturbación, en t = 15 s')],
+    ]);
+    const c = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'r' }, 40, 80, { name: 'r' });
+    const e = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], name: 'e' });
+    const kp = B('gain', { k: 'Kp' }, 260, 40), ki = B('gain', { k: 'Ki' }, 240, 130), it = B('integ', { x0: '0' }, 340, 130);
+    const u = B('sum', { signs: '++' }, 450, 80, { pos: [180, 270], name: 'u' });
+    const s = B('sum', { signs: '++' }, 540, 80, { pos: [180, 90] });
+    const p = B('src', { kind: 'echelon', t0: '15', before: '0', after: 'd' }, 440, -10, { name: 'd' });
+    const h = B('tf', { num: '1', den: 'T 1' }, 620, 70, { name: 'y' });
+    W(c, e, 0); W(e, kp); W(e, ki); W(ki, it); W(kp, u, 0); W(it, u, 1); W(u, s, 0); W(p, s, 1); W(s, h); W(h, e, 1, 0, { via: [770, 220] });
+    m.sweep = { on: true, key: 'Ki', mode: 'liste', from: 0, to: 3, n: 4, log: false, txt: '0 ; 0.3 ; 1 ; 4' };
+    m.plots[0].sigs = [h.id + ':0'];
+    m.sim.tEnd = '30';
+    return done();
+  }
+  function proies() {
+    const { m, B, done } = mk(L('Proies et prédateurs', 'Prey and predators', 'Presas y depredadores'));
+    m.params = al([
+      ['% ' + L('Modèle de Lotka et Volterra', 'Lotka and Volterra model', 'Modelo de Lotka y Volterra')],
+      ['a  = 1', L('naissances des proies', 'births of the prey', 'nacimientos de las presas')],
+      ['b  = 0.1', L('proies mangées, par rencontre', 'prey eaten, per encounter', 'presas comidas, por encuentro')],
+      ['c  = 0.5', L('disparition des prédateurs sans proies', 'loss of predators without prey', 'desaparición de los depredadores sin presas')],
+      ['d  = 0.02', L('naissances de prédateurs, par rencontre', 'births of predators, per encounter', 'nacimientos de depredadores, por encuentro')],
+      ['x0 = 40', L('proies au départ', 'prey at the start', 'presas al inicio')],
+      ['y0 = 9', L('prédateurs au départ', 'predators at the start', 'depredadores al inicio')],
+    ]);
+    B('ss', { mode: 'nl', in: '', out: 'x, y', nl: "x' = a*x - b*x*y\ny' = -c*y + d*x*y\nx(0) = x0\ny(0) = y0" }, 120, 80);
+    m.plots[0].sigs = ['b1:0', 'b1:1'];
+    m.sim.tEnd = '40';
+    m.ui.plotTab = 'phase';
+    return done();
+  }
   const LIST = [
     { id: 'msd', build: msd, title: () => L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador'), desc: () => L('Le schéma-bloc de base : deux intégrateurs, deux retours. Dépassement, ξ et ω₀.', 'The basic block diagram: two integrators, two feedbacks. Overshoot, ξ and ω₀.', 'El esquema básico: dos integradores, dos realimentaciones. Sobreimpulso, ξ y ω₀.') },
     { id: 'rc', build: rc, title: () => L('Circuit RC et créneau', 'RC circuit and square wave', 'Circuito RC y onda cuadrada'), desc: () => L('Un premier ordre : la constante de temps τ = RC, avec des unités électriques.', 'A first-order system: the time constant τ = RC, with electrical units.', 'Un primer orden: la constante de tiempo τ = RC, con unidades eléctricas.') },
@@ -389,7 +588,28 @@
     { id: 'diode', build: diode, title: () => L('Diode et résistance en série', 'Diode and series resistor', 'Diodo y resistencia en serie'), desc: () => L("Le courant dépend de la tension de la diode par une exponentielle, et cette tension dépend du courant : une boucle algébrique non linéaire, résolue par itérations à chaque instant. La résistance ne reçoit que les alternances positives, moins 0,6 V environ.", 'The current depends on the diode voltage through an exponential, and that voltage depends on the current: a non-linear algebraic loop, solved by iterations at every instant. The resistor only gets the positive half-waves, less about 0.6 V.', 'La corriente depende de la tensión del diodo por una exponencial, y esa tensión depende de la corriente: un lazo algebraico no lineal, resuelto por iteraciones en cada instante. La resistencia solo recibe los semiciclos positivos, menos unos 0,6 V.') },
     { id: 'recurrence', build: recurrence, title: () => L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'), desc: () => L('Un schéma purement discret, y[k+1] = a·y[k] + (1 − a)·u[k], tracé en fonction du numéro d\'échantillon k.', 'A purely discrete diagram, y[k+1] = a·y[k] + (1 − a)·u[k], plotted against the sample number k.', 'Un esquema puramente discreto, y[k+1] = a·y[k] + (1 − a)·u[k], trazado en función del número de muestra k.') },
     { id: 'bruit', build: bruitDerivee, title: () => L('Mesure bruitée et dérivée', 'Noisy measurement and derivative', 'Medida con ruido y derivada'), desc: () => L('Une mesure avec du bruit : sa dérivée filtrée comparée à la dérivée exacte du signal. Le compromis du choix de τ.', 'A measurement with noise: its filtered derivative compared with the exact derivative of the signal. The trade-off in choosing τ.', 'Una medida con ruido: su derivada filtrada comparada con la derivada exacta de la señal. El compromiso al elegir τ.') },
+    { id: 'cafe', build: cafe, title: () => L('Le café qui refroidit', 'Coffee cooling down', 'El café que se enfría'), desc: () => L('Un premier ordre thermique : plus la tasse échange avec la pièce, plus vite le café la rejoint. Trois tasses comparées.', 'A first-order thermal system: the more the cup exchanges with the room, the sooner the coffee reaches its temperature. Three cups compared.', 'Un primer orden térmico: cuanto más intercambia la taza con el ambiente, antes llega el café a su temperatura. Tres tazas comparadas.') },
+    { id: 'maison', build: maison, title: () => L('Maison : l\'air et les murs', 'House: the air and the walls', 'Casa: el aire y las paredes'), desc: () => L('Deux températures couplées sur quatre jours. Quand on coupe le chauffage, l\'air chute vite, puis suit la lente descente des murs.', 'Two coupled temperatures over four days. When the heating is switched off, the air drops fast, then follows the slow fall of the walls.', 'Dos temperaturas acopladas en cuatro días. Al cortar la calefacción, el aire cae rápido y después sigue el lento descenso de las paredes.') },
+    { id: 'reservoir', build: reservoir, title: () => L('Réservoir qui se vide', 'Tank emptying', 'Tanque que se vacía'), desc: () => L('Le débit de sortie dépend de la racine de la hauteur : non linéaire. Le réservoir se vide en un temps fini, puis un robinet s\'ouvre et un nouvel équilibre s\'établit.', 'The outflow depends on the square root of the level: non-linear. The tank empties in a finite time, then a tap opens and a new balance sets in.', 'El caudal de salida depende de la raíz de la altura: no lineal. El tanque se vacía en un tiempo finito; después se abre una canilla y aparece un nuevo equilibrio.') },
+    { id: 'communicants', build: communicants, title: () => L('Vases communicants', 'Communicating vessels', 'Vasos comunicantes'), desc: () => L('Deux réservoirs reliés par un tuyau fin : les niveaux se rejoignent, et le volume total reste le même.', 'Two tanks joined by a thin pipe: the levels meet, and the total volume stays the same.', 'Dos tanques unidos por un tubo fino: los niveles se igualan y el volumen total no cambia.') },
+    { id: 'niveau', build: niveau, title: () => L('Régulation de niveau', 'Level control', 'Control de nivel'), desc: () => L('Une pompe limitée remplit un réservoir percé. Elle travaille d\'abord à fond, puis le niveau s\'arrête un peu sous la consigne.', 'A pump with a limited flow fills a tank with a hole. It first runs flat out, then the level stops a little below the set point.', 'Una bomba de caudal limitado llena un tanque con un orificio. Primero trabaja al máximo; después el nivel queda un poco por debajo de la consigna.') },
+    { id: 'passebas', build: passeBas, title: () => L('Filtre passe-bas', 'Low-pass filter', 'Filtro pasabajos'), desc: () => L('Un signal lent avec un parasite à 50 Hz : le filtre du premier ordre garde l\'un et réduit l\'autre dix fois.', 'A slow signal with a 50 Hz disturbance: the first-order filter keeps the one and reduces the other tenfold.', 'Una señal lenta con una perturbación de 50 Hz: el filtro de primer orden conserva una y reduce la otra diez veces.') },
+    { id: 'passebas2', build: passeBas2, title: () => L('Filtre du second ordre : le facteur Q', 'Second-order filter: the Q factor', 'Filtro de segundo orden: el factor Q'), desc: () => L('La réponse à un échelon pour quatre valeurs de Q : de la montée lente à l\'oscillation qui dure.', 'The step response for four values of Q: from the slow rise to the ringing that lasts.', 'La respuesta al escalón para cuatro valores de Q: de la subida lenta a la oscilación que dura.') },
+    { id: 'passebande', build: passeBande, title: () => L('Filtre passe-bande et harmoniques', 'Band-pass filter and harmonics', 'Filtro pasabanda y armónicos'), desc: () => L('Un créneau contient des sinusoïdes : un filtre accordé en sort une. À 10 Hz le fondamental, à 30 Hz l\'harmonique 3.', 'A square wave contains sine waves: a tuned filter gets one out. At 10 Hz the fundamental, at 30 Hz the 3rd harmonic.', 'Una onda cuadrada contiene senoidales: un filtro sintonizado saca una. A 10 Hz la fundamental, a 30 Hz el armónico 3.') },
+    { id: 'pi', build: pi, title: () => L('Correcteur PI', 'PI controller', 'Controlador PI'), desc: () => L('Avec P seul il reste une erreur ; l\'action intégrale l\'annule, aussi après une perturbation. Trop forte, elle fait osciller.', 'With P alone an error is left; the integral action removes it, after a disturbance too. Too strong, it makes the loop oscillate.', 'Con P solo queda un error; la acción integral lo anula, también después de una perturbación. Demasiado fuerte, hace oscilar.') },
+    { id: 'proies', build: proies, title: () => L('Proies et prédateurs', 'Prey and predators', 'Presas y depredadores'), desc: () => L('Deux populations qui dépendent l\'une de l\'autre : dans le plan de phase, la trajectoire se referme.', 'Two populations that depend on each other: in the phase plane, the path closes on itself.', 'Dos poblaciones que dependen una de la otra: en el plano de fase, la trayectoria se cierra.') },
   ];
-  BQ.examples = { list: () => LIST };
+  /* The examples by topic, in the order of the window (its texts: ext_<id> in js/i18n.js). An example belongs to one
+     topic; tests/examples.test.js checks that none is left out. */
+  const TOPICS = [
+    { id: 'meca', icon: '⚙️', keys: ['msd', 'ressort', 'pendule', 'frottement', 'deuxblocs', 'deuxmasses'] },
+    { id: 'elec', icon: '⚡', keys: ['rc', 'diode', 'contrereaction', 'moteur'] },
+    { id: 'therm', icon: '🌡️', keys: ['cafe', 'maison', 'thermostat'] },
+    { id: 'fluid', icon: '💧', keys: ['communicants', 'reservoir', 'niveau'] },
+    { id: 'filt', icon: '〰️', keys: ['passebas', 'passebas2', 'passebande', 'bruit'] },
+    { id: 'regul', icon: '🎯', keys: ['pi', 'tempsmort', 'echantillonne'] },
+    { id: 'eq', icon: '📐', keys: ['ss', 'transfert', 'recurrence', 'proies'] },
+  ];
+  BQ.examples = { list: () => LIST, topics: TOPICS };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -70,6 +70,40 @@ for (const lang of ['fr', 'en', 'es']) {
     ok('diode with a source of ' + Vm + ' V: exact too', !r.error && Math.abs(vmax - +Vm) < 1e-9 && wi < 1e-8, [r.error, vmax, wi]);
   }
 }
+// the topics of the window of examples: every example in one topic, and only one
+{
+  const keys = BQ.examples.topics.flatMap((q) => q.keys), ids = BQ.examples.list().map((e) => e.id);
+  ok('every example is in one topic, and only one; no topic names an example that does not exist', keys.length === ids.length && new Set(keys).size === keys.length && ids.every((i) => keys.includes(i)), [ids.filter((i) => !keys.includes(i)), keys.filter((k) => !ids.includes(k))]);
+  ok('no topic is almost empty', BQ.examples.topics.every((q) => q.keys.length >= 3), BQ.examples.topics.map((q) => q.keys.length));
+}
+// the examples by topic, against what is known of each system
+{
+  BQ.lang = 'fr';
+  const sim = (id, edit, tEnd) => { const m = BQ.examples.list().find((e) => e.id === id).build(); if (edit) m.params = edit(m.params); const tE = tEnd || +m.sim.tEnd, c = BQ.engine.compile(m, { tEnd: tE }), r = BQ.engine.simulate(c.sys, { tEnd: tE, method: 'auto' }), y = (nm) => r.Y[c.sys.signals.find((s) => s.name === nm).idx]; return { r, y, end: (nm) => y(nm)[r.t.length - 1], at: (nm, t) => y(nm)[Math.round(t / r.dt)] }; };
+  const worst = (q, nm, f) => q.r.t.reduce((e, t, i) => Math.max(e, Math.abs(q.y(nm)[i] - f(t))), 0);
+  let q = sim('cafe');
+  ok('coffee: T = 25 + 60·exp(−t/τ), τ = 0.15·4180/0.5 = 1254 s', worst(q, 'T', (t) => 25 + 60 * Math.exp(-t / 1254)) < 1e-4, worst(q, 'T', (t) => 25 + 60 * Math.exp(-t / 1254)));
+  q = sim('maison', (p) => p.replace('ΔT = 5 [K]', 'ΔT = 0 [K]'), 48 * 3600 * 0.999);
+  { // steady state with the heating on and no day: two linear balances
+    const G = 400 * 150 / 550, Ta = 10 + 3000 / (60 + G), Tw = (400 * Ta + 150 * 10) / 550, tau = 2e7 / 150; ok('house, heating on, no day and night: the air is on its way to ' + Ta.toFixed(1) + ' °C, the walls to ' + Tw.toFixed(1), q.end('Ta') < Ta && q.end('Tw') < Tw && q.end('Ta') > Ta - 4 && q.end('Ta') > q.end('Tw') && tau > 1e5, [q.end('Ta'), q.end('Tw')]);
+    const L = sim('maison', (p) => p.replace('ΔT = 5 [K]', 'ΔT = 0 [K]').replace('j  = 24 [h]', 'j  = 2400 [h]'), 3e6); ok('… and it gets there if it stays on', Math.abs(L.end('Ta') - Ta) < 1e-3 && Math.abs(L.end('Tw') - Tw) < 1e-3, [L.end('Ta'), Ta, L.end('Tw'), Tw]); }
+  q = sim('reservoir');
+  { const k = 5e-4 / 0.5 * Math.sqrt(2 * 9.81), t0 = 2 / k; ok('tank: √h falls in a straight line, empty at t = ' + t0.toFixed(0) + ' s', q.r.t.every((t, i) => t > 599 || Math.abs(q.y('h')[i] - Math.pow(Math.max(0, 1 - k * t / 2), 2)) < 1e-5), [t0]); const h = Math.pow(1.5e-3 / 5e-4, 2) / (2 * 9.81); ok('… then the balance qs = qe, h = ' + h.toFixed(4) + ' m', Math.abs(q.end('h') - h) < 1e-4, [q.end('h'), h]); }
+  q = sim('communicants');
+  ok('communicating vessels: the volume stays the same, Δh = 0.8·exp(−t/τ) with τ = 133.3 s', q.r.t.every((t, i) => Math.abs(0.2 * q.y('h1')[i] + 0.4 * q.y('h2')[i] - 0.28) < 1e-9) && worst(q, 'Δh', (t) => 0.8 * Math.exp(-t * 1e-3 * 7.5)) < 1e-5, worst(q, 'Δh', (t) => 0.8 * Math.exp(-t * 1e-3 * 7.5)));
+  q = sim('niveau');
+  { const h = q.end('h'); ok('level: the pump runs flat out first, then the level stops below the set point, where Kp·(1 − h) = a·√(2·g·h)', Math.max(...q.y('qe')) === 0.004 && Math.abs(0.02 * (1 - h) - 5e-4 * Math.sqrt(2 * 9.81 * h)) < 1e-6 && h > 0.85 && h < 0.95, h); }
+  q = sim('passebas');
+  { const g = (f) => 1 / Math.hypot(1, f / 5), ph = (f) => Math.atan(f / 5), e = q.r.t.reduce((m, t, i) => (t < 0.5 ? m : Math.max(m, Math.abs(q.y('sortie')[i] - g(1) * Math.sin(2 * Math.PI * t - ph(1)) - 0.3 * g(50) * Math.sin(100 * Math.PI * t - ph(50))))), 0); ok('low-pass filter: the slow sine kept at 98 %, the 50 Hz one divided by ten, at every sample', e < 1e-4 && Math.abs(1 / g(50) - 10) < 0.1, e); }
+  q = sim('passebas2');
+  { const w = 20 * Math.PI, z = 1 / 1.4, wd = w * Math.sqrt(1 - z * z), e = worst(q, 'sortie', (t) => { const a = t - 0.05; return a <= 0 ? 0 : 1 - Math.exp(-z * w * a) * (Math.cos(wd * a) + z * w / wd * Math.sin(wd * a)); }); ok('second-order filter: the known step response for Q = 0.7', e < 1e-4, e); }
+  q = sim('passebande'); let q3 = sim('passebande', (p) => p.replace('f0 = 10 [Hz]', 'f0 = 30 [Hz]'));
+  { const amp = (z) => { let m = 0; for (let i = Math.round(1.3 / z.r.dt); i < z.r.t.length; i++) m = Math.max(m, Math.abs(z.y('sortie')[i])); return m; }; ok('band-pass filter: the fundamental 4/π, and at 30 Hz the third harmonic, about 4/(3π)', Math.abs(amp(q) - 4 / Math.PI) < 0.03 && Math.abs(amp(q3) - 4 / (3 * Math.PI)) < 0.07, [amp(q), amp(q3)]); }
+  q = sim('pi'); const p0 = sim('pi', (p) => p.replace('Ki = 1 [1/s]', 'Ki = 0 [1/s]'));
+  ok('PI: no error left before and after the disturbance; P alone leaves 1/3, then 1/2', Math.abs(q.at('e', 14.9)) < 2e-3 && Math.abs(q.end('e')) < 2e-3 && Math.abs(p0.at('e', 14.9) - 1 / 3) < 1e-4 && Math.abs(p0.end('e') - 0.5) < 1e-4, [q.at('e', 14.9), q.end('e'), p0.at('e', 14.9), p0.end('e')]);
+  q = sim('proies');
+  { const V = (x, y) => 0.02 * x - 0.5 * Math.log(x) + 0.1 * y - Math.log(y), v0 = V(40, 9); ok('prey and predators: d·x − c·ln x + b·y − a·ln y stays constant', q.r.t.every((t, i) => Math.abs(V(q.y('x')[i], q.y('y')[i]) - v0) < 1e-5)); }
+}
 // texts: three languages for every key, same placeholders; every key used by the code exists
 const K = BQ.i18n.K;
 for (const k in K) {
@@ -93,6 +127,7 @@ const D = BQ.blocks.DEFS, fam = {
   'tab_*': ['bloc', 'params', 'plots', 'sim'], 'style_*': ['temporel', 'laplace', 'din'], 'meth_*': ['auto', 'rk4', 'euler'], 'dom_*': ['all'].concat(BQ.units.DOMAINS),
   'sf_*': [...new Set(Object.values(BQ.blocks.SRC_FIELDS).flat().map((x) => x[0]).filter((x) => x !== 'fT'))].concat(['f', 'T']),
   'dock_*': ['bottom', 'side'],
+  'ext_*': BQ.examples.topics.map((q) => q.id),
   'fx_*': ['sqrt', 'abs', 'sign', 'exp', 'ln', 'log10', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'min', 'max', 'mod', 'floor', 'ceil', 'round', 'step', 'ramp', 'u', 'un', 't', 'arith', 'pow', 'par', 'cmp', 'logic', 'pi', 'e', 'ex1', 'ex2', 'ex3', 'ex4', 'ex5', 'g_var', 'g_op', 'g_const', 'g_fn', 'g_ex'],
   'sh_*': ['steps', 'events', 'loops', 'methods', 'dt', 'auto', 'rk4', 'euler', 'auto_pro', 'rk4_pro', 'euler_pro', 'auto_con', 'rk4_con', 'euler_con'],
   'errs_*': ['undef', 'cycle', 'dup', 'unit', 'novalue', 'comma', 'syntax'],

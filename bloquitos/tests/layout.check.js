@@ -169,6 +169,8 @@ const SCREENS = [
   ['first visit: the tour is offered', async (pg) => { await pg.evaluate(() => { if (!document.getElementById('tourInvite')) throw new Error('not offered'); }); }, '#tourInvite', async (pg) => pg.evaluate(() => { BQ.tour.stop(); BQ.tour.invite(false); })],
   ['main', async () => {}, 'body'],
   ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => ['example ' + i, async (pg) => { await ex(pg, i); }, 'body']),
+  ...['cafe', 'maison', 'reservoir', 'communicants', 'niveau', 'passebas', 'passebas2', 'passebande', 'pi', 'proies'].map((id) => ['example ' + id, async (pg) => { await pg.evaluate((id) => { const A = BQ.app; A.load(BQ.examples.list().find((q) => q.id === id).build()); }, id); await pg.waitForTimeout(200); }, 'body']),
+  ...['meca', 'filt', 'eq'].map((id) => ['window: examples, topic ' + id, async (pg) => { await pg.evaluate((id) => { BQ.app.action('examples'); document.querySelector('[data-ext="' + id + '"]').click(); }, id); await pg.waitForTimeout(150); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())]),
   ...[0, 3, 4].map((i) => ['example ' + i + ', plots: time', async (pg) => { await ex(pg, i); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body']),
   ['plots: phase plane', async (pg) => { await ex(pg, 3); await tab(pg, 'plots', { plotTab: 'phase' }); }, 'body'],
   ['plots: time with a sweep', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.panel.toggleSweep('c')); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body'],

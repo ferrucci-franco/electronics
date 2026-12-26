@@ -234,7 +234,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg2.close();
   // tabs: an example opens in a tab of its own; the first diagram is still there
   const nt = await ev(() => BQ.app.tabs.length);
-  await pg.click('.hdr [data-act=examples]'); await wait(120); await pg.click('[data-example="4"]'); await wait(300);
+  await pg.click('.hdr [data-act=examples]'); await wait(120); await pg.click('[data-ext=therm]'); await wait(120); await pg.click('[data-example="4"]'); await wait(300);
   ok('an example opens in a new tab', await ev(() => BQ.app.S.model.blocks.length === 8 && !BQ.app.run.errors.length) && await ev(() => BQ.app.tabs.length) === nt + 1);
   await pg.click('#tabbar [data-ctab="' + (nt - 1) + '"]'); await wait(200);
   ok('back to the first tab: its diagram and its history', await ev(() => BQ.app.S.model.blocks.length === 4 && BQ.app.hist.undo.length > 5));
@@ -654,6 +654,18 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await p.tap('#sheetCtl [data-act=sheetdown]'); await p.waitForTimeout(300); { const q = await pos('v'); await p.touchscreen.tap(...q); await p.waitForTimeout(80); await p.touchscreen.tap(...q); await p.waitForTimeout(400); } a = await st();
     ok('phone: a double tap opens the settings too', a.sheet === 'half' && a.tab === 'bloc' && a.sel === 'v' && errs.length === 0, [a, errs]);
     await cz.close();
+  }
+  // ---- the examples by topic
+  await pg.goto(URL); await wait(800);
+  await ev(() => { localStorage.removeItem('bq.exTopic'); BQ.app.action('examples'); }); await wait(200);
+  {
+    const st = () => ev(() => ({ topics: document.querySelectorAll('#mbox [data-ext]').length, on: document.querySelector('#mbox [data-ext].on').dataset.ext, cards: [...document.querySelectorAll('#mbox .excard')].map((c) => BQ.examples.list()[+c.dataset.example].id).join() }));
+    const a = await st(); await pg.click('#mbox [data-ext=fluid]'); await wait(150); const b = await st();
+    ok('the examples are shown by topic: seven topics, the first one open', a.topics === 7 && a.on === 'meca' && a.cards === 'msd,ressort,pendule,frottement,deuxblocs,deuxmasses', a);
+    ok('a topic chosen shows its own examples', b.on === 'fluid' && b.cards === 'communicants,reservoir,niveau', b);
+    await pg.click('#mbox .excard:nth-child(2)'); await wait(700);
+    const v = await ev(() => ({ shut: document.getElementById('modal').hidden, name: BQ.app.S.model.name, ok: BQ.app.run.errors.length === 0 && !BQ.app.run.res.error })); ok('an example chosen there opens and runs', v.shut && v.name === 'Réservoir qui se vide' && v.ok, v);
+    await ev(() => BQ.app.action('examples')); await wait(150); ok('the window opens again on the topic last used', (await st()).on === 'fluid'); await pg.keyboard.press('Escape'); await wait(150);
   }
   // ---- the pure delay in continuous time
   await pg.goto(URL + '?ex=tempsmort'); await wait(1200);

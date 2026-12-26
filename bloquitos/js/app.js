@@ -502,10 +502,18 @@
   const closeMenu = () => { $('#menu').hidden = true; };
   app.modal = (html) => { $('#mbox').innerHTML = html; $('#modal').hidden = false; };
   app.closeModal = () => { $('#modal').hidden = true; $('#mbox').innerHTML = ''; };
-  function examplesWindow() {
-    const E = BQ.examples.list();
+  /** The examples by topic, as in the circuit simulator: a menu of the topics (on a phone, a row that scrolls
+   *  sideways), the examples of the chosen one beside it. It opens again on the topic last used. */
+  function examplesWindow(id) {
+    const E = BQ.examples.list(), T = BQ.examples.topics, last = id || LS.get('bq.exTopic'), cur = T.find((q) => q.id === last) || T[0];
+    const keep = document.querySelector('#mbox .extnav'), left = keep ? keep.scrollLeft : 0;
+    LS.set('bq.exTopic', cur.id);
     app.modal(`<div class="mhead"><h2>${esc(t('examples'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
-      <div class="exgrid">${E.map((e, i) => `<button class="excard" data-example="${i}"><b>${esc(e.title())}</b><span>${esc(e.desc())}</span></button>`).join('')}</div>`);
+      <div class="extwrap"><nav class="extnav" role="tablist">${T.map((q) => `<button type="button" role="tab" data-ext="${q.id}" aria-selected="${q === cur}" class="${q === cur ? 'on' : ''}"><span class="exti">${q.icon}</span><span class="extl">${esc(t('ext_' + q.id))}</span><span class="extn">${q.keys.length}</span></button>`).join('')}</nav>
+      <div class="exgrid" role="tabpanel">${cur.keys.map((k) => { const i = E.findIndex((e) => e.id === k), e = E[i]; return `<button class="excard" data-example="${i}"><b>${esc(e.title())}</b><span>${esc(e.desc())}</span></button>`; }).join('')}</div></div>`);
+    const nav = $('#mbox .extnav'), on = nav.querySelector('.on');
+    nav.scrollLeft = left;
+    if (nav.scrollWidth > nav.clientWidth) { const a = on.offsetLeft - nav.offsetLeft, b = a + on.offsetWidth; if (a < nav.scrollLeft + 24 || b > nav.scrollLeft + nav.clientWidth - 24) nav.scrollLeft = a - (nav.clientWidth - on.offsetWidth) / 2; }
   }
   async function shareWindow() {
     const url = await app.shareLink();
@@ -607,6 +615,8 @@
       const lg = e.target.closest('[data-lang]');
       if (lg) { app.setLang(lg.dataset.lang); if (inMenu) refillMenu(); else closeMenu(); return; }
       const ex = e.target.closest('[data-example]');
+      const ext = e.target.closest('[data-ext]');
+      if (ext) { examplesWindow(ext.dataset.ext); return; }
       if (ex) { app.closeModal(); app.openModel(BQ.examples.list()[+ex.dataset.example].build()); return; }
       const ta = e.target.closest('[data-tabact]');
       if (ta) {

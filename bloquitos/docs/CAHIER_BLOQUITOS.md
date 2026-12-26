@@ -1093,6 +1093,15 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   thermostat, frottement sec, **ressort à butée** (resorte no lineal F = k·(2·xmax/π)·tan(π·x/(2·xmax)): su
   rigidez crece y el alargamiento nunca pasa de xmax), **deux masses, trois ressorts** (dos paredes, fuerza en
   la primera masa, rozamiento viscoso c1 y c2 para que se detenga, en bloques) (los dos pedidos tras la prueba), deux masses couplées (ecuaciones).
+- **Ejemplos por tema** (pedido, 25/12, como en circuit-simulator): la ventana tiene un menú de siete temas a la
+  izquierda (en el teléfono, una fila que se desliza): Mécanique, Électrique, Thermique, Fluides, Filtres et
+  signaux, Régulation, Équations. Se abre en el último tema usado. Lista: `BQ.examples.topics` en `js/examples.js`;
+  un test exige que cada ejemplo esté en un tema y en uno solo. Diez ejemplos nuevos (27 en total):
+  `cafe`, `maison` (aire y paredes, cuatro días), `communicants`, `reservoir` (Torricelli), `niveau` (bomba
+  limitada), `passebas`, `passebas2` (factor Q), `passebande` (armónicos de una cuadrada), `pi`, `proies`
+  (Lotka–Volterra). Cada uno comparado con su solución conocida en `tests/examples.test.js`.
+  **No se agregan los sistemas de los ejercicios del curso** (bouilloire, barre chauffée, système thermique ouvert,
+  rail incliné, RLC à saturation): la app no debe dar su solución.
 - **Ronda del 23/12/2026, 10:47–10:54** (pedidos de Franco tras la prueba):
   - *Pellizco sobre un tracé*: en el trackpad (Ctrl + rueda) hace zoom de ese tracé alrededor del puntero, en
     los dos ejes, y la página ya no se agranda; los tracés temporales siguen con la x enlazada. Está en
@@ -1224,8 +1233,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (178 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (409 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/csv.test.js` (39), `tests/router.test.js` (12), `tests/layout.check.js` (127 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (413 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/csv.test.js` (39), `tests/router.test.js` (12), `tests/layout.check.js` (140 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 
