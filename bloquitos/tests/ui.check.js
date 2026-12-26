@@ -2,6 +2,7 @@
  * connect it, change values, write parameters, sweep, read the curves, undo, share.
  *
  *     node tests/ui.check.js
+ *     UI_PART=2 node tests/ui.check.js                          one of its three parts (as the deployment runs them, side by side)
  *     CHROME=/usr/bin/google-chrome node tests/ui.check.js     with a browser already on the machine
  *
  * Needs Playwright (npm i playwright && npx playwright install chromium). Status 1 when a check fails. */
@@ -15,6 +16,9 @@ const server = http.createServer((req, res) => {
   if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
   fs.readFile(file, (err, data) => { if (err) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' }); res.end(data); });
 });
+// The checks are cut in three parts, each of which starts from a page loaded anew, so that they can run side by
+// side (UI_PART=1, 2 or 3; without it, the three one after the other).
+const PARTS = 3, ONLY = +process.env.UI_PART || 0, part = (n) => !ONLY || ONLY === n;
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' + name + (info === undefined ? '' : '  ' + JSON.stringify(info))); } };
 
@@ -29,11 +33,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
   await pg.goto(URL); await pg.waitForTimeout(600);
   const ev = (f, a) => pg.evaluate(f, a), wait = (ms) => pg.waitForTimeout(ms);
+  const vp0 = pg.viewportSize();
   const center = (id) => ev((id) => { const r = document.querySelector('[data-b="' + id + '"] .shape').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id);
   const port = (kind, id, i) => ev(([kind, id, i]) => { const r = document.querySelector('.phit[data-' + kind + '="' + id + ':' + i + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, [kind, id, i]);
   const drag = async (a, b) => { await pg.mouse.move(a[0], a[1]); await pg.mouse.down(); await pg.mouse.move(b[0], b[1], { steps: 8 }); await pg.mouse.up(); await wait(70); };
   const pal = async (fam, i) => { await pg.click('#palFam [data-fam=' + fam + ']'); await pg.click('#palStrip [data-pal="' + i + '"]'); await wait(60); };
 
+  if (part(1)) {   // ======== part 1 of 3 (the lines of a part are not indented further: it is cut where the page is loaded anew)
   // ---- a first-order loop built from nothing: each block is chosen in the palette, then put down with a click
   await ev(() => BQ.app.action('new'));
   ok('« new » opens a tab', await ev(() => BQ.app.tabs.length) === 2);
@@ -338,7 +344,6 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const fam = await ev(() => [...document.querySelectorAll('#palFam button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
   ok('the five families stand two by two, the fifth across the last row', fam.length === 5 && fam[0][1] === fam[1][1] && fam[2][1] === fam[3][1] && fam[2][1] > fam[0][1] && fam[0][0] === fam[2][0] && fam[1][0] === fam[3][0] && fam[4][1] > fam[2][1] && fam[4][0] === fam[0][0], fam);
   const pbar = () => ev(() => { const b = document.getElementById('palBar'), t = document.getElementById('palThumb'), s = document.getElementById('palStrip'), r = b.getBoundingClientRect(), q = t.getBoundingClientRect(); return { off: b.classList.contains('off'), vis: getComputedStyle(b).visibility, h: r.height, tw: q.width, bw: r.width, tl: q.left - r.left, sl: s.scrollLeft, over: s.scrollWidth - s.clientWidth, y: r.top + r.height / 2, x: q.left + q.width / 2 }; });
-  const vp0 = pg.viewportSize();
   await pg.setViewportSize({ width: 1000, height: 700 }); await wait(300);
   let pb0 = await pbar();
   ok('more blocks than the strip shows: its scrollbar is there, with a thumb', pb0.over > 20 && !pb0.off && pb0.vis === 'visible' && pb0.h >= 6 && pb0.tw > 30 && pb0.tw < pb0.bw && pb0.tl < 1, pb0);
@@ -609,6 +614,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('#pbody [data-bpo="law:unif"]'); await wait(400);
   ok('« Uniforme »: minimum and maximum take the place of mean and σ, and every value stays between them', await ev(() => { const A = BQ.app, b = A.selBlock(), Y = A.run.res.Y[A.run.sys.signals.find((z) => z.block === b.id).idx]; return !!document.querySelector('#pbody [data-bp="lo"]') && !!document.querySelector('#pbody [data-bp="hi"]') && !document.querySelector('#pbody [data-bp="sigma"]') && Array.from(Y).every((v) => v >= -1 && v < 1) && A.run.errors.length === 0; }));
   ok('the new families of the palette: « Dynamique » has the derivative and the transfer function, « Discret » the delays and the hold', await ev(() => { const A = BQ.app, names = (f) => { A.S.family = f; A.renderPalette(); return [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title); }; const c = names('cont'), d = names('disc'); A.S.family = 'src'; A.renderPalette(); return c.join('|') === [BQ.t('bt_integ'), BQ.t('bt_deriv'), BQ.t('bt_tf'), BQ.t('bt_tdelay'), BQ.t('bt_ss')].join('|') && d.join('|') === [BQ.t('bt_delay'), BQ.t('bt_delayn'), BQ.t('bt_zoh')].join('|'); }));
+  }
+  if (part(2)) {   // ======== part 2 of 3
   // ---- phone and tablet: two fingers never zoom the page itself (js/nozoom.js), they still zoom the diagram
   for (const [dev, vw, vh] of [['phone', 393, 800], ['tablet', 820, 1180]]) {
     const cz = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), pz = await cz.newPage(), cdz = await cz.newCDPSession(pz);
@@ -877,6 +884,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pt.click('[data-lang=en]'); await pt.waitForTimeout(200); ok('the language changed during the tour: its text follows', await pt.evaluate(() => /Place a block/.test(document.getElementById('tour').textContent)) === true);
     await pt.click('#tabbar [data-ctab="0"]'); await pt.waitForTimeout(300); ok('another diagram shown: the tour gives way', await pt.evaluate(() => !BQ.tour.state().on && !document.querySelector('.tour, .tourring')) === true);
     await ct.close(); }
+  }
+  if (part(3)) {   // ======== part 3 of 3
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const pz = (id, dy) => ev(([id, dy]) => { const g = document.getElementById(id), r = g.getBoundingClientRect(), z = g._fullLayout._size, x0 = g._fullLayout.xaxis.range.slice(), y0 = g._fullLayout.yaxis.range.slice(); const px = r.left + z.l + 0.25 * z.w, py = r.top + z.t + 0.5 * z.h; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: dy, clientX: px, clientY: py }); g.dispatchEvent(e); return { stopped: e.defaultPrevented, x0, y0, x1: g._fullLayout.xaxis.range.slice(), y1: g._fullLayout.yaxis.range.slice() }; }, [id, dy]);
@@ -1334,9 +1343,10 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('an answer that cannot be read (offline, a 404 page) is not an error', await ev(async () => { document.documentElement.dataset.build = 'abc1234'; window.fetch = () => Promise.reject(new Error('offline')); const a = await BQ.update.check({ force: true }); window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('html')) }); const b = await BQ.update.check({ force: true }); window.fetch = () => Promise.resolve({ ok: false }); const c = await BQ.update.check({ force: true }); return a === 'none' && b === 'none' && c === 'none' && !document.getElementById('upd'); }));
   await pg.goto(URL + '?ex=msd&build=def5678&lang=fr'); await wait(900);
   ok('the version in the address of a reloaded page is taken out of it', await ev(() => !/build=/.test(location.search) && /ex=msd/.test(location.search) && /lang=fr/.test(location.search)), await ev(() => location.search));
+  }
   ok('every text has its translation', (await ev(() => [...BQ.missing])).length === 0, await ev(() => [...BQ.missing]));
   ok('no error in the page', errors.length === 0, errors.slice(0, 4));
   await browser.close(); server.close();
-  console.log(fails ? fails + ' FAILED of ' + count : 'ui: ' + count + ' checks passed');
+  console.log(fails ? fails + ' FAILED of ' + count : 'ui' + (ONLY ? ', part ' + ONLY + ' of ' + PARTS : '') + ': ' + count + ' checks passed');
   process.exit(fails ? 1 : 0);
 })();

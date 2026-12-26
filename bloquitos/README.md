@@ -62,7 +62,10 @@ Los dos últimos necesitan Playwright (`npm i playwright && npx playwright insta
 `CHROME=/usr/bin/google-chrome` para usar un navegador ya instalado). Los cuatro corren en
 `.github/workflows/deploy-pages.yml` antes de cada publicación: una falla de los dos primeros detiene la
 publicación de todo el sitio; los dos de navegador por ahora solo avisan (`continue-on-error`, a quitar cuando
-hayan pasado varias veces en la CI). Los gestos de los gráficos se verifican con
+hayan pasado varias veces en la CI). Allí corren en paralelo, un trabajo cada uno: `ui.check.js` en sus tres
+partes (`UI_PART=1`, `2` o `3`; cada parte arranca de una página recién cargada) y `layout.check.js` un tamaño
+por trabajo (`node tests/layout.check.js phone`). Una sección nueva de `ui.check.js` va en la parte más corta, y
+no usa nada que haya dejado una parte anterior. Los gestos de los gráficos se verifican con
 `.claude/skills/plot-interactions/scripts/check-plot-interactions.js <url>/bloquitos/?tab=plots gT0 gT1`
 (y `…/?tab=plots&plot=phase&ex=pendule gP` para el plano de fase).
 

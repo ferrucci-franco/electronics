@@ -15,32 +15,38 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+# The checks run side by side, one job each, and the site is assembled and published once they are done:
+#
+#   dcs         circuit-simulator: numerical tests, then its layout check          a fault stops the publication
+#   bq-tests    bloquitos: numerical tests, examples and texts                     a fault stops the publication
+#   bq-ui       bloquitos: tests/ui.check.js, its three parts (UI_PART)            a fault is reported
+#   bq-layout   bloquitos: tests/layout.check.js, one job for each screen size     a fault is reported
+#
+# A browser check is skipped when this very version of the app (its git tree) has already passed it, so a
+# change to another app does not pay for it.
 jobs:
-  build:
+  # circuit-simulator: its numerical tests and its layout check (tests/layout.check.js: every screen in a
+  # real browser, at the sizes of a phone, a tablet and a desktop, in the three languages).
+  dcs:
+    name: Circuit simulator - tests and layout
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0   # historique complet : commit du dernier changement de chaque app
 
-      # circuit-simulator: its numerical tests and its layout check (tests/layout.check.js: every screen in a
-      # real browser, at the sizes of a phone, a tablet and a desktop, in the three languages). A fault stops
-      # the job here: nothing is published, the site stays as it was. Skipped when this very version of the
-      # app (its git tree) has already passed, so a change to another app does not pay for it.
-      - name: Circuit simulator - version of the app
-        id: dcs
+      - name: Version of the app
+        id: tree
         run: echo "tree=$(git rev-parse HEAD:circuit-simulator)" >> "$GITHUB_OUTPUT"
 
-      - name: Circuit simulator - has this version already passed its checks?
-        id: dcs-passed
+      - name: Has this version already passed its checks?
+        id: passed
         uses: actions/cache@v4
         with:
           path: ~/.dcs-checks-passed
-          key: dcs-checks-passed-${{ steps.dcs.outputs.tree }}
+          key: dcs-checks-passed-${{ steps.tree.outputs.tree }}
 
-      - name: Circuit simulator - numerical tests
-        if: steps.dcs-passed.outputs.cache-hit != 'true'
+      - name: Numerical tests
+        if: steps.passed.outputs.cache-hit != 'true'
         working-directory: circuit-simulator
         run: |
           for t in tests/*.test.js; do
@@ -48,8 +54,8 @@ jobs:
             node "$t"
           done
 
-      - name: Circuit simulator - layout check (phone, tablet and desktop sizes, three languages)
-        if: steps.dcs-passed.outputs.cache-hit != 'true'
+      - name: Layout check (phone, tablet and desktop sizes, three languages)
+        if: steps.passed.outputs.cache-hit != 'true'
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
@@ -60,7 +66,7 @@ jobs:
           node tests/layout.check.js || node tests/layout.check.js --shots "$RUNNER_TEMP/layout-shots"
           mkdir -p ~/.dcs-checks-passed && date > ~/.dcs-checks-passed/ok
 
-      - name: Circuit simulator - screenshots of the screens with a fault
+      - name: Screenshots of the screens with a fault
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -68,22 +74,15 @@ jobs:
           path: ${{ runner.temp }}/layout-shots
           if-no-files-found: ignore
 
-      # bloquitos: the same pattern. Numerical tests, examples and texts, then two checks in a real browser
-      # (tests/ui.check.js: build, connect, type, sweep, undo with the mouse and the keyboard;
-      # tests/layout.check.js: every screen at five sizes, in the three languages).
-      - name: Bloquitos - version of the app
-        id: bq
-        run: echo "tree=$(git rev-parse HEAD:bloquitos)" >> "$GITHUB_OUTPUT"
+  # bloquitos: numerical tests, examples and texts (a few seconds: always run).
+  bq-tests:
+    name: Bloquitos - numerical tests, examples and texts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Bloquitos - has this version already passed its checks?
-        id: bq-passed
-        uses: actions/cache@v4
-        with:
-          path: ~/.bq-checks-passed
-          key: bq-checks-passed-${{ steps.bq.outputs.tree }}
-
-      - name: Bloquitos - numerical tests, examples and texts
-        if: steps.bq-passed.outputs.cache-hit != 'true'
+      - name: Numerical tests, examples and texts
         working-directory: bloquitos
         run: |
           for t in tests/*.test.js; do
@@ -91,31 +90,105 @@ jobs:
             node "$t"
           done
 
-      # (the browser checks of this app are new: for now a fault is reported, with screenshots, but does not
-      # stop the publication of the site. Remove continue-on-error once they have been green here for a while.)
-      - name: Bloquitos - checks in a browser (use with mouse and keyboard, layout at five sizes in three languages)
-        if: steps.bq-passed.outputs.cache-hit != 'true'
-        continue-on-error: true
+  # bloquitos, in a real browser: tests/ui.check.js (build, connect, type, sweep, undo with the mouse and the
+  # keyboard), cut in three parts that each start from a page loaded anew.
+  # (The browser checks of this app are new: for now a fault is reported — the job is red, with screenshots for
+  # the layout — but does not stop the publication of the site. Remove continue-on-error here and in bq-layout,
+  # and add the two jobs to the condition of « build », once they have been green here for a while.)
+  bq-ui:
+    name: Bloquitos - use with mouse and keyboard (${{ matrix.part }}/3)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Version of the app
+        id: tree
+        run: echo "tree=$(git rev-parse HEAD:bloquitos)" >> "$GITHUB_OUTPUT"
+
+      - name: Has this version already passed this check?
+        id: passed
+        uses: actions/cache@v4
+        with:
+          path: ~/.bq-checks-passed
+          key: bq-ui-${{ matrix.part }}-passed-${{ steps.tree.outputs.tree }}
+
+      - name: Use with mouse and keyboard, part ${{ matrix.part }} of 3
+        if: steps.passed.outputs.cache-hit != 'true'
+        env:
+          UI_PART: ${{ matrix.part }}
         run: |
-          if [ ! -x "$RUNNER_TEMP/pw/node_modules/.bin/playwright" ]; then
-            npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
-            "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
-          fi
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          cd bloquitos
+          # (a fault found twice is a fault; once only, the machine was slow)
+          node tests/ui.check.js || node tests/ui.check.js
+          mkdir -p ~/.bq-checks-passed && date > ~/.bq-checks-passed/ok
+
+  # bloquitos, in a real browser: tests/layout.check.js (every screen, in the three languages), one job for
+  # each of its five sizes.
+  bq-layout:
+    name: Bloquitos - layout (${{ matrix.size }})
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [se, phone, land, tablet, desk]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Version of the app
+        id: tree
+        run: echo "tree=$(git rev-parse HEAD:bloquitos)" >> "$GITHUB_OUTPUT"
+
+      - name: Has this version already passed this check?
+        id: passed
+        uses: actions/cache@v4
+        with:
+          path: ~/.bq-checks-passed
+          key: bq-layout-${{ matrix.size }}-passed-${{ steps.tree.outputs.tree }}
+
+      - name: Layout at the size « ${{ matrix.size }} », three languages
+        if: steps.passed.outputs.cache-hit != 'true'
+        env:
+          SIZE: ${{ matrix.size }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
           mkdir -p "$RUNNER_TEMP/bq-shots"
           cd bloquitos
           # (a fault found twice is a fault; once only, the machine was slow)
-          node tests/ui.check.js || node tests/ui.check.js
-          node tests/layout.check.js || node tests/layout.check.js --shots "$RUNNER_TEMP/bq-shots"
+          node tests/layout.check.js "$SIZE" || node tests/layout.check.js "$SIZE" --shots "$RUNNER_TEMP/bq-shots"
           mkdir -p ~/.bq-checks-passed && date > ~/.bq-checks-passed/ok
 
-      - name: Bloquitos - screenshots of the screens with a fault
-        if: always() && steps.bq-passed.outputs.cache-hit != 'true'
+      - name: Screenshots of the screens with a fault
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: bloquitos-layout-faults
+          name: bloquitos-layout-faults-${{ matrix.size }}
           path: ${{ runner.temp }}/bq-shots
           if-no-files-found: ignore
+
+  # The site: assembled and handed to Pages once every check is done, and only if those that stop the
+  # publication passed (a fault there: nothing is published, the site stays as it was).
+  build:
+    needs: [dcs, bq-tests, bq-ui, bq-layout]
+    if: ${{ !cancelled() && needs.dcs.result == 'success' && needs.bq-tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # historique complet : commit du dernier changement de chaque app
 
       - name: Assemble Pages site
         run: |
@@ -167,6 +240,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
