@@ -801,8 +801,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pt.waitForTimeout(300); okc = okc && await clear();
     if (touch) { await tap(...await ring(0)); await pt.waitForTimeout(900); ok(dev + ': the curve stays in view until « Suivant »', await step() === 'curve' && await pt.evaluate(() => BQ.app.S.tab === 'plots') === true); okc = okc && await clear(); }
     await pt.click('[data-tour=next]'); await until('block'); await pt.waitForTimeout(300); okc = okc && await clear();
-    { const a = await ring(0); await tap(...a); await pt.waitForTimeout(80); await tap(...a); }
-    ok(dev + ': the double click on the step opens its settings, the field to change is in view', await until('value') === true && await pt.evaluate(() => { const f = document.querySelector('#pbody [data-bp="after"]').getBoundingClientRect(), b = document.getElementById('pbody').getBoundingClientRect(); return f.top >= b.top - 1 && f.bottom <= b.bottom + 1; }) === true, await step());
+    { const a = await ring(0); await tap(...a); if (touch) { await pt.waitForTimeout(400); okc = okc && await clear(); await tap(...await ring(0)); } else { await pt.waitForTimeout(80); await tap(...a); } }      // (phone: the block, then « Réglages », where the ring has moved)
+    ok(dev + ': the double click on the step (phone: a tap, then « Réglages ») opens its settings, the field to change is in view', await until('value') === true && await pt.evaluate(() => { const f = document.querySelector('#pbody [data-bp="after"]').getBoundingClientRect(), b = document.getElementById('pbody').getBoundingClientRect(); return f.top >= b.top - 1 && f.bottom <= b.bottom + 1; }) === true, await step());
     await pt.waitForTimeout(300); okc = okc && await clear();
     await pt.fill('#pbody [data-bp="after"]', '3'); await pt.evaluate(() => document.activeElement.blur());
     ok(dev + ': the value typed, the ramp is three times as steep', await until('tabs') === true && await pt.evaluate(() => { const r = BQ.app.run.res, i = BQ.app.run.sys.signals.find((q) => q.name === 'x').idx; return Math.abs(r.Y[i][r.t.length - 1] - 12) < 1e-6; }) === true, await step());

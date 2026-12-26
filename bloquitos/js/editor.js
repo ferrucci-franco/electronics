@@ -724,7 +724,8 @@
       if (g.shift) { const k = s.sel.findIndex((x) => x.b === h.b); if (k >= 0) s.sel.splice(k, 1); else s.sel.push({ b: h.b }); A.refresh(); }
       else {
         // a second click on the same block within a moment: its properties (the panel comes back if it was put away)
-        const now = performance.now(), dbl = lastBlk && lastBlk.id === h.b && now - lastBlk.t < 420;
+        // (the instants of the touches themselves: on a slow phone the redraw after the first one delays the second)
+        const now = e && e.timeStamp ? e.timeStamp : performance.now(), dbl = lastBlk && lastBlk.id === h.b && now - lastBlk.t < 420;
         lastBlk = dbl ? null : { id: h.b, t: now };
         if (dbl) A.openBlock(h.b, !g.touch); else A.select({ b: h.b }, { keepTab: A.phone() });              // (on a phone the panel does not come up by itself)
       }
