@@ -609,7 +609,7 @@
       <div class="kv" data-live="simstats">${res ? `<span>${esc(t('sim_stats'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></span><b>${esc(t('sim_statsv', res.stats.steps, t(res.events.length === 1 ? 'sim_ev1' : 'sim_evn', res.events.length), BQ.fmt(run.ms, 2)))}</b>` : ''}</div>
       <div class="kv" data-live="simloops">${res && res.stats.loopSolves ? `<span>${esc(t('sim_loops'))}</span><b>${esc(t(run.sys.loops.length === 1 ? 'sim_loopv1' : 'sim_loopvn', run.sys.loops.length, BQ.fmt(res.stats.loopIters / res.stats.loopSolves, 2)))}</b>` : ''}</div>
       <div data-live="dyn">${dyn}</div>
-      <div class="card"><h3>${esc(t('sim_export'))}</h3><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button><button class="btn" data-act="save">${esc(t('m_save'))}</button><button class="btn" data-act="share">${esc(t('m_share'))}</button></div></div>
+      <div class="card"><h3>${esc(t('sim_export'))}</h3><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button><button class="btn" data-act="unditas">${esc(t('m_unditas'))} ↗</button><button class="btn" data-act="save">${esc(t('m_save'))}</button><button class="btn" data-act="share">${esc(t('m_share'))}</button></div></div>
     </div>`;
   };
   panel.on('click', (e) => {

@@ -440,15 +440,20 @@
       return JSON.parse(new TextDecoder().decode(raw));
     } catch (e) { return null; }
   };
-  app.csv = () => {
+  /** The curves as a CSV file { name, text, note } — or nothing, and it is said, when there is no result. */
+  app.csvFile = () => {
     const r = app.shown();
-    if (!r || !r.res) { app.toast(t('csv_none')); return; }
+    if (!r || !r.res) { app.toast(t('csv_none')); return null; }
     // a sweep: every curve of every run, one object per value of the parameter (js/csv.js)
     const o = { signals: app.signals(), res: r.res };
     if (r.runs) { o.runs = r.runs; o.key = r.sw.key; o.unit = r.sw.L.unitSrc; }
-    download(fileBase() + (r.runs ? '_' + r.sw.key : '') + '.csv', '\uFEFF' + BQ.csv.text(o), 'text/csv');
-    if (r.runs) { const n = r.runs.filter((q) => q.res).length; app.toast(t('csv_sweep', n, r.sw.key) + (n < r.runs.length ? ' ' + t('csv_sweepmiss', r.runs.length - n) : '')); }
+    let note = '';
+    if (r.runs) { const n = r.runs.filter((q) => q.res).length; note = t('csv_sweep', n, r.sw.key) + (n < r.runs.length ? ' ' + t('csv_sweepmiss', r.runs.length - n) : ''); }
+    return { name: fileBase() + (r.runs ? '_' + r.sw.key : '') + '.csv', text: '\uFEFF' + BQ.csv.text(o), note };
   };
+  app.csv = () => { const f = app.csvFile(); if (!f) return; download(f.name, f.text, 'text/csv'); if (f.note) app.toast(f.note); };
+  /** The same file, opened in unditas.com without a download (js/unditas.js). */
+  app.unditas = () => { const f = app.csvFile(); if (f) BQ.unditas.send(f); };
 
   // ---------------------------------------------------------------------------------------------------
   // Menus and windows
@@ -458,7 +463,7 @@
     const item = (act, label, on) => `<button data-act="${act}" class="${on ? 'on' : ''}">${esc(label)}</button>`;
     const sep = '<hr>';
     return item('examples', t('examples')) + item('tour', t('m_tour')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
-      + item('share', t('m_share')) + item('csv', t('m_csv')) + sep
+      + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
       + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values')) + item('player', (S.lay.player ? '☑ ' : '☐ ') + t('m_player'))
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
@@ -543,6 +548,8 @@
     else if (act === 'share') shareWindow();
     else if (act === 'copylink') { try { navigator.clipboard.writeText(app._shareUrl); app.toast(t('copied')); } catch (e) { /* no clipboard */ } }
     else if (act === 'csv') app.csv();
+    else if (act === 'unditas') app.unditas();
+    else if (act === 'undcsv') { app.closeModal(); app.csv(); }
     else if (act === 'theme') { const h = document.documentElement, dark = !h.classList.contains('dark'); h.classList.toggle('dark', dark); h.classList.toggle('light', !dark); LS.set('bq.theme', dark ? 'dark' : 'light'); app.refresh(); }
     else if (act.startsWith('style:')) app.edit(t('m_style'), () => { m.ui.style = act.slice(6); }, null, { hard: true }), app.renderPalette();
     else if (act === 'player') app.setPlayer(!S.lay.player);

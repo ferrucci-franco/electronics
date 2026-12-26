@@ -191,6 +191,7 @@ const SCREENS = [
   ['connecting', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = []; BQ.app.S.connect = { from: ['b5', 0] }; BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.connect = null; BQ.app.refresh(); })],
   ['unit search', async (pg) => { await sel(pg, 'b4'); await pg.evaluate(() => { BQ.app.S.ed.unitOpen = true; BQ.app.S.ed.unitQ = 'pres'; BQ.panel.render(); }); }, panelRoot, async (pg) => pg.evaluate(() => { BQ.app.S.ed.unitOpen = false; })],
   ['menu', async (pg) => { await pg.evaluate(() => document.querySelector('[data-menu=main]').click()); }, '#menu'],
+  ['window: unditas could not be opened', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const o = window.open; window.open = () => null; BQ.app.action('unditas'); window.open = o; }); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
   ['menu, with the page behind', async (pg) => { await pg.evaluate(() => document.querySelector('[data-menu=main]').click()); }, 'body'],
   ['three tabs', async (pg) => { await pg.evaluate(() => { BQ.app.newTab(BQ.examples.list()[7].build()); BQ.app.newTab(BQ.examples.list()[6].build()); }); }, 'body'],
   ['closing a tab', async (pg) => { await pg.evaluate(() => BQ.app.closeTab(BQ.app.tabIdx)); }, '#mbox', async (pg) => pg.evaluate(() => { BQ.app.closeModal(); while (BQ.app.tabs.length > 1) { BQ.app.S.model.blocks = []; BQ.app.closeTab(BQ.app.tabIdx); } BQ.app.load(BQ.examples.list()[0].build()); })],

@@ -895,8 +895,19 @@ puntos para tracés y exportes.
   instantes y cada corrida llena los suyos. El archivo se llama `<esquema>_<parámetro>.csv`.
 - **`.mat`** (formato que leen unditas y `read_mat.py`, a partir de `guide-om-result.js`), unidad entre
   corchetes en la descripción; con barrido, la corrida resaltada.
-- Después: «Ouvrir dans unditas» (hace falta un receptor `postMessage` en unditas, tarea aparte en
-  `timeseries-explorer` con sus propias reglas).
+- **«Ouvrir dans unditas»** **[F]** (26/12/2026, pedido de Franco: «abrir en unditas las curvas, con un solo
+  botón»; `js/unditas.js`): en la pestaña Simulation y en el menú. Las curvas se abren en unditas.com sin
+  descargar ni elegir ningún archivo: es **el mismo CSV** que «Exporter les courbes», con el mismo nombre, así que
+  el resultado es el de cargarlo a mano (nombres, unidades, un objeto por valor del barrido). Va de pestaña a
+  pestaña con `postMessage`: no pasa por ningún servidor ni queda en ninguna dirección. Apretar otra vez después
+  de cambiar la simulación no pierde nada: se reutiliza la pestaña `unditas` sin recargar su página (por eso
+  nunca se le da una dirección a una pestaña que ya existe) y unditas abre el archivo nuevo al lado, como
+  `nombre (2).csv`. unditas solo escucha a `ferrucci-lab.com`; Bloquitos solo a `www.unditas.com` y a la pestaña
+  que abrió. El archivo queda pendiente hasta que unditas dice «loaded» y se manda en cada «ready» (su página
+  puede recargarse sola, y un teléfono puede dormir esta pestaña). Si unditas no responde en 20 s, si el navegador
+  no abre la pestaña o si unditas no puede abrir el archivo, una ventana lo dice y ofrece el CSV como antes.
+  Los mensajes y el lado de unditas: `docs/open-from-another-app.md` en `timeseries-explorer`. Sin probar en un
+  iPhone real: Safari puede dormir la pestaña de Bloquitos en cuanto unditas pasa al frente.
 
 ## 13. Validación
 
@@ -931,7 +942,7 @@ Cada fase: tests al día, layout check, README al día, merge a `main`.
 | 6 | Visita guiada, ejemplos por tema, quiz opcional | capítulos en los tres idiomas | — |
 
 Después del curso: bloques discretos y PID discreto, cables vectoriales, subsistemas, Fonction de transfert,
-«Ouvrir dans unditas», barrido de dos parámetros, Verlet, 3D.
+barrido de dos parámetros, Verlet, 3D. («Ouvrir dans unditas» está hecho: §12.)
 
 ## 15. Decisiones de Franco y lo que queda abierto
 
@@ -1085,7 +1096,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   algo salta, la muestra es el valor después del salto. El solver sigue deteniéndose exactamente en cada
   discontinuidad; los instantes de los eventos quedan aparte. El CSV sale con ese mismo Δt.
 - **Archivos**: guardado automático en el navegador, `.bloquitos.json`, enlace compartible con QR, CSV (con
-  barrido, todas las curvas, un objeto de unditas por valor). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?plot=phase` el
+  barrido, todas las curvas, un objeto de unditas por valor), «Ouvrir dans unditas» (ese mismo CSV, abierto en unditas.com con un clic). `?ex=pendule` abre un ejemplo; `?tab=plots` una pestaña del panel; `?plot=phase` el
   plano de fase; `?lang=es` un idioma.
 - **Estilos** Temporel, Laplace y DIN; claro / oscuro; FR · EN · ES; pantalla completa; sin conexión después
   de la primera visita (service worker).
@@ -1233,8 +1244,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   service worker es ahora el de la versión (ya no hay que cambiarlo a mano).
 - **Tests**: `tests/engine.test.js` (178 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
-  copia publicada y decisión del aviso), `tests/ui.check.js` (413 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/csv.test.js` (39), `tests/router.test.js` (12), `tests/layout.check.js` (140 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  copia publicada y decisión del aviso), `tests/ui.check.js` (425 verificaciones con ratón,
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/csv.test.js` (39), `tests/unditas.test.js` (25), `tests/router.test.js` (12), `tests/layout.check.js` (141 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
 
@@ -1243,7 +1254,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
 - La vista Mesures / Balayage del §5.7 (hecha y luego quitada a pedido de Franco: ver 16.1, Tracés).
 - Propagación de unidades por los cables y sus avisos (§7.4): la dimensión se verifica en Paramètres; la unidad
   de la salida de un bloque es una etiqueta que escribe el usuario.
-- Export `.mat` y «Ouvrir dans unditas» (§12).
+- Export `.mat` (§12).
 - Quiz (fase 6).
 - PID discreto y función de transferencia en z, varios períodos de muestreo, cables
   vectoriales (§9.3), subsistemas, barrido de dos parámetros. (Fonction de transfert, Dérivée, bloques

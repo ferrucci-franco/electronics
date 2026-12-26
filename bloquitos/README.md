@@ -39,6 +39,7 @@ los tests.
 | `sw.js` | Service worker: red primero, caché si no hay red |
 | `js/update.js` | Aviso «hay una versión nueva» con Recargar / Más tarde (compara `<html data-build>` con `version.json`) |
 | `js/csv.js` | Curvas en CSV; con un barrido, todas las corridas, un objeto de unditas por valor (`k = 10 N/m.x [m]`) |
+| `js/unditas.js` | «Ouvrir dans unditas»: ese mismo CSV pasa a una pestaña de unditas.com con `postMessage`, sin descarga ni servidor; si falla, ofrece el CSV |
 | `js/tour.js` | Visita guiada (primera visita, menú, `?tour=1`) |
 | `js/nozoom.js` | En pantalla táctil, dos dedos (o un doble toque) nunca hacen zoom de la página entera; siguen haciendo zoom del esquema y de los tracés |
 | `tools/stamp.js` | Escribe la versión (commit) en la copia publicada: lo llama `deploy-pages.yml`; el código del repo no lleva versión |

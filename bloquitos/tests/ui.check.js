@@ -779,6 +779,59 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('… each column holds the curve of its own run', [10, 20.5, 40].every((k, j) => Math.abs(+row[H.indexOf('k = ' + k + ' N/m.x [m]')] - v[j]) <= 1e-9 * Math.abs(v[j])), [v]);
     ok('… and it is said what the file holds', await ev(() => /3 valeurs de k/.test(document.body.textContent)) === true);
   }
+  // ---- « Ouvrir dans unditas »: the same file, handed to a tab of unditas (js/unditas.js). unditas.com is played
+  //      here by a page that answers as it does (timeseries-explorer, docs/open-from-another-app.md)
+  {
+    const FAKE = `<!doctype html><title>unditas</title><script>
+      window.got = []; window.mode = '';
+      const say = (e, m) => e.source.postMessage(m, e.origin);
+      addEventListener('message', (e) => { const d = e.data; window.got.push({ origin: e.origin, type: d.type, v: d.v, id: d.id, name: d.name, text: d.text });
+        if (window.mode === 'deaf') return;
+        if (d.type === 'unditas:ping') say(e, { type: 'unditas:ready', v: 1 });
+        if (d.type === 'unditas:open') { say(e, { type: 'unditas:received', id: d.id }); say(e, window.mode === 'refuse' ? { type: 'unditas:error', id: d.id, reason: 'failed' } : { type: 'unditas:loaded', id: d.id, name: window.mode === 'second' ? d.name.replace('.csv', ' (2).csv') : d.name }); } });
+      if (opener) opener.postMessage({ type: 'unditas:ready', v: 1 }, '*');
+    <\/script>`;
+    await ctx.route('https://www.unditas.com/**', (r) => r.fulfill({ contentType: 'text/html', body: FAKE }));
+    await ev(() => { BQ.app.S.tab = 'sim'; BQ.app.refresh(); }); await wait(150);
+    const file = await ev(() => BQ.app.csvFile()), toast = () => ev(() => document.querySelector('#toast').textContent), box = () => ev(() => { const m = document.querySelector('#modal'); return m.hidden ? '' : document.querySelector('#mbox').textContent.replace(/\s+/g, ' ').trim(); });
+    ok('the Simulation tab and the menu offer « Ouvrir dans unditas »', await ev(() => { document.querySelector('[data-menu=main]').click(); const n = document.querySelectorAll('.simtab [data-act=unditas]').length + document.querySelectorAll('#menu [data-act=unditas]').length; document.querySelector('[data-menu=main]').click(); return n; }) === 2);
+    const [un] = await Promise.all([ctx.waitForEvent('page'), pg.click('.simtab [data-act=unditas]')]);
+    await pg.waitForFunction(() => /ouvertes dans unditas/.test(document.querySelector('#toast').textContent), null, { timeout: 15000 }).catch(() => {});
+    const got = await un.evaluate(() => window.got);
+    ok('one click: a tab of unditas.com, opened to receive', un.url() === 'https://www.unditas.com/#receive', un.url());
+    ok('… it is sent the file « Exporter les courbes » writes, under the same name, and nothing else', got.length === 1 && got[0].type === 'unditas:open' && got[0].v === 1 && got[0].name === file.name && got[0].text === file.text && /_k\.csv$/.test(got[0].name) && got[0].text.charCodeAt(0) === 0xFEFF && got[0].origin === URL.slice(0, -1), got.map((g) => [g.type, g.name, g.origin]));
+    ok('… and it is said that the curves are open there', (await toast()) === 'Courbes ouvertes dans unditas : ' + file.name && await ev(() => BQ.unditas.pending()) === null, await toast());
+    // again: the same tab, its page not loaded again; unditas says under which name it opened the second file
+    await un.evaluate(() => { window.mark = 1; window.mode = 'second'; });
+    await pg.click('.simtab [data-act=unditas]'); await wait(400);
+    const got2 = await un.evaluate(() => window.got);
+    ok('pressed again: the same tab, whose page is not loaded again', ctx.pages().length === 2 && await un.evaluate(() => window.mark) === 1 && got2.length === 3 && got2[1].type === 'unditas:ping' && got2[2].type === 'unditas:open' && got2[2].id !== got2[0].id, got2.map((g) => g.type));
+    ok('… the name unditas gave it is the one shown', (await toast()) === 'Courbes ouvertes dans unditas : ' + file.name.replace('.csv', ' (2).csv'), await toast());
+    // unditas cannot open it: said, and the CSV offered as before
+    await un.evaluate(() => { window.mode = 'refuse'; });
+    await pg.click('.simtab [data-act=unditas]'); await wait(400);
+    ok('unditas could not open the curves: a window says so and offers the CSV', /unditas n'a pas pu ouvrir les courbes\./.test(await box()) && /Télécharger le CSV/.test(await box()), await box());
+    const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#mbox [data-act=undcsv]')]);
+    ok('… « Télécharger le CSV » gives the file and closes the window', dl.suggestedFilename() === file.name && (await box()) === '');
+    // unditas does not answer: said after the time limit; when it answers after all, the file goes and the window closes
+    await un.evaluate(() => { window.mode = 'deaf'; });
+    await ev(() => { BQ.unditas.SILENT_MS = 500; });
+    await pg.click('.simtab [data-act=unditas]'); await wait(900);
+    ok('no answer: a window says so, and the file is kept', /unditas n'a pas répondu\./.test(await box()) && await ev(() => BQ.unditas.pending().phase) === 'silent', await box());
+    await un.evaluate(() => { window.mode = ''; opener.postMessage({ type: 'unditas:ready', v: 1 }, '*'); }); await wait(400);
+    ok('… it answers at last: the file is sent, the window closes', (await box()) === '' && await ev(() => BQ.unditas.pending()) === null && (await un.evaluate(() => window.got.filter((g) => g.type === 'unditas:open').length)) === 4, await un.evaluate(() => window.got.map((g) => g.type)));
+    // a message that does not come from unditas changes nothing
+    await ev(() => { BQ.unditas.SILENT_MS = 20000; });
+    await un.evaluate(() => { window.mode = 'deaf'; }); await pg.click('.simtab [data-act=unditas]'); await wait(300);
+    await ev(() => { const p = BQ.unditas.pending(); window.postMessage({ type: 'unditas:loaded', id: p.id, name: 'x.csv' }, '*'); }); await wait(200);
+    ok('an answer that does not come from the tab of unditas is not listened to', await ev(() => BQ.unditas.pending().phase) === 'wait');
+    await un.close();
+    // the browser refuses the tab
+    await ev(() => { const o = window.open; window.open = () => null; BQ.app.action('unditas'); window.open = o; }); await wait(150);
+    ok('the browser refuses the tab: said, with the CSV', /Le navigateur a refusé d'ouvrir unditas\./.test(await box()) && await ev(() => BQ.unditas.pending()) === null, await box());
+    await ev(() => BQ.app.closeModal());
+    await ctx.unroute('https://www.unditas.com/**');
+  }
   // ---- guided tour (js/tour.js)
   for (const [dev, vw, vh, touch] of [['computer', 1366, 768, false], ['phone', 390, 700, true]]) {
     const ct = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' }), pt = await ct.newPage(), errs = [];
