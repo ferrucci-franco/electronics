@@ -17,7 +17,8 @@ concurrency:
 
 # The checks run side by side, one job each, and the site is assembled and published once they are done:
 #
-#   dcs         circuit-simulator: numerical tests, then its layout check          a fault stops the publication
+#   dcs-tests   circuit-simulator: numerical tests                                 a fault stops the publication
+#   dcs-layout  circuit-simulator: tests/layout.check.js, one job for each size    a fault stops the publication
 #   bq-tests    bloquitos: numerical tests, examples and texts                     a fault stops the publication
 #   bq-ui       bloquitos: tests/ui.check.js, its three parts (UI_PART)            a fault is reported
 #   bq-layout   bloquitos: tests/layout.check.js, one job for each screen size     a fault is reported
@@ -25,11 +26,31 @@ concurrency:
 # A browser check is skipped when this very version of the app (its git tree) has already passed it, so a
 # change to another app does not pay for it.
 jobs:
-  # circuit-simulator: its numerical tests and its layout check (tests/layout.check.js: every screen in a
-  # real browser, at the sizes of a phone, a tablet and a desktop, in the three languages).
-  dcs:
-    name: Circuit simulator - tests and layout
+  # circuit-simulator: its numerical tests (under a minute: always run).
+  dcs-tests:
+    name: Circuit simulator - numerical tests
     runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Numerical tests
+        working-directory: circuit-simulator
+        run: |
+          for t in tests/*.test.js; do
+            echo "== $t"
+            node "$t"
+          done
+
+  # circuit-simulator, in a real browser: tests/layout.check.js (every screen, in the three languages), one job
+  # for each of its five sizes.
+  dcs-layout:
+    name: Circuit simulator - layout (${{ matrix.size }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [se, phone, land, tablet, desk]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,24 +59,17 @@ jobs:
         id: tree
         run: echo "tree=$(git rev-parse HEAD:circuit-simulator)" >> "$GITHUB_OUTPUT"
 
-      - name: Has this version already passed its checks?
+      - name: Has this version already passed this check?
         id: passed
         uses: actions/cache@v4
         with:
           path: ~/.dcs-checks-passed
-          key: dcs-checks-passed-${{ steps.tree.outputs.tree }}
+          key: dcs-layout-${{ matrix.size }}-passed-${{ steps.tree.outputs.tree }}
 
-      - name: Numerical tests
+      - name: Layout at the size « ${{ matrix.size }} », three languages
         if: steps.passed.outputs.cache-hit != 'true'
-        working-directory: circuit-simulator
-        run: |
-          for t in tests/*.test.js; do
-            echo "== $t"
-            node "$t"
-          done
-
-      - name: Layout check (phone, tablet and desktop sizes, three languages)
-        if: steps.passed.outputs.cache-hit != 'true'
+        env:
+          SIZE: ${{ matrix.size }}
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
@@ -63,14 +77,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/layout-shots"
           cd circuit-simulator
           # (a fault found twice is a fault; once only, the machine was slow)
-          node tests/layout.check.js || node tests/layout.check.js --shots "$RUNNER_TEMP/layout-shots"
+          node tests/layout.check.js "$SIZE" || node tests/layout.check.js "$SIZE" --shots "$RUNNER_TEMP/layout-shots"
           mkdir -p ~/.dcs-checks-passed && date > ~/.dcs-checks-passed/ok
 
       - name: Screenshots of the screens with a fault
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: layout-faults
+          name: layout-faults-${{ matrix.size }}
           path: ${{ runner.temp }}/layout-shots
           if-no-files-found: ignore
 
@@ -181,8 +195,8 @@ jobs:
   # The site: assembled and handed to Pages once every check is done, and only if those that stop the
   # publication passed (a fault there: nothing is published, the site stays as it was).
   build:
-    needs: [dcs, bq-tests, bq-ui, bq-layout]
-    if: ${{ !cancelled() && needs.dcs.result == 'success' && needs.bq-tests.result == 'success' }}
+    needs: [dcs-tests, dcs-layout, bq-tests, bq-ui, bq-layout]
+    if: ${{ !cancelled() && needs.dcs-tests.result == 'success' && needs.dcs-layout.result == 'success' && needs.bq-tests.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

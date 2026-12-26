@@ -1249,7 +1249,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
   Desde el 26/12/2026 corren **en paralelo** (pedido de Franco: «separa los tests como en unditas»): un trabajo
-  por cada una de las tres partes de `ui.check.js` (`UI_PART`) y por cada tamaño de `layout.check.js`, más el
+  por cada una de las tres partes de `ui.check.js` (`UI_PART`) y por cada tamaño de `layout.check.js`, más los
   de circuit-simulator y el de los tests numéricos; el sitio se arma y se publica cuando terminan todos.
 
 ### 16.2 No está en la v1
