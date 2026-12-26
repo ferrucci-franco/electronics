@@ -99,18 +99,18 @@ button:disabled{opacity:.4; cursor:default}
 .dockctl svg rect.f{fill:currentColor; stroke:none; opacity:.42}
 @media (hover:hover){ .dockctl button:hover{color:var(--accent)} }
 /* header: where the plots stand, whether the panel shows. Each button is a small picture of the window: the
-   part it stands for is filled with its colour when it shows, only outlined when it is put away. */
+   part it stands for is a patch of its colour: full when it shows, pale when it is put away. */
 .layctl{flex:none; display:inline-flex; gap:4px}
 .layctl button{--c:var(--accent); border:1px solid var(--line); border-radius:9px; background:var(--card); width:50px; height:36px; padding:0; display:inline-flex; align-items:center; justify-content:center}
 .layctl button.lq{--c:var(--pan)}
 .layctl button[hidden]{display:none}
 .layctl button.on{border-color:var(--c); background:color-mix(in srgb, var(--c) 12%, var(--card))}
 .layctl svg .fr{fill:none; stroke:var(--muted); stroke-width:1.4}
-.layctl svg .rg{fill:none; stroke:var(--c); stroke-width:1.4; stroke-dasharray:2.5 2}
+.layctl svg .rg{fill:color-mix(in srgb, var(--c) 24%, transparent)}
 .layctl svg .gl{fill:none; stroke:var(--c); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
 .layctl button.on svg .fr{stroke:var(--c)}
-.layctl button.on svg .rg{fill:var(--c); stroke-dasharray:none}
-.layctl button.on svg .gl{stroke:#fff}
+.layctl button.on svg .rg{fill:var(--c)}
+.layctl button.on svg .gl{stroke:var(--accent-fg)}
 @media (hover:hover){ .layctl button:hover{border-color:var(--c)} }
 .app.nopanel .panel{display:none}
 .panel{flex:none; width:var(--panel-w, clamp(390px, 33vw, 520px)); max-width:60vw; position:relative; display:flex; flex-direction:column; background:var(--panel); border-left:1px solid var(--line); min-height:0}
