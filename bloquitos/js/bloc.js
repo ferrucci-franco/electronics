@@ -109,7 +109,10 @@
     let ast;
     try { ast = E.parse(String(b.p.f)); } catch (e) { return null; }
     const tt = isFinite(S().t) ? S().t : 0;
-    return { fn: true, kinks: [], f: (u) => { try { const v = E.evalStatic(ast, (name) => { if (name === 'u' || name === 'u1') return { s: u, d: E.D0 }; if (name === 't') return { s: tt, d: E.D0 }; if (!vs.has(name)) throw { code: 'undef' }; return vs.get(name); }, () => {}); return v.m ? NaN : v.s; } catch (e) { return NaN; } } };
+    // (moving: the formula reads the time, so its curve is the one of the instant shown and changes with it)
+    const ch = { fn: true, kinks: [], moving: false, f: (u) => { try { const v = E.evalStatic(ast, (name) => { if (name === 'u' || name === 'u1') return { s: u, d: E.D0 }; if (name === 't') { ch.moving = true; return { s: tt, d: E.D0 }; } if (!vs.has(name)) throw { code: 'undef' }; return vs.get(name); }, () => {}); return v.m ? NaN : v.s; } catch (e) { return NaN; } } };
+    for (const u of [0, 1, -1]) ch.f(u);
+    return ch;
   }
   function charPlot(b) {
     const A = app(), run = A.shown(), def = BL.DEFS[b.type];
@@ -120,11 +123,16 @@
     let a = ks.length ? Math.min(...ks) : -1, z = ks.length ? Math.max(...ks) : 1;
     const flat = !(z - a > 0), w = flat ? Math.max(Math.abs(a), 1) * 1.5 : Math.max(z - a, Math.abs(a), Math.abs(z)) * 0.7;
     let lo = Math.min(a - w, -w * 0.4), hi = Math.max(z + w, w * 0.4);
-    const traj = [];
+    // Where the block worked during the run. A characteristic that does not change is followed along the curve
+    // itself: joining the samples with straight lines cut across it whenever the input jumped (a step went from
+    // the origin to its last point in one diagonal stroke). Only a formula that reads the time, whose curve moves,
+    // keeps the samples as they come.
+    const traj = [], seen = [], moving = !!ch.moving;
+    let u0 = Infinity, u1 = -Infinity;
     if (res && ii >= 0 && oi >= 0) {
       const U = res.Y[ii], Yv = res.Y[oi], st = Math.max(1, Math.floor(U.length / 500));
-      let u0 = Infinity, u1 = -Infinity;
-      for (let k = 0; k < U.length; k += st) { traj.push([U[k], Yv[k]]); if (U[k] < u0) u0 = U[k]; if (U[k] > u1) u1 = U[k]; }
+      for (let k = 0; k < U.length; k++) { if (U[k] < u0) u0 = U[k]; if (U[k] > u1) u1 = U[k]; }
+      if (moving) for (let k = 0; k < U.length; k += st) traj.push([U[k], Yv[k]]);
       const lim = 4 * (hi - lo);
       if (isFinite(u0) && ch.fn && u1 > u0) { lo = u0 - 0.03 * (u1 - u0); hi = u1 + 0.03 * (u1 - u0); }       // (a formula is only drawn where the input went)
       else if (isFinite(u0) && flat && u1 > u0) { const q = Math.max(Math.abs(u0), Math.abs(u1)) * 1.15; lo = -q; hi = q; }
@@ -133,11 +141,29 @@
     const paths = [], marks = [], guides = [];
     let y0 = Infinity, y1 = -Infinity;
     const ext = (v) => { if (isFinite(v)) { if (v < y0) y0 = v; if (v > y1) y1 = v; } };
+    const U = res && ii >= 0 && oi >= 0 ? res.Y[ii] : null, Yv = U ? res.Y[oi] : null;
     if (ch.relay) {
       const { uh, ul, yh, yl } = ch.relay;
       paths.push({ pts: [[lo, yl], [(lo + uh) / 2, yl], [uh, yl], [uh, (yl + yh) / 2], [uh, yh], [hi, yh]], cls: 'mln', arrow: true });
       paths.push({ pts: [[hi, yh], [(hi + ul) / 2, yh], [ul, yh], [ul, (yl + yh) / 2], [ul, yl], [lo, yl]], cls: 'mln b', arrow: true });
       ext(yl); ext(yh);
+      if (U) {
+        // each branch over the inputs it saw, and the threshold of every switch that happened
+        const R = [[Infinity, -Infinity], [Infinity, -Infinity]];
+        let was = -1, up = false, down = false;
+        for (let k = 0; k < U.length; k++) {
+          const st = Math.abs(Yv[k] - yh) <= Math.abs(Yv[k] - yl) ? 1 : 0;
+          if (U[k] < R[st][0]) R[st][0] = U[k];
+          if (U[k] > R[st][1]) R[st][1] = U[k];
+          if (was === 0 && st === 1) up = true;
+          if (was === 1 && st === 0) down = true;
+          was = st;
+        }
+        if (up) { R[0][1] = Math.max(R[0][1], uh); R[1][0] = Math.min(R[1][0], uh); seen.push([[uh, yl], [uh, yh]]); }
+        if (down) { R[1][0] = Math.min(R[1][0], ul); R[0][1] = Math.max(R[0][1], ul); seen.push([[ul, yh], [ul, yl]]); }
+        if (R[0][0] <= R[0][1]) seen.push([[R[0][0], yl], [R[0][1], yl]]);
+        if (R[1][0] <= R[1][1]) seen.push([[R[1][0], yh], [R[1][1], yh]]);
+      }
     } else {
       const xs = new Set();
       for (let k = 0; k <= 240; k++) xs.add(lo + (hi - lo) * k / 240);
@@ -149,10 +175,27 @@
         ext(-Fs); ext(Fs);
         for (const p of pts) if (p[0] !== 0) ext(p[1]);
       } else { paths.push({ pts, cls: 'mln' }); for (const p of pts) ext(p[1]); }
+      if (U && !moving && u0 <= u1) {
+        // the curve between the smallest and the largest input (each side of zero by itself for friction, and
+        // at v = 0 the forces it held while stuck)
+        const along = (a2, z2) => (a2 <= z2 ? [[a2, ch.f(a2)], ...pts.filter((q) => q[0] > a2 && q[0] < z2), [z2, ch.f(z2)]] : null);
+        if (ch.fric) {
+          let n1 = -Infinity, p0 = Infinity, s0 = Infinity, s1 = -Infinity;
+          for (let k = 0; k < U.length; k++) {
+            if (U[k] < 0) { if (U[k] > n1) n1 = U[k]; } else if (U[k] > 0) { if (U[k] < p0) p0 = U[k]; }
+            else { if (Yv[k] < s0) s0 = Yv[k]; if (Yv[k] > s1) s1 = Yv[k]; }
+          }
+          if (u0 < 0) seen.push(along(u0, n1));
+          if (u1 > 0) seen.push(along(p0, u1));
+          if (s0 <= s1) seen.push([[0, s0], [0, s1]]);
+        } else seen.push(along(u0, u1));
+      }
     }
     for (const p of traj) ext(p[1]);
     if (traj.length) paths.unshift({ pts: traj, cls: 'mtr' });
-    if (res && ii >= 0 && oi >= 0) marks.push({ x: A.valueAt(res, ii, S().t), y: A.valueAt(res, oi, S().t) });
+    for (const q of seen) if (q) paths.unshift({ pts: q, cls: 'mseen' });
+    // the operating point is the instant the animation bar shows: without the bar there is no instant to show
+    if (U && S().lay.player) marks.push({ x: A.valueAt(res, ii, S().t), y: A.valueAt(res, oi, S().t) });
     const yr = pad(Math.min(y0, 0), Math.max(y1, 0), 0.14);
     const names = def.ins ? def.ins(b) : [''], src = S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === 0), sb = src && A.block(src.from[0]);
     return mini({ h: 190, xr: [lo, hi], yr, paths, marks, guides, xt: [...new Set(ks.concat([0]))].slice(0, 5), yt: [...new Set((ch.relay ? [ch.relay.yl, ch.relay.yh] : ch.fric ? [ch.fric.Fs, -ch.fric.Fs, ch.fric.Fc] : ks.map((q) => ch.f(q))).concat([0]))].slice(0, 5), xl: { svg: D.nameSVG(names[0] || (sb && sb.name) || 'u') }, yl: { svg: D.nameSVG(b.name || 'y') } });

@@ -336,11 +336,14 @@ input[type=range]:disabled{opacity:.4}
 .mini{display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:var(--card)}
 .mini.none{padding:18px 12px; text-align:center; color:var(--muted); font-size:13px}
 .mbg{fill:none} .max{stroke:var(--muted); stroke-width:.8; opacity:.6; fill:none} .mtk{stroke:var(--muted); stroke-width:1; fill:none}
-.mtx{font:10.5px system-ui,sans-serif; fill:var(--muted)} .mlb{font:italic 600 12px var(--sans); fill:var(--muted)}
+/* the names of the axes and their numbers as a formula writes them: the fonts of KaTeX (js/vendor/katex), which the
+   page already loads for the formulas of the panel */
+.mtx{font:12px KaTeX_Main, "Times New Roman", Times, serif; fill:var(--muted)} .mlb{font:italic 15px KaTeX_Math, "Times New Roman", Times, serif; fill:var(--muted)}
 .mgd{stroke:var(--fg); stroke-width:1; stroke-dasharray:2 3; opacity:.5; fill:none}
 .mln{fill:none; stroke:var(--accent); stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round}
 .mln.b{stroke:var(--neg)} .mln.stick{stroke-width:4.5; opacity:.55}
 .mtr{fill:none; stroke:var(--sw); stroke-width:1.4; opacity:.5; stroke-linejoin:round}
+.mseen{fill:none; stroke:#f59e0b; stroke-width:9; opacity:.3; stroke-linejoin:round; stroke-linecap:round}
 .mpt{fill:#f59e0b; stroke:var(--card); stroke-width:2}
 .kv{display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; font-size:13px; padding:3px 0}
 .kv span{color:var(--muted)} .kv b{font-variant-numeric:tabular-nums; font-weight:600; font-size:12.5px; text-align:right}
@@ -448,8 +451,12 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .card p{margin:4px 0}
 .warnp{color:var(--warn); font-weight:600; font-size:13px}
 .btnrow{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
-.btn{border:1px solid var(--line); background:var(--card); border-radius:9px; padding:7px 12px; min-height:36px; font-weight:600; font-size:13px}
+.btn{border:1px solid var(--line); background:var(--card); border-radius:9px; padding:7px 12px; min-height:36px; font-weight:600; font-size:13px; transition:transform .09s ease, background-color .12s ease, border-color .12s ease, filter .12s ease}
 .btn.pri{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
+/* a button answers the hand: it lights under the pointer and gives way when pressed */
+@media (hover:hover){ .btn:hover:not(:disabled){border-color:var(--accent); background:var(--accent-soft)} .btn.pri:hover:not(:disabled){background:var(--accent); filter:brightness(1.1)} }
+.btn:active:not(:disabled){transform:scale(.95); border-color:var(--accent); background:var(--accent-soft)}
+.btn.pri:active:not(:disabled){background:var(--accent); filter:brightness(.88)}
 .simtab{display:flex; flex-direction:column; gap:6px; padding-top:8px}
 .simtab p{margin:0}
 .row3{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,150px) 22px; align-items:center; gap:8px}
@@ -707,6 +714,8 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 .mrow2{display:flex; align-items:center; gap:12px; margin:8px 0}
 .mrow2.end{justify-content:flex-end; margin-top:16px}
 .btn.danger{background:var(--err); border-color:var(--err); color:#fff}
+@media (hover:hover){ .btn.danger:hover:not(:disabled){background:var(--err); border-color:var(--err); filter:brightness(1.1)} }
+.btn.danger:active:not(:disabled){background:var(--err); border-color:var(--err); filter:brightness(.88)}
 .qr{display:flex; justify-content:center; background:#fff; border-radius:10px; padding:6px}
 .qr svg{width:min(260px, 70vw); height:auto}
 /* a newer version has been published (js/update.js) */

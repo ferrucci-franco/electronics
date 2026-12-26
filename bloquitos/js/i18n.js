@@ -417,7 +417,7 @@
     lab_Fs: ['Frottement statique Fs', 'Static friction Fs', 'Rozamiento estático Fs'],
     lab_Fc: ['Frottement de glissement Fc', 'Sliding friction Fc', 'Rozamiento de deslizamiento Fc'],
     lab_cv: ['Frottement visqueux c', 'Viscous friction c', 'Rozamiento viscoso c'],
-    chr_hint: ['En clair : le chemin parcouru pendant la simulation. Le point : l\'instant affiché.', 'Faint: the path followed during the simulation. The dot: the instant shown.', 'En claro: el camino recorrido durante la simulación. El punto: el instante mostrado.'],
+    chr_hint: ['La bande claire : la zone parcourue pendant la simulation. Le point, avec la barre d\'animation : l\'instant affiché.', 'The soft band: the part covered during the simulation. The dot, with the animation bar: the instant shown.', 'La franja clara: la zona recorrida durante la simulación. El punto, con la barra de animación: el instante mostrado.'],
     chr_relay: ['Les deux branches et leurs sens de parcours : on monte par le seuil haut, on redescend par le seuil bas.', 'The two branches and their directions: up through the upper threshold, down through the lower one.', 'Las dos ramas y sus sentidos: se sube por el umbral alto, se baja por el umbral bajo.'],
     chr_fric: ['Frottement en fonction de la vitesse. Le trait vertical en v = 0 est l\'adhérence : le frottement y prend la valeur qu\'il faut, entre −Fs et +Fs.', 'Friction against speed. The vertical line at v = 0 is sticking: friction takes whatever value is needed there, between −Fs and +Fs.', 'Rozamiento en función de la velocidad. El trazo vertical en v = 0 es la adherencia: allí el rozamiento toma el valor necesario, entre −Fs y +Fs.'],
     sum_shape: ['Forme', 'Shape', 'Forma'],

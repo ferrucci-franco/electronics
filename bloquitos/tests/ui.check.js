@@ -315,6 +315,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('animation off: the whole trajectory in colour, no vector', await ev(() => { const g = document.getElementById('gP'); return g.data[g.data.findIndex((d) => d.text)].x.length === BQ.app.run.res.t.length && !(g.layout.annotations || []).length && !(g.layout.shapes || []).length; }));
   // constant sampling period, chosen in the Simulation tab
   await pg.click('#tabs [data-tab=sim]'); await wait(150);
+  // a button gives way under the finger: without it nothing says that the press was taken
+  { const bt = pg.locator('.simtab [data-act="csv"]'); await bt.scrollIntoViewIfNeeded(); const bb = await bt.boundingBox();
+    const tf = () => ev(() => getComputedStyle(document.querySelector('.simtab [data-act="csv"]')).transform);
+    const rest = await tf(); await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await pg.mouse.down(); await wait(220); const down = await tf();
+    await pg.mouse.move(bb.x + bb.width / 2, bb.y - 60); await pg.mouse.up(); await wait(220);            // (released outside: nothing is exported)
+    ok('a pressed button shrinks a little, and comes back', rest === 'none' && /^matrix\(0\.9/.test(down) && await tf() === 'none', [rest, down]); }
   ok('Simulation: the Dynamics card is folded at first', await pg.locator('.simtab .fold:not(.open) [data-fold=dyn]').count() === 1 && await pg.locator('.simtab table.mat').count() === 0);
   await pg.click('[data-fold=dyn]'); await wait(120);
   ok('a click unfolds it', await pg.locator('.simtab .fold.open table.mat').count() === 1);
@@ -400,6 +406,29 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     if (!r.ok) orderBad.push([k, r]);
   }
   ok('every block editor: what the block is, the name of its signal, then its values — a typed expression or table before its curve, a curve tuned with sliders just above them, each curve under a title', orderBad.length === 0, orderBad);
+  // the characteristic of a non-linear block: where it worked follows the curve (a step at the input used to draw a
+  // diagonal from the origin to the last point), and the operating point is there only with the animation bar
+  { const chr = await ev(async () => {
+      // (alone in the diagram for the time of the check: the blocks of the list above are not connected, so nothing runs)
+      const A = BQ.app, keep = [A.S.model.blocks, A.S.model.wires]; A.S.model.blocks = []; A.S.model.wires = [];
+      const st = A.addBlock('src', { kind: 'echelon', t0: '1', before: '0', after: '3' }, 40, 100), sat = A.addBlock('sat', { lo: '-1', hi: '1' }, 300, 100);
+      A.S.model.wires.push({ id: 'wchr', from: [st.id, 0], to: [sat.id, 0] }); A.changed({ hard: true }); A.select({ b: sat.id }, { open: true });
+      await new Promise((r) => setTimeout(r, 500));
+      const q = (s) => [...document.querySelectorAll('#pbody [data-live="chr"] ' + s)];
+      const nums = (el) => (el.getAttribute('d').match(/-?[0-9.]+/g) || []).map(Number), band = q('.mseen')[0], curve = q('.mln')[0];
+      // every point of the band is a point of the curve: same x, same y
+      const C = curve ? nums(curve) : [], onCurve = (x, y) => { for (let k = 0; k + 3 < C.length; k += 2) { const x0 = C[k], y0 = C[k + 1], x1 = C[k + 2], y1 = C[k + 3]; if (x >= Math.min(x0, x1) - 0.2 && x <= Math.max(x0, x1) + 0.2) { const yy = x1 === x0 ? y0 : y0 + (y1 - y0) * (x - x0) / (x1 - x0); if (Math.abs(yy - y) < 0.6 || (y >= Math.min(y0, y1) - 0.2 && y <= Math.max(y0, y1) + 0.2 && Math.abs(x1 - x0) < 0.2)) return true; } } return false; };
+      const B = band ? nums(band) : []; let off = 0; for (let k = 0; k + 1 < B.length; k += 2) if (!onCurve(B[k], B[k + 1])) off++;
+      await document.fonts.ready;
+      const out = { band: q('.mseen').length, pts: B.length / 2, off, stray: q('.mtr').length, dotOff: q('.mpt').length,
+        font: getComputedStyle(q('.mlb')[0]).fontFamily, loaded: document.fonts.check('italic 15px KaTeX_Math') && [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'KaTeX_Math' && f.status === 'loaded') };
+      A.setPlayer(true); await new Promise((r) => setTimeout(r, 250)); out.dotOn = q('.mpt').length;
+      A.setPlayer(false); await new Promise((r) => setTimeout(r, 250)); out.dotAfter = q('.mpt').length;
+      A.S.model.blocks = keep[0]; A.S.model.wires = keep[1]; A.changed({ hard: true }); A.select({ b: keep[0][0].id }, { open: true });
+      return out; });
+    ok('the part of a characteristic the block worked on follows the curve, with no stroke across it when the input jumps', chr.band === 1 && chr.pts > 20 && chr.off === 0 && chr.stray === 0, chr);
+    ok('the operating point of a characteristic is drawn with the animation bar, and goes away with it', chr.dotOff === 0 && chr.dotOn === 1 && chr.dotAfter === 0, chr);
+    ok('the names of the axes of a small plot are written in the italic of the formulas (KaTeX), and the font is there', /^"?KaTeX_Math/.test(chr.font) && chr.loaded, chr); }
   await openB('fx');
   ok('formula source: the field, its line of help and the functions button come before the curve', await ev(() => { const y = (q) => document.querySelector('#pbody ' + q).getBoundingClientRect().top; return y('textarea[data-edta="fx"]') < y('[data-fxhelp="fx"]') && y('[data-fxhelp="fx"]') < y('[data-live="srcpv"]'); }));
   ok('the curve of a formula is drawn from the formula itself, even while other blocks are in error', await ev(() => BQ.app.run.errors.length > 0 && !!document.querySelector('#pbody [data-live="srcpv"] svg.mini path.mln')), await ev(() => BQ.app.run.errors.length));
