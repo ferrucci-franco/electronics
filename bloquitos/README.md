@@ -44,6 +44,10 @@ los tests.
 | `js/textnote.js`, `css/textnote.css` | Bloque Texto: la tarjeta, su Markdown con ecuaciones KaTeX, el formulario y sus textos. **El mismo archivo que en `circuit-simulator/`**: se cambia en una app y se copia a la otra (`tests/textnote.test.js` falla si difieren) |
 | `js/notes.js` | Une el bloque Texto a Bloquitos: `model.notes`, paleta, panel, historia, vista |
 | `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia y otros nombres como «1/s» o «if»), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |
+| `js/dims.js` | Unidades de las señales: las deduce de los parámetros y de los bloques, dice lo que no concuerda (amarillo, sin bloquear), propone la unidad donde falta y convierte lo que se muestra (Pa → bar). El cálculo sigue en SI |
+| `js/reader.js` | Lectura de un esquema que no escribió la app (a mano o por una IA): completa lo omitido, deja de lado lo que no entiende y lo dice |
+| `llms.txt`, `tools/llms.js`, `tools/llms.template.md` | Guía para asistentes de IA, publicada junto a la app. **Se genera**: `node tools/llms.js` después de cambiar un bloque (`tests/llms.test.js` falla si no está al día) |
+| `tools/check.js` | Verifica un esquema con el código de la app y da su enlace: `node tools/check.js esquema.json` |
 | `js/nozoom.js` | En pantalla táctil, dos dedos (o un doble toque) nunca hacen zoom de la página entera; siguen haciendo zoom del esquema y de los tracés |
 | `tools/stamp.js` | Escribe la versión (commit) en la copia publicada: lo llama `deploy-pages.yml`; el código del repo no lleva versión |
 
@@ -58,6 +62,9 @@ node tests/engine.test.js       # motor numérico contra soluciones exactas
 node tests/examples.test.js     # ejemplos en los tres idiomas, textos de la interfaz
 node tests/textnote.test.js     # bloque Texto: Markdown, lo que una nota no puede hacer, notas de los ejemplos
 node tests/search.test.js       # buscador de bloques: qué encuentra cada texto y en qué orden
+node tests/dims.test.js         # unidades: lo que se deduce, lo que se avisa, lo que nunca se avisa (números sin unidad), la conversión; los 27 ejemplos sin avisos
+node tests/reader.test.js       # esquema escrito fuera de la app: lo que se completa, lo que se deja de lado y se dice; tools/check.js
+node tests/llms.test.js         # la guía para IA: al día con el código, todos los bloques, sus ejemplos aceptados
 node tests/stamp.test.js        # versión escrita en la copia publicada, decisión del aviso de versión nueva
 node tests/ui.check.js          # armar, conectar, escribir, barrer, deshacer… en un navegador
 node tests/layout.check.js      # cada pantalla en 5 tamaños y 3 idiomas

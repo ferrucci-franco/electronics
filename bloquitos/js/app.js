@@ -20,7 +20,7 @@
   app.blank = () => ({
     app: 'bloquitos', v: 1, name: t('untitled'), nid: 1, blocks: [], wires: [], notes: [], params: '',
     sweep: { on: false, key: '', mode: 'plage', from: 1, to: 10, n: 8, log: false, txt: '' },
-    plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true },
+    plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true, units: true },
   });
   app.normalize = (m) => {
     const b = app.blank();
@@ -29,7 +29,7 @@
     m.sim = Object.assign(app.blank().sim, m.sim || {});
     m.ui = Object.assign(app.blank().ui, m.ui || {});
     m.blocks = (m.blocks || []).filter((x) => BQ.blocks.DEFS[x.type]);
-    for (const x of m.blocks) x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.type === 'ss' ? BQ.blocks.ssMigrate(x.p || {}) : x.p || {});
+    for (const x of m.blocks) { BQ.reader.fix(x); x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.type === 'ss' ? BQ.blocks.ssMigrate(x.p || {}) : x.p || {}); }   // (js/reader.js: the fields of a source, a number given as a number…)
     const ids = new Set(m.blocks.map((x) => x.id));
     m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
     for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }
@@ -142,6 +142,9 @@
     const pm = BQ.params.build(m.params);
     const opt = app.simOptions(pm);
     const run = { pm, opt, errors: [], sys: null, res: null, runs: null, sw: null, dyn: null, blockErr: new Map() };
+    // the units of the signals (js/dims.js): what is found is shown and said, never in the way of the simulation
+    run.units = null; run.unitWarn = new Map();
+    if (m.ui.units !== false) { try { run.units = BQ.dims.infer(m, pm); for (const w of run.units.warns) if (!run.unitWarn.has(w.block)) run.unitWarn.set(w.block, w); } catch (ex) { run.units = null; } }
     const c = BQ.engine.compile(m, { pm, tEnd: opt.tEnd });
     run.errors = c.errors; run.loops = c.loops || [];
     for (const e of c.errors) { if (e.block && !run.blockErr.has(e.block)) run.blockErr.set(e.block, e); if (e.blocks) for (const id of e.blocks) if (!run.blockErr.has(id)) run.blockErr.set(id, e); }
@@ -189,9 +192,30 @@
     const r = app.shown();
     if (!r || !r.sys) return [];
     return r.sys.signals.map((s) => {
-      const b = app.block(s.block);
-      return { key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), idx: s.idx, block: s.block, hidden: s.hidden, name: s.name || (b ? t('bt_' + (b.type === 'src' ? 'src' : b.type)) : '?'), unit: s.unit || '' };
+      const b = app.block(s.block), u = !s.hidden && s.k === 0 ? app.unitInfo(s.block) : null;
+      // conv: the number computed (SI) × conv is the number shown, in the unit written on the block. auto: the unit found
+      return { key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), idx: s.idx, block: s.block, hidden: s.hidden, name: s.name || (b ? t('bt_' + (b.type === 'src' ? 'src' : b.type)) : '?'), unit: s.unit || '', conv: u ? u.conv : 1, auto: u ? u.auto : '' };
     });
+  };
+  /** The units of the diagram as it is now (null when « Check the units » is off): of a block, its findings */
+  app.unitInfo = (id) => (app.run && app.run.units ? app.run.units.of(id) : null);
+  app.unitWarns = (id) => (app.run && app.run.units ? app.run.units.warns.filter((w) => w.block === id) : []);
+  app.unitText = (w) => BQ.dims.text(w, BQ.lang);
+  /** The blocks without a unit for which one was found: [[block, unit]] */
+  app.unitFills = () => (app.run && app.run.units ? S.model.blocks.map((b) => [b, app.run.units.of(b.id).auto]).filter((x) => x[1]) : []);
+  /** A result as it is shown: the signals whose block asks for another unit than the SI one (Pa → bar) are
+   *  converted, the others are the very arrays of the result. What computes (the engine, the field of the phase
+   *  plane, the curve of a block) reads the result itself. */
+  app.view = (res) => {
+    if (!res || !res.Y) return res;
+    const sg = app.signals().filter((s) => s.conv !== 1 && isFinite(s.conv) && res.Y[s.idx]), key = sg.map((s) => s.idx + '*' + s.conv).join(' ');
+    if (!key) return res;
+    if (res._view && res._view.key === key) return res._view.v;
+    const Y = res.Y.slice();
+    for (const s of sg) Y[s.idx] = Float64Array.from(res.Y[s.idx], (v) => v * s.conv);
+    const v = Object.assign(Object.create(res), { Y, _amp: null, _view: null });
+    Object.defineProperty(res, '_view', { value: { key, v }, writable: true, enumerable: false, configurable: true });
+    return v;
   };
   app.signalOf = (key) => app.signals().find((s) => s.key === key);
   /** Value of signal idx at time tt in a result (linear interpolation). */
@@ -398,12 +422,19 @@
   }
   const fileBase = () => (S.model.name || 'bloquitos').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().replace(/\s+/g, '_') || 'bloquitos';
   app.save = () => download(fileBase() + '.bloquitos.json', JSON.stringify(S.model, null, 1));
-  app.open = (text, label) => {
-    let m;
-    try { m = JSON.parse(text); } catch (e) { app.toast(t('file_bad')); return false; }
-    if (!m || m.app !== 'bloquitos' || !Array.isArray(m.blocks)) { app.toast(t('file_bad')); return false; }
-    app.openModel(m);
+  /** A diagram that arrives (a file, a text pasted): opened, and what could not be read in it is said (js/reader.js). */
+  app.open = (text) => {
+    const m = BQ.reader.parse(text);
+    if (!m) { app.toast(t('file_bad')); return false; }
+    app.arrive(m);
     return true;
+  };
+  app.arrive = (m) => { const r = BQ.reader.read(m); app.openModel(r.model); if (r.finds.length) readWindow(r.finds); return r; };
+  /** A text pasted: a link of the app (« …#m=… ») or the diagram itself, alone or in the middle of a message. */
+  app.openText = async (text) => {
+    const code = BQ.reader.parse(text) ? null : BQ.reader.linkCode(text);
+    if (code) { const m = await app.decode(code); if (m && m.app === 'bloquitos' && Array.isArray(m.blocks)) { app.arrive(m); return true; } app.toast(t('file_bad')); return false; }
+    return app.open(text);
   };
   app.load = (m) => {
     S.model = app.normalize(m);
@@ -474,9 +505,12 @@
   };
   app.fromHash = async () => {
     const m = /[#&]m=([A-Za-z0-9_-]+)/.exec(location.hash);
-    if (!m) return null;
+    return m ? app.decode(m[1]) : null;
+  };
+  /** The diagram of the code of a link (« z… »: compressed; « j… »: as it is), or null. */
+  app.decode = async (code) => {
     try {
-      const code = m[1], bytes = unb64u(code.slice(1));
+      const bytes = unb64u(code.slice(1));
       const raw = code[0] === 'z' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
       return JSON.parse(new TextDecoder().decode(raw));
     } catch (e) { return null; }
@@ -486,8 +520,8 @@
     const r = app.shown();
     if (!r || !r.res) { app.toast(t('csv_none')); return null; }
     // a sweep: every curve of every run, one object per value of the parameter (js/csv.js)
-    const o = { signals: app.signals(), res: r.res };
-    if (r.runs) { o.runs = r.runs; o.key = r.sw.key; o.unit = r.sw.L.unitSrc; }
+    const o = { signals: app.signals(), res: app.view(r.res) };                // (in the units shown)
+    if (r.runs) { o.runs = r.runs.map((q) => (q.res ? Object.assign({}, q, { res: app.view(q.res) }) : q)); o.key = r.sw.key; o.unit = r.sw.L.unitSrc; }
     let note = '';
     if (r.runs) { const n = r.runs.filter((q) => q.res).length; note = t('csv_sweep', n, r.sw.key) + (n < r.runs.length ? ' ' + t('csv_sweepmiss', r.runs.length - n) : ''); }
     return { name: fileBase() + (r.runs ? '_' + r.sw.key : '') + '.csv', text: '\uFEFF' + BQ.csv.text(o), note };
@@ -505,8 +539,9 @@
     const sep = '<hr>';
     return item('examples', t('examples')) + item('tour', t('m_tour')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
+      + item('ai', t('m_ai')) + item('paste', t('m_paste')) + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
-      + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values')) + item('player', (S.lay.player ? '☑ ' : '☐ ') + t('m_player'))
+      + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values')) + item('toggle:units', (m.ui.units !== false ? '☑ ' : '☐ ') + t('m_units')) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + item('player', (S.lay.player ? '☑ ' : '☐ ') + t('m_player'))
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
   }
   // What only changes a setting (the boxes, the style of the blocks, the theme, the language) leaves the menu open,
@@ -561,6 +596,43 @@
     nav.scrollLeft = left;
     if (nav.scrollWidth > nav.clientWidth) { const a = on.offsetLeft - nav.offsetLeft, b = a + on.offsetWidth; if (a < nav.scrollLeft + 24 || b > nav.scrollLeft + nav.clientWidth - 24) nav.scrollLeft = a - (nav.clientWidth - on.offsetWidth) / 2; }
   }
+  /** The clipboard, with the old way where the new one is refused (a page that is not served over https). */
+  function copyText(text) {
+    const done = () => app.toast(t('copied')), old = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* refused */ } ta.remove(); app.toast(t(ok ? 'copied' : 'copy_no')); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old(); } catch (e) { old(); }
+  }
+  /** What could not be read in a diagram that arrived: the list, which can be copied back to whoever wrote it. */
+  function readWindow(finds) {
+    const lines = finds.map((f) => BQ.reader.text(f));
+    app._findsText = t('rd_copy_head') + '\n' + lines.map((l) => '- ' + l).join('\n');
+    app.modal(`<div class="mhead"><h2>${esc(t(finds.length > 1 ? 'rd_title_n' : 'rd_title_1', finds.length))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+      <p class="muted">${esc(t('rd_note'))}</p><ul class="rdlist">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+      <div class="mrow2 end"><button class="btn" data-act="copyfinds">${esc(t('rd_copy'))}</button><button class="btn pri" data-act="closemodal">${esc(t('rd_ok'))}</button></div>`);
+  }
+  /** The guide for assistants (llms.txt, beside the page): read once, when it is first wanted. */
+  let guideP = null;
+  app.guide = () => guideP || (guideP = fetch('llms.txt').then((r) => (r.ok ? r.text() : '')).catch(() => ''));
+  app.guideURL = () => new URL('llms.txt', location.href.split(/[?#]/)[0]).href;
+  /** What is handed to an assistant: how diagrams are written (the guide, or where it is) and this diagram. */
+  app.aiText = async () => {
+    const g = (await app.guide()).trim(), m = JSON.parse(JSON.stringify(S.model));
+    for (const b of m.blocks) delete b.kinds;                    // (the kinds of source tried before: of no use to a reader)
+    return (g || 'Bloquitos draws and simulates block diagrams. Guide for AI assistants: ' + app.guideURL()) + '\n\n---\n\n## The diagram I am working on\n\n```json\n' + JSON.stringify(m) + '\n```\n';
+  };
+  async function aiWindow() {
+    app.modal(`<div class="mhead"><h2>${esc(t('m_ai'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+      <p>${esc(t('ai_note'))}</p><ol class="ailist"><li>${esc(t('ai_s1'))}</li><li>${esc(t('ai_s2'))}</li><li>${esc(t('ai_s3'))}</li></ol>
+      <div class="mrow2"><button class="btn pri" data-act="copyai" id="aiCopy" disabled>${esc(t('ai_copy'))}</button><span class="muted" id="aiLen"></span></div>
+      <div class="mrow2"><button class="btn" data-act="paste">${esc(t('m_paste'))}</button><a class="muted" href="llms.txt" target="_blank" rel="noopener">${esc(t('ai_guide'))}</a></div>`);
+    app._aiText = await app.aiText();
+    const b = $('#aiCopy'); if (b) { b.disabled = false; $('#aiLen').textContent = app._aiText.length + ' ' + t('chars'); }
+  }
+  function pasteWindow() {
+    app.modal(`<div class="mhead"><h2>${esc(t('m_paste'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+      <p class="muted">${esc(t('paste_note'))}</p><textarea class="sharebox pastebox" id="pasteBox" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="${esc(t('paste_ph'))}"></textarea>
+      <div class="mrow2 end"><button class="btn" data-act="pasteclip">${esc(t('paste_clip'))}</button><button class="btn pri" data-act="pasteopen">${esc(t('paste_open'))}</button></div>`);
+    const b = $('#pasteBox'); if (b && !app.phone()) b.focus();
+  }
   async function shareWindow() {
     const url = await app.shareLink();
     app.modal(`<div class="mhead"><h2>${esc(t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
@@ -587,6 +659,12 @@
     else if (act === 'openfile') $('#fileIn').click();
     else if (act === 'save') app.save();
     else if (act === 'share') shareWindow();
+    else if (act === 'ai') aiWindow();
+    else if (act === 'paste') pasteWindow();
+    else if (act === 'copyai') copyText(app._aiText);
+    else if (act === 'copyfinds') copyText(app._findsText);
+    else if (act === 'pasteopen') { const v = $('#pasteBox').value; if (!v.trim()) return true; app.openText(v).then((ok) => { if (ok && $('#pasteBox')) app.closeModal(); }); }   // (not understood: the window stays, the text can be put right)
+    else if (act === 'pasteclip') { try { navigator.clipboard.readText().then((v) => { const b = $('#pasteBox'); if (b && v) b.value = v; }, () => app.toast(t('paste_noclip'))); } catch (e) { app.toast(t('paste_noclip')); } }
     else if (act === 'copylink') { try { navigator.clipboard.writeText(app._shareUrl); app.toast(t('copied')); } catch (e) { /* no clipboard */ } }
     else if (act === 'csv') app.csv();
     else if (act === 'unditas') app.unditas();
@@ -597,7 +675,8 @@
     // where the plots are a tab of the panel (phone, tablet): one button on the diagram brings them up
     else if (act === 'toggleloops') app.toggleLoops();
     else if (act === 'showplots') { S.tab = 'plots'; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); BQ.plots.resize(); }
-    else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = !m.ui[k]; });
+    else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = k === 'units' ? m.ui.units === false : !m.ui[k]; });
+    else if (act === 'unitfill') { const L = app.unitFills(); if (L.length) { app.edit(t('act_unit'), () => { for (const [b, u] of L) b.unit = u; }, null, { hard: true }); app.toast(L.length === 1 ? t('un_filled1') : t('un_filled', L.length)); } }
     else if (act === 'zoomin') BQ.editor.zoom(1.25);
     else if (act === 'zoomout') BQ.editor.zoom(0.8);
     else if (act === 'zoomfit') BQ.editor.fit();
@@ -638,7 +717,8 @@
     if (!app.tabs.length) { let old = null; try { old = JSON.parse(LS.get('bq.model')); } catch (e) { /* none */ } app.tabs = [{ model: app.normalize(old && old.app === 'bloquitos' ? old : BQ.examples.list()[0].build()) }]; app.tabIdx = 0; }
     const linked = await app.fromHash(), exq = BQ.examples.list().find((e) => e.id === q.get('ex'));
     if (linked) history.replaceState(null, '', location.pathname + location.search);
-    const arrive = linked && linked.app === 'bloquitos' ? linked : exq ? exq.build() : null;
+    const lread = linked && linked.app === 'bloquitos' && Array.isArray(linked.blocks) ? BQ.reader.read(linked) : null;      // (what a link holds is read as a file is)
+    const arrive = lread ? lread.model : exq ? exq.build() : null;
     if (arrive) { const cur = app.tabs[app.tabIdx].model; if (cur.blocks.length || (cur.notes || []).length || cur.params.trim()) { app.tabs.push({ model: app.normalize(arrive) }); app.tabIdx = app.tabs.length - 1; } else app.tabs[app.tabIdx].model = app.normalize(arrive); }
     S.model = app.tabs[app.tabIdx].model;
     S.plotTab = S.model.ui.plotTab || 'time';
@@ -656,6 +736,7 @@
     const first = !LS.get('bq.tabs') && !LS.get('bq.model') && !arrive;
     if (q.get('tour') === '1') { history.replaceState(null, '', location.pathname); setTimeout(() => BQ.tour.start(), 60); }
     else if (first && !BQ.tour.seen()) BQ.tour.invite(true);
+    if (lread && lread.finds.length) readWindow(lread.finds);
 
     document.addEventListener('click', (e) => {
       const mb = e.target.closest('[data-menu]');
@@ -699,7 +780,7 @@
     });
     $('#tabbar').addEventListener('dblclick', (e) => { const ct = e.target.closest('[data-ctab]'); if (ct && !e.target.closest('.ctab-x, input')) app.renameTab(+ct.dataset.ctab); });
     $('#fileIn').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) f.text().then((txt) => app.open(txt)); e.target.value = ''; });
-    $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const id = e ? e.block : app.run && app.run.res && app.run.res.error ? app.run.res.error.block : null; if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } else if (app.loops().n) app.toggleLoops(); });
+    $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const id = e ? e.block : app.run && app.run.res && app.run.res.error ? app.run.res.error.block : null; if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } else if (app.run && app.run.units && app.run.units.warns.length) app.select({ b: app.run.units.warns[0].block }, { open: true }); else if (app.loops().n) app.toggleLoops(); });
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .spring');

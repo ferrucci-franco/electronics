@@ -167,15 +167,15 @@
     // blocks
     let hb = '', ho = '';
     for (const b of m.blocks) {
-      const g = G.get(b.id), err = run && run.blockErr.get(b.id);
-      const cls = 'blk' + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : '') + (swBlocks.has(b.id) ? ' sw' : '') + ' t-' + b.type;
+      const g = G.get(b.id), err = run && run.blockErr.get(b.id), uw = run && run.unitWarn && run.unitWarn.has(b.id);
+      const cls = 'blk' + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : uw ? ' uw' : '') + (swBlocks.has(b.id) ? ' sw' : '') + ' t-' + b.type;
       hb += `<g class="${cls}" data-b="${b.id}" transform="translate(${b.x} ${b.y})"><rect class="bhit" x="-6" y="-6" width="${g.w + 12}" height="${g.h + 12}" rx="8"/>${D.shapeSVG(b, g, style)}${D.symbol(b, g, style)}</g>`;
       hb += D.portLabels(b, g);
       // name of the signal (and its value at the instant shown), above the block
       if (m.ui.names && b.name && BQ.blocks.nout(b) === 1 && b.type !== 'ss') {
         const key = b.id + ':0';
         let txt = D.nameSVG(b.name);
-        if (m.ui.values && shown && shown.res && sigIdx.has(key)) { const v = A.cleanAt(shown.res, sigIdx.get(key), s.t); if (isFinite(v)) txt += `<tspan class="wval"> = ${esc(BQ.fmt(v, 3))}${b.unit ? ' ' + esc(b.unit) : ''}</tspan>`; }
+        if (m.ui.values && shown && shown.res && sigIdx.has(key)) { const v = A.cleanAt(A.view(shown.res), sigIdx.get(key), s.t), ui = b.unit ? null : A.unitInfo(b.id); if (isFinite(v)) txt += `<tspan class="wval"> = ${esc(BQ.fmt(v, 3))}${b.unit ? ' ' + esc(b.unit) : ui && ui.auto ? `<tspan class="wauto"> ${esc(ui.auto)}</tspan>` : ''}</tspan>`; }   // (a unit that was found, not written: paler)
         // above the block, centred — unless a wire arrives or leaves by the top (a summer fed from above, a block
         // turned): the name would sit on that wire. It then goes beside the output, whose signal it names.
         const o = g.outs[0], topBusy = g.ins.concat(g.outs).some((p) => p.dy < -0.5);
@@ -233,6 +233,9 @@
     else if (run.pm.nErr) { cls = 'warn'; txt = t('st_perr', run.pm.nErr); }
     else if (res && unstable(res)) { cls = 'warn'; txt = t('st_unstable'); }
     else if (run.sw) txt = t('st_sweep', run.sw.vs.length);
+    // units that do not agree: said, in yellow — the simulation runs all the same
+    const uw = run.units ? run.units.warns : [];
+    if (!cls && uw.length) { cls = 'warn'; txt = (uw.length > 1 ? t('st_unitsn', uw.length) : t('st_units1')) + ' · ' + A.unitText(uw[0]); }
     // algebraic loops: said in the pill when they are solved, and a button beside it shows them on the diagram
     const Ls = A.loops(), lb = document.getElementById('loopBtn');
     if (!cls && Ls.solved.length) txt += ' · ' + (Ls.solved.length === 1 ? t('st_loop1') : t('st_loopn', Ls.solved.length));

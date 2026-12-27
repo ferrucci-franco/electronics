@@ -1345,6 +1345,63 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   `tests/search.test.js` (el índice: cada bloque se encuentra por su nombre en cada idioma, los otros nombres,
   ningún alias huérfano), `tests/ui.check.js` (parte 3: lupa, campo, resultados, Intro, Escape, cuadro rápido
   bajo el puntero, deshacer, teléfono con el dedo) y `tests/layout.check.js` (seis pantallas nuevas).
+- **Bloquitos para una IA** (pedido de Franco el 27/12/2026, a partir de una guía, un script y un esquema que
+  otro chat había escrito: «faltan cosas para que una ia pueda trabajar fácil con bloquitos»). Un asistente no
+  maneja la app: **escribe el esquema** (un JSON) y la persona lo abre. Cuatro piezas:
+  1. **`llms.txt`**, publicada en `ferrucci-lab.com/bloquitos/llms.txt`: cómo entregar un esquema, el modelo, cómo
+     ubicar los bloques, la tabla de bloques y de fuentes, parámetros y expresiones, notas. **La tabla se genera
+     desde el código** (`tools/llms.js` + `tools/llms.template.md`): tipos, puertos y valores por defecto salen
+     de `DEFS` y `SRC_DEF`; lo que hace cada bloque se dice en `NOTES`. `tests/llms.test.js` falla si la guía no
+     está al día, si un bloque no tiene su línea, si queda una línea de un bloque que ya no existe, o si un
+     ejemplo de la guía no es aceptado por la app. Después de tocar un bloque: `node tools/llms.js`.
+  2. **`tools/check.js`**: `node tools/check.js esquema.json` dice lo que la app no leería, los errores de
+     parámetros y de bloques, simula una vez y da el rango de cada señal (en SI) y el enlace. Junto a la app usa
+     `../js`; solo, baja esos archivos del sitio. Código de salida 1 si algo está mal.
+  3. **La app dice lo que no entendió** (`js/reader.js`). Antes descartaba en silencio un tipo de bloque
+     desconocido con sus cables, e ignoraba un parámetro mal escrito. Ahora un archivo, un enlace o un texto
+     pegado se abren y, si algo no se pudo leer, una ventana lo lista (una línea por cosa, con los nombres
+     válidos) y permite copiar la lista para devolvérsela a quien escribió el esquema. Además se completa lo que
+     se puede omitir: los campos de una fuente (antes: «undefined no está definido»), un número dado como número,
+     y una saturación o zona muerta a la que se le da `lo` sin `sym` se lee como no simétrica (antes ignoraba
+     `lo` sin aviso). Lo que la app escribe pasa sin una palabra (los 27 ejemplos y todos los bloques de la
+     paleta: `tests/reader.test.js`).
+  4. **Menú**: «Copiar para una IA» (copia la guía seguida del esquema abierto: lo que se pega en la
+     conversación) y «Abrir un texto pegado» (el JSON, aunque esté en medio de un mensaje y dentro de un bloque
+     de código, o un enlace de Bloquitos).
+  No hay acomodo automático: la guía dice cómo ubicar los bloques. Un asistente dentro de la app (como en
+  unditas) queda para después.
+- **Unidades: verificar, completar, mostrar** (pedido de Franco el 27/12/2026: «la aplicación debería verificar
+  unidades (como opción…), una especie de unit check, o unit completion, y una manera de que el usuario pueda
+  cambiar las unidades de visualización»; interruptor encendido por defecto). `js/dims.js`, sin tocar el motor:
+  **el cálculo sigue en SI**.
+  - **Deducir.** La unidad de cada señal sale de los parámetros (los que llevan unidad) y de los bloques: una
+    ganancia multiplica, un integrador agrega segundos, una función de transferencia divide por su denominador,
+    una suma exige lo mismo en sus entradas. Es un punto fijo sobre el esquema (los lazos convergen).
+  - **Completar.** Donde un bloque no tiene unidad escrita, la deducida se muestra en gris (en el valor sobre el
+    cable y en el campo «Unidad»), con el botón «Completar»; el menú ofrece «Completar las unidades (n)».
+  - **Verificar.** Lo que no concuerda se avisa **en amarillo, sin bloquear**: en la pastilla de estado, en el
+    contorno del bloque y bajo su unidad. Seis avisos: magnitudes distintas sumadas o comparadas; la misma
+    magnitud en dos unidades (números dichos en bar sumados a pascales); una unidad escrita que no es la que el
+    bloque calcula; una función que espera un número (`sin` de una longitud); un tiempo o una frecuencia que no
+    lo son. Una etiqueta equivocada da **un** aviso: lo calculado sigue hacia adelante.
+  - **Un número sin unidad nunca es un error: adopta.** `3`, `Kp = 3`: toma la unidad de aquello a lo que se
+    suma o con lo que se compara; multiplicando una señal (ganancia «3») es una *suposición* que cede sin aviso
+    ante cualquier unidad escrita (puede ser 3 A/V). Junto a un parámetro con unidad, un número es solo un
+    número (`1/m`, `2*k`), en cualquier orden. Por eso los 27 ejemplos dan cero avisos (prueba), y un esquema
+    hecho solo de números se ve exactamente como antes.
+  - **Mostrar.** La unidad escrita en un bloque, si es de la misma magnitud que la calculada, pasa a ser la de
+    visualización: Pa → bar, m/s → km/h, rad → °, rad/s → tr/min. Se convierte en el esquema, las gráficas, el
+    plano de fase (campo y clics incluidos), los cursores y el CSV (`app.view`); el panel dice «Se muestra en
+    km/h; se calcula en m/s» y los valores tecleados en el bloque llevan la unidad del cálculo. Sobre números
+    sin unidad, la unidad escrita dice en qué están («2», bar): se muestran tal cual, y lo que se calcula a
+    partir de ellos con parámetros queda bien (2 bar × 10 cm² = 200 N).
+  - **Interruptor** «Verificar las unidades» (Menú), por esquema (`ui.units`, guardado en archivo y enlace):
+    apagado, todo es como antes (la unidad es una etiqueta, nada se deduce ni se convierte).
+  - **Límites, dichos**: °C es K, sin desplazamiento (no se convierte una temperatura); Hz y rad/s son la
+    misma dimensión; no se analizan las ecuaciones de un bloque «Ecuaciones de estado» (sus salidas llevan la
+    unidad escrita al lado) ni los puntos de una tabla. Las gráficas agrupan sus ejes por la unidad escrita,
+    no por la deducida.
+  - `tools/check.js` da los mismos avisos; la guía `llms.txt` lo explica a un asistente.
 
 ### 16.2 No está en la v1
 

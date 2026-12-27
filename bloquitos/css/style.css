@@ -154,6 +154,10 @@ svg.diag{position:absolute; inset:0; width:100%; height:100%; display:block; tou
 rect.shape{stroke-linejoin:miter}   /* square corners (asked by Franco: no rounded blocks) */
 .blk.sw .shape{stroke:var(--sw)}
 .blk.err .shape{stroke:var(--err); stroke-width:2.4; fill:var(--err-bg)}
+/* units that do not agree: yellow, and the simulation goes on (js/dims.js) */
+.blk.uw .shape{stroke:var(--warn); stroke-width:2.2; fill:var(--warn-bg)}
+.wauto{opacity:.62; font-style:italic}
+.rhint .uwarn{flex:1 0 100%} .rhint .uauto b{color:var(--fg); font-weight:600} .rhint .uconv{flex:1 0 100%; font-family:system-ui,sans-serif}
 .blk.loop .shape{stroke:var(--loop); stroke-width:2.8; fill:var(--loop-bg)}
 .blk.sel .shape{stroke:var(--sel); stroke-width:2.6; filter:drop-shadow(0 0 5px rgba(11,108,255,.45))}
 .ico{fill:none; stroke:var(--sym); stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke}
@@ -764,6 +768,11 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 .sharebox{width:100%; font-family:var(--mono); font-size:12px; border:1px solid var(--line); border-radius:9px; background:var(--soft); color:var(--fg); padding:8px; resize:none}
 .mrow2{display:flex; align-items:center; gap:12px; margin:8px 0}
 .mrow2.end{justify-content:flex-end; margin-top:16px}
+/* a diagram written elsewhere: what could not be read; the text for an assistant; a text pasted (js/reader.js) */
+.rdlist{margin:8px 0 0; padding-left:20px; max-height:46vh; overflow:auto} .rdlist li{margin:5px 0; overflow-wrap:anywhere}
+.ailist{margin:8px 0 12px; padding-left:22px} .ailist li{margin:4px 0}
+.pastebox{resize:vertical; min-height:110px}
+.mrow2{flex-wrap:wrap}
 .btn.danger{background:var(--err); border-color:var(--err); color:#fff}
 @media (hover:hover){ .btn.danger:hover:not(:disabled){background:var(--err); border-color:var(--err); filter:brightness(1.1)} }
 .btn.danger:active:not(:disabled){background:var(--err); border-color:var(--err); filter:brightness(.88)}

@@ -38,7 +38,7 @@
     let s = String(src == null ? '' : src).trim();
     if (!s) return { err: 'empty', bad: '' };
     if (s === '1' || s === '-') return { d: D0, f: 1 };
-    s = s.replace(/[·.*×]/g, '*').replace(/⁻¹/g, '^-1').replace(/⁻²/g, '^-2').replace(/⁻³/g, '^-3').replace(/²/g, '^2').replace(/³/g, '^3')
+    s = s.replace(/[·.*×]/g, '*').replace(/[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (q) => '^' + q.replace(/./g, (c) => '-0123456789'['⁻⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)]))
       .replace(/([A-Za-zµμΩ])(-?\d)/g, '$1^$2').replace(/\s+/g, '');
     const toks = s.match(/[A-Za-zµμΩ°%]+|\^-?\d+|\d+|[*/()]/g) || [];
     if (toks.join('') !== s) return { err: 'syntax', bad: src };
@@ -81,6 +81,8 @@
     if (r.every((x) => x === 0)) return '';
     const key = r.join(',');
     if (DNAME[key]) return DNAME[key];
+    // a named unit per second, or times a second (V/s, N·s, Pa/s, W·s…) reads better than its base units
+    for (const n of [1, -1, 2]) { const q = r.slice(); q[2] += n; const nm = DNAME[q.join(',')]; if (nm && !/[\/⁻(]/.test(nm)) return n === 1 ? nm + '/s' : n === 2 ? nm + '/s²' : nm + '·s'; }
     const B = ['m', 'kg', 's', 'A', 'K', 'mol', 'cd'];
     const pos = [], neg = [];
     r.forEach((x, i) => { if (x > 0) pos.push(B[i] + (x === 1 ? '' : String(x).replace(/./g, (c) => SUP[c] || c))); if (x < 0) neg.push(B[i] + (x === -1 ? '' : String(-x).replace(/./g, (c) => SUP[c] || c))); });

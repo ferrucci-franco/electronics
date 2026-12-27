@@ -1045,6 +1045,124 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('Text, phone: and they are back with the panel down', await ev(() => [...document.querySelectorAll('#cv .tn-sheet .tn-chip')].filter((e) => e.offsetWidth).length === 2));
     await pg.setViewportSize(vp0);
   }
+  // ---- a diagram written elsewhere, by hand or by an AI assistant (js/reader.js, llms.txt): the text handed to
+  //      an assistant, a text pasted, what could not be read
+  {
+    await pg.goto(URL + '?ex=rc&lang=en'); await wait(900);
+    const menu = async (act) => { await pg.click('[data-menu]'); await wait(80); await pg.click('#menu [data-act="' + act + '"]'); await wait(150); };
+    ok('AI: the menu has « Copy for an AI » and « Open a pasted text »', await (async () => { await pg.click('[data-menu]'); await wait(80); const r = await ev(() => [...document.querySelectorAll('#menu button')].map((b) => b.textContent)); await pg.keyboard.press('Escape'); return r.includes('Copy for an AI') && r.includes('Open a pasted text'); })());
+    await menu('ai'); await pg.waitForFunction(() => { const b = document.querySelector('#aiCopy'); return b && !b.disabled; }, null, { timeout: 5000 }).catch(() => {});
+    const ai = await ev(() => { const A = BQ.app, tx = A._aiText || '', at = tx.lastIndexOf('```json\n'); let m = null; try { m = JSON.parse(tx.slice(at + 8, tx.lastIndexOf('\n```'))); } catch (e) { /* */ } return { open: !document.getElementById('modal').hidden, ready: !document.querySelector('#aiCopy').disabled, guide: /^# Bloquitos: guide for AI assistants/.test(tx) && /\| `integ` \|/.test(tx) && /## Before you answer/.test(tx), same: !!m && m.app === 'bloquitos' && m.blocks.length === A.S.model.blocks.length && m.wires.length === A.S.model.wires.length && m.params === A.S.model.params, len: document.querySelector('#aiLen').textContent, link: document.querySelector('#mbox a[href="llms.txt"]') !== null }; });
+    ok('AI: the window is ready once the guide is read; what it copies is the guide, then the diagram that is open, as JSON', ai.open && ai.ready && ai.guide && ai.same && /^\d{4,} characters$/.test(ai.len) && ai.link, ai);
+    ok('AI: the guide served beside the page is the one of the repository', await ev(async () => (await (await fetch('llms.txt')).text()).length) === require('fs').readFileSync(require('path').join(__dirname, '../llms.txt'), 'utf8').length);
+    await pg.click('#aiCopy'); await wait(200);
+    ok('AI: the button answers (copied, or the browser refused: it is said)', await ev(() => { const t = document.querySelector('#toast'); return t.classList.contains('on') && ['Copied', 'The browser refused to copy.'].includes(t.textContent); }));
+    await pg.click('#mbox [data-act=paste]'); await wait(150);
+    ok('AI: its second button opens the window where a text is pasted', await ev(() => !!document.querySelector('#pasteBox') && !document.querySelector('#aiCopy')));
+    // what an assistant answers: words, a code block, and mistakes in the diagram
+    const tabs0 = await ev(() => BQ.app.tabs.length);
+    const answer = 'Here is the diagram you asked for:\n```json\n' + JSON.stringify({ app: 'bloquitos', v: 1, name: 'From an assistant', nid: 50, params: 'k = 2 [N/m]', blocks: [
+      { id: 'u', type: 'src', x: 40, y: 80, p: { kind: 'sinus', A: 2 } }, { id: 'st', type: 'step', x: 40, y: 200, p: {} }, { id: 'g', type: 'gain', x: 170, y: 80, p: { k: 'k', gain: '3' } },
+      { id: 'sa', type: 'sat', x: 290, y: 80, p: { hi: 1.5, lo: 0 } }, { id: 'i', type: 'integ', x: 410, y: 80 }],
+    wires: [{ id: 'w1', from: ['u', 0], to: ['g', 0] }, { id: 'w2', from: ['g', 0], to: ['sa', 0] }, { id: 'w3', from: ['sa', 0], to: ['i', 0] }, { id: 'w4', from: ['st', 0], to: ['i', 0] }, { id: 'w5', from: ['zz', 0], to: ['g', 0] }],
+    plots: [{ id: 'p1', type: 'time', sigs: ['u:0', 'sa:0', 'i:0', 'nope:0'] }], sim: { tEnd: 3 } }, null, 1) + '\n```\nTell me if {something} is wrong.';
+    await pg.fill('#pasteBox', answer); await pg.click('#mbox [data-act=pasteopen]'); await wait(900);
+    const rd = await ev(() => { const A = BQ.app, r = A.shown(), sg = A.signals(), sa = sg.find((q) => q.block === 'sa'); const Y = r && r.res && sa ? r.res.Y[sa.idx] : null; return { tabs: A.tabs.length, name: A.S.model.name, blocks: A.S.model.blocks.map((b) => b.id), wires: A.S.model.wires.map((w) => w.id), items: [...document.querySelectorAll('.rdlist li')].map((x) => x.textContent), title: (document.querySelector('#mbox h2') || {}).textContent, simulated: !!(r && r.res), satMin: Y ? Math.min(...Y) : null, satMax: Y ? Math.max(...Y) : null, sigs: A.S.model.plots[0].sigs, copy: A._findsText }; });
+    ok('pasted text: the diagram in the middle of the message opens in a tab of its own', rd.tabs === tabs0 + 1 && rd.name === 'From an assistant', rd);
+    ok('pasted text: what could not be read is left out — the unknown block and its wire, the wire from nowhere, the signal that does not exist', JSON.stringify(rd.blocks) === '["u","g","sa","i"]' && JSON.stringify(rd.wires) === '["w1","w2","w3"]' && JSON.stringify(rd.sigs) === '["u:0","sa:0","i:0"]', rd);
+    ok('pasted text: … and said, one line each, in the language of the page', rd.title === 'Opened — 5 things could not be read' && rd.items.length === 5 && /type “step” does not exist/.test(rd.items[0]) && rd.items.some((x) => /parameter “gain” does not exist/.test(x)) && rd.items.some((x) => /block “st” does not exist/.test(x)) && rd.items.some((x) => /block “zz” does not exist/.test(x)) && rd.items.some((x) => /signal “nope:0” does not exist/.test(x)), rd.items);
+    ok('pasted text: the list can be copied back to whoever wrote the diagram', /^Bloquitos opened the diagram, but could not read this:\n- /.test(rd.copy) && rd.copy.split('\n').length === 6);
+    ok('pasted text: what was left out of the file is completed — the source with one field runs, the saturation keeps its two limits (0 and 1.5)', rd.simulated && Math.abs(rd.satMin) < 1e-6 && Math.abs(rd.satMax - 1.5) < 1e-6, [rd.simulated, rd.satMin, rd.satMax]);
+    await pg.click('#mbox [data-act=closemodal]'); await wait(100);
+    // a link pasted; a text that is nothing
+    const link = await ev(async () => { BQ.app.switchTab(0); return BQ.app.shareLink(); }); await wait(200);
+    const tabs1 = await ev(() => BQ.app.tabs.length);
+    await menu('paste'); await pg.fill('#pasteBox', 'look at this: ' + link + ' (my circuit)'); await pg.click('#mbox [data-act=pasteopen]'); await wait(800);
+    ok('pasted text: a link of the app opens too, without a word when all of it is read', await ev((n) => BQ.app.tabs.length === n + 1 && document.getElementById('modal').hidden && BQ.app.S.model.blocks.length === BQ.app.tabs[0].model.blocks.length, tabs1));
+    await menu('paste'); await pg.fill('#pasteBox', 'hello, this is not a diagram'); await pg.click('#mbox [data-act=pasteopen]'); await wait(300);
+    ok('pasted text: nothing to open — it is said, and the window stays with the text', await ev((n) => BQ.app.tabs.length === n + 1 && !!document.querySelector('#pasteBox') && document.querySelector('#pasteBox').value.startsWith('hello') && document.querySelector('#toast').textContent === 'This file is not a Bloquitos diagram.', tabs1));
+    await pg.fill('#pasteBox', ''); await pg.click('#mbox [data-act=pasteopen]'); await wait(150);
+    ok('pasted text: an empty box does nothing', await ev(() => !!document.querySelector('#pasteBox')));
+    await ev(() => BQ.app.closeModal());
+    // a link that holds a diagram with a mistake: opened, and the list is shown as the page starts
+    const code = 'j' + Buffer.from(JSON.stringify({ app: 'bloquitos', v: 1, name: 'By link', blocks: [{ id: 'a', type: 'src', x: 40, y: 80, p: { kind: 'constante' } }, { id: 'b', type: 'integrator', x: 160, y: 80 }, { id: 'c', type: 'integ', x: 160, y: 160 }], wires: [{ from: ['a', 0], to: ['c', 0] }] })).toString('base64url');
+    await pg.goto('about:blank'); await pg.goto(URL + '?lang=en#m=' + code); await wait(1000);
+    ok('a link whose diagram has a mistake: it opens, and what was left out is listed', await ev(() => BQ.app.S.model.name === 'By link' && BQ.app.S.model.blocks.length === 2 && document.querySelectorAll('.rdlist li').length === 1 && /type “integrator” does not exist/.test(document.querySelector('.rdlist li').textContent) && !!BQ.app.shown().res));
+    await ev(() => BQ.app.closeModal());
+    // a file
+    await ev(() => BQ.app.open(JSON.stringify({ app: 'bloquitos', blocks: [{ id: 'q', type: 'gain', x: 0, y: 0, p: { K: '2' } }], wires: [] }))); await wait(300);
+    ok('a file: the same reading (a parameter that does not exist is said)', await ev(() => document.querySelectorAll('.rdlist li').length === 1 && /parameter “K” does not exist — ignored\. Parameters: k\./.test(document.querySelector('.rdlist li').textContent)));
+    await ev(() => BQ.app.closeModal());
+  }
+  // ---- the units of the signals (js/dims.js): found, proposed, checked, and shown in the unit written
+  {
+    const M = { app: 'bloquitos', v: 1, name: 'units', nid: 50, params: 'p0 = 2 [bar]\nA = 10 [cm²]\nm = 2 [kg]\nk = 40 [N/m]\nv0 = 3 [m/s]',
+      blocks: [{ id: 'p', type: 'src', x: 40, y: 80, p: { kind: 'constante', C: 'p0' }, name: 'p', unit: 'bar' }, { id: 'g', type: 'gain', x: 170, y: 80, p: { k: 'A' }, name: 'F', unit: '' },
+        { id: 'a', type: 'gain', x: 300, y: 80, p: { k: '1/m' }, name: 'a', unit: 'm/s' }, { id: 'v', type: 'integ', x: 430, y: 80, p: { x0: 'v0' }, name: 'v', unit: 'km/h' },
+        { id: 'x', type: 'integ', x: 560, y: 80, p: { x0: '0' }, name: 'x', unit: '' }, { id: 's', type: 'sum', x: 690, y: 80, p: { signs: '++' }, name: 'bad', unit: '' }],
+      wires: [{ id: 'w1', from: ['p', 0], to: ['g', 0] }, { id: 'w2', from: ['g', 0], to: ['a', 0] }, { id: 'w3', from: ['a', 0], to: ['v', 0] }, { id: 'w4', from: ['v', 0], to: ['x', 0] }, { id: 'w6', from: ['x', 0], to: ['s', 0] }, { id: 'w7', from: ['v', 0], to: ['s', 1] }],
+      plots: [{ id: 'p1', type: 'time', sigs: ['p:0', 'v:0', 'g:0'], px: 'x:0', py: 'v:0' }], sim: { tEnd: '2' } };
+    await pg.goto(URL + '?lang=en'); await wait(800);
+    await ev((m) => BQ.app.open(JSON.stringify(m)), M); await wait(900);
+    const raw = (id, at) => ev(([id, at]) => { const A = BQ.app, r = A.shown(), q = A.signals().find((z) => z.block === id); const Y = r.res.Y[q.idx]; return at === 'end' ? Y[Y.length - 1] : at === 'max' ? Math.max(...Y) : Y[0]; }, [id, at]);
+    const labels = () => ev(() => Object.fromEntries([...document.querySelectorAll('#cv .wname')].map((e) => e.textContent.split(' = '))));
+    const close = (a, b) => Math.abs(a - b) <= 2e-3 * Math.max(Math.abs(a), Math.abs(b), 1e-9);
+    await ev(() => { BQ.app.S.t = BQ.app.shown().opt.tEnd; BQ.app.refresh(); }); await wait(200);
+    const u1 = await ev(() => { const A = BQ.app, st = document.querySelector('#stat'); return { read: document.getElementById('modal').hidden, ran: !!(A.run.res && !A.run.errors.length), cls: st.className, txt: st.textContent, uw: [...document.querySelectorAll('#cv .blk.uw')].map((e) => e.dataset.b), err: document.querySelectorAll('#cv .blk.err').length, sig: Object.fromEntries(A.signals().map((q) => [q.block, [q.unit, q.conv, q.auto]])) }; });
+    ok('units: two that do not agree — said in yellow, on their blocks, and the simulation runs all the same', u1.read && u1.ran && /warn/.test(u1.cls) && /^Units: 2 notices · the unit written is m\/s, but this block computes m\/s²\.$/.test(u1.txt) && JSON.stringify(u1.uw) === '["a","s"]' && u1.err === 0, u1);
+    ok('units: found where none is written (N, m), and the factor of what is written in another unit (bar, km/h)', u1.sig.g[2] === 'N' && u1.sig.x[2] === 'm' && close(u1.sig.p[1], 1e-5) && close(u1.sig.v[1], 3.6) && u1.sig.a[1] === 1 && u1.sig.g[1] === 1, u1.sig);
+    const L1 = await labels(), vEnd = await raw('v', 'end');
+    ok('units, diagram: 2 bar is shown as 2 bar (computed 200 000 Pa), the force it gives as 200 N', L1.p === '2 bar' && L1.F === '200 N' && close(await raw('p', 'end'), 2e5), L1);
+    ok('units, diagram: the speed, computed in m/s, is shown in km/h', close(parseFloat(L1.v), vEnd * 3.6) && / km\/h$/.test(L1.v) && vEnd > 100, [L1.v, vEnd]);
+    ok('units, diagram: a unit that was found, not written, is paler', await ev(() => [...document.querySelectorAll('#cv .wname .wauto')].map((e) => e.textContent.trim()).join(',')) === 'N,m,m');
+    const pl = await ev(() => { const out = {}; for (const g of document.querySelectorAll('#pvTime .js-plotly-plot')) if (g.offsetWidth && g.data) for (const d of g.data) if (d.name) out[d.name.replace(/<[^>]+>/g, '')] = [d.y[d.y.length - 1], g.layout.yaxis.title.text.replace(/<[^>]+>/g, '')]; return out; });
+    ok('units, plots: the curves are in the units of their axes (bar, km/h); a signal without unit as it is computed', close(pl['p [bar]'][0], 2) && close(pl['v [km/h]'][0], vEnd * 3.6) && close(pl.F[0], 200), pl);
+    const csv = await ev(() => { const f = BQ.app.csvFile().text.replace(/^\uFEFF/, '').trim().split('\n'); const h = f[0].split(/[;,]/), r = f[f.length - 1].split(/[;,]/); return Object.fromEntries(h.map((k, i) => [k.replace(/"/g, ''), parseFloat(r[i])])); });
+    ok('units, CSV: the same numbers, under the same units', close(csv['p [bar]'], 2) && close(csv['v [km/h]'], vEnd * 3.6) && close(csv.F, 200) && close(csv.x, await raw('x', 'end')), csv);
+    // the phase plane: its axes in the units shown, the field and a click in the same
+    await pg.click('[data-ptab="phase"]'); await wait(500);
+    const ph = await ev(() => { const g = document.getElementById('gP'), tr = g.data.find((d) => d.text && d.x.length > 5); return { x: tr.x[tr.x.length - 1], y: tr.y[tr.y.length - 1], ty: g.layout.yaxis.title.text.replace(/<[^>]+>/g, ''), field: g.data.some((d) => d.hoverinfo === 'skip' && d.x.length > 100 && d.x.includes(null)) }; });
+    ok('units, phase plane: the trajectory in the units of the axes (m ; km/h), with its field', close(ph.x, await raw('x', 'end')) && close(ph.y, vEnd * 3.6) && ph.ty === 'v [km/h]' && ph.field, ph);
+    const gb = await pg.locator('#gP').boundingBox();
+    const ck = await ev(([fx, fy]) => { const g = document.getElementById('gP'), fl = g._fullLayout, r = g.getBoundingClientRect(); return { want: [fl.xaxis.p2d(r.width * fx - fl._size.l), fl.yaxis.p2d(r.height * fy - fl._size.t)], span: [Math.abs(fl.xaxis.range[1] - fl.xaxis.range[0]), Math.abs(fl.yaxis.range[1] - fl.yaxis.range[0])] }; }, [0.45, 0.4]);
+    await pg.mouse.click(gb.x + gb.width * 0.45, gb.y + gb.height * 0.4); await wait(900);
+    ck.got = await ev(() => { const st = document.getElementById('gP').data.find((d) => d.marker && d.marker.symbol === 'circle-open'); return st ? [st.x[0], st.y[0]] : null; });
+    ok('units, phase plane: a click starts a trajectory where it was made', !!ck.got && Math.abs(ck.got[0] - ck.want[0]) < 0.03 * ck.span[0] && Math.abs(ck.got[1] - ck.want[1]) < 0.03 * ck.span[1], ck);
+    await pg.click('[data-ptab="time"]'); await wait(300);
+    // the panel of a block
+    const hint = async (id) => { await ev((id) => BQ.app.select({ b: id }, { open: true }), id); await wait(250); return ev(() => { const h = document.querySelector('#panel [data-live="uh"]'), f = document.querySelector('#panel [data-bunit]'); return { txt: h ? h.textContent.replace(/\s+/g, ' ').trim() : null, ph: f.placeholder, val: f.value, btn: !!document.querySelector('#panel [data-ufill]'), rows: [...document.querySelectorAll('#panel .row .rf')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()) }; }); };
+    const hg = await hint('g'), hv = await hint('v'), ha = await hint('a'), hs = await hint('s'), hp = await hint('p');
+    ok('units, panel: the unit found is proposed, in the empty field and under it, with « Fill in »', hg.ph === 'N' && hg.val === '' && /^Unit found: N ?Fill in$/.test(hg.txt) && hg.btn, hg);
+    ok('units, panel: « shown in km/h; computed in m/s » — and the initial value, typed in m/s, says so', hv.txt === 'Shown in km/h; computed in m/s.' && hv.rows.some((r) => /m\/s/.test(r) && !/km\/h/.test(r)) && !hv.btn, hv);
+    ok('units, panel: what does not agree is said on its block', /^⚠ the unit written is m\/s, but this block computes m\/s²\.$/.test(ha.txt) && /^⚠ different quantities are added or compared: m and m\/s\./.test(hs.txt), [ha.txt, hs.txt]);
+    ok('units, panel: bar on a pressure computed in Pa', hp.txt === 'Shown in bar; computed in Pa.', hp);
+    await ev(() => BQ.app.select({ b: 'g' }, { open: true })); await wait(200);
+    await pg.click('#panel [data-ufill]'); await wait(300);
+    ok('units, « Fill in »: the unit is written on the block, and no longer pale', await ev(() => BQ.app.block('g').unit === 'N' && document.querySelector('#panel [data-bunit]').value === 'N' && !document.querySelector('#panel [data-ufill]') && [...document.querySelectorAll('#cv .wname .wauto')].length === 2));
+    await ev(() => BQ.app.undo()); await wait(250);
+    ok('units, « Fill in »: undone in one step', await ev(() => BQ.app.block('g').unit === '' && document.querySelectorAll('#cv .wname .wauto').length === 3));
+    // the menu: all at once, and the switch
+    const menuItems = async () => { await pg.click('[data-menu]'); await wait(100); const r = await ev(() => [...document.querySelectorAll('#menu button')].map((b) => b.textContent)); return r; };
+    const mi = await menuItems();
+    ok('units, menu: « ☑ Check the units » and « Fill in the units (3) »', mi.includes('☑ Check the units') && mi.includes('Fill in the units (3)'), mi);
+    await pg.click('#menu [data-act="unitfill"]'); await wait(350);
+    ok('units, menu: the three are filled in, and it is said', await ev(() => ['g', 'x', 's'].map((id) => BQ.app.block(id).unit).join() === 'N,m,m' && document.querySelector('#toast').textContent === '3 units filled in' && !document.querySelector('#cv .wname .wauto')));
+    ok('units, menu: nothing left to fill in — the entry is gone', !(await menuItems()).some((x) => /^Fill in/.test(x)));
+    await pg.click('#menu [data-act="toggle:units"]'); await wait(350);
+    const off = await ev(() => { const A = BQ.app, st = document.querySelector('#stat'); return { ui: A.S.model.ui.units, menu: [...document.querySelectorAll('#menu button')].map((b) => b.textContent), open: !document.getElementById('menu').hidden, cls: st.className, uw: document.querySelectorAll('#cv .blk.uw').length, conv: A.signals().every((q) => q.conv === 1 && q.auto === ''), info: A.unitInfo('v') }; });
+    ok('units, switched off: the menu stays open with its box emptied; no yellow, nothing found, nothing converted', off.ui === false && off.open && off.menu.includes('☐ Check the units') && !/warn/.test(off.cls) && off.uw === 0 && off.conv && off.info === null, off);
+    await pg.keyboard.press('Escape'); await wait(150);
+    const L2 = await labels();
+    ok('units, switched off: the numbers are those computed, beside the unit written — as before', close(parseFloat(L2.v), vEnd) && / km\/h$/.test(L2.v) && close(parseFloat(L2.p), 2e5), L2);
+    await ev(() => BQ.app.select({ b: 'v' }, { open: true })); await wait(250);
+    ok('units, switched off: the panel says nothing of them', await ev(() => { const h = document.querySelector('#panel [data-live="uh"]'); return !h || h.textContent.trim() === ''; }));
+    ok('units, switched off: kept with the diagram (file, link)', await ev(() => JSON.parse(JSON.stringify(BQ.app.S.model)).ui.units === false));
+    await ev(() => BQ.app.action('toggle:units')); await wait(350);
+    ok('units, switched on again', await ev(() => BQ.app.S.model.ui.units === true && document.querySelectorAll('#cv .blk.uw').length === 2 && Math.abs(BQ.app.signals().find((q) => q.block === 'v').conv - 3.6) < 1e-9));
+    // every example: nothing in yellow
+    const exs = await ev(async () => { const bad = []; for (const e of BQ.examples.list()) { BQ.app.openModel(e.build()); await new Promise((r) => setTimeout(r, 40)); if (!BQ.app.run.units || BQ.app.run.units.warns.length || document.querySelector('#cv .blk.uw') || /warn|err/.test(document.querySelector('#stat').className)) bad.push(e.id); } return bad; });
+    ok('units: no example has anything in yellow', exs.length === 0, exs);
+  }
   }
   if (part(3)) {   // ======== part 3 of 3
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone

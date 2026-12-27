@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+/* Bloquitos — checks a diagram with the app's own code, and prints its share link.
+ *
+ *   node tools/check.js diagram.json            (the JSON alone, or a message that holds it)
+ *   node tools/check.js diagram.json --json     the same findings as JSON, for a program
+ *
+ * For whoever writes a diagram outside the app — an AI assistant following llms.txt, above all: what the app would
+ * not read (js/reader.js), what its parameters and its blocks refuse (the engine), the units that do not agree
+ * (js/dims.js, as warnings), then one simulation and the
+ * range of every signal, in SI. Exit code 1 when something is wrong. No npm: Node 18 or later.
+ * Beside the app (this repository, or a copy of the site) it uses ../js. Alone, it downloads those files from
+ * the site into a temporary folder (BLOQUITOS_URL to take them elsewhere). */
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
+const NEED = ['expr', 'units', 'params', 'blocks', 'eig', 'engine', 'i18n', 'reader', 'dims'];
+const SITE = (process.env.BLOQUITOS_URL || 'https://ferrucci-lab.com/bloquitos/').replace(/\/?$/, '/');
+
+async function appFolder() {
+  const here = path.join(__dirname, '..', 'js');
+  if (NEED.every((f) => fs.existsSync(path.join(here, f + '.js')))) return here;
+  const dir = path.join(os.tmpdir(), 'bloquitos-check-js');
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of NEED) {
+    const r = await fetch(SITE + 'js/' + f + '.js');
+    if (!r.ok) throw new Error('cannot download ' + SITE + 'js/' + f + '.js (' + r.status + ')');
+    fs.writeFileSync(path.join(dir, f + '.js'), await r.text());
+  }
+  return dir;
+}
+
+/** Everything the app would say of a diagram: { ok, errors, warnings, signals, link }. `BQ`: the app's modules. */
+function check(BQ, text) {
+  const errors = [], warnings = [], en = (code, args) => { BQ.missing.clear(); const s = BQ.tIn(code, 'en', ...(args || [])); const miss = BQ.missing.size; BQ.missing.clear(); return miss ? code + (args && args.length ? ' ' + JSON.stringify(args) : '') : s; };
+  const raw = BQ.reader.parse(text);
+  if (!raw) return { ok: false, errors: ['not a Bloquitos diagram: the JSON must be an object with "app": "bloquitos" and a "blocks" list'], warnings, signals: [], link: null };
+  const { model: m, finds } = BQ.reader.read(raw);
+  for (const f of finds) errors.push(BQ.reader.text(f, 'en'));
+  for (const b of m.blocks) b.p = Object.assign({}, BQ.blocks.DEFS[b.type].p, b.type === 'ss' ? BQ.blocks.ssMigrate(b.p) : b.p);
+  const label = (id) => { const b = m.blocks.find((x) => x.id === id); return b ? `block "${id}" (${b.type === 'src' ? 'src ' + b.p.kind : b.type}${b.name ? ', ' + b.name : ''})` : 'the diagram'; };
+  const pm = BQ.params.build(m.params || '');
+  for (const L of pm.Ls) for (const [list, out] of [[L.errs, errors], [L.warns || [], warnings]]) for (const e of list) out.push(`parameters, line ${L.i + 1} «${L.raw.trim()}»: ${en('err_' + e.code, e.args)}`);
+  // the units (js/dims.js): what the app shows in yellow — unless the diagram turns the checking off
+  if (!(m.ui && m.ui.units === false)) for (const w of BQ.dims.infer(m, pm).warns) warnings.push(`units, ${label(w.block)}: ${BQ.dims.text(w, 'en')}`);
+  const sim = Object.assign({ tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, m.sim), tEnd = Number(sim.tEnd);
+  if (!(tEnd > 0) || !isFinite(tEnd)) errors.push('sim.tEnd must be a positive number of seconds, as text: "tEnd": "20"');
+  if (!['auto', 'radau', 'rk4', 'euler'].includes(sim.method)) errors.push(`sim.method "${sim.method}" does not exist: auto, radau, rk4 or euler`);
+  const signals = [];
+  let stats = null;
+  if (tEnd > 0 && isFinite(tEnd)) {
+    const c = BQ.engine.compile(m, { pm, tEnd });
+    for (const e of c.errors) errors.push(`${label(e.block)}${e.param ? ', parameter "' + e.param + '"' : ''}: ${en('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), e.code === 'unconnected' ? [e.args[0] + 1] : e.via ? [label(e.via)] : e.args)}${e.code === 'unconnected' ? ' (input ' + e.args[0] + ', counted from 0)' : ''}${e.blocks ? ' — loop: ' + e.blocks.join(', ') : ''}`);
+    if (c.sys && !c.errors.length) {
+      const r = BQ.engine.simulate(c.sys, { tEnd, method: sim.method, h: Number(sim.h) });
+      if (r.error) errors.push(`simulation stopped at t = ${r.error.t}: ${en('err_run_' + r.error.code, [r.error.t])}${r.error.block ? ' — ' + label(r.error.block) : ''}`);
+      for (const w of r.warnings || []) warnings.push('simulation: ' + en('warn_' + w.code, w.args));
+      stats = { tEnd: r.t[r.t.length - 1], steps: r.stats.steps, events: r.events.length };
+      for (const s of c.sys.signals) {
+        const Y = r.Y[s.idx]; let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < Y.length; i++) { const v = Y[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+        signals.push({ key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), name: s.name || '', unit: s.unit || '', min: lo, max: hi, end: Y[Y.length - 1] });
+        if (!isFinite(lo) || !isFinite(hi)) warnings.push(`signal ${s.block}:${s.k} is not finite at some instant`);
+      }
+    }
+  }
+  const link = SITE + '#m=z' + zlib.deflateRawSync(Buffer.from(JSON.stringify(m))).toString('base64url');
+  return { ok: !errors.length, errors, warnings, signals, stats, link };
+}
+
+async function main() {
+  const args = process.argv.slice(2), file = args.find((a) => !a.startsWith('--'));
+  if (!file) { console.error('usage: node check.js diagram.json [--json]'); process.exit(2); }
+  const dir = await appFolder();
+  for (const f of NEED) require(path.join(dir, f + '.js'));
+  const R = check(globalThis.BQ, fs.readFileSync(file, 'utf8'));
+  if (args.includes('--json')) { console.log(JSON.stringify(R, null, 1)); process.exit(R.ok ? 0 : 1); }
+  for (const w of R.warnings) console.log('warning  ' + w);
+  for (const e of R.errors) console.log('ERROR    ' + e);
+  if (R.stats) {
+    console.log(`simulated 0 … ${R.stats.tEnd} s: ${R.stats.steps} steps, ${R.stats.events} events. Signals, in SI:`);
+    const f = (v) => (isFinite(v) ? v.toPrecision(4) : String(v)).padStart(11);
+    for (const s of R.signals) console.log(`  ${s.key.padEnd(12)} ${(s.name + (s.unit ? ' [' + s.unit + ']' : '')).padEnd(16)} min ${f(s.min)}  max ${f(s.max)}  end ${f(s.end)}`);
+  }
+  if (!R.ok) { console.log(`${R.errors.length} error(s): fix them and run again.`); process.exit(1); }
+  console.log('OK\n' + R.link);
+}
+if (require.main === module) main().catch((e) => { console.error(String(e && e.message || e)); process.exit(2); });
+module.exports = { check, NEED };
