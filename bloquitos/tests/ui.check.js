@@ -1038,6 +1038,11 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click('#cv .tn-sheet .tn.open [data-tn-act=fold]'); await wait(150);
     ok('Text, phone: and so does the button of the note', await ev(() => !document.querySelector('#cv .tn-sheet .tn.open') && document.querySelectorAll('#cv .tn-sheet .tn-chip').length === 2));
     ok('Text, phone: the note put away, the diagram takes the whole height again', await ev(() => { const d = document.querySelector('#cv .tn-dock').getBoundingClientRect(), cv = document.querySelector('#cv').getBoundingClientRect(), bs = [...document.querySelectorAll('#diag [data-b] .shape')].map((e) => e.getBoundingClientRect()), top = Math.min(...bs.map((b) => b.top)), bot = Math.max(...bs.map((b) => b.bottom)); return top >= d.bottom && Math.abs((top + bot) / 2 - (d.bottom + cv.bottom - 58) / 2) < 60; }));
+    // (the panel half-way up with the plots: the diagram is too low for the row and the blocks under it)
+    await ev(() => { const S = BQ.app.S; S.tab = 'plots'; S.sheet = 'half'; BQ.app.refresh(); BQ.editor.fit(); }); await wait(300);
+    ok('Text, phone: with too little height for the diagram under them, the chips are put away — none lies over a block', await ev(() => { const cv = document.getElementById('cv'), s = document.querySelector('#cv .tn-sheet'), R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; const cs = [...s.querySelectorAll('.tn-chip')].filter((e) => e.offsetWidth).map(R), bs = [...document.querySelectorAll('#diag [data-b] .shape')].map(R); return cv.clientHeight < 240 ? cs.length === 0 : cs.every((c) => !bs.some((b) => hit(c, b))); }), await ev(() => document.getElementById('cv').clientHeight));
+    await ev(() => { BQ.app.S.sheet = 'min'; BQ.app.refresh(); BQ.editor.fit(); }); await wait(300);
+    ok('Text, phone: and they are back with the panel down', await ev(() => [...document.querySelectorAll('#cv .tn-sheet .tn-chip')].filter((e) => e.offsetWidth).length === 2));
     await pg.setViewportSize(vp0);
   }
   }

@@ -62,25 +62,36 @@
       rerender: () => { L.render(); P.render({}); },
     };
     for (const type of ['click', 'input', 'change']) P.on(type, (e) => TN.editorEvent(e, cx));
+    // (the height of the diagram changes with the panel, which goes up and down over it on a phone)
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => room()).observe(cv);
   };
-  notes.place = () => { if (L) L.place(); };
-  // (a phone: the height kept for the diagram under the note that is read — the buttons at the bottom and a little
-  // diagram —, and the least height of the notes when there is not that much)
-  // (and the least room in which the diagram is still fitted under the note: with less, the note lies over its top)
-  const ROOM = 58 + 130, SHEET_MIN = 130, ROOM_MIN = 58 + 90;
+  // (a phone: the least room in which the diagram is still fitted under the notes — the buttons at the bottom and a
+  // little diagram. With less under the note that is read, the note lies over the diagram while it is read; with less
+  // under the row of chips — the panel half-way up over a small screen, with the plots —, the row is put away until
+  // there is room again, as it would lie over the blocks)
+  const ROOM_MIN = 58 + 90, CHIPS = 40;
+  // (the row of notes lies under the state of the simulation, which is two lines high with a loop button; the note
+  // that is read stops over the buttons at the bottom of the diagram: a longer one scrolls)
+  const room = () => {
+    if (!L || L.sheet.hidden) return;
+    const row = document.querySelector('#cv .statrow'), top = row ? Math.round(row.offsetTop + row.offsetHeight + 6) : 52, H = document.getElementById('cv').clientHeight;
+    const max = Math.max(120, H - top - 64), away = H - top - CHIPS < ROOM_MIN;
+    if (L.sheet._top === top && L.sheet._max === max && L.sheet._away === away) return;
+    const flip = L.sheet._away !== undefined && L.sheet._away !== away;
+    L.sheet._top = top; L.sheet._max = max; L.sheet._away = away;
+    L.sheet.style.top = top + 'px'; L.sheet.style.maxHeight = max + 'px'; L.sheet.style.display = away ? 'none' : '';
+    // (the row comes back, or goes: a diagram that was fitted is fitted again, under the row or in its place —
+    // a view chosen by hand is left alone)
+    if (flip && BQ.editor.fitted()) BQ.editor.fit();
+  };
+  notes.place = () => { if (L) { L.place(); room(); } };
   notes.render = () => {
     if (!L) return;
     // (the language of the form is that of the interface again once another note, or none, is selected)
     const n = app().selNote(), id = n ? n.id : null;
     if (id !== lastSel) { lastSel = id; TN.edLang = null; }
     L.render();
-    // (a phone: the row of notes lies under the state of the simulation, which is two lines high with a loop button)
-    if (!L.sheet.hidden) {
-      // (and the note that is read is no higher than what leaves the diagram its room under it: a long one scrolls)
-      const row = document.querySelector('#cv .statrow'), top = row ? Math.round(row.offsetTop + row.offsetHeight + 6) : 52;
-      const max = Math.max(SHEET_MIN, document.getElementById('cv').clientHeight - top - ROOM);
-      if (L.sheet._top !== top || L.sheet._max !== max) { L.sheet._top = top; L.sheet._max = max; L.sheet.style.top = top + 'px'; L.sheet.style.maxHeight = max + 'px'; }
-    }
+    room();
   };
   /** A phone: how far down from the top of the diagram the notes reach — the row of chips, and the note that is read
    *  where the diagram can still be shown under it (0: there is no row). The fitting of the diagram starts there. */

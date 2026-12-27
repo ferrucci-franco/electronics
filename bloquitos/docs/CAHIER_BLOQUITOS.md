@@ -574,8 +574,11 @@ texto por idioma.
   como una hoja debajo de la fila (una a la vez), a la izquierda de los botones de zoom; tocarla otra vez, o ⤡,
   la guarda. Al mostrar una nota el panel baja a su barra —salvo que se esté escribiendo su texto en él— y el
   diagrama se reencuadra **debajo de la nota**, para leer la explicación y ver el diagrama a la vez; al guardarla,
-  vuelve a tomar toda la altura. La hoja nunca es más alta que lo que deja al diagrama su lugar debajo (unos
-  130 px sobre los botones): una nota larga se desplaza dentro de la hoja. Con las notas guardadas el diagrama conserva su lugar y su zoom («Ajustar» solo
+  vuelve a tomar toda la altura. Si bajo la nota no queda lugar para el diagrama (unos 90 px sobre los botones),
+  la nota se lee **encima** del diagrama, hasta los botones de abajo (una más larga se desplaza dentro), y el
+  diagrama no se toca. Si ni siquiera hay lugar bajo la fila de fichas —el panel a media altura con las curvas, en
+  una pantalla chica— la fila se oculta hasta que vuelve a haberlo (taparía bloques); al volver, un diagrama que
+  estaba encuadrado se reencuadra bajo ella, y una vista elegida a mano no se toca. Con las notas guardadas el diagrama conserva su lugar y su zoom («Ajustar» solo
   le quita la altura de la fila de fichas). Primera versión,
   descartada el mismo día: iconos sobre el diagrama también en el teléfono, que nunca se dibujaban a menos de 32 px;
   con el diagrama alejado (0,3 a 0,5) chocaban entre sí, con los bloques y con los botones, y achicaban el

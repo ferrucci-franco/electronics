@@ -348,7 +348,7 @@
        *  that is read. 0 when there is no row of chips. */
       topClear(height, room) {
         const d = sheet.hidden ? null : sheet.querySelector('.tn-dock'), c = d && sheet.querySelector('.tn.open');
-        if (!d) return 0;
+        if (!d || !sheet.offsetWidth) return 0;   // (none, or put away by the app for want of room)
         const dock = sheet.offsetTop + d.offsetHeight + 6, all = c ? sheet.offsetTop + c.offsetTop + c.offsetHeight + 8 : dock;
         return c && height - all >= room ? all : dock;
       },

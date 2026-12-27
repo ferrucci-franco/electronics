@@ -79,10 +79,10 @@
   }
   /** Called at each drawing of the circuit: the notes follow the view; they are drawn again when something of
    *  theirs changed (their text, the selection, the language, what is folded). */
-  // (a phone: the height kept for the circuit under the note that is read — the buttons at the bottom and a little
-  // circuit —, the least height of the notes when there is not that much, and what the plot windows take)
-  // (and the least room in which the circuit is still fitted under the note: with less, the note lies over its top)
-  const ROOM = 64 + 150, SHEET_MIN = 130, ROOM_MIN = 64 + 90;
+  // (a phone: the least room in which the circuit is still fitted under the notes — the buttons at the bottom and a
+  // little circuit —, over what the plot windows take (cover). With less under the note that is read, the note lies
+  // over the circuit, and the plots, while it is read)
+  const ROOM_MIN = 64 + 90, CHIPS = 40;
   let cover = 0;
   N.frame = () => {
     if (!L) init();
@@ -92,16 +92,17 @@
     if (s !== sig) { sig = s; L.render(); } else L.place();
     // (a phone: the row of notes lies under the bar of chips, which takes two rows on a narrow screen)
     if (!L.sheet.hidden) {
-      // (and the note that is read is no higher than what leaves the circuit its room under it, over the plot windows:
-      // a long one scrolls)
+      // (the note that is read stops over the buttons at the bottom of the stage: a longer one scrolls)
       const vb = document.getElementById('viewbar'), top = vb ? Math.round(vb.offsetTop + vb.offsetHeight + 6) : 52;
-      const max = Math.max(SHEET_MIN, document.getElementById('stage').clientHeight - cover - top - ROOM);
-      if (L.sheet._top !== top || L.sheet._max !== max) { L.sheet._top = top; L.sheet._max = max; L.sheet.style.top = top + 'px'; L.sheet.style.maxHeight = max + 'px'; }
+      // (with too little height left for the circuit under the row of chips — a plot window over a small screen —,
+      // the row is put away until there is room again, as it would lie over the circuit)
+      const H = document.getElementById('stage').clientHeight - cover, max = Math.max(120, H + cover - top - 70), away = H - top - CHIPS < ROOM_MIN;
+      if (L.sheet._top !== top || L.sheet._max !== max || L.sheet._away !== away) { L.sheet._top = top; L.sheet._max = max; L.sheet._away = away; L.sheet.style.top = top + 'px'; L.sheet.style.maxHeight = max + 'px'; L.sheet.style.display = away ? 'none' : ''; }
     }
   };
   /** A phone: how far down from the top of the stage the notes reach — the row of chips, and the note that is read
    *  where the circuit can still be shown under it (0: there is no row). The fitting of the circuit starts there. */
-  N.reading = () => !!(L && !L.sheet.hidden && L.sheet.querySelector('.tn.open'));
+  N.reading = () => !!(L && !L.sheet.hidden && L.sheet.offsetWidth && L.sheet.querySelector('.tn.open'));
   // (inset: the pixels the plot windows take at the bottom of the stage, as the fitting of the circuit knows them)
   N.topClear = (inset) => { if (!list().length) return 0; if (!L) init(); cover = inset || 0; N.frame(); return L.topClear(document.getElementById('stage').clientHeight - cover, ROOM_MIN); };
   /** The panel « Element » when a note is selected: its form. False: no note is selected (the panel is the app's). */

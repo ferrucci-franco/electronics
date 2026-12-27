@@ -679,7 +679,7 @@
     }, true);
     document.addEventListener('beforeinput', (e) => { if (e.inputType === 'historyUndo') { e.preventDefault(); app.undo(); } else if (e.inputType === 'historyRedo') { e.preventDefault(); app.redo(); } }, true);
     let wasDocked = app.wide();
-    window.addEventListener('resize', () => { const d = app.wide(); if (d !== wasDocked) { wasDocked = d; if (d && S.tab === 'plots') S.tab = 'bloc'; app.refresh(); } BQ.editor.resize(); BQ.plots.resize(); app.fixStrip(); });
+    window.addEventListener('resize', () => { const d = app.wide(); if (d !== wasDocked) { wasDocked = d; if (d && S.tab === 'plots') S.tab = 'bloc'; app.refresh(); } BQ.editor.resize(); BQ.plots.resize(); app.fixStrip(); if (BQ.notes) BQ.notes.render(); });
     if (root.ResizeObserver) new ResizeObserver(() => app.fixStrip()).observe($('#palStrip'));
     $('#palStrip').addEventListener('scroll', () => app.fixStrip(), { passive: true });
     {

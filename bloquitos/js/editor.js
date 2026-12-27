@@ -32,8 +32,12 @@
     // (the Text blocks count: as they are drawn, card or icon — a folded one is never drawn small, so its size in
     // the units of the diagram depends on the zoom: the fitting is done again with the zoom it found)
     for (let pass = 0; pass < 4; pass++) { const k0 = V.k; if (fitOnce(m, r) || Math.abs(V.k - k0) < 0.004) break; }
+    fitV = [V.x, V.y, V.k];
     applyView();
   };
+  // (true while the view is the one the last fitting left: it was not moved or zoomed by hand since)
+  let fitV = null;
+  ed.fitted = () => !!fitV && fitV[0] === V.x && fitV[1] === V.y && fitV[2] === V.k;
   function fitOnce(m, r) {
     const nb = BQ.notes ? BQ.notes.boxes() : [];
     if (!m.blocks.length && !nb.length) { V.k = 1; V.x = 40; V.y = 40; return true; }

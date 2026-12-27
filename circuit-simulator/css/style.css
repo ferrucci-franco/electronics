@@ -107,7 +107,8 @@ canvas:focus{outline:none}
 .stage, .side{--tn-bg:var(--paper); --tn-fg:var(--fg); --tn-soft:var(--card); --tn-line:var(--border); --tn-muted:var(--muted); --tn-accent:var(--accent)}
 .stage > .tn-layer{z-index:0}
 /* (clear of the column of zoom buttons on its right, and of the buttons under it) */
-.stage > .tn-sheet{top:52px; right:58px; max-height:calc(100% - 122px)}
+/* (and over the plot windows: on a small screen the note that is read lies over them) */
+.stage > .tn-sheet{z-index:7; top:52px; right:58px; max-height:calc(100% - 122px)}
 .tn-card{padding:10px}
 .tn-edrow{margin-top:4px}
 .viewbar{position:absolute; top:8px; left:8px; display:flex; gap:6px; flex-wrap:wrap; max-width:calc(100% - 16px - var(--plots-w, 0px)); pointer-events:none}
