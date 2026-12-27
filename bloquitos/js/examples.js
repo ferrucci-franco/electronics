@@ -39,12 +39,12 @@
     const gc = B('gain', { k: 'c' }, 350, 170, { flip: true });
     const gk = B('gain', { k: 'k' }, 350, 250, { flip: true });
     W(u, s, 0); W(s, g); W(g, iv); W(iv, ix); W(iv, gc); W(ix, gk); W(gc, s, 1); W(gk, s, 2);
-    T(590, 60, 300, ['Le modèle', 'The model', 'El modelo'], [
+    T(590, 60, 340, ['Le modèle', 'The model', 'El modelo'], [
       'La masse $m$, tirée par $F$, est retenue par le ressort $k$ et l\'amortisseur $c$ :\n$$ m\\,\\ddot{x} + c\\,\\dot{x} + k\\,x = F $$\nChaque intégrateur porte un **état** : la vitesse $v = \\dot{x}$, puis la position $x$. À la fin, $x_\\infty = F/k$.',
       'The mass $m$, pulled by $F$, is held back by the spring $k$ and the damper $c$:\n$$ m\\,\\ddot{x} + c\\,\\dot{x} + k\\,x = F $$\nEach integrator holds one **state**: the speed $v = \\dot{x}$, then the position $x$. At the end, $x_\\infty = F/k$.',
       'La masa $m$, tirada por $F$, es retenida por el resorte $k$ y el amortiguador $c$:\n$$ m\\,\\ddot{x} + c\\,\\dot{x} + k\\,x = F $$\nCada integrador lleva un **estado**: la velocidad $v = \\dot{x}$ y luego la posición $x$. Al final, $x_\\infty = F/k$.',
     ]);
-    T(920, 60, 300, TRY, [
+    T(590, 300, 300, TRY, [
       '- Changez `c` dans *Paramètres* : $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ dit si la réponse oscille. Ici $\\xi \\approx 0{,}22$.\n- Mettez `c = 0` : plus rien n\'arrête l\'oscillation.\n- Mettez `c = 18` : $\\xi \\approx 1$, la position arrive sans dépasser.',
       '- Change `c` in *Parameters*: $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ tells whether the response oscillates. Here $\\xi \\approx 0.22$.\n- Set `c = 0`: nothing stops the oscillation any more.\n- Set `c = 18`: $\\xi \\approx 1$, the position arrives without overshoot.',
       '- Cambie `c` en *Parámetros*: $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ dice si la respuesta oscila. Aquí $\\xi \\approx 0{,}22$.\n- Ponga `c = 0`: ya nada detiene la oscilación.\n- Ponga `c = 18`: $\\xi \\approx 1$, la posición llega sin sobrepasar.',
@@ -195,7 +195,7 @@
       'A body of mass $m$ is pushed by $F_m = F_0\\,\\sin(2\\pi f\\,t)$ on a floor with friction.\n- **At rest**, friction balances the push as long as $|F_m| \\le F_s$: nothing moves.\n- **Sliding**, it equals $F_c$ and opposes the speed:\n$$ m\\,\\dot{v} = F_m - F_c\\,\\operatorname{sign}(v) $$\nAs $F_c < F_s$, the body starts with a jerk.',
       'Un sólido de masa $m$ es empujado por $F_m = F_0\\,\\sin(2\\pi f\\,t)$ sobre un suelo con rozamiento.\n- **En reposo**, el rozamiento equilibra el empuje mientras $|F_m| \\le F_s$: nada se mueve.\n- **Deslizando**, vale $F_c$ y se opone a la velocidad:\n$$ m\\,\\dot{v} = F_m - F_c\\,\\operatorname{sign}(v) $$\nComo $F_c < F_s$, el sólido arranca de golpe.',
     ]);
-    T(40, 300, 300, TRY, [
+    T(900, 60, 300, TRY, [
       '- Mettez `F0 = 1.5` : la poussée ne dépasse jamais $F_s$, le solide ne démarre pas.\n- Mettez `Fc = 2`, égal à `Fs` : le départ se fait sans à-coup.\n- Regardez `Ff` : à l\'arrêt il suit `Fm`, en glissement il vaut $\\pm F_c$.',
       '- Set `F0 = 1.5`: the push never exceeds $F_s$, the body does not start.\n- Set `Fc = 2`, equal to `Fs`: it starts without a jerk.\n- Look at `Ff`: at rest it follows `Fm`, sliding it equals $\\pm F_c$.',
       '- Ponga `F0 = 1.5`: el empuje nunca supera $F_s$, el sólido no arranca.\n- Ponga `Fc = 2`, igual a `Fs`: el arranque se hace sin sacudida.\n- Mire `Ff`: en reposo sigue a `Fm`, deslizando vale $\\pm F_c$.',
@@ -280,7 +280,7 @@
       'Each mass has its own chain “sum, $1/m$, two integrators”. The middle spring links them through $F_c = k_2\\,(x_1 - x_2)$: it holds mass 1 back and pushes mass 2.\n$$ m_1\\,\\ddot{x}_1 = F - c_1\\,\\dot{x}_1 - k_1\\,x_1 - F_c $$\n$$ m_2\\,\\ddot{x}_2 = F_c - c_2\\,\\dot{x}_2 - k_3\\,x_2 $$',
       'Cada masa tiene su cadena «suma, $1/m$, dos integradores». El resorte del medio las une con $F_c = k_2\\,(x_1 - x_2)$: retiene la masa 1 y empuja la masa 2.\n$$ m_1\\,\\ddot{x}_1 = F - c_1\\,\\dot{x}_1 - k_1\\,x_1 - F_c $$\n$$ m_2\\,\\ddot{x}_2 = F_c - c_2\\,\\dot{x}_2 - k_3\\,x_2 $$',
     ]);
-    T(660, 270, 300, TRY, [
+    T(660, 290, 300, TRY, [
       '- Mettez `c1 = 0` et `c2 = 0` : l\'oscillation ne s\'arrête plus, et l\'énergie passe d\'une masse à l\'autre.\n- Mettez `k2 = 0` : la masse 2 ne bouge plus.\n- À la fin, $x_1 \\approx 0{,}21\\ \\text{m}$ et $x_2 \\approx 0{,}04\\ \\text{m}$ : l\'équilibre des trois ressorts.',
       '- Set `c1 = 0` and `c2 = 0`: the oscillation no longer stops, and the energy goes from one mass to the other.\n- Set `k2 = 0`: mass 2 no longer moves.\n- At the end, $x_1 \\approx 0.21\\ \\text{m}$ and $x_2 \\approx 0.04\\ \\text{m}$: the equilibrium of the three springs.',
       '- Ponga `c1 = 0` y `c2 = 0`: la oscilación ya no se detiene, y la energía pasa de una masa a la otra.\n- Ponga `k2 = 0`: la masa 2 ya no se mueve.\n- Al final, $x_1 \\approx 0{,}21\\ \\text{m}$ y $x_2 \\approx 0{,}04\\ \\text{m}$: el equilibrio de los tres resortes.',
@@ -302,12 +302,12 @@
     m.plots[0].sigs = ['b1:0', 'b1:1'];
     m.plots[0].px = 'b1:0'; m.plots[0].py = 'b1:1';
     m.sim.tEnd = '25';
-    T(300, 80, 300, ['Battements', 'Beats', 'Batidos'], [
+    T(300, 80, 420, ['Battements', 'Beats', 'Batidos'], [
       'Deux masses identiques, reliées aux murs par $k$ et entre elles par un ressort faible $k_c$. Le système a deux **modes propres** :\n- en phase, $\\omega_1 = \\sqrt{k/m}$ ;\n- en opposition, $\\omega_2 = \\sqrt{(k + 2\\,k_c)/m}$.\n\nOn lâche la masse 1 seule : les deux modes se superposent, et l\'énergie passe d\'une masse à l\'autre en $\\pi/(\\omega_2 - \\omega_1) \\approx 5{,}2\\ \\text{s}$.',
       'Two identical masses, tied to the walls by $k$ and to each other by a weak spring $k_c$. The system has two **normal modes**:\n- in phase, $\\omega_1 = \\sqrt{k/m}$;\n- out of phase, $\\omega_2 = \\sqrt{(k + 2\\,k_c)/m}$.\n\nMass 1 alone is released: the two modes add up, and the energy goes from one mass to the other in $\\pi/(\\omega_2 - \\omega_1) \\approx 5.2\\ \\text{s}$.',
       'Dos masas idénticas, unidas a las paredes por $k$ y entre sí por un resorte débil $k_c$. El sistema tiene dos **modos propios**:\n- en fase, $\\omega_1 = \\sqrt{k/m}$;\n- en oposición, $\\omega_2 = \\sqrt{(k + 2\\,k_c)/m}$.\n\nSe suelta solo la masa 1: los dos modos se superponen, y la energía pasa de una masa a la otra en $\\pi/(\\omega_2 - \\omega_1) \\approx 5{,}2\\ \\text{s}$.',
     ]);
-    T(630, 80, 300, TRY, [
+    T(750, 80, 300, TRY, [
       '- Dans le bloc, mettez `x2(0) = 0.1` : le mode en phase seul, plus de battement.\n- Mettez `x2(0) = -0.1` : le mode en opposition seul.\n- Augmentez `kc` : les battements sont plus rapides.',
       '- In the block, set `x2(0) = 0.1`: the in-phase mode alone, no more beats.\n- Set `x2(0) = -0.1`: the out-of-phase mode alone.\n- Increase `kc`: the beats are faster.',
       '- En el bloque, ponga `x2(0) = 0.1`: solo el modo en fase, ya no hay batidos.\n- Ponga `x2(0) = -0.1`: solo el modo en oposición.\n- Aumente `kc`: los batidos son más rápidos.',
@@ -358,7 +358,7 @@
     W(r, s, 0); W(s, g); W(g, z); W(z, h); W(h, s, 1);
     m.plots[0].sigs = [r.id + ':0', h.id + ':0', z.id + ':0'];
     m.sim.tEnd = '12'; m.sim.Ts = '0.5';
-    T(570, 50, 300, ['Commande échantillonnée', 'Sampled control', 'Control muestreado'], [
+    T(570, 50, 340, ['Commande échantillonnée', 'Sampled control', 'Control muestreado'], [
       'Le calculateur ne lit la sortie et ne change la commande $u$ que toutes les $T_s$ secondes ; entre deux instants, le **bloqueur** la maintient : $u$ est un escalier.\n\nEn continu, cette boucle serait toujours stable. Échantillonnée, elle ne l\'est que si\n$$ K_p\\,K < \\frac{1 + a}{1 - a} \\qquad a = e^{-T_s/\\tau} $$\nsoit $K_p < 8$ environ avec $T_s = 0{,}5\\ \\text{s}$.',
       'The computer reads the output and changes the command $u$ only every $T_s$ seconds; in between, the **hold** keeps it: $u$ is a staircase.\n\nIn continuous time this loop would always be stable. Sampled, it is only if\n$$ K_p\\,K < \\frac{1 + a}{1 - a} \\qquad a = e^{-T_s/\\tau} $$\nthat is $K_p < 8$ or so with $T_s = 0.5\\ \\text{s}$.',
       'El computador solo lee la salida y cambia el mando $u$ cada $T_s$ segundos; entre dos instantes, el **retenedor** lo mantiene: $u$ es una escalera.\n\nEn tiempo continuo este lazo sería siempre estable. Muestreado, solo lo es si\n$$ K_p\\,K < \\frac{1 + a}{1 - a} \\qquad a = e^{-T_s/\\tau} $$\nes decir $K_p < 8$ aproximadamente con $T_s = 0{,}5\\ \\text{s}$.',
@@ -416,12 +416,12 @@
     W(u, s, 0); W(s, a); W(a, st); W(st, fb); W(fb, s, 1);
     m.plots[0].sigs = [u.id + ':0', st.id + ':0'];
     m.sim.tEnd = '2';
-    T(460, 60, 300, ['Contre-réaction', 'Negative feedback', 'Realimentación negativa'], [
+    T(460, 60, 320, ['Contre-réaction', 'Negative feedback', 'Realimentación negativa'], [
       'L\'amplificateur a un gain $A$ énorme mais mal connu. On ramène à l\'entrée une part $\\beta$ de la sortie, $y = A\\,(u - \\beta\\,y)$, d\'où\n$$ y = \\frac{A}{1 + A\\,\\beta}\\,u \\approx \\frac{u}{\\beta} $$\nLe gain vaut $1/\\beta = 10$ et ne dépend presque plus de $A$. La boucle n\'a ni intégrateur ni retard : c\'est une **boucle algébrique**, résolue à chaque instant.',
       'The amplifier has a huge but poorly known gain $A$. A share $\\beta$ of the output is fed back to the input, $y = A\\,(u - \\beta\\,y)$, hence\n$$ y = \\frac{A}{1 + A\\,\\beta}\\,u \\approx \\frac{u}{\\beta} $$\nThe gain is $1/\\beta = 10$ and hardly depends on $A$ any more. The loop has no integrator and no delay: it is an **algebraic loop**, solved at every instant.',
       'El amplificador tiene una ganancia $A$ enorme pero mal conocida. Se devuelve a la entrada una parte $\\beta$ de la salida, $y = A\\,(u - \\beta\\,y)$, de donde\n$$ y = \\frac{A}{1 + A\\,\\beta}\\,u \\approx \\frac{u}{\\beta} $$\nLa ganancia vale $1/\\beta = 10$ y casi no depende de $A$. El lazo no tiene integrador ni retardo: es un **lazo algebraico**, resuelto en cada instante.',
     ]);
-    T(790, 60, 300, TRY, [
+    T(40, 260, 300, TRY, [
       '- Mettez `A = 10` : le gain tombe à 5 ; `A = 100000` : il ne change plus.\n- Mettez `Um = 1.5` : la sortie voudrait atteindre 15 V et s\'écrête à $V_{sat} = 12\\ \\text{V}$.\n- Regardez `ε` : tant que la sortie ne sature pas, il reste minuscule.',
       '- Set `A = 10`: the gain drops to 5; `A = 100000`: it no longer changes.\n- Set `Um = 1.5`: the output would reach 15 V and is clipped at $V_{sat} = 12\\ \\text{V}$.\n- Look at `ε`: as long as the output does not saturate, it stays tiny.',
       '- Ponga `A = 10`: la ganancia cae a 5; `A = 100000`: ya no cambia.\n- Ponga `Um = 1.5`: la salida querría llegar a 15 V y se recorta en $V_{sat} = 12\\ \\text{V}$.\n- Mire `ε`: mientras la salida no satura, sigue siendo minúsculo.',
@@ -484,7 +484,7 @@
       'Two equations, coupled by the constant $K$:\n$$ L\\,\\frac{di}{dt} = u - R\\,i - K\\,\\Omega $$\n$$ J\\,\\frac{d\\Omega}{dt} = K\\,i - f\\,\\Omega - C $$\nThe current reacts in $L/R = 0.5\\ \\text{ms}$, the speed in about 0.9 s: a **stiff** system. With no load, $\\Omega \\approx 218\\ \\text{rad/s}$; the load torque brings it down to 173.',
       'Dos ecuaciones, acopladas por la constante $K$:\n$$ L\\,\\frac{di}{dt} = u - R\\,i - K\\,\\Omega $$\n$$ J\\,\\frac{d\\Omega}{dt} = K\\,i - f\\,\\Omega - C $$\nLa corriente reacciona en $L/R = 0{,}5\\ \\text{ms}$, la velocidad en unos 0,9 s: un sistema **rígido**. En vacío, $\\Omega \\approx 218\\ \\text{rad/s}$; el par resistente la hace caer a 173.',
     ]);
-    T(1080, -20, 300, TRY, [
+    T(40, 270, 300, TRY, [
       '- Au démarrage, le courant monte presque à $U/R = 24\\ \\text{A}$, puis retombe : la f.é.m. $E = K\\,\\Omega$ s\'oppose à $u$.\n- Changez `Cr` : la vitesse perd $R/(R\\,f + K^2) \\approx 91\\ \\text{rad/s}$ par N·m.\n- Zoomez sur le démarrage du courant : il s\'établit en quelques millisecondes.',
       '- At start-up the current rises almost to $U/R = 24\\ \\text{A}$, then falls back: the back-EMF $E = K\\,\\Omega$ opposes $u$.\n- Change `Cr`: the speed loses $R/(R\\,f + K^2) \\approx 91\\ \\text{rad/s}$ per N·m.\n- Zoom in on the start of the current: it settles in a few milliseconds.',
       '- En el arranque, la corriente sube casi hasta $U/R = 24\\ \\text{A}$ y luego baja: la f.e.m. $E = K\\,\\Omega$ se opone a $u$.\n- Cambie `Cr`: la velocidad pierde $R/(R\\,f + K^2) \\approx 91\\ \\text{rad/s}$ por N·m.\n- Haga zoom en el arranque de la corriente: se establece en unos milisegundos.',
@@ -597,12 +597,12 @@
     W(e, s, 0); W(p, s, 1);
     m.plots[0].sigs = [s.id + ':0', s.id + ':1', e.id + ':0'];
     m.sim.tEnd = '345600';
-    T(400, 40, 340, ['Deux inerties', 'Two thermal masses', 'Dos inercias'], [
+    T(400, 40, 360, ['Deux inerties', 'Two thermal masses', 'Dos inercias'], [
       'L\'air et les murs ont chacun leur température :\n- air : $C_a\\,\\dot{T}_a = P - \\Phi_i - \\Phi_f$\n- murs : $C_w\\,\\dot{T}_w = \\Phi_i - \\Phi_e$\n\navec $\\Phi_i = G_i\\,(T_a - T_w)$ de l\'air vers les murs, $\\Phi_f$ par les fenêtres et $\\Phi_e$ des murs vers l\'extérieur.\n\nL\'air réagit en une demi-heure, les murs en plus d\'un jour. Quand le chauffage s\'arrête (à 48 h), l\'air chute vite, puis suit la lente descente des murs.',
       'The air and the walls each have their temperature:\n- air: $C_a\\,\\dot{T}_a = P - \\Phi_i - \\Phi_f$\n- walls: $C_w\\,\\dot{T}_w = \\Phi_i - \\Phi_e$\n\nwith $\\Phi_i = G_i\\,(T_a - T_w)$ from the air to the walls, $\\Phi_f$ through the windows and $\\Phi_e$ from the walls to the outside.\n\nThe air reacts in half an hour, the walls in more than a day. When the heating stops (at 48 h), the air drops fast, then follows the slow descent of the walls.',
       'El aire y las paredes tienen cada uno su temperatura:\n- aire: $C_a\\,\\dot{T}_a = P - \\Phi_i - \\Phi_f$\n- paredes: $C_w\\,\\dot{T}_w = \\Phi_i - \\Phi_e$\n\ncon $\\Phi_i = G_i\\,(T_a - T_w)$ del aire a las paredes, $\\Phi_f$ por las ventanas y $\\Phi_e$ de las paredes al exterior.\n\nEl aire reacciona en media hora, las paredes en más de un día. Cuando la calefacción se apaga (a las 48 h), el aire cae rápido y luego sigue el lento descenso de las paredes.',
     ]);
-    T(770, 40, 300, TRY, [
+    T(790, 40, 300, TRY, [
       '- Mettez `Gf = 0` (fenêtres parfaites), puis `Gf = 200`.\n- Augmentez `Cw` : les murs lissent encore mieux le jour et la nuit.\n- La température extérieure varie de ±5 K : à l\'intérieur, on en retrouve bien moins.',
       '- Set `Gf = 0` (perfect windows), then `Gf = 200`.\n- Increase `Cw`: the walls smooth day and night even better.\n- The outside temperature varies by ±5 K: inside, much less of it is found.',
       '- Ponga `Gf = 0` (ventanas perfectas), luego `Gf = 200`.\n- Aumente `Cw`: las paredes suavizan todavía mejor el día y la noche.\n- La temperatura exterior varía ±5 K: adentro se encuentra mucho menos.',
@@ -632,7 +632,7 @@
       'The water leaves through the hole at the speed $\\sqrt{2\\,g\\,h}$:\n$$ S\\,\\frac{dh}{dt} = q_e - a\\,\\sqrt{2\\,g\\,h} $$\nThe flow depends on $\\sqrt{h}$: the model is **non-linear**, and the tank empties in a finite time, about 450 s, instead of tending to zero without reaching it. At 600 s the tap opens: the level rises towards 0.46 m.',
       'El agua sale por el orificio a la velocidad $\\sqrt{2\\,g\\,h}$:\n$$ S\\,\\frac{dh}{dt} = q_e - a\\,\\sqrt{2\\,g\\,h} $$\nEl caudal depende de $\\sqrt{h}$: el modelo es **no lineal**, y el tanque se vacía en un tiempo finito, unos 450 s, en lugar de tender a cero sin alcanzarlo. A los 600 s se abre la canilla: el nivel sube hacia 0,46 m.',
     ]);
-    T(800, 60, 300, TRY, [
+    T(30, 260, 300, TRY, [
       '- Doublez `a` : la vidange dure deux fois moins longtemps.\n- Changez `Qe` : le niveau d\'équilibre est $h = (Q_e/a)^2/(2\\,g)$, il varie comme $Q_e^2$.\n- Mettez `h0 = 0` : le réservoir ne se remplit qu\'à partir de 600 s.',
       '- Double `a`: emptying takes half the time.\n- Change `Qe`: the equilibrium level is $h = (Q_e/a)^2/(2\\,g)$, it varies as $Q_e^2$.\n- Set `h0 = 0`: the tank only fills from 600 s on.',
       '- Duplique `a`: el vaciado dura la mitad.\n- Cambie `Qe`: el nivel de equilibrio es $h = (Q_e/a)^2/(2\\,g)$, varía como $Q_e^2$.\n- Ponga `h0 = 0`: el tanque solo se llena a partir de los 600 s.',
@@ -745,12 +745,12 @@
     m.sweep = { on: true, key: 'Q', mode: 'liste', from: 0.3, to: 5, n: 4, log: true, txt: '0.3 ; 0.7 ; 1.5 ; 5' };
     m.plots[0].sigs = [f.id + ':0'];
     m.sim.tEnd = '0.6';
-    T(410, 60, 300, ['Le facteur de qualité', 'The quality factor', 'El factor de calidad'], [
+    T(410, 60, 360, ['Le facteur de qualité', 'The quality factor', 'El factor de calidad'], [
       'Un second ordre, de fréquence propre $f_0$ :\n$$ H(s) = \\frac{\\omega_0^2}{s^2 + \\dfrac{\\omega_0}{Q}\\,s + \\omega_0^2} $$\nLe balayage montre quatre valeurs de $Q = 1/(2\\,\\xi)$ : en dessous de 0,5 la sortie monte sans dépasser ; au-dessus elle dépasse et oscille, d\'autant plus longtemps que $Q$ est grand.',
       'A second-order filter with natural frequency $f_0$:\n$$ H(s) = \\frac{\\omega_0^2}{s^2 + \\dfrac{\\omega_0}{Q}\\,s + \\omega_0^2} $$\nThe sweep shows four values of $Q = 1/(2\\,\\xi)$: below 0.5 the output rises without overshoot; above, it overshoots and oscillates, the longer the larger $Q$.',
       'Un segundo orden, de frecuencia propia $f_0$:\n$$ H(s) = \\frac{\\omega_0^2}{s^2 + \\dfrac{\\omega_0}{Q}\\,s + \\omega_0^2} $$\nEl barrido muestra cuatro valores de $Q = 1/(2\\,\\xi)$: por debajo de 0,5 la salida sube sin sobrepasar; por encima sobrepasa y oscila, tanto más tiempo cuanto mayor es $Q$.',
     ]);
-    T(740, 60, 300, TRY, [
+    T(40, 170, 300, TRY, [
       '- $Q = 0{,}7$ : la montée la plus rapide avec un dépassement à peine visible (4 %).\n- $Q = 5$ : comptez les oscillations visibles, il y en a à peu près $Q$.\n- Changez `f0` : la même forme, sur une autre durée.',
       '- $Q = 0.7$: the fastest rise with a barely visible overshoot (4 %).\n- $Q = 5$: count the visible oscillations, there are about $Q$ of them.\n- Change `f0`: the same shape, over another duration.',
       '- $Q = 0{,}7$: la subida más rápida con un sobrepaso apenas visible (4 %).\n- $Q = 5$: cuente las oscilaciones visibles, hay más o menos $Q$.\n- Cambie `f0`: la misma forma, en otra duración.',
@@ -806,7 +806,7 @@
       'The command is computed from the error $e = r - y$:\n$$ u = K_p\\,e + K_i \\int_0^t e\\,d\\tau $$\nWith $K_i = 0$ (P alone) an error $\\dfrac{r}{1 + K_p}$ remains; the integral removes it, also after the disturbance $d$ at $t = 15$ s.',
       'El mando se calcula a partir del error $e = r - y$:\n$$ u = K_p\\,e + K_i \\int_0^t e\\,d\\tau $$\nCon $K_i = 0$ (P solo) queda un error $\\dfrac{r}{1 + K_p}$; la integral lo anula, también después de la perturbación $d$ en $t = 15$ s.',
     ]);
-    T(800, 240, 300, TRY, [
+    T(800, 260, 300, TRY, [
       '- Le balayage de `Ki` montre le compromis : plus rapide, mais plus d\'oscillations.\n- Avec `Ki = 0` (P seul), la sortie s\'arrête à $K_p/(1 + K_p) \\approx 0{,}67$.\n- À 15 s arrive la perturbation `d` : l\'action intégrale la rattrape aussi.',
       '- The sweep of `Ki` shows the trade-off: faster, but more oscillations.\n- With `Ki = 0` (P alone), the output settles at $K_p/(1 + K_p) \\approx 0.67$.\n- At 15 s the disturbance `d` comes in: the integral action makes up for it too.',
       '- El barrido de `Ki` muestra el compromiso: más rápido, pero con más oscilaciones.\n- Con `Ki = 0` (P solo), la salida se detiene en $K_p/(1 + K_p) \\approx 0{,}67$.\n- A los 15 s llega la perturbación `d`: la acción integral también la compensa.',

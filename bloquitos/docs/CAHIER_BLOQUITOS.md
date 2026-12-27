@@ -611,8 +611,8 @@ texto por idioma.
   en el teléfono. Reglas que vigilan los tests: `tests/textnote.test.js` — todo ejemplo
   tiene sus dos notas, la primera desplegada y la última plegada, sin HTML, con el decimal de cada idioma —;
   `tests/ui.check.js` (parte 3), en los tres idiomas y con cada ejemplo — las notas se ven enteras al abrir y con todas
-  desplegadas, no tapan ningún bloque ni cable ni otra nota, no achican el diagrama (conserva 0,62 del zoom que
-  tendría solo, o 0,85), y desplegar no mueve una vista elegida a mano.
+  desplegadas, no tapan ningún bloque ni cable ni otra nota, no achican el diagrama (conserva 0,6 del zoom que
+  tendría solo, o 0,8; las notas se ubicaron para 0,9, porque con otras fuentes las tarjetas son algo más altas), y desplegar no mueve una vista elegida a mano.
 - **Código.** `js/textnote.js` + `css/textnote.css`: la tarjeta, el Markdown, el formulario y sus textos en los
   tres idiomas, sin saber nada de Bloquitos — **es el mismo archivo que en `circuit-simulator/`** (un test compara
   las dos copias; se cambia en una y se copia a la otra). `js/notes.js` lo une a la app. Colores por variables
