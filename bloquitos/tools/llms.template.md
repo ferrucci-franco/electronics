@@ -6,12 +6,13 @@ This guide is generated from the code of the app ({{DATE}}): the tables below ar
 
 ## How to deliver a diagram
 
-1. **File** (works everywhere): save the JSON as `name.bloquitos.json`. In the app: Menu > Open a file.
-2. **Link** (one tap): `{{SITE}}#m=` + code, where code is
+1. **Text** (works everywhere): give the JSON in a code block. The person copies your answer and, in the app, presses the AI button (two sparkles, in the top bar) > Paste the answer. The JSON may be in the middle of your message.
+2. **File**: save the JSON as `name.bloquitos.json`. In the app: the AI button > Open a file (or Menu > Open a file).
+3. **Link** (one tap; it can be pasted the same way): `{{SITE}}#m=` + code, where code is
    - `z` + base64url(raw deflate(UTF-8 JSON)), no `=` padding (short), or
    - `j` + base64url(UTF-8 JSON), no `=` padding (no compression needed).
 
-Compute the code of a link by running a program. Never write base64 by hand. If you cannot run code, give the JSON in a code block, to be saved as a file.
+Compute the code of a link by running a program. Never write base64 by hand. If you cannot run code, give the JSON.
 
 ```python
 import json, zlib, base64
@@ -25,7 +26,7 @@ If you can run Node (18 or later), check the diagram first: download `{{SITE}}to
 
 When the app opens a diagram it could not read entirely, it shows the person a list of what it left out, with a button to copy it. Ask for that list if something looks wrong.
 
-The person can give you the diagram they have: its file (Menu > Save) is the JSON described here.
+The person gets this guide from the app (the AI button > Copy the instructions). "With my diagram" adds, after the guide, the diagram that is open as JSON and what the app reports about it (errors, units that do not agree): start from those. The last line of what they paste is where they write what they want.
 
 ## Six rules that avoid most errors
 

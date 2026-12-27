@@ -349,6 +349,7 @@
     const cl = document.querySelector('#dockCtl [data-dockpos=off]');
     if (cl) cl.title = t('dock_close');
     document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
+    { const b = $('#aiBtn'); if (b) { if (!b.firstChild) b.innerHTML = aiIcon(21); b.title = t('ai_title'); b.setAttribute('aria-label', t('ai_title')); } }
   };
   /** What the strip of the palette shows: the cells of the family, or — the magnifier — the blocks that answer the
    *  text typed, of every family (js/search.js). A cell: { type, preset } or { note } for the Text block. */
@@ -612,8 +613,9 @@
   };
   app.dupTab = (k) => { keepTab(); const m = JSON.parse(JSON.stringify(app.tabs[k].model)); m.name = (m.name || t('untitled')) + ' ' + t('tab_copy'); app.newTab(m); };
   const closeMenu = () => { $('#menu').hidden = true; };
-  app.modal = (html) => { $('#mbox').innerHTML = html; $('#modal').hidden = false; };
-  app.closeModal = () => { $('#modal').hidden = true; $('#mbox').innerHTML = ''; };
+  // (cls: « blur », what is behind is blurred and not darkened; « sheet », on a phone the window comes up from the bottom)
+  app.modal = (html, cls) => { $('#mbox').innerHTML = html; $('#modal').className = 'modal' + (cls ? ' ' + cls : ''); $('#modal').hidden = false; };
+  app.closeModal = () => { $('#modal').hidden = true; $('#modal').className = 'modal'; $('#mbox').innerHTML = ''; };
   /** The examples by topic, as in the circuit simulator: a menu of the topics (on a phone, a row that scrolls
    *  sideways), the examples of the chosen one beside it. It opens again on the topic last used. */
   function examplesWindow(id) {
@@ -628,9 +630,12 @@
     if (nav.scrollWidth > nav.clientWidth) { const a = on.offsetLeft - nav.offsetLeft, b = a + on.offsetWidth; if (a < nav.scrollLeft + 24 || b > nav.scrollLeft + nav.clientWidth - 24) nav.scrollLeft = a - (nav.clientWidth - on.offsetWidth) / 2; }
   }
   /** The clipboard, with the old way where the new one is refused (a page that is not served over https). */
-  function copyText(text) {
-    const done = () => app.toast(t('copied')), old = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* refused */ } ta.remove(); app.toast(t(ok ? 'copied' : 'copy_no')); };
-    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old(); } catch (e) { old(); }
+  /** Copies a text; then(true) once it is in the clipboard, then(false) when the browser refused. Both are said,
+   *  unless what called says the first itself (quiet). */
+  function copyText(text, then, quiet) {
+    const end = (ok) => { if (!ok || !quiet) app.toast(t(ok ? 'copied' : 'copy_no')); if (then) then(ok); };
+    const old = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* refused */ } ta.remove(); end(ok); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => end(true), old); else old(); } catch (e) { old(); }
   }
   /** What could not be read in a diagram that arrived: the list, which can be copied back to whoever wrote it. */
   function readWindow(finds) {
@@ -644,25 +649,74 @@
   let guideP = null;
   app.guide = () => guideP || (guideP = fetch('llms.txt').then((r) => (r.ok ? r.text() : '')).catch(() => ''));
   app.guideURL = () => new URL('llms.txt', location.href.split(/[?#]/)[0]).href;
-  /** What is handed to an assistant: how diagrams are written (the guide, or where it is) and this diagram. */
-  app.aiText = async () => {
-    const g = (await app.guide()).trim(), m = JSON.parse(JSON.stringify(S.model));
-    for (const b of m.blocks) delete b.kinds;                    // (the kinds of source tried before: of no use to a reader)
-    return (g || 'Bloquitos draws and simulates block diagrams. Guide for AI assistants: ' + app.guideURL()) + '\n\n---\n\n## The diagram I am working on\n\n```json\n' + JSON.stringify(m) + '\n```\n';
+  /** What the app says of the diagram that is open, for an assistant: the errors and the units that do not agree
+   *  (in English, as the guide is), one line each. */
+  app.aiSays = () => {
+    const run = app.run, out = [];
+    if (!run) return out;
+    const lab = (id) => { const b = app.block(id); return 'block "' + id + '"' + (b && b.name ? ' (' + b.name + ')' : ''); };
+    for (const e of run.errors || []) out.push('error' + (e.block ? ', ' + lab(e.block) : '') + ': ' + BQ.tIn('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), 'en', ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])));
+    if (run.pm && run.pm.nErr) out.push('parameters: ' + BQ.tIn('st_perr', 'en', run.pm.nErr));
+    if (!out.length && run.res && run.res.error) out.push('the simulation stopped: ' + BQ.tIn('err_run_' + run.res.error.code, 'en', BQ.fmt(run.res.error.t, 3)));
+    if (run.units) for (const w of run.units.warns) out.push('units, ' + lab(w.block) + ': ' + BQ.dims.text(w, 'en'));
+    return out;
   };
-  async function aiWindow() {
-    app.modal(`<div class="mhead"><h2>${esc(t('m_ai'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
-      <p>${esc(t('ai_note'))}</p><ol class="ailist"><li>${esc(t('ai_s1'))}</li><li>${esc(t('ai_s2'))}</li><li>${esc(t('ai_s3'))}</li></ol>
-      <div class="mrow2"><button class="btn pri" data-act="copyai" id="aiCopy" disabled>${esc(t('ai_copy'))}</button><span class="muted" id="aiLen"></span></div>
-      <div class="mrow2"><button class="btn" data-act="paste">${esc(t('m_paste'))}</button><a class="muted" href="llms.txt" target="_blank" rel="noopener">${esc(t('ai_guide'))}</a></div>`);
-    app._aiText = await app.aiText();
-    const b = $('#aiCopy'); if (b) { b.disabled = false; $('#aiLen').textContent = app._aiText.length + ' ' + t('chars'); }
+  /** What is handed to an assistant: how diagrams are written (the guide, or where it is), then either the request
+   *  for a new diagram (kind « new ») or the diagram that is open with what the app says of it (« mine »). It ends
+   *  with a line in the person's language, where their own words go. */
+  const AI_HEAD = '# Bloquitos: guide for AI assistants';
+  app.aiTextOf = (kind, guide) => {
+    const g = (guide || '').trim() || AI_HEAD + '\n\nBloquitos draws and simulates block diagrams. Read the guide first: ' + app.guideURL();
+    if (kind === 'new') return g + '\n\n---\n\n## What I ask\n\nA new diagram for Bloquitos, delivered as the guide says.\n\n' + t('ai_req_new') + ' ';
+    const m = JSON.parse(JSON.stringify(S.model)), says = app.aiSays();
+    for (const b of m.blocks) delete b.kinds;                    // (the kinds of source tried before: of no use to a reader)
+    return g + '\n\n---\n\n## The diagram I am working on\n\n```json\n' + JSON.stringify(m) + '\n```\n\n## What the app reports about it\n\n'
+      + (says.length ? says.map((l) => '- ' + l).join('\n') : 'No error and no warning: it runs.') + '\n\n## What I ask\n\n' + t('ai_req_mine') + ' ';
+  };
+  app.aiText = async (kind) => app.aiTextOf(kind || 'mine', await app.guide());
+  /** The sign of the AI, the one of unditas (its two sparkles and its colours, src/ui/ai-icon.js there). Each drawing
+   *  has a gradient of its own: one that points at another's shows nothing once that other one is hidden. */
+  let aiIcons = 0;
+  const aiIcon = (px) => {
+    const f = (n) => Math.round(n * 100) / 100, at = (x, y) => f(x) + ' ' + f(y);
+    const sp = (cx, cy, r) => { const d = 0.3 * r, c = (sx, sy, x, y) => `C${at(cx + sx * d, cy + sy * d)} ${at(cx + sx * d, cy + sy * d)} ${at(x, y)}`; return `M${at(cx, cy - r)}` + c(1, -1, cx + r, cy) + c(1, 1, cx, cy + r) + c(-1, 1, cx - r, cy) + c(-1, -1, cx, cy - r) + 'Z'; };
+    const id = 'aiGrad' + (aiIcons++);
+    return `<svg class="aiico" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d7bff"/><stop offset=".5" stop-color="#8a5cff"/><stop offset="1" stop-color="#e2589f"/></linearGradient></defs><path fill="url(#${id})" d="${sp(10, 13.5, 9)}"/><path fill="url(#${id})" d="${sp(19.2, 4.9, 4.3)}"/></svg>`;
+  };
+  app.aiIcon = aiIcon;
+  /** The window of the AI button. Bloquitos has no assistant of its own: it hands the person's assistant what it
+   *  needs (step 1, copied) and opens what that assistant gives back (step 2). What happens in between is in the
+   *  assistant, wherever the person uses it: it is said once the text is copied, with shortcuts for those who do
+   *  not have it open. */
+  const AI_SITES = [['Claude', 'https://claude.ai/new'], ['ChatGPT', 'https://chatgpt.com/'], ['Gemini', 'https://gemini.google.com/app']];
+  let aiCopied = null, aiGuide = null;      // what this visit last copied (« new », « mine »); the guide, once read
+  function aiWindow() {
+    const c = aiCopied, ready = aiGuide !== null;
+    const step = (cls, n, h, body) => `<div class="aistp ${cls}"><span class="ain">${n}</span><div class="aibd"><h3>${esc(h)}</h3>${body}</div></div>`;
+    const cp = (k) => `<button class="btn${c === k ? ' did' : !c && k === 'new' ? ' pri' : ''}" data-act="aicopy:${k}"${ready ? '' : ' disabled'}>${c === k ? '✓ ' : ''}${esc(t('ai_for_' + k))}</button>`;
+    app.modal(`<div class="mhead aihead">${aiIcon(26)}<h2>${esc(t('ai_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">✕</button></div>
+      <p class="aisub">${esc(t('ai_sub'))}</p>
+      ${step(c ? 'done' : 'now', c ? '✓' : 1, t('ai_s1'), (c ? `<p class="aiok" id="aiOk">${esc(t('ai_copied'))}</p>` : `<p>${esc(t('ai_s1_note'))}</p>`) + `<div class="airow">${cp('new')}${cp('mine')}</div>`
+        + (c ? `<p class="aishort">${esc(t('ai_closed'))} ${AI_SITES.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</p>` : ''))}
+      ${step(c ? 'now' : '', 2, t('ai_s2'), `<p>${esc(t('ai_s2_note'))}</p><div class="airow"><button class="btn${c ? ' pri' : ''}" data-act="aipaste">${esc(t('ai_paste'))}</button><button class="btn" data-act="aifile">${esc(t('ai_file'))}</button></div>`)}`, 'blur sheet');
+    if (!ready) app.guide().then((g) => { aiGuide = g || ''; if ($('#mbox .aistp')) aiWindow(); });
   }
-  function pasteWindow() {
-    app.modal(`<div class="mhead"><h2>${esc(t('m_paste'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+  /** What an assistant answered, read from the clipboard and opened. Where the browser does not let the clipboard be
+   *  read, or it holds nothing that can be opened, the window where a text is pasted by hand takes over. */
+  function aiPaste() {
+    const hand = (v, why) => { pasteWindow(v); if (why) app.toast(t(why)); };
+    const got = (v) => {
+      if (!v || !v.trim()) return hand('', 'paste_noclip');
+      if (v.trimStart().startsWith(AI_HEAD)) return app.toast(t('ai_still'));            // (the instructions themselves: nothing was copied since)
+      app.openText(v).then((ok) => { if (!ok) return hand(v); aiCopied = null; if ($('#mbox .aistp')) app.closeModal(); });
+    };
+    try { if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(got, () => hand('', 'paste_noclip')); else hand('', 'paste_noclip'); } catch (e) { hand('', 'paste_noclip'); }
+  }
+  function pasteWindow(text) {
+    app.modal(`<div class="mhead"><h2>${esc(t('m_paste'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">✕</button></div>
       <p class="muted">${esc(t('paste_note'))}</p><textarea class="sharebox pastebox" id="pasteBox" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="${esc(t('paste_ph'))}"></textarea>
-      <div class="mrow2 end"><button class="btn" data-act="pasteclip">${esc(t('paste_clip'))}</button><button class="btn pri" data-act="pasteopen">${esc(t('paste_open'))}</button></div>`);
-    const b = $('#pasteBox'); if (b && !app.phone()) b.focus();
+      <div class="mrow2 end"><button class="btn" data-act="ai">${esc(t('back'))}</button><button class="btn pri" data-act="pasteopen">${esc(t('paste_open'))}</button></div>`, 'blur');
+    const b = $('#pasteBox'); if (b) { if (text) b.value = text; if (!app.phone()) b.focus(); }
   }
   async function shareWindow() {
     const url = await app.shareLink();
@@ -692,10 +746,11 @@
     else if (act === 'share') shareWindow();
     else if (act === 'ai') aiWindow();
     else if (act === 'paste') pasteWindow();
-    else if (act === 'copyai') copyText(app._aiText);
+    else if (act.startsWith('aicopy:')) { const k = act.slice(7); app._aiText = app.aiTextOf(k, aiGuide); copyText(app._aiText, (ok) => { if (ok) { aiCopied = k; if ($('#mbox .aistp')) aiWindow(); } }, true); }
+    else if (act === 'aipaste') aiPaste();
+    else if (act === 'aifile') { app.closeModal(); app.action('openfile'); }
     else if (act === 'copyfinds') copyText(app._findsText);
-    else if (act === 'pasteopen') { const v = $('#pasteBox').value; if (!v.trim()) return true; app.openText(v).then((ok) => { if (ok && $('#pasteBox')) app.closeModal(); }); }   // (not understood: the window stays, the text can be put right)
-    else if (act === 'pasteclip') { try { navigator.clipboard.readText().then((v) => { const b = $('#pasteBox'); if (b && v) b.value = v; }, () => app.toast(t('paste_noclip'))); } catch (e) { app.toast(t('paste_noclip')); } }
+    else if (act === 'pasteopen') { const v = $('#pasteBox').value; if (!v.trim()) return true; app.openText(v).then((ok) => { if (ok) { aiCopied = null; if ($('#pasteBox')) app.closeModal(); } }); }   // (not understood: the window stays, the text can be put right)
     else if (act === 'copylink') { try { navigator.clipboard.writeText(app._shareUrl); app.toast(t('copied')); } catch (e) { /* no clipboard */ } }
     else if (act === 'csv') app.csv();
     else if (act === 'unditas') app.unditas();

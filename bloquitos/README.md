@@ -46,7 +46,7 @@ los tests.
 | `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia y otros nombres como «1/s» o «if»), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |
 | `js/dims.js` | Unidades de las señales: las deduce de los parámetros y de los bloques, dice lo que no concuerda (amarillo, sin bloquear), propone la unidad donde falta y convierte lo que se muestra (Pa → bar). El cálculo sigue en SI |
 | `js/reader.js` | Lectura de un esquema que no escribió la app (a mano o por una IA): completa lo omitido, deja de lado lo que no entiende y lo dice |
-| `llms.txt`, `tools/llms.js`, `tools/llms.template.md` | Guía para asistentes de IA, publicada junto a la app. **Se genera**: `node tools/llms.js` después de cambiar un bloque (`tests/llms.test.js` falla si no está al día) |
+| `llms.txt`, `tools/llms.js`, `tools/llms.template.md` | Guía para asistentes de IA, publicada junto a la app; es lo que copia el botón IA de la barra (ventana «Usar su IA con Bloquitos», en `js/app.js`). **Se genera**: `node tools/llms.js` después de cambiar un bloque (`tests/llms.test.js` falla si no está al día) |
 | `tools/check.js` | Verifica un esquema con el código de la app y da su enlace: `node tools/check.js esquema.json` |
 | `js/nozoom.js` | En pantalla táctil, dos dedos (o un doble toque) nunca hacen zoom de la página entera; siguen haciendo zoom del esquema y de los tracés |
 | `tools/stamp.js` | Escribe la versión (commit) en la copia publicada: lo llama `deploy-pages.yml`; el código del repo no lleva versión |

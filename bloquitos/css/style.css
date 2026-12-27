@@ -753,6 +753,25 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 .menu .mrow button{flex:1 1 0; text-align:center; border:1px solid var(--line)}
 .menu .mrow button.on{background:var(--accent); color:var(--accent-fg)}
 .modal{position:fixed; inset:0; z-index:40; background:rgba(8,12,24,.5); display:flex; align-items:center; justify-content:center; padding:14px}
+/* « blur »: what is behind is blurred, not darkened (the window of the AI button). « sheet »: on a phone it comes up from the bottom. */
+.modal.blur{background:rgba(20,26,48,.28); -webkit-backdrop-filter:blur(7px) saturate(1.1); backdrop-filter:blur(7px) saturate(1.1)}
+.modal.blur .mbox{width:min(480px, 100%); border-radius:20px; box-shadow:0 18px 60px rgba(10,16,40,.35)}
+.aibtn{border-color:color-mix(in srgb, #8a5cff 45%, var(--line))}
+.aihead{gap:9px} .aihead .aiico{flex:none} .aihead h2{flex:1 1 auto; min-width:0}
+.aisub{color:var(--muted); font-size:14px; line-height:1.4; margin:2px 2px 12px}
+.aistp{display:flex; gap:12px; padding:13px 0 4px; border-top:1px solid var(--line)}
+.aistp .ain{flex:none; width:28px; height:28px; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-weight:800; display:flex; align-items:center; justify-content:center; font-size:15px}
+.aistp.now .ain{background:var(--accent); color:var(--accent-fg)} .aistp.done .ain{background:color-mix(in srgb, var(--ok) 18%, var(--panel)); color:var(--ok)}
+.aistp .aibd{flex:1 1 auto; min-width:0} .aistp h3{margin:3px 0 2px; font-size:16px}
+.aistp p{margin:0 0 9px; color:var(--muted); font-size:13.5px; line-height:1.35}
+.aistp p.aiok{color:var(--ok); font-weight:600; font-size:14px}
+.airow{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:9px}
+.airow .btn{flex:1 1 auto; min-height:42px; border-radius:12px; font-weight:600; font-size:14.5px; padding:7px 10px; white-space:nowrap}      /* (side by side where both fit, one under the other where not) */
+.airow .btn.did{background:color-mix(in srgb, var(--ok) 16%, var(--panel)); border-color:color-mix(in srgb, var(--ok) 45%, var(--line)); color:var(--ok)}
+.aistp p.aishort{display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:13px}
+.aishort a{border:1px solid var(--line); background:var(--card); border-radius:999px; padding:5px 11px; font-size:13.5px; font-weight:600; color:var(--fg); text-decoration:none}
+.aishort a::after{content:' ↗'; color:var(--muted); font-weight:400}
+@media (max-width:640px){ .modal.sheet{align-items:flex-end; padding:0} .modal.sheet .mbox{width:100%; border-radius:22px 22px 0 0; padding-bottom:max(18px, env(safe-area-inset-bottom))} }
 .mbox{width:min(720px, 100%); max-height:100%; overflow:auto; background:var(--panel); border-radius:16px; box-shadow:var(--shadow); padding:14px 16px 16px}
 .mhead{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px}
 .mhead h2{margin:0; font-size:18px}
@@ -782,7 +801,6 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 .mrow2.end{justify-content:flex-end; margin-top:16px}
 /* a diagram written elsewhere: what could not be read; the text for an assistant; a text pasted (js/reader.js) */
 .rdlist{margin:8px 0 0; padding-left:20px; max-height:46vh; overflow:auto} .rdlist li{margin:5px 0; overflow-wrap:anywhere}
-.ailist{margin:8px 0 12px; padding-left:22px} .ailist li{margin:4px 0}
 .pastebox{resize:vertical; min-height:110px}
 .mrow2{flex-wrap:wrap}
 .btn.danger{background:var(--err); border-color:var(--err); color:#fff}

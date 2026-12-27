@@ -1365,7 +1365,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
      y una saturación o zona muerta a la que se le da `lo` sin `sym` se lee como no simétrica (antes ignoraba
      `lo` sin aviso). Lo que la app escribe pasa sin una palabra (los 27 ejemplos y todos los bloques de la
      paleta: `tests/reader.test.js`).
-  4. **Menú** (estas dos líneas se quitaron del menú el mismo día: ver «La IA sale del menú»): «Copiar para una IA» (copia la guía seguida del esquema abierto: lo que se pega en la
+  4. **Menú** (estas dos líneas se quitaron del menú el mismo día: ver «La IA sale del menú y tiene su botón»): «Copiar para una IA» (copia la guía seguida del esquema abierto: lo que se pega en la
      conversación) y «Abrir un texto pegado» (el JSON, aunque esté en medio de un mensaje y dentro de un bloque
      de código, o un enlace de Bloquitos).
   No hay acomodo automático: la guía dice cómo ubicar los bloques. Un asistente dentro de la app (como en
@@ -1409,11 +1409,30 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   Los iconos llevan un poco de color, uno por familia (`MIHUE`: descubrir, el archivo, enviar afuera, el estilo,
   lo que se muestra, cerrar); el de una casilla apagada queda gris. «Abrir en unditas» lleva el logo de unditas,
   copia de `public/icons/app-icon.svg` de su app (`unditas.svg`, también en el botón de la pestaña Simulación).
-- **La IA sale del menú** (mismo pedido: «hiciste un muy mal trabajo… la experiencia usuario es horrible»). Las
-  líneas «Copiar para una IA» y «Abrir un texto pegado» se quitaron: irán a un botón IA propio (las chispas de
-  unditas) con un panel sobre fondo difuminado, cuyas opciones se están definiendo con Franco. Mientras tanto,
-  lo de abajo sigue igual (la guía `llms.txt`, el lector que dice lo que no entendió, `tools/check.js`) y un
-  esquema escrito por una IA entra por archivo o por enlace; las dos ventanas existen pero no tienen entrada.
+- **La IA sale del menú y tiene su botón** (mismo pedido: «hiciste un muy mal trabajo… la experiencia usuario es
+  horrible. a) poner un icono ia como en unditas, mismo logo; b) ahí aparece un menú con fondo difuminado»; la
+  ventana se definió con Franco sobre maquetas, el 27/12/2026). Las líneas «Copiar para una IA» y «Abrir un texto
+  pegado» se quitaron del menú. En la barra, al lado de «Menú», el botón IA: las dos chispas de unditas, con su
+  degradado (`aiIcon` en `js/app.js`, mismo dibujo que `src/ui/ai-icon.js` de unditas). Abre una ventana sobre el
+  esquema difuminado (`.modal.blur`; en teléfono sube desde abajo, `.sheet`):
+  - **Lo que dice primero**: «Bloquitos no trae una IA, pero le da a la suya las instrucciones para crear o
+    corregir modelos». Las primeras maquetas parecían una IA integrada (un cuadro donde escribir el pedido): se
+    quitó todo campo de texto; lo que se quiere se escribe en la IA, no en Bloquitos.
+  - **Dos pasos**, no tres. 1 «Copiar las instrucciones»: «Para uno nuevo» (la guía y la línea «Lo que quiero
+    modelar:») o «Con mi esquema» (la guía, el esquema abierto en JSON, lo que la app señala —errores, unidades
+    que no concuerdan: `app.aiSays`— y la línea «Mi pregunta, o lo que quiero cambiar:»). Al copiar, el paso queda
+    tildado y dice qué sigue: «Copiado. Péguelo en su IA… y escríbale lo que quiere». 2 «Traer su respuesta»:
+    «Pegar la respuesta» (lee el portapapeles y abre lo que haya: la respuesta entera, el JSON o un enlace) y
+    «Abrir un archivo…».
+  - **Pegar en la IA no es un paso numerado**: quien ya tiene abierta la app de su IA no necesita nada de
+    Bloquitos para eso (observación de Franco). Solo después de copiar aparece «¿No la tiene abierta?» con tres
+    atajos que abren Claude, ChatGPT o Gemini en otra pestaña.
+  - **Casos cuidados**: si el portapapeles todavía tiene las instrucciones, se dice y no se abre nada (la guía
+    lleva un ejemplo que si no se abriría); si el navegador no deja leer el portapapeles o lo pegado no es un
+    esquema, se abre el cuadro para pegar a mano con lo que había; al volver de la IA la ventana está como se
+    dejó (paso 2 resaltado), y vuelve al inicio cuando una respuesta se abrió.
+  - Sin clave ni cuenta: nada pasa por un servidor. Un asistente dentro de la app, como el de unditas, queda
+    para más adelante.
 
 ### 16.2 No está en la v1
 
