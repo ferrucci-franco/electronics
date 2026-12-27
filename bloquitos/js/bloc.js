@@ -439,7 +439,10 @@
     zoh: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '(t) = ' + BL.nameTeX(ioNames(b)[1]) + '(k\\,T_s) \\qquad k\\,T_s \\le t < (k+1)\\,T_s', 'y(t) = u(k·Ts),  k·Ts ≤ t < (k + 1)·Ts') + tsRow(),
     gain: (b) => row(b, 'k', { label: esc(t('lab_gain')) }),
     prod: () => '', div: () => '',
-    fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true }) + `<button class="btn sm fxbtn" data-fxhelp="f">ƒ ${esc(t('fx_open'))}</button>`,
+    fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true })
+      // how the input is called is not guessed: it is said under the field, with buttons that write it at the caret
+      + `<p class="muted small fnin">${esc(t(+b.p.n > 1 ? 'fn_inn' : 'fn_in1'))} <span class="fnvars">${(+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + (i + 1)) : ['u']).concat('t').map((v) => `<button class="fnv" data-fnvar="${v}" title="${esc(t(v === 't' ? 'fx_t' : 'fx_u'))}">${v}</button>`).join('')}</span></p>`
+      + `<button class="btn sm fxbtn" data-fxhelp="f">ƒ ${esc(t('fx_open'))}</button>`,
     seuil: (b) => seg(b, 'op', [['>', t('seuil_gt')], ['<', t('seuil_lt')]]) + row(b, 's', { label: esc(t('lab_seuil')) }),
     commut: (b) => row(b, 's', { label: esc(t('lab_seuil')) }),
     integ: (b) => row(b, 'x0', { label: panel.tH('lab_x0', D.nameHTML(b.name || 'x')), unit: pUnit(b) })
@@ -567,18 +570,30 @@
     A.modal(`<div class="mhead"><h2>${esc(t('fx_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
       <p class="muted">${esc(t(key ? 'fx_intro' : 'fx_intro_ro'))}</p><div class="fxw">${groups.map(([g, items]) => `<h3>${esc(t(g))}</h3><div class="fxg">${items.map((it) => line(it, g === 'fx_g_ex')).join('')}</div>`).join('')}</div>`);
   }
-  document.addEventListener('click', (e) => {
-    const el = e.target.closest && e.target.closest('#mbox [data-fxins]');
-    if (!el) return;
+  /** Writes in the field noted in S().ed.fx (key, caret): an example replaces what it holds (rep), the rest goes at
+   *  the caret. A function takes what was selected as its argument; with nothing selected it is written with the
+   *  variable of the field in its parentheses — u (u1 with several inputs) in a Function block, t in a formula —
+   *  selected, so that the next key replaces it: « log10() » alone is an error, and does not say what to put. */
+  function fxWrite(ins, isRep) {
     const A = app(), b = A.selBlock(), fx = S().ed.fx;
     if (!b || !fx) return;
-    const v = String(b.p[fx.key] == null ? '' : b.p[fx.key]), ins = el.dataset.fxins, a = fx.pos == null ? v.length : Math.min(fx.pos, v.length), z = fx.end == null ? a : Math.min(Math.max(fx.end, a), v.length);
-    // a function takes what was selected as its argument; the caret ends inside its parentheses
-    const rep = !!el.dataset.fxrep, call = !rep && /\(\)$/.test(ins) && ins.length > 2, sel = v.slice(a, z), txt = call ? ins.slice(0, -1) + sel + ')' : ins, caret = rep ? txt.length : a + (call ? txt.length - 1 : txt.length);
-    A.closeModal();
-    A.edit(t('act_edit'), () => { b.p[fx.key] = rep ? txt : v.slice(0, a) + txt + v.slice(z); }, null, { hard: true });
+    const v = String(b.p[fx.key] == null ? '' : b.p[fx.key]), a = fx.pos == null ? v.length : Math.min(fx.pos, v.length), z = fx.end == null ? a : Math.min(Math.max(fx.end, a), v.length);
+    const call = !isRep && /\(\)$/.test(ins) && ins.length > 2, sel = v.slice(a, z);
+    // (a function of two arguments is written with both: u1, u2 with several inputs, else the variable and a 1)
+    const two = call && (BQ.expr.FN[ins.slice(0, -2)] || [])[0] === 2, v1 = fx.key === 'fx' ? 't' : b.type === 'fn' ? (+b.p.n > 1 ? 'u1' : 'u') : '';
+    const arg = !call || sel ? sel + (call && two ? ', 1' : '') : !v1 ? '' : two ? (v1 === 'u1' ? 'u1, u2' : v1 + ', 1') : v1;
+    const pick = !call || !arg ? '' : sel || two && v1 !== 'u1' ? (two ? '1' : '') : arg;      // what the next key replaces
+    const txt = call ? ins.slice(0, -1) + arg + ')' : ins, end = isRep ? txt.length : a + (call ? txt.length - 1 : txt.length), from = end - pick.length;
+    A.edit(t('act_edit'), () => { b.p[fx.key] = isRep ? txt : v.slice(0, a) + txt + v.slice(z); }, null, { hard: true });
     const f = fxField(fx.key);
-    if (f) { f.focus(); try { f.setSelectionRange(caret, caret); } catch (err) { /* not a text field */ } }
+    if (f) { f.focus(); try { f.setSelectionRange(from, end); } catch (err) { /* not a text field */ } }
+  }
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest && e.target.closest('#mbox [data-fxins]');
+    if (el) { const ins = el.dataset.fxins, isRep = !!el.dataset.fxrep; app().closeModal(); fxWrite(ins, isRep); return; }
+    // a variable of the Function block (u, u1…, t), written at the caret of its field
+    const vb = e.target.closest && e.target.closest('#pbody [data-fnvar]');
+    if (vb) { const f = fxField('f'), car = f && fxTouched.has(f) && f.selectionStart != null; S().ed.fx = { key: 'f', pos: car ? f.selectionStart : null, end: car ? f.selectionEnd : null }; fxWrite(vb.dataset.fnvar, false); }
   });
   panel.on('click', (e) => {
     { const fh = e.target.closest('[data-fxhelp]'); if (fh) { fxWindow(fh.dataset.fxhelp); return true; } }

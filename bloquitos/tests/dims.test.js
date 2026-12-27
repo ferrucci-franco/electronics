@@ -106,5 +106,26 @@ ok('exponents written small are read', !U.parse('m²·kg/(s⁴·A)').err && BQ.e
 { const src = require('fs').readFileSync(require('path').join(__dirname, '../js/dims.js'), 'utf8'), rules = new Set([...src.split('const RULES = {')[1].split('/** what is written')[0].matchAll(/^      (\w+): /gm)].map((x) => x[1]));
   ok('every type of block has its rule (state equations apart)', Object.keys(BQ.blocks.DEFS).every((t) => t === 'ss' || rules.has(t)), Object.keys(BQ.blocks.DEFS).filter((t) => t !== 'ss' && !rules.has(t))); }
 
+// --- a signal whose unit is not known: a diagram written with units (an integrator with an operational amplifier,
+// as an assistant wrote it) keeps nothing to say when its source is replaced by one without unit
+{ const PO = 'Rin = 10 [kΩ]\nRf = 100 [kΩ]\nC = 10 [µF]\nE = 0.5 [V]';
+  const rows = (src) => [src, ['gin', 'gain', { k: '1/Rin' }, 'A', 'ue'], ['sum', 'sum', { signs: '++' }, 'A', 'gin', 'gf'], ['gc', 'gain', { k: '-1/C' }, 'V/s', 'sum'], ['us', 'integ', { x0: '0' }, 'V', 'gc'], ['gf', 'gain', { k: '1/Rf' }, 'A', 'us']];
+  const a = run(PO, rows(['ue', 'src', { kind: 'echelon', t0: '1', before: '0', after: 'E' }, 'V']));
+  ok('op-amp integrator, source in V: nothing to say', a.codes.length === 0, a.codes);
+  const b = run(PO, rows(['ue', 'src', { kind: 'sinus' }, '']));
+  ok('… its source replaced by a sine without unit: still nothing to say — what a signal of unknown unit is multiplied by does not make it known', b.codes.length === 0, b.R.warns.map((w) => w.block + ': ' + BQ.dims.text(w, 'en')));
+  ok('… and every signal keeps the unit written on its block, shown as it is computed', ['gin', 'sum', 'gc', 'us', 'gf'].every((id) => b.of(id).conv === 1 && !b.of(id).auto));
+  const c = run(PO, [['ue', 'src', { kind: 'sinus' }, ''], ['gin', 'gain', { k: '1/Rin' }, '', 'ue'], ['gc', 'gain', { k: '1/C' }, '', 'ue']]);
+  ok('a signal without unit times 1/R, nothing written on the block: the unit proposed is a guess, named as one writes it (S, not F/s; F⁻¹, not Ω/s)', c.codes.length === 0 && c.of('gin').auto === 'S' && c.of('gc').auto === 'F⁻¹', [c.of('gin').auto, c.of('gc').auto]);
+  const d = run(PO + '\nI0 = 2 [A]', [['i', 'src', { kind: 'constante', C: 'I0' }, ''], ['g', 'gain', { k: '1/Rin' }, 'A', 'i']]);
+  ok('… while a signal that is known is still checked: A times 1/R is not A', JSON.stringify(d.codes) === '["g:decl"]', d.codes);
+  const e = run(PO + '\nI0 = 2 [A]', [['ue', 'src', { kind: 'sinus' }, ''], ['g', 'gain', { k: '1/Rin' }, '', 'ue'], ['i', 'src', { kind: 'constante', C: 'I0' }, ''], ['s', 'sum', { signs: '++' }, '', 'g', 'i'], ['v', 'src', { kind: 'constante', C: 'E' }, ''], ['s2', 'sum', { signs: '++' }, '', 'i', 'v']]);
+  ok('a guess gives way in a sum (S + A: nothing said), two known quantities do not (A + V: said)', JSON.stringify(e.codes) === '["s2:dim"]' && e.of('s').auto === 'A', e.codes); }
+// --- the names of the units found: the inverse of a named unit, and the siemens
+for (const [w, n] of [['1/Ω', 'S'], ['A/V', 'S'], ['1/F', 'F⁻¹'], ['1/H', 'H⁻¹'], ['1/N', 'N⁻¹'], ['1/s', 's⁻¹'], ['1/kg', 'kg⁻¹'], ['V/s', 'V/s'], ['A/F', 'V/s'], ['N/m', 'N/m'], ['K/W', 'K/W']]) {
+  const r = U.parse(w), nm = U.dimStr(r.d), back = U.parse(nm);
+  ok(`${w} is named ${n}, which can be written back`, nm === n && !back.err && BQ.expr.dimEq(back.d, r.d) && near(back.f, 1), nm);
+}
+
 console.log(fails ? `${fails} FAILED of ${count}` : `units of the signals: ${count} checks passed`);
 process.exit(fails ? 1 : 0);

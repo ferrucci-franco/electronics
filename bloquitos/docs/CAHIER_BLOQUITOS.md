@@ -1455,6 +1455,26 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     algo más claro que los paneles y lo de atrás más oscurecido.
   - Sin clave ni cuenta: nada pasa por un servidor. Un asistente dentro de la app, como el de unditas, queda
     para más adelante.
+- **Unidades: una señal sin unidad no vuelve conocido lo que toca** (27/12/2026). Franco le pidió a ChatGPT, con las
+  instrucciones del botón IA, «un ampli operacional, el modelo de un integrador "real"»: el esquema llegó bien, con
+  parámetros en kΩ y µF y cada bloque con su unidad, y daba cero avisos. Al cambiar el escalón por un Seno sin unidad
+  aparecieron cinco («la unidad escrita es A, pero este bloque calcula F/s»). Dos defectos nuestros:
+  - *La regla*: una señal que es solo números (fuente sin unidad) se trataba, dentro de un producto, como un número
+    escrito en una expresión, de modo que `u/Rin` valía «1/Ω» con certeza y contradecía el «A» del bloque. Una señal
+    de unidad desconocida no es un número: lo que sale de multiplicarla o dividirla es una suposición (marca `q` al
+    leer la entrada, `js/dims.js`), que cede sin aviso ante la unidad escrita en el bloque y en una suma. Lo que se
+    conoce sigue verificado (una corriente en A por 1/R declarada en A da aviso).
+  - *Los nombres*: 1/Ω se llamaba «F/s» y 1/F «Ω/s» (correctos, ilegibles). Ahora «S» (siemens) y, para el inverso
+    de una unidad con nombre, esa unidad a la −1 (F⁻¹, H⁻¹), como ya eran s⁻¹, m⁻¹, kg⁻¹ (`dimStr`, `js/units.js`).
+- **Bloque Función: se dice que la entrada se escribe «u»** (27/12/2026, pedido de Franco con una captura: eligió
+  `log10` en «Funciones y operadores…», quedó `log10()` y el error «log10 espera 1 argumento(s)», sin nada que dijera
+  qué poner adentro). Tres cambios (`js/bloc.js`):
+  - bajo el campo, una línea «La entrada se escribe u — por ejemplo log10(u), 2*u + 1.» (con varias entradas:
+    «u1, u2…») y botones `u` / `u1 u2…` / `t` que escriben la variable en el cursor;
+  - una función elegida en la ventana llega con su argumento: `log10(u)` con la `u` seleccionada (la tecla siguiente
+    la reemplaza), `sin(t)` en la fórmula de una fuente, y las de dos argumentos completas (`atan2(u, 1)`,
+    `max(u1, u2)`). Si había texto seleccionado, sigue envolviéndolo como antes;
+  - ya no queda nunca una expresión inválida por haber hecho un solo clic.
 
 ### 16.2 No está en la v1
 

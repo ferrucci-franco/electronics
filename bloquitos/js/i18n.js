@@ -381,6 +381,8 @@
     dom_time: ['Temps', 'Time', 'Tiempo'],
     dom_sans: ['Sans dimension', 'Dimensionless', 'Adimensional'],
     lab_gain: ['Gain k', 'Gain k', 'Ganancia k'],
+    fn_in1: ['L\'entrée s\'écrit u — par exemple log10(u), 2*u + 1.', 'The input is written u — for example log10(u), 2*u + 1.', 'La entrada se escribe u — por ejemplo log10(u), 2*u + 1.'],
+    fn_inn: ['Les entrées s\'écrivent u1, u2… — par exemple u1*u2, max(u1, u2).', 'The inputs are written u1, u2… — for example u1*u2, max(u1, u2).', 'Las entradas se escriben u1, u2… — por ejemplo u1*u2, max(u1, u2).'],
     lab_fn_n: ['Nombre d\'entrées', 'Number of inputs', 'Número de entradas'],
     fx_open: ['Fonctions et opérateurs…', 'Functions and operators…', 'Funciones y operadores…'],
     fx_title: ['Ce qu\'une expression peut contenir', 'What an expression may hold', 'Lo que puede contener una expresión'],

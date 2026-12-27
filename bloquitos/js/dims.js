@@ -12,7 +12,10 @@
  *   u  the unit the numbers are written in, when it is not the SI one (k ≠ 1)
  * and null when nothing can be said. Inside an expression two more: n, a number without unit is among the
  * factors, and p, a parameter with a unit is — beside one, a number is only a number (1/m, 2·k·u); alone
- * beside a signal (3·u, 50·t) it may hide a unit: a guess, whatever the order of the factors.
+ * beside a signal (3·u, 50·t) it may hide a unit: a guess, whatever the order of the factors. A signal that is
+ * only numbers (a source without unit) is not a number written in an expression: its unit is not known, and what
+ * it is multiplied or divided by does not make it known — k·u with k in N/m and u without unit is a guess (N/m),
+ * which gives way to the unit written on the block.
  *
  * Where the numbers come from decides what is checked. A parameter with a unit is known, in SI: the sum of a
  * force and a speed is a mistake, and is said. A number without unit is never one: it adopts. The unit written
@@ -38,7 +41,8 @@
     if (!a || !b) return null;
     if (a.w && b.w) return W();
     if ((a.w && plain(b)) || (b.w && plain(a))) return W();
-    return { d: a.d.map((x, i) => x + sg * b.d[i]), k: sg > 0 ? a.k * b.k : a.k / b.k, w: false, s: a.s || b.s, p: a.p || b.p, n: a.n || b.n || a.w || b.w };
+    // (q: one factor is a signal whose unit is not known — what comes out is a guess, whatever is beside it)
+    return { d: a.d.map((x, i) => x + sg * b.d[i]), k: sg > 0 ? a.k * b.k : a.k / b.k, w: false, s: a.s || b.s || !!(a.q || b.q), p: a.p || b.p, n: a.n || b.n || a.w || b.w };
   }
   /** v·sⁿ: an integration (n = 1), a derivative (−1), the coefficient of sʲ (n = −j). Numbers stay numbers. */
   const sec = (v, n) => (!v ? null : v.w || !n ? v : { d: v.d.map((x, i) => (i === 2 ? x + n : x)), k: v.k, w: false, s: v.s, p: v.p, n: v.n });
@@ -115,7 +119,8 @@
     const cxOf = (b) => {
       const cx = {
         b, uni, evs,
-        in: (i) => { const s = inSrc.get(b.id + ':' + i); return (s && sig.get(s)) || null; },
+        // (a signal that is only numbers is not a number written in an expression: its unit is not known — q)
+        in: (i) => { const s = inSrc.get(b.id + ':' + i), v = (s && sig.get(s)) || null; return v && v.w ? Object.assign(W(), { q: true }) : v; },
         P: (key) => evs(b.p[key]),
         /** a parameter that is a time (n = 1) or a frequency (n = −1): said when it is known to be something else */
         time: (key, n) => { const v = cx.P(key), d = SEC.map((x) => x * (n || 1)); if (v && !v.w && !soft(v) && !(E.dimEq(v.d, d) && near(v.k, 1))) warn(n === -1 ? 'freq' : 'time', [name(v)], key); },

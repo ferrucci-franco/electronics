@@ -444,6 +444,10 @@ table.mat{border-collapse:collapse; font-family:var(--mono); font-size:12px; dis
 .fxi span{font-size:13px; color:var(--muted)}
 button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:var(--accent); background:var(--accent-soft)} }
 .fxbtn{margin-top:6px}
+.fnin{margin:6px 0 2px; display:flex; align-items:center; gap:6px 8px; flex-wrap:wrap}
+.fnvars{display:inline-flex; gap:5px}
+.fnv{border:1px solid var(--line); background:var(--card); border-radius:7px; min-width:30px; min-height:28px; padding:2px 8px; font-family:var(--mono); font-size:13px; font-weight:600; color:var(--accent)}
+@media (hover:hover){ .fnv:hover{border-color:var(--accent); background:var(--accent-soft)} }
 /* how to write it, one kind of line after the other: the code, then what it is */
 .hguide{border:1px solid var(--line); border-radius:11px; background:var(--card); padding:9px 11px; margin-top:8px}
 .hguide h4{margin:0 0 6px; font-size:13px}

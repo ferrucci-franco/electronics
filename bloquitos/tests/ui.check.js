@@ -398,6 +398,25 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('in the window the examples come right after the variables, before the list of functions', await ev(() => { const h = [...document.querySelectorAll('#mbox .fxw h3')].map((x) => x.textContent); return h[0] === BQ.t('fx_g_var') && h[1] === BQ.t('fx_g_ex'); }));
   await pg.click('#mbox [data-fxins="u^2"]'); await wait(250);
   ok('an example is a whole expression: it replaces what the field holds', await ev(() => BQ.app.selBlock().p.f === 'u^2' && document.querySelector('[data-k="bp-f"]').value === 'u^2'), await ev(() => BQ.app.selBlock().p.f));
+  // how the input is called is said under the field, and written by a button; a function comes with it in its parentheses
+  { const fld = () => ev(() => { const f = document.querySelector('[data-k="bp-f"]'); return [BQ.app.selBlock().p.f, f.value, document.activeElement === f, f.value.slice(f.selectionStart, f.selectionEnd), f.selectionStart]; });
+    const setF = async (v) => { await ev((x) => { const b = BQ.app.selBlock(); BQ.app.edit('f', () => { b.p.f = x; }, null, { hard: true }); }, v); await wait(200); };
+    const pick = async (code) => { await pg.click('#pbody [data-fxhelp]'); await wait(200); await pg.click('#mbox [data-fxins="' + code + '"]'); await wait(250); };
+    ok('function block: under the field, « the input is written u », with an example, and buttons u and t', await ev(() => { const p = document.querySelector('#pbody .fnin'); return !!p && p.textContent.startsWith(BQ.t('fn_in1')) && / u .*log10\(u\)/.test(BQ.tIn('fn_in1', 'en')) && JSON.stringify([...p.querySelectorAll('[data-fnvar]')].map((b) => b.textContent)) === '["u","t"]'; }), await ev(() => (document.querySelector('#pbody .fnin') || {}).textContent));
+    await setF(''); await pick('log10()');
+    { const r = await fld(); ok('function block, empty field: « log10 » from the window is written log10(u), the u selected — not « log10() », which is an error', r[0] === 'log10(u)' && r[1] === 'log10(u)' && r[2] && r[3] === 'u' && await ev(() => BQ.app.run.errors.length === 0), r); }
+    await pg.keyboard.type('2*u'); await wait(250);
+    { const r = await fld(); ok('… and what is typed next replaces it', r[0] === 'log10(2*u)', r); }
+    await setF(''); await pick('atan2()');
+    { const r = await fld(); ok('a function of two arguments comes with both — atan2(u, 1), the 1 selected', r[0] === 'atan2(u, 1)' && r[3] === '1' && await ev(() => BQ.app.run.errors.length === 0), r); }
+    await setF('3*'); await pg.click('[data-k="bp-f"]'); await pg.keyboard.press('End'); await pg.click('#pbody [data-fnvar="u"]'); await wait(250);
+    { const r = await fld(); ok('the u button writes u at the caret, which stays in the field after it', r[0] === '3*u' && r[2] && r[4] === 3, r); }
+    await ev(() => { const b = BQ.app.selBlock(); BQ.app.edit('n', () => { b.p.n = '2'; b.p.f = ''; }, null, { hard: true }); }); await wait(250);
+    ok('with two inputs: « written u1, u2… », buttons u1, u2 and t', await ev(() => { const p = document.querySelector('#pbody .fnin'); return p.textContent.startsWith(BQ.t('fn_inn')) && /u1, u2/.test(BQ.t('fn_inn')) && JSON.stringify([...p.querySelectorAll('[data-fnvar]')].map((b) => b.textContent)) === '["u1","u2","t"]'; }));
+    await pick('max()');
+    { const r = await fld(); ok('… and max from the window is written max(u1, u2), both selected', r[0] === 'max(u1, u2)' && r[3] === 'u1, u2', r); }
+    await ev(() => { const b = BQ.app.selBlock(); BQ.app.edit('n', () => { b.p.n = '1'; b.p.f = 'u^2'; }, null, { hard: true }); }); await wait(250);
+    await pg.click('#pbody [data-fxhelp]'); await wait(200); }
   // ---- every editor in the same order; a formula before its curve; help on the kinds of source and on what a value may be
   await pg.goto(URL + '?ex=frottement&lang=fr'); await wait(900);
   const made = await ev(() => { const A = BQ.app, out = {}; let x = 40; for (const ty of Object.keys(BQ.blocks.DEFS)) { if (ty === 'src') continue; out[ty] = A.addBlock(ty, {}, x, 600).id; x += 90; } out.fx = A.addBlock('src', { kind: 'formule' }, x, 600).id; out.sin = A.addBlock('src', { kind: 'sinus' }, x + 90, 600).id; A.changed({ hard: true }); return out; });
@@ -445,7 +464,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('#pbody [data-fxhelp="fx"]'); await wait(200);
   ok('the window of a formula source knows only t as a variable and gives examples in t', await ev(() => { const c = [...document.querySelectorAll('#mbox .fxi code')].map((x) => x.textContent); return c.includes('t') && !c.includes('u') && c.includes('2*step(t - 1)') && c.includes('mod(t, 2) < 1'); }));
   await pg.click('#mbox [data-fxins="sin()"]'); await wait(250);
-  ok('a function goes to the end of a field the caret was never put in', await ev(() => { const b = BQ.app.selBlock(), ta = document.querySelector('#pbody textarea[data-edta="fx"]'); return /sin\(\)$/.test(b.p.fx) && ta.value === b.p.fx && document.activeElement === ta && ta.selectionStart === ta.value.length - 1; }), await ev(() => BQ.app.selBlock().p.fx));
+  ok('a function goes to the end of a field the caret was never put in — with t in its parentheses, selected: the next key replaces it', await ev(() => { const b = BQ.app.selBlock(), ta = document.querySelector('#pbody textarea[data-edta="fx"]'); return /sin\(t\)$/.test(b.p.fx) && ta.value === b.p.fx && document.activeElement === ta && ta.selectionStart === ta.value.length - 2 && ta.selectionEnd === ta.value.length - 1; }), await ev(() => BQ.app.selBlock().p.fx));
   await pg.click('#pbody [data-fxhelp="fx"]'); await wait(200);
   await pg.click('#mbox [data-fxins="exp(-t/2)*sin(5*t)"]'); await wait(300);
   ok('an example replaces the formula, and the curve follows', await ev(() => { const b = BQ.app.selBlock(); return b.p.fx === 'exp(-t/2)*sin(5*t)' && document.querySelector('#pbody textarea[data-edta="fx"]').value === b.p.fx && !!document.querySelector('#pbody [data-live="srcpv"] svg.mini path.mln'); }), await ev(() => BQ.app.selBlock().p.fx));

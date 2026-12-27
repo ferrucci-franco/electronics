@@ -72,7 +72,7 @@
     '0,0,0,1,0,0,0': 'A', '2,1,-3,-2,0,0,0': 'Ω', '0,0,0,0,1,0,0': 'K', '2,1,0,0,0,0,0': 'kg·m²', '-1,0,0,0,0,0,0': 'm⁻¹', '3,0,0,0,0,0,0': 'm³',
     '2,0,0,0,0,0,0': 'm²', '3,0,-1,0,0,0,0': 'm³/s', '2,1,-2,0,-1,0,0': 'J/K', '2,1,-3,0,-1,0,0': 'W/K', '-2,-1,3,0,1,0,0': 'K/W',
     '-2,-1,4,2,0,0,0': 'F', '2,1,-2,-2,0,0,0': 'H', '0,0,1,1,0,0,0': 'C', '2,1,-1,0,0,0,0': 'N·m·s', '0,0,0,0,1,0,-0': 'K',
-    '0,0,-1,0,1,0,0': 'K/s', '2,0,-2,0,-1,0,0': 'J/(kg·K)', '0,1,-3,0,-1,0,0': 'W/(m²·K)', '1,1,-3,0,-1,0,0': 'W/(m·K)', '-3,1,0,0,0,0,0': 'kg/m³',
+    '-2,-1,3,2,0,0,0': 'S', '0,0,-1,0,1,0,0': 'K/s', '2,0,-2,0,-1,0,0': 'J/(kg·K)', '0,1,-3,0,-1,0,0': 'W/(m²·K)', '1,1,-3,0,-1,0,0': 'W/(m·K)', '-3,1,0,0,0,0,0': 'kg/m³',
   };
   const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '.': '·' };
   /** dimension vector -> a readable SI unit ('' when dimensionless) */
@@ -81,6 +81,8 @@
     if (r.every((x) => x === 0)) return '';
     const key = r.join(',');
     if (DNAME[key]) return DNAME[key];
+    // the inverse of a named unit (1/F, 1/H, 1/C): that unit to the power −1, as s⁻¹, m⁻¹, kg⁻¹ are
+    { const nm = DNAME[r.map((x) => -x || 0).join(',')]; if (nm && !/[\/⁻(·²³]/.test(nm)) return nm + '⁻¹'; }
     // a named unit per second, or times a second (V/s, N·s, Pa/s, W·s…) reads better than its base units
     for (const n of [1, -1, 2]) { const q = r.slice(); q[2] += n; const nm = DNAME[q.join(',')]; if (nm && !/[\/⁻(]/.test(nm)) return n === 1 ? nm + '/s' : n === 2 ? nm + '/s²' : nm + '·s'; }
     const B = ['m', 'kg', 's', 'A', 'K', 'mol', 'cd'];
