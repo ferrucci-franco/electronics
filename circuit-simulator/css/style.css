@@ -1193,3 +1193,60 @@ button.q-it:hover{background:var(--btn-hover)}
 @media (max-width:560px) and (orientation:portrait){ html.layout-mobile .pal-tools{gap:3px} html.layout-mobile .palette button.tool{min-width:40px; padding:4px 2px} }
 /* (the narrowest phones: the magnifier, last of the tools, is in sight without scrolling the strip) */
 @media (max-width:380px) and (orientation:portrait){ html.layout-mobile .pal-tools{gap:2px} html.layout-mobile .palette button.tool{min-width:36px; padding:4px 1px} }
+/* ===== the AI button and its windows (js/ai.js) =====
+   The button is in the header itself on every screen (beside ⋯ on a phone), never one menu further: the two
+   sparkles of unditas and Bloquitos. Its windows are the modal of the app with a look of their own: narrower,
+   the page behind blurred, an edge that shows in the dark theme; a sheet at the bottom of a phone held upright. */
+.app-header #aiBtn{flex:none; padding:6px 8px}
+#aiBtn .aiico, .modal-header .aiico{flex:none}
+#aiBtn .aiico{width:22px; height:22px}
+html.demo #aiBtn{display:none}
+@media (min-width:1280px) and (min-height:521px){
+  html.layout-mobile .app-header > #aiBtn{padding:6px 10px}
+  html.layout-mobile .app-header > #aiBtn span{display:inline; font-weight:600}
+}
+@media (orientation:landscape) and (max-height:520px){
+  html.layout-mobile .app-header > #moreBtn{order:-2}
+  html.layout-mobile .app-header > #aiBtn{order:-1; width:42px; min-height:42px; justify-content:center; padding:0}
+}
+.modal-backdrop.ai-back{background:rgba(20,26,48,.28); -webkit-backdrop-filter:blur(7px) saturate(1.1); backdrop-filter:blur(7px) saturate(1.1)}
+.modal.ai-modal{width:min(480px, 100%); border-radius:20px; background:var(--paper); box-shadow:0 18px 60px rgba(10,16,40,.35); gap:8px}
+.modal.ai-modal.rd-modal{width:min(560px, 100%)}
+html.dark .modal-backdrop.ai-back{background:rgba(2,4,10,.55)}
+html.dark .modal.ai-modal{background:#182036; border-color:#46557f; box-shadow:0 0 0 1px rgba(125,150,220,.16), 0 22px 70px rgba(0,0,0,.65)}
+.modal.ai-modal .modal-header h3{display:flex; align-items:center; gap:9px; min-width:0; font-size:18px; line-height:1.25}
+.modal.ai-modal .modal-body{gap:0}
+.ai-sub, .ai-muted{color:var(--muted); font-size:14px; line-height:1.4; margin:0 2px 12px}
+.ai-stp{display:flex; gap:12px; padding:13px 0 4px; border-top:1px solid var(--border)}
+html.dark .ai-stp{border-top-color:#36436a}
+.ai-stp .ai-n{flex:none; width:28px; height:28px; border-radius:50%; background:color-mix(in srgb, var(--accent) 16%, var(--paper)); color:var(--accent); font-weight:800; display:flex; align-items:center; justify-content:center; font-size:15px}
+.ai-stp.now .ai-n{background:var(--accent); color:#fff}
+.ai-stp.done .ai-n{background:color-mix(in srgb, #1f9d57 18%, var(--paper)); color:#178347}
+html.dark .ai-stp.done .ai-n{color:#5fd393}
+.ai-stp .ai-bd{flex:1 1 auto; min-width:0}
+.ai-stp h4{margin:3px 0 2px; font-size:16px}
+.ai-stp p{margin:0 0 9px; color:var(--muted); font-size:13.5px; line-height:1.35}
+.ai-stp p.ai-ok{color:#178347; font-weight:600; font-size:14px}
+html.dark .ai-stp p.ai-ok{color:#5fd393}
+.ai-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:9px}
+/* (side by side where both fit, one under the other where not: nothing here depends on a text just fitting) */
+.ai-row .btn{flex:1 1 auto; justify-content:center; min-height:42px; border-radius:12px; font-weight:600; font-size:14.5px; padding:7px 10px; white-space:nowrap; background:var(--btn)}
+.ai-row .btn.primary{background:var(--accent)}
+.ai-row .btn:disabled{opacity:.5; cursor:default}
+.ai-row .btn.did{background:color-mix(in srgb, #1f9d57 16%, var(--paper)); border-color:color-mix(in srgb, #1f9d57 45%, var(--border)); color:#178347}
+html.dark .ai-row .btn.did{color:#5fd393}
+.ai-stp p.ai-short{display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:13px}
+.ai-short a{border:1px solid var(--border); background:var(--btn); border-radius:999px; padding:5px 11px; font-size:13.5px; font-weight:600; color:var(--fg); text-decoration:none}
+html.dark .ai-short a{border-color:#46557f}
+.ai-short a::after{content:' ↗'; color:var(--muted); font-weight:400}
+.ai-box{width:100%; min-height:110px; resize:vertical; border:1px solid var(--border); border-radius:12px; background:var(--bg); color:var(--fg); padding:9px 10px; font:13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; caret-color:auto; -webkit-user-select:text; user-select:text}
+html.dark .ai-box{border-color:#46557f}
+.ai-end{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:12px}
+.ai-end .btn{min-height:40px; padding:7px 14px; border-radius:11px; font-size:14.5px; background:var(--btn)}
+.ai-end .btn.primary{background:var(--accent)}
+.rd-list{margin:0; padding-left:20px; max-height:46vh; overflow:auto}
+.rd-list li{margin:5px 0; overflow-wrap:anywhere}
+@media (max-width:640px) and (orientation:portrait){
+  .modal-backdrop.ai-sheet{align-items:flex-end; padding:0}
+  .modal-backdrop.ai-sheet .modal.ai-modal{width:100%; max-height:94dvh; border-radius:22px 22px 0 0; border-width:1px 0 0; padding-bottom:max(18px, env(safe-area-inset-bottom))}
+}

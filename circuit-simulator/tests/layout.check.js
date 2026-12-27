@@ -15,6 +15,7 @@
  *     node tests/layout.check.js --shots DIR  a screenshot of every screen with a fault, in DIR
  *     node tests/layout.check.js https://…    the published site instead of the files here
  *     node tests/layout.check.js --jobs 1     one size and language at a time (4 at a time otherwise)
+ *     node tests/layout.check.js --only AI    only the screens whose name holds these letters (while working on one)
  *
  * It ends with status 1 when a fault is found. Run it before publishing any change to the interface (HTML,
  * CSS, a new control, a new text or translation). A new dialog, menu or panel gets a line in SCREENS below. */
@@ -159,6 +160,25 @@ const select = (pg, name) => pg.evaluate((name) => { const a = DCS.app, c = a.ci
 const click = (pg, sel) => pg.evaluate((sel) => document.querySelector(sel).click(), sel);
 const closeAll = (pg) => pg.evaluate(() => { const a = DCS.app; if (a.modalOpen()) a.closeModal(); document.querySelectorAll('.dlg-backdrop').forEach(d => d.remove()); document.querySelectorAll('.menu').forEach(m => { m.hidden = true; }); a.ui.closeHdrMenu && a.ui.closeHdrMenu(); a.ui.hideQuick && a.ui.hideQuick(); const w = document.querySelector('.swmon.max'); if (w) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
 
+/* The AI window (js/ai.js) copies and reads the clipboard: a clipboard of the test's own (window._clip; no: one that
+ * refuses to be read, as a browser that was not given the permission). */
+const aiClip = (pg, no) => pg.evaluate((no) => {
+  window._clip = ''; window._clipNo = !!no;
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window._clip = String(t); return Promise.resolve(); }, readText: () => (window._clipNo ? Promise.reject(new Error('not allowed')) : Promise.resolve(window._clip)) } });
+}, no);
+// (the tabs an answer opened are closed again: the screens that follow start from one tab)
+const aiTabs = (pg) => pg.evaluate(async () => { const a = DCS.app; if (a.modalOpen()) a.closeModal(); while (a.tabs.length > 1) { a.switchTab(a.tabs.length - 1); a.loadCircuit({ comps: [], wires: [] }); await a.closeTab(a.tabIdx); } });
+/* two answers of an assistant, written by nodes as the guide says: one with nothing wrong, one with four things
+ * to say (a value that is no number, a type that does not exist, a value it has not, two terminals alone on a
+ * node whose name is misspelt) */
+const AI_OK = { app: 'circuit-simulator', version: 1, kind: 'analog', title: 'Inverting amplifier', parts: [
+  { type: 'vsource', name: 'Vin', V: 1, pins: { '+': 'in', '-': 'GND' } }, { type: 'resistor', name: 'R1', R: 1000, pins: { 1: 'in', 2: 'inv' } },
+  { type: 'resistor', name: 'Rf', R: 10000, pins: { 1: 'inv', 2: 'out' } }, { type: 'opamp', name: 'U1', pins: { '+': 'GND', '-': 'inv', out: 'out' } },
+  { type: 'resistor', name: 'RL', R: 2000, pins: { 1: 'out', 2: 'GND' } }], tags: ['out'] };
+const AI_BAD = { app: 'circuit-simulator', version: 1, parts: [
+  { type: 'vsource', name: 'V1', V: 5, pins: { '+': 'in', '-': 'GND' } }, { type: 'resistor', name: 'R1', R: 'abc', pins: { 1: 'in', 2: 'outt' } },
+  { type: 'capacitator', name: 'C1', pins: { 1: 'out', 2: 'GND' } }, { type: 'led', name: 'D1', colour: 'red', pins: { A: 'out', K: 'GND' } }] };
+
 /* ---- the screens: [name, how to open it, what to look at] ---- */
 const SCREENS = [
   ['main, empty circuit', async () => {}, 'body'],
@@ -244,6 +264,131 @@ const SCREENS = [
     await pg.evaluate(() => DCS.app.closeModal());
     await tap('#moreBtn'); await pg.waitForTimeout(300);
   }, 'body'],
+  /* The AI button (js/ai.js): always in view in the header, never in the sheet of the menu; its window in two steps
+   * (copy the instructions; bring back the answer), which must not look like an AI built into the app. */
+  ['AI button and its window', async (pg) => {
+    await example(pg, 'divider');
+    const bad = await pg.evaluate(() => {
+      const b = document.getElementById('aiBtn'), r = b.getBoundingClientRect(), t = DCS.app.t('ai_title');
+      if (!b.checkVisibility() || r.width < 30 || r.height < 30) return 'the AI button is not shown: ' + Math.round(r.width) + '×' + Math.round(r.height);
+      if (r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight) return 'the AI button is out of the screen: ' + JSON.stringify([r.left, r.right, r.top, r.bottom]);
+      if (b.closest('.hdr')) return 'the AI button is inside the menu';
+      if (b.title !== t || !b.querySelector('svg')) return 'the AI button has no sign or no name: « ' + b.title + ' »';
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!b.contains(top)) return 'the AI button is under something: ' + (top && (top.id || top.className));
+      const m = document.getElementById('moreBtn');
+      if (m.checkVisibility()) { const q = m.getBoundingClientRect(); if (r.right > q.left + 0.5 && q.right > r.left + 0.5 && r.bottom > q.top + 0.5 && q.bottom > r.top + 0.5) return 'the AI button is over the ⋯ button'; }
+      return '';
+    });
+    if (bad) throw new Error(bad);
+    await aiClip(pg);
+    await click(pg, '#aiBtn');
+    await pg.waitForSelector('#modal [data-ai="copy:new"]:not([disabled])');
+    const bad2 = await pg.evaluate(() => {
+      const m = document.querySelector('#modal .modal'), r = m.getBoundingClientRect(), a = DCS.app;
+      if (a.ui.hdrSheet && document.querySelector('.app-header').classList.contains('menu-open')) return 'the menu stayed open under the window';
+      if (m.querySelectorAll('.ai-stp').length !== 2) return 'the window has ' + m.querySelectorAll('.ai-stp').length + ' steps';
+      for (const k of ['copy:new', 'copy:mine', 'paste', 'file']) if (!m.querySelector('[data-ai="' + k + '"]') || !m.querySelector('[data-ai="' + k + '"]').checkVisibility()) return 'no button « ' + k + ' »';
+      if (m.querySelector('textarea, input:not([type=file])')) return 'a text box: it looks like an AI built into the app';
+      if (m.querySelector('.ai-short') && m.querySelector('.ai-short').checkVisibility()) return 'the shortcuts to the AI sites are shown before anything was copied';
+      if (!/\b(but|mais|pero)\b/.test(m.querySelector('.ai-sub').textContent)) return 'the first sentence has lost its « but »: ' + m.querySelector('.ai-sub').textContent;
+      if (document.querySelector('#modalTitle').textContent.trim() !== a.t('ai_title')) return 'the title: ' + document.querySelector('#modalTitle').textContent;
+      if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5) return 'the window is out of the screen: ' + JSON.stringify([r.left, r.right, r.top, r.bottom]);
+      // (a phone held upright: a sheet set on the bottom edge)
+      if (window.matchMedia('(max-width:640px) and (orientation:portrait)').matches && (Math.abs(r.bottom - innerHeight) > 1 || r.width < innerWidth - 1)) return 'on a phone the window is not a sheet on the bottom edge: ' + JSON.stringify([r.left, r.right, r.bottom, innerHeight]);
+      const back = getComputedStyle(document.getElementById('modal'));
+      if (!/blur/.test(back.backdropFilter || back.webkitBackdropFilter || '')) return 'the page behind the window is not blurred';
+      // (in the dark theme too the edge of the window is seen: a border lighter than what is behind)
+      const bw = parseFloat(getComputedStyle(m).borderTopWidth);
+      if (!(bw >= 1)) return 'the window has no border';
+      return '';
+    });
+    if (bad2) throw new Error(bad2);
+  }, '#modal'],
+  ['AI window, after copying', async (pg) => {
+    await example(pg, 'divider');
+    await aiClip(pg);
+    await click(pg, '#aiBtn');
+    await pg.waitForSelector('#modal [data-ai="copy:mine"]:not([disabled])');
+    await click(pg, '#modal [data-ai="copy:mine"]'); await pg.waitForTimeout(250);
+    const mine = await pg.evaluate(() => window._clip);
+    for (const part of ['# Circuit simulator: guide for AI assistants\n', '## A circuit, by nodes', '## The circuit I am working on', '"app": "circuit-simulator"', '{"type":"resistor","name":"R2","R":2000,"pins":{"1":', '"at":[', '## What the simulator reports about it', 'R2: v = 8.00 V, i = 4.00 mA', '## What I ask'])
+      if (!mine.includes(part)) throw new Error('« With my circuit » does not copy « ' + part.trim() + ' »: ' + mine.slice(mine.indexOf('## The circuit'), mine.indexOf('## The circuit') + 300));
+    if (!mine.trimEnd().endsWith(await pg.evaluate(() => DCS.app.t('ai_req_mine')))) throw new Error('what is copied does not end with the line where the person writes: ' + mine.slice(-80));
+    await click(pg, '#modal [data-ai="copy:new"]'); await pg.waitForTimeout(250);
+    const bad = await pg.evaluate(() => {
+      const m = document.querySelector('#modal .modal'), c = window._clip, a = DCS.app;
+      if (!c.startsWith('# Circuit simulator: guide for AI assistants\n') || c.includes('## The circuit I am working on') || !c.trimEnd().endsWith(a.t('ai_req_new'))) return '« For a new circuit » copies: ' + c.slice(0, 60) + ' … ' + c.slice(-60);
+      if (c.length < 15000) return 'the guide was not read: ' + c.length + ' characters copied';
+      if (!m.querySelector('[data-ai="copy:new"]').classList.contains('did') || m.querySelector('[data-ai="copy:mine"]').classList.contains('did')) return 'the button pressed is not marked as done';
+      const links = [...m.querySelectorAll('.ai-short a')].filter((e) => e.checkVisibility());
+      if (links.map((e) => e.textContent.trim()).join(' ') !== 'Claude ChatGPT Gemini' || links.some((e) => e.target !== '_blank' || !/^https:\/\//.test(e.href))) return 'the shortcuts after copying: ' + links.map((e) => e.textContent.trim() + ' ' + e.href).join(', ');
+      if (!m.querySelector('[data-ai="paste"]').classList.contains('primary')) return 'once copied, the next thing to do (paste the answer) is not the marked button';
+      if (m.querySelector('textarea, input:not([type=file])')) return 'a text box: it looks like an AI built into the app';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+    // (the clipboard still holds the instructions: said, and the window stays)
+    const tabs = await pg.evaluate(() => DCS.app.tabs.length);
+    await click(pg, '#modal [data-ai="paste"]'); await pg.waitForTimeout(250);
+    if (await pg.evaluate(() => DCS.app.tabs.length) !== tabs || !await pg.evaluate(() => !!document.querySelector('#modal.open .ai-stp') && document.getElementById('toast').textContent === DCS.app.t('ai_still'))) throw new Error('the instructions pasted back are not said to be the instructions');
+  }, '#modal'],
+  ['AI paste window', async (pg) => {
+    await example(pg, 'divider');
+    await aiClip(pg, true);
+    await click(pg, '#aiBtn');
+    await pg.waitForSelector('#modal [data-ai="paste"]');
+    await click(pg, '#modal [data-ai="paste"]'); await pg.waitForTimeout(250);
+    if (!await pg.evaluate(() => !!document.querySelector('#modal.open #aiPasteBox') && document.getElementById('toast').textContent === DCS.app.t('ai_noclip'))) throw new Error('a clipboard that cannot be read does not lead to the box to paste by hand');
+    // « Back » goes back to the two steps; a text that is no circuit stays in the box, and is said
+    await click(pg, '#modal [data-ai="back"]'); await pg.waitForTimeout(150);
+    if (!await pg.evaluate(() => !!document.querySelector('#modal.open [data-ai="copy:new"]'))) throw new Error('« Back » does not go back to the window');
+    await pg.evaluate(() => { window._clipNo = false; window._clip = 'Sorry, I cannot draw that.'; });
+    await click(pg, '#modal [data-ai="paste"]'); await pg.waitForTimeout(250);
+    const bad = await pg.evaluate(() => {
+      const b = document.querySelector('#modal.open #aiPasteBox');
+      if (!b || b.value !== 'Sorry, I cannot draw that.') return 'a text that is no circuit is not put in the box to be looked at';
+      if (document.getElementById('toast').textContent !== DCS.app.t('ai_notckt')) return 'a text that is no circuit is not said: ' + document.getElementById('toast').textContent;
+      if (DCS.app.tabs.length !== 1 && DCS.app.tabs[DCS.app.tabIdx].name === DCS.app.t('tab_ai')) return 'a tab was opened for a text that is no circuit';
+      for (const k of ['back', 'pasteopen']) if (!document.querySelector('#modal [data-ai="' + k + '"]').checkVisibility()) return 'no button « ' + k + ' »';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+  }, '#modal'],
+  // the answer of an assistant: opened in a new tab, placed and wired by the app; what is wrong in it, listed
+  ['AI answer, opened and its list', async (pg) => {
+    await example(pg, 'divider');
+    await aiClip(pg);
+    const tabs = await pg.evaluate(() => DCS.app.tabs.length);
+    const paste = async (text) => { await pg.evaluate((t) => { window._clip = t; if (DCS.app.modalOpen()) DCS.app.closeModal(); }, text); await click(pg, '#aiBtn'); await pg.waitForSelector('#modal [data-ai="paste"]'); await click(pg, '#modal [data-ai="paste"]'); await pg.waitForTimeout(400); };
+    await paste('Here it is:\n\n```json\n' + JSON.stringify(AI_OK, null, 1) + '\n```\n\nLook at V(out).');
+    const bad = await pg.evaluate((n) => {
+      const a = DCS.app, names = a.circuit.comps.map((c) => c.name).filter(Boolean).sort().join(' ');
+      if (a.tabs.length !== n + 1 || a.tabs[a.tabIdx].name !== 'Inverting amplifier') return 'the answer is not opened in a new tab with its title: ' + a.tabs.map((t) => t.name).join(' | ');
+      if (names !== 'R1 RL Rf U1 Vin' || !a.circuit.wires.length) return 'the circuit opened: ' + names + ', ' + a.circuit.wires.length + ' wires';
+      if (a.modalOpen()) return 'a circuit with nothing wrong opens a window: ' + document.getElementById('modalBody').textContent.slice(0, 80);
+      if (a.issues().some((i) => i.level === 'error')) return 'the circuit placed by the app has errors: ' + a.issues().map((i) => i.text).join(' / ');
+      const r = a.result, rl = a.circuit.comps.find((c) => c.name === 'RL');
+      if (!r || !r.ok || Math.abs(r.el[rl.id].v + 10) > 0.01) return 'the inverting amplifier is not solved: ' + (r && r.el[rl.id] && r.el[rl.id].v);
+      return '';
+    }, tabs);
+    if (bad) throw new Error(bad);
+    await paste('```json\n' + JSON.stringify(AI_BAD) + '\n```');
+    const bad2 = await pg.evaluate((n) => {
+      const a = DCS.app, items = [...document.querySelectorAll('#modal.open .rd-list li')];
+      if (a.tabs.length !== n + 2 || a.tabs[a.tabIdx].name !== a.t('tab_ai')) return 'an answer without a title is not opened in a tab « ' + a.t('tab_ai') + ' »: ' + a.tabs.map((t) => t.name).join(' | ');
+      if (items.length !== 4) return 'the list of what was found has ' + items.length + ' lines: ' + items.map((e) => e.textContent).join(' / ');
+      if (document.getElementById('modalTitle').textContent.trim() !== a.t('rd_title_n', { n: 4 })) return 'the title of the list: ' + document.getElementById('modalTitle').textContent;
+      if (!/capacitator/.test(items[1].textContent) || !/R1\.2 \(outt\)/.test(items[3].textContent) || items.some((e) => /\{[a-z]+\}|undefined/.test(e.textContent))) return 'the list: ' + items.map((e) => e.textContent).join(' / ');
+      document.querySelector('#modal [data-ai="copyfinds"]').click();
+      return '';
+    }, tabs);
+    if (bad2) throw new Error(bad2);
+    await pg.waitForTimeout(200);
+    const list = await pg.evaluate(() => window._clip);
+    // (what is copied for the assistant is in English, whatever the language of the page)
+    if (!/^The circuit simulator read the circuit and reports this:\n- R1: the value of R \("abc"\) is not understood/.test(list) || !/has a type that does not exist \("capacitator"\)/.test(list) || list.split('\n- ').length !== 5) throw new Error('« Copy the list for the AI » copies: ' + list);
+  }, '#modal', async (pg) => { await aiTabs(pg); }],
   ['settings', async (pg) => { await click(pg, '#settingsBtn'); }, '#modal'],
   ['examples', async (pg) => { await click(pg, '#examplesBtn'); }, '#modal'],
   // (the examples by topic: every topic has its cards, every example is in a topic; one of them chosen)
@@ -1149,7 +1294,8 @@ const JOIN = { c: [['din', 'A', 0, 0, 0, { bits: 2 }], ['din', 'B', 0, 4, 0], ['
   const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
   const site = args.find(a => /^https?:/.test(a));
   const jobs = args.includes('--jobs') ? +args[args.indexOf('--jobs') + 1] || 1 : 4;
-  const pick = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--shots' && args[i - 1] !== '--jobs' && a !== site);
+  const only = args.includes('--only') ? String(args[args.indexOf('--only') + 1] || '') : '';
+  const pick = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--shots' && args[i - 1] !== '--jobs' && args[i - 1] !== '--only' && a !== site);
   const sizes = Object.keys(SIZES).filter(k => !pick.some(p => SIZES[p]) || pick.includes(k));
   const langs = LANGS.filter(l => !pick.some(p => LANGS.includes(p)) || pick.includes(l));
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -1167,7 +1313,7 @@ const JOIN = { c: [['din', 'A', 0, 0, 0, { bits: 2 }], ['din', 'B', 0, 4, 0], ['
     // (no animation, no transition: a screen is looked at as it ends up, not half-way through its entrance)
     await pg.addStyleTag({ content: '*, *::before, *::after{animation-duration:0s !important; animation-delay:0s !important; transition-duration:0s !important; transition-delay:0s !important}' });
     await pg.evaluate((l) => document.querySelector('button[data-lang=' + l + ']').click(), lang);
-    for (const [name, open, root, close] of SCREENS) {
+    for (const [name, open, root, close] of SCREENS.filter((q) => !only || q[0].includes(only))) {
       let found;
       try {
         const own = await open(pg);

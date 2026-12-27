@@ -46,6 +46,7 @@
       <button type="button" class="ctab-add" id="tabAdd">+</button>
       <button type="button" class="ctab-list" id="tabList"><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" fill="currentColor"/></svg></button>
     </div>
+    <button type="button" class="icon" id="aiBtn" aria-haspopup="dialog" data-i18n-title="ai_title"><svg class="aiico" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="aiGradH" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d7bff"/><stop offset=".5" stop-color="#8a5cff"/><stop offset="1" stop-color="#e2589f"/></linearGradient></defs><path fill="url(#aiGradH)" d="M10 4.5C12.7 10.8 12.7 10.8 19 13.5C12.7 16.2 12.7 16.2 10 22.5C7.3 16.2 7.3 16.2 1 13.5C7.3 10.8 7.3 10.8 10 4.5Z"/><path fill="url(#aiGradH)" d="M19.2 0.6C20.49 3.61 20.49 3.61 23.5 4.9C20.49 6.19 20.49 6.19 19.2 9.2C17.91 6.19 17.91 6.19 14.9 4.9C17.91 3.61 17.91 3.61 19.2 0.6Z"/></svg><span data-i18n="ai_btn">AI</span></button>
     <button type="button" class="icon" id="moreBtn" aria-haspopup="true" data-i18n-title="menu"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
     <div class="hdr">
       <div class="hdr-group">
@@ -185,7 +186,7 @@
   <button type="button" data-file="link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span data-i18n="file_link">Copy share link</span></button>
   <button type="button" data-file="png"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5L20 19"/></svg><span data-i18n="file_png">Export image (PNG)</span></button>
 </div>
-<input type="file" id="fileInput" accept=".json,application/json" hidden>
+<input type="file" id="fileInput" accept=".json,.txt,.md,application/json,text/plain" hidden>
 
 <div class="modal-backdrop" id="modal">
   <div class="modal" role="dialog" aria-modal="true">
@@ -205,6 +206,7 @@
 <script src="js/netlist.js"></script>
 <script src="js/logic.js"></script>
 <script src="js/djoin.js"></script>
+<script src="js/reader.js"></script>
 <script src="js/render.js"></script>
 <script src="js/examples.js"></script>
 <script src="js/editor.js"></script>
@@ -233,6 +235,7 @@
 <script src="js/app.js"></script>
 <script src="js/notes.js"></script>
 <script src="js/search.js"></script>
+<script src="js/ai.js"></script>
 <script src="js/update.js"></script>
 </body>
 </html>

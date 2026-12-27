@@ -1813,6 +1813,9 @@
   app.openFile = function (file) {
     const rd = new FileReader();
     rd.onload = () => {
+      const name = String(file.name || '').replace(/\.(json|txt|md)$/i, '').slice(0, 40);
+      // (a file the app did not write — an assistant's, one written by hand — is read by reader.js: js/ai.js)
+      if (app.openText) return void app.openText(String(rd.result), name).then((ok) => { if (!ok) app.toast(app.t('load_err')); }, () => app.toast(app.t('load_err')));
       try {
         const o = JSON.parse(rd.result);
         const c = o.circuit || o;
