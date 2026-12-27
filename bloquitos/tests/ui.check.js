@@ -579,6 +579,11 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       await open();
       { const v = await m(); ok('phone: the menu is a sheet over the whole width, set on the bottom edge, inside the screen, with the page dimmed behind', v.open && v.sheet && v.back && v.left === 0 && v.right === v.vw && Math.abs(v.bottom - v.vh) < 1 && v.top >= 20, v);
         ok('… and at 390 × 700 the whole of it is seen without scrolling', v.scroll && v.scroll[1] <= v.scroll[0] + 1, v.scroll); }
+      // (… whatever the font of the system: with a wider one a label takes two lines, and the sheet must still hold)
+      { await pm.tap('#menu [data-act=closemenu]'); await pm.waitForTimeout(150); const st = await pm.addStyleTag({ content: '#menu .mtile .ml{min-height:2.36em}' }); await open();     // (two lines of 1.18 em, without depending on the font here)
+        const v = await pm.evaluate(() => { const b = document.querySelector('#menu .msbody'), h = [...document.querySelectorAll('#menu .mtile')].map((x) => Math.round(x.getBoundingClientRect().height)); return { scroll: [b.clientHeight, b.scrollHeight], one: h.filter((x) => x < 66).length }; });
+        ok('phone menu: with every label of the tiles on two lines (a wider font), the whole of it is still seen', v.one === 0 && v.scroll[1] <= v.scroll[0] + 1, v);
+        await st.evaluate((e) => e.remove()); await pm.tap('#menu [data-act=closemenu]'); await pm.waitForTimeout(150); await open(); }
       { const v = await pm.evaluate(() => { const q = (sel) => [...document.querySelectorAll('#menu ' + sel)], box = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
           const tiles = q('.mtile'), rows = q('.mgroup .mit'), all = q('button'), inside = (e) => { const r = e.getBoundingClientRect(), l = e.querySelector('.ml'); return !l || (l.scrollWidth <= l.clientWidth + 1 && l.getBoundingClientRect().bottom <= r.bottom + 0.5); };
           return { tiles: tiles.map((b) => b.dataset.act), rows: rows.map((b) => b.dataset.act), small: all.filter((b) => { const [w, h] = box(b); return w < 40 || h < 40; }).map((b) => (b.dataset.act || b.dataset.lang) + ' ' + box(b)), noicon: tiles.concat(rows).filter((b) => !b.querySelector('.mi')).length, cut: tiles.filter((b) => !inside(b)).map((b) => b.dataset.act),
