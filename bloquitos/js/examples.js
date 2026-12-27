@@ -39,15 +39,15 @@
     const gc = B('gain', { k: 'c' }, 350, 170, { flip: true });
     const gk = B('gain', { k: 'k' }, 350, 250, { flip: true });
     W(u, s, 0); W(s, g); W(g, iv); W(iv, ix); W(iv, gc); W(ix, gk); W(gc, s, 1); W(gk, s, 2);
-    T(610, 50, 300, ['Le modèle', 'The model', 'El modelo'], [
+    T(590, 60, 300, ['Le modèle', 'The model', 'El modelo'], [
       'La masse $m$, tirée par $F$, est retenue par le ressort $k$ et l\'amortisseur $c$ :\n$$ m\\,\\ddot{x} + c\\,\\dot{x} + k\\,x = F $$\nChaque intégrateur porte un **état** : la vitesse $v = \\dot{x}$, puis la position $x$. À la fin, $x_\\infty = F/k$.',
       'The mass $m$, pulled by $F$, is held back by the spring $k$ and the damper $c$:\n$$ m\\,\\ddot{x} + c\\,\\dot{x} + k\\,x = F $$\nEach integrator holds one **state**: the speed $v = \\dot{x}$, then the position $x$. At the end, $x_\\infty = F/k$.',
       'La masa $m$, tirada por $F$, es retenida por el resorte $k$ y el amortiguador $c$:\n$$ m\\,\\ddot{x} + c\\,\\dot{x} + k\\,x = F $$\nCada integrador lleva un **estado**: la velocidad $v = \\dot{x}$ y luego la posición $x$. Al final, $x_\\infty = F/k$.',
     ]);
-    T(50, 190, 280, TRY, [
-      '- changer `c` dans l\'onglet *Paramètres* : $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ dit si la réponse oscille ;\n- mettre `c = 0` : plus rien n\'arrête l\'oscillation.',
-      '- change `c` in the *Parameters* tab: $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ tells whether the response oscillates;\n- set `c = 0`: nothing stops the oscillation any more.',
-      '- cambiar `c` en la pestaña *Parámetros*: $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ dice si la respuesta oscila;\n- poner `c = 0`: ya nada detiene la oscilación.',
+    T(920, 60, 300, TRY, [
+      '- Changez `c` dans *Paramètres* : $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ dit si la réponse oscille. Ici $\\xi \\approx 0{,}22$.\n- Mettez `c = 0` : plus rien n\'arrête l\'oscillation.\n- Mettez `c = 18` : $\\xi \\approx 1$, la position arrive sans dépasser.',
+      '- Change `c` in *Parameters*: $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ tells whether the response oscillates. Here $\\xi \\approx 0.22$.\n- Set `c = 0`: nothing stops the oscillation any more.\n- Set `c = 18`: $\\xi \\approx 1$, the position arrives without overshoot.',
+      '- Cambie `c` en *Parámetros*: $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ dice si la respuesta oscila. Aquí $\\xi \\approx 0{,}22$.\n- Ponga `c = 0`: ya nada detiene la oscilación.\n- Ponga `c = 18`: $\\xi \\approx 1$, la posición llega sin sobrepasar.',
     ], { open: false });
     m.plots[0].sigs = [ix.id + ':0', iv.id + ':0'];
     m.sim.tEnd = '6';
@@ -67,22 +67,22 @@
     const g = B('gain', { k: '1/τ' }, 240, 80);
     const i = B('integ', { x0: '0' }, 350, 80, { name: 'uC', unit: 'V' });
     W(u, s, 0); W(s, g); W(g, i); W(i, s, 1);
-    T(480, 50, 300, ['Le modèle', 'The model', 'El modelo'], [
+    T(460, 60, 300, ['Le modèle', 'The model', 'El modelo'], [
       'Le condensateur se charge à travers $R$ :\n$$ \\tau\\,\\frac{du_C}{dt} + u_C = u_e, \\qquad \\tau = R\\,C $$\nAprès chaque front, $u_C$ parcourt **63 %** du chemin en un temps $\\tau$, et 95 % en $3\\tau$.',
       'The capacitor charges through $R$:\n$$ \\tau\\,\\frac{du_C}{dt} + u_C = u_e, \\qquad \\tau = R\\,C $$\nAfter each edge, $u_C$ covers **63 %** of the way in a time $\\tau$, and 95 % in $3\\tau$.',
       'El condensador se carga a través de $R$:\n$$ \\tau\\,\\frac{du_C}{dt} + u_C = u_e, \\qquad \\tau = R\\,C $$\nDespués de cada flanco, $u_C$ recorre el **63 %** del camino en un tiempo $\\tau$, y el 95 % en $3\\tau$.',
     ]);
-    T(50, 170, 280, TRY, [
-      'Doubler `R` ou `C` dans *Paramètres* — la courbe met deux fois plus de temps.',
-      'Double `R` or `C` in *Parameters* — the curve takes twice as long.',
-      'Duplicar `R` o `C` en *Parámetros* — la curva tarda el doble.',
+    T(40, 180, 300, TRY, [
+      '- Doublez `R` ou `C` dans *Paramètres* : la courbe met deux fois plus de temps.\n- Mettez `C = 470` : $\\tau = 4{,}7\\ \\text{s}$, le condensateur n\'a plus le temps de se charger avant le front suivant.',
+      '- Double `R` or `C` in *Parameters*: the curve takes twice as long.\n- Set `C = 470`: $\\tau = 4.7\\ \\text{s}$, the capacitor no longer has time to charge before the next edge.',
+      '- Duplique `R` o `C` en *Parámetros*: la curva tarda el doble.\n- Ponga `C = 470`: $\\tau = 4{,}7\\ \\text{s}$, el capacitor ya no tiene tiempo de cargarse antes del flanco siguiente.',
     ], { open: false });
     m.plots[0].sigs = [u.id + ':0', i.id + ':0'];
     m.sim.tEnd = '10';
     return done();
   }
   function ss2() {
-    const { m, B, W, done } = mk(L('Équations d\'état : deux écritures', 'State equations: two ways', 'Ecuaciones de estado: dos escrituras'));
+    const { m, B, W, T, done } = mk(L('Équations d\'état : deux écritures', 'State equations: two ways', 'Ecuaciones de estado: dos escrituras'));
     m.params = al([
       ['% ' + L('Le même système que « Masse – ressort – amortisseur »', 'The same system as “Mass – spring – damper”', 'El mismo sistema que «Masa – resorte – amortiguador»')],
       ['F0 = 10 [N]', L('force appliquée', 'applied force', 'fuerza aplicada')],
@@ -96,6 +96,16 @@
     W(u, a, 0); W(u, b, 0);
     m.plots[0].sigs = [a.id + ':0', b.id + ':0'];
     m.sim.tEnd = '6';
+    T(380, 60, 300, ['Deux écritures', 'Two ways of writing', 'Dos escrituras'], [
+      'Les deux blocs décrivent le **même** système, celui du premier exemple.\n- En haut, ses équations :\n$$ \\dot{x} = v \\qquad \\dot{v} = \\frac{F - c\\,v - k\\,x}{m} $$\n- En bas, ses matrices :\n$$ \\dot{X} = A\\,X + B\\,u \\qquad y = C\\,X $$\nLes deux courbes se superposent.',
+      'Both blocks describe the **same** system, that of the first example.\n- At the top, its equations:\n$$ \\dot{x} = v \\qquad \\dot{v} = \\frac{F - c\\,v - k\\,x}{m} $$\n- At the bottom, its matrices:\n$$ \\dot{X} = A\\,X + B\\,u \\qquad y = C\\,X $$\nThe two curves lie on top of each other.',
+      'Los dos bloques describen el **mismo** sistema, el del primer ejemplo.\n- Arriba, sus ecuaciones:\n$$ \\dot{x} = v \\qquad \\dot{v} = \\frac{F - c\\,v - k\\,x}{m} $$\n- Abajo, sus matrices:\n$$ \\dot{X} = A\\,X + B\\,u \\qquad y = C\\,X $$\nLas dos curvas se superponen.',
+    ]);
+    T(710, 60, 300, TRY, [
+      '- Sélectionnez chaque bloc : le premier contient les équations, le second $A$, $B$, $C$, $D$.\n- Changez `c` dans *Paramètres* : les deux courbes bougent ensemble.\n- Dans le premier bloc, remplacez `k*x` par `k*x^3` : un ressort non linéaire, que des matrices ne savent pas écrire.',
+      '- Select each block: the first holds the equations, the second $A$, $B$, $C$, $D$.\n- Change `c` in *Parameters*: both curves move together.\n- In the first block, replace `k*x` with `k*x^3`: a non-linear spring, which matrices cannot write.',
+      '- Seleccione cada bloque: el primero contiene las ecuaciones, el segundo $A$, $B$, $C$, $D$.\n- Cambie `c` en *Parámetros*: las dos curvas se mueven juntas.\n- En el primer bloque, reemplace `k*x` por `k*x^3`: un resorte no lineal, que las matrices no saben escribir.',
+    ], { open: false });
     return done();
   }
   function pendule() {
@@ -111,15 +121,15 @@
       ['T0 = 2*π*sqrt(L/g) [s]', L('période des petites oscillations', 'period of small oscillations', 'período de las pequeñas oscilaciones')],
     ]);
     B('ss', { mode: 'nl', in: '', out: 'θ, ω', nl: "θ' = ω\nω' = -(g/L)*sin(θ) - b/(m*L^2)*ω\nθ(0) = θ0 [rad]\nω(0) = 0 [rad/s]" }, 120, 80);
-    T(330, 50, 300, ['Le modèle', 'The model', 'El modelo'], [
+    T(300, 80, 300, ['Le modèle', 'The model', 'El modelo'], [
       'Sans l\'approximation des petits angles :\n$$ \\ddot{\\theta} = -\\frac{g}{L}\\,\\sin\\theta - \\frac{b}{m\\,L^2}\\,\\dot{\\theta} $$\nLe *plan de phase* trace $\\omega = \\dot{\\theta}$ en fonction de $\\theta$ : une spirale vers le repos.',
       'Without the small-angle approximation:\n$$ \\ddot{\\theta} = -\\frac{g}{L}\\,\\sin\\theta - \\frac{b}{m\\,L^2}\\,\\dot{\\theta} $$\nThe *phase plane* draws $\\omega = \\dot{\\theta}$ against $\\theta$: a spiral towards rest.',
       'Sin la aproximación de ángulos pequeños:\n$$ \\ddot{\\theta} = -\\frac{g}{L}\\,\\sin\\theta - \\frac{b}{m\\,L^2}\\,\\dot{\\theta} $$\nEl *plano de fase* traza $\\omega = \\dot{\\theta}$ en función de $\\theta$: una espiral hacia el reposo.',
     ]);
-    T(170, 180, 280, TRY, [
-      'Le balayage de `θ0` — plus l\'angle de départ est grand, plus la période s\'éloigne de $T_0 = 2\\pi\\sqrt{L/g}$.',
-      'The sweep of `θ0` — the larger the starting angle, the further the period moves from $T_0 = 2\\pi\\sqrt{L/g}$.',
-      'El barrido de `θ0` — cuanto mayor es el ángulo inicial, más se aleja el período de $T_0 = 2\\pi\\sqrt{L/g}$.',
+    T(630, 80, 300, TRY, [
+      '- Le balayage de `θ0` compare cinq angles de départ : plus l\'angle est grand, plus la période s\'éloigne de $T_0 = 2\\pi\\sqrt{L/g}$.\n- Mettez `b = 0` : dans le plan de phase, la spirale devient une courbe fermée.',
+      '- The sweep of `θ0` compares five starting angles: the larger the angle, the further the period moves from $T_0 = 2\\pi\\sqrt{L/g}$.\n- Set `b = 0`: in the phase plane, the spiral becomes a closed curve.',
+      '- El barrido de `θ0` compara cinco ángulos iniciales: cuanto mayor es el ángulo, más se aleja el período de $T_0 = 2\\pi\\sqrt{L/g}$.\n- Ponga `b = 0`: en el plano de fase, la espiral se vuelve una curva cerrada.',
     ], { open: false });
     m.sweep = { on: true, key: 'θ0', mode: 'liste', from: 30, to: 170, n: 6, log: false, txt: '20 ; 60 ; 100 ; 140 ; 170' };
     m.plots[0].sigs = ['b1:0'];
@@ -148,22 +158,22 @@
     const it = B('integ', { x0: 'Ta' }, 710, 80, { name: 'T', unit: '°C' });
     const f = B('fn', { f: '(u - Ta)/R', n: '1' }, 590, 180, { flip: true, name: 'Pp', unit: 'W' });
     W(c, s1, 0); W(s1, r); W(r, gp); W(gp, s2, 0); W(s2, gc); W(gc, it); W(it, f); W(f, s2, 1); W(it, s1, 1, 0, { via: [790, 280] });
-    T(40, -70, 360, ['Le modèle', 'The model', 'El modelo'], [
+    T(830, 60, 340, ['Le modèle', 'The model', 'El modelo'], [
       'Le chauffage est **tout ou rien** : il s\'allume quand $T < T_c - \\Delta$ et s\'éteint quand $T > T_c + \\Delta$.\n$$ C\\,\\frac{dT}{dt} = P\\,u - \\frac{T - T_a}{R}, \\qquad u \\in \\{0,\\,1\\} $$\nLa température n\'atteint jamais un régime constant : elle oscille autour de $T_c$ (*cycle limite*).',
       'The heating is **on-off**: it turns on when $T < T_c - \\Delta$ and off when $T > T_c + \\Delta$.\n$$ C\\,\\frac{dT}{dt} = P\\,u - \\frac{T - T_a}{R}, \\qquad u \\in \\{0,\\,1\\} $$\nThe temperature never settles: it oscillates around $T_c$ (a *limit cycle*).',
       'La calefacción es **todo o nada**: se enciende cuando $T < T_c - \\Delta$ y se apaga cuando $T > T_c + \\Delta$.\n$$ C\\,\\frac{dT}{dt} = P\\,u - \\frac{T - T_a}{R}, \\qquad u \\in \\{0,\\,1\\} $$\nLa temperatura nunca llega a un régimen constante: oscila alrededor de $T_c$ (*ciclo límite*).',
-    ], { open: false });   // (a wide diagram: the two notes open as icons, and it keeps the room)
-    T(340, -70, 280, TRY, [
-      'Réduire `Δ` — l\'oscillation est plus petite, mais le relais commute plus souvent.',
-      'Reduce `Δ` — the oscillation is smaller, but the relay switches more often.',
-      'Reducir `Δ` — la oscilación es menor, pero el relé conmuta más seguido.',
+    ]);
+    T(40, 310, 300, TRY, [
+      '- Réduisez `Δ` : l\'oscillation est plus petite, mais le relais commute plus souvent.\n- Augmentez `C` : les cycles sont plus lents.\n- Mettez `P = 400` : le chauffage ne peut pas dépasser $T_a + P\\,R = 52\\ \\text{°C}$ ; il reste allumé sans atteindre la consigne.',
+      '- Reduce `Δ`: the oscillation is smaller, but the relay switches more often.\n- Increase `C`: the cycles are slower.\n- Set `P = 400`: the heating cannot get past $T_a + P\\,R = 52\\ \\text{°C}$; it stays on without reaching the set point.',
+      '- Reduzca `Δ`: la oscilación es menor, pero el relé conmuta más seguido.\n- Aumente `C`: los ciclos son más lentos.\n- Ponga `P = 400`: la calefacción no puede pasar de $T_a + P\\,R = 52\\ \\text{°C}$; queda encendida sin alcanzar la consigna.',
     ], { open: false });
     m.plots[0].sigs = [it.id + ':0', r.id + ':0'];
     m.sim.tEnd = '400';
     return done();
   }
   function frottement() {
-    const { m, B, W, done } = mk(L('Frottement sec : adhérence et glissement', 'Dry friction: stick and slip', 'Rozamiento seco: adherencia y deslizamiento'));
+    const { m, B, W, T, done } = mk(L('Frottement sec : adhérence et glissement', 'Dry friction: stick and slip', 'Rozamiento seco: adherencia y deslizamiento'));
     m.params = al([
       ['% ' + L('Un solide poussé par une force sinusoïdale', 'A body pushed by a sinusoidal force', 'Un sólido empujado por una fuerza sinusoidal')],
       ['m  = 1 [kg]', L('masse', 'mass', 'masa')],
@@ -180,10 +190,20 @@
     W(u, s, 0); W(s, g); W(g, iv); W(iv, ix); W(iv, fr, 0); W(u, fr, 1, 0, { via: [120, 260, 410] }); W(fr, s, 1);
     m.plots[0].sigs = [u.id + ':0', fr.id + ':0', iv.id + ':0', ix.id + ':0'];
     m.sim.tEnd = '12';
+    T(570, 60, 300, ['Adhérence et glissement', 'Stick and slip', 'Adherencia y deslizamiento'], [
+      'Un solide de masse $m$ est poussé par $F_m = F_0\\,\\sin(2\\pi f\\,t)$ sur un sol qui frotte.\n- **À l\'arrêt**, le frottement équilibre la poussée tant que $|F_m| \\le F_s$ : rien ne bouge.\n- **En glissement**, il vaut $F_c$ et s\'oppose à la vitesse :\n$$ m\\,\\dot{v} = F_m - F_c\\,\\operatorname{sign}(v) $$\nComme $F_c < F_s$, le solide part d\'un coup.',
+      'A body of mass $m$ is pushed by $F_m = F_0\\,\\sin(2\\pi f\\,t)$ on a floor with friction.\n- **At rest**, friction balances the push as long as $|F_m| \\le F_s$: nothing moves.\n- **Sliding**, it equals $F_c$ and opposes the speed:\n$$ m\\,\\dot{v} = F_m - F_c\\,\\operatorname{sign}(v) $$\nAs $F_c < F_s$, the body starts with a jerk.',
+      'Un sólido de masa $m$ es empujado por $F_m = F_0\\,\\sin(2\\pi f\\,t)$ sobre un suelo con rozamiento.\n- **En reposo**, el rozamiento equilibra el empuje mientras $|F_m| \\le F_s$: nada se mueve.\n- **Deslizando**, vale $F_c$ y se opone a la velocidad:\n$$ m\\,\\dot{v} = F_m - F_c\\,\\operatorname{sign}(v) $$\nComo $F_c < F_s$, el sólido arranca de golpe.',
+    ]);
+    T(40, 300, 300, TRY, [
+      '- Mettez `F0 = 1.5` : la poussée ne dépasse jamais $F_s$, le solide ne démarre pas.\n- Mettez `Fc = 2`, égal à `Fs` : le départ se fait sans à-coup.\n- Regardez `Ff` : à l\'arrêt il suit `Fm`, en glissement il vaut $\\pm F_c$.',
+      '- Set `F0 = 1.5`: the push never exceeds $F_s$, the body does not start.\n- Set `Fc = 2`, equal to `Fs`: it starts without a jerk.\n- Look at `Ff`: at rest it follows `Fm`, sliding it equals $\\pm F_c$.',
+      '- Ponga `F0 = 1.5`: el empuje nunca supera $F_s$, el sólido no arranca.\n- Ponga `Fc = 2`, igual a `Fs`: el arranque se hace sin sacudida.\n- Mire `Ff`: en reposo sigue a `Fm`, deslizando vale $\\pm F_c$.',
+    ], { open: false });
     return done();
   }
   function ressort() {
-    const { m, B, W, done } = mk(L('Ressort à butée', 'Hardening spring', 'Resorte con tope'));
+    const { m, B, W, T, done } = mk(L('Ressort à butée', 'Hardening spring', 'Resorte con tope'));
     m.params = al([
       ['% ' + L('Masse – amortisseur – ressort dont la raideur augmente', 'Mass – damper – spring whose stiffness grows', 'Masa – amortiguador – resorte cuya rigidez aumenta')],
       ['F    = 20 [N]', L('force appliquée', 'applied force', 'fuerza aplicada')],
@@ -206,10 +226,20 @@
     m.sweep = { on: true, key: 'F', mode: 'liste', from: 5, to: 40, n: 4, log: false, txt: '5 ; 10 ; 20 ; 40' };
     m.plots[0].sigs = [ix.id + ':0', fr.id + ':0'];
     m.sim.tEnd = '6';
+    T(580, 60, 300, ['Un ressort qui durcit', 'A hardening spring', 'Un resorte que se endurece'], [
+      'Le ressort n\'est plus linéaire : sa force grandit de plus en plus vite et devient infinie en $x_{max}$.\n$$ F_r = k\\,\\frac{2\\,x_{max}}{\\pi}\\,\\tan\\frac{\\pi\\,x}{2\\,x_{max}} $$\nPrès de $x = 0$ il se comporte comme $k\\,x$. Le balayage de `F` le montre : doubler la force ne double plus l\'allongement, qui reste sous $x_{max}$.',
+      'The spring is no longer linear: its force grows faster and faster and becomes infinite at $x_{max}$.\n$$ F_r = k\\,\\frac{2\\,x_{max}}{\\pi}\\,\\tan\\frac{\\pi\\,x}{2\\,x_{max}} $$\nNear $x = 0$ it behaves like $k\\,x$. The sweep of `F` shows it: doubling the force no longer doubles the extension, which stays below $x_{max}$.',
+      'El resorte ya no es lineal: su fuerza crece cada vez más rápido y se hace infinita en $x_{max}$.\n$$ F_r = k\\,\\frac{2\\,x_{max}}{\\pi}\\,\\tan\\frac{\\pi\\,x}{2\\,x_{max}} $$\nCerca de $x = 0$ se comporta como $k\\,x$. El barrido de `F` lo muestra: duplicar la fuerza ya no duplica el alargamiento, que queda por debajo de $x_{max}$.',
+    ]);
+    T(910, 60, 300, TRY, [
+      '- Comparez avec `xlin` $= F/k$, l\'allongement d\'un ressort linéaire : pour `F = 40` il vaudrait 1 m.\n- Changez `xmax`.\n- Dans les tracés, l\'onglet *Plan de phase* dessine une grandeur en fonction d\'une autre : `Fr` en fonction de `x` est la caractéristique du ressort.',
+      '- Compare with `xlin` $= F/k$, the extension of a linear spring: for `F = 40` it would be 1 m.\n- Change `xmax`.\n- In the plots, the *Phase plane* tab draws one quantity against another: `Fr` against `x` is the characteristic of the spring.',
+      '- Compare con `xlin` $= F/k$, el alargamiento de un resorte lineal: para `F = 40` valdría 1 m.\n- Cambie `xmax`.\n- En las gráficas, la pestaña *Plano de fase* dibuja una magnitud en función de otra: `Fr` en función de `x` es la característica del resorte.',
+    ], { open: false });
     return done();
   }
   function deuxBlocs() {
-    const { m, B, W, done } = mk(L('Deux masses, trois ressorts', 'Two masses, three springs', 'Dos masas, tres resortes'));
+    const { m, B, W, T, done } = mk(L('Deux masses, trois ressorts', 'Two masses, three springs', 'Dos masas, tres resortes'));
     m.params = al([
       ['% ' + L('mur – k1 – m1 – k2 – m2 – k3 – mur, force F sur la masse 1', 'wall – k1 – m1 – k2 – m2 – k3 – wall, force F on mass 1', 'pared – k1 – m1 – k2 – m2 – k3 – pared, fuerza F sobre la masa 1')],
       ['F  = 10 [N]', L('force sur la masse 1', 'force on mass 1', 'fuerza sobre la masa 1')],
@@ -245,10 +275,20 @@
     W(iv2, gc2); W(gc2, s2, 1); W(ix2, gk3); W(gk3, s2, 2);
     m.plots[0].sigs = [ix1.id + ':0', ix2.id + ':0'];
     m.sim.tEnd = '20';
+    T(660, 20, 300, ['Deux masses, trois ressorts', 'Two masses, three springs', 'Dos masas, tres resortes'], [
+      'Chaque masse a sa chaîne « somme, $1/m$, deux intégrateurs ». Le ressort du milieu les relie par $F_c = k_2\\,(x_1 - x_2)$ : il retient la masse 1 et pousse la masse 2.\n$$ m_1\\,\\ddot{x}_1 = F - c_1\\,\\dot{x}_1 - k_1\\,x_1 - F_c $$\n$$ m_2\\,\\ddot{x}_2 = F_c - c_2\\,\\dot{x}_2 - k_3\\,x_2 $$',
+      'Each mass has its own chain “sum, $1/m$, two integrators”. The middle spring links them through $F_c = k_2\\,(x_1 - x_2)$: it holds mass 1 back and pushes mass 2.\n$$ m_1\\,\\ddot{x}_1 = F - c_1\\,\\dot{x}_1 - k_1\\,x_1 - F_c $$\n$$ m_2\\,\\ddot{x}_2 = F_c - c_2\\,\\dot{x}_2 - k_3\\,x_2 $$',
+      'Cada masa tiene su cadena «suma, $1/m$, dos integradores». El resorte del medio las une con $F_c = k_2\\,(x_1 - x_2)$: retiene la masa 1 y empuja la masa 2.\n$$ m_1\\,\\ddot{x}_1 = F - c_1\\,\\dot{x}_1 - k_1\\,x_1 - F_c $$\n$$ m_2\\,\\ddot{x}_2 = F_c - c_2\\,\\dot{x}_2 - k_3\\,x_2 $$',
+    ]);
+    T(660, 270, 300, TRY, [
+      '- Mettez `c1 = 0` et `c2 = 0` : l\'oscillation ne s\'arrête plus, et l\'énergie passe d\'une masse à l\'autre.\n- Mettez `k2 = 0` : la masse 2 ne bouge plus.\n- À la fin, $x_1 \\approx 0{,}21\\ \\text{m}$ et $x_2 \\approx 0{,}04\\ \\text{m}$ : l\'équilibre des trois ressorts.',
+      '- Set `c1 = 0` and `c2 = 0`: the oscillation no longer stops, and the energy goes from one mass to the other.\n- Set `k2 = 0`: mass 2 no longer moves.\n- At the end, $x_1 \\approx 0.21\\ \\text{m}$ and $x_2 \\approx 0.04\\ \\text{m}$: the equilibrium of the three springs.',
+      '- Ponga `c1 = 0` y `c2 = 0`: la oscilación ya no se detiene, y la energía pasa de una masa a la otra.\n- Ponga `k2 = 0`: la masa 2 ya no se mueve.\n- Al final, $x_1 \\approx 0{,}21\\ \\text{m}$ y $x_2 \\approx 0{,}04\\ \\text{m}$: el equilibrio de los tres resortes.',
+    ], { open: false });
     return done();
   }
   function deuxMasses() {
-    const { m, B, done } = mk(L('Deux masses couplées', 'Two coupled masses', 'Dos masas acopladas'));
+    const { m, B, T, done } = mk(L('Deux masses couplées', 'Two coupled masses', 'Dos masas acopladas'));
     m.params = al([
       ['% ' + L('Deux masses, trois ressorts : battements', 'Two masses, three springs: beats', 'Dos masas, tres resortes: batidos')],
       ['m  = 1 [kg]', L('chaque masse', 'each mass', 'cada masa')],
@@ -262,10 +302,20 @@
     m.plots[0].sigs = ['b1:0', 'b1:1'];
     m.plots[0].px = 'b1:0'; m.plots[0].py = 'b1:1';
     m.sim.tEnd = '25';
+    T(300, 80, 300, ['Battements', 'Beats', 'Batidos'], [
+      'Deux masses identiques, reliées aux murs par $k$ et entre elles par un ressort faible $k_c$. Le système a deux **modes propres** :\n- en phase, $\\omega_1 = \\sqrt{k/m}$ ;\n- en opposition, $\\omega_2 = \\sqrt{(k + 2\\,k_c)/m}$.\n\nOn lâche la masse 1 seule : les deux modes se superposent, et l\'énergie passe d\'une masse à l\'autre en $\\pi/(\\omega_2 - \\omega_1) \\approx 5{,}2\\ \\text{s}$.',
+      'Two identical masses, tied to the walls by $k$ and to each other by a weak spring $k_c$. The system has two **normal modes**:\n- in phase, $\\omega_1 = \\sqrt{k/m}$;\n- out of phase, $\\omega_2 = \\sqrt{(k + 2\\,k_c)/m}$.\n\nMass 1 alone is released: the two modes add up, and the energy goes from one mass to the other in $\\pi/(\\omega_2 - \\omega_1) \\approx 5.2\\ \\text{s}$.',
+      'Dos masas idénticas, unidas a las paredes por $k$ y entre sí por un resorte débil $k_c$. El sistema tiene dos **modos propios**:\n- en fase, $\\omega_1 = \\sqrt{k/m}$;\n- en oposición, $\\omega_2 = \\sqrt{(k + 2\\,k_c)/m}$.\n\nSe suelta solo la masa 1: los dos modos se superponen, y la energía pasa de una masa a la otra en $\\pi/(\\omega_2 - \\omega_1) \\approx 5{,}2\\ \\text{s}$.',
+    ]);
+    T(630, 80, 300, TRY, [
+      '- Dans le bloc, mettez `x2(0) = 0.1` : le mode en phase seul, plus de battement.\n- Mettez `x2(0) = -0.1` : le mode en opposition seul.\n- Augmentez `kc` : les battements sont plus rapides.',
+      '- In the block, set `x2(0) = 0.1`: the in-phase mode alone, no more beats.\n- Set `x2(0) = -0.1`: the out-of-phase mode alone.\n- Increase `kc`: the beats are faster.',
+      '- En el bloque, ponga `x2(0) = 0.1`: solo el modo en fase, ya no hay batidos.\n- Ponga `x2(0) = -0.1`: solo el modo en oposición.\n- Aumente `kc`: los batidos son más rápidos.',
+    ], { open: false });
     return done();
   }
   function transfert() {
-    const { m, B, W, done } = mk(L('Fonction de transfert', 'Transfer function', 'Función de transferencia'));
+    const { m, B, W, T, done } = mk(L('Fonction de transfert', 'Transfer function', 'Función de transferencia'));
     m.params = al([
       ['% ' + L('Le masse – ressort – amortisseur, en un seul bloc', 'The mass – spring – damper, in one block', 'El masa – resorte – amortiguador, en un solo bloque')],
       ['F = 10 [N]', L('force appliquée', 'applied force', 'fuerza aplicada')],
@@ -279,10 +329,20 @@
     W(u, h); W(h, d);
     m.plots[0].sigs = [h.id + ':0', d.id + ':0'];
     m.sim.tEnd = '6';
+    T(530, 50, 300, ['Fonction de transfert', 'Transfer function', 'Función de transferencia'], [
+      'Tout le schéma du premier exemple tient dans un bloc :\n$$ H(s) = \\frac{X(s)}{F(s)} = \\frac{1}{m\\,s^2 + c\\,s + k} $$\nLe bloc suivant dérive $x$ pour donner la vitesse $v = \\dot{x}$. On n\'a plus accès aux états intérieurs, mais le schéma se lit d\'un coup d\'œil.',
+      'The whole diagram of the first example fits in one block:\n$$ H(s) = \\frac{X(s)}{F(s)} = \\frac{1}{m\\,s^2 + c\\,s + k} $$\nThe next block differentiates $x$ to give the speed $v = \\dot{x}$. The inner states are no longer at hand, but the diagram reads at a glance.',
+      'Todo el esquema del primer ejemplo cabe en un bloque:\n$$ H(s) = \\frac{X(s)}{F(s)} = \\frac{1}{m\\,s^2 + c\\,s + k} $$\nEl bloque siguiente deriva $x$ para dar la velocidad $v = \\dot{x}$. Ya no se accede a los estados internos, pero el esquema se lee de un vistazo.',
+    ]);
+    T(40, 170, 300, TRY, [
+      '- Sélectionnez le bloc : son dénominateur s\'écrit par ses coefficients, `m c k`.\n- Mettez `c = 0` : deux pôles imaginaires, l\'oscillation ne s\'amortit plus.\n- Comparez avec l\'exemple *Masse – ressort – amortisseur* : les mêmes courbes.',
+      '- Select the block: its denominator is written by its coefficients, `m c k`.\n- Set `c = 0`: two imaginary poles, the oscillation is no longer damped.\n- Compare with the example *Mass – spring – damper*: the same curves.',
+      '- Seleccione el bloque: su denominador se escribe con sus coeficientes, `m c k`.\n- Ponga `c = 0`: dos polos imaginarios, la oscilación ya no se amortigua.\n- Compare con el ejemplo *Masa – resorte – amortiguador*: las mismas curvas.',
+    ], { open: false });
     return done();
   }
   function echantillonne() {
-    const { m, B, W, done } = mk(L('Correcteur échantillonné', 'Sampled controller', 'Corrector muestreado'));
+    const { m, B, W, T, done } = mk(L('Correcteur échantillonné', 'Sampled controller', 'Corrector muestreado'));
     m.params = al([
       ['% ' + L('Un premier ordre commandé par un calculateur', 'A first-order system driven by a computer', 'Un primer orden mandado por un calculador')],
       ['r  = 1', L('consigne', 'set point', 'consigna')],
@@ -298,10 +358,20 @@
     W(r, s, 0); W(s, g); W(g, z); W(z, h); W(h, s, 1);
     m.plots[0].sigs = [r.id + ':0', h.id + ':0', z.id + ':0'];
     m.sim.tEnd = '12'; m.sim.Ts = '0.5';
+    T(570, 50, 300, ['Commande échantillonnée', 'Sampled control', 'Control muestreado'], [
+      'Le calculateur ne lit la sortie et ne change la commande $u$ que toutes les $T_s$ secondes ; entre deux instants, le **bloqueur** la maintient : $u$ est un escalier.\n\nEn continu, cette boucle serait toujours stable. Échantillonnée, elle ne l\'est que si\n$$ K_p\\,K < \\frac{1 + a}{1 - a} \\qquad a = e^{-T_s/\\tau} $$\nsoit $K_p < 8$ environ avec $T_s = 0{,}5\\ \\text{s}$.',
+      'The computer reads the output and changes the command $u$ only every $T_s$ seconds; in between, the **hold** keeps it: $u$ is a staircase.\n\nIn continuous time this loop would always be stable. Sampled, it is only if\n$$ K_p\\,K < \\frac{1 + a}{1 - a} \\qquad a = e^{-T_s/\\tau} $$\nthat is $K_p < 8$ or so with $T_s = 0.5\\ \\text{s}$.',
+      'El computador solo lee la salida y cambia el mando $u$ cada $T_s$ segundos; entre dos instantes, el **retenedor** lo mantiene: $u$ es una escalera.\n\nEn tiempo continuo este lazo sería siempre estable. Muestreado, solo lo es si\n$$ K_p\\,K < \\frac{1 + a}{1 - a} \\qquad a = e^{-T_s/\\tau} $$\nes decir $K_p < 8$ aproximadamente con $T_s = 0{,}5\\ \\text{s}$.',
+    ]);
+    T(40, 200, 300, TRY, [
+      '- Mettez `Kp = 8` : la sortie oscille d\'un échantillon à l\'autre presque sans s\'amortir ; `Kp = 9` : elle diverge.\n- Dans *Simulation*, réduisez la période `Ts` à 0.1 : le même gain redevient sage.\n- La sortie s\'arrête à $K_p K/(1 + K_p K) = 0{,}75$ : un gain seul laisse une erreur.',
+      '- Set `Kp = 8`: the output swings from one sample to the next, hardly damped; `Kp = 9`: it diverges.\n- In *Simulation*, reduce the period `Ts` to 0.1: the same gain behaves again.\n- The output settles at $K_p K/(1 + K_p K) = 0.75$: a gain alone leaves an error.',
+      '- Ponga `Kp = 8`: la salida oscila de una muestra a la otra casi sin amortiguarse; `Kp = 9`: diverge.\n- En *Simulación*, reduzca el período `Ts` a 0.1: la misma ganancia vuelve a portarse bien.\n- La salida se detiene en $K_p K/(1 + K_p K) = 0{,}75$: una ganancia sola deja un error.',
+    ], { open: false });
     return done();
   }
   function tempsMort() {
-    const { m, B, W, done } = mk(L('Régulation avec temps mort', 'Control with dead time', 'Regulación con tiempo muerto'));
+    const { m, B, W, T, done } = mk(L('Régulation avec temps mort', 'Control with dead time', 'Regulación con tiempo muerto'));
     m.params = al([
       ['% ' + L('Un premier ordre mesuré avec un retard : une douche, un four, un tuyau', 'A first-order process measured with a delay: a shower, an oven, a pipe', 'Un primer orden medido con retardo: una ducha, un horno, una tubería')],
       ['r  = 1', L('consigne', 'set point', 'consigna')],
@@ -317,10 +387,20 @@
     W(r, s, 0); W(s, g); W(g, h); W(h, d); W(d, s, 1);
     m.plots[0].sigs = [r.id + ':0', h.id + ':0', d.id + ':0'];
     m.sim.tEnd = '25';
+    T(40, 190, 520, ['Le temps mort', 'Dead time', 'El tiempo muerto'], [
+      'La mesure $y$ arrive avec un retard pur $\\tau$ : $y(t) = x(t - \\tau)$. Le correcteur réagit à une situation déjà passée, et corrige trop.\n\nLe retard ne change pas l\'amplitude mais ajoute un déphasage $-\\omega\\,\\tau$, qui grandit avec la fréquence : ici la boucle devient instable pour $K_p > 3{,}8$.',
+      'The measurement $y$ arrives with a pure delay $\\tau$: $y(t) = x(t - \\tau)$. The controller reacts to a situation already past, and corrects too much.\n\nThe delay does not change the amplitude but adds a phase lag $-\\omega\\,\\tau$, which grows with frequency: here the loop becomes unstable for $K_p > 3.8$.',
+      'La medición $y$ llega con un retardo puro $\\tau$: $y(t) = x(t - \\tau)$. El controlador reacciona a una situación ya pasada, y corrige de más.\n\nEl retardo no cambia la amplitud pero agrega un desfase $-\\omega\\,\\tau$, que crece con la frecuencia: aquí el lazo se vuelve inestable para $K_p > 3{,}8$.',
+    ]);
+    T(590, 190, 300, TRY, [
+      '- Mettez `Kp = 3.8` : l\'oscillation s\'entretient ; `Kp = 4.5` : elle grandit.\n- Mettez `τ = 0.2` : on peut monter le gain bien plus haut ; `τ = 2` : même `Kp = 2` oscille longtemps.\n- La sortie s\'arrête à $K_p/(1 + K_p) \\approx 0{,}67$.',
+      '- Set `Kp = 3.8`: the oscillation keeps going; `Kp = 4.5`: it grows.\n- Set `τ = 0.2`: the gain can go much higher; `τ = 2`: even `Kp = 2` oscillates for a long time.\n- The output settles at $K_p/(1 + K_p) \\approx 0.67$.',
+      '- Ponga `Kp = 3.8`: la oscilación se mantiene; `Kp = 4.5`: crece.\n- Ponga `τ = 0.2`: se puede subir mucho más la ganancia; `τ = 2`: incluso `Kp = 2` oscila largo rato.\n- La salida se detiene en $K_p/(1 + K_p) \\approx 0{,}67$.',
+    ], { open: false });
     return done();
   }
   function contreReaction() {
-    const { m, B, W, done } = mk(L('Amplificateur à contre-réaction', 'Amplifier with feedback', 'Amplificador realimentado'));
+    const { m, B, W, T, done } = mk(L('Amplificateur à contre-réaction', 'Amplifier with feedback', 'Amplificador realimentado'));
     m.params = al([
       ['% ' + L('Un gain A très grand, rebouclé par β : la sortie vaut à peu près u/β', 'A very large gain A, fed back through β: the output is about u/β', 'Una ganancia A muy grande, realimentada por β: la salida vale aproximadamente u/β')],
       ['Um   = 1 [V]', L("amplitude de l'entrée : essayez 1.5", 'amplitude of the input: try 1.5', 'amplitud de la entrada: pruebe 1.5')],
@@ -336,10 +416,20 @@
     W(u, s, 0); W(s, a); W(a, st); W(st, fb); W(fb, s, 1);
     m.plots[0].sigs = [u.id + ':0', st.id + ':0'];
     m.sim.tEnd = '2';
+    T(460, 60, 300, ['Contre-réaction', 'Negative feedback', 'Realimentación negativa'], [
+      'L\'amplificateur a un gain $A$ énorme mais mal connu. On ramène à l\'entrée une part $\\beta$ de la sortie, $y = A\\,(u - \\beta\\,y)$, d\'où\n$$ y = \\frac{A}{1 + A\\,\\beta}\\,u \\approx \\frac{u}{\\beta} $$\nLe gain vaut $1/\\beta = 10$ et ne dépend presque plus de $A$. La boucle n\'a ni intégrateur ni retard : c\'est une **boucle algébrique**, résolue à chaque instant.',
+      'The amplifier has a huge but poorly known gain $A$. A share $\\beta$ of the output is fed back to the input, $y = A\\,(u - \\beta\\,y)$, hence\n$$ y = \\frac{A}{1 + A\\,\\beta}\\,u \\approx \\frac{u}{\\beta} $$\nThe gain is $1/\\beta = 10$ and hardly depends on $A$ any more. The loop has no integrator and no delay: it is an **algebraic loop**, solved at every instant.',
+      'El amplificador tiene una ganancia $A$ enorme pero mal conocida. Se devuelve a la entrada una parte $\\beta$ de la salida, $y = A\\,(u - \\beta\\,y)$, de donde\n$$ y = \\frac{A}{1 + A\\,\\beta}\\,u \\approx \\frac{u}{\\beta} $$\nLa ganancia vale $1/\\beta = 10$ y casi no depende de $A$. El lazo no tiene integrador ni retardo: es un **lazo algebraico**, resuelto en cada instante.',
+    ]);
+    T(790, 60, 300, TRY, [
+      '- Mettez `A = 10` : le gain tombe à 5 ; `A = 100000` : il ne change plus.\n- Mettez `Um = 1.5` : la sortie voudrait atteindre 15 V et s\'écrête à $V_{sat} = 12\\ \\text{V}$.\n- Regardez `ε` : tant que la sortie ne sature pas, il reste minuscule.',
+      '- Set `A = 10`: the gain drops to 5; `A = 100000`: it no longer changes.\n- Set `Um = 1.5`: the output would reach 15 V and is clipped at $V_{sat} = 12\\ \\text{V}$.\n- Look at `ε`: as long as the output does not saturate, it stays tiny.',
+      '- Ponga `A = 10`: la ganancia cae a 5; `A = 100000`: ya no cambia.\n- Ponga `Um = 1.5`: la salida querría llegar a 15 V y se recorta en $V_{sat} = 12\\ \\text{V}$.\n- Mire `ε`: mientras la salida no satura, sigue siendo minúsculo.',
+    ], { open: false });
     return done();
   }
   function diode() {
-    const { m, B, W, done } = mk(L('Diode et résistance en série', 'Diode and series resistor', 'Diodo y resistencia en serie'));
+    const { m, B, W, T, done } = mk(L('Diode et résistance en série', 'Diode and series resistor', 'Diodo y resistencia en serie'));
     m.params = al([
       ['% ' + L('Loi des mailles : ve = vd + R·i     Diode : i = Is·(exp(vd/Vt) − 1)', 'Loop law: ve = vd + R·i     Diode: i = Is·(exp(vd/Vt) − 1)', 'Ley de mallas: ve = vd + R·i     Diodo: i = Is·(exp(vd/Vt) − 1)')],
       ['Vm = 5 [V]', L('amplitude de la source : essayez 1, puis 50', 'amplitude of the source: try 1, then 50', 'amplitud de la fuente: pruebe 1 y luego 50')],
@@ -354,10 +444,20 @@
     W(u, s, 0); W(s, d); W(d, r); W(r, s, 1);
     m.plots[0].sigs = [u.id + ':0', r.id + ':0', s.id + ':0'];
     m.sim.tEnd = '0.04';
+    T(360, 60, 340, ['Diode et résistance', 'Diode and resistor', 'Diodo y resistencia'], [
+      'Deux relations lient le courant $i$ et la tension $v_d$ de la diode :\n$$ v_e = v_d + R\\,i $$\n$$ i = I_s\\left(e^{v_d/V_t} - 1\\right) $$\nAucune ne donne $i$ directement : c\'est une **boucle algébrique** non linéaire, résolue par itérations à chaque instant. La résistance ne reçoit que les alternances positives, diminuées de 0,6 V environ.',
+      'Two relations link the current $i$ and the voltage $v_d$ of the diode:\n$$ v_e = v_d + R\\,i $$\n$$ i = I_s\\left(e^{v_d/V_t} - 1\\right) $$\nNeither gives $i$ directly: it is a non-linear **algebraic loop**, solved by iterations at every instant. The resistor only gets the positive half-waves, less about 0.6 V.',
+      'Dos relaciones vinculan la corriente $i$ y la tensión $v_d$ del diodo:\n$$ v_e = v_d + R\\,i $$\n$$ i = I_s\\left(e^{v_d/V_t} - 1\\right) $$\nNinguna da $i$ directamente: es un **lazo algebraico** no lineal, resuelto por iteraciones en cada instante. La resistencia solo recibe los semiciclos positivos, menos unos 0,6 V.',
+    ]);
+    T(730, 60, 300, TRY, [
+      '- Mettez `Vm = 1` : le seuil de la diode mange une grande part du signal.\n- Mettez `Vm = 50` : il devient négligeable.\n- Regardez `vd` : dans le sens passant il ne dépasse guère 0,6 V ; en inverse, il suit $v_e$.',
+      '- Set `Vm = 1`: the threshold of the diode eats a large share of the signal.\n- Set `Vm = 50`: it becomes negligible.\n- Look at `vd`: forward, it hardly exceeds 0.6 V; in reverse, it follows $v_e$.',
+      '- Ponga `Vm = 1`: el umbral del diodo se come gran parte de la señal.\n- Ponga `Vm = 50`: se vuelve despreciable.\n- Mire `vd`: en directa apenas supera 0,6 V; en inversa, sigue a $v_e$.',
+    ], { open: false });
     return done();
   }
   function moteur() {
-    const { m, B, W, done } = mk(L('Moteur à courant continu', 'DC motor', 'Motor de corriente continua'));
+    const { m, B, W, T, done } = mk(L('Moteur à courant continu', 'DC motor', 'Motor de corriente continua'));
     m.params = al([
       ['% ' + L('Le courant réagit en L/R = 0,5 ms, la vitesse en près de 1 s : un système raide', 'The current reacts in L/R = 0.5 ms, the speed in almost 1 s: a stiff system', 'La corriente reacciona en L/R = 0,5 ms, la velocidad en casi 1 s: un sistema rígido')],
       ['U = 24 [V]', L("tension d'alimentation", 'supply voltage', 'tensión de alimentación')],
@@ -379,10 +479,20 @@
     W(u, s, 0); W(s, e); W(e, k); W(k, s2, 0); W(c, s2, 1); W(s2, g); W(g, fb); W(fb, s, 1);
     m.plots[0].sigs = [g.id + ':0', e.id + ':0'];
     m.sim.tEnd = '10';
+    T(750, -20, 300, ['Moteur à courant continu', 'DC motor', 'Motor de corriente continua'], [
+      'Deux équations, couplées par la constante $K$ :\n$$ L\\,\\frac{di}{dt} = u - R\\,i - K\\,\\Omega $$\n$$ J\\,\\frac{d\\Omega}{dt} = K\\,i - f\\,\\Omega - C $$\nLe courant réagit en $L/R = 0{,}5\\ \\text{ms}$, la vitesse en 0,9 s environ : un système **raide**. À vide, $\\Omega \\approx 218\\ \\text{rad/s}$ ; le couple résistant la fait tomber à 173.',
+      'Two equations, coupled by the constant $K$:\n$$ L\\,\\frac{di}{dt} = u - R\\,i - K\\,\\Omega $$\n$$ J\\,\\frac{d\\Omega}{dt} = K\\,i - f\\,\\Omega - C $$\nThe current reacts in $L/R = 0.5\\ \\text{ms}$, the speed in about 0.9 s: a **stiff** system. With no load, $\\Omega \\approx 218\\ \\text{rad/s}$; the load torque brings it down to 173.',
+      'Dos ecuaciones, acopladas por la constante $K$:\n$$ L\\,\\frac{di}{dt} = u - R\\,i - K\\,\\Omega $$\n$$ J\\,\\frac{d\\Omega}{dt} = K\\,i - f\\,\\Omega - C $$\nLa corriente reacciona en $L/R = 0{,}5\\ \\text{ms}$, la velocidad en unos 0,9 s: un sistema **rígido**. En vacío, $\\Omega \\approx 218\\ \\text{rad/s}$; el par resistente la hace caer a 173.',
+    ]);
+    T(1080, -20, 300, TRY, [
+      '- Au démarrage, le courant monte presque à $U/R = 24\\ \\text{A}$, puis retombe : la f.é.m. $E = K\\,\\Omega$ s\'oppose à $u$.\n- Changez `Cr` : la vitesse perd $R/(R\\,f + K^2) \\approx 91\\ \\text{rad/s}$ par N·m.\n- Zoomez sur le démarrage du courant : il s\'établit en quelques millisecondes.',
+      '- At start-up the current rises almost to $U/R = 24\\ \\text{A}$, then falls back: the back-EMF $E = K\\,\\Omega$ opposes $u$.\n- Change `Cr`: the speed loses $R/(R\\,f + K^2) \\approx 91\\ \\text{rad/s}$ per N·m.\n- Zoom in on the start of the current: it settles in a few milliseconds.',
+      '- En el arranque, la corriente sube casi hasta $U/R = 24\\ \\text{A}$ y luego baja: la f.e.m. $E = K\\,\\Omega$ se opone a $u$.\n- Cambie `Cr`: la velocidad pierde $R/(R\\,f + K^2) \\approx 91\\ \\text{rad/s}$ por N·m.\n- Haga zoom en el arranque de la corriente: se establece en unos milisegundos.',
+    ], { open: false });
     return done();
   }
   function recurrence() {
-    const { m, B, W, done } = mk(L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'));
+    const { m, B, W, T, done } = mk(L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'));
     m.params = al([
       ['% y[k+1] = a·y[k] + (1 − a)·u[k]'],
       ['a = 0.8', L('mémoire : entre 0 et 1', 'memory: between 0 and 1', 'memoria: entre 0 y 1')],
@@ -395,10 +505,20 @@
     W(u, g); W(g, s, 0); W(s, d); W(d, ga); W(ga, s, 1);
     m.plots[0].sigs = [d.id + ':0'];
     m.sim.tEnd = '25'; m.sim.Ts = '1'; m.sim.xk = true;
+    T(470, 60, 300, ['Suite récurrente', 'Recurrence', 'Sucesión recurrente'], [
+      'Un schéma purement **discret** : le bloc retard $z^{-1}$ garde la valeur d\'un échantillon pour le suivant.\n$$ y[k+1] = a\\,y[k] + (1 - a)\\,u[k] $$\nAvec $u = 1$ : $y[k] = 1 - a^k$. C\'est un filtre passe-bas numérique, et $a$ est sa mémoire.',
+      'A purely **discrete** diagram: the delay block $z^{-1}$ keeps the value of one sample for the next.\n$$ y[k+1] = a\\,y[k] + (1 - a)\\,u[k] $$\nWith $u = 1$: $y[k] = 1 - a^k$. It is a digital low-pass filter, and $a$ is its memory.',
+      'Un esquema puramente **discreto**: el bloque retardo $z^{-1}$ guarda el valor de una muestra para la siguiente.\n$$ y[k+1] = a\\,y[k] + (1 - a)\\,u[k] $$\nCon $u = 1$: $y[k] = 1 - a^k$. Es un filtro pasabajos digital, y $a$ es su memoria.',
+    ]);
+    T(800, 60, 300, TRY, [
+      '- Mettez `a = 0.5` : plus rapide ; `a = 0.95` : plus lent.\n- Mettez `a = -0.8` : la suite alterne autour de sa limite.\n- Mettez `a = 1.1` : elle diverge. La suite converge si $|a| < 1$.',
+      '- Set `a = 0.5`: faster; `a = 0.95`: slower.\n- Set `a = -0.8`: the sequence alternates around its limit.\n- Set `a = 1.1`: it diverges. The sequence converges if $|a| < 1$.',
+      '- Ponga `a = 0.5`: más rápido; `a = 0.95`: más lento.\n- Ponga `a = -0.8`: la sucesión alterna alrededor de su límite.\n- Ponga `a = 1.1`: diverge. La sucesión converge si $|a| < 1$.',
+    ], { open: false });
     return done();
   }
   function bruitDerivee() {
-    const { m, B, W, done } = mk(L('Mesure bruitée et dérivée', 'Noisy measurement and derivative', 'Medida con ruido y derivada'));
+    const { m, B, W, T, done } = mk(L('Mesure bruitée et dérivée', 'Noisy measurement and derivative', 'Medida con ruido y derivada'));
     m.params = al([
       ['% ' + L('Dériver une mesure : pourquoi il faut filtrer', 'Deriving a measurement: why it must be filtered', 'Derivar una medida: por qué hay que filtrar')],
       ['σ = 0.02', L('écart-type du bruit de mesure', 'standard deviation of the measurement noise', 'desviación estándar del ruido de medida')],
@@ -412,12 +532,22 @@
     W(x, de); W(n, s, 0); W(x, s, 1); W(s, df);
     m.plots[0].sigs = [de.id + ':0', df.id + ':0'];
     m.sim.tEnd = '6'; m.sim.Ts = '0.01';
+    T(490, 40, 300, ['Dériver une mesure', 'Differentiating a measurement', 'Derivar una medición'], [
+      'Dériver amplifie ce qui varie vite : un bruit minuscule ($\\sigma = 0{,}02$) donnerait une dérivée inutilisable. On filtre donc :\n$$ D(s) = \\frac{s}{\\tau\\,s + 1} $$\nLa dérivée filtrée de la mesure suit la dérivée exacte du signal sans bruit, avec un peu de retard et un reste de bruit.',
+      'Differentiating amplifies what changes fast: a tiny noise ($\\sigma = 0.02$) would give a useless derivative. So it is filtered:\n$$ D(s) = \\frac{s}{\\tau\\,s + 1} $$\nThe filtered derivative of the measurement follows the exact derivative of the noiseless signal, a little late and with some noise left.',
+      'Derivar amplifica lo que varía rápido: un ruido minúsculo ($\\sigma = 0{,}02$) daría una derivada inutilizable. Por eso se filtra:\n$$ D(s) = \\frac{s}{\\tau\\,s + 1} $$\nLa derivada filtrada de la medición sigue a la derivada exacta de la señal sin ruido, con un poco de retraso y un resto de ruido.',
+    ]);
+    T(820, 40, 300, TRY, [
+      '- Mettez `τ = 0.01` : presque plus de retard, mais le bruit revient.\n- Mettez `τ = 0.5` : une courbe lisse, mais en retard et trop petite.\n- Mettez `σ = 0` : sans bruit, le filtre ne fait que retarder.',
+      '- Set `τ = 0.01`: hardly any delay, but the noise is back.\n- Set `τ = 0.5`: a smooth curve, but late and too small.\n- Set `σ = 0`: without noise, the filter only delays.',
+      '- Ponga `τ = 0.01`: casi sin retraso, pero vuelve el ruido.\n- Ponga `τ = 0.5`: una curva lisa, pero atrasada y demasiado pequeña.\n- Ponga `σ = 0`: sin ruido, el filtro solo retrasa.',
+    ], { open: false });
     return done();
   }
   // ----- thermal, fluids, filters, control: systems that are none of the exercises of the course (their solution
   // must not be found here: kettle, heated bar, open thermal system, inclined rail, RLC with a saturable core)
   function cafe() {
-    const { m, B, W, done } = mk(L('Le café qui refroidit', 'Coffee cooling down', 'El café que se enfría'));
+    const { m, B, W, T, done } = mk(L('Le café qui refroidit', 'Coffee cooling down', 'El café que se enfría'));
     m.params = al([
       ['% ' + L('Une tasse posée sur la table', 'A cup left on the table', 'Una taza sobre la mesa')],
       ['T0 = 85 [°C]', L('température du café servi', 'temperature when served', 'temperatura al servirlo')],
@@ -430,15 +560,25 @@
     ]);
     const f = B('fn', { f: 'G*(u - Ta)', n: '1' }, 280, 180, { flip: true, name: 'P', unit: 'W' });
     const g = B('gain', { k: '-1/C' }, 160, 80);
-    const T = B('integ', { x0: 'T0' }, 280, 80, { name: 'T', unit: '°C' });
-    W(f, g); W(g, T); W(T, f);
+    const it = B('integ', { x0: 'T0' }, 280, 80, { name: 'T', unit: '°C' });
+    W(f, g); W(g, it); W(it, f);
     m.sweep = { on: true, key: 'G', mode: 'liste', from: 0.1, to: 1, n: 4, log: false, txt: '0.2 ; 0.5 ; 1' };
-    m.plots[0].sigs = [T.id + ':0'];
+    m.plots[0].sigs = [it.id + ':0'];
     m.sim.tEnd = '3600';
+    T(430, 60, 300, ['Refroidissement', 'Cooling', 'Enfriamiento'], [
+      'Le café perd une puissance proportionnelle à son écart avec la pièce :\n$$ C\\,\\frac{dT}{dt} = -G\\,(T - T_a) $$\nd\'où $T(t) = T_a + (T_0 - T_a)\\,e^{-t/\\tau}$ avec $\\tau = C/G$. Le balayage de `G` compare trois tasses : $\\tau$ vaut 52, 21 et 10 min.',
+      'The coffee loses a power proportional to its difference with the room:\n$$ C\\,\\frac{dT}{dt} = -G\\,(T - T_a) $$\nhence $T(t) = T_a + (T_0 - T_a)\\,e^{-t/\\tau}$ with $\\tau = C/G$. The sweep of `G` compares three cups: $\\tau$ is 52, 21 and 10 min.',
+      'El café pierde una potencia proporcional a su diferencia con la habitación:\n$$ C\\,\\frac{dT}{dt} = -G\\,(T - T_a) $$\nde donde $T(t) = T_a + (T_0 - T_a)\\,e^{-t/\\tau}$ con $\\tau = C/G$. El barrido de `G` compara tres tazas: $\\tau$ vale 52, 21 y 10 min.',
+    ]);
+    T(760, 60, 300, TRY, [
+      '- Après un temps $\\tau$, l\'écart est tombé à 37 % : de 60 à 22 °C.\n- Doublez `m` : $\\tau$ double.\n- Changez `Ta` : la courbe glisse, sa forme ne change pas.',
+      '- After a time $\\tau$ the difference has dropped to 37 %: from 60 to 22 °C.\n- Double `m`: $\\tau$ doubles.\n- Change `Ta`: the curve shifts, its shape does not change.',
+      '- Tras un tiempo $\\tau$, la diferencia cayó al 37 %: de 60 a 22 °C.\n- Duplique `m`: $\\tau$ se duplica.\n- Cambie `Ta`: la curva se desplaza, su forma no cambia.',
+    ], { open: false });
     return done();
   }
   function maison() {
-    const { m, B, W, done } = mk(L("Maison : l'air et les murs", 'House: the air and the walls', 'Casa: el aire y las paredes'));
+    const { m, B, W, T, done } = mk(L("Maison : l'air et les murs", 'House: the air and the walls', 'Casa: el aire y las paredes'));
     m.params = al([
       ['% ' + L("L'air s'échauffe vite, les murs lentement", 'The air warms up fast, the walls slowly', 'El aire se calienta rápido, las paredes lentamente')],
       ['P  = 3000 [W]', L('chauffage, coupé au bout de 48 h', 'heating, switched off after 48 h', 'calefacción, cortada a las 48 h')],
@@ -457,10 +597,20 @@
     W(e, s, 0); W(p, s, 1);
     m.plots[0].sigs = [s.id + ':0', s.id + ':1', e.id + ':0'];
     m.sim.tEnd = '345600';
+    T(400, 40, 340, ['Deux inerties', 'Two thermal masses', 'Dos inercias'], [
+      'L\'air et les murs ont chacun leur température :\n- air : $C_a\\,\\dot{T}_a = P - \\Phi_i - \\Phi_f$\n- murs : $C_w\\,\\dot{T}_w = \\Phi_i - \\Phi_e$\n\navec $\\Phi_i = G_i\\,(T_a - T_w)$ de l\'air vers les murs, $\\Phi_f$ par les fenêtres et $\\Phi_e$ des murs vers l\'extérieur.\n\nL\'air réagit en une demi-heure, les murs en plus d\'un jour. Quand le chauffage s\'arrête (à 48 h), l\'air chute vite, puis suit la lente descente des murs.',
+      'The air and the walls each have their temperature:\n- air: $C_a\\,\\dot{T}_a = P - \\Phi_i - \\Phi_f$\n- walls: $C_w\\,\\dot{T}_w = \\Phi_i - \\Phi_e$\n\nwith $\\Phi_i = G_i\\,(T_a - T_w)$ from the air to the walls, $\\Phi_f$ through the windows and $\\Phi_e$ from the walls to the outside.\n\nThe air reacts in half an hour, the walls in more than a day. When the heating stops (at 48 h), the air drops fast, then follows the slow descent of the walls.',
+      'El aire y las paredes tienen cada uno su temperatura:\n- aire: $C_a\\,\\dot{T}_a = P - \\Phi_i - \\Phi_f$\n- paredes: $C_w\\,\\dot{T}_w = \\Phi_i - \\Phi_e$\n\ncon $\\Phi_i = G_i\\,(T_a - T_w)$ del aire a las paredes, $\\Phi_f$ por las ventanas y $\\Phi_e$ de las paredes al exterior.\n\nEl aire reacciona en media hora, las paredes en más de un día. Cuando la calefacción se apaga (a las 48 h), el aire cae rápido y luego sigue el lento descenso de las paredes.',
+    ]);
+    T(770, 40, 300, TRY, [
+      '- Mettez `Gf = 0` (fenêtres parfaites), puis `Gf = 200`.\n- Augmentez `Cw` : les murs lissent encore mieux le jour et la nuit.\n- La température extérieure varie de ±5 K : à l\'intérieur, on en retrouve bien moins.',
+      '- Set `Gf = 0` (perfect windows), then `Gf = 200`.\n- Increase `Cw`: the walls smooth day and night even better.\n- The outside temperature varies by ±5 K: inside, much less of it is found.',
+      '- Ponga `Gf = 0` (ventanas perfectas), luego `Gf = 200`.\n- Aumente `Cw`: las paredes suavizan todavía mejor el día y la noche.\n- La temperatura exterior varía ±5 K: adentro se encuentra mucho menos.',
+    ], { open: false });
     return done();
   }
   function reservoir() {
-    const { m, B, W, done } = mk(L('Réservoir qui se vide', 'Tank emptying', 'Tanque que se vacía'));
+    const { m, B, W, T, done } = mk(L('Réservoir qui se vide', 'Tank emptying', 'Tanque que se vacía'));
     m.params = al([
       ['% ' + L('Écoulement par un trou au fond : loi de Torricelli', 'Flow through a hole at the bottom: Torricelli’s law', 'Salida por un orificio en el fondo: ley de Torricelli')],
       ['h0 = 1 [m]', L("hauteur d'eau au départ", 'water level at the start', 'altura de agua al inicio')],
@@ -477,10 +627,20 @@
     W(q, s, 0); W(s, k); W(k, h); W(h, f); W(f, s, 1);
     m.plots[0].sigs = [h.id + ':0', f.id + ':0'];
     m.sim.tEnd = '3600';
+    T(470, 60, 300, ['Loi de Torricelli', 'Torricelli\'s law', 'Ley de Torricelli'], [
+      'L\'eau sort par le trou à la vitesse $\\sqrt{2\\,g\\,h}$ :\n$$ S\\,\\frac{dh}{dt} = q_e - a\\,\\sqrt{2\\,g\\,h} $$\nLe débit dépend de $\\sqrt{h}$ : le modèle est **non linéaire**, et le réservoir se vide en un temps fini, 450 s environ, au lieu de tendre vers zéro sans l\'atteindre. À 600 s le robinet s\'ouvre : le niveau remonte vers 0,46 m.',
+      'The water leaves through the hole at the speed $\\sqrt{2\\,g\\,h}$:\n$$ S\\,\\frac{dh}{dt} = q_e - a\\,\\sqrt{2\\,g\\,h} $$\nThe flow depends on $\\sqrt{h}$: the model is **non-linear**, and the tank empties in a finite time, about 450 s, instead of tending to zero without reaching it. At 600 s the tap opens: the level rises towards 0.46 m.',
+      'El agua sale por el orificio a la velocidad $\\sqrt{2\\,g\\,h}$:\n$$ S\\,\\frac{dh}{dt} = q_e - a\\,\\sqrt{2\\,g\\,h} $$\nEl caudal depende de $\\sqrt{h}$: el modelo es **no lineal**, y el tanque se vacía en un tiempo finito, unos 450 s, en lugar de tender a cero sin alcanzarlo. A los 600 s se abre la canilla: el nivel sube hacia 0,46 m.',
+    ]);
+    T(800, 60, 300, TRY, [
+      '- Doublez `a` : la vidange dure deux fois moins longtemps.\n- Changez `Qe` : le niveau d\'équilibre est $h = (Q_e/a)^2/(2\\,g)$, il varie comme $Q_e^2$.\n- Mettez `h0 = 0` : le réservoir ne se remplit qu\'à partir de 600 s.',
+      '- Double `a`: emptying takes half the time.\n- Change `Qe`: the equilibrium level is $h = (Q_e/a)^2/(2\\,g)$, it varies as $Q_e^2$.\n- Set `h0 = 0`: the tank only fills from 600 s on.',
+      '- Duplique `a`: el vaciado dura la mitad.\n- Cambie `Qe`: el nivel de equilibrio es $h = (Q_e/a)^2/(2\\,g)$, varía como $Q_e^2$.\n- Ponga `h0 = 0`: el tanque solo se llena a partir de los 600 s.',
+    ], { open: false });
     return done();
   }
   function communicants() {
-    const { m, B, W, done } = mk(L('Vases communicants', 'Communicating vessels', 'Vasos comunicantes'));
+    const { m, B, W, T, done } = mk(L('Vases communicants', 'Communicating vessels', 'Vasos comunicantes'));
     m.params = al([
       ['% ' + L('Deux réservoirs reliés par un tuyau fin', 'Two tanks joined by a thin pipe', 'Dos tanques unidos por un tubo fino')],
       ['h1 = 1 [m]', L('hauteur au départ, à gauche', 'level at the start, left', 'altura inicial, izquierda')],
@@ -497,10 +657,20 @@
     W(i1, s, 0, 0, { via: [530, -30, 30] }); W(i2, s, 1, 0, { via: [530, 220, 30] });
     m.plots[0].sigs = [i1.id + ':0', i2.id + ':0'];
     m.sim.tEnd = '800';
+    T(570, -30, 300, ['Vases communicants', 'Communicating vessels', 'Vasos comunicantes'], [
+      'Le débit dans le tuyau est proportionnel à l\'écart de niveau, $q = K\\,(h_1 - h_2)$ ; ce qui quitte un réservoir entre dans l\'autre :\n$$ S_1\\,\\dot{h}_1 = -q \\qquad S_2\\,\\dot{h}_2 = q $$\nLe volume $S_1 h_1 + S_2 h_2$ se conserve : les niveaux se rejoignent à 0,47 m, avec une constante de temps $\\tau = \\dfrac{S_1\\,S_2}{K\\,(S_1 + S_2)} \\approx 133\\ \\text{s}$.',
+      'The flow in the pipe is proportional to the difference of level, $q = K\\,(h_1 - h_2)$; what leaves one tank enters the other:\n$$ S_1\\,\\dot{h}_1 = -q \\qquad S_2\\,\\dot{h}_2 = q $$\nThe volume $S_1 h_1 + S_2 h_2$ is conserved: the levels meet at 0.47 m, with a time constant $\\tau = \\dfrac{S_1\\,S_2}{K\\,(S_1 + S_2)} \\approx 133\\ \\text{s}$.',
+      'El caudal en el tubo es proporcional a la diferencia de nivel, $q = K\\,(h_1 - h_2)$; lo que sale de un tanque entra en el otro:\n$$ S_1\\,\\dot{h}_1 = -q \\qquad S_2\\,\\dot{h}_2 = q $$\nEl volumen $S_1 h_1 + S_2 h_2$ se conserva: los niveles se igualan en 0,47 m, con una constante de tiempo $\\tau = \\dfrac{S_1\\,S_2}{K\\,(S_1 + S_2)} \\approx 133\\ \\text{s}$.',
+    ]);
+    T(900, -30, 300, TRY, [
+      '- Échangez `S1` et `S2` : le niveau final change, pas le volume.\n- Doublez `K` (un tuyau plus gros) : deux fois plus rapide.\n- Mettez `h2 = 1` : rien ne bouge, il n\'y a pas d\'écart.',
+      '- Swap `S1` and `S2`: the final level changes, not the volume.\n- Double `K` (a larger pipe): twice as fast.\n- Set `h2 = 1`: nothing moves, there is no difference.',
+      '- Intercambie `S1` y `S2`: el nivel final cambia, el volumen no.\n- Duplique `K` (un tubo más grueso): el doble de rápido.\n- Ponga `h2 = 1`: nada se mueve, no hay diferencia.',
+    ], { open: false });
     return done();
   }
   function niveau() {
-    const { m, B, W, done } = mk(L('Régulation de niveau', 'Level control', 'Control de nivel'));
+    const { m, B, W, T, done } = mk(L('Régulation de niveau', 'Level control', 'Control de nivel'));
     m.params = al([
       ['% ' + L('Une pompe remplit un réservoir percé', 'A pump fills a tank with a hole', 'Una bomba llena un tanque con un orificio')],
       ['hc = 1 [m]', L('consigne', 'set point', 'consigna')],
@@ -521,10 +691,20 @@
     W(c, e, 0); W(e, k); W(k, p); W(p, s, 0); W(s, gs); W(gs, h); W(h, f); W(f, s, 1); W(h, e, 1, 0, { via: [760, 270] });
     m.plots[0].sigs = [c.id + ':0', h.id + ':0', p.id + ':0', f.id + ':0'];
     m.sim.tEnd = '900';
+    T(790, 60, 300, ['Régulation de niveau', 'Level control', 'Regulación de nivel'], [
+      'Le correcteur demande un débit $K_p\\,(h_c - h)$, mais la pompe ne donne pas plus de $Q_m$ : au début elle **sature**, et le niveau monte aussi vite qu\'il peut. Elle quitte la saturation vers 0,8 m ; le niveau s\'arrête quand la pompe compense juste la fuite :\n$$ K_p\\,(h_c - h) = a\\,\\sqrt{2\\,g\\,h} $$\nsoit $h \\approx 0{,}90\\ \\text{m}$ : il reste une erreur de 10 cm.',
+      'The controller asks for a flow $K_p\\,(h_c - h)$, but the pump gives no more than $Q_m$: at first it **saturates**, and the level rises as fast as it can. It leaves saturation near 0.8 m; the level stops when the pump just makes up for the leak:\n$$ K_p\\,(h_c - h) = a\\,\\sqrt{2\\,g\\,h} $$\nthat is $h \\approx 0.90\\ \\text{m}$: an error of 10 cm remains.',
+      'El controlador pide un caudal $K_p\\,(h_c - h)$, pero la bomba no da más de $Q_m$: al principio **satura**, y el nivel sube tan rápido como puede. Sale de la saturación cerca de 0,8 m; el nivel se detiene cuando la bomba compensa justo la fuga:\n$$ K_p\\,(h_c - h) = a\\,\\sqrt{2\\,g\\,h} $$\nes decir $h \\approx 0{,}90\\ \\text{m}$: queda un error de 10 cm.',
+    ]);
+    T(40, 310, 300, TRY, [
+      '- Augmentez `Kp` : l\'erreur diminue sans s\'annuler ; il faudrait une action intégrale (exemple *Correcteur PI*).\n- Mettez `Qm = 2` : même à fond, la pompe ne dépasse pas 0,82 m.\n- Regardez `qe` : en palier à $Q_m$, puis en baisse.',
+      '- Increase `Kp`: the error shrinks without vanishing; an integral action would be needed (example *PI controller*).\n- Set `Qm = 2`: even flat out, the pump does not get past 0.82 m.\n- Look at `qe`: flat at $Q_m$, then falling.',
+      '- Aumente `Kp`: el error disminuye sin anularse; haría falta una acción integral (ejemplo *Controlador PI*).\n- Ponga `Qm = 2`: aun a fondo, la bomba no pasa de 0,82 m.\n- Mire `qe`: plano en $Q_m$, luego en descenso.',
+    ], { open: false });
     return done();
   }
   function passeBas() {
-    const { m, B, W, done } = mk(L('Filtre passe-bas', 'Low-pass filter', 'Filtro pasabajos'));
+    const { m, B, W, T, done } = mk(L('Filtre passe-bas', 'Low-pass filter', 'Filtro pasabajos'));
     m.params = al([
       ['% ' + L('Garder le signal lent, enlever le parasite rapide', 'Keep the slow signal, take away the fast disturbance', 'Conservar la señal lenta, quitar la perturbación rápida')],
       ['f1 = 1 [Hz]', L('fréquence du signal utile', 'frequency of the wanted signal', 'frecuencia de la señal útil')],
@@ -539,10 +719,20 @@
     W(u, s, 0); W(n, s, 1); W(s, f);
     m.plots[0].sigs = [s.id + ':0', f.id + ':0'];
     m.sim.tEnd = '2';
+    T(390, 50, 300, ['Filtre passe-bas', 'Low-pass filter', 'Filtro pasabajos'], [
+      'Un premier ordre laisse passer ce qui est lent et atténue ce qui est rapide :\n$$ H(s) = \\frac{1}{\\tau\\,s + 1} $$\n$$ |H| = \\frac{1}{\\sqrt{1 + (f/f_c)^2}} $$\nAvec $f_c = 5\\ \\text{Hz}$ : le signal utile (1 Hz) garde 98 % de son amplitude, le parasite (50 Hz) n\'en garde que 10 %.',
+      'A first-order filter lets through what is slow and attenuates what is fast:\n$$ H(s) = \\frac{1}{\\tau\\,s + 1} $$\n$$ |H| = \\frac{1}{\\sqrt{1 + (f/f_c)^2}} $$\nWith $f_c = 5\\ \\text{Hz}$: the wanted signal (1 Hz) keeps 98 % of its amplitude, the noise (50 Hz) only 10 %.',
+      'Un primer orden deja pasar lo lento y atenúa lo rápido:\n$$ H(s) = \\frac{1}{\\tau\\,s + 1} $$\n$$ |H| = \\frac{1}{\\sqrt{1 + (f/f_c)^2}} $$\nCon $f_c = 5\\ \\text{Hz}$: la señal útil (1 Hz) conserva el 98 % de su amplitud, el ruido (50 Hz) solo el 10 %.',
+    ]);
+    T(720, 50, 300, TRY, [
+      '- Mettez `fc = 1` : le parasite disparaît, mais le signal utile tombe à 71 % et prend du retard.\n- Mettez `fc = 50` : le parasite passe à 71 %.\n- Aucun réglage ne fait les deux : c\'est un compromis.',
+      '- Set `fc = 1`: the noise is gone, but the wanted signal drops to 71 % and lags.\n- Set `fc = 50`: the noise gets through at 71 %.\n- No setting does both: it is a trade-off.',
+      '- Ponga `fc = 1`: el ruido desaparece, pero la señal útil cae al 71 % y se atrasa.\n- Ponga `fc = 50`: el ruido pasa al 71 %.\n- Ningún ajuste logra las dos cosas: es un compromiso.',
+    ], { open: false });
     return done();
   }
   function passeBas2() {
-    const { m, B, W, done } = mk(L('Filtre du second ordre : le facteur Q', 'Second-order filter: the Q factor', 'Filtro de segundo orden: el factor Q'));
+    const { m, B, W, T, done } = mk(L('Filtre du second ordre : le facteur Q', 'Second-order filter: the Q factor', 'Filtro de segundo orden: el factor Q'));
     m.params = al([
       ['% ' + L('Q petit : lent ; Q grand : la sortie dépasse et oscille', 'Small Q: slow; large Q: the output overshoots and rings', 'Q chico: lento; Q grande: la salida se pasa y oscila')],
       ['f0 = 10 [Hz]', L('fréquence propre', 'natural frequency', 'frecuencia propia')],
@@ -555,10 +745,20 @@
     m.sweep = { on: true, key: 'Q', mode: 'liste', from: 0.3, to: 5, n: 4, log: true, txt: '0.3 ; 0.7 ; 1.5 ; 5' };
     m.plots[0].sigs = [f.id + ':0'];
     m.sim.tEnd = '0.6';
+    T(410, 60, 300, ['Le facteur de qualité', 'The quality factor', 'El factor de calidad'], [
+      'Un second ordre, de fréquence propre $f_0$ :\n$$ H(s) = \\frac{\\omega_0^2}{s^2 + \\dfrac{\\omega_0}{Q}\\,s + \\omega_0^2} $$\nLe balayage montre quatre valeurs de $Q = 1/(2\\,\\xi)$ : en dessous de 0,5 la sortie monte sans dépasser ; au-dessus elle dépasse et oscille, d\'autant plus longtemps que $Q$ est grand.',
+      'A second-order filter with natural frequency $f_0$:\n$$ H(s) = \\frac{\\omega_0^2}{s^2 + \\dfrac{\\omega_0}{Q}\\,s + \\omega_0^2} $$\nThe sweep shows four values of $Q = 1/(2\\,\\xi)$: below 0.5 the output rises without overshoot; above, it overshoots and oscillates, the longer the larger $Q$.',
+      'Un segundo orden, de frecuencia propia $f_0$:\n$$ H(s) = \\frac{\\omega_0^2}{s^2 + \\dfrac{\\omega_0}{Q}\\,s + \\omega_0^2} $$\nEl barrido muestra cuatro valores de $Q = 1/(2\\,\\xi)$: por debajo de 0,5 la salida sube sin sobrepasar; por encima sobrepasa y oscila, tanto más tiempo cuanto mayor es $Q$.',
+    ]);
+    T(740, 60, 300, TRY, [
+      '- $Q = 0{,}7$ : la montée la plus rapide avec un dépassement à peine visible (4 %).\n- $Q = 5$ : comptez les oscillations visibles, il y en a à peu près $Q$.\n- Changez `f0` : la même forme, sur une autre durée.',
+      '- $Q = 0.7$: the fastest rise with a barely visible overshoot (4 %).\n- $Q = 5$: count the visible oscillations, there are about $Q$ of them.\n- Change `f0`: the same shape, over another duration.',
+      '- $Q = 0{,}7$: la subida más rápida con un sobrepaso apenas visible (4 %).\n- $Q = 5$: cuente las oscilaciones visibles, hay más o menos $Q$.\n- Cambie `f0`: la misma forma, en otra duración.',
+    ], { open: false });
     return done();
   }
   function passeBande() {
-    const { m, B, W, done } = mk(L('Filtre passe-bande et harmoniques', 'Band-pass filter and harmonics', 'Filtro pasabanda y armónicos'));
+    const { m, B, W, T, done } = mk(L('Filtre passe-bande et harmoniques', 'Band-pass filter and harmonics', 'Filtro pasabanda y armónicos'));
     m.params = al([
       ['% ' + L('Sortir une sinusoïde d\'un créneau', 'Get a sine wave out of a square wave', 'Sacar una senoidal de una onda cuadrada')],
       ['f  = 10 [Hz]', L('fréquence du créneau', 'frequency of the square wave', 'frecuencia de la onda cuadrada')],
@@ -571,6 +771,16 @@
     W(u, f);
     m.plots[0].sigs = [u.id + ':0', f.id + ':0'];
     m.sim.tEnd = '1.5';
+    T(410, 50, 420, ['Filtrer un créneau', 'Filtering a square wave', 'Filtrar una onda cuadrada'], [
+      'Un créneau est une somme de sinusoïdes de fréquences $f$, $3f$, $5f$… et d\'amplitudes $\\dfrac{4}{\\pi}$, $\\dfrac{4}{3\\pi}$, $\\dfrac{4}{5\\pi}$…\n\nLe filtre passe-bande, de gain 1 à $f_0$, n\'en laisse passer qu\'une :\n$$ H(s) = \\frac{\\dfrac{\\omega_0}{Q}\\,s}{s^2 + \\dfrac{\\omega_0}{Q}\\,s + \\omega_0^2} $$\nAccordé sur $f_0 = f$, il sort le fondamental : une sinusoïde d\'amplitude 1,27.',
+      'A square wave is a sum of sine waves of frequencies $f$, $3f$, $5f$… and amplitudes $\\dfrac{4}{\\pi}$, $\\dfrac{4}{3\\pi}$, $\\dfrac{4}{5\\pi}$…\n\nThe band-pass filter, of gain 1 at $f_0$, lets only one through:\n$$ H(s) = \\frac{\\dfrac{\\omega_0}{Q}\\,s}{s^2 + \\dfrac{\\omega_0}{Q}\\,s + \\omega_0^2} $$\nTuned to $f_0 = f$, it gives the fundamental: a sine wave of amplitude 1.27.',
+      'Una onda cuadrada es una suma de senoides de frecuencias $f$, $3f$, $5f$… y amplitudes $\\dfrac{4}{\\pi}$, $\\dfrac{4}{3\\pi}$, $\\dfrac{4}{5\\pi}$…\n\nEl filtro pasabanda, de ganancia 1 en $f_0$, solo deja pasar una:\n$$ H(s) = \\frac{\\dfrac{\\omega_0}{Q}\\,s}{s^2 + \\dfrac{\\omega_0}{Q}\\,s + \\omega_0^2} $$\nSintonizado en $f_0 = f$, entrega la fundamental: una senoide de amplitud 1,27.',
+    ]);
+    T(30, 170, 300, TRY, [
+      '- Mettez `f0 = 30` : l\'harmonique 3, trois fois plus petite ($4/(3\\pi) \\approx 0{,}42$).\n- Mettez `f0 = 20` : il ne sort presque rien, un créneau n\'a pas d\'harmonique paire.\n- Mettez `Q = 1` : le filtre est moins sélectif, la sortie n\'est plus une sinusoïde.',
+      '- Set `f0 = 30`: harmonic 3, three times smaller ($4/(3\\pi) \\approx 0.42$).\n- Set `f0 = 20`: almost nothing comes out, a square wave has no even harmonic.\n- Set `Q = 1`: the filter is less selective, the output is no longer a sine wave.',
+      '- Ponga `f0 = 30`: el armónico 3, tres veces menor ($4/(3\\pi) \\approx 0{,}42$).\n- Ponga `f0 = 20`: no sale casi nada, una onda cuadrada no tiene armónicos pares.\n- Ponga `Q = 1`: el filtro es menos selectivo, la salida ya no es una senoide.',
+    ], { open: false });
     return done();
   }
   function pi() {
@@ -591,15 +801,15 @@
     const p = B('src', { kind: 'echelon', t0: '15', before: '0', after: 'd' }, 440, -10, { name: 'd' });
     const h = B('tf', { num: '1', den: 'T 1' }, 620, 70, { name: 'y' });
     W(c, e, 0); W(e, kp); W(e, ki); W(ki, it); W(kp, u, 0); W(it, u, 1); W(u, s, 0); W(p, s, 1); W(s, h); W(h, e, 1, 0, { via: [770, 220] });
-    T(40, -80, 360, ['Le correcteur', 'The controller', 'El controlador'], [
+    T(800, -30, 300, ['Le correcteur', 'The controller', 'El controlador'], [
       'La commande se calcule à partir de l\'erreur $e = r - y$ :\n$$ u = K_p\\,e + K_i \\int_0^t e\\,d\\tau $$\nAvec $K_i = 0$ (P seul) il reste une erreur $\\dfrac{r}{1 + K_p}$ ; l\'intégrale l\'annule, aussi après la perturbation $d$ à $t = 15$ s.',
       'The command is computed from the error $e = r - y$:\n$$ u = K_p\\,e + K_i \\int_0^t e\\,d\\tau $$\nWith $K_i = 0$ (P alone) an error $\\dfrac{r}{1 + K_p}$ remains; the integral removes it, also after the disturbance $d$ at $t = 15$ s.',
       'El mando se calcula a partir del error $e = r - y$:\n$$ u = K_p\\,e + K_i \\int_0^t e\\,d\\tau $$\nCon $K_i = 0$ (P solo) queda un error $\\dfrac{r}{1 + K_p}$; la integral lo anula, también después de la perturbación $d$ en $t = 15$ s.',
-    ], { open: false });   // (a wide diagram: the two notes open as icons, and it keeps the room)
-    T(40, 170, 280, TRY, [
-      'Le balayage de `Ki` montre le compromis — plus rapide, mais plus d\'oscillations.',
-      'The sweep of `Ki` shows the trade-off — faster, but more oscillations.',
-      'El barrido de `Ki` muestra el compromiso — más rápido, pero con más oscilaciones.',
+    ]);
+    T(800, 240, 300, TRY, [
+      '- Le balayage de `Ki` montre le compromis : plus rapide, mais plus d\'oscillations.\n- Avec `Ki = 0` (P seul), la sortie s\'arrête à $K_p/(1 + K_p) \\approx 0{,}67$.\n- À 15 s arrive la perturbation `d` : l\'action intégrale la rattrape aussi.',
+      '- The sweep of `Ki` shows the trade-off: faster, but more oscillations.\n- With `Ki = 0` (P alone), the output settles at $K_p/(1 + K_p) \\approx 0.67$.\n- At 15 s the disturbance `d` comes in: the integral action makes up for it too.',
+      '- El barrido de `Ki` muestra el compromiso: más rápido, pero con más oscilaciones.\n- Con `Ki = 0` (P solo), la salida se detiene en $K_p/(1 + K_p) \\approx 0{,}67$.\n- A los 15 s llega la perturbación `d`: la acción integral también la compensa.',
     ], { open: false });
     m.sweep = { on: true, key: 'Ki', mode: 'liste', from: 0, to: 3, n: 4, log: false, txt: '0 ; 0.3 ; 1 ; 4' };
     m.plots[0].sigs = [h.id + ':0'];
@@ -618,15 +828,15 @@
       ['y0 = 9', L('prédateurs au départ', 'predators at the start', 'depredadores al inicio')],
     ]);
     B('ss', { mode: 'nl', in: '', out: 'x, y', nl: "x' = a*x - b*x*y\ny' = -c*y + d*x*y\nx(0) = x0\ny(0) = y0" }, 120, 80);
-    T(330, 50, 310, ['Le modèle', 'The model', 'El modelo'], [
+    T(300, 80, 360, ['Le modèle', 'The model', 'El modelo'], [
       'Les proies $x$ se multiplient, les prédateurs $y$ les mangent :\n$$ \\dot{x} = a\\,x - b\\,x\\,y \\qquad \\dot{y} = -c\\,y + d\\,x\\,y $$\nDans le *plan de phase*, la trajectoire est une courbe fermée : les deux populations oscillent, décalées, autour de l\'équilibre $x^* = c/d$, $y^* = a/b$.',
       'The prey $x$ multiply, the predators $y$ eat them:\n$$ \\dot{x} = a\\,x - b\\,x\\,y \\qquad \\dot{y} = -c\\,y + d\\,x\\,y $$\nIn the *phase plane* the trajectory is a closed curve: the two populations oscillate, one behind the other, around the equilibrium $x^* = c/d$, $y^* = a/b$.',
       'Las presas $x$ se multiplican, los depredadores $y$ se las comen:\n$$ \\dot{x} = a\\,x - b\\,x\\,y \\qquad \\dot{y} = -c\\,y + d\\,x\\,y $$\nEn el *plano de fase* la trayectoria es una curva cerrada: las dos poblaciones oscilan, desfasadas, alrededor del equilibrio $x^* = c/d$, $y^* = a/b$.',
     ]);
-    T(170, 180, 280, TRY, [
-      'Partir de l\'équilibre (`x0 = 25`, `y0 = 10`) — plus rien ne bouge.',
-      'Start from the equilibrium (`x0 = 25`, `y0 = 10`) — nothing moves any more.',
-      'Partir del equilibrio (`x0 = 25`, `y0 = 10`) — ya nada se mueve.',
+    T(690, 80, 300, TRY, [
+      '- Partez de l\'équilibre (`x0 = 25`, `y0 = 10`) : plus rien ne bouge.\n- Partez tout près (`x0 = 26`) : une petite boucle, de période proche de $2\\pi/\\sqrt{a\\,c} \\approx 8{,}9$.\n- Plus le départ est loin de l\'équilibre, plus la boucle est grande.',
+      '- Start from the equilibrium (`x0 = 25`, `y0 = 10`): nothing moves any more.\n- Start close to it (`x0 = 26`): a small loop, with a period near $2\\pi/\\sqrt{a\\,c} \\approx 8.9$.\n- The further the start is from the equilibrium, the larger the loop.',
+      '- Parta del equilibrio (`x0 = 25`, `y0 = 10`): ya nada se mueve.\n- Parta muy cerca (`x0 = 26`): un lazo pequeño, de período cercano a $2\\pi/\\sqrt{a\\,c} \\approx 8{,}9$.\n- Cuanto más lejos del equilibrio se parte, más grande es el lazo.',
     ], { open: false });
     m.plots[0].sigs = ['b1:0', 'b1:1'];
     m.sim.tEnd = '40';

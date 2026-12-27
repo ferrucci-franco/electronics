@@ -1342,6 +1342,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   {
     const c3 = await browser.newContext({ viewport: { width: 1366, height: 800 }, hasTouch: true }), p3 = await c3.newPage(), cdp = await c3.newCDPSession(p3);
     await p3.goto(URL + '?ex=msd'); await p3.waitForTimeout(900);
+    // (the fitted diagram can reach up to the status line: the view is moved down, so that the finger starts on the background)
+    await p3.evaluate(() => { const v = BQ.editor.view(); BQ.editor.view({ x: v.x, y: v.y + 40, k: v.k }); }); await p3.waitForTimeout(100);
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
     const G0 = await p3.evaluate(() => { const r = document.querySelector('#diag').getBoundingClientRect(), bs = BQ.app.S.model.blocks, v = BQ.editor.view(), cl = (x, y) => [r.left + v.x + x * v.k, r.top + v.y + y * v.k]; const xs = bs.map((b) => b.x), ys = bs.map((b) => b.y); return { a: cl(Math.min(...xs) - 30, Math.min(...ys) - 30), b: cl(Math.max(...xs) + 90, Math.max(...ys) + 70), n: bs.length, view: v }; });
     // held, then dragged across the whole diagram
@@ -1504,6 +1506,51 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('an answer that cannot be read (offline, a 404 page) is not an error', await ev(async () => { document.documentElement.dataset.build = 'abc1234'; window.fetch = () => Promise.reject(new Error('offline')); const a = await BQ.update.check({ force: true }); window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('html')) }); const b = await BQ.update.check({ force: true }); window.fetch = () => Promise.resolve({ ok: false }); const c = await BQ.update.check({ force: true }); return a === 'none' && b === 'none' && c === 'none' && !document.getElementById('upd'); }));
   await pg.goto(URL + '?ex=msd&build=def5678&lang=fr'); await wait(900);
   ok('the version in the address of a reloaded page is taken out of it', await ev(() => !/build=/.test(location.search) && /ex=msd/.test(location.search) && /lang=fr/.test(location.search)), await ev(() => location.search));
+  // ---- every example is explained by its Text blocks, which lie clear of the diagram: as the example opens, and with
+  // all of them unfolded — over no block (with its name and its value), no wire, no other note —, and they do not
+  // make the diagram small (it keeps 0.62 of the zoom it has alone, or 0.85: a small diagram alone is drawn at 1.6)
+  {
+    await pg.setViewportSize({ width: 1280, height: 800 });
+    const bad = [];
+    for (const lang of ['fr', 'en', 'es']) {
+    await pg.goto(URL + '?lang=' + lang); await wait(700);
+    const n = await ev(() => BQ.examples.list().length);
+    for (let i = 0; i < n; i++) {
+      const r = await ev(async (i) => {
+        const A = BQ.app, ex = BQ.examples.list()[i], m = ex.build(), out = [];
+        const R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        A.load(Object.assign(JSON.parse(JSON.stringify(m)), { notes: [] })); BQ.editor.fit(); const k0 = BQ.editor.view().k;
+        A.load(m); BQ.editor.fit(); const k1 = BQ.editor.view().k;
+        if (!(k1 >= Math.min(0.62 * k0, 0.85))) out.push('the notes make the diagram small: zoom ' + k1.toFixed(2) + ' for ' + k0.toFixed(2) + ' without them');
+        const look = (when) => {
+          const cv = R(document.getElementById('cv')), notes = [...document.querySelectorAll('#cv .tn-layer .tn')], blocks = [...document.querySelectorAll('#diag .blk')].map(R), wires = [...document.querySelectorAll('#diag path.wire')];
+          notes.forEach((e, a) => {
+            const r = R(e), name = (e.querySelector('.tn-t, .tn-lab') || e).textContent.trim();
+            if (r.left < cv.left || r.right > cv.right || r.top < cv.top || r.bottom > cv.bottom) out.push(when + ', « ' + name + ' » is out of view');
+            if (blocks.some((b) => hit(r, b))) out.push(when + ', « ' + name + ' » lies over a block');
+            for (const w of wires) { const L = w.getTotalLength(), M = w.getScreenCTM(); let over = false; for (let d = 0; d <= L && !over; d += 4) { const q = w.getPointAtLength(d), X = q.x * M.a + q.y * M.c + M.e, Y = q.x * M.b + q.y * M.d + M.f; over = X > r.left && X < r.right && Y > r.top && Y < r.bottom; } if (over) { out.push(when + ', « ' + name + ' » lies over a wire'); break; } }
+            notes.forEach((f, c) => { if (c > a && hit(r, R(f))) out.push(when + ', « ' + name + ' » lies over another note'); });
+          });
+          return notes.length;
+        };
+        const shown = look('as it opens');
+        if (shown < 2) out.push('notes on the diagram: ' + shown);
+        // (unfolded, a note takes more room than its icon: the fitted diagram is fitted again, and the note is read whole)
+        for (const q of m.notes) BQ.notes.setOpen(q.id, true);
+        look('all unfolded');
+        if (!BQ.editor.fitted()) out.push('all unfolded, the diagram is no longer fitted to the view');
+        // (a view chosen by hand is left as it is)
+        for (const q of m.notes) BQ.notes.setOpen(q.id, false);
+        const v = BQ.editor.view(); BQ.editor.view({ x: v.x + 13, y: v.y - 7, k: v.k * 0.9 }); const mine = JSON.stringify(BQ.editor.view());
+        for (const q of m.notes) BQ.notes.setOpen(q.id, true);
+        if (JSON.stringify(BQ.editor.view()) !== mine) out.push('unfolding a note moved a view chosen by hand');
+        return out.map((x) => ex.id + ': ' + x);
+      }, i);
+      bad.push(...r.map((x) => lang + ' ' + x));
+    }
+    }
+    ok('the Text blocks of every example are in view and lie clear of its blocks, of its wires and of each other, as it opens and all unfolded (the fitted diagram is fitted again, a view chosen by hand is not touched), and leave the diagram its size', bad.length === 0, bad.slice(0, 12));
+  }
   // ---- the names written at the ports of a block (« 1 », « c », « 0 » of a switch…) are not drawn over by its symbol
   {
     const bad = await ev(() => {

@@ -597,9 +597,22 @@ texto por idioma.
   leer el Markdown (el HTML escrito en una nota se ve como texto), los enlaces solo van a `http(s)://` y se abren
   aparte (`noopener`), KaTeX corre sin `trust`, y al leer un archivo solo se conservan los campos conocidos, con
   tamaños acotados (título 80, texto 8000 caracteres, 60 notas).
-- **Ejemplos explicados** con una nota «Le modèle» (la ecuación del sistema) y otra «À essayer», plegada: masse
-  – ressort, RC, pendule, thermostat, PI, proies – prédateurs. En los dos diagramas anchos (thermostat, PI) las dos
-  se abren plegadas, para no achicar el diagrama.
+- **Todos los ejemplos están explicados** (pedido de Franco el 27/12/2026: «agregar texto a todos los ejemplos»;
+  antes lo estaban seis). Cada uno lleva dos notas, en los tres idiomas: la explicación —desplegada al abrir—, con
+  las ecuaciones del sistema, qué muestra el ejemplo y las cifras que se leen en las curvas, y «À essayer / To try /
+  Para probar» —plegada—, con dos o tres cambios para hacer en *Paramètres* y lo que se va a ver. Las cifras
+  escritas salen del propio ejemplo (constantes de tiempo, valores finales, límites de estabilidad) y se
+  comprobaron simulándolo. En las ecuaciones, coma decimal en francés y en español, punto en inglés.
+  **Dónde van:** la explicación a la derecha del diagrama (debajo, si el diagrama es muy ancho y bajo), y «À
+  essayer» bajo el diagrama, bajo la explicación o a su lado — lo que deje el diagrama más grande al abrir; el
+  ancho de cada explicación se eligió igual. **Desplegar una nota reencuadra** (pantalla grande): la tarjeta ocupa
+  más que su icono, así que un diagrama que estaba ajustado a la vista se vuelve a ajustar y la nota se lee entera;
+  al plegarla recupera su tamaño. Una vista elegida a mano (zoom o desplazamiento) no se toca — la misma regla que
+  en el teléfono. Reglas que vigilan los tests: `tests/textnote.test.js` — todo ejemplo
+  tiene sus dos notas, la primera desplegada y la última plegada, sin HTML, con el decimal de cada idioma —;
+  `tests/ui.check.js` (parte 3), en los tres idiomas y con cada ejemplo — las notas se ven enteras al abrir y con todas
+  desplegadas, no tapan ningún bloque ni cable ni otra nota, no achican el diagrama (conserva 0,62 del zoom que
+  tendría solo, o 0,85), y desplegar no mueve una vista elegida a mano.
 - **Código.** `js/textnote.js` + `css/textnote.css`: la tarjeta, el Markdown, el formulario y sus textos en los
   tres idiomas, sin saber nada de Bloquitos — **es el mismo archivo que en `circuit-simulator/`** (un test compara
   las dos copias; se cambia en una y se copia a la otra). `js/notes.js` lo une a la app. Colores por variables

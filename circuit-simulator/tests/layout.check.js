@@ -184,7 +184,8 @@ const SCREENS = [
   // (Text blocks: notes with formatting and equations that explain a circuit — js/textnote.js, js/notes.js. A new
   // one: written, shown, folded, undone, carried by the share link; the solver never sees it)
   ['text block, a new one and its form', async (pg) => {
-    await example(pg, 'mesh');
+    // (an example taken without its own notes: the one that is added is then the only one)
+    await pg.evaluate(() => { const a = DCS.app, c = DCS.examples.get('mesh'); delete c.notes; a.loadCircuit(c, { fit: true }); a.ui.syncControls(); });
     const phone = await pg.evaluate(() => matchMedia('(max-width: 899px), (max-height: 520px)').matches);
     const before = await pg.evaluate(() => JSON.stringify([DCS.app.issues().length, DCS.app.circuit.comps.length, DCS.app.circuit.wires.length, JSON.stringify(DCS.app.result && DCS.app.result.v)]));
     await click(pg, '#palTools [data-tool=text]'); await pg.waitForTimeout(250);
@@ -284,6 +285,42 @@ const SCREENS = [
       return document.querySelectorAll('#stage > .tn-layer .tn.open').length === 2 ? '' : 'not unfolded';
     }, phone);
     if (bad2) throw new Error(bad2);
+  }, 'body'],
+  // (every example is explained by its Text blocks, under the circuit: on a large screen they lie over no component
+  // and not over each other — as the example opens, and with all of them unfolded —, they are in view, and they do
+  // not make the circuit small. On a phone they are chips: the screen before.)
+  ['every example with its text blocks', async (pg) => {
+    if (await pg.evaluate(() => matchMedia('(max-width: 899px), (max-height: 520px)').matches)) return;
+    const keys = await pg.evaluate(() => DCS.examples.keys), bad = [];
+    for (const key of keys) {
+      const s0 = await pg.evaluate((key) => { const a = DCS.app, c = DCS.examples.get(key); delete c.notes; a.loadCircuit(c, { fit: true }); a.ui.syncControls(); return null; }, key).then(() => pg.waitForTimeout(120)).then(() => pg.evaluate(() => DCS.app.view.scale));
+      await example(pg, key); await pg.waitForTimeout(160);
+      const r = await pg.evaluate(([key, s0]) => {
+        const a = DCS.app, out = [], R = (e) => e.getBoundingClientRect(), hit = (p, q) => p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1;
+        const st = R(document.getElementById('stage')), cv = R(document.getElementById('cv'));
+        if (!(a.view.scale >= 0.5 * s0)) out.push('the notes make the circuit small: ' + a.view.scale.toFixed(1) + ' for ' + s0.toFixed(1) + ' without them');
+        const look = (when) => {
+          DCS.notes.frame();
+          const v = a.view, comps = a.circuit.comps.map((q) => { const b = DCS.comp.bounds(q); return { name: q.name || q.type, left: cv.left + b[0] * v.scale + v.ox, right: cv.left + b[2] * v.scale + v.ox, top: cv.top + b[1] * v.scale + v.oy, bottom: cv.top + b[3] * v.scale + v.oy }; });
+          const notes = [...document.querySelectorAll('#stage > .tn-layer .tn')];
+          notes.forEach((e, i) => {
+            const r = R(e), name = (e.querySelector('.tn-t, .tn-lab') || e).textContent.trim();
+            if (when === 'as it opens' && (r.left < st.left || r.right > st.right || r.top < st.top || r.bottom > st.bottom)) out.push(when + ', « ' + name + ' » is out of view');
+            const c = comps.find((q) => hit(r, q)); if (c) out.push(when + ', « ' + name + ' » lies over ' + c.name);
+            notes.forEach((f, j) => { if (j > i && hit(r, R(f))) out.push(when + ', « ' + name + ' » lies over another note'); });
+          });
+          return notes.length;
+        };
+        const shown = look('as it opens');
+        if (shown < 2) out.push('notes on the circuit: ' + shown);
+        for (const n of a.circuit.notes || []) DCS.notes.setOpen(n.id, true);
+        look('all unfolded');
+        return out.map((x) => key + ': ' + x);
+      }, [key, s0]);
+      bad.push(...r);
+    }
+    await example(pg, 'divider'); await pg.waitForTimeout(200);
+    if (bad.length) throw new Error(bad.slice(0, 10).join(' | '));
   }, 'body'],
   ['file menu', async (pg) => { await click(pg, '#fileBtn'); }, 'body'],
   ['help reference', async (pg) => { await pg.evaluate(() => DCS.app.ui.openModal(DCS.app.t('help_title'), DCS.app.t('help_html'))); }, '#modal'],

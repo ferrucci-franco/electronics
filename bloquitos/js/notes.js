@@ -39,11 +39,13 @@
       wheel: (e) => BQ.editor.wheel(e),
       passDown: (e) => BQ.editor.down(e),
       pass: () => { const s = S(); return !!(s.place || s.connect); },
-      // (a phone: a note that is read needs the height of the diagram — the panel goes down, as when a block is put
+      // (a large screen: a note that is unfolded takes room that its icon did not — a diagram that was fitted to the
+      // view is fitted again, so that the note is read whole; a view chosen by hand is left alone.
+      // A phone: a note that is read needs the height of the diagram — the panel goes down, as when a block is put
       // down, unless its text is being written there — and the diagram is brought into view under it)
       toggled: (id, open) => {
         const A = app(), s = S(), ae = document.activeElement;
-        if (!A.phone()) return;
+        if (!A.phone()) { if (BQ.editor.fitted()) BQ.editor.fit(); return; }
         if (open && s.sheet !== 'min' && !(s.tab === 'bloc' && A.selNote() && ae && ae.closest && ae.closest('.tnbloc'))) { s.sheet = 'min'; A.refresh(); BQ.editor.resize(); }
         notes.render(); BQ.editor.fit();
       },

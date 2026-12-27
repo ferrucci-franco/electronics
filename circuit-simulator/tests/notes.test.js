@@ -7,6 +7,7 @@ const fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.DCS = {};
 DCS.comp = require('../js/components.js');
+DCS.digital = require('../js/digital.js');   // (the parts of the digital sheets: their examples are read too)
 DCS.netlist = require('../js/netlist.js');
 DCS.solver = require('../js/solver.js');
 require('../js/examples.js');
@@ -18,8 +19,10 @@ const half = (v) => Math.round(v * 2) / 2;
 
 let withNotes = 0;
 for (const key of DCS.examples.keys) {
-  if (DCS.examples.digital(key) || DCS.examples.power(key)) continue;   // (sheets of another kind: their parts are not loaded here)
+  const other = DCS.examples.digital(key) || DCS.examples.power(key);   // (sheets of another kind: their netlist is not built here)
   const c = DCS.examples.get(key), ns = c.notes || [];
+  // every example is explained: a note shown unfolded, and « to try », folded when the example opens
+  ok(key + ': explained by a note, and things to try', ns.length >= 2, ns.length);
   if (!ns.length) continue;
   withNotes++;
   // what the app keeps of them when the circuit is loaded (app.loadCircuit): everything
@@ -37,12 +40,18 @@ for (const key of DCS.examples.keys) {
   // below the circuit, not over it
   const b = c.comps.concat(c.wires.map(w => ({ x: Math.max(w.x1, w.x2), y: Math.max(w.y1, w.y2) }))).reduce((m, q) => Math.max(m, q.y), -Infinity);
   for (const n of ns) ok(key + ' ' + n.id + ': under the circuit', n.y >= b + 2, [n.y, b]);
+  // side by side, not one over the other (22 px to a step of the grid at zoom 1), and near the circuit: not far under
+  // it, which would make it small once everything is fitted in the view
+  const row = ns.slice().sort((p, q) => p.x - q.x);
+  for (let i = 0; i + 1 < row.length; i++) ok(key + ': ' + row[i].id + ' and ' + row[i + 1].id + ' side by side', row[i + 1].x >= row[i].x + row[i].w / 22 + 0.5 || Math.abs(row[i + 1].y - row[i].y) >= 6, [row[i].x, row[i].w, row[i + 1].x]);
+  for (const n of ns) ok(key + ' ' + n.id + ': just under the circuit', n.y <= b + 6, [n.y, b]);
+  if (other) continue;
   // the solver does not see them
   const bare = Object.assign({}, c); delete bare.notes;
   const flat = (x) => JSON.stringify(x, (k, v) => (v instanceof Map ? Array.from(v) : v instanceof Set ? Array.from(v) : typeof v === 'function' ? undefined : v));
   ok(key + ': the same netlist with and without its notes', flat(DCS.netlist.build(c)) === flat(DCS.netlist.build(bare)) && flat(DCS.netlist.build(c)).length > 50);
 }
-ok('several examples are explained by a note', withNotes >= 6, withNotes);
+ok('every example is explained by a note', withNotes === DCS.examples.keys.length, [withNotes, DCS.examples.keys.length]);
 // the figures written in the notes are those of the circuits
 {
   const c = DCS.examples.get('divider'), R = (n) => c.comps.find(q => q.name === n).props.R, V = c.comps.find(q => q.name === 'V1').props.V;

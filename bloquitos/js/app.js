@@ -610,7 +610,7 @@
     const linked = await app.fromHash(), exq = BQ.examples.list().find((e) => e.id === q.get('ex'));
     if (linked) history.replaceState(null, '', location.pathname + location.search);
     const arrive = linked && linked.app === 'bloquitos' ? linked : exq ? exq.build() : null;
-    if (arrive) { const cur = app.tabs[app.tabIdx].model; if (cur.blocks.length || cur.params.trim()) { app.tabs.push({ model: app.normalize(arrive) }); app.tabIdx = app.tabs.length - 1; } else app.tabs[app.tabIdx].model = app.normalize(arrive); }
+    if (arrive) { const cur = app.tabs[app.tabIdx].model; if (cur.blocks.length || (cur.notes || []).length || cur.params.trim()) { app.tabs.push({ model: app.normalize(arrive) }); app.tabIdx = app.tabs.length - 1; } else app.tabs[app.tabIdx].model = app.normalize(arrive); }
     S.model = app.tabs[app.tabIdx].model;
     S.plotTab = S.model.ui.plotTab || 'time';
     S.sheet = 'half';

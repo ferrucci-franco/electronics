@@ -80,18 +80,23 @@ for (const l of TN.LANGS) eq('no word of ' + l + ' alone', Object.keys(TN.STR[l]
     const m = ex.build();
     ok(ex.id + ' has a list of notes', Array.isArray(m.notes));
     if (m.notes.length) withNotes++;
+    // every example is explained: a note shown unfolded, and « to try », folded when the example opens
+    ok(ex.id + ' is explained by a note, shown unfolded, and has things to try, folded', m.notes.length >= 2 && m.notes[0].open !== false && m.notes[m.notes.length - 1].open === false, m.notes.map((n) => n.open));
     eq(ex.id + ' notes are kept as they are when read', TN.cleanList(m.notes), m.notes);
     ok(ex.id + ' distinct ids', new Set(m.notes.map((n) => n.id).concat(m.blocks.map((b) => b.id), m.wires.map((w) => w.id))).size === m.notes.length + m.blocks.length + m.wires.length);
     for (const n of m.notes) for (const l of TN.LANGS) {
       ok(ex.id + ' ' + n.id + ' ' + l + ' title and text', !!(n.title[l] && n.text[l] && n.text[l].length > 20), n.title);
       const h = TN.md(n.text[l]);
       ok(ex.id + ' ' + n.id + ' ' + l + ' equations read', !/katex-error/.test(h) && !/\$/.test(h.replace(/<annotation[\s\S]*?<\/annotation>/g, '')), n.text[l]);
+      ok(ex.id + ' ' + n.id + ' ' + l + ' no HTML in the text (it would be shown as text)', !/&lt;\/?[a-z]/.test(h));
+      // (French and Spanish write the decimals of an equation with a comma, English with a point)
+      ok(ex.id + ' ' + n.id + ' ' + l + ' decimals as the language writes them', l === 'en' ? !/\d\{,\}\d/.test(n.text[l]) : !/\$[^$]*\d\.\d[^$]*\$/.test(n.text[l]), n.text[l]);
     }
     // the simulation does not see them
     const c1 = BQ.engine.compile(m, {}), c2 = BQ.engine.compile(Object.assign({}, m, { notes: [] }), {});
     ok(ex.id + ' compiles the same with and without its notes', !!c1.sys && !!c2.sys && c1.sys.signals.length === c2.sys.signals.length);
   }
-  ok('several examples are explained by a note', withNotes >= 6, withNotes);
+  ok('every example is explained by a note', withNotes === BQ.examples.list().length, withNotes);
 }
 // --- the style sheet: every rule closed before the next one opens (a rule written inside another is lost, silently)
 {
