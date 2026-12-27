@@ -477,7 +477,8 @@ Referencia: `docs/mockup-bloquitos-sommateurs-v2.html`.
 
 Pedido de Franco: «faltan bloques: a) función de transferencia o ec. dif. de orden N; b) sistemas discretos;
 c) ruido; d) derivador». Familias de la paleta: Sources, Opérations, Dynamique, **Discret**, Non linéaire
-(cinco botones: dos columnas, el quinto a todo lo ancho).
+(cinco botones: dos columnas, el quinto a todo lo ancho; desde el 26/12/2026 son seis, con **Texte** — § 8 ter —,
+en tres filas de dos).
 
 > **Fórmulas con LaTeX (24/12/2026, pedido de Franco: «inaceptable, tienes que usar algún paquete LaTeX»).**
 > La primera tarjeta de la función de transferencia dibujaba la fracción con HTML a mano; en el iPhone la barra
@@ -543,6 +544,64 @@ ve una señal constante y el resultado no depende del método (test: integral = 
 automático y con Euler). La vista previa de la fuente dibuja la misma serie que usará la simulación.
 
 Ejemplos nuevos: `transfert`, `tempsmort`, `echantillonne`, `recurrence` (puramente discreto, eje k), `bruit`.
+
+## 8 ter. Bloque Texto (26/12/2026) **[F]**
+
+Pedido de Franco: «falta algo a bloquitos y a la app de circuitos eléctricos: un bloque Texto que permita
+escribir texto con formato, minimizar el bloque a un icono, y que con click se despliegue. La idea es usarlo para
+explicar los ejemplos. Con LaTeX para ecuaciones». Aprobado sobre mockup, con tres decisiones: Markdown con
+botones (no un editor «lo que ves es lo que hay»), desplegado en pantalla grande y plegado en el teléfono, y un
+texto por idioma.
+
+- **Qué es.** Una nota sobre el diagrama. No es un bloque del modelo: no tiene puertos, no se cablea, no entra en
+  la simulación. Vive en `model.notes`, aparte de `blocks` y `wires`, así que el motor, el trazado de cables y las
+  comprobaciones de unidades no la ven por construcción. Sexta familia de la paleta, **Texte**, con un solo
+  elemento: un clic lo agrega en el lugar libre más cercano al centro superior de lo que se ve.
+- **Una nota:** `{ id, x, y, w, title, text, open }`. `x`, `y` en unidades del diagrama (grilla de 10); `w` es el
+  ancho en píxeles con zoom 1 (150 a 720, por defecto 260); `title` y `text` son `{ fr, en, es }` (solo los idiomas
+  escritos); `open: false` = el archivo se abre con la nota plegada.
+- **Sobre el diagrama:** una tarjeta (icono, título, lápiz = editar, ⤡ = plegar, y el texto) o, plegada, un icono
+  de 40 px con el título debajo; un clic en el icono la despliega. Se arrastra por cualquier parte (sobre la
+  grilla), su borde derecho cambia el ancho (de a 10), doble clic abre el formulario. Sigue el zoom y el
+  desplazamiento del diagrama; el icono plegado nunca se dibuja a menos de 0,8 de su tamaño, para que siga siendo
+  tocable con el diagrama alejado. La rueda sobre una nota hace zoom del diagrama; el botón del medio lo desplaza.
+  Mientras se coloca un bloque o se tiende un cable, las notas dejan pasar el puntero.
+- **Plegado y desplegado.** Lo que el usuario pliega o despliega mientras mira no se guarda (es de la pestaña).
+  Al abrir un archivo o un ejemplo: en pantalla grande, cada nota como dice su casilla «Déplié à l'ouverture du
+  fichier»; en un teléfono, todas plegadas —el diagrama se queda con el lugar— (ver «En un teléfono»).
+- **En un teléfono** (la disposición con el panel en hoja) las notas **no se dibujan sobre el diagrama**: son una
+  fila de fichas (icono + título) fija arriba del diagrama, bajo el estado de la simulación; tocar una la muestra
+  como una hoja debajo de la fila (una a la vez), a la izquierda de los botones de zoom; tocarla otra vez, o ⤡,
+  la guarda. Al mostrar una nota el panel baja a su barra —salvo que se esté escribiendo su texto en él— y el
+  diagrama se reencuadra **debajo de la nota**, para leer la explicación y ver el diagrama a la vez; al guardarla,
+  vuelve a tomar toda la altura. La hoja nunca es más alta que lo que deja al diagrama su lugar debajo (unos
+  130 px sobre los botones): una nota larga se desplaza dentro de la hoja. Con las notas guardadas el diagrama conserva su lugar y su zoom («Ajustar» solo
+  le quita la altura de la fila de fichas). Primera versión,
+  descartada el mismo día: iconos sobre el diagrama también en el teléfono, que nunca se dibujaban a menos de 32 px;
+  con el diagrama alejado (0,3 a 0,5) chocaban entre sí, con los bloques y con los botones, y achicaban el
+  diagrama. La posición de una nota se elige en pantalla grande.
+- **Cómo se escribe** (pestaña Bloc con la nota seleccionada): título, y el texto en **Markdown** con una barra de
+  botones (negrita, cursiva, título, lista, lista numerada, ∑ ecuación, enlace). `**negrita**`, `*cursiva*`,
+  `# Título` (tres niveles), listas con `-` o `1.`, `` `código` ``, `---`, `[texto](https://…)`. Ecuaciones con
+  KaTeX: `$…$` en la línea, `$$…$$` centrada. La tarjeta se actualiza mientras se escribe; lo escrito de corrido es
+  un solo paso de Deshacer. Escribir no recalcula la simulación.
+- **Un texto por idioma:** pestañitas FR · EN · ES en el formulario (un punto marca los idiomas escritos). La
+  tarjeta muestra el idioma de la interfaz; si ese idioma no tiene texto, el primero escrito.
+- **Se guarda** con el diagrama: archivo, enlace para compartir, pestañas, deshacer/rehacer, duplicar (Ctrl+D),
+  borrar (Supr), mover con las flechas. «Ajustar a la vista» cuenta las notas tal como están dibujadas.
+- **Lo que una nota no puede hacer.** Los archivos y los enlaces vienen de cualquiera: el texto se escapa antes de
+  leer el Markdown (el HTML escrito en una nota se ve como texto), los enlaces solo van a `http(s)://` y se abren
+  aparte (`noopener`), KaTeX corre sin `trust`, y al leer un archivo solo se conservan los campos conocidos, con
+  tamaños acotados (título 80, texto 8000 caracteres, 60 notas).
+- **Ejemplos explicados** con una nota «Le modèle» (la ecuación del sistema) y otra «À essayer», plegada: masse
+  – ressort, RC, pendule, thermostat, PI, proies – prédateurs. En los dos diagramas anchos (thermostat, PI) las dos
+  se abren plegadas, para no achicar el diagrama.
+- **Código.** `js/textnote.js` + `css/textnote.css`: la tarjeta, el Markdown, el formulario y sus textos en los
+  tres idiomas, sin saber nada de Bloquitos — **es el mismo archivo que en `circuit-simulator/`** (un test compara
+  las dos copias; se cambia en una y se copia a la otra). `js/notes.js` lo une a la app. Colores por variables
+  `--tn-*`.
+- **No está:** las notas no salen en la imagen PNG del diagrama; el recuadro donde se escribe no colorea el
+  Markdown; no hay imágenes ni tablas.
 
 ## 9. Bloque «Équations d'état» **[F]**
 

@@ -26,6 +26,7 @@
     minScale: 6, maxScale: 80,
     settings: Object.assign({}, DEFAULT_SETTINGS),
     sel: new Set(),
+    noteSel: null, noteFold: new Map(),   // Text blocks (js/notes.js): the one selected, which are folded
     hover: null,
     overlay: {},
     tool: 'select',
@@ -46,7 +47,7 @@
   let idCounter = 1;
   function syncIds() {
     let m = 0;
-    for (const o of app.circuit.comps.concat(app.circuit.wires)) {
+    for (const o of app.circuit.comps.concat(app.circuit.wires, app.circuit.notes || [])) {
       const n = parseInt(String(o.id).replace(/\D/g, ''), 10);
       if (n > m) m = n;
     }
@@ -54,6 +55,7 @@
   }
   const newId = (p) => p + (idCounter++);
   app.newWireId = () => newId('w');
+  app.newNoteId = () => newId('n');   // (a Text block: js/notes.js)
   // (inputs of a digital sheet: A, B, C… as in a truth table; its first clock: CLK)
   function nameFor(type) {
     const used = new Set(app.circuit.comps.map(c => c.name));
@@ -112,6 +114,7 @@
   function afterLoad() {
     const ids = new Set(app.circuit.comps.map(c => c.id).concat(app.circuit.wires.map(w => w.id)));
     for (const id of Array.from(app.sel)) if (!ids.has(id)) app.sel.delete(id);
+    if (app.noteSel && !(app.circuit.notes || []).some(n => n.id === app.noteSel)) app.noteSel = null;
     syncIds();
     nameByKind();   // (an undo may bring back a sheet of the other kind)
     joinQuiet = true;   // (and what an undo brings back is left as it was)
@@ -1034,12 +1037,14 @@
   app.select = function (ids) {
     // a switch being operated hides the selection toolbar until the selection changes
     if (app.selbarQuiet && !(ids.length === 1 && ids[0] === app.selbarQuiet)) app.selbarQuiet = null;
+    app.noteSel = null;   // (a Text block is selected alone: js/notes.js)
     app.sel = new Set(ids);
     app.ui.update();
     app.requestRender();
   };
   app.toggleSel = function (id) {
     if (app.sel.has(id)) app.sel.delete(id); else app.sel.add(id);
+    app.noteSel = null;
     app.ui.update(); app.requestRender();
   };
   app.selectedComps = () => app.circuit.comps.filter(c => app.sel.has(c.id));
@@ -1070,6 +1075,7 @@
     if (app.thev && app.thev.loadId && s.has(app.thev.loadId)) { app.thev = null; app.port = null; }
   };
   app.deleteSel = function () {
+    if (app.noteSel && !app.sel.size) { DCS.notes.remove(app.noteSel); return; }
     if (!app.sel.size) return;
     app.checkpoint();
     app.removeIds(Array.from(app.sel));
@@ -1255,6 +1261,7 @@
     app.commit();
   };
   app.duplicateSel = function () {
+    if (app.noteSel && !app.sel.size) { DCS.notes.dup(app.noteSel); return; }
     if (!app.sel.size) return;
     app.paste(JSON.stringify({ comps: app.selectedComps(), wires: app.circuit.wires.filter(w => app.sel.has(w.id)) }), 3);
   };
@@ -1343,8 +1350,15 @@
     if (!isFinite(x0)) return null;
     return [x0, y0, x1, y1];
   };
+  // (the whole circuit in view: with its Text blocks, as they are drawn — card or icon)
+  function withNotes(b, circuit) {
+    if (circuit !== app.circuit || !DCS.notes) return b;
+    for (const q of DCS.notes.boxes()) b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])] : q.slice();
+    return b;
+  }
+  app.boundsAll = (circuit) => withNotes(app.circuitBounds(circuit), circuit);
   app.fitView = function (circuit, w, h, margin, maxScale) {
-    const b = app.circuitBounds(circuit);
+    const b = withNotes(app.circuitBounds(circuit), circuit);
     if (!b) return { scale: 22, ox: w / 2, oy: h / 2 };
     const m = margin == null ? 3 : margin;
     const bw = b[2] - b[0] + 2 * m, bh = b[3] - b[1] + 2 * m;
@@ -1379,15 +1393,21 @@
     const R = app.renderer;
     // inset: pixels hidden at the bottom of the circuit area (phone: the panel sheet over it, in a quiz)
     // (right: pixels hidden on the right, the plot windows of a phone held sideways)
-    const inset = (opts && opts.bottom) || 0, insetR = (opts && opts.right) || 0;
+    // (a phone, with a Text block being read over the top of the circuit: the circuit is fitted in what is left under
+    // it, beside the column of zoom buttons)
+    const inset = (opts && opts.bottom) || 0, insetR = Math.max((opts && opts.right) || 0, DCS.notes && DCS.notes.reading() ? 50 : 0);
     // leave room for the chips at the top and the buttons at the bottom
     const v = app.fitView(app.circuit, Math.max(80, R.w - insetR), Math.max(80, R.h - 70 - inset), 3.5);
     v.oy += 30;
     app.view = v;
     // the labels (values, readings) have a fixed size on screen: once drawn, the view is reduced and centred
     // so that they fit too (a few rounds, as their placement depends on the zoom)
-    const b = app.circuitBounds(app.circuit);
-    for (let k = 0; b && R.w > 0 && k < 7; k++) {
+    // (with the Text blocks as they are drawn: a folded one is never drawn small, so its size on the grid depends on
+    // the zoom, and is read again at each round)
+    const b0 = app.circuitBounds(app.circuit);
+    for (let k = 0; R.w > 0 && k < 7; k++) {
+      const b = withNotes(b0, app.circuit);
+      if (!b) break;
       try { R.draw(stateForRender()); } catch (e) { break; }
       let x0 = b[0] * v.scale + v.ox, y0 = b[1] * v.scale + v.oy, x1 = b[2] * v.scale + v.ox, y1 = b[3] * v.scale + v.oy;
       for (const rs of (R.labelRects ? R.labelRects.values() : [])) for (const r of rs) {
@@ -1396,7 +1416,7 @@
       const side = 8;
       // (the bar of chips takes two rows when the simulation controls are there and the screen is narrow)
       const vb = document.getElementById('viewbar'), barH = vb ? vb.offsetTop + vb.offsetHeight : 0;
-      const left = side, right = Math.max(left + 60, R.w - side - insetR), top = Math.max(52, Math.min(barH + 8, R.h / 3)), bottom = Math.max(top + 60, R.h - 64 - inset);
+      const left = side, right = Math.max(left + 60, R.w - side - insetR), top = Math.max(52, Math.min(barH + 8, R.h / 3), DCS.notes ? DCS.notes.topClear(inset) : 0), bottom = Math.max(top + 60, R.h - 64 - inset);
       const f = Math.min(1, (right - left) / Math.max(1, x1 - x0), (bottom - top) / Math.max(1, y1 - y0));
       const wcx = ((x0 + x1) / 2 - v.ox) / v.scale, wcy = ((y0 + y1) / 2 - v.oy) / v.scale;
       const s2 = Math.max(app.minScale, v.scale * (f < 1 ? f * 0.98 : 1));
@@ -1417,6 +1437,7 @@
     lastT = ts;
     if (app.flow && app.settings.animate) for (const s of app.flow.segs) s.phase += s.speed * dt;
     app.renderer.draw(stateForRender());
+    if (DCS.notes) DCS.notes.frame();   // (the Text blocks, drawn over the circuit, follow its view)
     if (app.flow && app.settings.animate) app.requestRender();
     else lastT = 0;
   }
@@ -1451,6 +1472,7 @@
       t.thev = app.thev ? { loadId: app.thev.loadId, a: app.thev.a, b: app.thev.b, side: app.thev.side } : null;
       t.thevPinned = !!app.thevPinned;
       t.sel = Array.from(app.sel);
+      t.fold = app.noteFold;   // (which Text blocks are folded)
     }
   }
   let seenN = 0;
@@ -1463,6 +1485,7 @@
     let c;
     try { c = JSON.parse(t.circuit || EMPTY); } catch (e) { c = JSON.parse(EMPTY); }
     app.loadCircuit(c);
+    if (t.fold) app.noteFold = t.fold;
     app.undoStack = t.undo || []; app.redoStack = t.redo || [];
     if (t.view) { app.view = Object.assign({}, t.view); app.viewChanged(); } else app.fit();
     // the analyses and windows that were open on this circuit
@@ -1542,7 +1565,7 @@
     const t = app.tabs[k];
     let c = null;
     try { c = k === app.tabIdx ? app.circuit : JSON.parse(t.circuit || EMPTY); } catch (e) { /* ignore */ }
-    if (c && c.comps && c.comps.length) {
+    if (c && c.comps && (c.comps.length || (c.notes || []).length)) {
       const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
       const ok = await app.ui.confirm(esc(app.tp('tab_close_confirm', { name: t.name })), { ok: app.tp('dlg_close'), danger: true });
       if (!ok || app.tabs[k] !== t) return;
@@ -1562,7 +1585,7 @@
   };
   // a circuit from the examples, a file or a link: in the current tab when it is empty, else in a new one
   app.openInTab = function (circuit, name) {
-    if (!app.circuit.comps.length && !app.circuit.wires.length) {
+    if (!app.circuit.comps.length && !app.circuit.wires.length && !(app.circuit.notes || []).length) {
       app.loadCircuit(circuit, { fit: true, checkpoint: true });
       if (name) app.renameTab(app.tabIdx, name);
     } else {
@@ -1576,6 +1599,8 @@
     const t = app.tabs[app.tabIdx];
     if (t) { t.circuit = snap(); storeTabs(); }
   }
+  /** A Text block changed: nothing to solve again; it is kept, and the history buttons follow. */
+  app.notesChanged = function () { save(); if (app.ui) app.ui.updateHistory(); app.requestRender(); };
   app.saveSettings = function () { LS.set('dcs.settings', JSON.stringify(app.settings)); };
   app.loadCircuit = function (circuit, opts) {
     opts = opts || {};
@@ -1609,6 +1634,8 @@
     }
     clean.nodeNames = (circuit.nodeNames || []).filter(nn => nn && isFinite(nn.x) && isFinite(nn.y) && nn.name).map(nn => Object.assign({ x: Math.round(nn.x), y: Math.round(nn.y), name: String(nn.name).slice(0, 12) }, nn.tag ? { tag: true } : {}));
     for (const w of circuit.wires) clean.wires.push({ id: String(w.id), x1: Math.round(+w.x1), y1: Math.round(+w.y1), x2: Math.round(+w.x2), y2: Math.round(+w.y2) });
+    // Text blocks (js/notes.js): notes that explain the circuit; the solver never sees them. On half a grid step.
+    { const ns = root.TextNote ? root.TextNote.cleanList(circuit.notes, (v) => Math.round(v * 2) / 2) : []; if (ns.length) clean.notes = ns; }
     // the DC sweep (what is plotted against what)
     const sw = circuit.sweep;
     if (sw && Array.isArray(sw.ys)) {
@@ -1650,7 +1677,7 @@
       if (Object.keys(o).length) clean.sim = o;
     }
     app.circuit = clean;
-    app.sel.clear();
+    app.sel.clear(); app.noteSel = null; app.noteFold = new Map();
     app.prevStates = {}; app.prevV = null;
     app.sim.clear(); C.wave.t = 0;
     app.digReset(); app.dig.paused = true;
@@ -1686,6 +1713,8 @@
       if (sw.lv === true || sw.lv === false) o.s.l = sw.lv ? 1 : 0;
     }
     if (app.circuit.sim) o.m = app.circuit.sim;
+    // the Text blocks: [x, y, width, title, text, 0 when the circuit opens with the block folded]
+    if (app.circuit.notes && app.circuit.notes.length) o.t = app.circuit.notes.map(n => [n.x, n.y, n.w, n.title, n.text].concat(n.open === false ? [0] : []));
     // the phasor diagram, with the components by their place in the list
     const ph = app.circuit.phasor;
     if (ph) {
@@ -1712,6 +1741,7 @@
       if (o.s.l === 0 || o.s.l === 1) out.sweep.lv = !!o.s.l;
     }
     if (o.m) out.sim = o.m;
+    if (Array.isArray(o.t)) out.notes = o.t.filter(a => Array.isArray(a)).map((a, i) => Object.assign({ id: 'n' + (k + 1 + i), x: a[0], y: a[1], w: a[2], title: a[3], text: a[4] }, a[5] === 0 ? { open: false } : {}));
     if (Array.isArray(o.p)) {
       const id = (i) => (out.comps[i] ? out.comps[i].id : null);
       const q = (a) => (Array.isArray(a) ? { q: a } : {});

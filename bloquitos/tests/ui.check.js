@@ -348,7 +348,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   // ---- palette: families two by two, a scrollbar of its own that never hides
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const fam = await ev(() => [...document.querySelectorAll('#palFam button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
-  ok('the five families stand two by two, the fifth across the last row', fam.length === 5 && fam[0][1] === fam[1][1] && fam[2][1] === fam[3][1] && fam[2][1] > fam[0][1] && fam[0][0] === fam[2][0] && fam[1][0] === fam[3][0] && fam[4][1] > fam[2][1] && fam[4][0] === fam[0][0], fam);
+  ok('the six families (five of blocks, and Text) stand two by two, on three rows', fam.length === 6 && fam[0][1] === fam[1][1] && fam[2][1] === fam[3][1] && fam[4][1] === fam[5][1] && fam[2][1] > fam[0][1] && fam[0][0] === fam[2][0] && fam[1][0] === fam[3][0] && fam[4][1] > fam[2][1] && fam[4][0] === fam[0][0] && fam[5][0] === fam[1][0], fam);
   const pbar = () => ev(() => { const b = document.getElementById('palBar'), t = document.getElementById('palThumb'), s = document.getElementById('palStrip'), r = b.getBoundingClientRect(), q = t.getBoundingClientRect(); return { off: b.classList.contains('off'), vis: getComputedStyle(b).visibility, h: r.height, tw: q.width, bw: r.width, tl: q.left - r.left, sl: s.scrollLeft, over: s.scrollWidth - s.clientWidth, y: r.top + r.height / 2, x: q.left + q.width / 2 }; });
   await pg.setViewportSize({ width: 1000, height: 700 }); await wait(300);
   let pb0 = await pbar();
@@ -913,6 +913,133 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pt.click('[data-lang=en]'); await pt.waitForTimeout(200); ok('the language changed during the tour: its text follows', await pt.evaluate(() => /Place a block/.test(document.getElementById('tour').textContent)) === true);
     await pt.click('#tabbar [data-ctab="0"]'); await pt.waitForTimeout(300); ok('another diagram shown: the tour gives way', await pt.evaluate(() => !BQ.tour.state().on && !document.querySelector('.tour, .tourring')) === true);
     await ct.close(); }
+  // ---- the Text block: a note with formatting and equations, to explain a diagram (js/textnote.js, js/notes.js)
+  {
+    await pg.setViewportSize(vp0); await pg.goto(URL); await wait(700);
+    await ev(() => BQ.app.action('new')); await wait(200);
+    const notes = () => ev(() => JSON.parse(JSON.stringify(BQ.app.S.model.notes))), card = (q) => ev((q) => { const e = document.querySelector('#cv .tn' + (q || '')); if (!e) return null; const r = e.getBoundingClientRect(); return { cls: e.className, x: r.left, y: r.top, w: r.width, h: r.height, html: e.innerHTML }; }, q);
+    await pg.click('#palFam [data-fam=txt]'); await wait(80);
+    ok('Text: its family shows one thing to add', await pg.locator('#palStrip [data-palnote]').count() === 1 && await pg.locator('#palStrip [data-pal]').count() === 0);
+    await pg.click('#palStrip [data-palnote]'); await wait(250);
+    let ns = await notes();
+    ok('Text: a click adds a note, unfolded and selected, its form in the panel with the caret in its text', ns.length === 1 && (await card()).cls === 'tn open sel' && await ev(() => BQ.app.S.sel.length === 1 && BQ.app.S.sel[0].n === BQ.app.S.model.notes[0].id && document.activeElement.matches('.tnbloc textarea.tn-src') && !BQ.app.S.place), [ns, await card()]);
+    ok('Text: it is not a block — nothing to simulate, no fault', await ev(() => BQ.app.S.model.blocks.length === 0 && !document.querySelector('#cv [data-b]')));
+    const st0 = await ev(() => document.querySelector('#stat').className + '|' + document.querySelector('#stat .tx').textContent);
+    await pg.fill('.tnbloc [data-tn-f=title]', 'Le modèle'); await wait(60);
+    await pg.fill('.tnbloc textarea.tn-src', 'Un **ressort** : <b>x</b>\n\n$$ m\\,\\ddot{x} = -k\\,x $$\n\n- voir [le site](https://ferrucci-lab.com)\n- et [ceci](javascript:alert(1))'); await wait(150);
+    let c = await card();
+    ok('Text: what is typed shows on the card at once — bold, a centred equation, a list', /<b class="tn-t">Le modèle<\/b>/.test(c.html) && /<b>ressort<\/b>/.test(c.html) && /class="tn-eq"><span class="katex-display">/.test(c.html) && /<ul><li>/.test(c.html), c.html.slice(0, 300));
+    ok('Text: HTML typed in a note is text, a link goes to https only and opens apart', /&lt;b&gt;x&lt;\/b&gt;/.test(c.html) && await ev(() => { const a = [...document.querySelectorAll('#cv .tn a')]; return a.length === 1 && a[0].href === 'https://ferrucci-lab.com/' && a[0].target === '_blank' && /noopener/.test(a[0].rel); }));
+    ok('Text: typing computes nothing, and reports nothing', await ev(() => document.querySelector('#stat').className + '|' + document.querySelector('#stat .tx').textContent) === st0);
+    // one text per language
+    await pg.click('.tnbloc [data-tn-lang=en]'); await wait(100);
+    ok('Text: another language starts empty, and the card shows the text of the first until it is written', await pg.inputValue('.tnbloc textarea.tn-src') === '' && /ressort/.test((await card()).html));
+    await pg.fill('.tnbloc textarea.tn-src', 'A **spring**.'); await wait(120);
+    ns = await notes();
+    ok('Text: each language keeps its own text', ns[0].text.en === 'A **spring**.' && /ressort/.test(ns[0].text.fr) && /<b>spring<\/b>/.test((await card()).html), ns[0].text);
+    await pg.click('.tnbloc [data-tn-lang=fr]'); await wait(100);
+    // the buttons of the form
+    await pg.fill('.tnbloc textarea.tn-src', 'abc'); await ev(() => { const t = document.querySelector('.tnbloc textarea.tn-src'); t.focus(); t.setSelectionRange(0, 3); });
+    await pg.click('.tnbloc [data-tn-tool=b]'); await wait(80);
+    ok('Text: the button « bold » wraps the selection, which stays selected', await pg.inputValue('.tnbloc textarea.tn-src') === '**abc**' && await ev(() => { const t = document.querySelector('.tnbloc textarea.tn-src'); return document.activeElement === t && t.selectionStart === 2 && t.selectionEnd === 5; }));
+    await pg.fill('.tnbloc textarea.tn-src', ''); await pg.click('.tnbloc [data-tn-tool=eq]'); await wait(80);
+    ok('Text: the button « equation » on an empty line writes a centred one', /^\$\$ .+ \$\$$/.test(await pg.inputValue('.tnbloc textarea.tn-src')) && /katex-display/.test((await card()).html));
+    await pg.fill('.tnbloc textarea.tn-src', 'Un **ressort** de raideur $k$.'); await wait(100);
+    // undo: what is typed in a row is one step
+    await ev(() => BQ.app.action('undo')); await wait(120);
+    ok('Text: undo takes back what was typed last, in one step', (await notes())[0].text.fr !== 'Un **ressort** de raideur $k$.' && (await notes()).length === 1);
+    await ev(() => BQ.app.action('redo')); await wait(120);
+    ok('Text: and redo brings it back', (await notes())[0].text.fr === 'Un **ressort** de raideur $k$.');
+    // moved with the mouse, on the grid; its width by its right edge
+    c = await card(); const n0 = (await notes())[0];
+    await drag([c.x + 60, c.y + 16], [c.x + 60 + 83, c.y + 16 + 47]);
+    let n1 = (await notes())[0], c1 = await card();
+    ok('Text: dragged by its title, it moves on the grid of the diagram', n1.x % 10 === 0 && n1.y % 10 === 0 && Math.abs(c1.x - c.x - 83) < 8 && Math.abs(c1.y - c.y - 47) < 8 && (n1.x !== n0.x || n1.y !== n0.y), [n0, n1]);
+    const edge = await ev(() => { const r = document.querySelector('#cv .tn [data-tn-act=resize]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await drag(edge, [edge[0] + 90, edge[1]]);
+    const n2 = (await notes())[0];
+    ok('Text: its right edge sets its width', n2.w > n1.w + 60 && n2.w % 10 === 0 && Math.abs((await card()).w - c1.w - 90) < 14, [n1.w, n2.w]);
+    await ev(() => BQ.app.action('undo')); await wait(100);
+    ok('Text: a change of width is undone', (await notes())[0].w === n1.w);
+    // it follows the view
+    const v0 = await ev(() => BQ.editor.view()), p0 = await card();
+    await pg.mouse.move(p0.x + 40, p0.y + 60); await pg.mouse.wheel(0, -240); await wait(200);
+    const v1 = await ev(() => BQ.editor.view()), p1 = await card();
+    ok('Text: the wheel over a note zooms the diagram, and the note with it', v1.k > v0.k * 1.05 && Math.abs(p1.w / p0.w - v1.k / v0.k) < 0.02, [v0.k, v1.k, p0.w, p1.w]);
+    await ev(() => BQ.editor.fit()); await wait(200);
+    ok('Text: a diagram of notes only is brought into view whole', await ev(() => { const r = document.querySelector('#cv .tn').getBoundingClientRect(), c = document.querySelector('#cv').getBoundingClientRect(); return r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom; }));
+    // folded into an icon, and back
+    await pg.click('#cv .tn [data-tn-act=fold]'); await wait(120);
+    c = await card();
+    ok('Text: its button folds it into an icon with its title', c.cls === 'tn min sel' && c.w < 80 && Math.abs(c.w - c.h) < 1 && /tn-lab[^>]*>Le modèle</.test(c.html) && (await notes())[0].open === undefined, c);
+    await pg.click('#cv .tn [data-tn-act=unfold]'); await wait(120);
+    ok('Text: a click on the icon unfolds it', (await card()).cls === 'tn open sel' && /ressort/.test((await card()).html));
+    await pg.click('#cv .tn [data-tn-act=fold]'); await wait(100);
+    c = await card(); await drag([c.x + 14, c.y + 14], [c.x + 14 + 60, c.y + 14 + 30]);
+    ok('Text: the icon is dragged too, and a drag does not unfold it', (await card()).cls === 'tn min sel' && (await notes())[0].x !== n1.x);
+    await pg.click('#cv .tn [data-tn-act=unfold]'); await wait(100);
+    // « unfolded when the file is opened »
+    await ev(() => BQ.app.openNote(BQ.app.S.model.notes[0].id)); await wait(100);
+    ok('Text: the box « unfolded when the file is opened » is ticked for a new note', await pg.isChecked('.tnbloc [data-tn-f=open]'));
+    await pg.uncheck('.tnbloc [data-tn-f=open]'); await wait(100);
+    ok('Text: unticked, the note is saved as one that opens folded — and stays as it is on screen', (await notes())[0].open === false && (await card()).cls === 'tn open sel');
+    // a block added beside it: the note takes no part in the diagram
+    await pal('src', 0);
+    ok('Text: while a block is being put down, the notes let the pointer through', await ev(() => document.querySelector('#cv .tn-layer').classList.contains('pass') && getComputedStyle(document.querySelector('#cv .tn')).pointerEvents === 'none'));
+    await pg.keyboard.press('Escape'); await wait(80);
+    ok('Text: and take it again after', await ev(() => { BQ.editor.render(); return !document.querySelector('#cv .tn-layer').classList.contains('pass'); }));
+    // saved with the diagram: the file, the share link, another tab
+    const link = await ev(() => BQ.app.shareLink());
+    const back = await ev(async (link) => { location.hash = link.split('#')[1]; const m = await BQ.app.fromHash(); history.replaceState(null, '', location.href.split('#')[0]); return BQ.app.normalize(m).notes; }, link);
+    ok('Text: the share link carries the notes', JSON.stringify(back) === JSON.stringify(await notes()), back);
+    ok('Text: a note read from a file keeps only what a note may hold', await ev(() => { const m = BQ.app.normalize({ blocks: [], wires: [], notes: [{ id: 'n1', x: 12.4, y: 7, w: 5000, title: { fr: 'a', zz: 'b' }, text: 'c', open: false, onclick: 'x' }, 'junk'] }); return JSON.stringify(m.notes) === JSON.stringify([{ id: 'n1', x: 12, y: 7, w: 720, title: { fr: 'a' }, text: 'c', open: false }]); }));
+    // duplicate, delete, with the keys
+    await ev(() => { document.activeElement.blur(); BQ.app.select({ n: BQ.app.S.model.notes[0].id }); }); await wait(60);
+    await pg.keyboard.press('Control+d'); await wait(120);
+    ns = await notes();
+    ok('Text: Ctrl+D duplicates the selected note, beside it', ns.length === 2 && ns[1].id !== ns[0].id && ns[1].text.fr === ns[0].text.fr && (ns[1].x !== ns[0].x || ns[1].y !== ns[0].y) && await ev(() => BQ.app.S.sel[0].n === BQ.app.S.model.notes[1].id));
+    await pg.keyboard.press('Delete'); await wait(120);
+    ok('Text: Delete removes it', (await notes()).length === 1);
+    await ev(() => BQ.app.action('undo')); await wait(100);
+    ok('Text: and undo brings it back', (await notes()).length === 2);
+    await ev(() => BQ.app.action('undo')); await wait(100);
+    // the language of the page: the card follows
+    await pg.click('[data-lang=en]'); await wait(200);
+    ok('Text: in English the card shows the English text, and the title of the language that has one', /<b>spring<\/b>/.test((await card()).html) && /Le modèle/.test((await card()).html));
+    await pg.click('[data-lang=es]'); await wait(200);
+    ok('Text: in a language without a text of its own, the first one written', /spring|ressort/.test((await card()).html));
+    await pg.click('[data-lang=fr]'); await wait(200);
+    // the examples: explained by notes
+    await pg.goto(URL + '?ex=msd'); await wait(900);
+    ok('Text: the first example opens with its explanation unfolded and « À essayer » folded', await ev(() => { const n = BQ.app.S.model.notes, c = [...document.querySelectorAll('#cv .tn')]; return n.length === 2 && c.length === 2 && c[0].classList.contains('open') && c[1].classList.contains('min') && !!c[0].querySelector('.katex-display') && /À essayer/.test(c[1].textContent); }));
+    ok('Text: the notes of an example are inside the view, clear of the blocks', await ev(() => { const cv = document.querySelector('#cv').getBoundingClientRect(), bs = [...document.querySelectorAll('#diag [data-b] .shape')].map((e) => e.getBoundingClientRect()); return [...document.querySelectorAll('#cv .tn')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= cv.left && r.right <= cv.right && r.top >= cv.top && r.bottom <= cv.bottom && !bs.some((b) => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top); }); }));
+    ok('Text: the simulation of the example is what it was', await ev(() => { const r = BQ.app.shown(); return !!(r && r.res && r.res.t.length > 10) && !/err|bad|warn/.test(document.querySelector('#stat').className); }), await ev(() => document.querySelector('#stat').className));
+    await pg.click('#cv .tn.min [data-tn-act=unfold]'); await wait(150);
+    ok('Text: « À essayer » unfolds over the diagram at a click', await ev(() => document.querySelectorAll('#cv .tn.open').length === 2));
+    await pg.goto(URL + '?ex=msd'); await wait(700);
+    ok('Text: what was unfolded is not saved — opened again, the example is as it was written', await ev(() => document.querySelectorAll('#cv .tn.open').length === 1));
+    // a phone: the notes are a row of chips over the top of the diagram — which keeps all its room — and a note is
+    // read as a sheet under them
+    await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
+    ok('Text, phone: the notes of an example are chips with their titles, big enough for a finger, none on the diagram', await ev(() => { const c = [...document.querySelectorAll('#cv .tn-sheet .tn-chip')]; return c.length === 2 && c.every((e) => e.getBoundingClientRect().height >= 30 && e.getBoundingClientRect().width >= 60) && /Le modèle/.test(c[0].textContent) && /À essayer/.test(c[1].textContent) && !document.querySelector('#cv .tn-layer .tn') && !document.querySelector('#cv .tn-sheet .tn-b'); }), await ev(() => [...document.querySelectorAll('#cv .tn-sheet .tn-chip')].map((e) => e.textContent)));
+    ok('Text, phone: the chips are clear of the state of the simulation, of the button « Tracés » and of the blocks', await ev(() => { const R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; const cs = [...document.querySelectorAll('#cv .tn-sheet .tn-chip')].map(R), others = [...document.querySelectorAll('#cv .statrow button, #cv #plotsBtn, #cv .zoomb button, #diag [data-b] .shape')].filter((e) => e.getBoundingClientRect().width).map(R); return cs.every((c) => !others.some((q) => hit(c, q))); }));
+    const kPhone = await ev(() => BQ.editor.view().k);
+    await ev(() => { const m = JSON.parse(JSON.stringify(BQ.app.S.model)); m.notes = []; BQ.app.S.model.notes = []; BQ.editor.render(); BQ.editor.fit(); }); await wait(150);
+    ok('Text, phone: the diagram is as large as without its notes, but for the height of the row of chips', await ev((k) => { const k0 = BQ.editor.view().k; return k <= k0 + 1e-6 && k > 0.86 * k0; }, kPhone), [kPhone, await ev(() => BQ.editor.view().k)]);
+    await pg.goto(URL + '?ex=msd'); await wait(900);
+    await pg.click('#cv .tn-sheet .tn-chip >> nth=0'); await wait(200);
+    ok('Text, phone: a tap on a chip shows the note over the top of the diagram, as wide as the screen but for the zoom buttons', await ev(() => { const s = document.querySelector('#cv .tn-sheet'), card = s && s.querySelector('.tn.open'), cv = document.querySelector('#cv').getBoundingClientRect(); if (!card) return false; const r = card.getBoundingClientRect(), d = s.querySelector('.tn-dock').getBoundingClientRect(), z = document.querySelector('#cv .zoomb').getBoundingClientRect(); return r.width > cv.width - 80 && r.right <= z.left && r.top >= d.bottom && r.bottom <= cv.bottom && !!card.querySelector('.katex') && s.querySelectorAll('.tn-chip[data-tn-on]').length === 1; }));
+    ok('Text, phone: the panel goes down to leave it room, and the diagram is brought into view under the note', await ev(() => { const card = document.querySelector('#cv .tn-sheet .tn.open').getBoundingClientRect(), cv = document.querySelector('#cv').getBoundingClientRect(), bs = [...document.querySelectorAll('#diag [data-b] .shape')].map((e) => e.getBoundingClientRect()); return BQ.app.S.sheet === 'min' && bs.length > 3 && bs.every((b) => b.top >= card.bottom && b.bottom <= cv.bottom && b.left >= cv.left && b.right <= cv.right); }), await ev(() => BQ.app.S.sheet));
+    await pg.click('#cv .tn-sheet .tn-chip >> nth=1'); await wait(200);
+    ok('Text, phone: another chip shows the other note — one at a time', await ev(() => { const s = document.querySelector('#cv .tn-sheet'); return s.querySelectorAll('.tn.open').length === 1 && /À essayer/.test(s.querySelector('.tn.open .tn-t').textContent) && s.querySelector('.tn-chip[data-tn-on]') === s.querySelectorAll('.tn-chip')[1]; }));
+    await pg.click('#cv .tn-sheet .tn-chip >> nth=1'); await wait(200);
+    ok('Text, phone: the chip of the note that is read puts it away', await ev(() => !document.querySelector('#cv .tn-sheet .tn.open') && !document.querySelector('#cv .tn-sheet .tn-chip[data-tn-on]')));
+    await pg.click('#cv .tn-sheet .tn-chip >> nth=0'); await wait(150);
+    await pg.click('#cv .tn-sheet .tn.open [data-tn-act=fold]'); await wait(150);
+    ok('Text, phone: and so does the button of the note', await ev(() => !document.querySelector('#cv .tn-sheet .tn.open') && document.querySelectorAll('#cv .tn-sheet .tn-chip').length === 2));
+    ok('Text, phone: the note put away, the diagram takes the whole height again', await ev(() => { const d = document.querySelector('#cv .tn-dock').getBoundingClientRect(), cv = document.querySelector('#cv').getBoundingClientRect(), bs = [...document.querySelectorAll('#diag [data-b] .shape')].map((e) => e.getBoundingClientRect()), top = Math.min(...bs.map((b) => b.top)), bot = Math.max(...bs.map((b) => b.bottom)); return top >= d.bottom && Math.abs((top + bot) / 2 - (d.bottom + cv.bottom - 58) / 2) < 60; }));
+    await pg.setViewportSize(vp0);
+  }
   }
   if (part(3)) {   // ======== part 3 of 3
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
@@ -1190,9 +1317,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('the constant is the second source, after the step, in the palette and in the editor of a source', await ev(async () => { const A = BQ.app; A.S.family = 'src'; A.renderPalette(); const pal = [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim()); A.select({ b: A.S.model.blocks.find((x) => x.type === 'src').id }, { open: true }); await new Promise((f) => setTimeout(f, 250)); const kinds = [...document.querySelectorAll('#pbody .kinds [data-kind]')].map((b) => b.dataset.kind); return /chelon/.test(pal[0]) && /Constante/.test(pal[1]) && kinds[0] === 'echelon' && kinds[1] === 'constante' && kinds.length === 9 && pal.length === 9 && kinds[7] === 'bruit' && kinds[8] === 'formule'; }), await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim())));
   // ---- computer: the four families are one rectangle cut in four, flush with the edges of the palette
   await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd'); await wait(900);
-  ok('the families fill the left end of the palette, from its top edge to its bottom edge, in two columns: four equal cells and the fifth family across the last row', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')].map((b) => b.getBoundingClientRect()), near = (a, b) => Math.abs(a - b) <= 1.5; return bs.length === 5 && near(f.left, pal.left) && near(f.top, pal.top) && near(f.bottom, pal.bottom) && near(bs[0].width, bs[1].width) && near(bs[0].height, bs[2].height) && near(bs[0].height, bs[4].height) && near(bs[0].height * 3, f.height) && near(bs[0].width * 2, f.width - 1) && near(bs[4].width, f.width - 1) && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && document.querySelector('#palStrip').getBoundingClientRect().left >= f.right; }), await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(); return [pal.left, pal.top, pal.bottom, f.left, f.top, f.bottom, f.width, [...document.querySelectorAll('#palFam button')].map((b) => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])]; }));
+  ok('the families fill the left end of the palette, from its top edge to its bottom edge, in two columns: six equal cells', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')].map((b) => b.getBoundingClientRect()), near = (a, b) => Math.abs(a - b) <= 1.5; return bs.length === 6 && near(f.left, pal.left) && near(f.top, pal.top) && near(f.bottom, pal.bottom) && near(bs[0].width, bs[1].width) && near(bs[0].height, bs[2].height) && near(bs[0].height, bs[4].height) && near(bs[0].height * 3, f.height) && near(bs[0].width * 2, f.width - 1) && near(bs[4].width, bs[5].width) && near(bs[4].width, bs[0].width) && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && document.querySelector('#palStrip').getBoundingClientRect().left >= f.right; }), await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(); return [pal.left, pal.top, pal.bottom, f.left, f.top, f.bottom, f.width, [...document.querySelectorAll('#palFam button')].map((b) => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])]; }));
   await pg.setViewportSize({ width: 393, height: 760 }); await wait(300);
-  ok('on a phone too: one rectangle cut in cells, flush with the edges of the palette, square corners, no name cut', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')]; return Math.abs(f.left - pal.left) < 0.6 && f.top - pal.top < 1.6 && Math.abs(pal.bottom - f.bottom) < 0.6 && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && bs.length === 5 && bs.every((b) => b.scrollWidth <= b.clientWidth + 1) && Math.abs(bs[0].getBoundingClientRect().height - bs[2].getBoundingClientRect().height) < 1.5 && Math.abs(bs[4].getBoundingClientRect().width - f.width) < 2; }));
+  ok('on a phone too: one rectangle cut in cells, flush with the edges of the palette, square corners, no name cut', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')]; return Math.abs(f.left - pal.left) < 0.6 && f.top - pal.top < 1.6 && Math.abs(pal.bottom - f.bottom) < 0.6 && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && bs.length === 6 && bs.every((b) => b.scrollWidth <= b.clientWidth + 1) && Math.abs(bs[0].getBoundingClientRect().height - bs[2].getBoundingClientRect().height) < 1.5 && Math.abs(bs[4].getBoundingClientRect().width + bs[5].getBoundingClientRect().width - f.width) < 2; }));
   await pg.setViewportSize(vp0); await wait(200);
   // ---- Laplace style: in 1/s the bar is as far from the 1 as from the s
   await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd'); await wait(900);

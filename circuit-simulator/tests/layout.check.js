@@ -181,6 +181,110 @@ const SCREENS = [
     if (bad) throw new Error(bad);
   }, '#modal'],
   ['quiz chooser', async (pg) => { await click(pg, '#quizBtn'); }, '#modal'],
+  // (Text blocks: notes with formatting and equations that explain a circuit — js/textnote.js, js/notes.js. A new
+  // one: written, shown, folded, undone, carried by the share link; the solver never sees it)
+  ['text block, a new one and its form', async (pg) => {
+    await example(pg, 'mesh');
+    const phone = await pg.evaluate(() => matchMedia('(max-width: 899px), (max-height: 520px)').matches);
+    const before = await pg.evaluate(() => JSON.stringify([DCS.app.issues().length, DCS.app.circuit.comps.length, DCS.app.circuit.wires.length, JSON.stringify(DCS.app.result && DCS.app.result.v)]));
+    await click(pg, '#palTools [data-tool=text]'); await pg.waitForTimeout(250);
+    let bad = await pg.evaluate((phone) => {
+      const a = DCS.app, ns = a.circuit.notes || [];
+      if (ns.length !== 1 || a.noteSel !== ns[0].id || a.sel.size || a.tool !== 'select') return 'not added and selected: ' + JSON.stringify([ns.length, a.noteSel, a.tool]);
+      if (ns[0].x * 2 % 1 || ns[0].y * 2 % 1) return 'not on the grid: ' + ns[0].x + ', ' + ns[0].y;
+      if (!document.querySelector(phone ? '#stage > .tn-sheet .tn.open.sel' : '#stage > .tn-layer .tn.sel')) return 'no card on the circuit';
+      if (phone && (document.querySelector('#stage > .tn-layer .tn') || !document.querySelector('#stage > .tn-sheet .tn-chip[data-tn-on]'))) return 'a phone: the note is a chip over the circuit, not a card on it';
+      if (phone) return '';
+      // (clear of the circuit: it is put where nothing is drawn)
+      const r = document.querySelector('#stage > .tn-layer .tn').getBoundingClientRect(), cv = document.getElementById('cv').getBoundingClientRect(), v = a.view;
+      const hit = a.circuit.comps.some(c => { const b = DCS.comp.bounds(c), x0 = cv.left + b[0] * v.scale + v.ox, x1 = cv.left + b[2] * v.scale + v.ox, y0 = cv.top + b[1] * v.scale + v.oy, y1 = cv.top + b[3] * v.scale + v.oy; return x0 < r.right && x1 > r.left && y0 < r.bottom && y1 > r.top; });
+      if (hit) return 'the new note is put over a component';
+      return '';
+    }, phone);
+    if (bad) throw new Error(bad);
+    if (phone) await pg.evaluate(() => DCS.notes.edit(DCS.app.noteSel));
+    await pg.fill('#pane-props [data-tn-f=title]', 'Mailles'); 
+    await pg.fill('#pane-props textarea.tn-src', 'Deux **mailles** : <i>x</i>\n\n$$ \\sum_k v_k = 0 $$\n\n- [site](https://ferrucci-lab.com)\n- [non](javascript:alert(1))');
+    await pg.waitForTimeout(200);
+    bad = await pg.evaluate(async ([before, phone]) => {
+      const a = DCS.app, n = a.circuit.notes[0], box = phone ? document.querySelector('#stage > .tn-sheet') : document.querySelector('#stage > .tn-layer .tn'), h = box.innerHTML;
+      if (n.title[DCS.i18n.getLang()] !== 'Mailles' || !/mailles/.test(n.text[DCS.i18n.getLang()])) return 'not stored in the language of the page: ' + JSON.stringify(n);
+      if (!/<b>mailles<\/b>/.test(h) || !/katex-display/.test(h) || !/&lt;i&gt;x&lt;\/i&gt;/.test(h)) return 'the card does not show what was typed: ' + h.slice(0, 200);
+      const as = [...box.querySelectorAll('a')];
+      if (as.length !== 1 || as[0].protocol !== 'https:' || as[0].target !== '_blank') return 'links: ' + as.map(x => x.href).join(' ');
+      if (JSON.stringify([a.issues().length, a.circuit.comps.length, a.circuit.wires.length, JSON.stringify(a.result && a.result.v)]) !== before) return 'the circuit, its solution or its faults changed';
+      // the share link and the file carry it
+      const link = await a.shareLink(), tabs = a.tabs.length, k0 = a.tabIdx;
+      if (!(await a.openShared(link)) || a.tabs.length !== tabs + 1) return 'the share link did not open';
+      const m = a.circuit.notes;
+      if (!m || m.length !== 1 || JSON.stringify([m[0].x, m[0].y, m[0].w, m[0].title, m[0].text]) !== JSON.stringify([n.x, n.y, n.w, n.title, n.text])) return 'the share link lost the note: ' + JSON.stringify(m);
+      a.loadCircuit({ comps: [], wires: [] }); await a.closeTab(a.tabIdx); a.switchTab(k0);
+      if (a.tabs.length !== tabs || (a.circuit.notes || []).length !== 1) return 'back on its tab, the note is not there';
+      return '';
+    }, [before, phone]);
+    if (bad) throw new Error(bad);
+  }, 'body', async (pg) => {
+    // (left as it was: the note folded, unfolded, undone)
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, id = (a.circuit.notes || [{}])[0].id;
+      if (!id) return 'the note is gone (closing the shared tab lost it)';
+      const phone = matchMedia('(max-width: 899px), (max-height: 520px)').matches;
+      DCS.notes.setOpen(id, false); DCS.notes.frame();
+      if (phone ? document.querySelector('#stage > .tn-sheet .tn.open') || !document.querySelector('#stage > .tn-sheet .tn-chip') : !document.querySelector('#stage > .tn-layer .tn.min')) return 'not folded into an icon';
+      DCS.notes.setOpen(id, true); DCS.notes.frame();
+      a.select([]); if (a.noteSel) return 'still selected after another selection';
+      DCS.notes.select(id); a.deleteSel();
+      if ((a.circuit.notes || []).length) return 'Delete did not remove it';
+      a.undo(); if ((a.circuit.notes || []).length !== 1) return 'undo did not bring it back';
+      while (a.undoStack.length) a.undo();
+      if ((a.circuit.notes || []).length) return 'undone to the start, the note is still there';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+  }],
+  // (an example explained by its notes: the explanation unfolded on a wide screen, icons on a phone; everything in
+  // view, the note clear of the circuit)
+  ['example with its text blocks', async (pg) => {
+    const scale0 = await pg.evaluate(() => { const a = DCS.app, c = DCS.examples.get('divider'); delete c.notes; a.loadCircuit(c, { fit: true }); return null; }).then(() => pg.waitForTimeout(200)).then(() => pg.evaluate(() => DCS.app.view.scale));
+    await example(pg, 'divider'); await pg.waitForTimeout(250);
+    const bad = await pg.evaluate((scale0) => {
+      const a = DCS.app, phone = matchMedia('(max-width: 899px), (max-height: 520px)').matches, cs = [...document.querySelectorAll('#stage > .tn-layer .tn')], chips = [...document.querySelectorAll('#stage > .tn-sheet .tn-chip')];
+      const R = (e) => e.getBoundingClientRect(), hit = (p, q) => p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1;
+      const st = R(document.getElementById('stage')), v = a.view, cv = R(document.getElementById('cv'));
+      const comps = a.circuit.comps.map((q) => { const b = DCS.comp.bounds(q); return { name: q.name, left: cv.left + b[0] * v.scale + v.ox, right: cv.left + b[2] * v.scale + v.ox, top: cv.top + b[1] * v.scale + v.oy, bottom: cv.top + b[3] * v.scale + v.oy }; });
+      if ((a.circuit.notes || []).length !== 2) return 'notes: ' + (a.circuit.notes || []).length;
+      for (const n of a.circuit.notes) for (const l of ['en', 'fr', 'es']) if (!n.title[l] || !n.text[l]) return 'no ' + l + ' text';
+      if (!a.result) return 'not solved';
+      if (phone) {
+        // a phone: two chips over the top of the circuit, nothing on it, the circuit as large as without notes
+        if (cs.length || chips.length !== 2 || document.querySelector('#stage > .tn-sheet .tn.open')) return 'a phone: not two chips, folded: ' + cs.length + ', ' + chips.length;
+        for (const c of chips.map(R)) {
+          if (c.height < 30) return 'a chip too small for a finger: ' + c.height;
+          if (c.left < st.left || c.top < st.top || c.bottom > st.bottom) return 'a chip out of view';
+          for (const q of comps) if (hit(c, q)) return 'a chip over ' + q.name;
+          for (const z of document.querySelectorAll('#viewbar > *, #stage .zoombar button, #stage .histbar button, #stage .status')) if (z.offsetWidth && hit(c, R(z))) return 'a chip under ' + (z.id || z.className);
+        }
+        if (Math.abs(a.view.scale - scale0) > 0.12 * scale0) return 'the notes make the circuit smaller on a phone: ' + a.view.scale.toFixed(1) + ' for ' + scale0.toFixed(1);
+        return '';
+      }
+      if (cs.length !== 2 || !(cs.some(c => c.classList.contains('open') && c.querySelector('.katex-display')) && cs.some(c => c.classList.contains('min')))) return 'not as it should open: ' + cs.map(c => c.className).join(' | ');
+      for (const c of cs) {
+        const r = R(c);
+        if (r.left < st.left || r.right > st.right || r.top < st.top || r.bottom > st.bottom) return 'a note is out of view: ' + JSON.stringify(r);
+        for (const q of comps) if (hit(r, q)) return 'a note over ' + q.name;
+      }
+      return '';
+    }, scale0);
+    if (bad) throw new Error(bad);
+    // (the folded one unfolds at a click — on a phone: a sheet under the chips, over the top of the circuit)
+    const phone = await pg.evaluate(() => matchMedia('(max-width: 899px), (max-height: 520px)').matches);
+    await pg.click(phone ? '#stage > .tn-sheet .tn-chip >> nth=1' : '#stage > .tn-layer .tn.min [data-tn-act=unfold]'); await pg.waitForTimeout(200);
+    const bad2 = await pg.evaluate((phone) => {
+      if (phone) { const s = document.querySelector('#stage > .tn-sheet'), c = s && s.querySelector('.tn.open'); return c && c.querySelector('.tn-b') && s.querySelectorAll('.tn-chip[data-tn-on]').length === 1 ? '' : 'no sheet over the circuit'; }
+      return document.querySelectorAll('#stage > .tn-layer .tn.open').length === 2 ? '' : 'not unfolded';
+    }, phone);
+    if (bad2) throw new Error(bad2);
+  }, 'body'],
   ['file menu', async (pg) => { await click(pg, '#fileBtn'); }, 'body'],
   ['help reference', async (pg) => { await pg.evaluate(() => DCS.app.ui.openModal(DCS.app.t('help_title'), DCS.app.t('help_html'))); }, '#modal'],
   ['help tour', async (pg) => { await click(pg, '#helpBtn'); }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.tour && DCS.app.ui.tour.close && DCS.app.ui.tour.close()); }],

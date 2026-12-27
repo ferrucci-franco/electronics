@@ -1,0 +1,87 @@
+/* Text block (js/textnote.js): the card on the diagram, its icon, and the form that edits it.
+ * The same file in Bloquitos and in the circuit simulator; each app gives the colours:
+ *   --tn-bg (card)  --tn-fg (text)  --tn-soft (title bar, fields)  --tn-line (borders)  --tn-muted  --tn-accent */
+.tn-layer{position:absolute; left:0; top:0; width:0; height:0; transform-origin:0 0; pointer-events:none}
+.tn{position:absolute; box-sizing:border-box; pointer-events:auto; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  color:var(--tn-fg, #1c2330); font:13px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor:grab}
+/* (while a block is being put down or a wire drawn, the notes let the pointer through to the diagram) */
+.tn-layer.pass .tn{pointer-events:none}
+.tn.locked{cursor:default}
+.tn *{box-sizing:border-box}
+.tn.open{background:var(--tn-bg, #fff); border:1px solid var(--tn-line, #d5dbe5); border-radius:10px; box-shadow:0 2px 10px rgba(0, 0, 0, .10)}
+.tn.open.sel{outline:2px solid var(--tn-accent, #2563eb); outline-offset:1px}
+.tn-h{display:flex; align-items:center; gap:6px; min-height:36px; padding:4px 5px 4px 10px; background:var(--tn-soft, #f1f4f9); border-bottom:1px solid var(--tn-line, #d5dbe5); border-radius:9px 9px 0 0}
+.tn-h > svg{flex:none; width:16px; height:16px; color:var(--tn-accent, #2563eb)}
+.tn-t{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; font-size:13px}
+.tn-h button{flex:none; display:grid; place-items:center; width:28px; height:28px; padding:0; border:0; border-radius:7px; background:transparent; color:var(--tn-muted, #5b6677); cursor:pointer}
+.tn-h button:hover{background:color-mix(in srgb, var(--tn-accent, #2563eb) 14%, transparent); color:var(--tn-accent, #2563eb)}
+.tn-h button:active{transform:scale(.92)}
+.tn-h button svg{width:16px; height:16px}
+.tn-b{padding:8px 12px 10px; overflow-wrap:anywhere}
+.tn-b p{margin:0 0 7px}
+.tn-b ul, .tn-b ol{margin:0 0 7px; padding-left:20px}
+.tn-b li{margin:1px 0}
+.tn-b h4, .tn-b h5, .tn-b h6{margin:3px 0 6px; line-height:1.3; font-weight:700}
+.tn-b h4{font-size:15px} .tn-b h5{font-size:14px} .tn-b h6{font-size:13px; color:var(--tn-muted, #5b6677)}
+.tn-b hr{border:0; border-top:1px solid var(--tn-line, #d5dbe5); margin:8px 0}
+.tn-b > :last-child{margin-bottom:0}
+.tn-b .tn-eq{margin:8px 0 9px; text-align:center; font-size:15px; overflow-x:auto; overflow-y:hidden; padding:1px 0}
+.tn-b .tn-eq .katex-display{margin:0}
+.tn-b code, .tn-t code{font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background:var(--tn-soft, #f1f4f9); border-radius:4px; padding:1px 4px}
+.tn-b a{color:var(--tn-accent, #2563eb); cursor:pointer}
+.tn-none{color:var(--tn-muted, #5b6677); font-style:italic}
+/* the right edge: the width */
+.tn-rs{position:absolute; top:12px; bottom:12px; right:-7px; width:14px; cursor:ew-resize}
+.tn.sel .tn-rs::after{content:''; position:absolute; left:5px; top:50%; width:4px; height:28px; margin-top:-14px; border-radius:2px; background:var(--tn-accent, #2563eb)}
+/* folded: an icon with its title under it, as the name of a block */
+.tn.min{width:40px; height:40px; transform-origin:0 0}
+.tn-ico{display:grid; place-items:center; width:40px; height:40px; padding:0; border-radius:10px; border:1.6px solid var(--tn-accent, #2563eb); cursor:pointer;
+  background:color-mix(in srgb, var(--tn-accent, #2563eb) 10%, var(--tn-bg, #fff)); color:var(--tn-accent, #2563eb); transition:transform .08s}
+.tn-ico:hover{background:color-mix(in srgb, var(--tn-accent, #2563eb) 20%, var(--tn-bg, #fff))}
+.tn-ico:active{transform:scale(.93)}
+.tn-ico svg{width:22px; height:22px}
+.tn.min.sel .tn-ico{box-shadow:0 0 0 2.5px color-mix(in srgb, var(--tn-accent, #2563eb) 45%, transparent)}
+.tn-lab{position:absolute; left:50%; top:43px; transform:translateX(-50%); max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; line-height:1.3; color:var(--tn-muted, #5b6677)}
+/* a phone: the unfolded note lies over the top of the diagram */
+.tn-sheet{position:absolute; left:8px; right:8px; top:8px; max-height:calc(100% - 16px); display:flex; flex-direction:column; gap:6px; pointer-events:none}
+/* (a phone: the notes as a row of chips over the top of the diagram; the one that is read, under them) */
+.tn-dock{flex:none; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding:1px}
+.tn-dock::-webkit-scrollbar{display:none}
+.tn-chip{flex:none; pointer-events:auto; touch-action:pan-x; display:inline-flex; align-items:center; gap:5px; height:32px; max-width:190px; padding:0 11px 0 8px; margin:0; border-radius:16px;
+  border:1px solid var(--tn-line, #d5dbe5); background:var(--tn-bg, #fff); color:var(--tn-fg, #1c2330); font:600 12.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor:pointer;
+  box-shadow:0 1px 4px rgba(0, 0, 0, .10); -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none}
+.tn-chip svg{flex:none; width:16px; height:16px; color:var(--tn-accent, #2f6fde)}
+.tn-chip span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.5}
+.tn-chip[data-tn-on]{border-color:var(--tn-accent, #2f6fde); background:var(--tn-soft, #eef3fb)}
+.tn-chip:active{transform:translateY(1px)}
+.tn-sheet[hidden]{display:none}
+.tn-sheet .tn{position:relative; flex:0 1 auto; min-width:0; min-height:0; display:flex; flex-direction:column; cursor:default; touch-action:pan-y; box-shadow:0 6px 24px rgba(0, 0, 0, .22)}
+.tn-sheet .tn-h{flex:none}
+.tn-sheet .tn-b{overflow:auto; -webkit-overflow-scrolling:touch; font-size:14px}
+.tn-sheet .tn-rs{display:none}
+
+/* the form */
+.tn-ed{display:flex; flex-direction:column; gap:6px; color:var(--tn-fg, #1c2330)}
+.tn-edh{display:flex; align-items:center; gap:8px; margin-bottom:2px}
+.tn-edh > svg{flex:none; width:20px; height:20px; color:var(--tn-accent, #2563eb)}
+.tn-edh h3{flex:1; margin:0; font-size:15px}
+.tn-langs{display:inline-flex; border:1px solid var(--tn-line, #d5dbe5); border-radius:8px; overflow:hidden}
+.tn-langs button{position:relative; min-width:38px; min-height:28px; padding:2px 8px; border:0; border-left:1px solid var(--tn-line, #d5dbe5); background:transparent; color:var(--tn-muted, #5b6677); font:600 12px system-ui, sans-serif; cursor:pointer}
+.tn-langs button:first-child{border-left:0}
+.tn-langs button.on{background:var(--tn-accent, #2563eb); color:#fff}
+.tn-langs button.has::after{content:''; position:absolute; right:4px; top:4px; width:5px; height:5px; border-radius:50%; background:currentColor; opacity:.75}
+.tn-fl{font-size:12px; color:var(--tn-muted, #5b6677); margin-top:4px}
+.tn-in{width:100%; box-sizing:border-box; padding:7px 9px; border:1px solid var(--tn-line, #d5dbe5); border-radius:8px; background:var(--tn-bg, #fff); color:var(--tn-fg, #1c2330); font:14px system-ui, -apple-system, sans-serif}
+.tn-in:focus{outline:2px solid color-mix(in srgb, var(--tn-accent, #2563eb) 55%, transparent); outline-offset:0; border-color:var(--tn-accent, #2563eb)}
+textarea.tn-src{min-height:150px; resize:vertical; font:13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size:2}
+@media (pointer:coarse){ .tn-in, textarea.tn-src{font-size:16px} }                 /* (iPhone: a smaller field makes the page zoom) */
+.tn-tools{display:flex; flex-wrap:wrap; gap:4px}
+.tn-tools button{min-width:34px; min-height:32px; padding:3px 8px; border:1px solid var(--tn-line, #d5dbe5); border-radius:7px; background:var(--tn-soft, #f1f4f9); color:var(--tn-fg, #1c2330); font:13px system-ui, sans-serif; cursor:pointer}
+.tn-tools button:hover{border-color:var(--tn-accent, #2563eb)}
+.tn-tools button:active{transform:scale(.94)}
+.tn-tools button.w{white-space:nowrap}
+.tn-hint{margin:0; font-size:12px; line-height:1.4; color:var(--tn-muted, #5b6677)}
+.tn-chk{display:flex; align-items:center; gap:8px; margin-top:6px; font-size:13.5px; cursor:pointer}
+.tn-chk input{width:17px; height:17px; flex:none; accent-color:var(--tn-accent, #2563eb)}
+.tn-edrow{display:flex; gap:8px; margin-top:8px}
+@media print{ .tn-h button, .tn-rs{display:none} .tn.open{box-shadow:none} }

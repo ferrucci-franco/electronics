@@ -5,16 +5,19 @@
   const BQ = root.BQ = root.BQ || {};
   const L = (fr, en, es) => [fr, en, es][BQ.langIndex ? BQ.langIndex() : 0];
   function mk(name) {
-    const m = { app: 'bloquitos', v: 1, name, nid: 1, blocks: [], wires: [], params: '', plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true } };
+    const m = { app: 'bloquitos', v: 1, name, nid: 1, blocks: [], wires: [], notes: [], params: '', plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true } };
     let n = 0;
     const B = (type, p, x, y, extra) => { const b = BQ.blocks.create(type, p); Object.assign(b, { id: 'b' + (++n), x, y, flip: false, name: '', unit: '' }, extra || {}); m.blocks.push(b); return b; };
     const W = (a, b, i, o, extra) => { m.wires.push(Object.assign({ id: 'w' + (++n), from: [a.id, o || 0], to: [b.id, i || 0] }, extra || {})); };
-    return { m, B, W, done: () => { m.nid = n + 1; return m; } };
+    // a Text block that explains the example (js/notes.js): title and text are [fr, en, es]; the block holds the three
+    const T = (x, y, w, title, text, extra) => { m.notes.push(Object.assign({ id: 'n' + (++n), x, y, w, title: { fr: title[0], en: title[1], es: title[2] }, text: { fr: text[0], en: text[1], es: text[2] } }, extra || {})); };
+    return { m, B, W, T, done: () => { m.nid = n + 1; return m; } };
   }
+  const TRY = ['À essayer', 'To try', 'Para probar'];   // (the second note of an example: folded into its icon when the example opens)
   const al = (rows) => { const w = Math.max(...rows.filter((r) => r.length > 1).map((r) => r[0].length)); return rows.map((r) => (r.length === 1 ? r[0] : r[0].padEnd(w) + '  % ' + r[1])).join('\n'); };
 
   function msd() {
-    const { m, B, W, done } = mk(L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador'));
+    const { m, B, W, T, done } = mk(L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador'));
     m.params = al([
       ['% ' + L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador')],
       ['F  = 10 [N]', L('force appliquée', 'applied force', 'fuerza aplicada')],
@@ -36,12 +39,22 @@
     const gc = B('gain', { k: 'c' }, 350, 170, { flip: true });
     const gk = B('gain', { k: 'k' }, 350, 250, { flip: true });
     W(u, s, 0); W(s, g); W(g, iv); W(iv, ix); W(iv, gc); W(ix, gk); W(gc, s, 1); W(gk, s, 2);
+    T(610, 50, 300, ['Le modèle', 'The model', 'El modelo'], [
+      'La masse $m$, tirée par $F$, est retenue par le ressort $k$ et l\'amortisseur $c$ :\n$$ m\\,\\ddot{x} + c\\,\\dot{x} + k\\,x = F $$\nChaque intégrateur porte un **état** : la vitesse $v = \\dot{x}$, puis la position $x$. À la fin, $x_\\infty = F/k$.',
+      'The mass $m$, pulled by $F$, is held back by the spring $k$ and the damper $c$:\n$$ m\\,\\ddot{x} + c\\,\\dot{x} + k\\,x = F $$\nEach integrator holds one **state**: the speed $v = \\dot{x}$, then the position $x$. At the end, $x_\\infty = F/k$.',
+      'La masa $m$, tirada por $F$, es retenida por el resorte $k$ y el amortiguador $c$:\n$$ m\\,\\ddot{x} + c\\,\\dot{x} + k\\,x = F $$\nCada integrador lleva un **estado**: la velocidad $v = \\dot{x}$ y luego la posición $x$. Al final, $x_\\infty = F/k$.',
+    ]);
+    T(50, 190, 280, TRY, [
+      '- changer `c` dans l\'onglet *Paramètres* : $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ dit si la réponse oscille ;\n- mettre `c = 0` : plus rien n\'arrête l\'oscillation.',
+      '- change `c` in the *Parameters* tab: $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ tells whether the response oscillates;\n- set `c = 0`: nothing stops the oscillation any more.',
+      '- cambiar `c` en la pestaña *Parámetros*: $\\xi = \\dfrac{c}{2\\sqrt{k\\,m}}$ dice si la respuesta oscila;\n- poner `c = 0`: ya nada detiene la oscilación.',
+    ], { open: false });
     m.plots[0].sigs = [ix.id + ':0', iv.id + ':0'];
     m.sim.tEnd = '6';
     return done();
   }
   function rc() {
-    const { m, B, W, done } = mk(L('Circuit RC et créneau', 'RC circuit and square wave', 'Circuito RC y onda cuadrada'));
+    const { m, B, W, T, done } = mk(L('Circuit RC et créneau', 'RC circuit and square wave', 'Circuito RC y onda cuadrada'));
     m.params = al([
       ['% ' + L('Circuit RC', 'RC circuit', 'Circuito RC')],
       ['E = 5 [V]', L('niveau haut de la tension d\'entrée', 'high level of the input voltage', 'nivel alto de la tensión de entrada')],
@@ -54,6 +67,16 @@
     const g = B('gain', { k: '1/τ' }, 240, 80);
     const i = B('integ', { x0: '0' }, 350, 80, { name: 'uC', unit: 'V' });
     W(u, s, 0); W(s, g); W(g, i); W(i, s, 1);
+    T(480, 50, 300, ['Le modèle', 'The model', 'El modelo'], [
+      'Le condensateur se charge à travers $R$ :\n$$ \\tau\\,\\frac{du_C}{dt} + u_C = u_e, \\qquad \\tau = R\\,C $$\nAprès chaque front, $u_C$ parcourt **63 %** du chemin en un temps $\\tau$, et 95 % en $3\\tau$.',
+      'The capacitor charges through $R$:\n$$ \\tau\\,\\frac{du_C}{dt} + u_C = u_e, \\qquad \\tau = R\\,C $$\nAfter each edge, $u_C$ covers **63 %** of the way in a time $\\tau$, and 95 % in $3\\tau$.',
+      'El condensador se carga a través de $R$:\n$$ \\tau\\,\\frac{du_C}{dt} + u_C = u_e, \\qquad \\tau = R\\,C $$\nDespués de cada flanco, $u_C$ recorre el **63 %** del camino en un tiempo $\\tau$, y el 95 % en $3\\tau$.',
+    ]);
+    T(50, 170, 280, TRY, [
+      'Doubler `R` ou `C` dans *Paramètres* — la courbe met deux fois plus de temps.',
+      'Double `R` or `C` in *Parameters* — the curve takes twice as long.',
+      'Duplicar `R` o `C` en *Parámetros* — la curva tarda el doble.',
+    ], { open: false });
     m.plots[0].sigs = [u.id + ':0', i.id + ':0'];
     m.sim.tEnd = '10';
     return done();
@@ -76,7 +99,7 @@
     return done();
   }
   function pendule() {
-    const { m, B, done } = mk(L('Pendule', 'Pendulum', 'Péndulo'));
+    const { m, B, T, done } = mk(L('Pendule', 'Pendulum', 'Péndulo'));
     m.params = al([
       ['% ' + L('Pendule pesant, grandes oscillations', 'Pendulum, large oscillations', 'Péndulo, grandes oscilaciones')],
       ['g  = 9.81 [m/s²]', L('pesanteur', 'gravity', 'gravedad')],
@@ -88,6 +111,16 @@
       ['T0 = 2*π*sqrt(L/g) [s]', L('période des petites oscillations', 'period of small oscillations', 'período de las pequeñas oscilaciones')],
     ]);
     B('ss', { mode: 'nl', in: '', out: 'θ, ω', nl: "θ' = ω\nω' = -(g/L)*sin(θ) - b/(m*L^2)*ω\nθ(0) = θ0 [rad]\nω(0) = 0 [rad/s]" }, 120, 80);
+    T(330, 50, 300, ['Le modèle', 'The model', 'El modelo'], [
+      'Sans l\'approximation des petits angles :\n$$ \\ddot{\\theta} = -\\frac{g}{L}\\,\\sin\\theta - \\frac{b}{m\\,L^2}\\,\\dot{\\theta} $$\nLe *plan de phase* trace $\\omega = \\dot{\\theta}$ en fonction de $\\theta$ : une spirale vers le repos.',
+      'Without the small-angle approximation:\n$$ \\ddot{\\theta} = -\\frac{g}{L}\\,\\sin\\theta - \\frac{b}{m\\,L^2}\\,\\dot{\\theta} $$\nThe *phase plane* draws $\\omega = \\dot{\\theta}$ against $\\theta$: a spiral towards rest.',
+      'Sin la aproximación de ángulos pequeños:\n$$ \\ddot{\\theta} = -\\frac{g}{L}\\,\\sin\\theta - \\frac{b}{m\\,L^2}\\,\\dot{\\theta} $$\nEl *plano de fase* traza $\\omega = \\dot{\\theta}$ en función de $\\theta$: una espiral hacia el reposo.',
+    ]);
+    T(170, 180, 280, TRY, [
+      'Le balayage de `θ0` — plus l\'angle de départ est grand, plus la période s\'éloigne de $T_0 = 2\\pi\\sqrt{L/g}$.',
+      'The sweep of `θ0` — the larger the starting angle, the further the period moves from $T_0 = 2\\pi\\sqrt{L/g}$.',
+      'El barrido de `θ0` — cuanto mayor es el ángulo inicial, más se aleja el período de $T_0 = 2\\pi\\sqrt{L/g}$.',
+    ], { open: false });
     m.sweep = { on: true, key: 'θ0', mode: 'liste', from: 30, to: 170, n: 6, log: false, txt: '20 ; 60 ; 100 ; 140 ; 170' };
     m.plots[0].sigs = ['b1:0'];
     m.plots[0].px = 'b1:h:θ'; m.plots[0].py = 'b1:h:ω';
@@ -96,7 +129,7 @@
     return done();
   }
   function thermostat() {
-    const { m, B, W, done } = mk(L('Thermostat', 'Thermostat', 'Termostato'));
+    const { m, B, W, T, done } = mk(L('Thermostat', 'Thermostat', 'Termostato'));
     m.params = al([
       ['% ' + L('Chauffage tout ou rien avec hystérésis', 'On-off heating with hysteresis', 'Calefacción todo o nada con histéresis')],
       ['Tc = 60 [°C]', L('consigne', 'set point', 'consigna')],
@@ -115,6 +148,16 @@
     const it = B('integ', { x0: 'Ta' }, 710, 80, { name: 'T', unit: '°C' });
     const f = B('fn', { f: '(u - Ta)/R', n: '1' }, 590, 180, { flip: true, name: 'Pp', unit: 'W' });
     W(c, s1, 0); W(s1, r); W(r, gp); W(gp, s2, 0); W(s2, gc); W(gc, it); W(it, f); W(f, s2, 1); W(it, s1, 1, 0, { via: [790, 280] });
+    T(40, -70, 360, ['Le modèle', 'The model', 'El modelo'], [
+      'Le chauffage est **tout ou rien** : il s\'allume quand $T < T_c - \\Delta$ et s\'éteint quand $T > T_c + \\Delta$.\n$$ C\\,\\frac{dT}{dt} = P\\,u - \\frac{T - T_a}{R}, \\qquad u \\in \\{0,\\,1\\} $$\nLa température n\'atteint jamais un régime constant : elle oscille autour de $T_c$ (*cycle limite*).',
+      'The heating is **on-off**: it turns on when $T < T_c - \\Delta$ and off when $T > T_c + \\Delta$.\n$$ C\\,\\frac{dT}{dt} = P\\,u - \\frac{T - T_a}{R}, \\qquad u \\in \\{0,\\,1\\} $$\nThe temperature never settles: it oscillates around $T_c$ (a *limit cycle*).',
+      'La calefacción es **todo o nada**: se enciende cuando $T < T_c - \\Delta$ y se apaga cuando $T > T_c + \\Delta$.\n$$ C\\,\\frac{dT}{dt} = P\\,u - \\frac{T - T_a}{R}, \\qquad u \\in \\{0,\\,1\\} $$\nLa temperatura nunca llega a un régimen constante: oscila alrededor de $T_c$ (*ciclo límite*).',
+    ], { open: false });   // (a wide diagram: the two notes open as icons, and it keeps the room)
+    T(340, -70, 280, TRY, [
+      'Réduire `Δ` — l\'oscillation est plus petite, mais le relais commute plus souvent.',
+      'Reduce `Δ` — the oscillation is smaller, but the relay switches more often.',
+      'Reducir `Δ` — la oscilación es menor, pero el relé conmuta más seguido.',
+    ], { open: false });
     m.plots[0].sigs = [it.id + ':0', r.id + ':0'];
     m.sim.tEnd = '400';
     return done();
@@ -531,7 +574,7 @@
     return done();
   }
   function pi() {
-    const { m, B, W, done } = mk(L('Correcteur PI', 'PI controller', 'Controlador PI'));
+    const { m, B, W, T, done } = mk(L('Correcteur PI', 'PI controller', 'Controlador PI'));
     m.params = al([
       ['% ' + L("L'intégrale annule l'erreur qui reste avec P seul", 'The integral removes the error left by P alone', 'La integral anula el error que queda con P solo')],
       ['r  = 1', L('consigne', 'set point', 'consigna')],
@@ -548,13 +591,23 @@
     const p = B('src', { kind: 'echelon', t0: '15', before: '0', after: 'd' }, 440, -10, { name: 'd' });
     const h = B('tf', { num: '1', den: 'T 1' }, 620, 70, { name: 'y' });
     W(c, e, 0); W(e, kp); W(e, ki); W(ki, it); W(kp, u, 0); W(it, u, 1); W(u, s, 0); W(p, s, 1); W(s, h); W(h, e, 1, 0, { via: [770, 220] });
+    T(40, -80, 360, ['Le correcteur', 'The controller', 'El controlador'], [
+      'La commande se calcule à partir de l\'erreur $e = r - y$ :\n$$ u = K_p\\,e + K_i \\int_0^t e\\,d\\tau $$\nAvec $K_i = 0$ (P seul) il reste une erreur $\\dfrac{r}{1 + K_p}$ ; l\'intégrale l\'annule, aussi après la perturbation $d$ à $t = 15$ s.',
+      'The command is computed from the error $e = r - y$:\n$$ u = K_p\\,e + K_i \\int_0^t e\\,d\\tau $$\nWith $K_i = 0$ (P alone) an error $\\dfrac{r}{1 + K_p}$ remains; the integral removes it, also after the disturbance $d$ at $t = 15$ s.',
+      'El mando se calcula a partir del error $e = r - y$:\n$$ u = K_p\\,e + K_i \\int_0^t e\\,d\\tau $$\nCon $K_i = 0$ (P solo) queda un error $\\dfrac{r}{1 + K_p}$; la integral lo anula, también después de la perturbación $d$ en $t = 15$ s.',
+    ], { open: false });   // (a wide diagram: the two notes open as icons, and it keeps the room)
+    T(40, 170, 280, TRY, [
+      'Le balayage de `Ki` montre le compromis — plus rapide, mais plus d\'oscillations.',
+      'The sweep of `Ki` shows the trade-off — faster, but more oscillations.',
+      'El barrido de `Ki` muestra el compromiso — más rápido, pero con más oscilaciones.',
+    ], { open: false });
     m.sweep = { on: true, key: 'Ki', mode: 'liste', from: 0, to: 3, n: 4, log: false, txt: '0 ; 0.3 ; 1 ; 4' };
     m.plots[0].sigs = [h.id + ':0'];
     m.sim.tEnd = '30';
     return done();
   }
   function proies() {
-    const { m, B, done } = mk(L('Proies et prédateurs', 'Prey and predators', 'Presas y depredadores'));
+    const { m, B, T, done } = mk(L('Proies et prédateurs', 'Prey and predators', 'Presas y depredadores'));
     m.params = al([
       ['% ' + L('Modèle de Lotka et Volterra', 'Lotka and Volterra model', 'Modelo de Lotka y Volterra')],
       ['a  = 1', L('naissances des proies', 'births of the prey', 'nacimientos de las presas')],
@@ -565,6 +618,16 @@
       ['y0 = 9', L('prédateurs au départ', 'predators at the start', 'depredadores al inicio')],
     ]);
     B('ss', { mode: 'nl', in: '', out: 'x, y', nl: "x' = a*x - b*x*y\ny' = -c*y + d*x*y\nx(0) = x0\ny(0) = y0" }, 120, 80);
+    T(330, 50, 310, ['Le modèle', 'The model', 'El modelo'], [
+      'Les proies $x$ se multiplient, les prédateurs $y$ les mangent :\n$$ \\dot{x} = a\\,x - b\\,x\\,y \\qquad \\dot{y} = -c\\,y + d\\,x\\,y $$\nDans le *plan de phase*, la trajectoire est une courbe fermée : les deux populations oscillent, décalées, autour de l\'équilibre $x^* = c/d$, $y^* = a/b$.',
+      'The prey $x$ multiply, the predators $y$ eat them:\n$$ \\dot{x} = a\\,x - b\\,x\\,y \\qquad \\dot{y} = -c\\,y + d\\,x\\,y $$\nIn the *phase plane* the trajectory is a closed curve: the two populations oscillate, one behind the other, around the equilibrium $x^* = c/d$, $y^* = a/b$.',
+      'Las presas $x$ se multiplican, los depredadores $y$ se las comen:\n$$ \\dot{x} = a\\,x - b\\,x\\,y \\qquad \\dot{y} = -c\\,y + d\\,x\\,y $$\nEn el *plano de fase* la trayectoria es una curva cerrada: las dos poblaciones oscilan, desfasadas, alrededor del equilibrio $x^* = c/d$, $y^* = a/b$.',
+    ]);
+    T(170, 180, 280, TRY, [
+      'Partir de l\'équilibre (`x0 = 25`, `y0 = 10`) — plus rien ne bouge.',
+      'Start from the equilibrium (`x0 = 25`, `y0 = 10`) — nothing moves any more.',
+      'Partir del equilibrio (`x0 = 25`, `y0 = 10`) — ya nada se mueve.',
+    ], { open: false });
     m.plots[0].sigs = ['b1:0', 'b1:1'];
     m.sim.tEnd = '40';
     m.ui.plotTab = 'phase';

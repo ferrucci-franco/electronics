@@ -41,6 +41,8 @@ los tests.
 | `js/csv.js` | Curvas en CSV; con un barrido, todas las corridas, un objeto de unditas por valor (`k = 10 N/m.x [m]`) |
 | `js/unditas.js` | «Ouvrir dans unditas»: ese mismo CSV pasa a una pestaña de unditas.com con `postMessage`, sin descarga ni servidor; si falla, ofrece el CSV |
 | `js/tour.js` | Visita guiada (primera visita, menú, `?tour=1`) |
+| `js/textnote.js`, `css/textnote.css` | Bloque Texto: la tarjeta, su Markdown con ecuaciones KaTeX, el formulario y sus textos. **El mismo archivo que en `circuit-simulator/`**: se cambia en una app y se copia a la otra (`tests/textnote.test.js` falla si difieren) |
+| `js/notes.js` | Une el bloque Texto a Bloquitos: `model.notes`, paleta, panel, historia, vista |
 | `js/nozoom.js` | En pantalla táctil, dos dedos (o un doble toque) nunca hacen zoom de la página entera; siguen haciendo zoom del esquema y de los tracés |
 | `tools/stamp.js` | Escribe la versión (commit) en la copia publicada: lo llama `deploy-pages.yml`; el código del repo no lleva versión |
 
@@ -53,6 +55,7 @@ su editor en `EDIT` (`js/bloc.js`), sus textos `bt_…` y `bd_…` en `js/i18n.j
 ```bash
 node tests/engine.test.js       # motor numérico contra soluciones exactas
 node tests/examples.test.js     # ejemplos en los tres idiomas, textos de la interfaz
+node tests/textnote.test.js     # bloque Texto: Markdown, lo que una nota no puede hacer, notas de los ejemplos
 node tests/stamp.test.js        # versión escrita en la copia publicada, decisión del aviso de versión nueva
 node tests/ui.check.js          # armar, conectar, escribir, barrer, deshacer… en un navegador
 node tests/layout.check.js      # cada pantalla en 5 tamaños y 3 idiomas

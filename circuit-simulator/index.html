@@ -31,6 +31,8 @@
 </script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="js/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/textnote.css">
 <link rel="stylesheet" href="css/style.css">
 <!-- Contador de visitas (GoatCounter, sin cookies ni datos personales). No cuenta en localhost ni desde file://. -->
 <script data-goatcounter="https://ferrucci-franco.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
@@ -79,6 +81,7 @@
       <button type="button" class="tool" data-tool="wire"><svg viewBox="0 0 24 24"><path d="M3 18h7V6h11"/><circle cx="3" cy="18" r="1.6" fill="currentColor"/><circle cx="21" cy="6" r="1.6" fill="currentColor"/></svg><span data-i18n="tool_wire">Wire</span></button>
       <button type="button" class="tool" data-tool="erase"><svg viewBox="0 0 24 24"><path d="M20 20H9L4 15a2 2 0 0 1 0-2.8L13.2 3a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L11 19"/><path d="m7.5 9.5 7 7"/></svg><span data-i18n="tool_erase">Erase</span></button>
       <button type="button" class="tool" data-tool="port"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.6"/><circle cx="5" cy="18" r="2.6"/><path d="M7.6 6H14v12H7.6"/><rect x="11.5" y="9" width="5" height="6" rx="1"/><path d="M16.5 12H21"/></svg><span data-i18n="tool_port">Thévenin A–B</span></button>
+      <button type="button" class="tool" data-tool="text"><svg viewBox="0 0 24 24"><path d="M6 3.500h8.500L19 8v11a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19V5a1.500 1.500 0 0 1 1-1.500Z"/><path d="M14.500 3.500V8H19"/><path d="M8.500 12.500h7M8.500 16h5"/></svg><span data-i18n="tool_text">Text</span></button>
     </div>
     <div class="pal-comps" id="palComps"></div>
   </aside>
@@ -215,12 +218,15 @@
 <script src="js/tour.js"></script>
 <script src="js/tour-chapters.js"></script>
 <script src="js/fullscreen.js"></script>
+<script src="js/vendor/katex/katex.min.js"></script>
+<script src="js/textnote.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/dui.js"></script>
 <script src="js/pui.js"></script>
 <script src="js/phasor.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/app.js"></script>
+<script src="js/notes.js"></script>
 <script src="js/update.js"></script>
 </body>
 </html>

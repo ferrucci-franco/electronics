@@ -224,6 +224,17 @@ html.dark .loopbtn.on{color:#1b1206} html.dark .loopbtn.on::before{border-color:
 .zoomb button + button{border-top:1px solid var(--line)}
 .zoomb button:hover{background:var(--accent-soft); color:var(--fg)}
 .chips{display:none}
+/* Text blocks (js/notes.js, css/textnote.css): over the diagram, under its buttons; their colours are those of the app */
+.cv{--tn-bg:var(--card); --tn-fg:var(--fg); --tn-soft:var(--soft); --tn-line:var(--line); --tn-muted:var(--muted); --tn-accent:var(--accent)}
+.panel{--tn-bg:var(--card); --tn-fg:var(--fg); --tn-soft:var(--soft); --tn-line:var(--line); --tn-muted:var(--muted); --tn-accent:var(--accent)}
+.cv .tn-layer{z-index:1}
+/* (clear of the column of zoom buttons on its right, and of the bar of the selection under it) */
+.cv .tn-sheet{z-index:5; top:52px; right:58px; max-height:calc(100% - 116px)}
+.app.dock-max .tn-layer, .app.dock-max .tn-sheet{visibility:hidden}
+.tnbloc{padding-top:2px}
+.pitem.ptxt{justify-content:center; gap:4px}
+.pitem.ptxt .pnico{flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:9px; border:1.6px solid var(--accent); background:var(--accent-soft); color:var(--accent); pointer-events:none}
+.pitem.ptxt .pnico svg{flex:none; width:20px; height:20px}
 .empty{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; padding:20px; text-align:center; color:var(--muted); font-size:15px}
 .empty:empty{display:none}
 
@@ -255,7 +266,7 @@ html.dark .loopbtn.on{color:#1b1206} html.dark .loopbtn.on::before{border-color:
 .pal{padding:0 10px 0 0; padding-bottom:env(safe-area-inset-bottom); align-items:stretch}
 .pal .stripw{padding:6px 0; justify-content:center}
 #palFam{align-self:stretch; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; border:0; border-right:1px solid var(--line); border-radius:0}
-#palFam button:last-child:nth-child(odd){grid-column:1 / -1}       /* five families: the last one takes the whole row */
+#palFam button:last-child:nth-child(odd){grid-column:1 / -1}       /* an odd number of families: the last one takes the whole row */
 #palFam button{min-height:0; padding:0 9px; border-radius:0; font-size:12px}
 @media (min-width:900px) and (min-height:501px){ #palFam button{padding:0 18px; font-size:13px} }
 @media (min-width:900px) and (min-height:501px){ .pitem{height:74px} .pitem span{white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; text-align:center; line-height:1.12; min-height:2.24em} }

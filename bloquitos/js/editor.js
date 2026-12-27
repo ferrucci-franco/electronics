@@ -18,7 +18,7 @@
   const ed = BQ.editor = {};
 
   ed.toWorld = (cx, cy) => { const r = svg.getBoundingClientRect(); return { x: (cx - r.left - V.x) / V.k, y: (cy - r.top - V.y) / V.k }; };
-  const applyView = () => { world.setAttribute('transform', `translate(${V.x.toFixed(1)} ${V.y.toFixed(1)}) scale(${V.k.toFixed(4)})`); };
+  const applyView = () => { world.setAttribute('transform', `translate(${V.x.toFixed(1)} ${V.y.toFixed(1)}) scale(${V.k.toFixed(4)})`); if (BQ.notes) BQ.notes.place(); };
   ed.zoom = (f, cx, cy) => {
     const r = svg.getBoundingClientRect();
     if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
@@ -29,18 +29,27 @@
   ed.fit = () => {
     const m = S().model, r = svg.getBoundingClientRect();
     if (!r.width) return;
-    if (!m.blocks.length) { V.k = 1; V.x = 40; V.y = 40; applyView(); return; }
+    // (the Text blocks count: as they are drawn, card or icon — a folded one is never drawn small, so its size in
+    // the units of the diagram depends on the zoom: the fitting is done again with the zoom it found)
+    for (let pass = 0; pass < 4; pass++) { const k0 = V.k; if (fitOnce(m, r) || Math.abs(V.k - k0) < 0.004) break; }
+    applyView();
+  };
+  function fitOnce(m, r) {
+    const nb = BQ.notes ? BQ.notes.boxes() : [];
+    if (!m.blocks.length && !nb.length) { V.k = 1; V.x = 40; V.y = 40; return true; }
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const q of nb) { x1 = Math.min(x1, q[0] - 10); y1 = Math.min(y1, q[1] - 10); x2 = Math.max(x2, q[2] + 10); y2 = Math.max(y2, q[3] + 10); }
     for (const b of m.blocks) { const g = D.geom(b); x1 = Math.min(x1, g.x - 14); y1 = Math.min(y1, g.y - 22); x2 = Math.max(x2, g.x + g.w + 14); y2 = Math.max(y2, g.y + g.h + 20); }
     for (const rr of R.values()) for (const p of rr.pts) { x1 = Math.min(x1, p[0]); y1 = Math.min(y1, p[1]); x2 = Math.max(x2, p[0]); y2 = Math.max(y2, p[1]); }
     // (room at the top for the state of the simulation, two lines high on a phone when a loop button is under it)
     const row = document.querySelector('.statrow'), rowH = row ? row.getBoundingClientRect().height : 0;
-    const padX = 30, padT = Math.max(46, rowH > 40 ? rowH + 18 : 0), padB = 58;
-    V.k = Math.min(1.6, Math.max(0.3, Math.min((r.width - 2 * padX) / Math.max(60, x2 - x1), (r.height - padT - padB) / Math.max(40, y2 - y1))));
-    V.x = (r.width - (x1 + x2) * V.k) / 2; V.y = padT + ((r.height - padT - padB) - (y1 + y2) * V.k) / 2 + 0;
+    // (with Text blocks, the column of zoom buttons on the right is left clear: a card is not read under a button)
+    const padX = 30, padR = nb.length ? 62 : padX, padT = Math.max(46, rowH > 40 ? rowH + 18 : 0, BQ.notes ? BQ.notes.topClear() : 0), padB = 58;
+    V.k = Math.min(1.6, Math.max(0.3, Math.min((r.width - padX - padR) / Math.max(60, x2 - x1), (r.height - padT - padB) / Math.max(40, y2 - y1))));
+    V.x = (r.width + padX - padR - (x1 + x2) * V.k) / 2;
     V.y = (r.height + padT - padB) / 2 - (y1 + y2) / 2 * V.k;
-    applyView();
-  };
+    return !nb.length;
+  }
   ed.resize = () => {};
   /** The view (offset and scale): read it, or give one back. */
   ed.route = (id) => R.get(id);   // the route of a wire as drawn (tests)
@@ -205,9 +214,10 @@
     svg.classList.toggle('conn-from', !!(s.connect && s.connect.from));
     svg.classList.toggle('conn-to', !!(s.connect && s.connect.to));
     svg.classList.toggle('placing', !!s.place);
-    document.getElementById('empty').innerHTML = m.blocks.length ? '' : `<div>${esc(t('empty_hint'))}</div>`;
+    document.getElementById('empty').innerHTML = m.blocks.length || m.notes.length ? '' : `<div>${esc(t('empty_hint'))}</div>`;
     renderStatus();
     renderCtx();
+    if (BQ.notes) BQ.notes.render();
   };
   function renderStatus() {
     const A = app(), run = A.run, el = document.getElementById('stat');
@@ -251,6 +261,7 @@
     else if (s.connect) h = `<span>${esc(t(s.connect.from ? 'ctx_conn_from' : 'ctx_conn_to'))}</span>` + btn('cancel', esc(t('cancel')));
     else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.some((x) => x.b) ? turn : '') + dup + del;
     else if (A.selBlock()) h = set + turn + dup + del;
+    else if (A.selNote()) h = set + dup + del;                           // a Text block: no ports, nothing to turn
     else if (A.selWire()) {
       const w = A.selWire(), man = Array.isArray(w.via), simp = man && R.get(w.id) && !(gest && gest.mode === 'seg') && simplerVia(w).length < routeOf(w).via.length;
       // (« Simplifier » only when it would take turns out; « Automatique » gives the route of the app back)
@@ -434,6 +445,8 @@
       const ws = new Set(s.sel.filter((x) => x.w).map((x) => x.w));
       m.wires = m.wires.filter((w) => !ws.has(w.id));
       A.removeBlocks(s.sel.filter((x) => x.b).map((x) => x.b));
+      const ns = new Set(s.sel.filter((x) => x.n).map((x) => x.n));
+      m.notes = m.notes.filter((n) => !ns.has(n.id));
       s.sel = [];
     }, null, { hard: true });
   }
@@ -487,13 +500,14 @@
     if (mod && k === 'c') { copySel(false); return true; }
     if (mod && k === 'x') { copySel(true); return true; }
     if (mod && k === 'v') { paste(); return true; }
+    if (mod && k === 'd' && A.selNote()) { BQ.notes.dup(A.selNote().id); return true; }
     if (mod && k === 'd') { pasteClip(clipOf(s.sel.filter((x) => x.b).map((x) => x.b)), 30); return true; }
     if (mod && k === 'a') { s.sel = s.model.blocks.map((b) => ({ b: b.id })); A.refresh(); return true; }
     if (!mod && k === 'r' && (s.place || s.sel.some((x) => x.b))) { turnSel(false); return true; }
     if (!mod && k === 'f' && (s.place || s.sel.some((x) => x.b))) { turnSel(true); return true; }
-    if (/^Arrow/.test(e.key) && s.sel.some((x) => x.b)) {
+    if (/^Arrow/.test(e.key) && s.sel.some((x) => x.b || x.n)) {
       const d = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
-      A.edit(t('act_move'), () => { for (const x of s.sel) if (x.b) { const b = A.block(x.b); b.x += d[0]; b.y += d[1]; } }, 'arrows');
+      A.edit(t('act_move'), (m) => { for (const x of s.sel) { const b = x.b ? A.block(x.b) : x.n ? m.notes.find((n) => n.id === x.n) : null; if (b) { b.x += d[0]; b.y += d[1]; } } }, 'arrows');
       return true;
     }
     return false;
@@ -504,7 +518,9 @@
     const A = app(), s = S();
     if (act === 'cancel') ed.cancel();
     else if (act === 'del') deleteSel();
+    else if (act === 'set' && s.sel[0].n) A.openNote(s.sel[0].n, !A.phone());
     else if (act === 'set') A.openBlock(s.sel[0].b);
+    else if (act === 'dup' && A.selNote()) BQ.notes.dup(A.selNote().id);
     else if (act === 'dup') pasteClip(clipOf(s.sel.filter((x) => x.b).map((x) => x.b)), 30);
     else if (act === 'flip') turnSel(true);
     else if (act === 'rot') turnSel(false);
@@ -743,6 +759,7 @@
     lw = document.getElementById('lw'); lb = document.getElementById('lb'); lo = document.getElementById('lo');
     applyView();
     svg.addEventListener('pointerdown', onDown);
+    ed.down = onDown;                                             // (a press that a Text block hands over: the view moves)
     svg.addEventListener('pointermove', onMove);
     svg.addEventListener('pointerup', onUp);
     svg.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (gest && gest.mode && gest.mode !== 'pan' && gest.mode !== 'pinch') { gest = null; app().changed(); } else gest = null; });
@@ -750,7 +767,7 @@
     svg.addEventListener('contextmenu', (e) => e.preventDefault());
     svg.addEventListener('dblclick', (e) => e.preventDefault());
     let wheelG = null;
-    svg.addEventListener('wheel', (e) => {
+    svg.addEventListener('wheel', ed.wheel = (e) => {
       e.preventDefault();
       // As in the circuit simulator: a mouse wheel zooms about the pointer; on a touchpad two fingers move the
       // view and a pinch (it arrives as Ctrl + wheel, in small steps) zooms. A touchpad gesture keeps its kind

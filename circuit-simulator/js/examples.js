@@ -31,9 +31,13 @@
     if (spec.kind) { out.kind = spec.kind; if (spec.chrono) out.chrono = 1; if (spec.radix) out.radix = spec.radix; }
     // an electrotechnics sheet: its network (phase / line voltage, frequency)
     if (spec.ac) out.ac = Object.assign({}, spec.ac);
+    // Text blocks that explain the circuit (js/notes.js): [x, y, width, title, text, 1 = it opens folded], the
+    // title and the text in the three languages
+    if (spec.tn) out.notes = spec.tn.map(([x, y, w, title, text, folded]) => Object.assign({ id: 'n' + (++k), x, y, w, title, text }, folded ? { open: false } : {}));
     return out;
   }
 
+  const TRY = { fr: 'À essayer', en: 'To try', es: 'Para probar' };
   const L = {
     divider: {
       t: { en: 'Voltage divider with meters', fr: 'Diviseur de tension avec appareils de mesure', es: 'Divisor de tensión con instrumentos' },
@@ -42,7 +46,15 @@
         c: [['vsource', 'V1', 0, 4, 1, { V: 12 }], ['ammeter', 'AM1', 4, 0, 0], ['resistor', 'R1', 10, 0, 0, { R: 1000 }],
           ['resistor', 'R2', 14, 4, 1, { R: 2000 }], ['voltmeter', 'VM1', 18, 4, 1], ['ground', '', 8, 8, 0]],
         w: [[[0, 2], [0, 0], [2, 0]], [[6, 0], [8, 0]], [[12, 0], [14, 0], [14, 2]], [[14, 0], [18, 0], [18, 2]],
-          [[0, 6], [0, 8], [18, 8], [18, 6]], [[14, 6], [14, 8]]]
+          [[0, 6], [0, 8], [18, 8], [18, 6]], [[14, 6], [14, 8]]],
+        tn: [[0, 11, 300, { fr: 'Diviseur de tension', en: 'Voltage divider', es: 'Divisor de tensión' }, {
+          fr: 'Les deux résistances sont en **série** : le même courant les traverse.\n$$ I = \\frac{V_1}{R_1+R_2} = 4\\ \\text{mA} $$\nLa tension se partage en proportion des résistances :\n$$ V_{R2} = V_1\\,\\frac{R_2}{R_1+R_2} = 8\\ \\text{V} $$',
+          en: 'The two resistors are in **series**: the same current flows through both.\n$$ I = \\frac{V_1}{R_1+R_2} = 4\\ \\text{mA} $$\nThe voltage is shared in proportion to the resistances:\n$$ V_{R2} = V_1\\,\\frac{R_2}{R_1+R_2} = 8\\ \\text{V} $$',
+          es: 'Las dos resistencias están en **serie**: las atraviesa la misma corriente.\n$$ I = \\frac{V_1}{R_1+R_2} = 4\\ \\text{mA} $$\nLa tensión se reparte en proporción a las resistencias:\n$$ V_{R2} = V_1\\,\\frac{R_2}{R_1+R_2} = 8\\ \\text{V} $$' }],
+        [15, 11, 260, TRY, {
+          fr: '- Changez $R_2$ : $V_{R2}$ suit la formule.\n- Avec $R_1 = R_2$, la tension se partage en deux.\n- L\'ampèremètre est en **série**, le voltmètre en **parallèle** de $R_2$.',
+          en: '- Change $R_2$: $V_{R2}$ follows the formula.\n- With $R_1 = R_2$ the voltage is halved.\n- The ammeter is in **series**, the voltmeter in **parallel** with $R_2$.',
+          es: '- Cambie $R_2$: $V_{R2}$ sigue la fórmula.\n- Con $R_1 = R_2$ la tensión se reparte en dos.\n- El amperímetro va en **serie**, el voltímetro en **paralelo** con $R_2$.' }, 1]]
       }
     },
     mesh: {
@@ -75,7 +87,15 @@
           ['resistor', 'R3', 14, 1, 0, { R: 2000 }], ['isource', 'I1', 19, 5, 3, { I: 1e-3 }], ['resistor', 'RL', 26, 5, 1, { R: 3000 }], ['ground', '', 4, 9, 0]],
         w: [[[0, 3], [0, 1], [2, 1]], [[6, 1], [12, 1]], [[9, 1], [9, 3]], [[16, 1], [26, 1], [26, 3]], [[19, 1], [19, 3]],
           [[0, 7], [0, 9], [26, 9], [26, 7]], [[9, 7], [9, 9]], [[19, 7], [19, 9]]],
-        load: 'RL'
+        load: 'RL',
+        tn: [[0, 12.5, 340, { fr: 'Thévenin vu par RL', en: 'Thévenin seen by RL', es: 'Thévenin visto por RL' }, {
+          fr: 'Vu de la charge $R_L$, le reste du réseau se réduit à une source $E_{Th}$ en série avec $R_{Th}$.\n- $R_{Th}$, sources éteintes : $R_3 + R_1 \\parallel R_2 = 2 + 2{,}4 = 4{,}4\\ \\text{k}\\Omega$\n- $E_{Th}$, à vide, par superposition : $7{,}2 + 1\\ \\text{mA} \\cdot 4{,}4\\ \\text{k}\\Omega = 11{,}6\\ \\text{V}$\n$$ I_L = \\frac{E_{Th}}{R_{Th}+R_L} \\approx 1{,}57\\ \\text{mA} $$',
+          en: 'Seen from the load $R_L$, the rest of the network reduces to a source $V_{Th}$ in series with $R_{Th}$.\n- $R_{Th}$, sources turned off: $R_3 + R_1 \\parallel R_2 = 2 + 2.4 = 4.4\\ \\text{k}\\Omega$\n- $V_{Th}$, open circuit, by superposition: $7.2 + 1\\ \\text{mA} \\cdot 4.4\\ \\text{k}\\Omega = 11.6\\ \\text{V}$\n$$ I_L = \\frac{V_{Th}}{R_{Th}+R_L} \\approx 1.57\\ \\text{mA} $$',
+          es: 'Visto desde la carga $R_L$, el resto de la red se reduce a una fuente $E_{Th}$ en serie con $R_{Th}$.\n- $R_{Th}$, fuentes apagadas: $R_3 + R_1 \\parallel R_2 = 2 + 2{,}4 = 4{,}4\\ \\text{k}\\Omega$\n- $E_{Th}$, en vacío, por superposición: $7{,}2 + 1\\ \\text{mA} \\cdot 4{,}4\\ \\text{k}\\Omega = 11{,}6\\ \\text{V}$\n$$ I_L = \\frac{E_{Th}}{R_{Th}+R_L} \\approx 1{,}57\\ \\text{mA} $$' }],
+        [17, 12.5, 260, TRY, {
+          fr: '- L\'onglet **Thévenin et Réq** donne $E_{Th}$, $R_{Th}$ et l\'équivalent de Norton.\n- Changez $R_L$ : $E_{Th}$ et $R_{Th}$ ne bougent pas, seul $I_L$ change.\n- Avec $R_L = R_{Th}$, la charge reçoit la puissance maximale.',
+          en: '- The **Thévenin & Req** tab gives $V_{Th}$, $R_{Th}$ and the Norton equivalent.\n- Change $R_L$: $V_{Th}$ and $R_{Th}$ stay put, only $I_L$ changes.\n- With $R_L = R_{Th}$ the load receives the maximum power.',
+          es: '- La pestaña **Thévenin y Req** da $E_{Th}$, $R_{Th}$ y el equivalente de Norton.\n- Cambie $R_L$: $E_{Th}$ y $R_{Th}$ no se mueven, solo cambia $I_L$.\n- Con $R_L = R_{Th}$ la carga recibe la potencia máxima.' }, 1]]
       }
     },
     diodes: {
@@ -127,7 +147,15 @@
       s: {
         c: [['vsource', 'V1', 0, 4, 1, { V: 12 }], ['resistor', 'RS', 4, 0, 0, { R: 470 }], ['zener', 'DZ1', 8, 4, 3, { Vz: 5.1 }],
           ['resistor', 'RL', 13, 4, 1, { R: 1000 }], ['ground', '', 4, 8, 0]],
-        w: [[[0, 2], [0, 0], [2, 0]], [[6, 0], [13, 0], [13, 2]], [[8, 0], [8, 2]], [[0, 6], [0, 8], [13, 8], [13, 6]], [[8, 6], [8, 8]]]
+        w: [[[0, 2], [0, 0], [2, 0]], [[6, 0], [13, 0], [13, 2]], [[8, 0], [8, 2]], [[0, 6], [0, 8], [13, 8], [13, 6]], [[8, 6], [8, 8]]],
+        tn: [[0, 11, 300, { fr: 'Régulateur Zener', en: 'Zener regulator', es: 'Regulador Zener' }, {
+          fr: 'Tant que la diode Zener est en **claquage**, elle impose $V_Z \\approx 5{,}1\\ \\text{V}$ sur la charge.\n$$ I_S = \\frac{V_1 - V_Z}{R_S} \\approx 14{,}7\\ \\text{mA} $$\n$$ I_L = \\frac{V_Z}{R_L} \\approx 5{,}1\\ \\text{mA} $$\nLa diode prend la différence : $I_Z = I_S - I_L$.',
+          en: 'While the Zener diode is in **breakdown** it holds $V_Z \\approx 5.1\\ \\text{V}$ on the load.\n$$ I_S = \\frac{V_1 - V_Z}{R_S} \\approx 14.7\\ \\text{mA} $$\n$$ I_L = \\frac{V_Z}{R_L} \\approx 5.1\\ \\text{mA} $$\nThe diode takes the difference: $I_Z = I_S - I_L$.',
+          es: 'Mientras el diodo Zener está en **ruptura**, impone $V_Z \\approx 5{,}1\\ \\text{V}$ en la carga.\n$$ I_S = \\frac{V_1 - V_Z}{R_S} \\approx 14{,}7\\ \\text{mA} $$\n$$ I_L = \\frac{V_Z}{R_L} \\approx 5{,}1\\ \\text{mA} $$\nEl diodo toma la diferencia: $I_Z = I_S - I_L$.' }],
+        [15, 11, 260, TRY, {
+          fr: '- Diminuez $R_L$ : la régulation cesse quand $I_Z$ tombe à zéro, vers $R_L \\approx 350\\ \\Omega$.\n- Baissez $V_1$ : même effet en dessous de 7,5 V environ.\n- Augmentez $V_1$ : la sortie ne bouge presque pas, c\'est la diode qui prend le courant en plus.',
+          en: '- Lower $R_L$: regulation stops when $I_Z$ falls to zero, near $R_L \\approx 350\\ \\Omega$.\n- Lower $V_1$: the same below about 7.5 V.\n- Raise $V_1$: the output hardly moves, the diode takes the extra current.',
+          es: '- Disminuya $R_L$: la regulación termina cuando $I_Z$ cae a cero, cerca de $R_L \\approx 350\\ \\Omega$.\n- Baje $V_1$: el mismo efecto por debajo de unos 7,5 V.\n- Suba $V_1$: la salida casi no se mueve, el diodo toma la corriente de más.' }, 1]]
       }
     },
     leds: {
@@ -154,7 +182,15 @@
         c: [['vsource', 'Vin', 0, 5, 1, { V: 1 }], ['resistor', 'R1', 4, 3, 0, { R: 1000 }], ['resistor', 'R2', 10, 0, 0, { R: 10000 }],
           ['opamp', 'U1', 10, 4, 0], ['resistor', 'RL', 16, 7, 1, { R: 2000 }],
           ['ground', '', 0, 7, 0], ['ground', '', 7, 7, 0], ['ground', '', 16, 9, 0]],
-        w: [[[0, 3], [2, 3]], [[6, 3], [7, 3]], [[6, 3], [6, 0], [8, 0]], [[12, 0], [14, 0], [14, 4]], [[13, 4], [16, 4], [16, 5]], [[7, 5], [7, 7]]]
+        w: [[[0, 3], [2, 3]], [[6, 3], [7, 3]], [[6, 3], [6, 0], [8, 0]], [[12, 0], [14, 0], [14, 4]], [[13, 4], [16, 4], [16, 5]], [[7, 5], [7, 7]]],
+        tn: [[0, 12, 320, { fr: 'Amplificateur inverseur', en: 'Inverting amplifier', es: 'Amplificador inversor' }, {
+          fr: 'L\'ampli op tient $v_- \\approx v_+ = 0$ : l\'entrée − est une **masse virtuelle**. Aucun courant n\'entre dans l\'ampli : celui de $R_1$ passe tout entier dans $R_2$.\n$$ \\frac{V_{in}}{R_1} = -\\frac{V_{out}}{R_2} $$\n$$ V_{out} = -\\frac{R_2}{R_1}\\,V_{in} = -10\\,V_{in} $$',
+          en: 'The op-amp holds $v_- \\approx v_+ = 0$: the − input is a **virtual ground**. No current enters the op-amp: all of the current of $R_1$ flows through $R_2$.\n$$ \\frac{V_{in}}{R_1} = -\\frac{V_{out}}{R_2} $$\n$$ V_{out} = -\\frac{R_2}{R_1}\\,V_{in} = -10\\,V_{in} $$',
+          es: 'El amplificador operacional mantiene $v_- \\approx v_+ = 0$: la entrada − es una **masa virtual**. No entra corriente al amplificador: la de $R_1$ pasa entera por $R_2$.\n$$ \\frac{V_{in}}{R_1} = -\\frac{V_{out}}{R_2} $$\n$$ V_{out} = -\\frac{R_2}{R_1}\\,V_{in} = -10\\,V_{in} $$' }],
+        [16, 12, 260, TRY, {
+          fr: '- Changez $R_2$ : le gain suit $-R_2/R_1$.\n- Dépassez 1,5 V en entrée : la sortie ne peut pas dépasser l\'alimentation, elle **sature**.\n- Changez $R_L$ : la sortie ne bouge pas, l\'ampli fournit le courant.',
+          en: '- Change $R_2$: the gain follows $-R_2/R_1$.\n- Go above 1.5 V at the input: the output cannot go past the supply, it **saturates**.\n- Change $R_L$: the output does not move, the op-amp supplies the current.',
+          es: '- Cambie $R_2$: la ganancia sigue $-R_2/R_1$.\n- Supere 1,5 V en la entrada: la salida no puede pasar de la alimentación, **satura**.\n- Cambie $R_L$: la salida no se mueve, el amplificador entrega la corriente.' }, 1]]
       }
     },
     noninverting: {
@@ -268,7 +304,15 @@
           ['capacitor', 'C1', 12, 5, 1, { C: 1e-6 }], ['switch', 'S2', 16, 2, 0], ['resistor', 'R2', 18, 5, 1, { R: 1000 }], ['ground', '', 6, 9, 0]],
         w: [[[0, 3], [0, 2], [2, 2]], [[10, 2], [14, 2]], [[12, 2], [12, 3]], [[18, 2], [18, 3]],
           [[0, 7], [0, 9], [18, 9], [18, 7]], [[12, 7], [12, 9]]],
-        sw: { y: [['C1', 'v']], t: 1 }
+        sw: { y: [['C1', 'v']], t: 1 },
+        tn: [[0, 12, 320, { fr: 'Charge et décharge', en: 'Charge and discharge', es: 'Carga y descarga' }, {
+          fr: '$S_1$ fermé, le condensateur se charge à travers $R_1$ :\n$$ v_C(t) = V_1\\left(1 - e^{-t/\\tau}\\right) $$\n$$ \\tau = R_1 C_1 = 1\\ \\text{ms} $$\nAprès $\\tau$ il est à 63 % de $V_1$ ; après $5\\tau$, chargé. $S_1$ ouvert et $S_2$ fermé, il se décharge dans $R_2$ :\n$$ v_C(t) = V_0\\,e^{-t/(R_2 C_1)} $$',
+          en: 'With $S_1$ closed the capacitor charges through $R_1$:\n$$ v_C(t) = V_1\\left(1 - e^{-t/\\tau}\\right) $$\n$$ \\tau = R_1 C_1 = 1\\ \\text{ms} $$\nAfter $\\tau$ it is at 63 % of $V_1$; after $5\\tau$, charged. With $S_1$ open and $S_2$ closed it discharges into $R_2$:\n$$ v_C(t) = V_0\\,e^{-t/(R_2 C_1)} $$',
+          es: 'Con $S_1$ cerrado, el capacitor se carga a través de $R_1$:\n$$ v_C(t) = V_1\\left(1 - e^{-t/\\tau}\\right) $$\n$$ \\tau = R_1 C_1 = 1\\ \\text{ms} $$\nDespués de $\\tau$ está al 63 % de $V_1$; después de $5\\tau$, cargado. Con $S_1$ abierto y $S_2$ cerrado, se descarga en $R_2$:\n$$ v_C(t) = V_0\\,e^{-t/(R_2 C_1)} $$' }],
+        [16, 12, 260, TRY, {
+          fr: '- Doublez $R_1$ ou $C_1$ : la charge est deux fois plus lente.\n- ⟲ repart du condensateur déchargé.\n- Ouvrez $S_1$ en pleine charge : la tension reste où elle est, rien ne décharge $C_1$.',
+          en: '- Double $R_1$ or $C_1$: the charge is twice as slow.\n- ⟲ starts again from the discharged capacitor.\n- Open $S_1$ during the charge: the voltage stays where it is, nothing discharges $C_1$.',
+          es: '- Duplique $R_1$ o $C_1$: la carga es dos veces más lenta.\n- ⟲ vuelve a empezar con el capacitor descargado.\n- Abra $S_1$ en plena carga: la tensión se queda donde está, nada descarga $C_1$.' }, 1]]
       }
     },
     rcspdt: {
@@ -309,7 +353,15 @@
         c: [['vsource', 'V1', 0, 5, 1, { V: 5 }], ['switch', 'S1', 4, 2, 0, { closed: true }], ['resistor', 'R1', 8, 2, 0, { R: 100 }],
           ['inductor', 'L1', 12, 2, 0, { L: 0.1 }], ['capacitor', 'C1', 16, 5, 1, { C: 1e-6 }], ['ground', '', 8, 9, 0]],
         w: [[[0, 3], [0, 2], [2, 2]], [[14, 2], [16, 2], [16, 3]], [[0, 7], [0, 9], [16, 9], [16, 7]]],
-        sw: { y: [['C1', 'v']], t: 1 }
+        sw: { y: [['C1', 'v']], t: 1 },
+        tn: [[0, 12, 340, { fr: 'Second ordre', en: 'Second order', es: 'Segundo orden' }, {
+          fr: 'Le même courant traverse $R$, $L$ et $C$ ; la tension du condensateur obéit à\n$$ LC\\,\\ddot{v}_C + RC\\,\\dot{v}_C + v_C = V_1 $$\n$$ \\omega_0 = \\frac{1}{\\sqrt{LC}} \\approx 3160\\ \\text{rad/s} $$\n$$ \\zeta = \\frac{R}{2}\\sqrt{\\frac{C}{L}} \\approx 0{,}16 $$\n$\\zeta < 1$ : la réponse **oscille** (≈ 500 Hz) avant de se poser sur $V_1$.',
+          en: 'The same current flows through $R$, $L$ and $C$; the capacitor voltage obeys\n$$ LC\\,\\ddot{v}_C + RC\\,\\dot{v}_C + v_C = V_1 $$\n$$ \\omega_0 = \\frac{1}{\\sqrt{LC}} \\approx 3160\\ \\text{rad/s} $$\n$$ \\zeta = \\frac{R}{2}\\sqrt{\\frac{C}{L}} \\approx 0.16 $$\n$\\zeta < 1$: the response **oscillates** (≈ 500 Hz) before settling on $V_1$.',
+          es: 'La misma corriente atraviesa $R$, $L$ y $C$; la tensión del capacitor obedece a\n$$ LC\\,\\ddot{v}_C + RC\\,\\dot{v}_C + v_C = V_1 $$\n$$ \\omega_0 = \\frac{1}{\\sqrt{LC}} \\approx 3160\\ \\text{rad/s} $$\n$$ \\zeta = \\frac{R}{2}\\sqrt{\\frac{C}{L}} \\approx 0{,}16 $$\n$\\zeta < 1$: la respuesta **oscila** (≈ 500 Hz) antes de asentarse en $V_1$.' }],
+        [17, 12, 260, TRY, {
+          fr: '- $R_1 = 632\\ \\Omega$ : amortissement **critique** ($\\zeta = 1$), le plus rapide sans dépassement.\n- $R_1 = 2\\ \\text{k}\\Omega$ : plus d\'oscillation, la réponse est lente.\n- L\'onglet Résultats donne la fréquence propre et l\'amortissement.',
+          en: '- $R_1 = 632\\ \\Omega$: **critical** damping ($\\zeta = 1$), the fastest without overshoot.\n- $R_1 = 2\\ \\text{k}\\Omega$: no oscillation any more, the response is slow.\n- The Results tab gives the natural frequency and the damping.',
+          es: '- $R_1 = 632\\ \\Omega$: amortiguamiento **crítico** ($\\zeta = 1$), el más rápido sin sobrepaso.\n- $R_1 = 2\\ \\text{k}\\Omega$: ya no oscila, la respuesta es lenta.\n- La pestaña Resultados da la frecuencia propia y el amortiguamiento.' }, 1]]
       }
     },
     rectifier: {

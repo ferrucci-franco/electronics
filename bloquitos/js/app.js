@@ -1,6 +1,6 @@
 /* Bloquitos — application: the model, its history, storage, the simulation runs and the page around the
  * diagram (header, palette, menus, examples, files, share link).
- * model = { app, v, name, nid, blocks, wires, params (text), sweep, plots, sim, ui } (cahier §12). */
+ * model = { app, v, name, nid, blocks, wires, notes (Text blocks: js/notes.js), params (text), sweep, plots, sim, ui } (cahier §12). */
 (function (root) {
   'use strict';
   const BQ = root.BQ, t = (...a) => BQ.t(...a), $ = (s) => document.querySelector(s);
@@ -18,7 +18,7 @@
   // Model
   // ---------------------------------------------------------------------------------------------------
   app.blank = () => ({
-    app: 'bloquitos', v: 1, name: t('untitled'), nid: 1, blocks: [], wires: [], params: '',
+    app: 'bloquitos', v: 1, name: t('untitled'), nid: 1, blocks: [], wires: [], notes: [], params: '',
     sweep: { on: false, key: '', mode: 'plage', from: 1, to: 10, n: 8, log: false, txt: '' },
     plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true },
   });
@@ -34,6 +34,7 @@
     m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
     for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }
     if (!m.plots || !m.plots.length) m.plots = [{ id: 'p1', type: 'time', sigs: [] }];
+    m.notes = root.TextNote.cleanList(m.notes);                 // Text blocks: no part in the simulation (js/notes.js)
     return m;
   };
   app.block = (id) => S.model.blocks.find((b) => b.id === id);
@@ -116,7 +117,7 @@
   app.edit = (label, fn, key, o) => { app.checkpoint(label, key); fn(S.model); app.changed(o); };
   function restore(snap, label, word) {
     S.model = app.normalize(JSON.parse(snap));
-    S.sel = S.sel.filter((s) => (s.w ? S.model.wires.some((w) => w.id === s.w) : !!app.block(s.b)));
+    S.sel = S.sel.filter((s) => (s.n ? S.model.notes.some((n) => n.id === s.n) : s.w ? S.model.wires.some((w) => w.id === s.w) : !!app.block(s.b)));
     S.connect = null; H.last = null;
     app.changed({ hard: true });
     app.toast(t(word, label));
@@ -258,7 +259,16 @@
     if (app.phone()) reveal(app.block(id));
     if (focus) { const f = document.querySelector('#pbody input.fld:not([disabled]), #pbody textarea'); if (f) { f.focus({ preventScroll: true }); if (f.select && f.tagName === 'INPUT') f.select(); } }
   };
+  /** The same for a Text block: its form in the panel (focus: the caret in its text). */
+  app.openNote = (id, focus) => {
+    S.sel = [{ n: id }]; S.tab = 'bloc';
+    if (!S.lay.panel) { S.lay.panel = true; saveLay(); }
+    if (S.sheet === 'min') S.sheet = 'half';
+    app.refresh(); BQ.editor.resize(); BQ.plots.resize();
+    if (focus) { const f = document.querySelector('#pbody textarea.tn-src'); if (f) { f.focus({ preventScroll: true }); f.select(); } }
+  };
   app.selBlock = () => (S.sel.length === 1 && S.sel[0].b ? app.block(S.sel[0].b) : null);
+  app.selNote = () => (S.sel.length === 1 && S.sel[0].n ? S.model.notes.find((n) => n.id === S.sel[0].n) : null);
   app.selWire = () => (S.sel.length === 1 && S.sel[0].w ? S.model.wires.find((w) => w.id === S.sel[0].w) : null);
   let toastT = 0;
   app.toast = (msg) => { const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); };
@@ -317,8 +327,9 @@
     document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
   };
   app.renderPalette = () => {
-    $('#palFam').innerHTML = BQ.blocks.FAMILIES.map((f) => `<button class="${S.family === f ? 'on' : ''}" data-fam="${f}">${t('fam_' + f)}</button>`).join('');
-    $('#palStrip').innerHTML = BQ.blocks.PALETTE[S.family].map(([type, preset], i) => {
+    $('#palFam').innerHTML = BQ.blocks.FAMILIES.concat(['txt']).map((f) => `<button class="${S.family === f ? 'on' : ''}" data-fam="${f}">${t('fam_' + f)}</button>`).join('');
+    // (the last family holds what is not a block of the simulation: the Text block, js/notes.js)
+    $('#palStrip').innerHTML = S.family === 'txt' ? BQ.notes.paletteHTML() : BQ.blocks.PALETTE[S.family].map(([type, preset], i) => {
       const b = Object.assign(BQ.blocks.create(type, preset), { x: 0, y: 0, id: 'pal' });
       const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w);
       return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}</span></button>`;
@@ -367,6 +378,7 @@
   };
   app.load = (m) => {
     S.model = app.normalize(m);
+    { const tb = app.tabs[app.tabIdx]; if (tb) tb.fold = null; }          // (which Text blocks are folded: as the file says)
     S.sel = []; S.connect = null; S.place = null; S.t = Infinity; S.hi = null; S.playing = false; S.plotTab = S.model.ui.plotTab || 'time'; S.msig = null;
     BQ.plots.resetViews();
     app.lastGood = null;
@@ -394,7 +406,7 @@
   app.switchTab = (k) => { if (k === app.tabIdx || !app.tabs[k]) return; keepTab(); showTab(k); };
   app.newTab = (m) => { keepTab(); app.tabs.push({ model: app.normalize(m || app.blank()) }); showTab(app.tabs.length - 1); };
   /** A diagram that arrives (example, file, link): in the current tab when it is empty, in a new one otherwise. */
-  app.openModel = (m) => { if (S.model && !S.model.blocks.length && !S.model.params.trim()) { app.checkpoint(t('act_open')); app.load(m); } else app.newTab(m); };
+  app.openModel = (m) => { if (S.model && !S.model.blocks.length && !S.model.notes.length && !S.model.params.trim()) { app.checkpoint(t('act_open')); app.load(m); } else app.newTab(m); };
   app.closeTab = (k) => {
     const tb = app.tabs[k], m = k === app.tabIdx ? S.model : tb.model;
     const go = () => {
@@ -406,7 +418,7 @@
       if (k < i) i--; else if (k === i) i = Math.min(k, app.tabs.length - 1);
       showTab(i);
     };
-    if (!m.blocks.length) return go();
+    if (!m.blocks.length && !(m.notes || []).length) return go();
     app.modal(`<div class="mhead"><h2>${esc(t('tab_close_q', m.name || t('untitled')))}</h2></div><p class="muted">${esc(t('tab_close_note'))}</p><div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn danger" id="tabCloseOk">${esc(t('tab_close'))}</button></div>`);
     $('#tabCloseOk').onclick = go;
   };
@@ -605,6 +617,7 @@
     if (['bloc', 'params', 'plots', 'sim'].includes(q.get('tab'))) S.tab = q.get('tab');
     if (['time', 'phase'].includes(q.get('plot'))) S.plotTab = q.get('plot');
     BQ.editor.init();
+    BQ.notes.init();
     BQ.panel.init();
     BQ.plots.init();
     app.renderPalette();
@@ -642,7 +655,8 @@
       const tab = e.target.closest('#tabs [data-tab]');
       if (tab) { S.tab = tab.dataset.tab; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); return; }
       const fam = e.target.closest('[data-fam]');
-      if (fam) { S.family = fam.dataset.fam; app.renderPalette(); return; }
+      if (fam) { S.family = fam.dataset.fam; if (S.family === 'txt' && S.place) { S.place = null; app.refresh(); } app.renderPalette(); return; }
+      if (e.target.closest('[data-palnote]')) { BQ.notes.add(); return; }
       const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #plotsBtn, #loopBtn');
       if (a && app.action(a.dataset.act, a)) { if (inMenu) { if (MENU_STAYS(a.dataset.act)) refillMenu(); else closeMenu(); } return; }
       const dp = e.target.closest('[data-dockpos]');

@@ -121,6 +121,7 @@
     document.querySelectorAll('#palTools .tool').forEach((b) => {
       b.addEventListener('click', () => {
         const tool = b.dataset.tool;
+        if (tool === 'text') { app.setTool('select'); DCS.notes.add(); return; }   // (not a tool that stays on: a Text block is added)
         app.setTool(tool === app.tool && tool !== 'select' ? 'select' : tool);
       });
     });
@@ -1100,6 +1101,7 @@
     let propIcon = null;   // the symbol in the title of the Element tab: { key, cv, done }
     function renderProps() {
       const pane = $('pane-props');
+      if (DCS.notes && DCS.notes.props(pane)) return;   // a Text block is selected: its form
       pane.innerHTML = '';
       const cs = app.selectedComps();
       const ws = app.circuit.wires.filter(w => app.sel.has(w.id));
@@ -2079,7 +2081,7 @@
       syncStatus();
       ui.updateHistory();
       const dig = app.digital() && ui.digi;
-      if (tab === 'props') { if (dig) ui.digi.props(); else renderProps(); }
+      if (tab === 'props') { if (DCS.notes && DCS.notes.props($('pane-props'))) { /* the form of a Text block */ } else if (dig) ui.digi.props(); else renderProps(); }
       else if (tab === 'results') { if (dig) ui.digi.results(); else renderResults(); }
       else if (tab === 'thev') { if (app.power() && ui.pw) renderTri(); else renderThev(); }
       else if (tab === 'phasor') renderPh();
@@ -2540,9 +2542,12 @@
       if (ui.sweep.win.classList.contains('pinned')) all = all.slice(1);
       all = all.filter(w => !w.classList.contains('pinned'));
       const wins = all.filter(w => !w.hidden && !w.classList.contains('max') && !w.dataset.placed && w.offsetWidth);
-      const b = app.circuitBounds(app.circuit), v = app.view;
+      const b = app.boundsAll(app.circuit), v = app.view;
       if (!wins.length || !b || !W || !H) return null;
-      const x0 = b[0] * v.scale + v.ox, x1 = b[2] * v.scale + v.ox, y0 = b[1] * v.scale + v.oy, y1 = b[3] * v.scale + v.oy;
+      let x0 = b[0] * v.scale + v.ox, x1 = b[2] * v.scale + v.ox, y0 = b[1] * v.scale + v.oy, y1 = b[3] * v.scale + v.oy;
+      // (with what is written beside the components: a value under a window is covered as much as a wire)
+      const LR = app.renderer.labelRects;
+      for (const rs of (LR ? LR.values() : [])) for (const r of rs) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); }
       const rects = wins.map(w => [w.offsetLeft, w.offsetTop, w.offsetLeft + w.offsetWidth, w.offsetTop + w.offsetHeight]);
       if (!any && !rects.some(r => x1 > r[0] && x0 < r[2] && y1 > r[1] && y0 < r[3])) return null;
       const side = st.classList.contains('plots-side') || st.classList.contains('plots-dock');

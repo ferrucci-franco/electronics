@@ -185,6 +185,20 @@ const SCREENS = [
   ['simulation, fixed step', async (pg) => { await pg.evaluate(() => BQ.app.edit('test', (m) => { m.sim.method = 'rk4'; })); await tab(pg, 'sim'); }, panelRoot],
   ['simulation, error at run time', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(A.blank()); const u = A.addBlock('src', { kind: 'constante' }, 40, 40), g = A.addBlock('fn', { f: '1/(u - 1)' }, 200, 40); A.connect([u.id, 0], [g.id, 0]); A.changed({ hard: true }); }); await tab(pg, 'sim'); }, 'body'],
   ['nothing selected', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.app.select(null)); await tab(pg, 'bloc'); }, panelRoot],
+  // (Text blocks — js/textnote.js: the form of a note in the panel; the notes of an example all unfolded, on the
+  // diagram or, on a phone, the one that is read under the row of chips)
+  ['a Text block selected: its form', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const A = BQ.app; A.openNote(A.S.model.notes[0].id); if (!document.querySelector('#panel .tnbloc textarea.tn-src')) throw new Error('no form'); }); }, panelRoot],
+  ['a Text block: its form in another language', async (pg) => { await pg.evaluate(() => { document.querySelector('#panel .tnbloc [data-tn-lang=es]').click(); if (!/masa/i.test(document.querySelector('#panel .tnbloc textarea.tn-src').value)) throw new Error('not the Spanish text'); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.select(null); })],
+  ['Text blocks of an example, unfolded', async (pg) => {
+    await ex(pg, 0);
+    await pg.evaluate(() => {
+      const A = BQ.app, ns = A.S.model.notes;
+      for (const n of ns) BQ.notes.setOpen(n.id, true);
+      const phone = A.phone(), cards = document.querySelectorAll('#cv .tn-layer .tn.open').length, chips = document.querySelectorAll('#cv .tn-sheet .tn-chip').length, read = document.querySelectorAll('#cv .tn-sheet .tn.open').length;
+      if (phone ? cards !== 0 || chips !== ns.length || read !== 1 : cards !== ns.length || chips !== 0) throw new Error('cards ' + cards + ', chips ' + chips + ', read ' + read + (phone ? ' on a phone' : ''));
+      if (!document.querySelector('#cv .tn.open .katex')) throw new Error('no equation drawn');
+    });
+  }, 'body'],
   ['a wire selected', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = [{ w: BQ.app.S.model.wires[5].id }]; BQ.app.S.tab = 'bloc'; BQ.app.refresh(); }); }, 'body'],
   ['a wire shaped by hand selected (Simplify, Automatic)', async (pg) => { await pg.evaluate(() => { const w = BQ.app.S.model.wires[5], r = BQ.editor.route(w.id), v = r.via.slice(), a = r.raw[0], T = r.T; BQ.app.edit('test', () => { w.via = T ? [a[1] + 10, a[0] + 20, a[1] + 30, a[0] + 40].concat(v) : [a[0] + 10, a[1] + 20, a[0] + 30, a[1] + 40].concat(v); }); BQ.app.S.sel = [{ w: w.id }]; BQ.app.S.tab = 'bloc'; BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.action('undo'); })],
   ['several blocks selected', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = BQ.app.S.model.blocks.slice(0, 3).map((b) => ({ b: b.id })); BQ.app.S.tab = 'bloc'; BQ.app.refresh(); }); }, 'body'],
