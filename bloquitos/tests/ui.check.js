@@ -247,6 +247,10 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('#tabbar [data-ctab="' + nt + '"]'); await wait(200);
   await pg.click('[data-menu=main]'); await wait(80);
   ok('the menu opens', await pg.locator('#menu [data-act=save]').count() === 1);
+  { const mn = await ev(() => { const B = [...document.querySelectorAll('#menu > button')]; return { n: B.length, bare: B.filter((b) => { const g = b.querySelector('.mi'); return !g || (g.tagName === 'IMG' ? !(g.complete && g.naturalWidth > 0) : !g.children.length) || g.getBoundingClientRect().width < 14; }).map((b) => b.dataset.act), hues: new Set(B.map((b) => getComputedStyle(b.querySelector('.mi')).color)).size, logo: (document.querySelector('#menu [data-act=unditas] img.mi') || {}).src || '', words: B.every((b) => b.querySelector('.ml') && b.querySelector('.ml').textContent.trim().length > 2), state: (() => { const u = BQ.app.S.model.ui, q = (a) => document.querySelector('#menu [data-act="' + a + '"]').getAttribute('aria-checked') === 'true'; return q('toggle:names') === !!u.names && q('toggle:values') === !!u.values && q('player') === !!BQ.app.S.lay.player && q('toggle:names') === document.querySelector('#menu [data-act="toggle:names"]').classList.contains('tgon'); })(), boxes: B.filter((b) => b.getAttribute('role') === 'menuitemcheckbox').map((b) => b.dataset.act + '=' + b.getAttribute('aria-checked') + (b.querySelector('.msw') ? '' : '!')).join(' '), icons: new Set(B.map((b) => b.querySelector('.mi').outerHTML.replace(/class="[^"]*"/, ''))).size }; });
+    ok('the menu: every line has its icon, drawn, and no two lines the same one', mn.n >= 15 && mn.bare.length === 0 && mn.words && mn.icons === mn.n, mn);
+    ok('the menu: the icons have some colour, by family, and « Open in unditas » carries the logo of unditas', mn.hues >= 5 && /\/unditas\.svg$/.test(mn.logo), mn);
+    ok('the menu: what is ticked or not shows it with a switch, and says it (aria-checked)', /^toggle:names=(true|false) toggle:values=(true|false) toggle:units=true player=(true|false)$/.test(mn.boxes) && mn.state, mn); }
   await pg.keyboard.press('Escape');
   // plots and panel can be put away
   const box = (q) => ev((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, q);
@@ -370,6 +374,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await ev(() => { BQ.app.newTab(BQ.examples.list()[1].build()); BQ.app.newTab(BQ.examples.list()[3].build()); }); await wait(300);
   const nt0 = await ev(() => BQ.app.tabs.length);
   await pg.click('#tabbar [data-ctab="1"]', { button: 'right' }); await wait(150);
+  ok('right click on a tab: every line has its icon', await ev(() => [...document.querySelectorAll('#menu [data-tabact]')].every((b) => b.querySelector('svg.mi') && b.querySelector('svg.mi').children.length)));
   ok('right click on a tab: rename, duplicate, close, close the others, close all', await ev(() => !document.getElementById('menu').hidden && document.querySelectorAll('#menu [data-tabact]').length === 5));
   await pg.click('#menu [data-tabact^="dup"]'); await wait(250);
   ok('« duplicate » opens a copy in a new tab', await ev((n) => BQ.app.tabs.length === n + 1 && /\(copie\)|\(copy\)|\(copia\)/.test(BQ.app.S.model.name) && BQ.app.S.model.blocks.length > 0, nt0));
@@ -1049,8 +1054,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   //      an assistant, a text pasted, what could not be read
   {
     await pg.goto(URL + '?ex=rc&lang=en'); await wait(900);
-    const menu = async (act) => { await pg.click('[data-menu]'); await wait(80); await pg.click('#menu [data-act="' + act + '"]'); await wait(150); };
-    ok('AI: the menu has « Copy for an AI » and « Open a pasted text »', await (async () => { await pg.click('[data-menu]'); await wait(80); const r = await ev(() => [...document.querySelectorAll('#menu button')].map((b) => b.textContent)); await pg.keyboard.press('Escape'); return r.includes('Copy for an AI') && r.includes('Open a pasted text'); })());
+    const menu = async (act) => { await ev((a) => BQ.app.action(a), act); await wait(150); };
+    ok('AI: its two windows are no longer lines of the menu (they are to be reached from the AI button)', await (async () => { await pg.click('[data-menu]'); await wait(80); const r = await ev(() => [...document.querySelectorAll('#menu [data-act]')].map((b) => b.dataset.act)); await pg.keyboard.press('Escape'); return !r.includes('ai') && !r.includes('paste') && r.includes('share'); })());
     await menu('ai'); await pg.waitForFunction(() => { const b = document.querySelector('#aiCopy'); return b && !b.disabled; }, null, { timeout: 5000 }).catch(() => {});
     const ai = await ev(() => { const A = BQ.app, tx = A._aiText || '', at = tx.lastIndexOf('```json\n'); let m = null; try { m = JSON.parse(tx.slice(at + 8, tx.lastIndexOf('\n```'))); } catch (e) { /* */ } return { open: !document.getElementById('modal').hidden, ready: !document.querySelector('#aiCopy').disabled, guide: /^# Bloquitos: guide for AI assistants/.test(tx) && /\| `integ` \|/.test(tx) && /## Before you answer/.test(tx), same: !!m && m.app === 'bloquitos' && m.blocks.length === A.S.model.blocks.length && m.wires.length === A.S.model.wires.length && m.params === A.S.model.params, len: document.querySelector('#aiLen').textContent, link: document.querySelector('#mbox a[href="llms.txt"]') !== null }; });
     ok('AI: the window is ready once the guide is read; what it copies is the guide, then the diagram that is open, as JSON', ai.open && ai.ready && ai.guide && ai.same && /^\d{4,} characters$/.test(ai.len) && ai.link, ai);
@@ -1144,13 +1149,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     // the menu: all at once, and the switch
     const menuItems = async () => { await pg.click('[data-menu]'); await wait(100); const r = await ev(() => [...document.querySelectorAll('#menu button')].map((b) => b.textContent)); return r; };
     const mi = await menuItems();
-    ok('units, menu: « ☑ Check the units » and « Fill in the units (3) »', mi.includes('☑ Check the units') && mi.includes('Fill in the units (3)'), mi);
+    ok('units, menu: « ☑ Check the units » and « Fill in the units (3) »', mi.includes('Check the units') && mi.includes('Fill in the units (3)') && await ev(() => document.querySelector('#menu [data-act="toggle:units"]').getAttribute('aria-checked')) === 'true', mi);
     await pg.click('#menu [data-act="unitfill"]'); await wait(350);
     ok('units, menu: the three are filled in, and it is said', await ev(() => ['g', 'x', 's'].map((id) => BQ.app.block(id).unit).join() === 'N,m,m' && document.querySelector('#toast').textContent === '3 units filled in' && !document.querySelector('#cv .wname .wauto')));
     ok('units, menu: nothing left to fill in — the entry is gone', !(await menuItems()).some((x) => /^Fill in/.test(x)));
     await pg.click('#menu [data-act="toggle:units"]'); await wait(350);
-    const off = await ev(() => { const A = BQ.app, st = document.querySelector('#stat'); return { ui: A.S.model.ui.units, menu: [...document.querySelectorAll('#menu button')].map((b) => b.textContent), open: !document.getElementById('menu').hidden, cls: st.className, uw: document.querySelectorAll('#cv .blk.uw').length, conv: A.signals().every((q) => q.conv === 1 && q.auto === ''), info: A.unitInfo('v') }; });
-    ok('units, switched off: the menu stays open with its box emptied; no yellow, nothing found, nothing converted', off.ui === false && off.open && off.menu.includes('☐ Check the units') && !/warn/.test(off.cls) && off.uw === 0 && off.conv && off.info === null, off);
+    const off = await ev(() => { const A = BQ.app, st = document.querySelector('#stat'); return { ui: A.S.model.ui.units, box: document.querySelector('#menu [data-act="toggle:units"]').getAttribute('aria-checked'), menu: [...document.querySelectorAll('#menu button')].map((b) => b.textContent), open: !document.getElementById('menu').hidden, cls: st.className, uw: document.querySelectorAll('#cv .blk.uw').length, conv: A.signals().every((q) => q.conv === 1 && q.auto === ''), info: A.unitInfo('v') }; });
+    ok('units, switched off: the menu stays open with its box emptied; no yellow, nothing found, nothing converted', off.ui === false && off.open && off.menu.includes('Check the units') && off.box === 'false' && !/warn/.test(off.cls) && off.uw === 0 && off.conv && off.info === null, off);
     await pg.keyboard.press('Escape'); await wait(150);
     const L2 = await labels();
     ok('units, switched off: the numbers are those computed, beside the unit written — as before', close(parseFloat(L2.v), vEnd) && / km\/h$/.test(L2.v) && close(parseFloat(L2.p), 2e5), L2);
@@ -1641,7 +1646,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   // ---- the menu stays open when a setting is changed in it (boxes, style, language, theme); an action closes it
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   await pg.click('[data-menu]'); await wait(250);
-  const mn = () => ev(() => { const el = document.querySelector('#menu'), q = (a) => el.querySelector(`[data-act="${a}"]`); return { open: !el.hidden, top: Math.round(el.getBoundingClientRect().top), names: q('toggle:names') && q('toggle:names').textContent.slice(0, 1), player: q('player') && q('player').textContent.slice(0, 1), din: q('style:din') && q('style:din').classList.contains('on'), ui: JSON.stringify([BQ.app.S.model.ui.names, BQ.app.S.lay.player, BQ.app.S.model.ui.style]), lang: BQ.lang, first: el.querySelector('button').textContent }; });
+  const mn = () => ev(() => { const el = document.querySelector('#menu'), q = (a) => el.querySelector(`[data-act="${a}"]`); return { open: !el.hidden, top: Math.round(el.getBoundingClientRect().top), names: q('toggle:names') && q('toggle:names').getAttribute('aria-checked'), player: q('player') && q('player').getAttribute('aria-checked'), din: q('style:din') && q('style:din').classList.contains('on'), ui: JSON.stringify([BQ.app.S.model.ui.names, BQ.app.S.lay.player, BQ.app.S.model.ui.style]), lang: BQ.lang, first: el.querySelector('button').textContent }; });
   const M0 = await mn();
   await pg.click('#menu [data-act="toggle:names"]'); await wait(250);
   const M1 = await mn();

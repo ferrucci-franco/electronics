@@ -1365,7 +1365,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
      y una saturación o zona muerta a la que se le da `lo` sin `sym` se lee como no simétrica (antes ignoraba
      `lo` sin aviso). Lo que la app escribe pasa sin una palabra (los 27 ejemplos y todos los bloques de la
      paleta: `tests/reader.test.js`).
-  4. **Menú**: «Copiar para una IA» (copia la guía seguida del esquema abierto: lo que se pega en la
+  4. **Menú** (estas dos líneas se quitaron del menú el mismo día: ver «La IA sale del menú»): «Copiar para una IA» (copia la guía seguida del esquema abierto: lo que se pega en la
      conversación) y «Abrir un texto pegado» (el JSON, aunque esté en medio de un mensaje y dentro de un bloque
      de código, o un enlace de Bloquitos).
   No hay acomodo automático: la guía dice cómo ubicar los bloques. Un asistente dentro de la app (como en
@@ -1402,6 +1402,18 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     unidad escrita al lado) ni los puntos de una tabla. Las gráficas agrupan sus ejes por la unidad escrita,
     no por la deducida.
   - `tools/check.js` da los mismos avisos; la guía `llms.txt` lo explica a un asistente.
+- **Iconos en el menú** (pedido de Franco el 27/12/2026: «agregar iconos representativos a cada línea dentro de
+  Menú, pues ahora es poco intuitivo»). Cada línea lleva su dibujo (`MICON` en `js/app.js`), también las del menú
+  de una pestaña; las casillas (nombres, valores, unidades, animación) son interruptores al final de la línea,
+  con `aria-checked`. Una prueba exige que toda línea tenga icono y que no haya dos iguales.
+  Los iconos llevan un poco de color, uno por familia (`MIHUE`: descubrir, el archivo, enviar afuera, el estilo,
+  lo que se muestra, cerrar); el de una casilla apagada queda gris. «Abrir en unditas» lleva el logo de unditas,
+  copia de `public/icons/app-icon.svg` de su app (`unditas.svg`, también en el botón de la pestaña Simulación).
+- **La IA sale del menú** (mismo pedido: «hiciste un muy mal trabajo… la experiencia usuario es horrible»). Las
+  líneas «Copiar para una IA» y «Abrir un texto pegado» se quitaron: irán a un botón IA propio (las chispas de
+  unditas) con un panel sobre fondo difuminado, cuyas opciones se están definiendo con Franco. Mientras tanto,
+  lo de abajo sigue igual (la guía `llms.txt`, el lector que dice lo que no entendió, `tools/check.js`) y un
+  esquema escrito por una IA entra por archivo o por enlace; las dos ventanas existen pero no tienen entrada.
 
 ### 16.2 No está en la v1
 

@@ -533,15 +533,46 @@
   // ---------------------------------------------------------------------------------------------------
   // Menus and windows
   // ---------------------------------------------------------------------------------------------------
+  // The icon of every line of the menus: what the command is about, drawn (24 × 24, strokes)
+  const MICON = {
+    examples: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+    tour: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    new: '<path d="M13.5 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M13.5 3.5v5h5M12 12v5M9.5 14.5h5"/>',
+    openfile: '<path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h7A1.5 1.5 0 0 1 19.5 9v1.5"/><path d="M3.5 18l2.3-6.5a1.5 1.5 0 0 1 1.4-1h12.3a1 1 0 0 1 .95 1.3L18.5 18a1.5 1.5 0 0 1-1.4 1H4.5a1 1 0 0 1-1-1z"/>',
+    save: '<path d="M12 4v10.5M7.5 10.5l4.5 4.5 4.5-4.5M4.5 17v1.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V17"/>',
+    rename: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
+    share: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    csv: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15"/>',
+    'style:temporel': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M14 8.2c-1.7-.4-2 .8-2 3.8s-.3 4.2-2 3.8"/>',
+    'style:laplace': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M14.6 9.6c-.9-1.2-4.8-1.1-4.8.9 0 2.3 5 1.2 5 3.5 0 2-4.1 2.2-5.2.7"/>',
+    'style:din': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M6.5 16h3.5V9h7.5"/>',
+    names: '<path d="M4 12.3V5.5A1.5 1.5 0 0 1 5.5 4h6.8l8 8a1.5 1.5 0 0 1 0 2.1l-6.2 6.2a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
+    values: '<path d="M4 9.5h7M4 14.5h7"/><path d="M15.5 9l2.5-1.5v9M15.5 16.5h5"/>',
+    units: '<path d="M3 15.5L15.5 3l5.5 5.5L8.5 21z"/><path d="M7 11.5l2 2M10 8.5l3 3M13 5.5l2 2"/>',
+    unitfill: '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 12.2l2.7 2.600 5.3-5.3"/>',
+    player: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.3v7.4l6-3.7z"/>',
+    tab_rename: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
+    tab_dup: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
+    tab_close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    tab_others: '<rect x="3.5" y="6" width="7" height="12" rx="1.5"/><path d="M14 9l6 6M20 9l-6 6"/>',
+    tab_all: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',
+  };
+  // A little colour, one per family of commands: to find one's way (a: discover, b: the file, c: send out, d: the look,
+  // e: what is shown, f: close). « Open in unditas » carries the logo of unditas itself, the one of its app.
+  const MIHUE = { examples: 'a', tour: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', csv: 'c', 'style:temporel': 'd', 'style:laplace': 'd', 'style:din': 'd',
+    names: 'e', values: 'e', units: 'e', unitfill: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
+  const mico = (k) => k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">'
+    : `<svg class="mi mi-${MIHUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${MICON[k] || ''}</svg>`;
   function menuHTML() {
     const m = S.model;
-    const item = (act, label, on) => `<button data-act="${act}" class="${on ? 'on' : ''}">${esc(label)}</button>`;
+    const item = (act, label, on) => `<button class="mit${on ? ' on' : ''}" data-act="${act}">${mico(act)}<span class="ml">${esc(label)}</span></button>`;
+    // a box that is ticked or not: its icon says what it shows, a switch at the end of the line whether it is on
+    const box = (act, label, on) => `<button class="mit${on ? ' tgon' : ''}" data-act="${act}" role="menuitemcheckbox" aria-checked="${on ? 'true' : 'false'}">${mico(act.replace('toggle:', ''))}<span class="ml">${esc(label)}</span><span class="msw" aria-hidden="true"></span></button>`;
     const sep = '<hr>';
     return item('examples', t('examples')) + item('tour', t('m_tour')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
-      + item('ai', t('m_ai')) + item('paste', t('m_paste')) + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
-      + item('toggle:names', (m.ui.names ? '☑ ' : '☐ ') + t('m_names')) + item('toggle:values', (m.ui.values ? '☑ ' : '☐ ') + t('m_values')) + item('toggle:units', (m.ui.units !== false ? '☑ ' : '☐ ') + t('m_units')) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + item('player', (S.lay.player ? '☑ ' : '☐ ') + t('m_player'))
+      + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + box('player', t('m_player'), S.lay.player)
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
   }
   // What only changes a setting (the boxes, the style of the blocks, the theme, the language) leaves the menu open,
@@ -559,7 +590,7 @@
   /** Right click on the tab of a diagram. */
   function tabMenu(k, x, y) {
     const el = $('#menu'), n = app.tabs.length;
-    const item = (act, label, off) => `<button data-tabact="${act}:${k}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
+    const item = (act, label, off) => `<button class="mit" data-tabact="${act}:${k}"${off ? ' disabled' : ''}>${mico('tab_' + act)}<span class="ml">${esc(label)}</span></button>`;
     el.innerHTML = item('rename', t('tab_rename')) + item('dup', t('tab_dup')) + '<hr>' + item('close', t('tab_close')) + item('others', t('tab_close_others'), n < 2) + item('all', t('tab_close_all'));
     el.hidden = false;
     el.style.top = Math.min(y + 2, window.innerHeight - el.offsetHeight - 8) + 'px';

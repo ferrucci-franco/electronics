@@ -6,13 +6,12 @@ This guide is generated from the code of the app (2026-12-27): the tables below 
 
 ## How to deliver a diagram
 
-1. **Text** (works everywhere): give the JSON in a code block. In the app: Menu > Open a pasted text. The JSON may be in the middle of your message.
-2. **File**: save the JSON as `name.bloquitos.json`. In the app: Menu > Open a file.
-3. **Link** (one tap): `https://ferrucci-lab.com/bloquitos/#m=` + code, where code is
+1. **File** (works everywhere): save the JSON as `name.bloquitos.json`. In the app: Menu > Open a file.
+2. **Link** (one tap): `https://ferrucci-lab.com/bloquitos/#m=` + code, where code is
    - `z` + base64url(raw deflate(UTF-8 JSON)), no `=` padding (short), or
    - `j` + base64url(UTF-8 JSON), no `=` padding (no compression needed).
 
-Compute the code of a link by running a program. Never write base64 by hand. If you cannot run code, give the JSON.
+Compute the code of a link by running a program. Never write base64 by hand. If you cannot run code, give the JSON in a code block, to be saved as a file.
 
 ```python
 import json, zlib, base64
@@ -26,7 +25,7 @@ If you can run Node (18 or later), check the diagram first: download `https://fe
 
 When the app opens a diagram it could not read entirely, it shows the person a list of what it left out, with a button to copy it. Ask for that list if something looks wrong.
 
-The person can give you the diagram they have (Menu > Copy for an AI): it is this guide followed by their JSON.
+The person can give you the diagram they have: its file (Menu > Save) is the JSON described here.
 
 ## Six rules that avoid most errors
 

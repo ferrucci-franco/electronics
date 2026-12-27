@@ -40,8 +40,8 @@ for (const p of parts) { let b = null; try { b = JSON.parse(p); } catch (e) { /*
 { const m = /`(\{"id": "n1"[^`]+\})`/.exec(txt); let n = null; try { n = JSON.parse(m[1]); } catch (e) { /* */ }
   ok('the note shown is JSON, and the app keeps it', !!n && globalThis.TextNote.cleanList([n]).length === 1 && globalThis.TextNote.cleanList([n])[0].id === 'n1'); }
 // --- where it is found
-ok('the guide gives the address of the app, of the checker, and how the app helps', txt.includes(L.SITE + 'tools/check.js') && /Open a pasted text/.test(txt) && /Copy for an AI/.test(txt));
-ok('those two commands exist under these names', BQ.tIn('m_paste', 'en') === 'Open a pasted text' && BQ.tIn('m_ai', 'en') === 'Copy for an AI');
+ok('the guide gives the address of the app, of the checker, and how a diagram reaches the app', txt.includes(L.SITE + 'tools/check.js') && /Menu > Open a file/.test(txt) && /Menu > Save/.test(txt));
+ok('the commands it names exist under these names', /^Open a file/.test(BQ.tIn('m_open', 'en')) && /^Save/.test(BQ.tIn('m_save', 'en')));
 ok('the template is where the prose lives: the tables are not written in it by hand', /\{\{BLOCKS\}\}/.test(tpl) && /\{\{SOURCES\}\}/.test(tpl) && /\{\{FUNCTIONS\}\}/.test(tpl) && !/\| `gain` \|/.test(tpl));
 ok('the offline copy of the app keeps the guide', /'llms\.txt'/.test(fs.readFileSync(path.join(__dirname, '../sw.js'), 'utf8')));
 
