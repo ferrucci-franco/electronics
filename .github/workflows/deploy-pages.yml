@@ -204,6 +204,10 @@ jobs:
         with:
           fetch-depth: 0   # historique complet : commit du dernier changement de chaque app
 
+      # The home page: every card has its animated capture (assets/home/), and none is heavy.
+      - name: Home page - its captures are there
+        run: node tools/home-captures/check.mjs
+
       - name: Assemble Pages site
         run: |
           mkdir -p site
@@ -213,6 +217,7 @@ jobs:
             --exclude='.claude/' \
             --exclude='.temp/' \
             --exclude='site/' \
+            --exclude='/tools/' \
             ./ ./site/
           touch site/.nojekyll
 
