@@ -348,7 +348,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   // ---- palette: families two by two, a scrollbar of its own that never hides
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const fam = await ev(() => [...document.querySelectorAll('#palFam button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
-  ok('the six families (five of blocks, and « Other », with the Text block) stand two by two, on three rows', fam.length === 6 && fam[0][1] === fam[1][1] && fam[2][1] === fam[3][1] && fam[4][1] === fam[5][1] && fam[2][1] > fam[0][1] && fam[0][0] === fam[2][0] && fam[1][0] === fam[3][0] && fam[4][1] > fam[2][1] && fam[4][0] === fam[0][0] && fam[5][0] === fam[1][0], fam);
+  ok('the six families (five of blocks, and « Other », with the Text block) stand two by two, on three rows, the magnifier at the end of the last one', fam.length === 7 && fam[6][1] === fam[5][1] && fam[6][0] > fam[5][0] && fam[0][1] === fam[1][1] && fam[2][1] === fam[3][1] && fam[4][1] === fam[5][1] && fam[2][1] > fam[0][1] && fam[0][0] === fam[2][0] && fam[1][0] === fam[3][0] && fam[4][1] > fam[2][1] && fam[4][0] === fam[0][0] && fam[5][0] === fam[1][0], fam);
   const pbar = () => ev(() => { const b = document.getElementById('palBar'), t = document.getElementById('palThumb'), s = document.getElementById('palStrip'), r = b.getBoundingClientRect(), q = t.getBoundingClientRect(); return { off: b.classList.contains('off'), vis: getComputedStyle(b).visibility, h: r.height, tw: q.width, bw: r.width, tl: q.left - r.left, sl: s.scrollLeft, over: s.scrollWidth - s.clientWidth, y: r.top + r.height / 2, x: q.left + q.width / 2 }; });
   await pg.setViewportSize({ width: 1000, height: 700 }); await wait(300);
   let pb0 = await pbar();
@@ -1322,10 +1322,122 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('the constant is the second source, after the step, in the palette and in the editor of a source', await ev(async () => { const A = BQ.app; A.S.family = 'src'; A.renderPalette(); const pal = [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim()); A.select({ b: A.S.model.blocks.find((x) => x.type === 'src').id }, { open: true }); await new Promise((f) => setTimeout(f, 250)); const kinds = [...document.querySelectorAll('#pbody .kinds [data-kind]')].map((b) => b.dataset.kind); return /chelon/.test(pal[0]) && /Constante/.test(pal[1]) && kinds[0] === 'echelon' && kinds[1] === 'constante' && kinds.length === 9 && pal.length === 9 && kinds[7] === 'bruit' && kinds[8] === 'formule'; }), await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim())));
   // ---- computer: the four families are one rectangle cut in four, flush with the edges of the palette
   await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd'); await wait(900);
-  ok('the families fill the left end of the palette, from its top edge to its bottom edge, in two columns: six equal cells', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')].map((b) => b.getBoundingClientRect()), near = (a, b) => Math.abs(a - b) <= 1.5; return bs.length === 6 && near(f.left, pal.left) && near(f.top, pal.top) && near(f.bottom, pal.bottom) && near(bs[0].width, bs[1].width) && near(bs[0].height, bs[2].height) && near(bs[0].height, bs[4].height) && near(bs[0].height * 3, f.height) && near(bs[0].width * 2, f.width - 1) && near(bs[4].width, bs[5].width) && near(bs[4].width, bs[0].width) && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && document.querySelector('#palStrip').getBoundingClientRect().left >= f.right; }), await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(); return [pal.left, pal.top, pal.bottom, f.left, f.top, f.bottom, f.width, [...document.querySelectorAll('#palFam button')].map((b) => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])]; }));
+  ok('the families fill the left end of the palette, from its top edge to its bottom edge, in two columns: six cells for the families, the last one giving a third of its place to the magnifier', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')].map((b) => b.getBoundingClientRect()), near = (a, b) => Math.abs(a - b) <= 1.5; return bs.length === 7 && near(f.left, pal.left) && near(f.top, pal.top) && near(f.bottom, pal.bottom) && near(bs[0].width, bs[1].width) && near(bs[0].height, bs[2].height) && near(bs[0].height, bs[4].height) && near(bs[0].height * 3, f.height) && near(bs[0].width * 2, f.width - 1) && near(bs[4].width, bs[0].width) && near(bs[5].width + bs[6].width, bs[0].width) && near(bs[5].width, 2 * bs[6].width) && near(bs[6].top, bs[4].top) && near(bs[6].height, bs[4].height) && near(bs[6].right, f.right - 1) && document.querySelector('#palFam button:last-child').dataset.fam === 'find' && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && document.querySelector('#palStrip').getBoundingClientRect().left >= f.right; }), await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(); return [pal.left, pal.top, pal.bottom, f.left, f.top, f.bottom, f.width, [...document.querySelectorAll('#palFam button')].map((b) => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])]; }));
   await pg.setViewportSize({ width: 393, height: 760 }); await wait(300);
-  ok('on a phone too: one rectangle cut in cells, flush with the edges of the palette, square corners, no name cut', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')]; return Math.abs(f.left - pal.left) < 0.6 && f.top - pal.top < 1.6 && Math.abs(pal.bottom - f.bottom) < 0.6 && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && bs.length === 6 && bs.every((b) => b.scrollWidth <= b.clientWidth + 1) && Math.abs(bs[0].getBoundingClientRect().height - bs[2].getBoundingClientRect().height) < 1.5 && Math.abs(bs[4].getBoundingClientRect().width + bs[5].getBoundingClientRect().width - f.width) < 2; }));
+  ok('on a phone too: one rectangle cut in cells, flush with the edges of the palette, square corners, no name cut', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')]; return Math.abs(f.left - pal.left) < 0.6 && f.top - pal.top < 1.6 && Math.abs(pal.bottom - f.bottom) < 0.6 && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && bs.length === 7 && bs.every((b) => b.scrollWidth <= b.clientWidth + 1) && Math.abs(bs[0].getBoundingClientRect().height - bs[2].getBoundingClientRect().height) < 1.5 && Math.abs(bs[4].getBoundingClientRect().width + bs[5].getBoundingClientRect().width + bs[6].getBoundingClientRect().width - f.width) < 2 && bs[6].getBoundingClientRect().width >= 26 && bs[6].getBoundingClientRect().height >= 26; }));
   await pg.setViewportSize(vp0); await wait(200);
+
+  // ---- looking for a block (js/search.js): the magnifier of the palette, and the quick box of the keyboard
+  {
+    const lang0 = await ev(() => BQ.lang);
+    await pg.goto(URL + '?ex=msd&lang=es'); await wait(900);
+    const st = () => ev(() => { const A = BQ.app; return { fam: A.S.family, find: document.querySelector('#pal').classList.contains('find'), focus: document.activeElement.id, names: [...document.querySelectorAll('#palStrip .pitem span')].map((x) => x.textContent), fams: getComputedStyle(document.querySelector('#palFam')).display !== 'none', box: getComputedStyle(document.querySelector('#palFind')).display !== 'none', n: document.querySelector('#palQn').textContent, place: A.S.place && A.S.place.type, q: document.querySelector('#palQ').value, nb: A.S.model.blocks.length, nn: A.S.model.notes.length }; });
+    const s0 = await st();
+    ok('search: closed, the palette shows its families and no field', s0.fams && !s0.box && !s0.find);
+    await pg.click('#palFam [data-fam=cont]'); await pg.click('#palFam [data-fam=find]'); await wait(80);
+    const s1 = await st();
+    ok('search: the magnifier puts a field in the place of the families, with the keyboard in it, and the strip shows every block', s1.find && !s1.fams && s1.box && s1.focus === 'palQ' && s1.names.length === await ev(() => BQ.search.entries().length) && s1.names[0] === 'Escalón', s1);
+    await pg.keyboard.type('Retar'); await wait(80);
+    const s2 = await st();
+    ok('search: typing keeps the blocks that answer, of every family, and says how many', JSON.stringify(s2.names) === JSON.stringify(['Retardo puro', 'Retardo unitario', 'Retardo de N períodos']) && s2.n === '3 bloques' && s2.focus === 'palQ' && s2.q === 'Retar', s2);
+    ok('search: the names of the results are whole', await ev(() => [...document.querySelectorAll('#palStrip .pitem span')].every((x) => x.scrollWidth <= x.clientWidth + 1)));
+    await pg.fill('#palQ', 'xyzzy'); await wait(80);
+    const s3 = await st();
+    ok('search: nothing found is said', s3.names.length === 0 && s3.n === 'Ningún bloque para «xyzzy»', s3);
+    await pg.fill('#palQ', '1/s'); await wait(80);
+    await pg.click('#palStrip [data-pal="0"]'); await wait(120);
+    const s4 = await st();
+    ok('search: a result is a cell of the palette — a click chooses the block to put down, and the search stays', s4.place === 'integ' && s4.find && JSON.stringify(s4.names) === JSON.stringify(['Integrador']) && await ev(() => document.querySelector('#palStrip .pitem').classList.contains('on')), s4);
+    { const r = await ev(() => { const d = document.getElementById('diag').getBoundingClientRect(); return [d.left + 60, d.bottom - 90]; }); await pg.mouse.click(r[0], r[1]); await wait(200); }
+    const s5 = await st();
+    ok('search: the block chosen is put down by a click on the diagram', s5.nb === s0.nb + 1 && await ev(() => { const A = BQ.app, b = A.S.model.blocks[A.S.model.blocks.length - 1]; return b.type === 'integ' && A.S.sel.length === 1 && A.S.sel[0].b === b.id; }), s5);
+    await ev(() => BQ.app.undo()); await wait(150);
+    await pg.click('#palQ'); await pg.fill('#palQ', 'gan'); await pg.keyboard.press('Enter'); await wait(120);
+    const s6 = await st();
+    ok('search: Enter chooses the first block found and leaves the field', s6.place === 'gain' && s6.focus !== 'palQ' && s6.find, s6);
+    await pg.keyboard.press('Escape'); await wait(80);
+    const s7 = await st();
+    ok('search: Escape lets the block go first…', s7.place === null && s7.find, s7);
+    await pg.keyboard.press('Escape'); await wait(80);
+    const s8 = await st();
+    ok('search: … then closes the search: the family that was shown is back', !s8.find && s8.fam === 'cont' && s8.fams && !s8.box && s8.names[0] === 'Integrador', s8);
+    await pg.click('#palFam [data-fam=find]'); await pg.keyboard.type('nota'); await wait(80);
+    ok('search: the Text block is found too', await pg.locator('#palStrip [data-palnote]').count() === 1 && await pg.locator('#palStrip [data-pal]').count() === 0);
+    await pg.keyboard.press('Escape'); await wait(80);
+    ok('search: Escape in the field closes it', !(await st()).find);
+    await pg.click('#palFam [data-fam=find]'); await pg.click('#palQx'); await wait(80);
+    ok('search: its cross closes it', !(await st()).find && (await st()).fam === 'cont');
+    await pg.click('#langs [data-lang=fr]'); await wait(200); await pg.click('#palFam [data-fam=find]'); await wait(80);
+    ok('search: the field and its button are in the language of the page', await ev(() => document.querySelector('#palQ').placeholder === 'Chercher un bloc' && document.querySelector('#palQx').title === 'Fermer la recherche' && /^Chercher un bloc/.test(document.querySelector('#palFam [data-fam=find]').title)));
+    await pg.keyboard.type('integrator'); await wait(80);
+    ok('search: a name of another language is found all the same', JSON.stringify((await st()).names) === JSON.stringify(['Intégrateur']));
+    await pg.click('#palQx'); await pg.click('#langs [data-lang=es]'); await wait(200);
+
+    // the quick box
+    const qs = () => ev(() => { const q = document.getElementById('quick'); if (!q) return null; const r = q.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, focus: document.activeElement === q.querySelector('input'), items: [...q.querySelectorAll('.q-it b')].map((x) => x.textContent), on: [...q.querySelectorAll('.q-it')].findIndex((x) => x.classList.contains('on')), none: (q.querySelector('.q-none') || {}).textContent || '' }; });
+    const P = await ev(() => { const d = document.getElementById('diag').getBoundingClientRect(); return [Math.round(d.left + 140), Math.round(d.bottom - 120)]; });
+    await pg.mouse.move(P[0] - 30, P[1] - 30); await pg.mouse.move(P[0], P[1]); await pg.keyboard.press('/'); await wait(120);
+    const q1 = await qs();
+    ok('quick box: « / » opens it under the pointer, the keyboard in its field, every block listed, the first one marked', q1 && q1.focus && q1.x <= P[0] && q1.r > P[0] && q1.y <= P[1] && q1.y > P[1] - 60 && q1.items.length === await ev(() => BQ.search.entries().length) && q1.on === 0, [q1, P]);
+    await pg.keyboard.type('retardo'); await wait(80);
+    await pg.keyboard.press('ArrowDown'); await wait(50);
+    const q2 = await qs();
+    ok('quick box: typing keeps what answers; the arrows move the mark', q2 && JSON.stringify(q2.items) === JSON.stringify(['Retardo puro', 'Retardo unitario', 'Retardo de N períodos']) && q2.on === 1, q2);
+    await pg.keyboard.press('ArrowUp'); await pg.keyboard.press('ArrowUp'); await wait(50);
+    ok('quick box: the mark goes round', (await qs()).on === 2);
+    const nb0 = await ev(() => BQ.app.S.model.blocks.length);
+    await pg.keyboard.press('Enter'); await wait(250);
+    ok('quick box: Enter puts the marked block down, its middle under the pointer, selected — and the box is gone', await ev(([P, nb0]) => { const A = BQ.app, b = A.S.model.blocks[A.S.model.blocks.length - 1], g = BQ.draw.geom(b), d = document.getElementById('diag').getBoundingClientRect(), v = BQ.editor.view(); const cx = d.left + v.x + (g.x + g.w / 2) * v.k, cy = d.top + v.y + (g.y + g.h / 2) * v.k; return A.S.model.blocks.length === nb0 + 1 && b.type === 'delayn' && Math.abs(cx - P[0]) <= 6 * v.k + 1 && Math.abs(cy - P[1]) <= 6 * v.k + 1 && A.S.sel.length === 1 && A.S.sel[0].b === b.id && !document.getElementById('quick') && b.x % 10 === 0 && b.y % 10 === 0; }, [P, nb0]));
+    await pg.keyboard.press('Control+z'); await wait(150);
+    ok('quick box: one undo takes the block away', await ev((nb0) => BQ.app.S.model.blocks.length === nb0, nb0));
+    await pg.keyboard.press('Control+f'); await wait(120);
+    ok('quick box: Ctrl + F opens it too', !!(await qs()));
+    await pg.keyboard.type('zzz'); await wait(60);
+    ok('quick box: nothing found is said, and Enter does nothing', (await qs()).none === 'Ningún bloque para «zzz»' && (await pg.keyboard.press('Enter'), await wait(80), !!(await qs())) && await ev((nb0) => BQ.app.S.model.blocks.length === nb0, nb0));
+    await pg.keyboard.press('Escape'); await wait(60);
+    ok('quick box: Escape closes it and nothing else (the selection stays)', !(await qs()));
+    await pg.keyboard.press('/'); await wait(100); await pg.keyboard.type('seno'); await wait(60);
+    await pg.click('#quick .q-it'); await wait(250);
+    ok('quick box: a click on a line puts that block down', await ev((nb0) => { const A = BQ.app, b = A.S.model.blocks[A.S.model.blocks.length - 1]; return A.S.model.blocks.length === nb0 + 1 && b.type === 'src' && b.p.kind === 'sinus' && !document.getElementById('quick'); }, nb0));
+    await pg.keyboard.press('Control+z'); await wait(150);
+    await pg.keyboard.press('/'); await wait(100);
+    await pg.mouse.click(P[0] - 120, P[1] - 150); await wait(100);
+    ok('quick box: a click beside it closes it', !(await qs()));
+    { const nn0 = await ev(() => BQ.app.S.model.notes.length); await pg.mouse.move(P[0], P[1]); await pg.keyboard.press('/'); await wait(100); await pg.keyboard.type('texto'); await pg.keyboard.press('Enter'); await wait(300);
+      ok('quick box: the Text block is put down where the pointer is, its form open', await ev(([P, nn0]) => { const A = BQ.app, n = A.S.model.notes[A.S.model.notes.length - 1], p = BQ.editor.toWorld(P[0], P[1]); return A.S.model.notes.length === nn0 + 1 && Math.abs(n.x - p.x) <= 5 && Math.abs(n.y - p.y) <= 5; }, [P, nn0]));
+      await ev(() => { BQ.app.closeModal && BQ.app.closeModal(); BQ.app.undo(); }); await wait(200); }
+    await pg.keyboard.press('Escape'); await ev(() => BQ.app.select(null)); await wait(80);
+    // (not over the diagram: the middle of what is in view)
+    await pg.mouse.move(40, 20); await pg.keyboard.press('/'); await wait(120);
+    ok('quick box: the pointer elsewhere — it opens over the diagram all the same', await ev(() => { const q = document.getElementById('quick'), d = document.getElementById('diag').getBoundingClientRect(); if (!q) return false; const r = q.getBoundingClientRect(); return r.left >= d.left && r.right <= d.right && r.top >= d.top; }));
+    await pg.keyboard.press('Escape'); await wait(60);
+    // (a « / » typed in a field is a character)
+    await ev(() => { BQ.app.S.tab = 'params'; BQ.app.refresh(); }); await wait(150);
+    const pf = await ev(() => { const el = document.querySelector('#pbody textarea, #pbody [contenteditable], #pbody input'); if (!el) return false; el.focus(); return true; });
+    await pg.keyboard.press('/'); await wait(100);
+    ok('quick box: « / » typed in a field stays a character', pf && !(await qs()));
+    await pg.keyboard.press('Control+z'); await ev(() => { document.activeElement.blur(); BQ.app.S.tab = 'bloc'; BQ.app.refresh(); }); await wait(100);
+    await ev(() => BQ.app.action('examples')); await wait(150); await pg.keyboard.press('/'); await wait(100);
+    ok('quick box: not over a window', !(await qs()));
+    await ev(() => BQ.app.closeModal()); await wait(80);
+    // on a phone: the search of the palette, with a finger
+    const cp = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+    await cp.addInitScript(() => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });
+    const pp = await cp.newPage(); await pp.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await pp.goto(URL + '?lang=es'); await pp.waitForTimeout(800);
+    await pp.tap('#palFam [data-fam=find]'); await pp.waitForTimeout(150);
+    ok('phone: the magnifier opens the field, as wide as the families were, and the strip keeps its place', await pp.evaluate(() => { const b = document.querySelector('#palFind').getBoundingClientRect(), s = document.querySelector('#palStrip').getBoundingClientRect(), p = document.querySelector('#pal').getBoundingClientRect(), i = document.querySelector('#palQ'); return document.activeElement === i && Math.abs(b.left - p.left) < 1 && b.width > 150 && b.width < 180 && s.left >= b.right && s.right <= p.right + 1 && parseFloat(getComputedStyle(i).fontSize) >= 16; }));
+    await pp.fill('#palQ', 'satur'); await pp.waitForTimeout(100);
+    await pp.tap('#palStrip [data-pal="0"]'); await pp.waitForTimeout(200);
+    ok('phone: a tap on a result chooses the block and lets the keyboard go (the field loses it)', await pp.evaluate(() => BQ.app.S.place && BQ.app.S.place.type === 'sat' && document.activeElement !== document.querySelector('#palQ')));
+    { const d = await pp.evaluate(() => { const r = document.getElementById('diag').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await pp.touchscreen.tap(d[0], d[1]); await pp.waitForTimeout(250); }
+    ok('phone: a tap on the diagram puts it down', await pp.evaluate(() => BQ.app.S.model.blocks.some((b) => b.type === 'sat')));
+    await pp.tap('#palQx'); await pp.waitForTimeout(100);
+    ok('phone: the cross brings the families back', await pp.evaluate(() => !document.querySelector('#pal').classList.contains('find') && BQ.app.S.family !== 'find'));
+    await cp.close();
+    await ev((l) => BQ.app.setLang(l), lang0);                               // (the language of the page: as it was, and remembered so)
+    await pg.goto(URL + '?ex=msd'); await wait(900);
+  }
   // ---- Laplace style: in 1/s the bar is as far from the 1 as from the s
   await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd'); await wait(900);
   ok('the bar of 1/s stands midway between the foot of the 1 and the top of the s, clear of both', await ev(async () => {

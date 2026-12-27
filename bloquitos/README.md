@@ -43,6 +43,7 @@ los tests.
 | `js/tour.js` | Visita guiada (primera visita, menú, `?tour=1`) |
 | `js/textnote.js`, `css/textnote.css` | Bloque Texto: la tarjeta, su Markdown con ecuaciones KaTeX, el formulario y sus textos. **El mismo archivo que en `circuit-simulator/`**: se cambia en una app y se copia a la otra (`tests/textnote.test.js` falla si difieren) |
 | `js/notes.js` | Une el bloque Texto a Bloquitos: `model.notes`, paleta, panel, historia, vista |
+| `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia y otros nombres como «1/s» o «if»), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |
 | `js/nozoom.js` | En pantalla táctil, dos dedos (o un doble toque) nunca hacen zoom de la página entera; siguen haciendo zoom del esquema y de los tracés |
 | `tools/stamp.js` | Escribe la versión (commit) en la copia publicada: lo llama `deploy-pages.yml`; el código del repo no lleva versión |
 
@@ -56,6 +57,7 @@ su editor en `EDIT` (`js/bloc.js`), sus textos `bt_…` y `bd_…` en `js/i18n.j
 node tests/engine.test.js       # motor numérico contra soluciones exactas
 node tests/examples.test.js     # ejemplos en los tres idiomas, textos de la interfaz
 node tests/textnote.test.js     # bloque Texto: Markdown, lo que una nota no puede hacer, notas de los ejemplos
+node tests/search.test.js       # buscador de bloques: qué encuentra cada texto y en qué orden
 node tests/stamp.test.js        # versión escrita en la copia publicada, decisión del aviso de versión nueva
 node tests/ui.check.js          # armar, conectar, escribir, barrer, deshacer… en un navegador
 node tests/layout.check.js      # cada pantalla en 5 tamaños y 3 idiomas

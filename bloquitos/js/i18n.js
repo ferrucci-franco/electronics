@@ -175,6 +175,14 @@
     fam_nl: ['Non linéaire', 'Non-linear', 'No lineal'],
     // (the family of what fits in no other: today the Text block alone)
     fam_txt: ['Autres', 'Other', 'Otros'],
+    // the search of a block (js/search.js): the magnifier of the palette, and the quick box of the keyboard
+    find_tip: ['Chercher un bloc (clavier : / )', 'Look for a block (keyboard: / )', 'Buscar un bloque (teclado: / )'],
+    find_ph: ['Chercher un bloc', 'Look for a block', 'Buscar un bloque'],
+    find_close: ['Fermer la recherche', 'Close the search', 'Cerrar la búsqueda'],
+    find_n: ['{0} blocs', '{0} blocks', '{0} bloques'],
+    find_1: ['{0} bloc', '{0} block', '{0} bloque'],
+    find_none: ['Aucun bloc pour « {0} »', 'No block for “{0}”', 'Ningún bloque para «{0}»'],
+    find_keys: ['↑ ↓ choisir · Entrée poser ici · Échap fermer', '↑ ↓ choose · Enter put it here · Esc close', '↑ ↓ elegir · Intro colocar aquí · Esc cerrar'],
     tab_bloc: ['Bloc', 'Block', 'Bloque'],
     tab_params: ['Paramètres', 'Parameters', 'Parámetros'],
     tab_plots: ['Tracés', 'Plots', 'Gráficas'],
@@ -509,6 +517,7 @@
     multi_hint: ['Déplacez-les ensemble, tournez-les (R), dupliquez-les (Ctrl+D) ou supprimez-les (Suppr). Ctrl+C / Ctrl+V les copie, avec les paramètres dont ils ont besoin.', 'Move them together, rotate them (R), duplicate them (Ctrl+D) or delete them (Del). Ctrl+C / Ctrl+V copies them, with the parameters they need.', 'Muévalos juntos, gírelos (R), duplíquelos (Ctrl+D) o elimínelos (Supr). Ctrl+C / Ctrl+V los copia, con los parámetros que necesitan.'],
     none_title: ['Rien n\'est sélectionné', 'Nothing is selected', 'No hay nada seleccionado'],
     none_1: ['Choisissez un bloc dans la palette (en bas), puis cliquez sur le schéma là où vous le voulez. R le tourne, F le retourne.', 'Pick a block in the palette (at the bottom), then click on the diagram where you want it. R rotates it, F flips it.', 'Elija un bloque en la paleta (abajo) y haga clic en el esquema donde lo quiera. R lo gira, F lo voltea.'],
+    none_6: ['Pour trouver un bloc par son nom : la loupe de la palette. Au clavier, « / » le cherche et le pose sous le pointeur.', 'To find a block by its name: the magnifier of the palette. On a keyboard, “/” looks for it and puts it down under the pointer.', 'Para encontrar un bloque por su nombre: la lupa de la paleta. Con el teclado, «/» lo busca y lo coloca bajo el puntero.'],
     none_2: ['Pour relier : tirez un fil depuis une sortie (le point plein d\'un bloc) jusqu\'à une entrée. Lâcher en chemin fait un coude. Pour une dérivation, tirez depuis un fil.', 'To connect: drag a wire from an output (the solid dot of a block) to an input. Letting go on the way makes a turn. To branch, drag from a wire.', 'Para conectar: arrastre un cable desde una salida (el punto lleno de un bloque) hasta una entrada. Soltar en el camino hace un codo. Para derivar, arrastre desde un cable.'],
     none_3: ['Touchez un bloc pour régler ses valeurs ici. Les valeurs peuvent être des noms définis dans l\'onglet Paramètres.', 'Tap a block to set its values here. Values may be names defined in the Parameters tab.', 'Toque un bloque para ajustar sus valores aquí. Los valores pueden ser nombres definidos en la pestaña Parámetros.'],
     none_4: ['La simulation se refait toute seule à chaque modification.', 'The simulation runs again by itself after every change.', 'La simulación se rehace sola con cada modificación.'],

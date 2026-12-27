@@ -326,15 +326,44 @@
     if (cl) cl.title = t('dock_close');
     document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
   };
+  /** What the strip of the palette shows: the cells of the family, or — the magnifier — the blocks that answer the
+   *  text typed, of every family (js/search.js). A cell: { type, preset } or { note } for the Text block. */
+  app.palItems = () => (S.family === 'find' ? BQ.search.find(S.findQ || '') : S.family === 'txt' ? [{ note: true }] : BQ.blocks.PALETTE[S.family].map(([type, preset]) => ({ type, preset })));
   app.renderPalette = () => {
-    $('#palFam').innerHTML = BQ.blocks.FAMILIES.concat(['txt']).map((f) => `<button class="${S.family === f ? 'on' : ''}" data-fam="${f}">${t('fam_' + f)}</button>`).join('');
-    // (the last family holds what is not a block of the simulation: the Text block, js/notes.js)
-    $('#palStrip').innerHTML = S.family === 'txt' ? BQ.notes.paletteHTML() : BQ.blocks.PALETTE[S.family].map(([type, preset], i) => {
-      const b = Object.assign(BQ.blocks.create(type, preset), { x: 0, y: 0, id: 'pal' });
+    const find = S.family === 'find', items = app.palItems();
+    // (the last family holds what is not a block of the simulation: the Text block, js/notes.js; the last cell is
+    //  the magnifier: the families give way to a field, and the strip shows the blocks that answer it)
+    $('#palFam').innerHTML = BQ.blocks.FAMILIES.concat(['txt']).map((f) => `<button class="${S.family === f ? 'on' : ''}" data-fam="${f}">${t('fam_' + f)}</button>`).join('')
+      + `<button class="pfind" data-fam="find" title="${esc(t('find_tip'))}" aria-label="${esc(t('find_tip'))}">${FIND_ICON}</button>`;
+    $('#pal').classList.toggle('find', find);
+    const q = $('#palQ');
+    q.placeholder = t('find_ph'); q.setAttribute('aria-label', t('find_ph')); $('#palQx').title = t('find_close'); $('#palQx').setAttribute('aria-label', t('find_close'));
+    if (q.value !== (S.findQ || '') && document.activeElement !== q) q.value = S.findQ || '';
+    $('#palQn').textContent = !find ? '' : items.length ? t(items.length > 1 ? 'find_n' : 'find_1', items.length) : t('find_none', (S.findQ || '').trim());
+    $('#palStrip').innerHTML = items.map((it, i) => {
+      if (it.note) return BQ.notes.paletteHTML();
+      const { type, preset } = it, b = Object.assign(BQ.blocks.create(type, preset), { x: 0, y: 0, id: 'pal' });
       const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w);
       return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}</span></button>`;
     }).join('');
     app.fixStrip();
+  };
+  const FIND_ICON = '<svg class="lico" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
+  /** The search of the palette, opened (its field takes the keyboard) or closed (the family that was shown is back). */
+  app.find = (on) => {
+    if (on) { if (S.family !== 'find') S.famBack = S.family; S.family = 'find'; S.findQ = ''; $('#palQ').value = ''; }
+    else if (S.family === 'find') { S.family = S.famBack || 'src'; if (document.activeElement === $('#palQ')) $('#palQ').blur(); }
+    app.renderPalette();
+    $('#palStrip').scrollLeft = 0;
+    if (on) $('#palQ').focus();
+  };
+  /** The quick box (js/search.js): under the pointer when it is over the diagram, else in the middle of what is in
+   *  view. The block chosen is put down there. */
+  app.quickFind = () => {
+    const r = $('#diag').getBoundingClientRect(), m = app._mouse;
+    const on = m && m.over && m.x > r.left && m.x < r.right && m.y > r.top && m.y < r.bottom;
+    const cx = on ? m.x : r.left + r.width / 2, cy = on ? m.y : r.top + Math.min(r.height / 2, 160);
+    BQ.search.open(cx, cy, BQ.editor.toWorld(cx, cy));
   };
   /** The scrollbar of the palette (the app's own: see the style sheet): where the strip is, and how much of it shows. */
   app.fixStrip = () => {
@@ -655,6 +684,8 @@
       const tab = e.target.closest('#tabs [data-tab]');
       if (tab) { S.tab = tab.dataset.tab; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); return; }
       const fam = e.target.closest('[data-fam]');
+      if (fam && fam.dataset.fam === 'find') { app.find(true); return; }
+      if (e.target.closest('#palQx')) { app.find(false); return; }
       if (fam) { S.family = fam.dataset.fam; if (S.family === 'txt' && S.place) { S.place = null; app.refresh(); } app.renderPalette(); return; }
       if (e.target.closest('[data-palnote]')) { BQ.notes.add(); return; }
       const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #plotsBtn, #loopBtn');
@@ -673,8 +704,10 @@
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .spring');
       if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) app.redo(); else app.undo(); return; }
-      if (e.key === 'Escape') { if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (inField) e.target.blur(); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); return; }
+      if (e.key === 'Escape') { if (BQ.search.isOpen()) BQ.search.close(); else if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (e.target.id === 'palQ') app.find(false); else if (inField) e.target.blur(); else if (S.family === 'find') app.find(false); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); return; }
       if (inField) return;
+      // « / » (or Ctrl + F): the quick search of a block, under the pointer (js/search.js)
+      if (((e.key === '/' && !mod && !e.altKey) || (mod && k === 'f' && !e.shiftKey && !e.altKey)) && $('#modal').hidden && $('#menu').hidden) { e.preventDefault(); app.quickFind(); return; }
       if (BQ.editor.key(e, mod, k)) e.preventDefault();
     }, true);
     document.addEventListener('beforeinput', (e) => { if (e.inputType === 'historyUndo') { e.preventDefault(); app.undo(); } else if (e.inputType === 'historyRedo') { e.preventDefault(); app.redo(); } }, true);
@@ -709,7 +742,7 @@
     $('#pal').addEventListener('pointerdown', (e) => {
       const it = e.target.closest('[data-pal]');
       if (!it) return;
-      const [type, preset] = BQ.blocks.PALETTE[S.family][+it.dataset.pal], x0 = e.clientX, y0 = e.clientY;
+      const { type, preset } = app.palItems()[+it.dataset.pal], x0 = e.clientX, y0 = e.clientY;
       let made = null;
       const mv = (ev) => {
         if (!made && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12 && ev.clientY < $('#pal').getBoundingClientRect().top) {
@@ -730,9 +763,24 @@
         S.place = same ? null : { type, preset, rot: 0, flip: false };
         S.connect = null; S.sel = [];
         if (S.place && S.sheet !== 'min' && window.innerWidth < 900) S.sheet = 'min';
+        if (S.place && document.activeElement === $('#palQ')) $('#palQ').blur();      // (a result of the search: the keyboard of a phone goes away, the diagram is there to be touched)
         app.renderPalette(); app.refresh();
       };
       window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
+    document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') app._mouse = { x: e.clientX, y: e.clientY, over: !!(e.target.closest && e.target.closest('#diag')) }; }, { passive: true, capture: true });
+    $('#palQ').addEventListener('input', (e) => { S.findQ = e.target.value; app.renderPalette(); $('#palStrip').scrollLeft = 0; });
+    // Enter: the first block found is chosen, as by a tap on it — it is put down by a click on the diagram
+    $('#palQ').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const it = app.palItems()[0];
+      if (!it) return;
+      e.target.blur();
+      if (it.note) { BQ.notes.add(); return; }
+      S.place = { type: it.type, preset: it.preset, rot: 0, flip: false }; S.connect = null; S.sel = [];
+      if (S.sheet !== 'min' && window.innerWidth < 900) S.sheet = 'min';
+      app.renderPalette(); app.refresh();
     });
     $('#palStrip').addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
     // the panel is as wide as its content needs; the bar between it and the diagram is dragged to change that

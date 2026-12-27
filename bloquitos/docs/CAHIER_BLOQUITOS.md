@@ -1327,6 +1327,24 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   Desde el 26/12/2026 corren **en paralelo** (pedido de Franco: «separa los tests como en unditas»): un trabajo
   por cada una de las tres partes de `ui.check.js` (`UI_PART`) y por cada tamaño de `layout.check.js`, más los
   de circuit-simulator y el de los tests numéricos; el sitio se arma y se publica cuando terminan todos.
+- **Buscador de bloques** (pedido de Franco el 27/12/2026: «no tenemos un buscador de bloque»; de las cuatro
+  ubicaciones propuestas eligió dos juntas). Un solo índice (`js/search.js`), dos puertas:
+  - **la lupa de la paleta**, última celda de las familias (la familia que la precede le cede un tercio de su
+    lugar: la paleta no crece). Al tocarla, las familias dejan su lugar a un campo y la tira muestra los bloques
+    que responden, de todas las familias, con cuántos son; sin texto, todos. Un resultado es una celda de la
+    paleta como cualquier otra (un toque lo elige, arrastrarlo fuera lo coloca). Intro elige el primero. La cruz
+    o Escape cierran y vuelve la familia que estaba. En el teléfono, elegir un resultado suelta el teclado;
+  - **el cuadro rápido**, con teclado: `/` (o Ctrl + F) abre un campo bajo el puntero si está sobre el esquema
+    (si no, en el medio de lo que se ve); flechas para elegir, Intro coloca el bloque ahí, centrado y
+    seleccionado; Escape o un clic al costado lo cierran. El doble clic en el fondo **no** se usó: ya muestra el
+    esquema entero.
+  Un bloque responde por su nombre en los tres idiomas (sea cual sea el de la página), por el nombre de su
+  familia y por otros nombres (`ALIAS`: «1/s», «if», «limit», «tiempo muerto», «pwm»…); ni acentos ni
+  mayúsculas cuentan; cada palabra escrita debe encontrarse; el nombre en el idioma de la página pesa más. No
+  hay bloque PID: «pid» lleva a sus partes. El bloque Texto también se encuentra. Tests:
+  `tests/search.test.js` (el índice: cada bloque se encuentra por su nombre en cada idioma, los otros nombres,
+  ningún alias huérfano), `tests/ui.check.js` (parte 3: lupa, campo, resultados, Intro, Escape, cuadro rápido
+  bajo el puntero, deshacer, teléfono con el dedo) y `tests/layout.check.js` (seis pantallas nuevas).
 
 ### 16.2 No está en la v1
 

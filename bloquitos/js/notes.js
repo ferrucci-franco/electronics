@@ -105,14 +105,14 @@
   notes.setOpen = (id, open) => { if (L && byId(id)) L.setOpen(id, open); };
   notes.paletteHTML = () => `<button class="pitem ptxt" data-palnote="1" title="${TN.esc(tr('pal_tip'))}"><i class="pnico">${TN.ICON.doc}</i><span>${TN.esc(tr('block'))}</span></button>`;
   /** A new note in the middle of what is in view, unfolded, its form open (on a phone: its text over the diagram). */
-  notes.add = () => {
+  notes.add = (at) => {
     const A = app(), s = S(), r = document.getElementById('diag').getBoundingClientRect(), v = BQ.editor.view();
     const w = Math.min(TN.W0, Math.max(TN.WMIN, Math.round((r.width / v.k - 40) / 10) * 10));
     // (in the free place of what is in view nearest to its top middle: clear of the blocks and of the other notes)
     const a = BQ.editor.toWorld(r.left + 16, r.top + 56), z = BQ.editor.toWorld(r.right - 16, r.bottom - 64);
     const busy = notes.boxes().concat(s.model.blocks.map((b) => { const g = BQ.draw.geom(b); return [g.x - 14, g.y - 22, g.x + g.w + 14, g.y + g.h + 20]; }));
     const c = TN.spot([a.x, a.y, z.x, z.y], w + 20, 130, busy);
-    let x = Math.round((c.x + 10) / 10) * 10, y = Math.round(c.y / 10) * 10;
+    let x = Math.round((at ? at.x : c.x + 10) / 10) * 10, y = Math.round((at ? at.y : c.y) / 10) * 10;    // (`at`: where the quick search was opened)
     for (let i = 0; i < 20 && list().some((n) => Math.abs(n.x - x) < 30 && Math.abs(n.y - y) < 30); i++) { x += 20; y += 20; }
     A.checkpoint(tr('act_add'));
     const n = TN.make(A.newId('n'), x, y, BQ.lang);
