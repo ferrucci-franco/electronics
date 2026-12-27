@@ -477,7 +477,7 @@ Referencia: `docs/mockup-bloquitos-sommateurs-v2.html`.
 
 Pedido de Franco: «faltan bloques: a) función de transferencia o ec. dif. de orden N; b) sistemas discretos;
 c) ruido; d) derivador». Familias de la paleta: Sources, Opérations, Dynamique, **Discret**, Non linéaire
-(cinco botones: dos columnas, el quinto a todo lo ancho; desde el 26/12/2026 son seis, con **Texte** — § 8 ter —,
+(cinco botones: dos columnas, el quinto a todo lo ancho; desde el 26/12/2026 son seis, con **Autres** (el bloque Texto, § 8 ter),
 en tres filas de dos).
 
 > **Fórmulas con LaTeX (24/12/2026, pedido de Franco: «inaceptable, tienes que usar algún paquete LaTeX»).**
@@ -555,7 +555,8 @@ texto por idioma.
 
 - **Qué es.** Una nota sobre el diagrama. No es un bloque del modelo: no tiene puertos, no se cablea, no entra en
   la simulación. Vive en `model.notes`, aparte de `blocks` y `wires`, así que el motor, el trazado de cables y las
-  comprobaciones de unidades no la ven por construcción. Sexta familia de la paleta, **Texte**, con un solo
+  comprobaciones de unidades no la ven por construcción. Sexta familia de la paleta, **Autres / Other / Otros** (se llamó «Texte» unas horas; Franco, 26/12/2026: «no debería
+  llamarse Otros? así dejamos lugar para más bloques popurrí» — el bloque sigue llamándose Texto), con un solo
   elemento: un clic lo agrega en el lugar libre más cercano al centro superior de lo que se ve.
 - **Una nota:** `{ id, x, y, w, title, text, open }`. `x`, `y` en unidades del diagrama (grilla de 10); `w` es el
   ancho en píxeles con zoom 1 (150 a 720, por defecto 260); `title` y `text` son `{ fr, en, es }` (solo los idiomas

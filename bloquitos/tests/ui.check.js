@@ -348,7 +348,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   // ---- palette: families two by two, a scrollbar of its own that never hides
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const fam = await ev(() => [...document.querySelectorAll('#palFam button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
-  ok('the six families (five of blocks, and Text) stand two by two, on three rows', fam.length === 6 && fam[0][1] === fam[1][1] && fam[2][1] === fam[3][1] && fam[4][1] === fam[5][1] && fam[2][1] > fam[0][1] && fam[0][0] === fam[2][0] && fam[1][0] === fam[3][0] && fam[4][1] > fam[2][1] && fam[4][0] === fam[0][0] && fam[5][0] === fam[1][0], fam);
+  ok('the six families (five of blocks, and « Other », with the Text block) stand two by two, on three rows', fam.length === 6 && fam[0][1] === fam[1][1] && fam[2][1] === fam[3][1] && fam[4][1] === fam[5][1] && fam[2][1] > fam[0][1] && fam[0][0] === fam[2][0] && fam[1][0] === fam[3][0] && fam[4][1] > fam[2][1] && fam[4][0] === fam[0][0] && fam[5][0] === fam[1][0], fam);
   const pbar = () => ev(() => { const b = document.getElementById('palBar'), t = document.getElementById('palThumb'), s = document.getElementById('palStrip'), r = b.getBoundingClientRect(), q = t.getBoundingClientRect(); return { off: b.classList.contains('off'), vis: getComputedStyle(b).visibility, h: r.height, tw: q.width, bw: r.width, tl: q.left - r.left, sl: s.scrollLeft, over: s.scrollWidth - s.clientWidth, y: r.top + r.height / 2, x: q.left + q.width / 2 }; });
   await pg.setViewportSize({ width: 1000, height: 700 }); await wait(300);
   let pb0 = await pbar();
@@ -1504,6 +1504,31 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('an answer that cannot be read (offline, a 404 page) is not an error', await ev(async () => { document.documentElement.dataset.build = 'abc1234'; window.fetch = () => Promise.reject(new Error('offline')); const a = await BQ.update.check({ force: true }); window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('html')) }); const b = await BQ.update.check({ force: true }); window.fetch = () => Promise.resolve({ ok: false }); const c = await BQ.update.check({ force: true }); return a === 'none' && b === 'none' && c === 'none' && !document.getElementById('upd'); }));
   await pg.goto(URL + '?ex=msd&build=def5678&lang=fr'); await wait(900);
   ok('the version in the address of a reloaded page is taken out of it', await ev(() => !/build=/.test(location.search) && /ex=msd/.test(location.search) && /lang=fr/.test(location.search)), await ev(() => location.search));
+  // ---- the names written at the ports of a block (« 1 », « c », « 0 » of a switch…) are not drawn over by its symbol
+  {
+    const bad = await ev(() => {
+      const A = BQ.app; A.load(A.blank());
+      let x = 40;
+      for (const [rot, flip] of [[0, false], [1, false], [2, false], [3, false], [0, true], [1, true]]) { const r = A.addBlock('commut', {}, x, 60), bl = A.block(r.id || r); bl.rot = rot; bl.flip = flip; x += 110; }
+      x = 40;
+      for (const [type, preset] of [['div', {}], ['integ', { reset: true }], ['fn', { n: '3' }], ['fric', {}]]) { A.addBlock(type, preset, x, 220); x += 130; }
+      A.changed(); BQ.editor.render(); BQ.editor.view({ k: 2, x: 20, y: -60 });
+      // (the names are drawn in a layer of their own, over the blocks: each against every stroke of every symbol)
+      const bad = [], labs = [...document.querySelectorAll('#diag .plab')], names = labs.length;
+      for (const e of labs) {
+        const l = e.getBoundingClientRect();
+        for (const m of document.querySelectorAll('#diag .blk .dotf, #diag .blk .ico, #diag .blk .thin, #diag .blk .intg')) {
+          const type = BQ.app.block(m.closest('[data-b]').dataset.b).type;
+          if (m.tagName === 'circle') { const r = m.getBoundingClientRect(); if (r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top) bad.push(type + ' « ' + e.textContent + ' »: a contact'); continue; }
+          // (along the stroke: the box of a path is larger than what it draws)
+          const L = m.getTotalLength(), M = m.getScreenCTM();
+          for (let d = 0; d <= L; d += 0.5) { const q = m.getPointAtLength(d), X = q.x * M.a + q.y * M.c + M.e, Y = q.x * M.b + q.y * M.d + M.f; if (X > l.left && X < l.right && Y > l.top && Y < l.bottom) { bad.push(type + ' « ' + e.textContent + ' »: a stroke'); break; } }
+        }
+      }
+      return { bad, names };
+    });
+    ok('no symbol is drawn over the name of a port (the switch in its four turns and flipped, the division, the integrator with a reset, a function of three inputs, the friction)', bad.bad.length === 0 && bad.names >= 6 * 3 + 2 + 1 + 3 + 2, bad);
+  }
   }
   ok('every text has its translation', (await ev(() => [...BQ.missing])).length === 0, await ev(() => [...BQ.missing]));
   ok('no error in the page', errors.length === 0, errors.slice(0, 4));

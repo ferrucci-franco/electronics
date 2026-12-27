@@ -173,7 +173,8 @@
     fam_cont: ['Dynamique', 'Dynamics', 'Dinámica'],
     fam_disc: ['Discret', 'Discrete', 'Discreto'],
     fam_nl: ['Non linéaire', 'Non-linear', 'No lineal'],
-    fam_txt: ['Texte', 'Text', 'Texto'],
+    // (the family of what fits in no other: today the Text block alone)
+    fam_txt: ['Autres', 'Other', 'Otros'],
     tab_bloc: ['Bloc', 'Block', 'Bloque'],
     tab_params: ['Paramètres', 'Parameters', 'Parámetros'],
     tab_plots: ['Tracés', 'Plots', 'Gráficas'],

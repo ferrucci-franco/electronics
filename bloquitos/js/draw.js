@@ -134,7 +134,9 @@
       case 'div': return txt('÷', 'btxt big');
       case 'fn': return txt(labelOf(b) === '…' ? 'f(u)' : labelOf(b), 'btxt mono');
       case 'seuil': return txt((b.p.op === '<' ? '< ' : '> ') + exprLabel(b.p.s), 'btxt mono');
-      case 'commut': return mir(`<path class="ico" d="M4 20H16M4 60H16M44 40H56M44 40L17 22"/><circle class="dotf" cx="16" cy="20" r="2.5"/><circle class="dotf" cx="16" cy="60" r="2.5"/><circle class="dotf" cx="44" cy="40" r="2.5"/><path class="thin dash" d="M4 40H26"/>`);
+      // (the contacts stand to the right of the names of the inputs — « 1 », « c », « 0 », written at the ports — and
+      // the dashed link from the command stops under the blade: nothing is drawn over a name)
+      case 'commut': return mir(`<path class="ico" d="M19 20H27M19 60H27M46 40H56M46 40L28 22"/><circle class="dotf" cx="27" cy="20" r="2.5"/><circle class="dotf" cx="27" cy="60" r="2.5"/><circle class="dotf" cx="46" cy="40" r="2.5"/><path class="thin dash" d="M19 40H35V30"/>`);
       case 'integ': return style === 'laplace' ? `<text class="btxt frac" x="${cx}" y="${cy - 3.6}">1</text><path class="thin" d="M${cx - 8} ${cy}H${cx + 8}"/><text class="btxt frac" x="${cx}" y="${cy + 10.2}">s</text>` : style === 'din' ? icon(ICON.integDin, w, h, 1.5) : `<path class="intg" d="M${cx + 6.2} ${cy - 9.6}C${cx + 5.6} ${cy - 13.2} ${cx + 1.9} ${cy - 13} ${cx + 1.4} ${cy - 8.4}L${cx - 1.4} ${cy + 8.4}C${cx - 1.9} ${cy + 13} ${cx - 5.6} ${cy + 13.2} ${cx - 6.2} ${cy + 9.6}"/>`;   // drawn, not typed: a font puts the sign where it likes
       case 'ss': { const s = `<text class="btxt mono" x="${g.w0 / 2}" y="${g.h0 / 2 - 9}">${b.p.mode === 'lin' ? 'ẋ = Ax + Bu' : 'ẋ = f(x, u)'}</text><text class="btxt mono" x="${g.w0 / 2}" y="${g.h0 / 2 + 10}">${b.p.mode === 'lin' ? 'y = Cx + Du' : 'y = g(x, u)'}</text>`; return g.rot % 2 ? `<g transform="${g.rot === 1 ? 'matrix(0 1 -1 0 ' + g.h0 + ' 0)' : 'matrix(0 -1 1 0 0 ' + g.w0 + ')'}">${s}</g>` : s; }
       case 'minmax': return txt(b.p.op === 'max' ? 'max' : 'min', 'btxt mono');
@@ -158,7 +160,10 @@
       case 'delay': return txt('z⁻¹', 'btxt');
       case 'delayn': { const n = String(b.p.n).trim(); return txt('z⁻' + (/^\d{1,3}$/.test(n) ? n.replace(/\d/g, (c) => SUPM[c]) : 'ᴺ'), 'btxt'); }
       case 'zoh': return icon(ICON.zoh, w, h, 1.5);
-      case 'sat': case 'dz': case 'relay': case 'sign': case 'abs': case 'table': case 'fric':
+      // (the friction has two inputs with their names, « v » and « Fm », written inside at the ports: its characteristic
+      // is drawn a little smaller and away from them, on whichever side they are)
+      case 'fric': { const p = g.ins[0], ox = -p.dx * 7, oy = -p.dy * 7; return `<path class="axis" d="M${cx + ox} ${cy + oy - 11}V${cy + oy + 11}M${cx + ox - 15} ${cy + oy}H${cx + ox + 15}"/><g transform="translate(${ox} ${oy})">${icon(ICON.fric, w, h, 1.2)}</g>`; }
+      case 'sat': case 'dz': case 'relay': case 'sign': case 'abs': case 'table':
         return `<path class="axis" d="M${cx} ${cy - 13}V${cy + 13}M${cx - 20} ${cy}H${cx + 20}"/>` + icon(ICON[b.type], w, h, 1.5);
     }
     return '';
