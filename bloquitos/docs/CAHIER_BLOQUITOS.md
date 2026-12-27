@@ -1345,6 +1345,26 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   `tests/search.test.js` (el índice: cada bloque se encuentra por su nombre en cada idioma, los otros nombres,
   ningún alias huérfano), `tests/ui.check.js` (parte 3: lupa, campo, resultados, Intro, Escape, cuadro rápido
   bajo el puntero, deshacer, teléfono con el dedo) y `tests/layout.check.js` (seis pantallas nuevas).
+- **El buscador encuentra las funciones** (pedido de Franco el 27/12/2026: «Buscar: si escribimos "log", no
+  aparece nada. Lo mismo si escribo cualquier otra función: tan, atan, cos, log10, exp, etc.»). Una función de
+  las expresiones no es un bloque: su nombre lleva ahora a los bloques **en los que se escribe** — Función
+  (f(u)) primero, después la fuente Fórmula (f(t)) y Ecuaciones de estado (`WRITTEN` en `js/search.js`).
+  - **La lista es la del lenguaje**: `BQ.expr.FN` y las constantes de `BQ.expr.CONST` («pi», «π»; «e», de una
+    sola letra, no se busca: es el comienzo de demasiadas palabras). Una función agregada a `js/expr.js` se
+    encuentra sin tocar el buscador; por eso «sin cos sqrt exp» salieron de los otros nombres del bloque Función.
+  - **Orden**: el nombre entero de una función pesa menos que otro nombre de un bloque y más que el comienzo de
+    uno. Así el bloque que lleva ese nombre sigue primero («abs» → Valor absoluto; «sign», «min», «max», «step»,
+    «ramp», «sin», «cos» → su bloque, y después los tres), y «tan» ya no muestra «Constante» antes. El comienzo
+    de un nombre de función vale desde dos letras, como para los otros nombres, y va detrás de todo lo demás
+    («lo» → Tabla 1D, y después los tres; una sola letra no cambia nada). Escrita con su paréntesis —«log(»,
+    «sqrt(u)»— es la misma palabra.
+  - **El resultado dice por qué está**: en el cuadro rápido, una segunda línea «se escribe aquí: log(…)»; en la
+    paleta, el título de la celda («Función — se escribe aquí: log(…)»). Un bloque encontrado por su propio
+    nombre no dice nada más.
+  Tests: `tests/search.test.js` (cada función de `FN` encuentra el bloque Función; el motor acepta cada función
+  en cada uno de los tres bloques; una función agregada al lenguaje se encuentra; el bloque del mismo nombre va
+  primero; una palabra que no es nada sigue sin dar nada) y `tests/ui.check.js` (parte 3: «log» en la lupa,
+  «abs» en el cuadro rápido).
 - **Bloquitos para una IA** (pedido de Franco el 27/12/2026, a partir de una guía, un script y un esquema que
   otro chat había escrito: «faltan cosas para que una ia pueda trabajar fácil con bloquitos»). Un asistente no
   maneja la app: **escribe el esquema** (un JSON) y la persona lo abre. Cuatro piezas:

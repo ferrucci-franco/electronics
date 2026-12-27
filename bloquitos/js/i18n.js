@@ -225,6 +225,7 @@
     find_n: ['{0} blocs', '{0} blocks', '{0} bloques'],
     find_1: ['{0} bloc', '{0} block', '{0} bloque'],
     find_none: ['Aucun bloc pour « {0} »', 'No block for “{0}”', 'Ningún bloque para «{0}»'],
+    find_fn: ['s\'écrit ici : {0}', 'written here: {0}', 'se escribe aquí: {0}'],
     find_keys: ['↑ ↓ choisir · Entrée poser ici · Échap fermer', '↑ ↓ choose · Enter put it here · Esc close', '↑ ↓ elegir · Intro colocar aquí · Esc cerrar'],
     tab_bloc: ['Bloc', 'Block', 'Bloque'],
     tab_params: ['Paramètres', 'Parameters', 'Parámetros'],

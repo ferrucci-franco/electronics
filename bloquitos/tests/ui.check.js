@@ -1520,6 +1520,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.keyboard.type('integrator'); await wait(80);
     ok('search: a name of another language is found all the same', JSON.stringify((await st()).names) === JSON.stringify(['Intégrateur']));
     await pg.click('#palQx'); await pg.click('#langs [data-lang=es]'); await wait(200);
+    // (a function of the expressions is no block: its name leads to the blocks in which it is written)
+    await pg.click('#palFam [data-fam=find]'); await pg.keyboard.type('log'); await wait(80);
+    { const sf = await st(), tt = await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title));
+      ok('search: the name of a function — « log » — finds the blocks in which it is written, the Function block first; each one says why', JSON.stringify(sf.names) === JSON.stringify(['Función', 'Fórmula', 'Ecuaciones de estado']) && sf.n === '3 bloques' && JSON.stringify(tt) === JSON.stringify(sf.names.map((x) => x + ' — se escribe aquí: log(…)')), [sf, tt]); }
+    await pg.keyboard.press('Enter'); await wait(120);
+    ok('search: … and Enter chooses the Function block, as for any other result', (await st()).place === 'fn', await st());
+    await pg.keyboard.press('Escape'); await wait(80); await pg.click('#palQx'); await wait(80);
 
     // the quick box
     const qs = () => ev(() => { const q = document.getElementById('quick'); if (!q) return null; const r = q.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, focus: document.activeElement === q.querySelector('input'), items: [...q.querySelectorAll('.q-it b')].map((x) => x.textContent), on: [...q.querySelectorAll('.q-it')].findIndex((x) => x.classList.contains('on')), none: (q.querySelector('.q-none') || {}).textContent || '' }; });
@@ -1547,6 +1554,11 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.keyboard.press('/'); await wait(100); await pg.keyboard.type('seno'); await wait(60);
     await pg.click('#quick .q-it'); await wait(250);
     ok('quick box: a click on a line puts that block down', await ev((nb0) => { const A = BQ.app, b = A.S.model.blocks[A.S.model.blocks.length - 1]; return A.S.model.blocks.length === nb0 + 1 && b.type === 'src' && b.p.kind === 'sinus' && !document.getElementById('quick'); }, nb0));
+    await pg.keyboard.press('Control+z'); await wait(150);
+    await pg.keyboard.press('/'); await wait(100); await pg.keyboard.type('abs'); await wait(60);
+    ok('quick box: the name of a function — « abs » —: the block of that name first, then the blocks in which it is written, which say so on a second line, whole', await ev(() => { const it = [...document.querySelectorAll('#quick .q-it')], why = it.map((x) => (x.querySelector('em') || {}).textContent || ''); return JSON.stringify(it.map((x) => x.querySelector('b').textContent)) === JSON.stringify(['Valor absoluto', 'Función', 'Fórmula', 'Ecuaciones de estado']) && JSON.stringify(why) === JSON.stringify(['', 'se escribe aquí: abs(…)', 'se escribe aquí: abs(…)', 'se escribe aquí: abs(…)']) && it.every((x) => [...x.querySelectorAll('b, em')].every((q) => q.scrollWidth <= q.clientWidth + 1)) && it[1].getBoundingClientRect().height > it[0].getBoundingClientRect().height; }), await ev(() => [...document.querySelectorAll('#quick .q-it')].map((x) => x.textContent)));
+    await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter'); await wait(250);
+    ok('quick box: Enter on such a line puts the Function block down, selected', await ev((nb0) => { const A = BQ.app, b = A.S.model.blocks[A.S.model.blocks.length - 1]; return A.S.model.blocks.length === nb0 + 1 && b.type === 'fn' && Object.keys(b).every((k) => k !== 'wr') && A.S.sel.length === 1 && A.S.sel[0].b === b.id && !document.getElementById('quick'); }, nb0));
     await pg.keyboard.press('Control+z'); await wait(150);
     await pg.keyboard.press('/'); await wait(100);
     await pg.mouse.click(P[0] - 120, P[1] - 150); await wait(100);

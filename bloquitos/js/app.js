@@ -368,8 +368,8 @@
     $('#palStrip').innerHTML = items.map((it, i) => {
       if (it.note) return BQ.notes.paletteHTML();
       const { type, preset } = it, b = Object.assign(BQ.blocks.create(type, preset), { x: 0, y: 0, id: 'pal' });
-      const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w);
-      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}</span></button>`;
+      const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w), why = find ? BQ.search.why(it) : '';   // (found by a function written in it: said)
+      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type) + (why ? ' — ' + why : ''))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}</span></button>`;
     }).join('');
     app.fixStrip();
   };

@@ -10,6 +10,8 @@
  * A block answers by its name in the three languages (whatever the language of the page: one types « integ » or
  * « retard » without thinking), by the name of its family, and by the other names it is known by (ALIAS: « 1/s »,
  * « if », « limit », « dead time »…). Accents and capitals do not count. Every word typed must be found.
+ * A function of the language of the expressions (« log », « atan », « sqrt »… — js/expr.js) is no block: its name
+ * leads to the blocks in which it is written (WRITTEN), and the result says so.
  * The index is pure (Node: tests/search.test.js); only open() and what follows it touch the page. */
 (function (root) {
   'use strict';
@@ -34,7 +36,7 @@
     gain: 'gain k multiplier multiplicador multiplicateur amplificateur amplificador amplifier coefficient coeficiente proportionnel proporcional pid',
     prod: 'product multiplication multiplicar multiplier multiply x * times',
     div: 'divide dividir diviser / quotient cociente ratio',
-    fn: 'function f(u) expression expresion formula formule math sin cos sqrt exp racine raiz carre cuadrado',
+    fn: 'function f(u) expression expresion formula formule math racine raiz carre cuadrado',
     seuil: 'threshold umbral comparator comparador comparateur > < detector detecteur zero',
     commut: 'switch if si selector selecteur selection multiplexer mux llave interrupteur interruptor conmutar',
     integ: 'integrator 1/s integral integrale accumulateur acumulador pid',
@@ -56,6 +58,25 @@
     note: 'text texto texte note nota comment comentario commentaire label etiqueta explication explicacion latex markdown',
   };
 
+  /** The blocks in which one writes an expression (js/expr.js), the one made for it first. They answer the name of
+   *  every function of that language — « log », « atan », « sqrt »… — and of its constants (« pi »): the list is the
+   *  language's own (BQ.expr.FN, BQ.expr.CONST), so a function added there is found here with nothing to change.
+   *  A constant of one letter (« e ») is not looked for: it is the beginning of too many words. */
+  const WRITTEN = ['fn', 'src:formule', 'ss'];
+  const language = () => Object.keys(BQ.expr.FN).map((n) => [norm(n), n + '(…)'])   // [the name as it is compared, as it is shown]
+    .concat(Object.keys(BQ.expr.CONST).filter((n) => !/^[a-z]$/i.test(n)).map((n) => [norm(n), n]));
+  /** What a word typed finds of the language, in a block where it is written (`rank`: its place in WRITTEN):
+   *  { s: the score, names }. The whole name counts less than another name of a block (70) — « abs », « sign »,
+   *  « step » have a block of their own, which comes first — and more than the beginning of one; the beginning
+   *  of a name, from two letters as for the other names, counts less than anything else. (« log( », « log(u) »:
+   *  typed as it is written, it is the same word.) */
+  function written(rank, w) {
+    if (rank < 0) return { s: 0, names: [] };
+    w = w.replace(/\(.*$/, '');
+    const L = language(), same = L.filter((x) => x[0] === w), begin = same.length || w.length < 2 ? [] : L.filter((x) => x[0].startsWith(w));
+    return same.length ? { s: 65 - rank, names: same.map((x) => x[1]) } : begin.length ? { s: 20 - rank, names: begin.map((x) => x[1]) } : { s: 0, names: [] };
+  }
+
   /** What can be found: every cell of the palette, in its order, then the Text block. */
   search.entries = () => {
     const out = [];
@@ -69,7 +90,7 @@
   let INDEX = null;
   const index = () => INDEX || (INDEX = search.entries().map((e) => ({
     e, names: LANGS.map((l) => norm(search.label(e, l))), fams: LANGS.map((l) => norm(BQ.tIn('fam_' + e.fam, l))),
-    alias: norm(ALIAS[e.key] || '').split(' ').filter(Boolean),
+    alias: norm(ALIAS[e.key] || '').split(' ').filter(Boolean), rank: WRITTEN.indexOf(e.key),
   })));
   /** How well a word typed answers an entry: 0 = not at all. The name in the language of the page counts most. */
   function score(ix, w, li) {
@@ -85,7 +106,8 @@
     if (w.length >= 3 && ix.fams.some((f) => f.startsWith(w))) s = Math.max(s, 25);
     return s;
   }
-  /** The entries that answer a text, the best first (the order of the palette between equals). No text: all. */
+  /** The entries that answer a text, the best first (the order of the palette between equals). No text: all.
+   *  An entry that is there for a function written in it carries its name(s) in `wr` (search.why says it). */
   search.find = (q, lang) => {
     let ws = norm(q).split(' ').filter(Boolean);
     const li = Math.max(0, LANGS.indexOf(lang || BQ.lang)), plain = ws.filter((w) => /[a-z0-9]/.test(w));
@@ -94,12 +116,21 @@
     const out = [];
     index().forEach((ix, k) => {
       let tot = 0;
-      for (const w of ws) { const s = score(ix, w, li); if (!s) return; tot += s; }
-      out.push([tot, k, ix.e]);
+      const wr = [];
+      for (const w of ws) {
+        const s = score(ix, w, li), f = written(ix.rank, w);
+        if (!s && !f.s) return;
+        if (f.s > s) for (const n of f.names) if (!wr.includes(n)) wr.push(n);
+        tot += Math.max(s, f.s);
+      }
+      out.push([tot, k, wr.length ? Object.assign({}, ix.e, { wr }) : ix.e]);
     });
     return out.sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((x) => x[2]);
   };
+  /** Why an entry found is there, when its name does not say it: the function typed is written in that block. */
+  search.why = (e, lang) => (e.wr && e.wr.length ? BQ.tIn('find_fn', lang || BQ.lang, e.wr.join(', ')) : '');
   search.ALIAS = ALIAS;
+  search.WRITTEN = WRITTEN;
   search.norm = norm;
 
   // ---------------------------------------------------------------------------------------------------
@@ -119,7 +150,7 @@
     Q.list = search.find(inp.value);
     Q.sel = Math.max(0, Math.min(Q.sel, Q.list.length - 1));
     Q.el.querySelector('.q-list').innerHTML = Q.list.length
-      ? Q.list.map((e, i) => `<button type="button" class="q-it${i === Q.sel ? ' on' : ''}" data-q="${i}"><span class="q-ic">${search.icon(e, 40, 24)}</span><b>${esc(search.label(e, BQ.lang))}</b><i>${esc(t('fam_' + e.fam))}</i></button>`).join('')
+      ? Q.list.map((e, i) => { const why = search.why(e); return `<button type="button" class="q-it${why ? ' q-why' : ''}${i === Q.sel ? ' on' : ''}" data-q="${i}"><span class="q-ic">${search.icon(e, 40, 24)}</span><b>${esc(search.label(e, BQ.lang))}</b><i>${esc(t('fam_' + e.fam))}</i>${why ? `<em>${esc(why)}</em>` : ''}</button>`; }).join('')
       : `<p class="q-none">${esc(t('find_none', inp.value.trim()))}</p>`;
     const on = Q.el.querySelector('.q-it.on');
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });

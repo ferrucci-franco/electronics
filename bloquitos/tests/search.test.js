@@ -39,6 +39,47 @@ for (const [q, k] of [['1/s', 'integ'], ['if', 'commut'], ['limit', 'sat'], ['pw
 ok('there is no PID block: its name leads to what it is made of', ['gain', 'integ', 'deriv'].every((k) => keys('pid', 'es').includes(k)), keys('pid', 'es'));
 ok('the name of a family lists its blocks', JSON.stringify(keys('fuentes', 'es')) === JSON.stringify(all.filter((e) => e.fam === 'src').map((e) => e.key)) && keys('discret', 'fr').length === BQ.blocks.PALETTE.disc.length, [keys('fuentes', 'es'), keys('discret', 'fr')]);
 ok('the name of the page comes before the same word of another language', first('constante', 'es') === 'src:constante' && first('sign', 'en') === 'sign');
+// --- a function of the expressions (js/expr.js) is no block: its name leads to the blocks in which it is written
+const FN = Object.keys(BQ.expr.FN), W = SE.WRITTEN, why = (q, lang) => SE.find(q, lang).map((e) => SE.why(e, lang));
+ok('the blocks in which an expression is written exist, the Function block first', W[0] === 'fn' && W.length === new Set(W).size && W.every((k) => all.some((e) => e.key === k)), W);
+{ // (each of them does take every function: a diagram of the three, written with it, is accepted by the engine)
+  const call = (f, x) => f + '(' + (BQ.expr.FN[f][0] === 2 ? x + ', 2' : x) + ')';
+  const WRITE = { fn: (f) => ['fn', { f: call(f, 'u') }], 'src:formule': (f) => ['src', { kind: 'formule', fx: call(f, 't') }], ss: (f) => ['ss', { mode: 'nl', in: 'u', out: 'x', nl: "x' = -x + " + call(f, 'u') + '\nx(0) = 0' }] };
+  ok('each of them has its proof here', W.every((k) => WRITE[k]) && Object.keys(WRITE).length === W.length, W);
+  for (const k of W.filter((q) => WRITE[q])) {
+    const bad = FN.filter((f) => {
+      const src = Object.assign(BQ.blocks.create('src', k === 'src:formule' ? WRITE[k](f)[1] : { kind: 'sinus' }), { id: 'a' }), blocks = [src], wires = [];
+      if (k !== 'src:formule') { blocks.push(Object.assign(BQ.blocks.create(...WRITE[k](f)), { id: 'b' })); wires.push({ from: ['a', 0], to: ['b', 0] }); }
+      const r = BQ.engine.compile({ blocks, wires, params: '', sim: { tEnd: 1 } });
+      return !r.sys || (r.errors || []).length > 0;
+    });
+    ok(`every function of the language is accepted in ${k}`, bad.length === 0, bad);
+  }
+}
+for (const f of ['log', 'log10', 'exp', 'tan', 'atan', 'cos', 'sqrt', 'ln', 'atan2', 'floor'])
+  ok(`« ${f} » leads to the blocks in which it is written, in their order, and says so`, ['fr', 'en', 'es'].every((l) => JSON.stringify(keys(f, l).filter((k) => W.includes(k))) === JSON.stringify(W) && SE.find(f, l).filter((e) => W.includes(e.key)).every((e) => SE.why(e, l).endsWith(': ' + f + '(…)'))), [keys(f, 'es'), why(f, 'es')]);
+ok('« log », « log10 », « atan », « sqrt »: those blocks and nothing else', ['log', 'log10', 'atan', 'sqrt'].every((f) => JSON.stringify(keys(f, 'es')) === JSON.stringify(W)), keys('log', 'es'));
+for (const f of FN) ok(`the function « ${f} » of the language finds a block, and the Function block is among them`, keys(f, 'es').includes('fn') && keys(f.toUpperCase(), 'fr').includes('fn'), keys(f, 'es'));
+ok('the list is the language\'s own: a function added to it is found with nothing else to change', (() => {
+  BQ.expr.FN.sech = [1, (x) => 1 / Math.cosh(x), 'none'];
+  const got = keys('sech', 'es'), said = why('sech', 'es')[0];
+  delete BQ.expr.FN.sech;
+  return JSON.stringify(got) === JSON.stringify(W) && said === 'se escribe aquí: sech(…)' && keys('sech', 'es').length === 0;
+})());
+// (a block of that very name comes first; the blocks of the expressions follow)
+for (const [q, k, lang] of [['abs', 'abs', 'es'], ['sign', 'sign', 'en'], ['min', 'minmax', 'es'], ['max', 'minmax', 'fr'], ['step', 'src:echelon', 'es'], ['ramp', 'src:rampe', 'fr'], ['sin', 'src:sinus', 'es'], ['cos', 'src:sinus', 'en']]) {
+  const r = keys(q, lang);
+  ok(`« ${q} »: the block of that name first, then the blocks in which the function is written`, r[0] === k && JSON.stringify(r.slice(1, 1 + W.length)) === JSON.stringify(W) && SE.why(SE.find(q, lang)[0], lang) === '', r);
+}
+ok('what a result says of a function is in the three languages', BQ.missing.size === 0 && new Set(['fr', 'en', 'es'].map((l) => why('log', l)[0])).size === 3 && why('log', 'es')[0] === 'se escribe aquí: log(…)', [[...BQ.missing], why('log', 'es')]);
+ok('a block found by its own name says nothing more', why('funcion', 'es').every((x) => x === '') && why('retardo', 'es').every((x) => x === '') && SE.find('', 'es').every((e) => SE.why(e, 'es') === ''));
+ok('« exp »: the function before what merely begins so (« explicación »)', JSON.stringify(keys('exp', 'es').slice(0, 3)) === JSON.stringify(W) && keys('exp', 'es').includes('note'), keys('exp', 'es'));
+ok('the beginning of the name of a function, from two letters, after every block that answers otherwise', JSON.stringify(keys('lo', 'es')) === JSON.stringify(['table'].concat(W)) && why('lo', 'es')[1] === 'se escribe aquí: log(…), log10(…)' && JSON.stringify(keys('sqr', 'en')) === JSON.stringify(W) && (() => { const r = keys('co', 'es'), n = r.length - W.length; return n > 0 && JSON.stringify(r.slice(n)) === JSON.stringify(W) && why('co', 'es').slice(0, n).every((x) => x === ''); })(), [keys('lo', 'es'), keys('co', 'es')]);
+ok('one letter is not the beginning of a function', ['l', 'a', 'c', 't', 'f', 'r', 'm'].every((q) => SE.find(q, 'es').every((e) => SE.why(e, 'es') === '')) && keys('l', 'es').length === 0);
+ok('typed as it is written — « log( », « sqrt(u) », « LOG10(U) » — it is the same word', ['log(', 'log()', 'atan2(u,1)', 'LOG10(U)', 'sqrt(u)'].every((q) => JSON.stringify(keys(q, 'es')) === JSON.stringify(W)) && keys('f(u)', 'es')[0] === 'fn' && why('f(u)', 'es')[0] === '' && keys('zz(u)', 'es').length === 0, ['log(', 'atan2(u,1)', 'f(u)'].map((q) => keys(q, 'es')));
+ok('a function with another word: both must be found', JSON.stringify(keys('log funcion', 'es')) === JSON.stringify(['fn']) && why('log funcion', 'es')[0] === 'se escribe aquí: log(…)' && keys('log zzz', 'es').length === 0, keys('log funcion', 'es'));
+ok('« pi », a constant of the language, leads there too; « e », one letter, is not looked for', JSON.stringify(keys('pi', 'es').slice(0, 3)) === JSON.stringify(W) && why('pi', 'es')[0] === 'se escribe aquí: pi' && JSON.stringify(keys('π', 'es')) === JSON.stringify(W) && ['gain', 'integ', 'deriv'].every((k) => keys('pi', 'es').includes(k)) && SE.find('e', 'es').every((e) => SE.why(e, 'es') === '') && Object.keys(BQ.expr.CONST).includes('e'), [keys('pi', 'es'), keys('e', 'es')]);
+ok('a word that is no function and no block still finds nothing', ['logx', 'tangente', 'arctan', 'foo', 'sqrtt', 'log100'].every((q) => keys(q, 'es').length === 0), ['logx', 'tangente', 'arctan', 'foo', 'sqrtt', 'log100'].map((q) => keys(q, 'es')));
 // --- every word must be found; nothing found is said
 ok('two words: both must be found', JSON.stringify(keys('retardo puro', 'es')) === JSON.stringify(['tdelay']) && keys('retardo zzz', 'es').length === 0, keys('retardo puro', 'es'));
 ok('nothing answers nonsense', keys('xyzzy', 'en').length === 0 && keys('q', 'en').length === 0);

@@ -43,7 +43,7 @@ los tests.
 | `js/tour.js` | Visita guiada (primera visita, menú, `?tour=1`) |
 | `js/textnote.js`, `css/textnote.css` | Bloque Texto: la tarjeta, su Markdown con ecuaciones KaTeX, el formulario y sus textos. **El mismo archivo que en `circuit-simulator/`**: se cambia en una app y se copia a la otra (`tests/textnote.test.js` falla si difieren) |
 | `js/notes.js` | Une el bloque Texto a Bloquitos: `model.notes`, paleta, panel, historia, vista |
-| `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia y otros nombres como «1/s» o «if»), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |
+| `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia, otros nombres como «1/s» o «if», y las funciones de las expresiones —«log», «atan», «sqrt»…—, que llevan a los bloques donde se escriben), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |
 | `js/dims.js` | Unidades de las señales: las deduce de los parámetros y de los bloques, dice lo que no concuerda (amarillo, sin bloquear), propone la unidad donde falta y convierte lo que se muestra (Pa → bar). El cálculo sigue en SI |
 | `js/reader.js` | Lectura de un esquema que no escribió la app (a mano o por una IA): completa lo omitido, deja de lado lo que no entiende y lo dice |
 | `llms.txt`, `tools/llms.js`, `tools/llms.template.md` | Guía para asistentes de IA, publicada junto a la app; es lo que copia el botón IA de la barra (ventana «Usar su IA con Bloquitos», en `js/app.js`). **Se genera**: `node tools/llms.js` después de cambiar un bloque (`tests/llms.test.js` falla si no está al día) |
