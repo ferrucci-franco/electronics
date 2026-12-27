@@ -759,7 +759,10 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 .modal{position:fixed; inset:0; z-index:40; background:rgba(8,12,24,.5); display:flex; align-items:center; justify-content:center; padding:14px}
 /* « blur »: what is behind is blurred, not darkened (the window of the AI button). « sheet »: on a phone it comes up from the bottom. */
 .modal.blur{background:rgba(20,26,48,.28); -webkit-backdrop-filter:blur(7px) saturate(1.1); backdrop-filter:blur(7px) saturate(1.1)}
-.modal.blur .mbox{width:min(480px, 100%); border-radius:20px; box-shadow:0 18px 60px rgba(10,16,40,.35)}
+.modal.blur .mbox{width:min(480px, 100%); border-radius:20px; border:1px solid var(--line); box-shadow:0 18px 60px rgba(10,16,40,.35)}
+/* (dark: the window is of the colour of what is behind it — it is set apart by a lighter ground, a clear edge and a darker back) */
+html.dark .modal.blur{background:rgba(2,4,10,.55)}
+html.dark .modal.blur .mbox{background:#182036; border-color:#46557f; box-shadow:0 0 0 1px rgba(125,150,220,.16), 0 22px 70px rgba(0,0,0,.65)}
 .aibtn{border-color:color-mix(in srgb, #8a5cff 45%, var(--line))}
 .aihead{gap:9px} .aihead .aiico{flex:none} .aihead h2{flex:1 1 auto; min-width:0}
 .aisub{color:var(--muted); font-size:14px; line-height:1.4; margin:2px 2px 12px}

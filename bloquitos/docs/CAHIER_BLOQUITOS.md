@@ -1451,6 +1451,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     lleva un ejemplo que si no se abriría); si el navegador no deja leer el portapapeles o lo pegado no es un
     esquema, se abre el cuadro para pegar a mano con lo que había; al volver de la IA la ventana está como se
     dejó (paso 2 resaltado), y vuelve al inicio cuando una respuesta se abrió.
+  - En tema oscuro la ventana no se distinguía del fondo (captura de Franco): lleva un borde claro, un fondo
+    algo más claro que los paneles y lo de atrás más oscurecido.
   - Sin clave ni cuenta: nada pasa por un servidor. Un asistente dentro de la app, como el de unditas, queda
     para más adelante.
 
