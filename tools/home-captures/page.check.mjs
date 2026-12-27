@@ -1,7 +1,8 @@
 /* The home page in a real browser: nothing wider than the screen from 320 to 1920 px in the three languages, the
  * window of the top plays and goes from one app to the next, the cards play only on screen, the pause button, the
- * sections, the search, the languages, the theme, « reduce motion » and a phone.
- * The site must be served (python3 -m http.server 8765 at the root; HOME_BASE says otherwise). Playwright as in
+ * sections and their backgrounds, the search, the languages, the two themes and their captures, « reduce motion »
+ * and a phone.
+ * The site must be served (node tools/home-captures/serve.mjs; HOME_BASE says otherwise). Playwright as in
  * record.mjs (PLAYWRIGHT, CHROMIUM):   node tools/home-captures/page.check.mjs */
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -28,6 +29,7 @@ await pg.waitForTimeout(9000);
 ok('…and goes on to the next app by itself', await pg.evaluate(() => /circuit-simulator-hero/.test(document.getElementById('showVideo').src) && document.getElementById('showLink').getAttribute('href') === 'circuit-simulator/' && document.querySelectorAll('#showTabs button')[1].classList.contains('active')), await pg.evaluate(() => document.getElementById('showVideo').src));
 await pg.click('#showTabs button:nth-child(3)'); await pg.waitForTimeout(1200);
 ok('a tab of the window shows its app', await pg.evaluate(() => /unditas-hero/.test(document.getElementById('showVideo').src) && document.getElementById('showLink').href === 'https://www.unditas.com/' && document.getElementById('showUrl').textContent === 'unditas.com'));
+ok('the theme button shows the 🌗 of the apps', await pg.evaluate(() => document.getElementById('themeBtn').textContent.trim() === '🌗' && !document.querySelector('#themeBtn svg')));
 ok('32 cards, 31 with a capture, each leading somewhere', await pg.evaluate(() => { const c = [...document.querySelectorAll('.card')]; return c.length === 32 && c.filter((a) => a.querySelector('video')).length === 31 && c.every((a) => a.getAttribute('href')) && c.every((a) => a.querySelector('h3 span').textContent && a.querySelector('p').textContent); }));
 await pg.evaluate(() => window.scrollTo(0, 900)); await pg.waitForTimeout(2000);
 const play = () => pg.evaluate(() => { const vs = [...document.querySelectorAll('.card video')]; const inView = (v) => { const b = v.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; }; return { playing: vs.filter((v) => !v.paused).length, off: vs.filter((v) => !v.paused && !inView(v)).length, loaded: vs.filter((v) => v.getAttribute('src')).length, seen: vs.filter(inView).length }; });
@@ -57,6 +59,24 @@ ok('Esc empties the search', await pg.evaluate(() => document.querySelectorAll('
 // languages
 await pg.evaluate(() => { window.scrollTo(0, 900); document.querySelector('.card').__same = true; }); await pg.waitForTimeout(1500); await pg.click('#btn-fr'); await pg.waitForTimeout(300);
 ok('French: the words change, the films keep playing (the cards are not rebuilt)', await pg.evaluate(() => document.documentElement.lang === 'fr' && /Démos interactives/.test(document.getElementById('hero-title').textContent) && /Signaux/.test(document.querySelector('.sec h2').textContent) && document.querySelector('.card h3 span').textContent.includes('Complexes') && !document.getElementById('showVideo').paused && document.querySelector('.card').__same === true && localStorage.getItem('lang') === 'fr'));
+// each section on a band of its own colour, as wide as the window; the cards are the only boxes
+const bands = () => pg.evaluate(() => [...document.querySelectorAll('.sec')].map((s) => { const b = getComputedStyle(s, '::before'), box = getComputedStyle(s); return { bg: b.backgroundImage, w: parseFloat(b.width), radius: box.borderRadius, border: box.borderTopWidth, shadow: box.boxShadow, own: box.backgroundColor }; }));
+const light = await bands();
+ok('each section has a background of its own, as wide as the window, and is not a box', new Set(light.map((b) => b.bg)).size === 5 && light.every((b) => /gradient/.test(b.bg) && b.w >= 1440 && b.radius === '0px' && b.border === '0px' && b.shadow === 'none' && b.own === 'rgba(0, 0, 0, 0)'), light);
+const files = () => pg.evaluate(() => ({ imgs: [...document.querySelectorAll('.card .media img')].map((i) => i.getAttribute('src')), vids: [...document.querySelectorAll('.card video')].map((v) => v.getAttribute('src')).filter(Boolean), top: document.getElementById('showVideo').dataset.src, topImg: document.getElementById('showImg').getAttribute('src') }));
+let f = await files();
+ok('light theme: every small window shows its page in its light theme', f.imgs.length === 31 && f.imgs.every((x) => !/-dark/.test(x)) && f.vids.every((x) => !/-dark/.test(x)) && !/-dark/.test(f.top), f);
+await pg.evaluate(() => window.scrollTo(0, 900)); await pg.waitForTimeout(1500);
+const before = await pg.evaluate(() => { const v = [...document.querySelectorAll('.card video')].find((v) => !v.paused); v.__mark = true; return v.currentTime; });
+await pg.evaluate(() => document.getElementById('themeBtn').click()); await pg.waitForTimeout(1500);
+f = await files();
+ok('dark theme: every small window turns dark (a page with one theme keeps its capture)', f.imgs.filter((x) => /-dark\.webp$/.test(x)).length === 30 && f.imgs.filter((x) => !/-dark/.test(x)).join() === 'assets/home/shower-control.webp' && f.vids.length >= 3 && f.vids.every((x) => /-dark\.mp4$/.test(x) || /shower-control/.test(x)) && /-hero-dark\.mp4$/.test(f.top) && /-hero-dark\.webp$/.test(f.topImg), f);
+ok('…the dark pictures are there, and a film that was playing goes on from where it was', await pg.evaluate((t0) => { const v = [...document.querySelectorAll('.card video')].find((v) => v.__mark); const went = (v.currentTime - t0 + v.duration) % v.duration;   /* (a loop: the film may have gone round) */ return !v.paused && went > 0.2 && went < 3 && [...document.querySelectorAll('.card .media')].every((m) => !m.classList.contains('none') || !m.dataset.cap) && [...document.querySelectorAll('.card .media img')].filter((i) => i.complete && i.naturalWidth).length >= 3; }, before), before);
+const dark = await bands();
+ok('…and each section keeps a background of its own, another than in the light theme', new Set(dark.map((b) => b.bg)).size === 5 && dark.every((b, i) => b.bg !== light[i].bg), dark);
+await pg.evaluate(() => document.getElementById('themeBtn').click()); await pg.waitForTimeout(600); f = await files();
+ok('back to light: the small windows too', f.imgs.every((x) => !/-dark/.test(x)) && f.vids.every((x) => !/-dark/.test(x)) && !/-dark/.test(f.top), f);
+await pg.evaluate(() => window.scrollTo(0, 0)); await pg.waitForTimeout(300);
 await pg.click('#themeBtn'); ok('theme: dark, and kept', await pg.evaluate(() => document.documentElement.classList.contains('dark') && localStorage.getItem('theme') === 'dark' && getComputedStyle(document.body).backgroundColor === 'rgb(9, 12, 20)'));
 await pg.reload(); await pg.waitForTimeout(1000);
 ok('after a reload: French and dark still', await pg.evaluate(() => document.documentElement.lang === 'fr' && document.documentElement.classList.contains('dark')));
@@ -64,6 +84,10 @@ ok('no error', !pg.errs.length, pg.errs); await pg.context().close();
 // reduced motion: nothing plays by itself
 pg = await open({ width: 1280, height: 800 }, { reduced: true }); await pg.evaluate(() => window.scrollTo(0, 900)); await pg.waitForTimeout(1500);
 ok('« reduce motion »: nothing plays by itself, the still images are there', await pg.evaluate(() => [...document.querySelectorAll('video')].every((v) => v.paused) && document.getElementById('motionBtn').getAttribute('aria-pressed') === 'false' && [...document.querySelectorAll('.card img')].filter((i) => i.complete && i.naturalWidth).length >= 3));
+await pg.context().close();
+// the system in dark, nothing chosen here: dark from the first picture
+pg = await open({ width: 1280, height: 800 }, { dark: true }); await pg.waitForTimeout(800);
+ok('a system in dark: the page and its small windows are dark from the start', await pg.evaluate(() => [...document.querySelectorAll('.card .media img')].filter((i) => /-dark\.webp$/.test(i.getAttribute('src'))).length === 30 && /-hero-dark/.test(document.getElementById('showImg').getAttribute('src'))));
 await pg.context().close();
 // a phone: the smaller film at the top
 pg = await open({ width: 390, height: 780 }, { touch: true }); await pg.waitForTimeout(1200);

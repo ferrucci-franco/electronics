@@ -1,9 +1,9 @@
 /* Records the animated captures of the home page: one short loop for each demo (assets/home/<name>.mp4 and its
  * still image <name>.webp).
  *
- *   node tools/home-captures/record.mjs [name …] [--hero] [--keep]
+ *   node tools/home-captures/record.mjs [name …] [--hero] [--light | --dark] [--keep]     (both themes unless one is asked)
  *
- * The site must be served (python3 -m http.server 8765 at the root of the repository; HOME_BASE says otherwise).
+ * The site must be served (node tools/home-captures/serve.mjs; HOME_BASE says otherwise).
  * Needs Playwright (PLAYWRIGHT says where its package is, when it is not installed here), ffmpeg with libx264, and
  * Python with Pillow for the still image and the join of the loop.
  *
@@ -20,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APPS } from './apps.mjs';
+import { setTheme } from './theme.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..');
 const require = createRequire(process.env.PLAYWRIGHT ? path.join(process.env.PLAYWRIGHT, 'package.json') : import.meta.url);
@@ -27,6 +28,7 @@ const { chromium } = require('playwright');
 const BASE = process.env.HOME_BASE || 'http://localhost:8765/', CDN = process.env.HOME_CDN || '';
 const OUT = path.join(REPO, 'assets/home'), FPS = 24;
 const args = process.argv.slice(2), HERO = args.includes('--hero'), KEEP = args.includes('--keep');
+const THEMES = ['light', 'dark'].filter((t) => args.includes('--' + t) || !(args.includes('--light') || args.includes('--dark')));   // (both, unless one is asked)
 const names = args.filter((a) => !a.startsWith('--'));
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -120,11 +122,12 @@ async function english(pg) {
 }
 
 const br = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
-for (const app of APPS.filter((a) => (!names.length || names.includes(a.name)) && a.run && (!HERO || a.hero))) {
+for (const app of APPS.filter((a) => (!names.length || names.includes(a.name)) && a.run && (!HERO || a.hero))) for (const theme of THEMES.filter((t) => !app.themes || app.themes.includes(t))) {
+  const dark = theme === 'dark';
   // a card shows its capture small: the page is recorded in a smaller window, so that what it draws is larger
   const scale = HERO ? 2 : 1, t0 = Date.now(), [W, H] = HERO ? [1120, 700] : app.size || [960, 600];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cap-' + app.name + '-'));
-  const cx = await br.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: scale, serviceWorkers: 'block', locale: 'en-US', colorScheme: 'light' });
+  const cx = await br.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: scale, serviceWorkers: 'block', locale: 'en-US', colorScheme: theme });
   await routes(cx);
   const pg = await cx.newPage(); const errs = [];
   pg.on('pageerror', (e) => errs.push(String(e).slice(0, 140)));
@@ -133,6 +136,10 @@ for (const app of APPS.filter((a) => (!names.length || names.includes(a.name)) &
   await pg.goto(app.url || BASE + app.name + '/' + (app.query || ''), { waitUntil: 'load', timeout: 45000 });
   await pg.waitForTimeout(app.loadWait || 1800);
   if (app.english !== false) { await english(pg); await pg.waitForTimeout(500); }
+  // the theme: the page's own switch (theme.mjs); a page that cannot be put in the theme asked is not recorded in it
+  const how = await setTheme(pg, dark); if (pg.context().__lum) await pg.context().__lum.close();
+  if (!how) { console.log(`${app.name} (${theme}): the page has no switch to this theme — nothing written`); await cx.close(); continue; }
+  await pg.waitForTimeout(500);
   await pg.addStyleTag({ content: `#__ptr{position:fixed; left:0; top:0; z-index:2147483647; pointer-events:none; opacity:0; filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
     .__ring{position:fixed; z-index:2147483646; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; border:2.500px solid rgba(60,110,255,.9); background:rgba(60,110,255,.18); pointer-events:none; animation:__ring .42s ease-out forwards}
     @keyframes __ring{from{transform:scale(.25); opacity:1} to{transform:scale(1.15); opacity:0}}` });
@@ -142,13 +149,13 @@ for (const app of APPS.filter((a) => (!names.length || names.includes(a.name)) &
   await pg.clock.pauseAt(await pg.evaluate(() => Date.now() + 50));
   try { await app.run(r); } catch (e) { errs.push('script: ' + String(e).slice(0, 200)); }
   const n = r.frames(); await cx.close();
-  if (n < 12) { console.log(`${app.name}: only ${n} frames — nothing written. ${errs.join(' ; ')}`); continue; }
+  if (n < 12) { console.log(`${app.name} (${theme}): only ${n} frames — nothing written. ${errs.join(' ; ')}`); continue; }
   // the join of the loop, the still image, then the film
-  const out = path.join(OUT, app.name + (HERO ? '-hero' : '')), ow = HERO ? 1440 : 720, oh = HERO ? 900 : 450;
+  const out = path.join(OUT, app.name + (HERO ? '-hero' : '') + (dark ? '-dark' : '')), ow = HERO ? 1440 : 720, oh = HERO ? 900 : 450;
   execFileSync('python3', [path.join(HERE, 'finish.py'), dir, String(n), String(app.blend === undefined ? 10 : app.blend), String(Math.min(n - 1, app.still === undefined ? Math.round(n * 0.45) : app.still)), out + '.webp', String(ow), String(oh)]);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%04d.png'), '-vf', `scale=${ow}:${oh}:flags=lanczos,format=yuv420p`,
     '-c:v', 'libx264', '-preset', 'veryslow', '-crf', String(app.crf || (HERO ? 22 : 26)), '-g', '240', '-movflags', '+faststart', '-an', out + '.mp4']);
-  console.log(`${app.name}${HERO ? ' (hero)' : ''}: ${n} frames, ${(n / FPS).toFixed(1)} s, ${Math.round(fs.statSync(out + '.mp4').size / 1024)} kB + ${Math.round(fs.statSync(out + '.webp').size / 1024)} kB, in ${Math.round((Date.now() - t0) / 1000)} s${errs.length ? ' — ' + errs.slice(0, 3).join(' ; ') : ''}`);
+  console.log(`${app.name}${HERO ? ' (hero)' : ''} (${theme}): ${n} frames, ${(n / FPS).toFixed(1)} s, ${Math.round(fs.statSync(out + '.mp4').size / 1024)} kB + ${Math.round(fs.statSync(out + '.webp').size / 1024)} kB, in ${Math.round((Date.now() - t0) / 1000)} s${errs.length ? ' — ' + errs.slice(0, 3).join(' ; ') : ''}`);
   if (KEEP) console.log('  frames kept in ' + dir); else fs.rmSync(dir, { recursive: true, force: true });
 }
 await br.close();

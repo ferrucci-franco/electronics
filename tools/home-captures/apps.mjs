@@ -48,7 +48,8 @@ export const APPS = [
     await r.click('text:IIR 6'); await r.wait(26); await r.select('#inputType', 'impulse'); await r.click('text:IIR LP 1'); await r.wait(20); } },
   { name: 'bloquitos', size: WIDE, hero: true, query: '?ex=msd', init: () => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* no storage */ } },
     run: async (r) => { await r.wait(10); await r.click('label.animck'); await r.wait(6); await r.click('#plPlay'); await r.wait(150); } },
-  { name: 'shower-control', step: 220, run: async (r) => {
+  // (this page has one theme only)
+  { name: 'shower-control', themes: ['light'], step: 220, run: async (r) => {
     await r.wait(6); await r.click('#btn-demarrer'); await r.range('#sl-angle', 75, 20); await r.wait(50); await r.range('#sl-angle', 110, 16); await r.wait(50); await r.range('#sl-angle', 92, 14); await r.wait(40); } },
   { name: 'pid-tuning', size: WIDE, run: async (r) => {
     await r.wait(6); await r.click('text:PI'); await r.wait(14); await r.range(1, 1500, 40); await r.wait(8); await r.range(1, 500, 40); await r.range(1, 800, 20); } },

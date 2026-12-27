@@ -30,7 +30,7 @@
       --glow1:rgba(59,108,246,.20); --glow2:rgba(122,77,245,.16); --dots:rgba(30,45,90,.10);
       --bar:rgba(246,247,251,.82); --screen:#0d1220;
       --c-signals:#3b6cf6; --c-control:#8452ee; --c-electronics:#e07a1f; --c-lab:#0f9d77; --c-other:#64708a;
-      --radius:16px;
+      --radius:16px; --band:11%;
       color-scheme:light;
     }
     @media (prefers-color-scheme: dark){ :root:not(.light){
@@ -41,7 +41,7 @@
       --shadow-hi:0 2px 6px rgba(0,0,0,.4), 0 22px 54px rgba(0,0,0,.6), 0 0 0 1px rgba(126,160,255,.10);
       --glow1:rgba(70,110,255,.22); --glow2:rgba(140,90,255,.18); --dots:rgba(150,170,230,.10);
       --bar:rgba(9,12,20,.80); --screen:#05070c;
-      --c-signals:#7ea0ff; --c-control:#b294ff; --c-electronics:#f5a154; --c-lab:#3fd0a6; --c-other:#93a0bb;
+      --c-signals:#7ea0ff; --c-control:#b294ff; --c-electronics:#f5a154; --c-lab:#3fd0a6; --c-other:#93a0bb; --band:13%;
       color-scheme:dark;
     } }
     html.dark{
@@ -52,7 +52,7 @@
       --shadow-hi:0 2px 6px rgba(0,0,0,.4), 0 22px 54px rgba(0,0,0,.6), 0 0 0 1px rgba(126,160,255,.10);
       --glow1:rgba(70,110,255,.22); --glow2:rgba(140,90,255,.18); --dots:rgba(150,170,230,.10);
       --bar:rgba(9,12,20,.80); --screen:#05070c;
-      --c-signals:#7ea0ff; --c-control:#b294ff; --c-electronics:#f5a154; --c-lab:#3fd0a6; --c-other:#93a0bb;
+      --c-signals:#7ea0ff; --c-control:#b294ff; --c-electronics:#f5a154; --c-lab:#3fd0a6; --c-other:#93a0bb; --band:13%;
       color-scheme:dark;
     }
     *{box-sizing:border-box}
@@ -78,9 +78,7 @@
     .ibtn{display:grid; place-items:center; width:38px; height:38px; border:1px solid var(--border); background:var(--card); color:var(--muted); border-radius:11px; cursor:pointer}
     .ibtn:hover{color:var(--fg); border-color:var(--border2)}
     .ibtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
-    #themeBtn .moon, html.dark #themeBtn .sun{display:none}
-    html.dark #themeBtn .moon{display:block}
-    @media (prefers-color-scheme: dark){ html:not(.light) #themeBtn .sun{display:none} html:not(.light) #themeBtn .moon{display:block} }
+    #themeBtn{font-size:19px; line-height:1; padding:0}            /* the same 🌗 as the apps of the site */
 
     /* ---- the hero ---- */
     .hero{position:relative; display:grid; grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr); gap:clamp(24px,4vw,56px); align-items:center; padding:clamp(22px,4.5vw,56px) 0 clamp(26px,4vw,48px)}
@@ -126,7 +124,9 @@
 
     /* ---- the bar of the sections ---- */
     .navbar{position:sticky; top:0; z-index:20; margin:0 calc(-1 * clamp(16px,4vw,40px)); padding:10px clamp(16px,4vw,40px); border-bottom:1px solid transparent}
-    .navbar.stuck{background:var(--bar); -webkit-backdrop-filter:saturate(1.4) blur(14px); backdrop-filter:saturate(1.4) blur(14px); border-bottom-color:var(--border)}
+    /* (stuck to the top, its background goes from one edge of the window to the other, like the bands of the sections) */
+    .navbar::before{content:""; position:absolute; z-index:-1; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%); opacity:0; background:var(--bar); -webkit-backdrop-filter:saturate(1.4) blur(14px); backdrop-filter:saturate(1.4) blur(14px); border-bottom:1px solid var(--border); pointer-events:none}
+    .navbar.stuck::before{opacity:1}
     .navrow{display:flex; align-items:center; gap:10px}
     .nav{display:flex; gap:7px; flex:1 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; padding:2px 22px 2px 0; -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 26px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 26px), transparent)}
     .nav::-webkit-scrollbar{display:none}
@@ -145,7 +145,10 @@
     #motionBtn[aria-pressed="false"] .play{display:block}
 
     /* ---- the sections and their cards ---- */
-    .sec{margin-top:34px; scroll-margin-top:76px}
+    .sec{position:relative; isolation:isolate; padding:34px 0 44px; scroll-margin-top:62px}
+    .sec::before{content:""; position:absolute; z-index:-1; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%);
+      background:linear-gradient(180deg, color-mix(in srgb, var(--c) var(--band), var(--bg)), color-mix(in srgb, var(--c) calc(var(--band) * .55), var(--bg)));
+      border-top:1px solid color-mix(in srgb, var(--c) 22%, var(--border))}
     .sec[hidden]{display:none}
     .sec-head{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap}
     .sec-head h2{display:flex; align-items:center; gap:10px; margin:0; font-size:clamp(20px,2.2vw,25px); letter-spacing:-.02em; font-weight:700}
@@ -171,7 +174,7 @@
     .empty{margin:40px 0 10px; padding:28px; border:1px dashed var(--border2); border-radius:var(--radius); color:var(--muted); text-align:center}
     .empty[hidden]{display:none}
 
-    footer{display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 24px; margin-top:56px; padding:22px 0 34px; border-top:1px solid var(--border); color:var(--muted); font-size:13.5px}
+    footer{display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 24px; margin-top:0; padding:22px 0 34px; border-top:1px solid var(--border); color:var(--muted); font-size:13.5px}
     footer a{color:var(--muted)}
     footer a:hover{color:var(--fg)}
 
@@ -210,10 +213,7 @@
           <button id="btn-fr" data-lang="fr" type="button">FR</button>
           <button id="btn-es" data-lang="es" type="button">ES</button>
         </div>
-        <button id="themeBtn" class="ibtn" type="button" aria-label="Light or dark theme">
-          <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg>
-          <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.500A8 8 0 0 1 9.500 4a7 7 0 1 0 10.500 10.500z"/></svg>
-        </button>
+        <button id="themeBtn" class="ibtn" type="button" aria-label="Light or dark theme">🌗</button>
       </div>
     </header>
 
@@ -835,7 +835,10 @@
     // --------- The animated captures (assets/home/, recorded by tools/home-captures/record.mjs) ---------
     // Each card shows the capture of its page: <folder>.webp (a still image) and <folder>.mp4 (a short silent loop).
     const MEDIA = "assets/home/";
+    // In the dark theme of this page, the capture of the page in its own dark theme: <folder>-dark.webp and .mp4.
     const NO_CAPTURE = new Set(["discrete-cos-video"]);            // (a film on YouTube: nothing of this site to record)
+    const LIGHT_ONLY = new Set(["shower-control"]);                // (a page that has one theme: its capture is the same in both)
+    const capFile = (cap, hero) => MEDIA + cap + (hero ? '-hero' : '') + (isDark() && !LIGHT_ONLY.has(cap) ? '-dark' : '');
     const capOf = p => p.cap !== undefined ? p.cap : /^https?:/.test(p.url) ? (/timeseries-explorer|unditas/.test(p.url) ? "unditas" : null) : p.url.replace(/\/+$/,'');
     const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg>';
     const FILM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 5.800l6.500 4.200-6.500 4.200z"/></svg>';
@@ -873,7 +876,7 @@
       const v = m._video; if(!v) return;
       const want = !document.hidden && m._seen && (motion || m._over);
       if(want){
-        if(!v.getAttribute('src')) v.src = m.dataset.video;
+        if(!v.getAttribute('src')) v.src = capFile(m.dataset.cap) + '.mp4';
         const p = v.play(); if(p && p.catch) p.catch(()=>{});
       } else if(!v.paused) v.pause();
     }
@@ -901,12 +904,13 @@
           const a = document.createElement('a'), cap = capOf(p), has = cap && !NO_CAPTURE.has(cap);
           a.className = 'card'; a.href = p.url;
           a.innerHTML = (has
-            ? `<div class="media" data-video="${MEDIA}${cap}.mp4"><img src="${MEDIA}${cap}.webp" alt="" loading="lazy" decoding="async" width="720" height="450"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video></div>`
+            ? `<div class="media" data-cap="${cap}"><img src="${capFile(cap)}.webp" alt="" loading="lazy" decoding="async" width="720" height="450"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video></div>`
             : `<div class="media none">${FILM}</div>`)
             + `<div class="body"><h3><span></span>${ARROW}</h3><p></p><div class="chipbar">${(p.tags||[]).slice(0,4).map(tag=>`<span class="chip">${tag}</span>`).join('')}</div></div>`;
           const m = a.querySelector('.media');
           if(has){
             watch(m, m.querySelector('video'));
+            m._file = capFile(cap);
             m.querySelector('img').addEventListener('error', ()=>{ m.className = 'media none'; m.innerHTML = FILM; m._video = null; });   // (no capture yet: the card stays whole)
             a.addEventListener('pointerenter', ()=>{ m._over = true; syncMedia(m); });
             a.addEventListener('pointerleave', ()=>{ m._over = false; syncMedia(m); });
@@ -978,14 +982,15 @@
     // --------- The window of the top: the three main apps, one after the other ---------
     const show = { i: 0, video: $('#showVideo'), screen: $('#showScreen'), img: $('#showImg'), tabs: [] };
     const big = () => window.innerWidth >= 700 && !conn.saveData;
-    function showApp(i, lang){
+    function showApp(i, lang, at){                                  // (at: where in the film to go on from, after a change of theme)
       const f = FEATURED[i]; show.i = i;
-      const file = MEDIA + f.cap + (big() ? '-hero' : '');
+      const file = capFile(f.cap, big()); show.file = file;
       $('#showLink').href = f.url; $('#showUrl').textContent = f.shown;
       show.screen.classList.remove('playing');
-      show.img.onerror = ()=>{ show.img.onerror = null; show.img.src = MEDIA + f.cap + '.webp'; show.video.dataset.src = MEDIA + f.cap + '.mp4'; };
+      show.img.onerror = ()=>{ show.img.onerror = null; show.img.src = capFile(f.cap) + '.webp'; show.video.dataset.src = capFile(f.cap) + '.mp4'; };
       show.img.src = file + '.webp';
       show.video.pause(); show.video.removeAttribute('src'); show.video.dataset.src = file + '.mp4'; show.video.load();
+      if(at) show.video.addEventListener('loadedmetadata', ()=>{ try { show.video.currentTime = at; } catch (e) {} }, { once:true });
       show.tabs.forEach((b, k)=>{ b.classList.toggle('active', k===i); b.setAttribute('aria-selected', k===i); b.querySelector('em').style.width = '0'; });
       syncShow();
     }
@@ -1056,8 +1061,24 @@
     $('#themeBtn').addEventListener('click', ()=>{
       const mode = isDark() ? 'light' : 'dark';
       document.documentElement.classList.remove('light','dark'); document.documentElement.classList.add(mode);
-      LS.set('theme', mode);
+      LS.set('theme', mode); themeCaptures();
     });
+    // The captures follow the theme: each small window shows its page in the theme of this one. A film that was
+    // playing goes on from where it was (the two films of a page are the same gestures, frame for frame).
+    function themeCaptures(){
+      medias.forEach(m=>{
+        const file = capFile(m.dataset.cap), v = m._video; if(!v || m._file === file) return;
+        m._file = file; m.querySelector('img').src = file + '.webp';
+        if(v.getAttribute('src')){
+          const at = v.currentTime; m.classList.remove('playing'); v.pause(); v.removeAttribute('src'); v.load();
+          v.addEventListener('loadedmetadata', ()=>{ try { v.currentTime = at; } catch (e) {} }, { once:true });
+          syncMedia(m);
+        }
+      });
+      if(show.file && show.file !== capFile(FEATURED[show.i].cap, big())) showApp(show.i, currentLang, show.video.currentTime);
+    }
+    const scheme = window.matchMedia('(prefers-color-scheme: dark)');      // (the system changes its theme, and no choice was made here)
+    if(scheme.addEventListener) scheme.addEventListener('change', themeCaptures);
 
     // The bar of the sections gets its line once it sticks to the top.
     if('IntersectionObserver' in window){
