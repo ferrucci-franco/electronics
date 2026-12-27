@@ -760,6 +760,38 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 .menu .mrow{display:flex; gap:4px; padding:4px}
 .menu .mrow button{flex:1 1 0; text-align:center; border:1px solid var(--line)}
 .menu .mrow button.on{background:var(--accent); color:var(--accent-fg)}
+/* The menu on a phone: a sheet from the bottom (js/app.js, menuSheet) */
+.menuback{display:none; position:fixed; inset:0; z-index:29; background:rgba(15,23,42,.36); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px)}
+html.dark .menuback{background:rgba(2,4,10,.55)}
+#menu.msheet:not([hidden]) + .menuback{display:block}       /* shown with the sheet, and never without it */
+.menu.msheet{left:0; right:0; top:auto; bottom:0; width:100%; min-width:0; max-width:none; max-height:92vh; max-height:min(92dvh, calc(100dvh - 28px)); overflow:hidden; padding:0 0 env(safe-area-inset-bottom); border-width:1px 0 0; border-radius:22px 22px 0 0; box-shadow:0 -12px 40px rgba(0,0,0,.3); overscroll-behavior:contain; animation:msup .2s ease-out; transition:transform .16s ease-out}
+html.dark .menu.msheet{background:#182036; border-color:#46557f}
+@keyframes msup{from{transform:translateY(40%); opacity:.3} to{transform:none; opacity:1}}
+@media (prefers-reduced-motion:reduce){ .menu.msheet{animation:none; transition:none} }
+.msheet .msgrab{flex:none; align-self:center; width:40px; height:4px; border-radius:2px; background:var(--line); margin:7px 0 0; touch-action:none}
+.msheet .mshead{flex:none; display:flex; align-items:center; gap:8px; padding:7px 12px 8px; touch-action:none}
+.msheet .mslangs{display:flex; border:1px solid var(--line); border-radius:11px; overflow:hidden}
+.msheet .mslangs button{min-width:50px; min-height:40px; padding:0 10px; border-radius:0; text-align:center; font-weight:600}
+.msheet .mslangs button + button{border-left:1px solid var(--line)}
+.msheet .mslangs button.on{background:var(--accent); color:var(--accent-fg)}
+.msheet .msth, .msheet .msx{min-width:44px; min-height:40px; padding:0; border:1px solid var(--line); border-radius:11px; text-align:center}
+.msheet .msx{margin-left:auto; font-size:16px; color:var(--muted)}
+.msheet .msbody{flex:1 1 auto; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; display:flex; flex-direction:column; gap:7px; padding:1px 12px 10px}
+.msheet .mtiles{flex:none; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px}
+.msheet .mtile{flex-direction:column; justify-content:flex-start; gap:5px; min-height:62px; padding:8px 5px 7px; text-align:center; font-size:12.5px; line-height:1.18; border:1px solid var(--line); border-radius:13px; background:var(--card)}
+.msheet .mtile .mi{width:24px; height:24px}
+.msheet .mtile .milogo{width:26px; height:26px; margin:-1px 0}
+.msheet .mtile .ml{flex:none; max-width:100%; overflow-wrap:anywhere}
+.msheet .mtile.on{border-color:var(--accent); background:var(--accent-soft)}
+.msheet .mh{flex:none; padding:2px 4px 0; margin-bottom:-4px}
+.msheet .mgroup{flex:none; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:13px; background:var(--card); overflow:hidden}
+.msheet .mgroup .mit{min-height:44px; padding:6px 14px; border-radius:0; font-size:15px; gap:13px}
+.msheet .mgroup .mit + .mit{border-top:1px solid var(--line)}
+.msheet .mgroup .mi{width:22px; height:22px}
+.msheet .msw{width:44px; height:26px; border-radius:13px}
+.msheet .msw::after{top:3px; left:3px; width:20px; height:20px}
+.msheet .mit.tgon .msw::after{left:21px}
+@media (hover:none){ .msheet button:hover{background:none} .msheet .mtile:hover, .msheet .mgroup .mit:hover{background:var(--card)} .msheet .mtile.on:hover{background:var(--accent-soft)} .msheet .mslangs button.on:hover{background:var(--accent)} }
 .modal{position:fixed; inset:0; z-index:40; background:rgba(8,12,24,.5); display:flex; align-items:center; justify-content:center; padding:14px}
 /* « blur »: what is behind is blurred, not darkened (the window of the AI button). « sheet »: on a phone it comes up from the bottom. */
 .modal.blur{background:rgba(20,26,48,.28); -webkit-backdrop-filter:blur(7px) saturate(1.1); backdrop-filter:blur(7px) saturate(1.1)}

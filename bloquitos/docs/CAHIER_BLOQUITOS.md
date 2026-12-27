@@ -1475,6 +1475,18 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     la reemplaza), `sin(t)` en la fórmula de una fuente, y las de dos argumentos completas (`atan2(u, 1)`,
     `max(u1, u2)`). Si había texto seleccionado, sigue envolviéndolo como antes;
   - ya no queda nunca una expresión inválida por haber hecho un solo clic.
+- **El menú en el celular es una hoja, no la lista del escritorio** (27/12/2026, pedido de Franco con una captura
+  del iPhone: «este menú es una copia de la versión desktop»). Donde `app.phone()` vale, «Menú» abre una hoja que
+  sube desde abajo (`menuSheet`, `js/app.js`; `.menu.msheet` y `.menuback`, `css/style.css`), con el fondo atenuado
+  y difuminado:
+  - cabecera: idioma (EN/FR/ES), tema y la cruz;
+  - lo que se hace una vez (ejemplos, visita, nuevo, abrir, guardar, renombrar, compartir, CSV, unditas): nueve
+    fichas grandes, tres por fila, con el mismo icono y las mismas palabras que en el escritorio;
+  - el estilo de los bloques: tres fichas, una marcada;
+  - lo que se prende o apaga: un grupo de líneas con interruptor de tamaño de dedo (44 px).
+  Se cierra con la cruz, tocando fuera (sin tocar el esquema) o tirándola hacia abajo por la cabecera. Un ajuste
+  (interruptor, estilo, idioma, tema) deja la hoja abierta, como en el escritorio. A 390 × 700 entra entera; en una
+  pantalla más baja el cuerpo se desplaza. El menú de una pestaña y el teléfono acostado conservan la lista.
 
 ### 16.2 No está en la v1
 

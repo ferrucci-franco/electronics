@@ -564,26 +564,54 @@
     names: 'e', values: 'e', units: 'e', unitfill: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
   const mico = (k) => k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">'
     : `<svg class="mi mi-${MIHUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${MICON[k] || ''}</svg>`;
-  function menuHTML() {
+  function menuHTML(phone) {
     const m = S.model;
     const item = (act, label, on) => `<button class="mit${on ? ' on' : ''}" data-act="${act}">${mico(act)}<span class="ml">${esc(label)}</span></button>`;
     // a box that is ticked or not: its icon says what it shows, a switch at the end of the line whether it is on
     const box = (act, label, on) => `<button class="mit${on ? ' tgon' : ''}" data-act="${act}" role="menuitemcheckbox" aria-checked="${on ? 'true' : 'false'}">${mico(act.replace('toggle:', ''))}<span class="ml">${esc(label)}</span><span class="msw" aria-hidden="true"></span></button>`;
     const sep = '<hr>';
+    if (phone) return menuSheet(item, box);
     return item('examples', t('examples')) + item('tour', t('m_tour')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
       + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + box('player', t('m_player'), S.lay.player)
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
   }
+  /** The menu on a phone: not the list of the desktop in a corner, but a sheet that comes up from the bottom, under
+   *  the thumb (asked by Franco, 27/12/2026). What is done once — a diagram, a file, an export — is a grid of large
+   *  tiles; the style of the blocks is three tiles, one of them on; what is switched on or off is a group of lines
+   *  with a switch of the size of a finger; the language and the theme are in the head, beside the cross. The same
+   *  actions, the same words and the same icons as on the desktop. */
+  function menuSheet(item, box) {
+    const m = S.model, tile = (h) => h.replace('class="mit', 'class="mit mtile');
+    const style = (k) => tile(item('style:' + k, t('style_' + k), m.ui.style === k)).replace('<button ', `<button role="menuitemradio" aria-checked="${m.ui.style === k}" `);
+    return `<span class="msgrab" aria-hidden="true"></span>
+      <div class="mshead"><div class="mslangs">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div><button class="msth" data-act="theme" aria-label="${esc(t('m_theme'))}">🌗</button><button class="msx" data-act="closemenu" aria-label="${esc(t('tab_close'))}">✕</button></div>
+      <div class="msbody">
+        <div class="mtiles">${[['examples', t('examples')], ['tour', t('m_tour')], ['new', t('m_new')], ['openfile', t('m_open')], ['save', t('m_save')], ['rename', t('m_rename')], ['share', t('m_share')], ['csv', t('m_csv')], ['unditas', t('m_unditas') + '\u00a0↗']].map(([a, l]) => tile(item(a, l))).join('')}</div>
+        <div class="mh">${esc(t('m_style'))}</div>
+        <div class="mtiles" role="group" aria-label="${esc(t('m_style'))}">${['temporel', 'laplace', 'din'].map(style).join('')}</div>
+        <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + box('player', t('m_player'), S.lay.player)}</div>
+      </div>`;
+  }
   // What only changes a setting (the boxes, the style of the blocks, the theme, the language) leaves the menu open,
   // with its marks brought up to date: several can be changed in a row, and the effect is seen behind it.
   const MENU_STAYS = (act) => /^(toggle:|style:)/.test(act) || act === 'player' || act === 'theme';
-  function refillMenu() { const el = $('#menu'); if (!el.hidden && el.querySelector('[data-act="toggle:names"]')) el.innerHTML = menuHTML(); }
-  function openMenu(kind, anchor) {
+  function refillMenu() {
     const el = $('#menu');
-    el.innerHTML = menuHTML();
-    el.hidden = false;
+    if (el.hidden || !el.querySelector('[data-act="toggle:names"]')) return;
+    const sheet = el.classList.contains('msheet'), body = el.querySelector('.msbody'), top = body ? body.scrollTop : 0;
+    el.innerHTML = menuHTML(sheet);
+    if (sheet) el.querySelector('.msbody').scrollTop = top;               // (the sheet stays where it was read)
+  }
+  function openMenu(kind, anchor) {
+    const el = $('#menu'), sheet = app.phone();
+    el.classList.toggle('msheet', sheet);
+    el.innerHTML = menuHTML(sheet);
+    el.style.transform = '';
+    el.hidden = false;                                                     // (the page behind is dimmed by the style sheet: .msheet + .menuback)
+    if (sheet) { el.style.top = el.style.left = ''; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', t('menu')); return; }
+    el.removeAttribute('role'); el.removeAttribute('aria-label');
     const r = anchor.getBoundingClientRect();
     el.style.top = Math.min(r.bottom + 6, window.innerHeight - el.offsetHeight - 8) + 'px';
     el.style.left = Math.max(8, Math.min(r.right - el.offsetWidth, window.innerWidth - el.offsetWidth - 8)) + 'px';
@@ -591,6 +619,7 @@
   /** Right click on the tab of a diagram. */
   function tabMenu(k, x, y) {
     const el = $('#menu'), n = app.tabs.length;
+    el.classList.remove('msheet'); el.style.transform = '';
     const item = (act, label, off) => `<button class="mit" data-tabact="${act}:${k}"${off ? ' disabled' : ''}>${mico('tab_' + act)}<span class="ml">${esc(label)}</span></button>`;
     el.innerHTML = item('rename', t('tab_rename')) + item('dup', t('tab_dup')) + '<hr>' + item('close', t('tab_close')) + item('others', t('tab_close_others'), n < 2) + item('all', t('tab_close_all'));
     el.hidden = false;
@@ -612,7 +641,15 @@
     $('#tabCloseOk').onclick = go;
   };
   app.dupTab = (k) => { keepTab(); const m = JSON.parse(JSON.stringify(app.tabs[k].model)); m.name = (m.name || t('untitled')) + ' ' + t('tab_copy'); app.newTab(m); };
-  const closeMenu = () => { $('#menu').hidden = true; };
+  // (#menu is also the list of a tab and the list of the signals of a plot, js/plots.js: it does not stay a sheet)
+  const closeMenu = () => { const el = $('#menu'); el.hidden = true; el.classList.remove('msheet'); el.style.transform = ''; };
+  PHONE.addEventListener('change', closeMenu);                            // (the phone turned: the other menu is the right one)
+  // The sheet of a phone is also sent away as it came: pulled down by its head.
+  { const el = $('#menu'); let drag = null;
+    const end = (e) => { if (!drag) return; const dy = e.type === 'pointerup' ? e.clientY - drag.y : 0; drag = null; el.style.transition = ''; if (dy > 70) closeMenu(); el.style.transform = ''; };
+    el.addEventListener('pointerdown', (e) => { if (el.classList.contains('msheet') && e.target.closest('.msgrab, .mshead') && !e.target.closest('button')) { drag = { y: e.clientY }; el.style.transition = 'none'; try { el.setPointerCapture(e.pointerId); } catch (ex) { /* no capture */ } } });
+    el.addEventListener('pointermove', (e) => { if (drag) el.style.transform = `translateY(${Math.max(0, e.clientY - drag.y)}px)`; });
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
   // (cls: « blur », what is behind is blurred and not darkened; « sheet », on a phone the window comes up from the bottom)
   app.modal = (html, cls) => { $('#mbox').innerHTML = html; $('#modal').className = 'modal' + (cls ? ' ' + cls : ''); $('#modal').hidden = false; };
   app.closeModal = () => { $('#modal').hidden = true; $('#modal').className = 'modal'; $('#mbox').innerHTML = ''; };
@@ -732,7 +769,8 @@
   }
   app.action = (act, el) => {
     const m = S.model;
-    if (act === 'undo') app.undo();
+    if (act === 'closemenu') { /* the cross of the sheet: the click handler closes the menu */ }
+    else if (act === 'undo') app.undo();
     else if (act === 'redo') app.redo();
     else if (act === 'examples') examplesWindow();
     else if (act === 'closemodal') app.closeModal();

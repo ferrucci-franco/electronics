@@ -77,6 +77,7 @@
     exit_pill: ['Quitter le plein écran (Échap)', 'Exit full screen (Esc)', 'Salir de pantalla completa (Esc)'],
     m_new: ['Nouveau schéma', 'New diagram', 'Nuevo esquema'],
     // ----- guided tour (js/tour.js)
+    m_theme: ['Thème clair ou sombre', 'Light or dark theme', 'Tema claro u oscuro'],
     m_tour: ['Visite guidée', 'Guided tour', 'Visita guiada'],
     tour_name: ['Mon premier schéma', 'My first diagram', 'Mi primer esquema'],
     tour_inv_t: ['Première visite ?', 'First visit?', '¿Primera visita?'],

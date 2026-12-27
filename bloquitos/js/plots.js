@@ -152,6 +152,7 @@
     const sig = A.signals().filter((s) => s.name);
     el.innerHTML = `<div class="mh">${esc(t('pl_signals'))}</div>` + (sig.length ? sig.map((s) => `<button data-sig="${esc(s.key)}" class="${cur.has(s.key) ? 'on' : ''}">${cur.has(s.key) ? '☑' : '☐'} <span>${label(s)}</span>${s.hidden ? ' <i class="muted">(' + esc(t('pl_state')) + ')</i>' : ''}</button>`).join('') : `<div class="mh">${esc(t('pl_nosignal'))}</div>`);
     if (anchor) {
+      el.classList.remove('msheet'); el.style.transform = '';             // (never the sheet of the main menu of a phone)
       el.hidden = false; el.dataset.kind = 'sigs';
       const r = anchor.getBoundingClientRect();
       el.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - el.offsetHeight - 8)) + 'px';
