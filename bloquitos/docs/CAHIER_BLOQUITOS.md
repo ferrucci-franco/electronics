@@ -1487,6 +1487,12 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   Se cierra con la cruz, tocando fuera (sin tocar el esquema) o tirándola hacia abajo por la cabecera. Un ajuste
   (interruptor, estilo, idioma, tema) deja la hoja abierta, como en el escritorio. A 390 × 700 entra entera; en una
   pantalla más baja el cuerpo se desplaza. El menú de una pestaña y el teléfono acostado conservan la lista.
+- **El logo, y a dónde lleva** (27/12/2026, pedido de Franco: «no me gusta que el clic en el logo se va a
+  ferrucci-lab; debería abrir una pestaña nueva. Además, el logo es feo»). El logo de la barra abre ferrucci-lab.com
+  **en otra pestaña** (`target="_blank" rel="noopener"`): el esquema en el que se trabaja queda donde está. El
+  dibujo (`icon.svg`, también el icono de la pestaña y el de la pantalla de inicio del teléfono) es nuevo: dos
+  bloques unidos en un lazo —uno va al otro y el otro vuelve—, blancos sobre un degradé azul-violeta. El anterior
+  (sumador, bloque integrador y realimentación, todo en trazo fino) no se leía a 30 px.
 
 ### 16.2 No está en la v1
 

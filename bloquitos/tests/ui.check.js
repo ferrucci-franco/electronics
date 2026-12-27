@@ -369,6 +369,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   // ---- the right button: no browser menu, except in the text fields; the tabs of the diagrams have their own
   const rclick = (sel) => ev((sel) => { const el = document.querySelector(sel), r = el.getBoundingClientRect(); const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 }); el.dispatchEvent(e); return e.defaultPrevented; }, sel);
   ok('no browser menu on the plots, the panel, the palette or the header', await rclick('#plots') && await rclick('#pbody') && await rclick('#pal') && await rclick('.brand'));
+  ok('the logo opens the site in another tab: the diagram stays where it is', await ev(() => { const a = document.querySelector('.brand'); return a.target === '_blank' && /noopener/.test(a.rel) && /\/$/.test(a.getAttribute('href')); }));
   await pg.click('#tabs [data-tab=sim]'); await wait(100);
   ok('a text field keeps its own (copy, paste)', !(await rclick('[data-sim=tEnd]')));
   await ev(() => { BQ.app.newTab(BQ.examples.list()[1].build()); BQ.app.newTab(BQ.examples.list()[3].build()); }); await wait(300);
