@@ -585,9 +585,9 @@
       async run(d) {
         d.say(say('File → Share', 'Fichier → Partager', 'Archivo → Compartir'));
         if (d.menu()) { await d.tap('#moreBtn'); await d.wait(300); }
-        await d.tap('#fileBtn');
-        await d.wait(400);
-        await d.tap('#fileMenu [data-file="qr"]');
+        // (in the sheet of a phone the lines of the File menu are tiles of the sheet itself)
+        if (d.sheet()) await d.tap('#hdrFile [data-file="qr"]');
+        else { await d.tap('#fileBtn'); await d.wait(400); await d.tap('#fileMenu [data-file="qr"]'); }
         await d.wait(700);
         d.say(say('The students scan it: the circuit opens on their phone', 'Les élèves le scannent : le circuit s’ouvre sur leur téléphone', 'Los estudiantes lo escanean: el circuito se abre en su celular'));
         await d.cam('#modal .modal', 1.1);

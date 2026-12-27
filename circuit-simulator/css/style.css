@@ -1,6 +1,7 @@
 :root{
   --bg:#ffffff; --fg:#0f1222; --muted:#5a6275; --card:#eef4ff; --border:#d7e2f4; --link:#0b6cff; --accent:#2f6fde;
   --paper:#ffffff; --panel:#f6f8fc; --btn:#ffffff; --btn-hover:#e6eefc;
+  --mi-a:#7c3aed; --mi-c:#15934b; --mi-d:#c2680a;      /* the icons of the menus, by family (learning, sharing, tools) */
   --scroll-track:#e4ebf7; --scroll-thumb:#a8bbdb;
   --canvas:#ffffff; --grid-dot:#c3cee3; --sym:#1b2236; --wire:#2b3450; --sel:#0b6cff; --hover:#6d9cff;
   --c-volt:#c92a2a; --c-cur:#1864ab; --c-pabs:#c4540b; --c-pgen:#2b8a3e; --c-port:#9c36b5; --c-dot:#f08c00;
@@ -12,6 +13,7 @@
 html.dark{
   --bg:#0b0e15; --fg:#eaf0ff; --muted:#a9b1c6; --card:#151d30; --border:#27324f; --link:#8ab4ff; --accent:#6d9cff;
   --paper:#111624; --panel:#0f1524; --btn:#151d30; --btn-hover:#1d2742;
+  --mi-a:#b79bff; --mi-c:#4ade80; --mi-d:#f6a94a;
   --scroll-track:#131b2e; --scroll-thumb:#415374;
   --canvas:#0f1422; --grid-dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --sel:#6d9cff; --hover:#6d9cff;
   --c-volt:#ff8787; --c-cur:#74c0fc; --c-pabs:#ffa94d; --c-pgen:#69db7c; --c-port:#da77f2; --c-dot:#ffd43b;
@@ -237,7 +239,12 @@ table.res .v{color:var(--c-volt)} table.res .i{color:var(--c-cur)} table.res .pa
 /* menus, modals, toast */
 .menu{position:fixed; z-index:60; display:flex; flex-direction:column; min-width:220px; padding:6px; background:var(--paper); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow)}
 .menu[hidden]{display:none}
-.menu button{border:0; background:transparent; text-align:left; padding:9px 12px; border-radius:8px; cursor:pointer; font-size:14px}
+.menu button{display:flex; align-items:center; gap:11px; border:0; background:transparent; text-align:left; padding:9px 12px; border-radius:8px; cursor:pointer; font-size:14px}
+/* every line of the File menu has its icon, coloured by what it does: the file (blue), what is sent or exported (green) */
+.menu button > svg, .hfile button > svg{flex:none; width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+[data-file=new] > svg, [data-file=open] > svg, [data-file=save] > svg{color:var(--accent)}
+[data-file=qr] > svg, [data-file=scan] > svg, [data-file=link] > svg, [data-file=png] > svg{color:var(--mi-c)}
+#tabMenu [data-newkind=analog] > svg{color:var(--accent)} #tabMenu [data-newkind=digital] > svg{color:var(--mi-a)} #tabMenu [data-newkind=power] > svg{color:var(--mi-d)}
 .menu button:hover{background:var(--btn-hover)}
 .modal-backdrop{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(15,18,34,.35); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:20px; z-index:50}
 .modal-backdrop.open{display:flex}
@@ -309,6 +316,7 @@ html.layout-mobile .app-header .ctab-x{min-height:0; padding:0}   /* (the × ins
 html.layout-mobile .seg button{padding:6px 8px; min-height:36px}
 /* phone: one header row (tabs + ☰); Prettify, Examples, File, Settings, Help, language, layout and theme in the menu */
 #moreBtn, .mlabel{display:none}
+html.layout-mobile .hdr .hfile, #hdrClose, .hdr-back{display:none}     /* (only in the sheet of a phone, further down) */
 html.layout-mobile .app-header{flex-wrap:nowrap; position:relative; z-index:45}   /* (its ⋯ menu above the panel: sheet or docked, z-index 40) */
 html.layout-mobile #moreBtn{display:inline-flex; flex:none}
 html.layout-mobile #moreBtn svg{width:22px; height:22px; fill:currentColor; stroke:none}
@@ -1102,3 +1110,46 @@ table.pwph td.v{color:var(--c-volt)} table.pwph td.i{color:var(--c-cur)}
 .ancard .seg button.on{background:var(--accent); color:#fff}
 .ancard .issue{margin:4px 0}
 .ancard .tri-box{max-width:320px}
+
+/* ===== The header menu (⋯): its icons in colour; on a phone held upright, a sheet from the bottom =====
+   Where the header is a menu and not a row of buttons (everything but a wide screen), its icons take the colour of
+   what they do, as in the File menu: learning (violet), tools (orange). */
+@media (max-width:1099.98px), (max-height:520.98px){
+  html.layout-mobile .app-header .hdr #examplesBtn svg, html.layout-mobile .app-header .hdr #quizBtn svg, html.layout-mobile .app-header .hdr #helpBtn svg{color:var(--mi-a)}
+  html.layout-mobile .app-header .hdr #fileBtn svg{color:var(--accent)}
+  html.layout-mobile .app-header .hdr #tidyBtn svg, html.layout-mobile .app-header .hdr #settingsBtn svg{color:var(--mi-d)}
+}
+/* The sheet (the same condition as SHEET in js/ui.js): not the list of the desktop in a corner, but large tiles
+   under the thumb — the lines of the File menu among them, so that nothing is one menu further —, the language,
+   the theme and the full screen in its head, beside the cross. The page behind is dimmed. */
+@media (max-width:899px) and (orientation:portrait), (max-width:560px){
+  html.layout-mobile .app-header.menu-open .hdr-back{display:block; position:fixed; inset:0; z-index:1; background:rgba(15,23,42,.36); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px)}
+  html.dark.layout-mobile .app-header.menu-open .hdr-back{background:rgba(2,4,10,.55)}
+  html.layout-mobile .app-header .hdr{position:fixed; z-index:2; left:0; right:0; top:auto; bottom:0; width:auto; max-height:94vh; max-height:min(94dvh, calc(100dvh - 24px)); overflow-y:auto; overscroll-behavior:contain;
+    grid-template-columns:repeat(3, minmax(0, 1fr)); align-items:stretch; gap:8px; padding:20px 12px calc(12px + env(safe-area-inset-bottom)); border-width:1px 0 0; border-radius:22px 22px 0 0;
+    background:var(--paper); box-shadow:0 -12px 40px rgba(0,0,0,.3); animation:hdrup .2s ease-out; transition:transform .16s ease-out}
+  html.dark.layout-mobile .app-header .hdr{background:#182036; border-color:#46557f}
+  html.layout-mobile .app-header.menu-open .hdr{display:grid}
+  html.layout-mobile .app-header .hdr::before{content:""; position:absolute; top:8px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:2px; background:var(--border)}
+  html.layout-mobile .app-header .hdr .hdr-group{display:contents}
+  html.layout-mobile .app-header .hdr .hdr-group.hset{display:flex; flex-direction:row; align-items:center; gap:8px; grid-column:1 / -1; order:-1; border:0; padding:0 0 2px; touch-action:none}
+  /* the tiles: what is done once — three to a row, the icon over the words */
+  html.layout-mobile .app-header .hdr .hdr-group:not(.hset) > button{flex-direction:column; justify-content:flex-start; align-items:center; gap:5px; min-height:62px; padding:8px 5px 7px; text-align:center;
+    font-size:12.5px; line-height:1.18; border-radius:13px; background:var(--btn)}
+  html.layout-mobile .app-header .hdr .hdr-group:not(.hset) > button svg{width:24px; height:24px}
+  html.layout-mobile .app-header .hdr .hdr-group:not(.hset) > button span{display:block; max-width:100%; overflow-wrap:anywhere}
+  html.layout-mobile .app-header .hdr #fileBtn{display:none}             /* (its lines are in the sheet) */
+  html.layout-mobile .app-header .hdr #examplesBtn{order:1} html.layout-mobile .app-header .hdr #quizBtn{order:2} html.layout-mobile .app-header .hdr #helpBtn{order:3}
+  html.layout-mobile .app-header .hdr [data-file=new]{order:4} html.layout-mobile .app-header .hdr [data-file=open]{order:5} html.layout-mobile .app-header .hdr [data-file=save]{order:6}
+  html.layout-mobile .app-header .hdr [data-file=qr]{order:7} html.layout-mobile .app-header .hdr [data-file=scan]{order:8} html.layout-mobile .app-header .hdr [data-file=link]{order:9}
+  html.layout-mobile .app-header .hdr [data-file=png]{order:10} html.layout-mobile .app-header .hdr #tidyBtn{order:11} html.layout-mobile .app-header .hdr #settingsBtn{order:12}
+  html.tour-new.layout-mobile .app-header .hdr #helpBtn::after{top:8px; right:10px; margin-top:0}
+  /* the head: language, theme, full screen, and the cross */
+  html.layout-mobile .app-header .hdr .hset .seg{flex:none; border-radius:11px}
+  html.layout-mobile .app-header .hdr .hset .seg button{flex:none; min-width:50px; min-height:40px; padding:0 10px; font-size:14px}
+  html.layout-mobile .app-header .hdr .hset > button{flex:none; justify-content:center; min-width:44px; min-height:40px; padding:0; border-radius:11px; font-size:15px}
+  html.layout-mobile .app-header .hdr .hset .mlabel{display:none}
+  html.layout-mobile .app-header .hdr #hdrClose{display:inline-flex; margin-left:auto; color:var(--muted); font-size:16px}
+}
+@keyframes hdrup{from{transform:translateY(40%); opacity:.3} to{transform:none; opacity:1}}
+@media (prefers-reduced-motion:reduce){ html.layout-mobile .app-header .hdr{animation:none; transition:none} }

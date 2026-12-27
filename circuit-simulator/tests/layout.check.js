@@ -157,13 +157,93 @@ const load = (pg, c) => pg.evaluate((c) => { const a = DCS.app; a.loadCircuit(DC
 const example = (pg, k) => pg.evaluate((k) => { const a = DCS.app; a.loadCircuit(DCS.examples.get(k), { fit: true }); a.ui.syncControls(); }, k);
 const select = (pg, name) => pg.evaluate((name) => { const a = DCS.app, c = a.circuit.comps.find(x => x.name === name); if (!c) throw new Error('no component ' + name); a.select([c.id]); }, name);
 const click = (pg, sel) => pg.evaluate((sel) => document.querySelector(sel).click(), sel);
-const closeAll = (pg) => pg.evaluate(() => { const a = DCS.app; if (a.modalOpen()) a.closeModal(); document.querySelectorAll('.dlg-backdrop').forEach(d => d.remove()); document.querySelectorAll('.menu').forEach(m => { m.hidden = true; }); document.querySelector('.hdr') && document.querySelector('.hdr').classList.remove('menu-open'); a.ui.hideQuick && a.ui.hideQuick(); const w = document.querySelector('.swmon.max'); if (w) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+const closeAll = (pg) => pg.evaluate(() => { const a = DCS.app; if (a.modalOpen()) a.closeModal(); document.querySelectorAll('.dlg-backdrop').forEach(d => d.remove()); document.querySelectorAll('.menu').forEach(m => { m.hidden = true; }); a.ui.closeHdrMenu && a.ui.closeHdrMenu(); a.ui.hideQuick && a.ui.hideQuick(); const w = document.querySelector('.swmon.max'); if (w) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
 
 /* ---- the screens: [name, how to open it, what to look at] ---- */
 const SCREENS = [
   ['main, empty circuit', async () => {}, 'body'],
   ['main, RLC running', async (pg) => { await load(pg, RLC); }, 'body'],
-  ['header menu', async (pg) => { if (await pg.evaluate(() => getComputedStyle(document.getElementById('moreBtn')).display !== 'none')) await click(pg, '#moreBtn'); }, 'body'],
+  // (on a phone held upright the menu is a sheet from the bottom, with the lines of the File menu in it; elsewhere
+  // the list under the ⋯ button, or the header itself on a wide screen)
+  ['header menu', async (pg) => {
+    if (await pg.evaluate(() => getComputedStyle(document.getElementById('moreBtn')).display !== 'none')) await click(pg, '#moreBtn');
+    await pg.waitForTimeout(300);
+    const bad = await pg.evaluate(() => {
+      const ui = DCS.app.ui, hdr = document.querySelector('.hdr'), r = hdr.getBoundingClientRect(), shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+      const want = window.matchMedia('(max-width:899px) and (orientation:portrait), (max-width:560px)').matches && ui.hdrMenu();
+      if (ui.hdrSheet() !== want) return 'the sheet is for a phone held upright: ' + ui.hdrSheet() + ' where ' + want + ' is expected';
+      const back = shown(document.getElementById('hdrBack')), tiles = [...hdr.querySelectorAll('.hdr-group:not(.hset) > button')].filter(shown);
+      if (!want) {
+        if (back || shown(document.getElementById('hdrClose')) || [...document.querySelectorAll('#hdrFile button')].some(shown)) return 'not a phone held upright: no dimmed page, no cross, the lines of the File menu stay in the File menu';
+        if (!shown(document.getElementById('fileBtn'))) return 'the File button is missing';
+        return '';
+      }
+      if (!back) return 'the page behind the sheet is not dimmed';
+      if (Math.abs(r.left) > 0.5 || Math.abs(r.right - innerWidth) > 0.5 || Math.abs(r.bottom - innerHeight) > 1 || r.top < 20) return 'the sheet is not set on the bottom edge, over the whole width: ' + JSON.stringify([r.left, r.right, r.top, r.bottom]);
+      if (hdr.scrollHeight > hdr.clientHeight + 1) return 'the sheet does not hold in the screen: ' + hdr.scrollHeight + ' > ' + hdr.clientHeight;
+      const ids = tiles.map((b) => b.id || b.dataset.file).sort((a, b) => a.localeCompare(b)).join(' ');
+      if (ids !== 'examplesBtn helpBtn link new open png qr quizBtn save scan settingsBtn tidyBtn') return 'the tiles of the sheet: ' + ids;
+      if (shown(document.getElementById('fileBtn'))) return 'the File button is in the sheet, beside its own lines';
+      if (new Set(tiles.map((b) => Math.round(b.getBoundingClientRect().left))).size !== 3) return 'the tiles are not three to a row';
+      for (const b of tiles) {
+        const q = b.getBoundingClientRect(), sv = b.querySelector('svg'), sp = b.querySelector('span');
+        if (!sv || !sp || !sp.textContent.trim()) return 'a tile without icon or without words: ' + (b.id || b.dataset.file);
+        if (sv.getBoundingClientRect().bottom > sp.getBoundingClientRect().top + 1) return 'a tile whose icon is not over its words: ' + (b.id || b.dataset.file);
+        if (sp.getBoundingClientRect().bottom > q.bottom + 0.5 || sp.scrollWidth > sp.clientWidth + 1) return 'a tile whose words are cut: ' + (b.id || b.dataset.file);
+      }
+      const press = [...hdr.querySelectorAll('button')].filter(shown).filter((b) => { const q = b.getBoundingClientRect(); return q.width < 40 || q.height < 40; });
+      if (press.length) return 'too small for a finger: ' + press.map((b) => (b.id || b.dataset.file || b.dataset.lang) + ' ' + Math.round(b.getBoundingClientRect().width) + '×' + Math.round(b.getBoundingClientRect().height)).join(', ');
+      const hues = new Set(tiles.map((b) => getComputedStyle(b.querySelector('svg')).color));
+      if (hues.size < 4) return 'the icons of the tiles are of ' + hues.size + ' colours';
+      const head = hdr.querySelector('.hset'), hr = head.getBoundingClientRect();
+      if (hdr.querySelectorAll('.hset [data-lang]').length !== 3 || !shown(document.getElementById('themeBtn')) || !shown(document.getElementById('hdrClose'))) return 'the head of the sheet: language, theme, cross';
+      if (tiles.some((b) => b.getBoundingClientRect().top < hr.bottom - 1)) return 'the head of the sheet is not above the tiles';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  // the sheet of a phone: what leaves it open, what closes it, and its tiles doing what the lines did
+  ['header menu, the sheet in use', async (pg) => {
+    if (!await pg.evaluate(() => DCS.app.ui.hdrSheet())) return;
+    const open = () => pg.evaluate(() => document.querySelector('.app-header').classList.contains('menu-open'));
+    const tap = async (sel) => { await click(pg, sel); await pg.waitForTimeout(200); };
+    const state = () => pg.evaluate(() => JSON.stringify([DCS.app.circuit.comps.length, DCS.app.circuit.wires.length, [...DCS.app.sel], DCS.app.tabs.length]));
+    const before = await state();
+    await tap('#moreBtn');
+    if (!await open()) throw new Error('the ⋯ button does not open the sheet');
+    const lang = await pg.evaluate(() => document.documentElement.lang);
+    await tap('.hdr [data-lang=' + (lang === 'fr' ? 'es' : 'fr') + ']');
+    if (!await open() || await pg.evaluate(() => document.documentElement.lang) === lang) throw new Error('the language changes with the sheet left open');
+    if (!await pg.evaluate(() => /^(Exemples|Ejemplos)$/.test(document.querySelector('#examplesBtn span').textContent.trim()))) throw new Error('the tiles are not rewritten in the language chosen');
+    await tap('.hdr [data-lang=' + lang + ']');
+    const dark = await pg.evaluate(() => document.documentElement.classList.contains('dark'));
+    await tap('#themeBtn');
+    if (!await open() || await pg.evaluate(() => document.documentElement.classList.contains('dark')) === dark) throw new Error('the theme changes with the sheet left open');
+    await tap('#themeBtn');
+    await tap('#hdrClose');
+    if (await open()) throw new Error('the cross does not close the sheet');
+    await tap('#moreBtn');
+    // (a tap beside the sheet: press, release and click on the dimmed page, as a finger does)
+    await pg.evaluate(() => { const b = document.getElementById('hdrBack'), o = { bubbles: true, cancelable: true, clientX: 60, clientY: 40, pointerId: 7, pointerType: 'touch', isPrimary: true }; b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); b.dispatchEvent(new MouseEvent('click', o)); });
+    await pg.waitForTimeout(200);
+    if (await open()) throw new Error('a tap beside the sheet does not close it');
+    if (await state() !== before) throw new Error('a tap beside the sheet changed the circuit: ' + before + ' → ' + await state());
+    await tap('#moreBtn');
+    // (pulled down by its head)
+    const moved = await pg.evaluate(() => { const h = document.querySelector('.hdr'), r = h.getBoundingClientRect(), o = (y) => ({ bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true });
+      h.dispatchEvent(new PointerEvent('pointerdown', o(r.top + 6))); for (let k = 1; k <= 6; k++) h.dispatchEvent(new PointerEvent('pointermove', o(r.top + 6 + 20 * k)));
+      const top = h.getBoundingClientRect().top - r.top; h.dispatchEvent(new PointerEvent('pointerup', o(r.top + 126))); return top; });
+    await pg.waitForTimeout(200);
+    if (moved < 100 || await open()) throw new Error('pulled down by its head, the sheet does not follow the finger and close: ' + moved);
+    await tap('#moreBtn');
+    await tap('#hdrFile [data-file=qr]'); await pg.waitForTimeout(300);
+    if (await open() || !await pg.evaluate(() => DCS.app.modalOpen())) throw new Error('« Share (QR code) » in the sheet does not open the code and close the sheet');
+    await pg.evaluate(() => DCS.app.closeModal());
+    await tap('#moreBtn'); await tap('#examplesBtn'); await pg.waitForTimeout(200);
+    if (await open() || !await pg.evaluate(() => DCS.app.modalOpen())) throw new Error('« Examples » in the sheet does not open the examples and close the sheet');
+    await pg.evaluate(() => DCS.app.closeModal());
+    await tap('#moreBtn'); await pg.waitForTimeout(300);
+  }, 'body'],
   ['settings', async (pg) => { await click(pg, '#settingsBtn'); }, '#modal'],
   ['examples', async (pg) => { await click(pg, '#examplesBtn'); }, '#modal'],
   // (the examples by topic: every topic has its cards, every example is in a topic; one of them chosen)
@@ -322,7 +402,17 @@ const SCREENS = [
     await example(pg, 'divider'); await pg.waitForTimeout(200);
     if (bad.length) throw new Error(bad.slice(0, 10).join(' | '));
   }, 'body'],
-  ['file menu', async (pg) => { await click(pg, '#fileBtn'); }, 'body'],
+  // (every line with its icon; on a phone held upright these lines are tiles of the sheet, looked at above)
+  ['file menu', async (pg) => {
+    if (await pg.evaluate(() => DCS.app.ui.hdrSheet())) { await click(pg, '#moreBtn'); return; }
+    await click(pg, '#fileBtn'); await pg.waitForTimeout(150);
+    const bad = await pg.evaluate(() => { const L = [...document.querySelectorAll('#fileMenu button')], noicon = L.filter((b) => !b.querySelector('svg') || !b.querySelector('span').textContent.trim()).map((b) => b.dataset.file);
+      if (L.length !== 7 || noicon.length) return 'a line of the File menu without icon or without words: ' + noicon.join(', ');
+      if (new Set(L.map((b) => b.querySelector('svg').innerHTML)).size !== 7) return 'two lines of the File menu have the same icon';
+      if (new Set(L.map((b) => getComputedStyle(b.querySelector('svg')).color)).size < 2) return 'the icons of the File menu are of one colour';
+      return ''; });
+    if (bad) throw new Error(bad);
+  }, 'body'],
   ['help reference', async (pg) => { await pg.evaluate(() => DCS.app.ui.openModal(DCS.app.t('help_title'), DCS.app.t('help_html'))); }, '#modal'],
   ['help tour', async (pg) => { await click(pg, '#helpBtn'); }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.tour && DCS.app.ui.tour.close && DCS.app.ui.tour.close()); }],
   ['confirm dialog', async (pg) => { await pg.evaluate(() => { DCS.app.ui.confirm(DCS.app.t('ex_replace') || 'Replace the circuit of this tab with the example?'); }); }, '.dlg-backdrop'],
@@ -380,7 +470,8 @@ const SCREENS = [
   // digital sheets: the microcontroller, the + menu, the panel of a ROM and of a number, the truth table, the
   // timing diagram, a sheet with faults
   ['digital sheet, microcontroller', async (pg) => { await example(pg, 'dmicro'); await pg.evaluate(() => document.getElementById('side').classList.remove('open')); }, 'body'],
-  ['digital sheet, + menu', async (pg) => { await click(pg, '#tabAdd'); }, 'body', async (pg) => { await pg.evaluate(() => { document.getElementById('tabMenu').hidden = true; }); }],
+  ['digital sheet, + menu', async (pg) => { await click(pg, '#tabAdd'); await pg.waitForTimeout(100);
+    if (await pg.evaluate(() => { const L = [...document.querySelectorAll('#tabMenu button')]; return L.length !== 3 || L.some((b) => !b.querySelector('svg')); })) throw new Error('a line of the + menu without the icon of its kind'); }, 'body', async (pg) => { await pg.evaluate(() => { document.getElementById('tabMenu').hidden = true; }); }],
   ['digital element panel, ROM', async (pg) => { await example(pg, 'dmicro'); await select(pg, 'Instructions ROM'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
   ['digital element panel, number and splitter', async (pg) => {
     const found = [];

@@ -451,8 +451,10 @@
       const menu = $('tabMenu');
       if (!menu.hidden) { menu.hidden = true; return; }
       menu.innerHTML = '';
-      for (const [key, fn] of [['tab_new_a', () => app.newTab()], ['tab_new_d', () => app.newDigitalTab()], ['tab_new_p', () => app.newPowerTab()]]) {
-        const b = el('button', null, t(key));
+      // (each line with the icon of its kind, the one of the palette)
+      for (const [key, fn, kind] of [['tab_new_a', () => app.newTab(), 'analog'], ['tab_new_d', () => app.newDigitalTab(), 'digital'], ['tab_new_p', () => app.newPowerTab(), 'power']]) {
+        const b = el('button', null, t(key)), ico = document.querySelector('#palKind [data-kind=' + kind + '] svg');
+        if (ico) { const c = ico.cloneNode(true); c.setAttribute('aria-hidden', 'true'); b.dataset.newkind = kind; b.insertBefore(c, b.firstChild); }
         b.type = 'button';
         b.addEventListener('click', () => { menu.hidden = true; fn(); });
         menu.appendChild(b);

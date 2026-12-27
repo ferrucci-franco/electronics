@@ -31,10 +31,14 @@
     // a touch screen without a mouse: values are typed on the keypad of the app, not the system keyboard
     const TOUCH = window.matchMedia('(hover: none) and (pointer: coarse)');
     const hdrMenu = () => getComputedStyle($('moreBtn')).display !== 'none';
+    // on a phone held upright that menu is a sheet from the bottom of the screen (the same condition as in
+    // css/style.css), with the lines of the File menu in it: nothing is one menu further
+    const SHEET = window.matchMedia('(max-width:899px) and (orientation:portrait), (max-width:560px)');
+    const hdrSheet = () => hdrMenu() && SHEET.matches;
     const fmt = (v, u, d) => U.format(v, u, { digits: d || app.settings.digits });
     let tab = 'props';
     const ui = {};
-    ui.hdrMenu = hdrMenu;
+    ui.hdrMenu = hdrMenu; ui.hdrSheet = hdrSheet;
 
     /* ---------- palette ---------- */
     const palComps = $('palComps');
@@ -176,11 +180,28 @@
     // full screen (button, F11) with an exit pill on the top edge instead of the browser's bar (fullscreen.js);
     // hidden where the page cannot go full screen (iPhone, the guide's demo frame)
     ui.fullscreen = AppFullscreen.install({ button: $('fsBtn'), texts: () => ({ fullscreen: app.tp('fullscreen'), exitFullscreen: app.tp('fs_exit'), exitPill: app.tp('fs_exit_pill') }) });
-    /* phone, tablet: the header is a single row (circuit tabs + ☰); the actions open in a menu under it */
-    const hdrEl = document.querySelector('.app-header');
-    $('moreBtn').addEventListener('click', () => hdrEl.classList.toggle('menu-open'));
-    hdrEl.querySelector('.hdr').addEventListener('click', (e) => { if (e.target.closest('button')) hdrEl.classList.remove('menu-open'); });
-    document.addEventListener('pointerdown', (e) => { if (hdrEl.classList.contains('menu-open') && !e.target.closest('.hdr') && !e.target.closest('#moreBtn')) hdrEl.classList.remove('menu-open'); });
+    /* phone, tablet: the header is a single row (circuit tabs + ☰); the actions open in a menu under it — or, on
+     * a phone held upright, in a sheet that comes up from the bottom (asked by Franco, 27/12/2026, after the same
+     * change in Bloquitos): large tiles under the thumb, the lines of the File menu among them, the language, the
+     * theme and the full screen in its head. The buttons are the ones of the header: only their place changes. */
+    const hdrEl = document.querySelector('.app-header'), hdrBox = hdrEl.querySelector('.hdr');
+    $('hdrFile').innerHTML = $('fileMenu').innerHTML;                    // (before the first translation of the page)
+    const closeHdr = () => { hdrEl.classList.remove('menu-open'); hdrBox.style.transform = ''; hdrBox.style.transition = ''; };
+    ui.closeHdrMenu = closeHdr;
+    $('moreBtn').addEventListener('click', () => { if (hdrEl.classList.contains('menu-open')) closeHdr(); else { hdrBox.style.transform = ''; hdrBox.scrollTop = 0; hdrEl.classList.add('menu-open'); } });
+    // a button of the menu closes it — but in the sheet the language and the theme are seen changing behind it
+    hdrBox.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !(hdrSheet() && b.closest('.seg, #themeBtn'))) closeHdr(); });
+    // a press beside the menu closes it; beside the sheet that is the dimmed page, which takes the whole tap (closed
+    // at the press, the menu would let the end of the tap through to the circuit under it)
+    document.addEventListener('pointerdown', (e) => { if (hdrEl.classList.contains('menu-open') && !e.target.closest('.hdr') && !e.target.closest('#moreBtn') && e.target.id !== 'hdrBack') closeHdr(); });
+    $('hdrBack').addEventListener('click', closeHdr);
+    SHEET.addEventListener('change', closeHdr);                          // (the phone turned: the other menu is the right one)
+    // the sheet is also sent away as it came: pulled down by its head
+    { let drag = null;
+      const end = (e) => { if (!drag) return; const dy = e.type === 'pointerup' ? e.clientY - drag.y : 0; drag = null; hdrBox.style.transition = ''; if (dy > 70) closeHdr(); else hdrBox.style.transform = ''; };
+      hdrBox.addEventListener('pointerdown', (e) => { if (hdrSheet() && !e.target.closest('button') && e.clientY - hdrBox.getBoundingClientRect().top < 64) { drag = { y: e.clientY }; hdrBox.style.transition = 'none'; try { hdrBox.setPointerCapture(e.pointerId); } catch (err) { /* no capture */ } } });
+      hdrBox.addEventListener('pointermove', (e) => { if (drag) hdrBox.style.transform = `translateY(${Math.max(0, e.clientY - drag.y)}px)`; });
+      hdrBox.addEventListener('pointerup', end); hdrBox.addEventListener('pointercancel', end); }
     // file menu
     const menu = $('fileMenu');
     $('fileBtn').addEventListener('click', (e) => {
@@ -193,7 +214,8 @@
       menu.style.top = (r.bottom + 6) + 'px';
     });
     document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== $('fileBtn')) menu.hidden = true; });
-    menu.addEventListener('click', async (e) => {
+    // (the same lines in the File menu and in the sheet of a phone)
+    const fileAct = async (e) => {
       const b = e.target.closest('[data-file]');
       if (!b) return;
       menu.hidden = true;
@@ -211,7 +233,9 @@
           break;
         }
       }
-    });
+    };
+    menu.addEventListener('click', fileAct);
+    $('hdrFile').addEventListener('click', fileAct);
     $('fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) app.openFile(f); e.target.value = ''; });
 
     /* ---------- modal ---------- */

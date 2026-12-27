@@ -395,6 +395,8 @@ html.demo .tip{transition:none}`;
   };
   // the header actions are in the ⋯ menu (not on a wide screen, where they are in the header itself)
   D.menu = function () { return !!(this.app.ui.hdrMenu && this.app.ui.hdrMenu()); };
+  // … and on a phone held upright that menu is a sheet, with the lines of the File menu in it
+  D.sheet = function () { return !!(this.app.ui.hdrSheet && this.app.ui.hdrSheet()); };
   D.docked = function () { return !!(this.app.ui.isDocked && this.app.ui.isDocked()); };
   // a tab of the side panel (the phone's sheet opens first)
   D.panel = async function (name) {
