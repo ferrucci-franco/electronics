@@ -122,15 +122,17 @@
     }
     // analog or digital: the kind of sheet, chosen with the first thing of the palette
     document.querySelectorAll('#palKind button').forEach((b) => b.addEventListener('click', () => app.setKind(b.dataset.kind)));
-    document.querySelectorAll('#palTools .tool').forEach((b) => {
+    document.querySelectorAll('#palTools .tool[data-tool]').forEach((b) => {
       b.addEventListener('click', () => {
         const tool = b.dataset.tool;
         if (tool === 'text') { app.setTool('select'); DCS.notes.add(); return; }   // (not a tool that stays on: a Text block is added)
         app.setTool(tool === app.tool && tool !== 'select' ? 'select' : tool);
       });
     });
+    // the magnifier: a component looked for by its name (js/search.js; « / » does the same from the keyboard)
+    $('palFind').addEventListener('click', () => DCS.search.toggle($('palFind')));
     function syncTools() {
-      document.querySelectorAll('#palTools .tool').forEach((b) => b.classList.toggle('active', b.dataset.tool === app.tool));
+      document.querySelectorAll('#palTools .tool[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === app.tool));
       for (const p of palButtons) {
         const on = app.tool === 'place' && app.place && app.place.type === p.it.type && (p.it.dig ? (app.place.props.bits > 1) === !!(p.it.props && p.it.props.bits > 1) || !('bits' in app.place.props) || !/^(din|dout)$/.test(p.it.type) : !p.it.props || app.place.props.pol === p.it.props.pol);
         p.b.classList.toggle('active', !!on);
@@ -159,10 +161,11 @@
     function translate() {
       const l = I.getLang();
       document.documentElement.lang = l;
+      if (DCS.search) DCS.search.close();
       document.title = app.tp('title');
       document.querySelectorAll('[data-i18n]').forEach((e) => { e.innerHTML = t(e.dataset.i18n); });
       document.querySelectorAll('[data-i18n-title]').forEach((e) => { const s = app.tp(e.dataset.i18nTitle); e.title = s; e.setAttribute('aria-label', s); });
-      document.querySelectorAll('#palTools .tool').forEach((b) => { b.title = app.tp('tool_' + b.dataset.tool + (app.power() && b.dataset.tool === 'port' ? '_p' : '') + '_tip'); });
+      document.querySelectorAll('#palTools .tool[data-tool]').forEach((b) => { b.title = app.tp('tool_' + b.dataset.tool + (app.power() && b.dataset.tool === 'port' ? '_p' : '') + '_tip'); });
       document.querySelectorAll('#palKind button').forEach((b) => { const s = app.tp({ digital: 'kind_d_tip', power: 'kind_p_tip' }[b.dataset.kind] || 'kind_a_tip'); b.title = s; b.setAttribute('aria-label', s); });
       if (ui.updateTabs) ui.updateTabs();
       document.querySelectorAll('.app-header [data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === l));
@@ -2763,5 +2766,6 @@
     return ui;
   }
 
+  UI.PALETTE = PALETTE;
   DCS.UI = UI;
 })(window);

@@ -1153,3 +1153,43 @@ table.pwph td.v{color:var(--c-volt)} table.pwph td.i{color:var(--c-cur)}
 }
 @keyframes hdrup{from{transform:translateY(40%); opacity:.3} to{transform:none; opacity:1}}
 @media (prefers-reduced-motion:reduce){ html.layout-mobile .app-header .hdr{animation:none; transition:none} }
+
+/* Looking for a component (js/search.js): the magnifier of the palette, after its tools, and the box it opens —
+   the same that « / » opens under the pointer. On a phone the tools are a little narrower, so that the magnifier
+   does not push the first component out of sight. */
+.quick{position:fixed; z-index:62; display:flex; flex-direction:column; width:300px; max-width:calc(100vw - 16px); background:var(--paper); color:var(--fg); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow), 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent); overflow:hidden; font-size:14px}
+.quick.up{flex-direction:column-reverse}                      /* (over the palette: the field against it, the list above) */
+.quick.carried{opacity:0}                                     /* (a component is being dragged out of it) */
+.q-top{flex:none; display:flex; align-items:center; gap:7px; padding:4px 4px 4px 10px; border-bottom:1px solid var(--border); color:var(--accent)}
+.quick.up .q-top{border-bottom:0; border-top:1px solid var(--border)}
+.q-lens{flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round}
+.q-top input{flex:1 1 auto; min-width:0; border:0; outline:0; background:none; color:var(--fg); font:inherit; font-size:16px; min-height:38px; padding:0; -webkit-appearance:none; appearance:none}
+.q-top input::-webkit-search-cancel-button{display:none}
+.q-x{flex:none; width:36px; height:36px; border:0; border-radius:8px; background:none; color:var(--muted); font-size:14px; cursor:pointer}
+.q-x:hover{background:var(--btn-hover)}
+.q-list{display:flex; flex-direction:column; max-height:300px; overflow-y:auto; padding:4px; scrollbar-width:thin; scrollbar-color:var(--scroll-thumb) var(--scroll-track)}
+.q-it{flex:none; display:flex; align-items:center; gap:9px; width:100%; border:0; background:none; border-radius:8px; padding:3px 8px; min-height:38px; text-align:left; color:var(--fg); font:inherit; cursor:pointer; touch-action:pan-y}
+button.q-it:hover{background:var(--btn-hover)}
+.q-it.on{background:var(--card); box-shadow:inset 0 0 0 1px var(--accent)}
+.q-ic{flex:none; width:46px; height:26px; display:grid; place-items:center; pointer-events:none}
+.q-ic canvas{width:46px; height:26px; display:block}
+.q-ic svg{width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.q-it b{flex:1 1 auto; min-width:0; font-weight:600; line-height:1.2; overflow-wrap:anywhere; pointer-events:none}   /* (a long name takes a second line: nothing is cut) */
+.q-it i{flex:none; max-width:40%; font-style:normal; font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none}
+/* (a name that is a sentence: the short name, and the sentence under it — on as many lines as it takes) */
+.q-it.q-two{display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:9px; row-gap:1px; padding-top:5px; padding-bottom:6px}
+.q-it.q-two .q-ic{grid-row:1 / 3}
+.q-it em{grid-column:2; font-style:normal; font-size:11.5px; line-height:1.25; color:var(--muted); pointer-events:none}
+.q-none{margin:0; padding:10px 8px; color:var(--muted); overflow-wrap:anywhere}
+/* what is found only on another kind of sheet: said, with the way there */
+.q-there{flex:none; margin:4px 0 0; padding:6px 0 2px; border-top:1px dashed var(--border)}
+.q-there:first-child{margin-top:0; border-top:0; padding-top:2px}
+.q-none + .q-there{border-top:0; margin-top:0; padding-top:0}
+.q-there p{display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; margin:0 0 2px; padding:0 8px; font-size:12.5px; color:var(--muted)}
+.q-there p span{flex:1 1 auto; min-width:0}
+.q-go{flex:none; border:1px solid var(--border); border-radius:8px; background:var(--btn); color:var(--link); font:inherit; font-size:12.5px; font-weight:600; padding:4px 10px; min-height:30px; cursor:pointer}
+.q-go:hover{background:var(--btn-hover)}
+.q-far{opacity:.62; cursor:default; min-height:32px}
+@media (max-width:560px) and (orientation:portrait){ html.layout-mobile .pal-tools{gap:3px} html.layout-mobile .palette button.tool{min-width:40px; padding:4px 2px} }
+/* (the narrowest phones: the magnifier, last of the tools, is in sight without scrolling the strip) */
+@media (max-width:380px) and (orientation:portrait){ html.layout-mobile .pal-tools{gap:2px} html.layout-mobile .palette button.tool{min-width:36px; padding:4px 1px} }

@@ -215,6 +215,8 @@
       theme: 'Toggle theme', sheet_max: 'Full height / back',
       hide_pal: 'Hide the component list', show_pal: 'Show the component list', hide_side: 'Hide the side panel', show_side: 'Show the side panel',
       tools: 'Tools', components: 'Components',
+      find_btn: 'Search', find_tip: 'Search for a component by its name ( / )', find_ph: 'Search for a component…', find_close: 'Close the search', find_none: 'Nothing is called “{q}”.',
+      find_there_analog: 'In an analog circuit:', find_there_digital: 'On a digital sheet:', find_there_power: 'On an AC power sheet:', find_go: 'Go there',
       tool_select: 'Select', tool_wire: 'Wire', tool_erase: 'Erase', tool_port: 'Thévenin A–B', tool_text: 'Text', tool_text_tip: 'Text block: a note with formatting and equations, to explain the circuit',
       tool_select_tip: 'Select, move, edit (Esc)', tool_wire_tip: 'Draw wires (W)', tool_erase_tip: 'Tap or swipe over items to delete them', tool_port_tip: 'Pick the two terminals A and B for the Thévenin / Norton equivalent',
       c_resistor: 'Resistor', c_vsource: 'Voltage source', c_isource: 'Current source', c_ammeter: 'Ammeter', c_voltmeter: 'Voltmeter',
@@ -312,6 +314,7 @@
       close: 'Close', help_title: 'How to use',
       help_html: `<h4>Build the circuit</h4><ul>
 <li>Choose a component in the list, then click / tap on the grid to place it. You can also drag it from the list onto the circuit.</li>
+<li>To find a component by its name, tap the <b>magnifier</b> of the list, or press <b>/</b> (or Ctrl+F) over the circuit: type a few letters — in English, French or Spanish — and press Enter to take the first one. What belongs to another kind of sheet (analog, digital, AC power) is said, with a button that goes there.</li>
 <li><b>R</b> rotates, <b>F</b> mirrors left ↔ right and <b>Shift+F</b> up ↔ down (also with the buttons over the circuit when an element is selected).</li><li>Potentiometer: drag its wiper arrow along the resistor (mouse or finger), use the slider in its panel, or the keys <b>[</b> and <b>]</b>; the circuit is solved while it moves.</li>
 <li>Wires: drag from a component terminal, or use the <b>Wire</b> tool (drag, or tap point after point; tap the last point again or press Esc to finish). Dragging a wire corner or a junction dot moves that point with its wires.</li>
 <li>Wires connect at their ends and where an end touches another wire (a dot is drawn). Crossing wires are not connected. A wire with a branch on it is cut in two at the branch, so that each piece can be moved or deleted on its own.</li>
@@ -609,6 +612,8 @@
       theme: 'Changer de thème', sheet_max: 'Pleine hauteur / revenir',
       hide_pal: 'Masquer la liste des composants', show_pal: 'Afficher la liste des composants', hide_side: 'Masquer le panneau latéral', show_side: 'Afficher le panneau latéral',
       tools: 'Outils', components: 'Composants',
+      find_btn: 'Chercher', find_tip: 'Chercher un composant par son nom ( / )', find_ph: 'Chercher un composant…', find_close: 'Fermer la recherche', find_none: 'Rien ne s’appelle « {q} ».',
+      find_there_analog: 'Dans un circuit analogique :', find_there_digital: 'Sur une feuille numérique :', find_there_power: 'Sur une feuille d’électrotechnique :', find_go: 'Y aller',
       tool_select: 'Sélection', tool_wire: 'Fil', tool_erase: 'Gomme', tool_port: 'Thévenin A–B', tool_text: 'Texte', tool_text_tip: 'Bloc Texte : une note avec mise en forme et équations, pour expliquer le circuit',
       tool_select_tip: 'Sélectionner, déplacer, modifier (Échap)', tool_wire_tip: 'Tracer des fils (W)', tool_erase_tip: 'Touchez ou balayez les éléments pour les supprimer', tool_port_tip: 'Choisir les deux bornes A et B de l’équivalent de Thévenin / Norton',
       c_resistor: 'Résistance', c_vsource: 'Source de tension', c_isource: 'Source de courant', c_ammeter: 'Ampèremètre', c_voltmeter: 'Voltmètre',
@@ -706,6 +711,7 @@
       close: 'Fermer', help_title: 'Mode d’emploi',
       help_html: `<h4>Construire le circuit</h4><ul>
 <li>Choisissez un composant dans la liste, puis cliquez / touchez la grille pour le poser. On peut aussi le faire glisser depuis la liste.</li>
+<li>Pour trouver un composant par son nom, touchez la <b>loupe</b> de la liste, ou appuyez sur <b>/</b> (ou Ctrl+F) au-dessus du circuit : tapez quelques lettres — en français, en anglais ou en espagnol — puis Entrée pour prendre le premier. Ce qui appartient à un autre type de feuille (analogique, numérique, électrotechnique) est signalé, avec un bouton pour y aller.</li>
 <li><b>R</b> tourne, <b>F</b> retourne en miroir gauche ↔ droite et <b>Maj+F</b> haut ↔ bas (aussi avec les boutons au-dessus du circuit quand un élément est sélectionné).</li><li>Potentiomètre : faites glisser la flèche du curseur le long de la résistance (souris ou doigt), utilisez le curseur de son panneau, ou les touches <b>[</b> et <b>]</b> ; le circuit est résolu pendant le mouvement.</li>
 <li>Fils : glissez depuis une borne de composant, ou utilisez l’outil <b>Fil</b> (glisser, ou toucher point après point ; touchez à nouveau le dernier point ou appuyez sur Échap pour terminer). Faire glisser un coin de fil ou un point de jonction déplace ce point avec ses fils.</li>
 <li>Les fils se connectent à leurs extrémités et là où une extrémité touche un autre fil (un point est dessiné). Des fils qui se croisent ne sont pas connectés. Un fil qui porte une dérivation est coupé en deux à cet endroit, pour pouvoir déplacer ou supprimer chaque morceau séparément.</li>
@@ -1004,6 +1010,8 @@
       theme: 'Cambiar tema', sheet_max: 'Altura completa / volver',
       hide_pal: 'Ocultar la lista de componentes', show_pal: 'Mostrar la lista de componentes', hide_side: 'Ocultar el panel lateral', show_side: 'Mostrar el panel lateral',
       tools: 'Herramientas', components: 'Componentes',
+      find_btn: 'Buscar', find_tip: 'Buscar un componente por su nombre ( / )', find_ph: 'Buscar un componente…', find_close: 'Cerrar la búsqueda', find_none: 'Nada se llama «{q}».',
+      find_there_analog: 'En un circuito analógico:', find_there_digital: 'En una hoja digital:', find_there_power: 'En una hoja de electrotecnia:', find_go: 'Ir allí',
       tool_select: 'Seleccionar', tool_wire: 'Cable', tool_erase: 'Borrar', tool_port: 'Thévenin A–B', tool_text: 'Texto', tool_text_tip: 'Bloque Texto: una nota con formato y ecuaciones, para explicar el circuito',
       tool_select_tip: 'Seleccionar, mover, editar (Esc)', tool_wire_tip: 'Dibujar cables (W)', tool_erase_tip: 'Toque o deslice sobre los elementos para borrarlos', tool_port_tip: 'Elegir los dos terminales A y B del equivalente de Thévenin / Norton',
       c_resistor: 'Resistencia', c_vsource: 'Fuente de tensión', c_isource: 'Fuente de corriente', c_ammeter: 'Amperímetro', c_voltmeter: 'Voltímetro',
@@ -1101,6 +1109,7 @@
       close: 'Cerrar', help_title: 'Cómo se usa',
       help_html: `<h4>Armar el circuito</h4><ul>
 <li>Elija un componente en la lista y haga clic / toque en la grilla para colocarlo. También puede arrastrarlo desde la lista.</li>
+<li>Para encontrar un componente por su nombre, toque la <b>lupa</b> de la lista, o presione <b>/</b> (o Ctrl+F) sobre el circuito: escriba unas letras — en español, inglés o francés — y Enter para tomar el primero. Lo que pertenece a otro tipo de hoja (analógica, digital, electrotecnia) se indica, con un botón para ir allí.</li>
 <li><b>R</b> rota, <b>F</b> espeja izquierda ↔ derecha y <b>Mayús+F</b> arriba ↔ abajo (también con los botones sobre el circuito cuando hay un elemento seleccionado).</li><li>Potenciómetro: arrastre la flecha del cursor a lo largo de la resistencia (ratón o dedo), use el deslizador de su panel o las teclas <b>[</b> y <b>]</b>; el circuito se resuelve mientras se mueve.</li>
 <li>Cables: arrastre desde un terminal de un componente, o use la herramienta <b>Cable</b> (arrastrar, o tocar punto tras punto; toque de nuevo el último punto o pulse Esc para terminar). Arrastrar una esquina de cable o un punto de unión mueve ese punto con sus cables.</li>
 <li>Los cables se conectan en sus extremos y donde un extremo toca otro cable (se dibuja un punto). Los cables que se cruzan no están conectados. Un cable con una bifurcación se parte en dos en ese punto, para poder mover o borrar cada tramo por separado.</li>

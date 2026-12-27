@@ -413,6 +413,186 @@ const SCREENS = [
       return ''; });
     if (bad) throw new Error(bad);
   }, 'body'],
+  // (looking for a component by its name — js/search.js: the magnifier of the palette opens a box, « / » opens the
+  // same under the pointer. What is found is taken as from the palette; what lives on another kind of sheet is
+  // said, never put on this one)
+  ['search, the magnifier and its box', async (pg) => {
+    await load(pg, RLC);
+    let bad = await pg.evaluate(() => {
+      const f = document.getElementById('palFind'), p = document.getElementById('palette');
+      if (!f || getComputedStyle(f).display === 'none') return 'no magnifier in the palette';
+      const r = f.getBoundingClientRect(), q = p.getBoundingClientRect();
+      if (r.width < 30 || r.height < 30) return 'the magnifier is too small for a finger: ' + r.width + ' × ' + r.height;
+      // (in sight without scrolling the palette: at least its first half — the rest does not depend on the font)
+      if (r.left + r.width / 2 > q.right || r.top + r.height / 2 > q.bottom || r.left < q.left - 1) return 'the magnifier is out of sight in the palette: ' + JSON.stringify([r.left, r.right, q.left, q.right]);
+      if (!f.title || !f.querySelector('svg')) return 'the magnifier has no picture or no tip';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+    await click(pg, '#palFind'); await pg.waitForTimeout(200);
+    bad = await pg.evaluate(() => {
+      const a = DCS.app, box = document.getElementById('quick');
+      if (!box || !DCS.search.isOpen()) return 'the magnifier does not open the box';
+      const r = box.getBoundingClientRect(), inp = box.querySelector('input'), f = document.getElementById('palFind').getBoundingClientRect(), list = box.querySelector('.q-list');
+      if (document.activeElement !== inp) return 'the field does not have the keyboard';
+      if (!document.getElementById('palFind').classList.contains('active')) return 'the magnifier is not shown as on';
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) return 'the box sticks out of the window: ' + JSON.stringify([r.left, r.top, r.right, r.bottom]);
+      if (!(r.right <= f.left || r.left >= f.right || r.bottom <= f.top || r.top >= f.bottom)) return 'the box covers the magnifier that opened it';
+      const rows = [...box.querySelectorAll('[data-q]')], want = DCS.search.look('').here;
+      if (rows.length !== want.length || rows.length < 20) return rows.length + ' lines for ' + want.length + ' things of this sheet';
+      if (!rows[0].classList.contains('on') || box.querySelectorAll('.q-it.on').length !== 1) return 'the first line is not the one Enter takes';
+      if (list.scrollHeight <= list.clientHeight + 1) return 'the whole palette in a list that does not scroll';
+      for (const b of rows) {
+        const pic = b.querySelector('canvas, svg'), name = b.querySelector('b');
+        if (!pic || pic.getBoundingClientRect().width < 10 || !name || !name.textContent.trim()) return 'a line without picture or without name: ' + b.textContent;
+      }
+      // (a symbol is drawn: its canvas is not blank)
+      const cv = rows[0].querySelector('canvas'), px = cv && cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      if (!px || !px.some((v, k) => k % 4 === 3 && v > 0)) return 'the symbol of the first line is not drawn';
+      if (a.circuit.comps.length !== 5) return 'the circuit changed';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+    // a second press closes it; a press outside too, and nothing is put down
+    await click(pg, '#palFind'); await pg.waitForTimeout(100);
+    if (await pg.evaluate(() => DCS.search.isOpen())) throw new Error('a second press on the magnifier does not close the box');
+    await click(pg, '#palFind'); await pg.waitForTimeout(150);
+  }, 'body', async (pg) => { await pg.evaluate(() => DCS.search.close()); }],
+  ['search, what answers', async (pg) => {
+    await load(pg, RLC);
+    await click(pg, '#palFind'); await pg.waitForTimeout(150);
+    // (« led »: the same word in the three languages; the LED and the RGB LED)
+    await pg.keyboard.type('LeD'); await pg.waitForTimeout(150);
+    let bad = await pg.evaluate(() => {
+      const box = document.getElementById('quick'), rows = [...box.querySelectorAll('[data-q]')], got = DCS.search.look('led').here.map((e) => e.key);
+      if (got.join() !== 'led,rgbled' || rows.length !== 2) return '« LeD » finds ' + got.join(', ') + ' (' + rows.length + ' lines)';
+      if (box.querySelector('.q-none, .q-there')) return 'something else than the two LEDs is said';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+    // Enter takes the first: the component is ready to be put down, as after a press on its cell of the palette
+    await pg.keyboard.press('Enter'); await pg.waitForTimeout(150);
+    bad = await pg.evaluate(() => { const a = DCS.app; return DCS.search.isOpen() ? 'Enter does not close the box' : a.tool !== 'place' || !a.place || a.place.type !== 'led' ? 'Enter does not take the first component: ' + a.tool + ' ' + (a.place && a.place.type) : !document.querySelector('#palComps [data-key=led]').classList.contains('active') ? 'the cell of the palette does not show the component taken' : a.circuit.comps.length !== 5 ? 'something was put down' : ''; });
+    if (bad) throw new Error(bad);
+    // a press on a line takes it too — also when that component is already in the hand (a cell of the palette
+    // would put it back)
+    for (const again of [false, true]) {
+      await click(pg, '#palFind'); await pg.waitForTimeout(120);
+      await pg.keyboard.type('led'); await pg.waitForTimeout(120);
+      const b = await pg.evaluate(() => { const r = document.querySelector('#quick [data-q="0"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      await pg.mouse.click(b[0], b[1]); await pg.waitForTimeout(150);
+      bad = await pg.evaluate(() => { const a = DCS.app; return DCS.search.isOpen() || a.tool !== 'place' || !a.place || a.place.type !== 'led' ? 'a press on a line does not take it: ' + a.tool + ' ' + (a.place && a.place.type) : ''; });
+      if (bad) throw new Error(bad + (again ? ' (the component already in the hand)' : ''));
+    }
+    // a tool of the palette is found too
+    await click(pg, '#palFind'); await pg.waitForTimeout(120);
+    await pg.keyboard.type('thevenin norton'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => DCS.app.tool) !== 'port') throw new Error('« thevenin norton » + Enter does not take the A–B tool: ' + await pg.evaluate(() => DCS.app.tool));
+    await pg.evaluate(() => DCS.app.setTool('select'));
+    // what is looked at: several words, names of several lengths
+    await click(pg, '#palFind'); await pg.waitForTimeout(120);
+    await pg.keyboard.type('d'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelectorAll('#quick [data-q]').length) < 4) throw new Error('« d » finds less than four things');
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.search.close(); DCS.app.setTool('select'); }); }],
+  ['search, a component of another kind of sheet', async (pg) => {
+    await load(pg, RLC);
+    const before = await pg.evaluate(() => [DCS.app.tabs.length, DCS.app.tabIdx]);
+    await click(pg, '#palFind'); await pg.waitForTimeout(150);
+    await pg.keyboard.type('nand'); await pg.waitForTimeout(150);
+    let bad = await pg.evaluate(() => {
+      const a = DCS.app, box = document.getElementById('quick'), far = [...box.querySelectorAll('.q-there')];
+      if (box.querySelector('[data-q]')) return 'a NAND gate is offered on an analog sheet';
+      if (far.length !== 1 || far[0].dataset.there !== 'digital' || !far[0].querySelector('.q-far b') || !far[0].querySelector('[data-go=digital]')) return 'the gate is not said to be on a digital sheet, with the way there';
+      if (far[0].querySelector('p span').textContent.trim() !== a.tp('find_there_digital')) return 'the sentence is not the one of the language';
+      if (box.querySelector('.q-none')) return '« nothing » is said beside what is found elsewhere';
+      const go = far[0].querySelector('[data-go]').getBoundingClientRect();
+      if (go.height < 28 || go.width < 28) return 'the button that goes there is too small: ' + go.width + ' × ' + go.height;
+      return '';
+    });
+    if (bad) throw new Error(bad);
+    // Enter takes nothing: the sheet is never changed behind the user's back
+    await pg.keyboard.press('Enter'); await pg.waitForTimeout(120);
+    bad = await pg.evaluate(() => { const a = DCS.app; return a.kind() !== 'analog' || a.tool === 'place' || !DCS.search.isOpen() ? 'Enter did something with a component that is not of this sheet: ' + a.kind() + ' ' + a.tool : ''; });
+    if (bad) throw new Error(bad);
+    // the button goes there, the search kept; and back, the sheets as they were
+    await click(pg, '#quick [data-go=digital]'); await pg.waitForTimeout(350);
+    bad = await pg.evaluate(() => {
+      const a = DCS.app, box = document.getElementById('quick');
+      if (a.kind() !== 'digital') return 'the button does not open a digital sheet';
+      if (!box || box.querySelector('input').value !== 'nand' || box.querySelectorAll('[data-q]').length !== 1 || box.querySelector('.q-there')) return 'on the digital sheet the search is not kept, or does not find the gate there';
+      return '';
+    });
+    await pg.evaluate(async ([n, k]) => { const a = DCS.app; DCS.search.close(); if (a.tabs.length > n) await a.closeTab(a.tabIdx); a.switchTab(k); a.ui.syncControls(); }, before);
+    await pg.waitForTimeout(250);
+    if (bad) throw new Error(bad);
+    const now = await pg.evaluate(() => [DCS.app.tabs.length, DCS.app.tabIdx, DCS.app.kind(), DCS.app.circuit.comps.length]);
+    if (now[0] !== before[0] || now[1] !== before[1] || now[2] !== 'analog' || now[3] !== 5) throw new Error('the sheets are not as they were: ' + JSON.stringify([before, now]));
+    await click(pg, '#palFind'); await pg.waitForTimeout(150);
+    await pg.keyboard.type('nand'); await pg.waitForTimeout(150);
+  }, 'body', async (pg) => { await pg.evaluate(() => DCS.search.close()); }],
+  ['search, nothing found', async (pg) => {
+    await click(pg, '#palFind'); await pg.waitForTimeout(150);
+    await pg.keyboard.type('xyzzy plugh'); await pg.waitForTimeout(150);
+    const bad = await pg.evaluate(() => {
+      const box = document.getElementById('quick'), none = box.querySelector('.q-none');
+      if (!none || box.querySelector('[data-q], .q-there')) return 'nonsense finds something, or nothing is said';
+      if (!none.textContent.includes('xyzzy plugh')) return 'what was typed is not said: ' + none.textContent;
+      const r = none.getBoundingClientRect(), q = box.getBoundingClientRect();
+      if (r.right > q.right + 0.5 || r.height < 14) return 'the sentence does not fit the box';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+    await pg.keyboard.press('Enter'); await pg.waitForTimeout(100);
+    if (!await pg.evaluate(() => DCS.search.isOpen() && DCS.app.tool !== 'place')) throw new Error('Enter with nothing found does something');
+  }, 'body', async (pg) => { await pg.evaluate(() => DCS.search.close()); }],
+  ['search, the quick box of the keyboard', async (pg) => {
+    await load(pg, RLC);
+    const st = await pg.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+    const wide = await pg.evaluate(() => !matchMedia('(max-width: 899px), (max-height: 520px)').matches);
+    const at = [Math.round((st[0] + st[2]) / 2), Math.round((st[1] + st[3]) / 2)];
+    // « / » over the circuit: the box, under the pointer on a wide screen
+    await pg.mouse.move(at[0], at[1]); await pg.keyboard.press('/'); await pg.waitForTimeout(200);
+    let bad = await pg.evaluate(([x, y, wide]) => {
+      const box = document.getElementById('quick');
+      if (!box) return '« / » does not open the box';
+      const r = box.getBoundingClientRect(), inp = box.querySelector('input');
+      if (document.activeElement !== inp || inp.value !== '') return 'the field does not have the keyboard, or the « / » was typed in it: ' + JSON.stringify(inp.value);
+      if (wide && (x < r.left || x > r.right || y < r.top - 2 || y > r.bottom)) return 'the box is not under the pointer: ' + JSON.stringify([x, y, r.left, r.top, r.right, r.bottom]);
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) return 'the box sticks out of the window';
+      return '';
+    }, [at[0], at[1], wide]);
+    if (bad) throw new Error(bad);
+    // a « / » typed in the field is a character like another, not a second box; Esc closes, nothing taken
+    await pg.keyboard.type('a/c'); await pg.waitForTimeout(100);
+    if (await pg.evaluate(() => document.querySelectorAll('.quick').length !== 1 || document.querySelector('#quick input').value !== 'a/c')) throw new Error('« / » typed in the field of the box is not a character of the search');
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(100);
+    if (await pg.evaluate(() => DCS.search.isOpen() || DCS.app.tool !== 'select')) throw new Error('Esc does not close the box, or something was taken');
+    // the letter of a component, Enter: it is in the hand, its ghost under the pointer
+    await pg.keyboard.press('/'); await pg.keyboard.type('r'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(150);
+    bad = await pg.evaluate((wide) => { const a = DCS.app; return DCS.search.isOpen() || a.tool !== 'place' || a.place.type !== 'resistor' ? '« / r Enter » does not take the resistor: ' + a.tool + ' ' + (a.place && a.place.type) : wide && !a.overlay.ghost ? 'no ghost under the pointer' : a.circuit.comps.length !== 5 ? 'something was put down' : ''; }, wide);
+    if (bad) throw new Error(bad);
+    await pg.evaluate(() => DCS.app.setTool('select'));
+    // Ctrl + F opens it too; in a corner of the circuit the box stays in the window
+    await pg.mouse.move(st[2] - 4, st[3] - 4); await pg.keyboard.press('Control+f'); await pg.waitForTimeout(200);
+    bad = await pg.evaluate(() => { const box = document.getElementById('quick'); if (!box) return 'Ctrl + F does not open the box'; const r = box.getBoundingClientRect(); return r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 ? 'opened in a corner, the box sticks out of the window: ' + JSON.stringify([r.left, r.top, r.right, r.bottom, innerWidth, innerHeight]) : ''; });
+    if (bad) throw new Error(bad);
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
+    // not while a value is typed in a field of the app, nor over a window
+    await pg.evaluate(() => { DCS.app.ui.prompt(DCS.app.t('tab_rename'), 'Circuit 1'); }); await pg.waitForTimeout(150);
+    await pg.evaluate(() => { const i = document.querySelector('.dlg-backdrop input'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); });
+    await pg.keyboard.press('/'); await pg.waitForTimeout(100);
+    bad = await pg.evaluate(() => (DCS.search.isOpen() ? '« / » typed in a field opens the box' : !/\/$/.test(document.querySelector('.dlg-backdrop input').value) ? 'the « / » typed in a field is lost' : ''));
+    await pg.evaluate(() => { document.querySelectorAll('.dlg-backdrop').forEach((d) => d.remove()); document.activeElement && document.activeElement.blur(); });
+    if (bad) throw new Error(bad);
+    await pg.evaluate(() => DCS.app.ui.openModal(DCS.app.t('help_title'), DCS.app.t('help_html'))); await pg.waitForTimeout(100);
+    await pg.keyboard.press('/'); await pg.waitForTimeout(100);
+    bad = await pg.evaluate(() => (DCS.search.isOpen() ? '« / » opens the box over a window' : ''));
+    await pg.evaluate(() => DCS.app.closeModal()); await pg.waitForTimeout(100);
+    if (bad) throw new Error(bad);
+    // what is looked at: the box under the pointer, with what answers « amp »
+    await pg.mouse.move(at[0], at[1]); await pg.keyboard.press('/'); await pg.keyboard.type('amp'); await pg.waitForTimeout(200);
+    if (await pg.evaluate(() => document.querySelectorAll('#quick [data-q]').length) < 2) throw new Error('« amp » finds less than two things');
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.search.close(); DCS.app.setTool('select'); }); }],
   ['help reference', async (pg) => { await pg.evaluate(() => DCS.app.ui.openModal(DCS.app.t('help_title'), DCS.app.t('help_html'))); }, '#modal'],
   ['help tour', async (pg) => { await click(pg, '#helpBtn'); }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.tour && DCS.app.ui.tour.close && DCS.app.ui.tour.close()); }],
   ['confirm dialog', async (pg) => { await pg.evaluate(() => { DCS.app.ui.confirm(DCS.app.t('ex_replace') || 'Replace the circuit of this tab with the example?'); }); }, '.dlg-backdrop'],
