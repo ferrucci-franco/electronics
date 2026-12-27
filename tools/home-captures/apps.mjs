@@ -70,7 +70,11 @@ export const APPS = [
     run: async (r) => { await r.wait(8); await r.range('#step3MaNSlider', 14, 44); await r.range('#step3F0LogSlider', 3, 40); await r.range('#step3MaNSlider', 5, 30); } },
   { name: 'room-acoustic-response', before: async (r) => { await r.eval(() => document.getElementById('p-L').scrollIntoView({ block: 'center' })); },
     run: async (r) => { await r.wait(6); await r.range('#p-L', 9, 40); await r.range('#p-W', 7, 34); await r.range('#p-H', 3.6, 24); await r.range('#p-L', 5, 24); await r.range('#p-W', 4, 20); await r.range('#p-H', 2.7, 14); } },
-  { name: 'pendulum', before: async (r) => { await r.el('text:3').click(); await r.pg.waitForTimeout(400); await r.el('#btnSim').click(); },
+  // (the pendulum is shown in its 3D view)
+  { name: 'pendulum', before: async (r) => { await r.el('text:3').click(); await r.pg.waitForTimeout(400); await r.el('#btnSim').click(); await r.el('.pend-view-btn[data-view="3d"]').click(); await r.pg.waitForTimeout(600);
+      // …seen from closer: the wheel over the view, as a visitor does
+      const c = await r.eval(() => { const b = [...document.querySelectorAll('canvas')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 100 && b.top > innerHeight * 0.4)[0]; return b ? [b.left + b.width / 2, b.top + b.height / 2] : null; });
+      if (c) { await r.pg.mouse.move(c[0], c[1]); for (let i = 0; i < 4; i++) { await r.pg.mouse.wheel(0, -120); await r.pg.waitForTimeout(60); } await r.pg.waitForTimeout(400); } },
     run: async (r) => { await r.wait(8); await r.click('text:▶ Start'); await r.wait(160); } },
   // unditas is another repository: UNDITAS says where a copy of it is served (its `npm run dev`), else the published one.
   { name: 'unditas', hero: true, url: process.env.UNDITAS || 'https://ferrucci-franco.github.io/timeseries-explorer/', english: false, loadWait: 3500,
