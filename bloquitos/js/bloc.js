@@ -227,9 +227,11 @@
     const w = (q.auto[1] - q.auto[0]) / 2, lo = Math.min(q.range[0], q.val), hi = Math.max(q.range[1], q.val);
     let a = q.auto[0] - w, z = q.auto[1] + w;
     // (what is set beyond that: the rail goes a little further still, so that the knob is not left against its end)
-    const more = 0.15 * (Math.max(z, hi) - Math.min(a, lo));
-    if (lo <= a) a = lo - more;
-    if (hi >= z) z = hi + more;
+    // A knob that rests in the zone of an end would have nowhere to go: pressed there, it does not move, and
+    // nothing would push the end (seen by Franco: a knob let go on the end of its rail stayed on it).
+    const full = Math.max(z, hi) - Math.min(a, lo), more = 0.15 * full, zone = 0.05 * full;
+    if (lo <= a + zone) a = Math.min(a, lo) - more;
+    if (hi >= z - zone) z = Math.max(z, hi) + more;
     return cvScale(a, z);
   }
   // A knob held near an end of its rail pushes that end further, faster and faster (asked by Franco, 27/12/2026:
@@ -256,7 +258,6 @@
       apply(dir > 0 ? cvHold.z : cvHold.a);
     }, 50) };
   }
-  for (const ev of ['pointerup', 'blur']) root.addEventListener(ev, cvPushStop, true);
   /** The settings of the curve, under it: which input runs along x and over what range, the value of the others.
    *  Each input has a slider (two knobs for a range) and fields; on its slider, in the colour of the simulation,
    *  what the input covered. */
@@ -810,6 +811,44 @@
     }
   });
   panel.on('mousedown', (e) => { if (e.target.closest('.upop button')) { e.preventDefault(); return true; } });
+  /** A knob of the curve of a « Fonction » block: of the range along x (it stops one step short of the other
+   *  one), or of the value an input is held at. Called when it moves, and when it is pressed where it stands
+   *  (moved = false: no value to take, but the end of the rail may have to be pushed). */
+  function cvKnob(el, b, moved) {
+    const [i, side] = (el.dataset.cvrs || el.dataset.cvs + ':-1').split(':').map(Number), k = b.id + ':' + i;
+    if (!cvHold || cvHold.k !== k) cvHold = { k, a: +el.min, z: +el.max, step: +el.step };
+    const set = (val) => {
+      if (side < 0) cvEdit(b, 'v' + i, (v) => { v.v[i] = +(+val).toPrecision(6); });
+      else {
+        const cur = fnView(b).ins[i].range.slice(), step = +el.step;
+        if (side === 0 ? val > cur[1] - step : val < cur[0] + step) val = side === 0 ? cur[1] - step : cur[0] + step;
+        cur[side] = +(+val).toPrecision(6);
+        cvEdit(b, 'r' + i, (v) => { v.r[i] = cur; });
+      }
+      // (the knob and its field say the same value: the one that is not being used follows, even with the focus)
+      if (+el.value !== val) el.value = val;
+      const f = document.querySelector(`#pbody [${side < 0 ? `data-cvv="${i}"` : `data-cvr="${i}:${side}"`}]`); if (f) f.value = cvNum(val);
+      return val;
+    };
+    // near an end of the rail (the upper knob of a range: its upper end only, and so on), the end is pushed further
+    const raw = +el.value, end = side !== 0 && raw >= +el.max - cvZone(el) ? 1 : side !== 1 && raw <= +el.min + cvZone(el) ? -1 : 0;
+    if (moved) set(cvPushing(el, end) ? (end > 0 ? +el.max : +el.min) : raw);
+    if (end) cvPushStart(el, end, k, set); else cvPushStop();
+  }
+  // A knob pressed where it stands does not move: only the press tells of it. And a press that changed nothing
+  // ends without a « change »: the end of the gesture is the pointer going up.
+  panel.on('pointerdown', (e) => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-cvs], [data-cvrs]') : null, b = el && S().tab === 'bloc' ? app().selBlock() : null;
+    if (b && b.type === 'fn') setTimeout(() => { if (document.body.contains(el) && app().selBlock() === b) cvKnob(el, b, false); }, 0);
+  });
+  function cvGestureEnd() {
+    cvPushStop();
+    setTimeout(() => { if (cvHold && !cvPush) { cvHold = null; app().endGesture(); if (S().tab === 'bloc') app().viewed(); } }, 0);
+  }
+  // (not « pointercancel »: on a touch screen a browser may send it while its own slider goes on being dragged;
+  // the finger going up is then told by « touchend »)
+  for (const ev of ['pointerup', 'touchend', 'touchcancel']) root.addEventListener(ev, cvGestureEnd, true);
+  root.addEventListener('blur', cvPushStop, true);
   panel.on('input', (e) => {
     const A = app(), s = S(), el = e.target, b = A.selBlock();
     if (!b || s.tab !== 'bloc') return;
@@ -818,29 +857,7 @@
       if (isFinite(val)) { const q = fnView(b).ins[i], cur = (q.raw || q.auto).map((x) => +cvNum(x)); cur[side] = val; cvEdit(b, 'r' + i, (v) => { v.r[i] = cur; }); }
       return true;
     }
-    if ((el.dataset.cvs || el.dataset.cvrs) && b.type === 'fn') { const k = b.id + ':' + parseInt(el.dataset.cvs || el.dataset.cvrs, 10); if (!cvHold || cvHold.k !== k) cvHold = { k, a: +el.min, z: +el.max, step: +el.step }; }
-    if ((el.dataset.cvs || el.dataset.cvrs) && b.type === 'fn') {
-      // a knob: of the range along x (it stops one step short of the other one), or of the value an input is held at
-      const [i, side] = (el.dataset.cvrs || el.dataset.cvs + ':-1').split(':').map(Number);
-      const set = (val) => {
-        if (side < 0) cvEdit(b, 'v' + i, (v) => { v.v[i] = +(+val).toPrecision(6); });
-        else {
-          const cur = fnView(b).ins[i].range.slice(), step = +el.step;
-          if (side === 0 ? val > cur[1] - step : val < cur[0] + step) val = side === 0 ? cur[1] - step : cur[0] + step;
-          cur[side] = +(+val).toPrecision(6);
-          cvEdit(b, 'r' + i, (v) => { v.r[i] = cur; });
-        }
-        // (the knob and its field say the same value: the one that is not being used follows, even with the focus)
-        if (+el.value !== val) el.value = val;
-        const f = document.querySelector(`#pbody [${side < 0 ? `data-cvv="${i}"` : `data-cvr="${i}:${side}"`}]`); if (f) f.value = cvNum(val);
-        return val;
-      };
-      // near an end of the rail (the upper knob of a range: its upper end only, and so on), the end is pushed further
-      const raw = +el.value, end = side !== 0 && raw >= +el.max - cvZone(el) ? 1 : side !== 1 && raw <= +el.min + cvZone(el) ? -1 : 0;
-      set(cvPushing(el, end) ? (end > 0 ? +el.max : +el.min) : raw);
-      if (end) cvPushStart(el, end, b.id + ':' + i, set); else cvPushStop();
-      return true;
-    }
+    if ((el.dataset.cvs || el.dataset.cvrs) && b.type === 'fn') { cvKnob(el, b, true); return true; }
     if (el.dataset.cvv && b.type === 'fn') {       // the value an input is held at, typed: its slider follows
       const i = +el.dataset.cvv, val = cvParse(el.value);
       if (isFinite(val)) { cvEdit(b, 'v' + i, (v) => { v.v[i] = +(+val).toPrecision(6); }); const sl = document.querySelector(`#pbody [data-cvs="${i}"]`); if (sl) sl.value = String(val); }

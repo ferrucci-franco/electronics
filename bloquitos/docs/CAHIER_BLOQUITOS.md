@@ -1522,6 +1522,13 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     cancelaba y volvía a empezar en cada temblor, y nunca llegaba (visto por Franco en el deslizador de u2,
     más corto que el de u1: «¿por qué la parte magnética es solo para u1?»). Mientras empuja, el extremo
     muestra una doble flecha (» o «).
+    Segundo defecto, mismo síntoma (captura de Franco, 28/12/2026: el mando de u2 apoyado en el borde, en
+    0.41): un mando **soltado sobre el borde se quedaba ahí**, y apretado donde está no se mueve, así que
+    ningún `input` disparaba el empuje. Dos arreglos: (1) `cvTrack` deja siempre el riel más allá del mando
+    (margen del 15 % si el mando está a menos del 5 % del extremo; antes la comparación era exacta y un
+    extremo calculado como suma, 0.27 + 0.14, no la cumplía); (2) el empuje también arranca al **apretar**
+    un mando que ya está en la zona del extremo (`pointerdown` → `cvKnob(el, b, false)`), y el gesto termina
+    al levantar el puntero (`cvGestureEnd`), porque un apretón que no cambió el valor no da `change`.
   - **Leyenda con colores bajo el gráfico**, en lugar de un párrafo (mismo pedido: «la explicación es muy
     larga y difícil de entender… quizás con color, estilo leyenda»): trazo azul «La función, con u2 = 0,8»
     (los valores de las entradas fijas; «en t = …» si la fórmula usa el tiempo), trazo naranja «Recorrido
