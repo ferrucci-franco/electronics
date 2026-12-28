@@ -467,7 +467,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       const curve = () => { const p = q('[data-live="chr"] path.mln'); return p ? p.getAttribute('d') : ''; };
       const snap = () => ({ d: curve(), lo: +q('[data-k="cv-lo"]').value, hi: +q('[data-k="cv-hi"]').value, hint: q('[data-live="cv-rh"]').textContent, resets: all('.fcv-z').map((e) => (e.disabled ? 0 : 1)).join(''),
         held: all('[data-cvv]').map((e) => e.dataset.cvv + '=' + e.value).join(' '), sl: all('[data-cvs]').map((e) => [+e.min, +e.max, +e.value]), vh: all('[data-live^="cv-vh"]').map((e) => e.textContent).join('|'),
-        axis: all('[data-cvx]').map((e) => (e.classList.contains('on') ? '[' + e.textContent + ']' : e.textContent)).join(' '), view: JSON.stringify(F().view || null), tr: all('[data-live="chr"] path.mtr').length, band: all('[data-live="chr"] path.mseen').length, dot: all('[data-live="chr"] .mpt').length });
+        axis: all('[data-cvx]').map((e) => (e.classList.contains('on') ? '[' + e.textContent + ']' : e.textContent)).join(' '), view: JSON.stringify(F().view || null), tr: all('[data-live="chr"] path.mtr').length, band: all('[data-live="chr"] path.mseen').length, dot: all('[data-live="chr"] .mpt').length,
+        xt: all('[data-live="chr"] text.mtx[text-anchor="middle"]').map((e) => e.textContent.replace('−', '-')).join(' '), lg: all('[data-live="chr"] .fcv-lg li').map((e) => e.querySelector('i').className + ':' + e.textContent).join(' | ') });
       const res = A.run.res; out.auto = snap(); out.note = q('.fcv') && q('.fcv').parentNode.textContent.includes(BQ.t('cv_note'));
       out.T = { byhand: BQ.t('cv_byhand'), bad: BQ.t('cv_badrange'), vt: BQ.t('cv_auto_vt', BQ.fmt(0.125, 3)) };
       await type('[data-k="cv-lo"]', '0'); await type('[data-k="cv-hi"]', '1,5'); out.range = snap();
@@ -475,6 +476,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
         out.range.spill = xs.length < 20 || Math.min(...xs) < x0 - 0.2 || Math.max(...xs) > x0 + +bg.getAttribute('width') + 0.2; }
       await type('[data-k="cv-hi"]', '-4'); out.bad = snap();
       q('[data-cvreset="r:0"]').click(); await nap(); out.rangeBack = snap();
+      // the two knobs of the range: a drag keeps the scale of the slider, and a knob stops one step short of the other
+      { const k0 = q('[data-cvrs="0:0"]'), k1 = q('[data-cvrs="0:1"]'), scale = () => [+k0.min, +k0.max].join('…'), drag = async (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await nap(); };
+        out.knobs = { n: all('[data-cvrs]').length, lo: +k0.value, hi: +k1.value, band: !q('.fcv-tr.two .fcv-seen').hidden && q('.fcv-tr.two .fcv-seen').getBoundingClientRect().width > 20, scale: scale() };
+        await drag(k0, 0); out.knobLo = Object.assign(snap(), { scale: scale() });
+        await drag(k0, 4); out.knobStop = Object.assign(snap(), { k: +k0.value, step: +k0.step, scale: scale() });
+        await drag(k1, 4); k1.dispatchEvent(new Event('change', { bubbles: true })); await nap(); out.knobHi = snap();
+        q('[data-cvreset="r:0"]').click(); await nap(); out.knobBack = snap(); }
       await type('[data-k="cv-v1"]', '5'); out.typed = snap();
       { const el = q('[data-cvs="1"]'); el.value = 2; el.dispatchEvent(new Event('input', { bubbles: true })); await nap(); el.dispatchEvent(new Event('change', { bubbles: true })); await nap(60); } out.slid = snap(); out.sims = sims; out.sameRes = A.run.res === res;
       out.saved = JSON.stringify(A.normalize(JSON.parse(JSON.stringify(A.S.model))).blocks.find((b) => b.id === fid).view);
@@ -494,15 +502,21 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       A.recompute = rc; A.S.model.blocks = keep[0]; A.S.model.wires = keep[1]; A.changed({ hard: true }); A.select({ b: keep[0][0].id }, { open: true });
       return out; });
     const near = (a, b, tol) => Math.abs(a - b) <= (tol || 1e-6);
-    ok('a function of several inputs shows its curve: one input along x over the range it covered, the others at their value at the end of the simulation', cv.errs === 0 && cv.auto.d.length > 200 && cv.auto.axis === '[u1] u2' && near(cv.auto.lo, -2.12, 0.02) && near(cv.auto.hi, 2.12, 0.02) && cv.auto.held === '1=3' && cv.auto.resets === '00' && cv.auto.view === 'null' && cv.auto.tr === 1 && cv.auto.dot === 0 && cv.note === true, cv.auto);
+    ok('a function of several inputs shows its curve: one input along x over the range it covered, the others at their value at the end of the simulation', cv.errs === 0 && cv.auto.d.length > 200 && cv.auto.axis === '[u1] u2' && near(cv.auto.lo, -2.2) && near(cv.auto.hi, 2.2) && cv.auto.held === '1=3' && cv.auto.resets === '00' && cv.auto.view === 'null' && cv.auto.tr === 1 && cv.auto.dot === 0 && cv.note === true, cv.auto);
     ok('the range along x set by hand (a decimal comma is read): the curve is drawn over it, what the block went through is cut at its ends, the line says so and ↺ is offered', cv.range.view === '{"r":{"0":[0,1.5]}}' && cv.range.d !== cv.auto.d && cv.range.hint === cv.T.byhand && cv.range.resets === '10' && cv.range.spill === false, cv.range);
     ok('a start that is not below the end: said, and the curve is the one of the range of the simulation', cv.bad.hint.includes(cv.T.bad) && cv.bad.d === cv.auto.d, cv.bad);
-    ok('↺ on the range: back to the simulation, nothing kept in the block', cv.rangeBack.view === 'null' && cv.rangeBack.d === cv.auto.d && near(cv.rangeBack.lo, -2.12, 0.02) && cv.rangeBack.resets === '00', cv.rangeBack);
+    ok('↺ on the range: back to the simulation, nothing kept in the block', cv.rangeBack.view === 'null' && cv.rangeBack.d === cv.auto.d && near(cv.rangeBack.lo, -2.2) && cv.rangeBack.resets === '00', cv.rangeBack);
+    ok('round graduations on the curve of a function, and round ends of the range taken from the simulation (asked by Franco: 0,482 and −0,0141 at the ends were ugly)', cv.auto.xt === '-2 -1 0 1 2', cv.auto.xt);
+    ok('under the curve a legend, each stroke in its colour: the function with the value of the held inputs, what the simulation covered — and the instant shown, with the animation bar', /^lg-ln:.*u2 = 3 \| lg-tr:[^|]+$/.test(cv.auto.lg) && / \| lg-pt:.*0[.,]125/.test(cv.live.lg) && /^lg-ln:[^|]+ \| lg-band:[^|]+$/.test(cv.one.lg), [cv.auto.lg, cv.live.lg, cv.one.lg]);
+    ok('the range along x has a slider with two knobs, at the ends of the range, and what the simulation covered is marked on it', cv.knobs.n === 2 && near(cv.knobs.lo, -2.2) && near(cv.knobs.hi, 2.2) && cv.knobs.band === true, cv.knobs);
+    ok('a knob dragged: the range follows, its field too, and the scale of the slider stays as it was for the time of the drag', cv.knobLo.view === '{"r":{"0":[0,2.2]}}' && cv.knobLo.lo === 0 && cv.knobLo.scale === cv.knobs.scale && cv.knobLo.d !== cv.auto.d, cv.knobLo);
+    ok('a knob stops one step short of the other one', near(cv.knobStop.k, 2.2 - cv.knobStop.step, 1e-9) && cv.knobStop.view === JSON.stringify({ r: { 0: [+(2.2 - cv.knobStop.step).toPrecision(6), 2.2] } }) && cv.knobStop.hint === cv.T.byhand, cv.knobStop);
+    ok('the other knob, then ↺: back to the range of the simulation', /^\{"r":\{"0":\[[0-9.]+,4\]\}\}$/.test(cv.knobHi.view) && cv.knobBack.view === 'null' && cv.knobBack.d === cv.auto.d, [cv.knobHi.view, cv.knobBack.view]);
     ok('the value of a held input typed outside its range: the curve follows and the slider is widened to it', cv.typed.view === '{"v":{"1":5}}' && cv.typed.d !== cv.auto.d && cv.typed.sl[0][0] <= 1 && cv.typed.sl[0][1] >= 5 && near(cv.typed.sl[0][2], 5, 0.03) && cv.typed.resets === '01', cv.typed);
     ok('the slider of a held input: the field shows the same value, and the whole drag is one step to undo', cv.slid.view === '{"v":{"1":2}}' && cv.slid.held === '1=2' && cv.undone.view === '{"v":{"1":5}}', [cv.slid, cv.undone]);
     ok('how the curve is looked at is kept with the block when the model is saved and opened again', cv.saved === '{"v":{"1":2}}', cv.saved);
     ok('↺ on a held input: back to its value in the simulation', cv.valueBack.view === 'null' && cv.valueBack.held === '1=3' && cv.valueBack.d === cv.auto.d, cv.valueBack);
-    ok('another input along x: its own range from the simulation, the first one is now held', cv.axis2.axis === 'u1 [u2]' && cv.axis2.view === '{"x":1}' && near(cv.axis2.lo, 0.94, 0.02) && near(cv.axis2.hi, 3.06, 0.02) && /^0=/.test(cv.axis2.held) && cv.axis2.d !== cv.auto.d, cv.axis2);
+    ok('another input along x: its own range from the simulation, the first one is now held', cv.axis2.axis === 'u1 [u2]' && cv.axis2.view === '{"x":1}' && near(cv.axis2.lo, 0.9) && near(cv.axis2.hi, 3.1) && /^0=/.test(cv.axis2.held) && cv.axis2.d !== cv.auto.d, cv.axis2);
     ok('with the animation bar a held input has its value at the instant shown, and the operating point lies on the curve', near(+cv.live.held.slice(2), Math.SQRT2, 0.01) && cv.live.dot === 1 && cv.dotOff < 1 && cv.live.vh === cv.T.vt, [cv.live, cv.dotOff]);
     ok('looking at the curve differently simulates nothing: the result is the same one', cv.sims === 0 && cv.sameRes === true, [cv.sims, cv.sameRes]);
     ok('a file with a senseless « view » is opened: what can be read is kept, the rest dropped (and nothing on another kind of block)', cv.junk === '{"r":{"1":[0,2]},"v":{"1":3}} true', cv.junk);

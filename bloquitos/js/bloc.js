@@ -114,11 +114,25 @@
   const cvNum = (v) => String(+(+v).toPrecision(4));
   /** A number typed in a field of the curve (a decimal comma is accepted), or NaN while it is not one yet. */
   const cvParse = (txt) => { const q = String(txt).trim().replace(',', '.').replace(/−/g, '-'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(q) ? +q : NaN; };
-  /** The scale of a slider over [a, z]: round steps (1, 2 or 5 × a power of ten, some 200 of them), ends on a step. */
-  const cvScale = (a, z) => {
-    const raw = (z - a) / 200 || 1e-3, p = Math.pow(10, Math.floor(Math.log10(raw))), step = +((raw / p <= 1 ? 1 : raw / p <= 2 ? 2 : raw / p <= 5 ? 5 : 10) * p).toPrecision(1);
-    return [+(Math.floor(a / step) * step).toPrecision(12), +(Math.ceil(z / step) * step).toPrecision(12), step];
-  };
+  /** The round number (1, 2 or 5 × a power of ten) at or above v. */
+  const cvNice = (v) => { const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return +((m <= 1 + 1e-9 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p).toPrecision(1); };
+  const cvOn = (v, step, how) => +(Math[how](v / step + (how === 'floor' ? 1e-9 : -1e-9)) * step).toPrecision(12);
+  /** The scale of a slider over [a, z]: round steps (some 200 of them), ends on a step. */
+  const cvScale = (a, z) => { const step = cvNice((z - a) / 200 || 1e-3); return [cvOn(a, step, 'floor'), cvOn(z, step, 'ceil'), step]; };
+  /** [a, z] widened to round ends (a fiftieth of its width at most on each side): what is shown in the fields. */
+  const cvRound = (a, z) => { const q = cvNice((z - a) / 50); return [cvOn(a, q, 'floor'), cvOn(z, q, 'ceil')]; };
+  /** Round graduations within [lo, hi]: as many (up to `most`) as `fits` says there is room for. */
+  function cvTicks(lo, hi, most, fits) {
+    let out = [];
+    for (let n = most; n >= 1; n--) {
+      const step = cvNice((hi - lo) / n); out = [];
+      for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9 * step; k++) out.push(+(k * step).toPrecision(12));
+      if (out.length >= 2 && fits(out)) return out;
+    }
+    return out.length ? out : [lo, hi];
+  }
+  // A slider keeps its scale for the time of a drag (the scale follows what is set: it would slip under the finger).
+  let cvHold = null;
   const CV_DEF = [-2.4, 2.4];                                    // (no simulation to tell where the input goes)
   function fnView(b) {
     const A = app(), n = fnN(b), v = b.view || {}, run = A.shown(), res = run && run.res && run.res.Y && !run.res.error ? run.res : null;
@@ -129,7 +143,7 @@
       if (U) for (let k = 0; k < U.length; k++) { if (U[k] < lo) lo = U[k]; if (U[k] > hi) hi = U[k]; }
       const seen = U && isFinite(lo) && isFinite(hi) ? [lo, hi] : null;
       const raw = v.r && Array.isArray(v.r[i]) && v.r[i].length === 2 && v.r[i].every((q) => typeof q === 'number' && isFinite(q)) ? v.r[i] : null;
-      const auto = !seen ? CV_DEF : seen[1] > seen[0] ? [seen[0] - 0.03 * (seen[1] - seen[0]), seen[1] + 0.03 * (seen[1] - seen[0])] : pad(seen[0], seen[0], 1);
+      const auto = !seen ? CV_DEF : cvRound(...(seen[1] > seen[0] ? [seen[0] - 0.03 * (seen[1] - seen[0]), seen[1] + 0.03 * (seen[1] - seen[0])] : pad(seen[0], seen[0], 1)));
       const mv = v.v && typeof v.v[i] === 'number' && isFinite(v.v[i]) ? v.v[i] : null, now = U ? A.cleanAt(res, ii, S().t) : NaN;
       const w = S().model.wires.find((q) => q.to[0] === b.id && q.to[1] === i), sb = w && A.block(w.from[0]);
       ins.push({ i, name: n > 1 ? 'u' + (i + 1) : 'u', from: sb && sb.name ? sb.name : '', ii, U, seen, auto, raw, bad: !!raw && !(raw[0] < raw[1]), range: raw && raw[0] < raw[1] ? raw : auto,
@@ -194,29 +208,45 @@
       if (S().lay.player) { const mx = A.valueAt(V.res, X.ii, S().t); if (mx >= lo && mx <= hi) marks.push({ x: mx, y: A.valueAt(V.res, oi, S().t) }); }
     }
     if (!isFinite(y0)) return `<div class="mini none">${esc(t('cv_nan'))}</div>`;
-    const yr = pad(Math.min(y0, 0), Math.max(y1, 0), 0.14), xs = [lo, hi], ys = [y0, y1];
-    const far = (v, list, span) => list.every((q) => Math.abs(v - q) > 0.12 * span);   // (a 0 is graduated where it does not sit on a neighbour)
-    // (the graduations are the ends of what is drawn, numbers of any length: the margin on the left makes room for them)
-    const yts = [...new Set(ys.concat(far(0, ys, yr[1] - yr[0]) ? [0] : []))], wide = Math.max(...yts.map((q) => BQ.fmt(q, 3).length));
-    return mini({ h: 190, l: Math.max(44, 12 + 7 * wide), xr: [lo, hi], yr, paths, marks, xt: xs.concat(far(0, xs, hi - lo) ? [0] : []), yt: yts,
-      xl: { svg: D.nameSVG(V.n > 1 ? X.name : X.from || 'u') }, yl: { svg: D.nameSVG(b.name || 'y') } });
+    // round graduations, as many as there is room for (the margin on the left is as wide as the longest of them)
+    const yr = pad(Math.min(y0, 0), Math.max(y1, 0), 0.14), len = (q) => BQ.fmt(q, 3).length;
+    const yt = cvTicks(yr[0], yr[1], 5, (l) => l.length * 16 <= 130), left = Math.max(44, 12 + 7 * Math.max(...yt.map(len)));
+    const xt = cvTicks(lo, hi, 6, (l) => l.length * (6.5 * Math.max(...l.map(len)) + 12) <= 320 - left - 12);
+    // what each stroke is, in its colour
+    const held = V.ins.filter((q) => q.i !== V.x).map((q) => `<b class="mono">${esc(q.name)}</b> = ${esc(BQ.fmt(q.val, 3))}`), tNow = BQ.fmt(isFinite(S().t) ? S().t : 0, 3);
+    const lg = [`<li><i class="lg-ln"></i><span>${esc(t('cv_lg_fn'))}${held.length ? ', ' + esc(t('cv_lg_with')) + ' ' + held.join(', ') : ''}${ch.moving ? ', ' + esc(t('cv_lg_at', tNow)) : ''}</span></li>`];
+    if (paths.length > 1) lg.push(`<li><i class="${paths[0].cls === 'mseen' ? 'lg-band' : 'lg-tr'}"></i><span>${esc(t('cv_lg_seen'))}</span></li>`);
+    if (marks.length) lg.push(`<li><i class="lg-pt"></i><span>${esc(t('cv_lg_dot', tNow))}</span></li>`);
+    return mini({ h: 190, l: left, xr: [lo, hi], yr, paths, marks, xt, yt, xl: { svg: D.nameSVG(V.n > 1 ? X.name : X.from || 'u') }, yl: { svg: D.nameSVG(b.name || 'y') } })
+      + `<ul class="fcv-lg">${lg.join('')}</ul>`;
   }
-  /** The settings of the curve, under it: which input runs along x and over what range, the value of the others. */
+  /** The scale of the slider(s) of an input: what it covered in the simulation and half as much on each side,
+   *  widened to what is set by hand (a value typed further away). */
+  function cvTrack(b, q) {
+    if (cvHold && cvHold.k === b.id + ':' + q.i) return [cvHold.a, cvHold.z, cvHold.step];
+    const w = (q.auto[1] - q.auto[0]) / 2;
+    return cvScale(Math.min(q.auto[0] - w, q.range[0], q.val), Math.max(q.auto[1] + w, q.range[1], q.val));
+  }
+  /** The settings of the curve, under it: which input runs along x and over what range, the value of the others.
+   *  Each input has a slider (two knobs for a range) and fields; on its slider, in the colour of the simulation,
+   *  what the input covered. */
   function fnCurve(b) {
     const V = fnView(b), X = V.ins[V.x], live = !!(V.res && S().lay.player), rz = (what, i, on, tip) => `<button class="fcv-z" data-cvreset="${what}:${i}" title="${esc(t(tip))}" aria-label="${esc(t(tip))}"${on ? '' : ' disabled'}>↺</button>`;
     const nm = (q) => `<b class="mono">${esc(q.name)}</b>${V.n > 1 && q.from ? ` <span class="fcv-from">(${D.nameHTML(q.from)})</span>` : ''}`;
+    const fld = (k, attr, v, label) => `<input class="fld mono" data-k="${k}" ${attr} value="${cvNum(v)}" inputmode="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(label)}">`;
+    const at = (v, a, z) => Math.max(0, Math.min(1, (v - a) / (z - a))).toFixed(4);
+    const seen = (q, a, z) => `<i class="fcv-seen" style="--p0:${q.seen ? at(q.seen[0], a, z) : 0};--p1:${q.seen ? at(q.seen[1], a, z) : 0}"${q.seen ? '' : ' hidden'}></i>`;
     let s = V.n > 1 ? `<div class="row seg-row"><label>${esc(t('cv_axis'))}</label><div class="seg sm" data-live="cv-x">${V.ins.map((q) => `<button data-cvx="${q.i}" class="${q.i === V.x ? 'on' : ''}">${esc(q.name)}</button>`).join('')}</div></div>` : '';
-    const shown = X.raw || X.auto;
-    s += `<div class="row fcv-row${X.bad ? ' err' : ''}"><label>${esc(t('cv_range'))} ${nm(X)}</label><div class="fcv-f"><span class="muted">${esc(t('cv_from'))}</span><input class="fld mono" data-k="cv-lo" data-cvr="${X.i}:0" value="${cvNum(shown[0])}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(t('cv_from'))}">`
-      + `<span class="muted">${esc(t('cv_to'))}</span><input class="fld mono" data-k="cv-hi" data-cvr="${X.i}:1" value="${cvNum(shown[1])}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(t('cv_to'))}">${rz('r', X.i, !!X.raw, 'cv_reset_r')}</div>`
-      + `<div class="rhint" data-live="cv-rh">${X.bad ? `<span class="e">✕ ${esc(t('cv_badrange'))}</span>` : `<span class="muted">${esc(t(X.raw ? 'cv_byhand' : X.seen ? 'cv_auto_r' : 'cv_auto_r0'))}</span>`}</div></div>`;
+    { const [a, z, step] = cvTrack(b, X), R = X.range, shown = X.raw || X.auto, sl = (side) => `<input type="range" class="fcv-sl${side === 0 && +at(R[0], a, z) > 0.5 ? ' top' : ''}" data-k="cv-rs${side}" data-cvrs="${X.i}:${side}" min="${a}" max="${z}" step="${step}" value="${R[side]}" aria-label="${esc(X.name + ' ' + t(side ? 'cv_to' : 'cv_from'))}">`;
+      s += `<div class="row fcv-row${X.bad ? ' err' : ''}"><label>${esc(t('cv_range'))} ${nm(X)}</label>`
+        + `<div class="fcv-tr two">${seen(X, a, z)}<i class="fcv-sel" style="--p0:${at(R[0], a, z)};--p1:${at(R[1], a, z)}"></i>${sl(0)}${sl(1)}</div>`
+        + `<div class="fcv-f"><span class="muted">${esc(t('cv_from'))}</span>${fld('cv-lo', `data-cvr="${X.i}:0"`, shown[0], t('cv_from'))}<span class="muted">${esc(t('cv_to'))}</span>${fld('cv-hi', `data-cvr="${X.i}:1"`, shown[1], t('cv_to'))}${rz('r', X.i, !!X.raw, 'cv_reset_r')}</div>`
+        + `<div class="rhint" data-live="cv-rh">${X.bad ? `<span class="e">✕ ${esc(t('cv_badrange'))}</span>` : `<span class="muted">${esc(t(X.raw ? 'cv_byhand' : X.seen ? 'cv_auto_r' : 'cv_auto_r0'))}</span>`}</div></div>`; }
     for (const q of V.ins) {
       if (q.i === V.x) continue;
-      // the slider goes over the range of this input (the one chosen for it when it ran along x, or the one it
-      // covered); a value typed outside widens it
-      const base = q.raw && !q.bad ? q.raw : q.seen ? (q.seen[1] > q.seen[0] ? q.seen : pad(q.seen[0], q.seen[0], 1)) : CV_DEF, [a, z, step] = cvScale(Math.min(base[0], q.val), Math.max(base[1], q.val));
-      s += `<div class="row fcv-row"><label>${esc(t('cv_held'))} ${nm(q)}</label><div class="fcv-f"><input type="range" class="fcv-sl" data-k="cv-s${q.i}" data-cvs="${q.i}" min="${a}" max="${z}" step="${step}" value="${q.val}" aria-label="${esc(q.name)}">`
-        + `<input class="fld mono" data-k="cv-v${q.i}" data-cvv="${q.i}" value="${cvNum(q.val)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(q.name)}">${rz('v', q.i, q.byHand, 'cv_reset_v')}</div>`
+      const [a, z, step] = cvTrack(b, q);
+      s += `<div class="row fcv-row"><label>${esc(t('cv_held'))} ${nm(q)}</label><div class="fcv-f"><div class="fcv-tr">${seen(q, a, z)}<input type="range" class="fcv-sl" data-k="cv-s${q.i}" data-cvs="${q.i}" min="${a}" max="${z}" step="${step}" value="${q.val}" aria-label="${esc(q.name)}"></div>`
+        + `${fld('cv-v' + q.i, `data-cvv="${q.i}"`, q.val, q.name)}${rz('v', q.i, q.byHand, 'cv_reset_v')}</div>`
         + `<div class="rhint" data-live="cv-vh${q.i}"><span class="muted">${esc(q.byHand ? t('cv_byhand') : !q.U ? t('cv_auto_v0') : live ? t('cv_auto_vt', BQ.fmt(S().t, 3)) : t('cv_auto_vend'))}</span></div></div>`;
     }
     return `<div class="fcv">${s}</div>`;
@@ -615,7 +645,8 @@
       const errs = `<div data-live="berr">${unTxt ? `<div class="berr">✕ ${esc(unTxt)}</div>` : ''}${rest.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
       const desc = t('bd_' + b.type).split('\n').map((x) => `<p class="bdesc">${esc(x)}</p>`).join('');
       // (a « Fonction »: its curve, then the settings of the curve, within reach of it, then what the drawing shows)
-      const chr = def.chr || b.type === 'fn' ? `<div data-live="chr">${charPlot(b)}</div>` + (b.type === 'fn' ? fnCurve(b) : '') + `<p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : b.type === 'fn' && +b.p.n > 1 ? 'cv_hint_n' : 'chr_hint'))}${b.type === 'fn' ? ' ' + esc(t('cv_note')) : ''}</p>` : '';
+      const chr = b.type === 'fn' ? `<div data-live="chr">${charPlot(b)}</div>${fnCurve(b)}<p class="muted small">${esc(t('cv_note'))}</p>`
+        : def.chr ? `<div data-live="chr">${charPlot(b)}</div><p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : 'chr_hint'))}</p>` : '';
       const body = EDIT[b.type](b);
       // every value of a block may be a number, a parameter or an expression: said once, with the window that lists what an expression may hold
       const fh = /data-bp="/.test(body) && b.type !== 'fn' && !(b.type === 'src' && b.p.kind === 'formule') ? `<p class="muted small fhint">${esc(t('fld_hint'))} <button class="lnk" data-fxhelp="">${esc(t('fx_open'))}</button></p>` : '';
@@ -724,7 +755,7 @@
     if (!b || s.tab !== 'bloc') return;
     let el;
     if ((el = q('[data-cvx]')) && b.type === 'fn') { const i = +el.dataset.cvx; cvEdit(b, null, (v) => { v.x = i; }); return true; }
-    if ((el = q('[data-cvreset]')) && b.type === 'fn') { const [what, i] = el.dataset.cvreset.split(':'); cvEdit(b, null, (v) => { delete v[what][i]; }); return true; }
+    if ((el = q('[data-cvreset]')) && b.type === 'fn') { cvHold = null; const [what, i] = el.dataset.cvreset.split(':'); cvEdit(b, null, (v) => { delete v[what][i]; }); return true; }
     if ((el = q('[data-kind]'))) { if (el.dataset.kind !== b.p.kind) A.edit(t('act_kind'), () => BL.setSrcKind(b, el.dataset.kind), null, { hard: true }); return true; }
     if ((el = q('[data-ssask]'))) {
       const ask = s.ed.ssAsk; s.ed.ssAsk = null;
@@ -754,6 +785,16 @@
     if (el.dataset.cvr && b.type === 'fn') {       // a bound of the range along x: the other one keeps what it shows
       const [i, side] = el.dataset.cvr.split(':').map(Number), val = cvParse(el.value);
       if (isFinite(val)) { const q = fnView(b).ins[i], cur = (q.raw || q.auto).map((x) => +cvNum(x)); cur[side] = val; cvEdit(b, 'r' + i, (v) => { v.r[i] = cur; }); }
+      return true;
+    }
+    if ((el.dataset.cvs || el.dataset.cvrs) && b.type === 'fn') { const k = b.id + ':' + parseInt(el.dataset.cvs || el.dataset.cvrs, 10); if (!cvHold || cvHold.k !== k) cvHold = { k, a: +el.min, z: +el.max, step: +el.step }; }
+    if (el.dataset.cvrs && b.type === 'fn') {      // a knob of the range along x: it stops one step short of the other
+      const [i, side] = el.dataset.cvrs.split(':').map(Number), q0 = fnView(b).ins[i], cur = q0.range.slice(), step = +el.step;
+      let val = +el.value;
+      if (side === 0 ? val > cur[1] - step : val < cur[0] + step) { val = side === 0 ? cur[1] - step : cur[0] + step; el.value = val; }
+      cur[side] = +val.toPrecision(6);
+      cvEdit(b, 'r' + i, (v) => { v.r[i] = cur; });
+      const f = document.querySelector(`#pbody [data-cvr="${i}:${side}"]`); if (f) f.value = cvNum(val);
       return true;
     }
     if ((el.dataset.cvs || el.dataset.cvv) && b.type === 'fn') {   // the value an input is held at: its slider, or its field
@@ -792,7 +833,8 @@
   panel.on('change', (e) => {
     const A = app(), s = S(), el = e.target, b = A.selBlock();
     if (!b || s.tab !== 'bloc') return;
-    if (el.dataset.bps || el.dataset.cvs || el.dataset.cvv || el.dataset.cvr) { A.endGesture(); return true; }
+    if (el.dataset.cvs || el.dataset.cvrs) { A.endGesture(); if (cvHold) { cvHold = null; A.viewed(); } return true; }   // (the drag is over: the scale is taken again)
+    if (el.dataset.bps || el.dataset.cvv || el.dataset.cvr) { A.endGesture(); return true; }
     if (el.dataset.ssn && b.type === 'ss') {   // a name is taken when the field is left (or Enter), and changed everywhere in the block
       const [w, i] = el.dataset.ssn.split(':'), patch = ssEdit(b, (w === 's' ? 'sn' : 'an') + ':' + i, el.value);
       if (patch) ssApply(b, patch);

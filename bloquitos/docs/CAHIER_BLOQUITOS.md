@@ -1498,20 +1498,32 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   podrían elegirse los rangos: a) de la simulación, b) overwrite, con sliders con textbox?»). Antes solo el
   bloque de **una** entrada mostraba su curva; ahora todos, bajo el título «La curva»:
   - **Una entrada va en el eje x** (botones u1 | u2 | …), las otras quedan **fijas en un valor**.
-  - **Por defecto todo sale de la simulación**: el rango del eje x es el que esa entrada recorrió; una entrada
-    fija vale lo que valía en el instante mostrado (con la barra de animación sigue al cursor; sin ella, el
-    final de la simulación). Sin simulación: rango −2,4…2,4 y valor 1.
-  - **A mano**: el rango, con dos campos «de … a …»; el valor de una entrada fija, con un deslizador (que
-    recorre el rango de esa entrada) y un campo (que acepta un valor fuera de él; se acepta la coma decimal).
-    Cada renglón dice de dónde sale lo que muestra («Rango recorrido durante la simulación», «Su valor en
-    t = 300 s», «Elegido a mano») y el botón **↺** vuelve a la simulación.
-  - El trazo fino es lo que el bloque recorrió (las muestras tal cual: con varias entradas no caen sobre la
-    curva, que es la de un valor de las otras); el punto, con la barra de animación, es el instante mostrado
-    (cae sobre la curva mientras las entradas fijas siguen al cursor).
+  - **Por defecto todo sale de la simulación**: el rango del eje x es el que esa entrada recorrió (con 3 % de
+    margen y **extremos redondos**: 0 … 0,5, no −0,0141 … 0,482); una entrada fija vale lo que valía en el
+    instante mostrado (con la barra de animación sigue al cursor; sin ella, el final de la simulación). Sin
+    simulación: rango −2,4…2,4 y valor 1.
+  - **A mano, cada entrada con su deslizador y sus campos** (pedido de Franco al verlo, 27/12: «no aparece un
+    slider para u1… quizás un slider que se ajuste desde los dos lados, con sus respectivos textboxes»): el
+    rango del eje x, con un deslizador de **dos puntas** y dos campos «de … a …»; el valor de una entrada fija,
+    con un deslizador y un campo. El riel de cada deslizador va de lo recorrido en la simulación más la mitad
+    de su ancho a cada lado (un valor escrito más lejos lo alarga), y **lo recorrido en la simulación está
+    marcado sobre el riel**, en naranja. Mientras se arrastra, la escala del riel no cambia (`cvHold`); una
+    punta se detiene un paso antes de la otra. Se acepta la coma decimal. Bajo cada renglón, de dónde sale lo
+    que muestra («Rango de la simulación», «Valor de la simulación en t = 300 s», «Elegido a mano · ↺ vuelve a
+    la simulación»).
+  - **Leyenda con colores bajo el gráfico**, en lugar de un párrafo (mismo pedido: «la explicación es muy
+    larga y difícil de entender… quizás con color, estilo leyenda»): trazo azul «La función, con u2 = 0,8»
+    (los valores de las entradas fijas; «en t = …» si la fórmula usa el tiempo), trazo naranja «Recorrido
+    durante la simulación» (una franja si el bloque tiene una sola entrada: ahí las muestras caen sobre la
+    curva), punto «El instante mostrado (t = …)» cuando está la barra de animación. Solo figura lo que está
+    dibujado. Con varias entradas las muestras no caen sobre la curva, que es la de un valor de las otras; el
+    punto cae sobre ella mientras las entradas fijas siguen al cursor.
+  - **Graduaciones redondas** en este gráfico (0 · 0,5 · 1…), tantas como entran (`cvTicks`); antes eran los
+    extremos de lo dibujado, con todas sus cifras.
   - **Se guarda con el bloque** (`view: { x, r: { entrada: [de, a] }, v: { entrada: valor } }`, entradas
     contadas desde 0; `BQ.blocks.fnViewFit` lo sanea al abrir un archivo y al cambiar el número de entradas) y
-    entra en deshacer. **No cambia la simulación**: el texto bajo la curva lo dice, y no se vuelve a simular al
-    tocar estos ajustes (`app.viewed`). Una IA puede escribir ese campo en el JSON (`llms.txt`).
+    entra en deshacer. **No cambia la simulación**: una línea bajo los ajustes lo dice («Estos ajustes cambian lo
+    que se mira, no la simulación»), y no se vuelve a simular al tocarlos (`app.viewed`). Una IA puede escribir ese campo en el JSON (`llms.txt`).
   - Las fuentes ya tenían su vista previa y no cambian.
   Probado en `tests/ui.check.js` («the curve of a function of several inputs…»).
 

@@ -138,6 +138,9 @@ function audit(rootSel) {
     for (const o of ctrls) {
       if (o === k || k.e.contains(o.e) || o.e.contains(k.e) || !meet(k.e, k.r, o.e, o.r)) continue;
       if (ctrls.indexOf(o) < ctrls.indexOf(k)) continue;
+      // (the two knobs of a range slider are two sliders laid on one rail, on purpose: allowed only while the
+      // sliders themselves let the pointer through, so that each knob is reached and not the slider above it)
+      if (k.e.type === 'range' && o.e.type === 'range' && k.e.parentElement === o.e.parentElement && k.e.parentElement.classList.contains('two') && css(k.e).pointerEvents === 'none' && css(o.e).pointerEvents === 'none') continue;
       if (loose(widget(k.e, o.e)) || !onTop(k.e, o.e, k.r, o.r)) continue;
       add('overlap', k.e, (k.e.textContent || k.e.type || '').trim().slice(0, 20) + ' over ' + (o.e.textContent || o.e.type || '').trim().slice(0, 20));
     }
