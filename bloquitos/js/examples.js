@@ -843,6 +843,98 @@
     m.ui.plotTab = 'phase';
     return done();
   }
+  function batterie() {
+    const { m, B, W, T, done } = mk(L('Batterie solaire', 'Solar battery', 'Batería solar'));
+    m.params = al([
+      ['% ' + L('Des panneaux, une maison, une batterie — à Papeete', 'Panels, a house, a battery — in Papeete', 'Paneles, una casa, una batería — en Papeete')],
+      ['Pc   = 3', L('puissance crête des panneaux, en kW', 'peak power of the panels, in kW', 'potencia pico de los paneles, en kW')],
+      ['Pm   = 0.4', L('consommation de la maison, en kW', 'consumption of the house, in kW', 'consumo de la casa, en kW')],
+      ['Emax = 10', L('capacité de la batterie, en kW·h', 'capacity of the battery, in kW·h', 'capacidad de la batería, en kW·h')],
+      ['E0   = 5', L('énergie au départ, en kW·h', 'energy at the start, in kW·h', 'energía al inicio, en kW·h')],
+    ]);
+    const pv = B('env', { q: 'pv', city: 'papeete', lat: '-17.5', cloud: '35', date: '2026-06-01', hour: '0', seed: '7', peak: 'Pc' }, 40, 80, { name: 'P_pv', unit: 'kW' });
+    const ld = B('src', { kind: 'constante', C: 'Pm' }, 40, 180, { name: 'P_m', unit: 'kW' });
+    const s = B('sum', { signs: '+-' }, 180, 80, { name: 'P_b', unit: 'kW' });
+    const g = B('gain', { k: '1/3600' }, 260, 80);
+    const it = B('integ', { x0: 'E0', lim: true, lo: '0', hi: 'Emax' }, 370, 80, { name: 'E', unit: 'kW·h' });
+    W(pv, s, 0); W(ld, s, 1); W(s, g); W(g, it);
+    m.plots[0].sigs = [pv.id + ':0', ld.id + ':0', it.id + ':0'];
+    m.sim.tEnd = '259200';
+    T(470, 40, 400, ['Le bilan d\'une batterie', 'The balance of a battery', 'El balance de una batería'], [
+      'La source $P_{pv}$ est une **source météo / énergie** : la production de panneaux de `Pc` kW à Papeete, calculée à partir du 1ᵉʳ juin ($t$ en secondes).\n\nCe que la maison ne consomme pas charge la batterie :\n$$ \\frac{dE}{dt} = \\frac{P_{pv} - P_m}{3600} $$\navec $E$ en kW·h et les puissances en kW. L\'intégrateur est **limité** entre 0 et `Emax` : la batterie ne peut être ni plus que pleine, ni moins que vide.',
+      'The source $P_{pv}$ is a **weather / energy source**: the production of panels of `Pc` kW in Papeete, computed from 1 June ($t$ in seconds).\n\nWhat the house does not use charges the battery:\n$$ \\frac{dE}{dt} = \\frac{P_{pv} - P_m}{3600} $$\nwith $E$ in kW·h and the powers in kW. The integrator is **limited** between 0 and `Emax`: the battery can be neither more than full nor less than empty.',
+      'La fuente $P_{pv}$ es una **fuente de clima / energía**: la producción de paneles de `Pc` kW en Papeete, calculada desde el 1 de junio ($t$ en segundos).\n\nLo que la casa no consume carga la batería:\n$$ \\frac{dE}{dt} = \\frac{P_{pv} - P_m}{3600} $$\ncon $E$ en kW·h y las potencias en kW. El integrador está **limitado** entre 0 y `Emax`: la batería no puede estar ni más que llena ni menos que vacía.',
+    ]);
+    T(40, 262, 410, TRY, [
+      '- Double-cliquez sur la source : sa fenêtre change le site, la date, le ciel — ou la grandeur (vent, température, demande…).\n- « Autre temps » tire d\'autres nuages, avec les mêmes réglages.\n- Avec `Pc = 1.5`, la batterie se vide chaque nuit.\n- Dans cette fenêtre, « 7 jours » règle la durée de la simulation : 604800 s.',
+      '- Double-click the source: its window changes the site, the date, the sky — or the quantity (wind, temperature, demand…).\n- “Other weather” draws other clouds, with the same settings.\n- With `Pc = 1.5` the battery runs empty every night.\n- In that window, “7 days” sets the duration of the simulation: 604800 s.',
+      '- Doble clic en la fuente: su ventana cambia el sitio, la fecha, el cielo — o la magnitud (viento, temperatura, demanda…).\n- «Otro tiempo» sortea otras nubes, con los mismos ajustes.\n- Con `Pc = 1.5`, la batería se vacía cada noche.\n- En esa ventana, «7 días» ajusta la duración de la simulación: 604800 s.',
+    ], { open: false });
+    return done();
+  }
+  function chauffage() {
+    const { m, B, W, T, done } = mk(L('Chauffage et météo', 'Heating and weather', 'Calefacción y clima'));
+    m.params = al([
+      ['% ' + L('Une maison à Montréal, en janvier', 'A house in Montréal, in January', 'Una casa en Montreal, en enero')],
+      ['Tc = 20 [°C]', L('consigne', 'set point', 'consigna')],
+      ['Δ  = 0.5 [K]', L('demi-largeur de l\'hystérésis', 'half-width of the hysteresis', 'semiancho de la histéresis')],
+      ['P  = 6000 [W]', L('puissance de chauffe', 'heating power', 'potencia de calefacción')],
+      ['C  = 8e6 [J/K]', L('capacité thermique de la maison', 'heat capacity of the house', 'capacidad térmica de la casa')],
+      ['G  = 150 [W/K]', L('pertes vers l\'extérieur', 'losses to the outside', 'pérdidas hacia el exterior')],
+      ['T0 = 18 [°C]', L('température au départ', 'temperature at the start', 'temperatura al inicio')],
+    ]);
+    const te = B('env', { q: 'temp', city: 'montreal', lat: '45.5', cloud: '50', date: '2026-01-10', hour: '0', seed: '1' }, 260, 40, { name: 'T_ext', unit: '°C' });
+    const ge = B('gain', { k: 'G' }, 380, 40);
+    const c = B('src', { kind: 'constante', C: 'Tc' }, 40, 140, { name: 'Tc', unit: '°C' });
+    const s1 = B('sum', { signs: '+-' }, 160, 140, { pos: [180, 270], name: 'e', unit: 'K' });
+    const r = B('relay', { uh: 'Δ', ul: '-Δ', yh: '1', yl: '0', init: 'high' }, 260, 140, { name: 'u' });
+    const gp = B('gain', { k: 'P' }, 380, 140, { name: 'Pch', unit: 'W' });
+    const s2 = B('sum', { signs: '+-+' }, 500, 140, { pos: [180, 270, 90] });
+    const gc = B('gain', { k: '1/C' }, 590, 140);
+    const it = B('integ', { x0: 'T0' }, 710, 140, { name: 'T', unit: '°C' });
+    const f = B('gain', { k: 'G' }, 590, 240, { flip: true });
+    W(te, ge); W(ge, s2, 2); W(c, s1, 0); W(s1, r); W(r, gp); W(gp, s2, 0); W(s2, gc); W(gc, it); W(it, f); W(f, s2, 1); W(it, s1, 1, 0, { via: [790, 340] });
+    m.plots[0].sigs = [it.id + ':0', te.id + ':0', gp.id + ':0'];
+    m.sim.tEnd = '259200';
+    T(830, 40, 340, ['Le modèle', 'The model', 'El modelo'], [
+      'La température extérieure $T_{ext}$ est une **source météo / énergie** : Montréal, à partir du 10 janvier ($t$ en secondes ; ici trois jours).\n$$ C\\,\\frac{dT}{dt} = P\\,u - G\\,(T - T_{ext}), \\qquad u \\in \\{0,\\,1\\} $$\nLe thermostat allume le chauffage sous $T_c - \\Delta$ et l\'éteint au-dessus de $T_c + \\Delta$. Plus il fait froid dehors, plus il reste allumé longtemps.',
+      'The outdoor temperature $T_{ext}$ is a **weather / energy source**: Montréal, from 10 January ($t$ in seconds; three days here).\n$$ C\\,\\frac{dT}{dt} = P\\,u - G\\,(T - T_{ext}), \\qquad u \\in \\{0,\\,1\\} $$\nThe thermostat turns the heating on below $T_c - \\Delta$ and off above $T_c + \\Delta$. The colder it is outside, the longer it stays on.',
+      'La temperatura exterior $T_{ext}$ es una **fuente de clima / energía**: Montreal, desde el 10 de enero ($t$ en segundos; aquí tres días).\n$$ C\\,\\frac{dT}{dt} = P\\,u - G\\,(T - T_{ext}), \\qquad u \\in \\{0,\\,1\\} $$\nEl termostato enciende la calefacción por debajo de $T_c - \\Delta$ y la apaga por encima de $T_c + \\Delta$. Cuanto más frío hace afuera, más tiempo queda encendida.',
+    ]);
+    T(40, 370, 320, TRY, [
+      '- Double-cliquez sur $T_{ext}$ : choisissez Papeete, ou le mois de juillet — le chauffage ne s\'allume plus.\n- Mettez `P = 3000` : par grand froid, la maison n\'atteint plus la consigne.\n- Divisez `G` par deux (meilleure isolation) : les cycles s\'allongent.',
+      '- Double-click $T_{ext}$: choose Papeete, or the month of July — the heating no longer turns on.\n- Set `P = 3000`: in very cold weather the house no longer reaches the set point.\n- Halve `G` (better insulation): the cycles get longer.',
+      '- Doble clic en $T_{ext}$: elija Papeete, o el mes de julio — la calefacción ya no se enciende.\n- Ponga `P = 3000`: con mucho frío, la casa ya no alcanza la consigna.\n- Divida `G` por dos (mejor aislación): los ciclos se alargan.',
+    ], { open: false });
+    return done();
+  }
+  function eolien() {
+    const { m, B, W, T, done } = mk(L('Parc éolien et demande', 'Wind farm and demand', 'Parque eólico y demanda'));
+    m.params = al([
+      ['% ' + L('Une petite ville et ses éoliennes, une semaine de janvier', 'A small town and its wind turbines, a week in January', 'Una ciudad pequeña y sus aerogeneradores, una semana de enero')],
+      ['N = 3', L('nombre d\'éoliennes de 2 MW', 'number of 2 MW turbines', 'cantidad de aerogeneradores de 2 MW')],
+    ]);
+    const pd = B('env', { q: 'demand', city: 'paris', lat: '49', cloud: '60', date: '2026-01-10', hour: '0', seed: '1', dem: '5', sens: 'heating' }, 40, 80, { name: 'P_dem', unit: 'MW' });
+    const pw = B('env', { q: 'pwind', unit: 'MW', city: 'paris', lat: '49', date: '2026-01-10', hour: '0', seed: '1', mean: '7', rated: '2000' }, 40, 190, { name: 'P_eol', unit: 'MW' });
+    const gn = B('gain', { k: 'N' }, 160, 190, { name: 'P_parc', unit: 'MW' });
+    const f = B('fn', { f: 'max(u1 - u2, 0)', n: '2' }, 290, 80, { name: 'P_c', unit: 'MW' });
+    const g = B('gain', { k: '1/3600' }, 440, 80);
+    const it = B('integ', { x0: '0' }, 550, 80, { name: 'E_c', unit: 'MW·h' });
+    W(pd, f, 0); W(pw, gn); W(gn, f, 1); W(f, g); W(g, it);
+    m.plots[0].sigs = [pd.id + ':0', gn.id + ':0', f.id + ':0', it.id + ':0'];
+    m.sim.tEnd = '604800';
+    T(320, 152, 560, ['Ce que le vent ne couvre pas', 'What the wind does not cover', 'Lo que el viento no cubre'], [
+      'Deux **sources météo / énergie** : la demande d\'une ville (pointe de 5 MW) et la production d\'une éolienne de 2 MW, multipliée par `N`.\n\nLa centrale d\'appoint fournit ce qui manque, jamais moins que zéro :\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\net son énergie s\'accumule : $E_c = \\int P_c\\,dt$, en MW·h ($t$ en secondes, d\'où le gain 1/3600).',
+      'Two **weather / energy sources**: the demand of a town (peak of 5 MW) and the production of a 2 MW wind turbine, multiplied by `N`.\n\nThe backup plant supplies what is missing, never less than zero:\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\nand its energy adds up: $E_c = \\int P_c\\,dt$, in MW·h ($t$ in seconds, hence the gain 1/3600).',
+      'Dos **fuentes de clima / energía**: la demanda de una ciudad (pico de 5 MW) y la producción de un aerogenerador de 2 MW, multiplicada por `N`.\n\nLa central de respaldo entrega lo que falta, nunca menos que cero:\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\ny su energía se acumula: $E_c = \\int P_c\\,dt$, en MW·h ($t$ en segundos, de ahí la ganancia 1/3600).',
+    ]);
+    T(40, 262, 260, TRY, [
+      '- Balayez `N` de 0 à 6 : l\'énergie d\'appoint baisse, mais de moins en moins — les jours sans vent restent.\n- Double-cliquez sur $P_{eol}$ : un site plus venté (vent moyen 9 m/s), ou « Autre temps ».\n- Dans la fenêtre, « 30 jours » montre un mois entier.',
+      '- Sweep `N` from 0 to 6: the backup energy drops, but less and less — the days without wind remain.\n- Double-click $P_{eol}$: a windier site (mean wind 9 m/s), or “Other weather”.\n- In the window, “30 days” shows a whole month.',
+      '- Barra `N` de 0 a 6: la energía de respaldo baja, pero cada vez menos — los días sin viento siguen ahí.\n- Doble clic en $P_{eol}$: un sitio más ventoso (viento medio 9 m/s), u «Otro tiempo».\n- En la ventana, «30 días» muestra un mes entero.',
+    ], { open: false });
+    return done();
+  }
   const LIST = [
     { id: 'msd', build: msd, title: () => L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador'), desc: () => L('Le schéma-bloc de base : deux intégrateurs, deux retours. Dépassement, ξ et ω₀.', 'The basic block diagram: two integrators, two feedbacks. Overshoot, ξ and ω₀.', 'El esquema básico: dos integradores, dos realimentaciones. Sobreimpulso, ξ y ω₀.') },
     { id: 'rc', build: rc, title: () => L('Circuit RC et créneau', 'RC circuit and square wave', 'Circuito RC y onda cuadrada'), desc: () => L('Un premier ordre : la constante de temps τ = RC, avec des unités électriques.', 'A first-order system: the time constant τ = RC, with electrical units.', 'Un primer orden: la constante de tiempo τ = RC, con unidades eléctricas.') },
@@ -861,6 +953,9 @@
     { id: 'diode', build: diode, title: () => L('Diode et résistance en série', 'Diode and series resistor', 'Diodo y resistencia en serie'), desc: () => L("Le courant dépend de la tension de la diode par une exponentielle, et cette tension dépend du courant : une boucle algébrique non linéaire, résolue par itérations à chaque instant. La résistance ne reçoit que les alternances positives, moins 0,6 V environ.", 'The current depends on the diode voltage through an exponential, and that voltage depends on the current: a non-linear algebraic loop, solved by iterations at every instant. The resistor only gets the positive half-waves, less about 0.6 V.', 'La corriente depende de la tensión del diodo por una exponencial, y esa tensión depende de la corriente: un lazo algebraico no lineal, resuelto por iteraciones en cada instante. La resistencia solo recibe los semiciclos positivos, menos unos 0,6 V.') },
     { id: 'recurrence', build: recurrence, title: () => L('Suite récurrente', 'Recurrence', 'Sucesión recurrente'), desc: () => L('Un schéma purement discret, y[k+1] = a·y[k] + (1 − a)·u[k], tracé en fonction du numéro d\'échantillon k.', 'A purely discrete diagram, y[k+1] = a·y[k] + (1 − a)·u[k], plotted against the sample number k.', 'Un esquema puramente discreto, y[k+1] = a·y[k] + (1 − a)·u[k], trazado en función del número de muestra k.') },
     { id: 'bruit', build: bruitDerivee, title: () => L('Mesure bruitée et dérivée', 'Noisy measurement and derivative', 'Medida con ruido y derivada'), desc: () => L('Une mesure avec du bruit : sa dérivée filtrée comparée à la dérivée exacte du signal. Le compromis du choix de τ.', 'A measurement with noise: its filtered derivative compared with the exact derivative of the signal. The trade-off in choosing τ.', 'Una medida con ruido: su derivada filtrada comparada con la derivada exacta de la señal. El compromiso al elegir τ.') },
+    { id: 'batterie', build: batterie, title: () => L('Batterie solaire', 'Solar battery', 'Batería solar'), desc: () => L('Une source météo / énergie : la production de panneaux à Papeete, moins la consommation, charge une batterie limitée. Trois jours, en secondes.', 'A weather / energy source: the production of panels in Papeete, minus the consumption, charges a limited battery. Three days, in seconds.', 'Una fuente de clima / energía: la producción de paneles en Papeete, menos el consumo, carga una batería limitada. Tres días, en segundos.') },
+    { id: 'chauffage', build: chauffage, title: () => L('Chauffage et météo', 'Heating and weather', 'Calefacción y clima'), desc: () => L('La température extérieure de Montréal en janvier, par une source météo : un thermostat tient la maison à 20 °C, et travaille plus quand il gèle.', 'The outdoor temperature of Montréal in January, from a weather source: a thermostat keeps the house at 20 °C, and works harder when it freezes.', 'La temperatura exterior de Montreal en enero, con una fuente de clima: un termostato mantiene la casa a 20 °C, y trabaja más cuando hiela.') },
+    { id: 'eolien', build: eolien, title: () => L('Parc éolien et demande', 'Wind farm and demand', 'Parque eólico y demanda'), desc: () => L('La demande d\'une ville et la production de N éoliennes sur une semaine : ce qu\'une centrale d\'appoint doit fournir, et son énergie.', 'The demand of a town and the production of N wind turbines over a week: what a backup plant must supply, and its energy.', 'La demanda de una ciudad y la producción de N aerogeneradores en una semana: lo que debe entregar una central de respaldo, y su energía.') },
     { id: 'cafe', build: cafe, title: () => L('Le café qui refroidit', 'Coffee cooling down', 'El café que se enfría'), desc: () => L('Un premier ordre thermique : plus la tasse échange avec la pièce, plus vite le café la rejoint. Trois tasses comparées.', 'A first-order thermal system: the more the cup exchanges with the room, the sooner the coffee reaches its temperature. Three cups compared.', 'Un primer orden térmico: cuanto más intercambia la taza con el ambiente, antes llega el café a su temperatura. Tres tazas comparadas.') },
     { id: 'maison', build: maison, title: () => L('Maison : l\'air et les murs', 'House: the air and the walls', 'Casa: el aire y las paredes'), desc: () => L('Deux températures couplées sur quatre jours. Quand on coupe le chauffage, l\'air chute vite, puis suit la lente descente des murs.', 'Two coupled temperatures over four days. When the heating is switched off, the air drops fast, then follows the slow fall of the walls.', 'Dos temperaturas acopladas en cuatro días. Al cortar la calefacción, el aire cae rápido y después sigue el lento descenso de las paredes.') },
     { id: 'reservoir', build: reservoir, title: () => L('Réservoir qui se vide', 'Tank emptying', 'Tanque que se vacía'), desc: () => L('Le débit de sortie dépend de la racine de la hauteur : non linéaire. Le réservoir se vide en un temps fini, puis un robinet s\'ouvre et un nouvel équilibre s\'établit.', 'The outflow depends on the square root of the level: non-linear. The tank empties in a finite time, then a tap opens and a new balance sets in.', 'El caudal de salida depende de la raíz de la altura: no lineal. El tanque se vacía en un tiempo finito; después se abre una canilla y aparece un nuevo equilibrio.') },
@@ -878,6 +973,7 @@
     { id: 'meca', icon: '⚙️', keys: ['msd', 'ressort', 'pendule', 'frottement', 'deuxblocs', 'deuxmasses'] },
     { id: 'elec', icon: '⚡', keys: ['rc', 'diode', 'contrereaction', 'moteur'] },
     { id: 'therm', icon: '🌡️', keys: ['cafe', 'maison', 'thermostat'] },
+    { id: 'ener', icon: '☀️', keys: ['batterie', 'chauffage', 'eolien'] },
     { id: 'fluid', icon: '💧', keys: ['communicants', 'reservoir', 'niveau'] },
     { id: 'filt', icon: '〰️', keys: ['passebas', 'passebas2', 'passebande', 'bruit'] },
     { id: 'regul', icon: '🎯', keys: ['pi', 'tempsmort', 'echantillonne'] },

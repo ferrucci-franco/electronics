@@ -127,5 +127,15 @@ for (const [w, n] of [['1/Ω', 'S'], ['A/V', 'S'], ['1/F', 'F⁻¹'], ['1/H', 'H
   ok(`${w} is named ${n}, which can be written back`, nm === n && !back.err && BQ.expr.dimEq(back.d, r.d) && near(back.f, 1), nm);
 }
 
+// --- the special sources (weather and energy): numbers, in the unit written on the block
+{
+  const r = run('', [['s', 'env', { q: 'pv' }, 'kW'], ['g', 'gain', { k: '1/3600' }, '', 's'], ['e', 'integ', {}, '', 'g']]);
+  ok('a PV source: nothing to complain about, shown as it is computed', r.R.warns.length === 0 && r.of('s').conv === 1, [r.codes, r.of('s')]);
+  const t = run('', [['s', 'env', { q: 'temp' }, '°C'], ['c', 'src', { kind: 'constante', value: '20' }, '°C'], ['d', 'sum', { signs: '+-' }, '', 'c', 's']]);
+  ok('a difference between a set point in °C and the outdoor temperature: nothing to say', t.R.warns.length === 0, t.codes);
+  const c = check(BQ, JSON.stringify(model('', [['s', 'env', { q: 'wind' }, ''], ['g', 'gain', { k: '2' }, '', 's']])));
+  ok('check: a diagram with such a source is right, and its signal has the unit of the quantity', c.ok && c.signals[0].unit === 'm/s' && c.signals[0].max > 0, [c.errors, c.signals]);
+}
+
 console.log(fails ? `${fails} FAILED of ${count}` : `units of the signals: ${count} checks passed`);
 process.exit(fails ? 1 : 0);

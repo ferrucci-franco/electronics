@@ -18,6 +18,7 @@ const SITE = 'https://ferrucci-lab.com/bloquitos/';
 /** type -> [ports, when they are not simply those of the default block ; what it does] */
 const NOTES = {
   src: ['0 > 1', 'source: see the kinds below'],
+  env: ['0 > 1', 'weather or energy of a site, as a function of time: the quantity is `q`; see the quantities below'],
   sum: ['n > 1', 'one sign per input: `"signs": "+-"` has two inputs, `"++-"` three'],
   gain: [null, 'y = k·u'],
   prod: [null, 'y = in0 · in1'],
@@ -71,9 +72,40 @@ function sourcesTable() {
   for (const k of BL.SRC_KINDS) rows.push(`| \`${k}\` | ${defs(BL.SRC_DEF[k])} | ${SRC_NOTES[k] || '?'} |`);
   return rows.join('\n');
 }
+// what a special source gives, by quantity, and what each of its fields is
+const ENV_NOTES = {
+  temp: 'outdoor air temperature: the season, day and night, the weather from one day to the next',
+  ghi: 'solar irradiance on a horizontal plane: the path of the sun for the latitude and the date, and the clouds',
+  pv: 'power of a photovoltaic installation of `peak` kW: tilted panels, their heating, the losses, the limit of the inverter',
+  wind: 'wind speed at hub height: calm and windy days, gusts, a windier season (winter of the hemisphere of `lat`)',
+  pwind: 'power of a wind turbine of `rated` kW: the wind speed through its power curve',
+  demand: 'electricity demand of a city or a country, of peak `dem` MW: hours of the day, week and weekend, heating and cooling with the temperature',
+};
+const ENV_FIELD_NOTES = {
+  lat: 'latitude of the site (south: negative)', cloud: 'share of cloudy sky', hour: 'hour of the start (local solar time)', seed: 'seed of the random weather: same seed, same weather',
+  tMean: 'mean temperature of the year (empty: from the latitude)', tSwing: 'summer – winter swing, ± (empty: from the latitude)', tRange: 'day – night range (empty: from the latitude)',
+  peak: 'peak power of the panels', tilt: 'tilt of the panels, facing the equator (empty: from the latitude)', inv: 'power of the inverter, in % of the peak power', loss: 'losses of the installation', gam: 'effect of the temperature of the cells on the power', noct: 'temperature of the cells in normal operation (NOCT)',
+  mean: 'mean wind speed of the year', k: 'Weibull shape of the wind speeds', rated: 'rated power of the turbine', vin: 'cut-in wind speed', vr: 'rated wind speed', vout: 'cut-out wind speed',
+  dem: 'peak of the demand', growth: 'growth of the demand per year',
+};
+function envTable() {
+  const rows = ['| q | output | fields it reads, beside the site | default name | meaning |', '|---|---|---|---|---|'];
+  for (const q of BL.ENV_Q) {
+    const U = BL.ENV_UNITS[q], own = BL.ENV_FIELDS[q].map((f) => '`' + f[0] + '`').concat(q === 'demand' ? ['`sens`', '`hol`'] : []).join(', ') || '—';
+    rows.push(`| \`${q}\` | ${U[0][0]}${U.length > 1 ? ' (or, with `unit`: ' + U.slice(1).map((u) => u[0]).join(', ') + ')' : ''} | ${own} | \`${BL.ENV_NAME[q]}\` | ${ENV_NOTES[q]} |`);
+  }
+  rows.push('', '| field | default | allowed | in | meaning |', '|---|---|---|---|---|');
+  const seen = new Set();
+  for (const q of BL.ENV_Q) for (const [k, lo, hi] of BL.ENV_SITE.concat(BL.ENV_FIELDS[q])) {
+    if (seen.has(k)) continue; seen.add(k);
+    const size = k === 'peak' || k === 'rated' || k === 'dem';
+    rows.push(`| \`${k}\` | ${val(BL.ENV_DEF[k])} | ${lo} to ${hi} | ${size ? BL.envFieldUnit(k === 'peak' ? 'pv' : k === 'rated' ? 'pwind' : 'demand', k) : BL.envFieldUnit(q, k) || '—'} | ${ENV_FIELD_NOTES[k] || '?'} |`);
+  }
+  return rows.join('\n');
+}
 function build(date) {
   const tpl = fs.readFileSync(path.join(__dirname, 'llms.template.md'), 'utf8');
-  const parts = { SITE, DATE: date, BLOCKS: blocksTable(), SOURCES: sourcesTable(), FUNCTIONS: '`' + Object.keys(BQ.expr.FN).join(' ') + '`' };
+  const parts = { SITE, DATE: date, BLOCKS: blocksTable(), SOURCES: sourcesTable(), ENV: envTable(), FUNCTIONS: '`' + Object.keys(BQ.expr.FN).join(' ') + '`' };
   return tpl.replace(/\{\{([A-Z]+)\}\}/g, (m, k) => { if (!(k in parts)) throw new Error('llms: no part « ' + k + ' »'); return parts[k]; });
 }
 /** The date written in the guide is that of its last change: the one already there is kept while nothing else moves. */
@@ -88,4 +120,4 @@ if (require.main === module) {
   if (process.argv.includes('--check')) { if (c.text !== c.old) { console.error('llms.txt is not up to date: run node tools/llms.js'); process.exit(1); } console.log('llms.txt is up to date'); }
   else { fs.writeFileSync(c.file, c.text); console.log('llms.txt written: ' + c.text.length + ' characters'); }
 }
-module.exports = { build, current, NOTES, SRC_NOTES, SITE };
+module.exports = { build, current, NOTES, SRC_NOTES, ENV_NOTES, ENV_FIELD_NOTES, SITE };

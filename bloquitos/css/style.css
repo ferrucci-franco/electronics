@@ -969,3 +969,50 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
 .tourring{position:fixed; z-index:27; pointer-events:none; border:3px solid var(--accent); border-radius:12px; animation:tourpulse 1.3s ease-in-out infinite}
 @keyframes tourpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent)} 50%{box-shadow:0 0 0 7px color-mix(in srgb, var(--accent) 12%, transparent)}}
 @media (prefers-reduced-motion:reduce){ .tourring{animation:none} .tour{transition:none} }
+
+/* ---------------------------------------------------------------------------------------------------
+   Special sources (js/envwin.js): the window where the weather and the energy of a site are set, and what
+   the « Bloc » tab shows of one
+   --------------------------------------------------------------------------------------------------- */
+.modal.envm .mbox{width:min(760px, 100%)}
+.envq{display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; margin-bottom:8px}
+.envq button{display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:4px; border:1px solid var(--line); background:var(--card); border-radius:11px; padding:8px 3px 6px; min-height:64px; font-size:12px; line-height:1.15; color:var(--muted); text-align:center}
+.envq button svg path, .envopen svg path{fill:none; stroke:currentColor; stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round}
+.envq button.on{border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:700}
+.envq button span{max-width:100%; overflow-wrap:anywhere}
+.ewdesc{margin:2px 0 8px; font-size:13.5px; color:var(--muted)}
+.envplot .mln{stroke-width:1.6}
+.envplot .mgd{opacity:.22}
+.envspan{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; margin-top:6px}
+.envstats{display:flex; flex-wrap:wrap; gap:2px 14px; margin-top:4px; font-size:12.5px; font-variant-numeric:tabular-nums}
+.envstats i{font-style:normal; color:var(--muted)} .envstats b{font-weight:600}
+.envsim{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; margin:10px 0 2px; padding:7px 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); font-size:13px}
+.envsim.short{border-color:var(--warn); background:var(--warn-bg)}
+.envsim > span{flex:1 1 220px; min-width:0}
+.ewsec{margin-top:12px; padding-top:10px; border-top:1px solid var(--line)}
+.ewsec h3{margin:0 0 6px; font-size:14px}
+.ewsec > p{margin:0 0 6px}
+.ewgrid{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px 14px; align-items:start}
+.ewchips{grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:5px}
+.ewchips button{border:1px solid var(--line); background:var(--card); border-radius:999px; padding:5px 11px; min-height:30px; font-size:13px; color:var(--fg)}
+.ewchips button.on{border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:700}
+.ewf{display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; min-width:0}
+.ewf.wide{grid-column:1 / -1}
+.ewf > label{flex:1 0 100%; font-size:12.5px; color:var(--muted)}
+.ewf .rf{flex:1 1 100%}
+.ewf .fld{flex:1 1 0; min-width:0; width:auto}
+.ewf .un{flex:none; min-width:28px; color:var(--muted); font-size:12.5px}
+.ewf.err .fld{border-color:var(--err); background:var(--err-bg)}
+.ewf .ewsl{flex:1 0 100%; width:100%; margin:2px 0 0; accent-color:var(--accent)}
+.ewf.chk{align-self:center; gap:8px; flex-wrap:nowrap}
+.ewf.chk span{font-size:13px}
+.seg.wrap{flex-wrap:wrap}
+.ewmore{font-weight:600}
+.ewmore + .ewgrid{margin-top:8px}
+.ewnote{margin:12px 0 0}
+.envopen{display:inline-flex; align-items:center; gap:8px}
+.envpanel{margin-bottom:6px}
+@media (max-width:560px){
+  .envq{grid-template-columns:repeat(3, 1fr)}
+  .ewgrid{grid-template-columns:minmax(0, 1fr)}
+}

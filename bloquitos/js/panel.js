@@ -161,8 +161,8 @@
     }
     return u;
   };
-  panel.blockLabel = (b) => (b.name ? D.dispName(b.name) + ' · ' : '') + t(b.type === 'src' ? 'src_' + b.p.kind : 'bt_' + b.type);
-  panel.blockLabelHTML = (b) => (b.name ? D.nameHTML(b.name) + ' · ' : '') + esc(t(b.type === 'src' ? 'src_' + b.p.kind : 'bt_' + b.type));
+  panel.blockLabel = (b) => (b.name ? D.dispName(b.name) + ' · ' : '') + t(BQ.blocks.labelKey(b.type, b.p));
+  panel.blockLabelHTML = (b) => (b.name ? D.nameHTML(b.name) + ' · ' : '') + esc(t(BQ.blocks.labelKey(b.type, b.p)));
   /** A translated sentence with a name in it, as markup: the sentence is escaped, the name comes with its index. */
   /** A formula in LaTeX, rendered by KaTeX (js/vendor/katex, the copy the other apps of the site use). display:
    *  on its own line. plain: what to show if KaTeX is not there. */

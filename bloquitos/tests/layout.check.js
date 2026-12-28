@@ -289,9 +289,13 @@ const SCREENS = [
   ['sheet: small', async (pg) => { await pg.evaluate(() => { BQ.app.S.sheet = 'min'; BQ.app.refresh(); }); }, 'body'],
   ['sheet: full', async (pg) => { await pg.evaluate(() => { BQ.app.S.sheet = 'full'; BQ.app.S.tab = 'params'; BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.sheet = 'half'; BQ.app.refresh(); })],
   ['dark theme', async (pg) => { await ex(pg, 4); await pg.evaluate(() => { document.documentElement.classList.remove('light'); document.documentElement.classList.add('dark'); BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { document.documentElement.classList.remove('dark'); document.documentElement.classList.add('light'); BQ.app.refresh(); })],
+  // the special sources (js/envwin.js): the window of one, with every setting, and the word about a short simulation
+  ['window: a weather source (PV, a week)', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(A.blank()); const b = A.addBlock('env', { q: 'pv' }, 80, 80); A.S.model.sim.tEnd = '604800'; A.S.sel = [{ b: b.id }]; A.S.ed.envMore = false; A.changed({ hard: true }); BQ.envwin.open(b.id); }); await pg.waitForTimeout(200); }, '#mbox'],
+  ['window: a weather source, every setting (demand, a month)', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(A.blank()); const b = A.addBlock('env', { q: 'demand', hol: true }, 80, 80); A.S.model.sim.tEnd = '2592000'; A.S.sel = [{ b: b.id }]; A.S.ed.envMore = true; A.changed({ hard: true }); BQ.envwin.open(b.id); }); await pg.waitForTimeout(200); }, '#mbox'],
+  ['window: a weather source, a simulation too short and a value that is wrong (wind turbine)', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(A.blank()); const b = A.addBlock('env', { q: 'pwind', unit: 'MW', mean: '-3', rated: 'undefined_name' }, 80, 80); A.S.sel = [{ b: b.id }]; A.S.ed.envMore = true; A.changed({ hard: true }); BQ.envwin.open(b.id); }); await pg.waitForTimeout(200); }, '#mbox', async (pg) => pg.evaluate(() => { BQ.app.S.ed.envMore = false; })],
 ];
 /* the editor of every block of the palette */
-const NBLOCKS = 33;
+const NBLOCKS = 39;
 for (let i = 0; i < NBLOCKS; i++) SCREENS.push(['block editor ' + i, async (pg) => {
   if (i === 0) pg._ids = await allBlocks(pg);
   if (pg._ids.length !== NBLOCKS) throw new Error('the palette has ' + pg._ids.length + ' blocks: update NBLOCKS');

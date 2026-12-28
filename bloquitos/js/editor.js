@@ -86,6 +86,7 @@
     }
     if (b.type === 'integ' && !(BQ.blocks.isNum(b.p.x0) && +b.p.x0 === 0)) { const v = num(b.p.x0); return v ? { svg: D.nameSVG(b.name || 'x') + esc('(0) = ' + BQ.fmt(v.s)) } : ''; }
     if (b.type === 'src') return t('src_' + b.p.kind) + (b.p.one ? ' ×1' : '');
+    if (b.type === 'env') return t('env_' + BQ.blocks.envQ(b.p));
     return '';
   }
   /** What a wire from → to must go around, or better not touch (js/draw.js, wirePath). id: the wire itself. */
@@ -264,7 +265,7 @@
     const ib = (act, sign, key, tip) => `<button data-ctx="${act}" title="${esc(t(key) + (tip || ''))}" aria-label="${esc(t(key))}">${sign}<i class="lb"> ${esc(t(key))}</i></button>`;
     const turn = ib('rot', '⟳', 'ctx_rot', ' (R)') + ib('flip', '⇋', 'ctx_flip', ' (F)'), dup = ib('dup', '⧉', 'ctx_dup'), del = ib('del', '🗑', 'ctx_del');
     const set = A.settingsShown() ? '' : btn('set', '⚙ ' + esc(t('ctx_set')), t('ctx_set'));
-    if (s.place) h = `<span>${esc(t('ctx_place', t(s.place.type === 'src' ? 'src_' + s.place.preset.kind : 'bt_' + s.place.type)))}</span>` + turn + btn('cancel', '✕', t('cancel'));
+    if (s.place) h = `<span>${esc(t('ctx_place', t(BQ.blocks.labelKey(s.place.type, s.place.preset))))}</span>` + turn + btn('cancel', '✕', t('cancel'));
     else if (s.connect) h = `<span>${esc(t(s.connect.from ? 'ctx_conn_from' : 'ctx_conn_to'))}</span>` + btn('cancel', esc(t('cancel')));
     else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.some((x) => x.b) ? turn : '') + dup + del;
     else if (A.selBlock()) h = set + turn + dup + del;
@@ -433,6 +434,7 @@
     if (!keep) s.place = null;
     A.renderPalette();
     A.changed({ hard: true });
+    if (b.type === 'env' && !keep) BQ.envwin.open(b.id);          // (a special source is set in its window)
   }
   const hitOf = (el) => {
     if (!el || !el.closest) return {};
@@ -750,7 +752,7 @@
         // (the instants of the touches themselves: on a slow phone the redraw after the first one delays the second)
         const now = e && e.timeStamp ? e.timeStamp : performance.now(), dbl = lastBlk && lastBlk.id === h.b && now - lastBlk.t < 420;
         lastBlk = dbl ? null : { id: h.b, t: now };
-        if (dbl) A.openBlock(h.b, !g.touch); else A.select({ b: h.b }, { keepTab: A.phone() });              // (on a phone the panel does not come up by itself)
+        if (dbl) { A.openBlock(h.b, !g.touch); if (A.block(h.b).type === 'env') BQ.envwin.open(h.b); } else A.select({ b: h.b }, { keepTab: A.phone() });              // (on a phone the panel does not come up by itself)
       }
       return;
     }

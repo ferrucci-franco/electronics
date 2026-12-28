@@ -91,6 +91,10 @@ Sources (`"type": "src"`), by `kind`. Every field of the kind has a default:
 
 {{SOURCES}}
 
+Weather and energy of a site (`"type": "env"`), by `q`: synthetic series, realistic but not measurements, computed from the instant. `t = 0` is the day `date` (`"2026-06-01"`: year-month-day) at the hour `hour`, in local solar time, and `t` is in seconds: give `sim.tEnd` in seconds (one day is 86400, a week 604800). Two `env` blocks with the same `lat`, `cloud`, `date`, `hour` and `seed` live the same weather (the PV production follows the irradiance, the demand follows the temperature). `city` is only a label of the window (`papeete`, `singapore`, `capeTown`, `buenosAires`, `montreal`, `paris`, `stockholm`, or `""`): the site is `lat`, `cloud` and the climate. The `"unit"` written on the block is the unit of the output: the first of its list when you write none, and the numbers follow when you write another one of the list (`"unit": "MW"` on a `pv` gives megawatts). The sizes (`peak`, `rated`, `dem`) stay in the unit of their line below. `sens` (demand) is what follows the temperature: `"heating"`, `"cooling"`, `"both"` or `"mild"`; `hol: true` adds public holidays. A field takes a number, a parameter or an expression, like every value.
+
+{{ENV}}
+
 ### State equations in one block (`ss`)
 
 The quickest way to write a whole non-linear system. Inputs and outputs are the ports, in the order written.

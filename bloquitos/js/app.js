@@ -40,8 +40,8 @@
   app.block = (id) => S.model.blocks.find((b) => b.id === id);
   app.newId = (p) => (p || 'b') + (S.model.nid++);
   /** A short name for a new signal, unique in the diagram: u, u2…; x, x2…; e, e2…; y, y2… */
-  app.autoName = (type) => {
-    const base = type === 'src' ? 'u' : type === 'integ' ? 'x' : type === 'sum' ? 'e' : 'y';
+  app.autoName = (type, p) => {
+    const base = type === 'src' ? 'u' : type === 'env' ? BQ.blocks.ENV_NAME[BQ.blocks.envQ(p || {})] : type === 'integ' ? 'x' : type === 'sum' ? 'e' : 'y';
     const used = new Set(S.model.blocks.map((b) => b.name));
     for (let i = 1; ; i++) { const n = base + (i > 1 ? i : ''); if (!used.has(n)) return n; }
   };
@@ -49,8 +49,8 @@
     const b = BQ.blocks.create(type, preset);
     b.id = app.newId();
     b.x = Math.round(x / 10) * 10; b.y = Math.round(y / 10) * 10;
-    b.flip = false; b.unit = '';
-    b.name = type === 'ss' ? '' : app.autoName(type);
+    b.flip = false; b.unit = type === 'env' ? BQ.blocks.envUnit(b.p)[0] : '';
+    b.name = type === 'ss' ? '' : app.autoName(type, b.p);
     S.model.blocks.push(b);
     return b;
   };
@@ -194,7 +194,7 @@
     return r.sys.signals.map((s) => {
       const b = app.block(s.block), u = !s.hidden && s.k === 0 ? app.unitInfo(s.block) : null;
       // conv: the number computed (SI) × conv is the number shown, in the unit written on the block. auto: the unit found
-      return { key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), idx: s.idx, block: s.block, hidden: s.hidden, name: s.name || (b ? t('bt_' + (b.type === 'src' ? 'src' : b.type)) : '?'), unit: s.unit || '', conv: u ? u.conv : 1, auto: u ? u.auto : '' };
+      return { key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), idx: s.idx, block: s.block, hidden: s.hidden, name: s.name || (b ? t('bt_' + (b.type === 'src' || b.type === 'env' ? 'src' : b.type)) : '?'), unit: s.unit || '', conv: u ? u.conv : 1, auto: u ? u.auto : '' };
     });
   };
   /** The units of the diagram as it is now (null when « Check the units » is off): of a block, its findings */
@@ -247,6 +247,7 @@
     BQ.panel.render(o.hard ? {} : { soft: true });
     BQ.plots.render();
     app.renderHeader();
+    if (BQ.envwin) BQ.envwin.refresh();
     clearTimeout(saveT);
     saveT = setTimeout(app.store, 300);
   };
@@ -372,7 +373,7 @@
       if (it.note) return BQ.notes.paletteHTML();
       const { type, preset } = it, b = Object.assign(BQ.blocks.create(type, preset), { x: 0, y: 0, id: 'pal' });
       const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w), why = find ? BQ.search.why(it) : '';   // (found by a function written in it: said)
-      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type) + (why ? ' — ' + why : ''))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(type === 'src' ? 'src_' + preset.kind : 'bt_' + type))}</span></button>`;
+      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(BQ.blocks.labelKey(type, preset)) + (why ? ' — ' + why : ''))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(BQ.blocks.labelKey(type, preset)))}</span></button>`;
     }).join('');
     app.fixStrip();
   };
@@ -963,7 +964,7 @@
       };
       const up = (ev) => {
         window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
-        if (made) { S.tab = 'bloc'; app.changed({ hard: true }); return; }
+        if (made) { S.tab = 'bloc'; app.changed({ hard: true }); if (made.type === 'env') BQ.envwin.open(made.id); return; }
         // (the finger scrolled the palette, or slid away: nothing is added)
         if (ev.type === 'pointercancel' || Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) return;
         // a tap: the block is chosen; it is put down where the user clicks on the diagram (a second tap lets it go)

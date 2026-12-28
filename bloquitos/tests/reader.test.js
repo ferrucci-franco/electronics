@@ -50,6 +50,7 @@ const CASES = [
   ['rd_type', base([{ id: 'u', type: 'step', x: 0, y: 0 }]), (r) => r.model.blocks.length === 0],
   ['rd_dup', base([{ id: 'g', type: 'gain', x: 0, y: 0 }, { id: 'g', type: 'integ', x: 0, y: 0 }]), (r) => r.model.blocks.length === 1 && r.model.blocks[0].type === 'gain'],
   ['rd_kind', base([{ id: 'u', type: 'src', x: 0, y: 0, p: { kind: 'sine', A: '2' } }]), (r) => r.model.blocks[0].p.kind === 'echelon' && r.model.blocks[0].p.after === '1' && r.finds.length === 1],
+  ['rd_envq', base([{ id: 'u', type: 'env', x: 0, y: 0, p: { q: 'rain', lat: '12' } }]), (r) => r.model.blocks[0].p.q === 'temp' && r.model.blocks[0].p.lat === '12' && r.model.blocks[0].unit === '°C' && r.finds.length === 1],
   ['rd_param', base([{ id: 'g', type: 'gain', x: 0, y: 0, p: { k: '2', gain: '3' } }]), (r) => r.model.blocks.length === 1 && r.finds[0].args[2] === 'gain'],
   ['rd_param', base([{ id: 'u', type: 'src', x: 0, y: 0, p: { kind: 'echelon', amplitude: '3' } }]), (r) => /t0, before, after/.test(r.finds[0].args[3])],
   ['rd_xy', base([{ id: 'g', type: 'gain' }, { id: 'h', type: 'gain', x: 'a', y: 3 }]), (r) => r.model.blocks.every((b) => isFinite(b.x) && isFinite(b.y)) && r.model.blocks[0].x !== r.model.blocks[1].x && r.finds.length === 2],
@@ -101,6 +102,28 @@ ok('the code of a link', RD.linkCode('look: https://ferrucci-lab.com/bloquitos/#
   ok('check, as a command: the errors, exit code 1', r2.status === 1 && /^ERROR/m.test(r2.stdout) && !/\nOK\n/.test(r2.stdout), [r2.status, r2.stdout.slice(0, 300)]);
   ok('check, as a command: --json', r3.status === 0 && JSON.parse(r3.stdout).ok === true);
   fs.rmSync(d, { recursive: true, force: true });
+}
+
+// --- a special source (weather, energy) written by someone else
+{
+  const rd = (b) => RD.read(clone(base([Object.assign({ id: 'u', x: 0, y: 0 }, b)])));
+  const a = rd({ type: 'env', p: { q: 'pv', peak: 3, lat: -17.5 } });
+  ok('env: completed with its defaults, numbers made texts, the unit of the quantity written', a.finds.length === 0 && a.model.blocks[0].p.peak === '3' && a.model.blocks[0].p.lat === '-17.5' && a.model.blocks[0].p.cloud === '60' && a.model.blocks[0].p.hol === false && a.model.blocks[0].unit === 'kW', a);
+  const b = rd({ type: 'env', unit: 'MW', p: { q: 'pv' } });
+  ok('env: a unit of its list written on the block is the unit of its numbers', b.finds.length === 0 && b.model.blocks[0].p.unit === 'MW' && b.model.blocks[0].unit === 'MW');
+  const c = rd({ type: 'env', p: { q: 'temp', unit: 'K' } });
+  ok('env: « unit » among its parameters is written on the block', c.model.blocks[0].unit === 'K');
+  const d = rd({ type: 'env', p: { q: 'wind', speed: '9' } });
+  ok('env: a parameter it does not have is said, with those it has', d.finds.length === 1 && d.finds[0].code === 'rd_param' && d.finds[0].args[1] === 'env wind' && /mean/.test(d.finds[0].args[3]), d.finds);
+  const e = rd({ type: 'env' });
+  ok('env: with nothing, the outdoor temperature in Paris', e.finds.length === 0 && e.model.blocks[0].p.q === 'temp' && e.model.blocks[0].unit === '°C');
+  const m = base([{ id: 's', type: 'env', x: 0, y: 0, name: 'P_pv', p: { q: 'pv', peak: '3' } }, { id: 'g', type: 'gain', x: 120, y: 0, p: { k: '1/3600' } }, { id: 'e', type: 'integ', x: 240, y: 0, name: 'E', unit: 'kW·h' }], [{ from: ['s', 0], to: ['g', 0] }, { from: ['g', 0], to: ['e', 0] }]);
+  m.sim.tEnd = '86400';
+  const k = check(BQ, JSON.stringify(m));
+  ok('check: a day of PV production, its energy between 1 and 30 kW·h', k.ok && k.signals.find((s) => s.name === 'E').end > 1 && k.signals.find((s) => s.name === 'E').end < 30 && k.stats.tEnd === 86400, [k.errors, k.warnings, k.signals]);
+  m.blocks[0].p.lat = '95';
+  const bad = check(BQ, JSON.stringify(m));
+  ok('check: a latitude that is not one is an error, in words', !bad.ok && /between -66 and 66/.test(bad.errors.join(' ')), bad.errors);
 }
 
 console.log(fails ? `${fails} FAILED of ${count}` : `reader: ${count} checks passed`);

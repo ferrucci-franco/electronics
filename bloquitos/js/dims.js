@@ -143,6 +143,8 @@
         }
         return null;
       },
+      // a special source gives numbers: the unit written on the block (set with its quantity) says what they are
+      env: () => W(),
       sum: (b, cx) => { let v = null; for (let i = 0; i < BL.nin(b); i++) v = uni(v, cx.in(i)); return v; },
       gain: (b, cx) => mul(cx.P('k'), cx.in(0), 1),
       prod: (b, cx) => mul(cx.in(0), cx.in(1), 1),

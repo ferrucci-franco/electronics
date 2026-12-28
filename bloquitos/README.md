@@ -23,6 +23,8 @@ los tests.
 | `js/units.js` | Unidades: analizador de unidades compuestas, catálogo por dominio, buscador |
 | `js/params.js` | El texto de Paramètres: `nom = valeur [unité]  % commentaire`, errores y correcciones |
 | `js/blocks.js` | Catálogo de bloques: parámetros, puertos y comportamiento (`sim`) |
+| `js/weather.js` | Fuentes especiales: temperatura exterior, irradiancia, producción PV, viento, producción eólica y demanda eléctrica de un sitio, como funciones del instante. Son los modelos del generador de datos de unditas (`timeseries-explorer/src/generator/energy/`), con los mismos números bit a bit (`tests/weather.test.js`) |
+| `js/envwin.js` | La ventana donde se configura una fuente especial (magnitud, ciudad o latitud, fecha de inicio, tamaño de la instalación, vista previa en días, duración de la simulación) y lo que muestra de ella la pestaña Bloc |
 | `js/engine.js` | Compilación del esquema, integración (Dormand–Prince 5(4), Radau IIA 5 para sistemas rígidos, RK4, Euler) con eventos, linealización, medidas |
 | `js/eig.js` | Valores propios (tomado de `circuit-simulator/js/transient.js`) |
 | `js/i18n.js` | Textos FR · EN · ES y formato de los números |

@@ -8,6 +8,7 @@
   'use strict';
   const BQ = root.BQ = root.BQ || {};
   if (typeof require !== 'undefined' && !BQ.params) require('./params.js');
+  if (typeof require !== 'undefined' && !BQ.weather) require('./weather.js');
   const E = BQ.expr;
   const TWO_PI = 2 * Math.PI;
   const firstAfter = (a, T, t) => (t < a - 1e-12 * Math.max(1, Math.abs(a)) ? a : a + (Math.floor((t - a) / T + 1e-9) + 1) * T);
@@ -208,6 +209,96 @@
     const f = sh.f, df = sh.df;
     // a kind that jumps (step, square, pulse, a sine that does not start at zero) has no derivative there
     return { pc: kind === 'constante', nodif: 'derjump', out: (c) => { y[o] = f(c.t); }, dif: df && !sh.jump ? () => ({ f: (c) => df(c.t), deps: [] }) : null };
+  }
+
+  // ---------------------------------------------------------------------------------------------------
+  // Special sources: the weather and the energy of a site (js/weather.js), a block « env ». Its quantity is p.q;
+  // the site (a city, or a latitude and a climate), the start (a date and an hour: t = 0 is that instant, t in
+  // seconds) and the seed are shared by the quantities, so that two blocks with the same ones give one weather.
+  // ---------------------------------------------------------------------------------------------------
+  const ENV_Q = ['temp', 'ghi', 'pv', 'wind', 'pwind', 'demand'];
+  const ENV_DEF = {
+    q: 'temp', unit: '', city: 'paris', lat: '49', cloud: '60', date: '2026-06-01', hour: '0', seed: '1', tMean: '', tSwing: '', tRange: '',
+    peak: '5', tilt: '', inv: '90', loss: '14', gam: '-0.4', noct: '45',
+    mean: '7', k: '2', rated: '2000', vin: '3', vr: '12', vout: '25',
+    dem: '1500', sens: 'heating', growth: '1', hol: false,
+  };
+  // the units a quantity can be given in: [unit, what the model's number is multiplied by, what is added]. The
+  // first is the one the model works in (and the unit its own sizes are typed in: kW of panels, MW of peak…).
+  const ENV_UNITS = {
+    temp: [['°C', 1, 0], ['K', 1, 273.15]], ghi: [['W/m²', 1, 0], ['kW/m²', 1e-3, 0]], pv: [['kW', 1, 0], ['W', 1e3, 0], ['MW', 1e-3, 0]],
+    wind: [['m/s', 1, 0], ['km/h', 3.6, 0]], pwind: [['kW', 1, 0], ['W', 1e3, 0], ['MW', 1e-3, 0]], demand: [['MW', 1, 0], ['GW', 1e-3, 0], ['kW', 1e3, 0], ['W', 1e6, 0]],
+  };
+  const ENV_NAME = { temp: 'T_ext', ghi: 'G', pv: 'P_pv', wind: 'v', pwind: 'P_eol', demand: 'P_dem' };
+  // what each quantity reads, beside the site: [key, lowest, highest] (a number or a parameter; '' = by default)
+  const ENV_SITE = [['lat', -66, 66], ['cloud', 0, 100], ['hour', 0, 24], ['seed', 0, 4294967295], ['tMean', -15, 32], ['tSwing', 0, 25], ['tRange', 2, 18]];
+  const ENV_FIELDS = {
+    temp: [], ghi: [],
+    pv: [['peak', 0, 1e6], ['tilt', 0, 90], ['inv', 10, 200], ['loss', 0, 50], ['gam', -1, 0], ['noct', 20, 80]],
+    wind: [['mean', 0.5, 30], ['k', 1, 4]],
+    pwind: [['mean', 0.5, 30], ['k', 1, 4], ['rated', 0, 1e7], ['vin', 0, 20], ['vr', 1, 40], ['vout', 2, 60]],
+    demand: [['dem', 0.001, 1e7], ['growth', -5, 10]],
+  };
+  const ENV_OPT = new Set(['tMean', 'tSwing', 'tRange', 'tilt']);          // (may be left empty)
+  // the unit a field is typed in. A size is in the first unit of its quantity (kW of panels, MW of peak demand).
+  const ENV_FU = { lat: '°', cloud: '%', hour: 'h', tMean: '°C', tSwing: 'K', tRange: 'K', tilt: '°', inv: '%', loss: '%', gam: '%/K', noct: '°C', mean: 'm/s', vin: 'm/s', vr: 'm/s', vout: 'm/s', growth: '%' };
+  const envFieldUnit = (q, k) => (k === 'peak' || k === 'rated' || k === 'dem' ? ENV_UNITS[q][0][0] : ENV_FU[k] || '');
+  /** A field holds a number in its unit (« 5 » is 5 kW). A parameter that has a unit of the same kind arrives in SI
+   *  (Pc = 8 [kW] is 8000 W): what the number read must be divided by to be in the unit of the field. */
+  function envScale(p, key, vals) {
+    const src = String(p[key] == null ? '' : p[key]);
+    if (isNum(src) || !vals) return 1;
+    const r = BQ.params.evalExpr(src, vals), u = BQ.units.parse(envFieldUnit(envQ(p), key) || '1');
+    if (r.err || r.v.m || !u || !r.v.d || r.v.d.every((x) => x === 0) || !r.v.d.every((x, i) => x === u.d[i])) return 1;
+    return u.f;
+  }
+  const envQ = (p) => (ENV_Q.includes(p.q) ? p.q : 'temp');
+  const envUnit = (p) => { const L = ENV_UNITS[envQ(p)]; return L.find((u) => u[0] === p.unit) || L[0]; };
+  const envCity = (p) => BQ.weather.CITIES.find((c) => c.id === p.city) || null;
+  /** Does this quantity read the sky (clouds and climate) of the site? The wind reads its hemisphere only. */
+  const envSky = (q) => q !== 'wind' && q !== 'pwind';
+  /** The options of BQ.weather.make for a block. num(key) gives the number of a field (NaN when it cannot be
+   *  read); bad(key, lo, hi), when given, is told of a number outside its range. */
+  function envOptions(p, num, bad) {
+    const q = envQ(p), city = envCity(p), o = {}, got = {};
+    for (const [k, lo, hi] of ENV_SITE.concat(ENV_FIELDS[q])) {
+      if (!envSky(q) && (k === 'cloud' || k[0] === 't' && k !== 'tilt')) continue;
+      if (ENV_OPT.has(k) && String(p[k] == null ? '' : p[k]).trim() === '') continue;
+      const v = num(k);
+      if (!(v >= lo && v <= hi)) { if (bad && isFinite(v)) bad(k, lo, hi); if (!isFinite(v)) { o.nan = true; } continue; }
+      got[k] = v;
+    }
+    o.startMs = BQ.weather.startMs(p.date, got.hour); o.seed = got.seed; o.lat = got.lat; o.cloud = got.cloud == null ? undefined : got.cloud / 100;
+    for (const k of ['tMean', 'tSwing', 'tRange']) o[k] = got[k] != null ? got[k] : city && +p.lat === city.lat ? city[k] : undefined;
+    Object.assign(o, { peak: got.peak, tilt: got.tilt, inverter: got.inv == null ? undefined : got.inv / 100, losses: got.loss, gamma: got.gam, noct: got.noct });
+    Object.assign(o, { mean: got.mean, k: got.k, rated: got.rated, cutIn: got.vin, vRated: got.vr, cutOut: got.vout });
+    Object.assign(o, { demand: got.dem, sens: p.sens, growth: got.growth, holidays: !!p.hol });
+    return o;
+  }
+  /** The unit written on a special source was typed: when it is one its quantity can be given in, the numbers
+   *  follow (kW → MW divides them by 1000); any other text is only a label. */
+  function envUnitTyped(b) {
+    if (b.type !== 'env') return;
+    const L = ENV_UNITS[envQ(b.p)], u = L.find((x) => x[0] === String(b.unit).trim());
+    if (u) b.p.unit = u === L[0] ? '' : u[0];
+  }
+  /** f(t) of a block « env », in the unit it is given in; null when a field cannot be read. */
+  function envFn(p, num, bad) {
+    const o = envOptions(p, num, bad);
+    if (o.nan) return null;
+    const f = BQ.weather.make(envQ(p), o), u = envUnit(p), sc = u[1], off = u[2];
+    return sc === 1 && off === 0 ? f : (t) => f(t) * sc + off;
+  }
+  function envSim(b, cx) {
+    const o = cx.outp(0), y = cx.y, q = envQ(b.p);
+    const f = envFn(b.p, (k) => cx.P(k) / envScale(b.p, k, cx.vals), (k, lo, hi) => cx.err('between', [fmtC(lo), fmtC(hi)], k));
+    if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(b.p.date || '').trim())) cx.err('envdate', [], 'date');
+    if (!f) return { out: () => {} };
+    // what the weather does by itself in a few minutes must not be stepped over (a cloud, a gust), however long
+    // the simulation; nor asked of a solver in more detail than the curves will show
+    cx.hstep(Math.max(cx.tEnd / 4000, BQ.weather.TAU[q] / 2));
+    const h = BQ.weather.TAU[q] / 200;
+    return { out: (c) => { y[o] = f(c.t); }, dif: () => ({ f: (c) => (f(c.t + h) - f(c.t - h)) / (2 * h), deps: [] }) };
   }
 
   // ---------------------------------------------------------------------------------------------------
@@ -815,6 +906,7 @@
   }
   const DEFS = {
     src: { fam: 'src', p: { kind: 'echelon' }, nin: zero, nout: one, sim: srcSim },
+    env: { fam: 'src', p: ENV_DEF, nin: zero, nout: one, sim: envSim },
     sum: {
       fam: 'ops', p: { signs: '+-', shape: 'cercle' }, nin: (b) => Math.max(1, b.p.signs.length), nout: one,
       sim: (b, cx) => {
@@ -978,7 +1070,7 @@
   const FAMILIES = ['src', 'ops', 'cont', 'disc', 'nl'];
   // what the palette offers: [type, preset of p]
   const PALETTE = {
-    src: SRC_KINDS.map((k) => ['src', { kind: k }]),
+    src: SRC_KINDS.map((k) => ['src', { kind: k }]).concat(ENV_Q.map((q) => ['env', { q }])),
     ops: [['sum', {}], ['gain', {}], ['prod', {}], ['div', {}], ['fn', {}], ['seuil', {}], ['commut', {}]],
     cont: [['integ', {}], ['deriv', {}], ['tf', {}], ['tdelay', {}], ['ss', {}]],
     disc: [['delay', {}], ['delayn', {}], ['zoh', {}]],
@@ -1019,6 +1111,8 @@
   };
   const usesTs = (model) => model.blocks.some((b) => DEFS[b.type].fam === 'disc' || (b.type === 'src' && b.p.kind === 'bruit'));
 
-  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  /** The key of the text that names a block: a source by its kind, a special source by its quantity. */
+  const labelKey = (type, p) => (type === 'src' ? 'src_' + p.kind : type === 'env' ? 'env_' + envQ(p) : 'bt_' + type);
+  BQ.blocks = { DEFS, FAMILIES, PALETTE, labelKey, ENV_Q, ENV_DEF, ENV_UNITS, ENV_NAME, ENV_SITE, ENV_FIELDS, ENV_OPT, envQ, envUnit, envCity, envSky, envOptions, envFn, envUnitTyped, envFieldUnit, envScale, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

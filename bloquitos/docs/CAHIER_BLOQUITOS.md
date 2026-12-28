@@ -620,6 +620,73 @@ texto por idioma.
 - **No está:** las notas no salen en la imagen PNG del diagrama; el recuadro donde se escribe no colorea el
   Markdown; no hay imágenes ni tablas.
 
+## 8 quater. Fuentes especiales: clima y energía de un sitio (28/12/2026) **[F]**
+
+Pedido de Franco: «nuevas fuentes: a) evolución de la temperatura, b) producción PV, c) eólica. La idea sería
+poder usar estas fuentes en los modelos. Para ello, debería aparecer una ventana para configurar la fuente en
+cuestión. Mira lo que ya hacemos en unditas: quizás puedas tomar lo mismo, incluso otras fuentes que ahí
+generamos y nosotros no tenemos ("fuentes especiales"?). Respecto al eje de tiempo, dejarlo por ahora en
+segundos». Y luego: «No olvidar Temperatura».
+
+- **Qué hay.** Un bloque nuevo, `env` (familia Sources, sin entrada, una salida), con seis magnitudes (`p.q`),
+  cada una con su celda en la paleta, después de las nueve fuentes:
+
+  | `q` | Magnitud | Unidad (otras) | Nombre | Lo que la hace |
+  |---|---|---|---|---|
+  | `temp` | Temperatura exterior | °C (K) | `T_ext` | estación, día y noche, tiempo de un día a otro |
+  | `ghi` | Irradiancia solar (plano horizontal) | W/m² (kW/m²) | `G` | recorrido del sol según latitud y fecha, nubes |
+  | `pv` | Producción PV | kW (W, MW) | `P_pv` | sol sobre paneles inclinados, calentamiento, pérdidas, inversor |
+  | `wind` | Velocidad del viento | m/s (km/h) | `v` | días calmos y ventosos, ráfagas, estación ventosa |
+  | `pwind` | Producción eólica | kW (W, MW) | `P_eol` | el viento pasado por la curva de potencia |
+  | `demand` | Demanda eléctrica de una ciudad | MW (GW, kW, W) | `P_dem` | horas del día, semana, calefacción y aire acondicionado |
+
+- **De dónde salen.** Son los modelos del generador de datos de unditas (`timeseries-explorer`,
+  `src/generator/energy/`: `field`, `climate`, `solar`, `wind`, `city`), llevados a `js/weather.js` como
+  **funciones del instante**: `BQ.weather.make(q, opciones) → f(t)`. unditas llena columnas de una vez; un
+  solver pide cualquier `t` en cualquier orden, así que el ruido (interpolación entre nudos sorteados por un
+  hash del índice), la cadena de Markov de los tipos de día y el viento se calculan a pedido, con caché. Los
+  números son **los mismos que en unditas, bit a bit**: `tests/weather.test.js` lleva valores de referencia
+  calculados con el código de unditas (cuatro sitios y fechas, seis magnitudes). No se portó el consumo de una
+  casa (unditas lo arma con eventos y promedios por intervalo; no es una función continua del tiempo).
+- **El tiempo sigue en segundos.** `t = 0` es la fecha y la hora de inicio de la fuente (hora solar del sitio).
+  Como nadie escribe 604800, la ventana y el panel tienen botones **1 · 3 · 7 · 30 días** que ponen la
+  duración de la simulación, y avisan cuando la simulación dura menos de una hora («la fuente casi no habrá
+  cambiado»). La vista previa lleva horas o fechas en el eje y se puede mirar sobre la simulación, 1, 7 o 30
+  días; debajo, mínimo, media, máximo y —para una potencia— la energía.
+- **La ventana** (`js/envwin.js`, `app.modal`): se abre al colocar el bloque (paleta, arrastre o buscador), con
+  doble clic sobre él y con «Configurar…» en la pestaña Bloc. Magnitud (seis botones con icono) → vista
+  previa → duración de la simulación → **Sitio** (siete ciudades de unditas —Papeete, Singapur, Ciudad del
+  Cabo, Buenos Aires, Montreal, París, Estocolmo— u «Otro…»: latitud y cielo cubierto) → **Inicio** (fecha y
+  hora) → lo propio de la magnitud (potencia pico; viento medio y potencia nominal; pico de la demanda y qué
+  depende de la temperatura) y la unidad de la salida → «Más ajustes» (inclinación, inversor, pérdidas, γ,
+  NOCT; Weibull k y los tres vientos de la turbina; crecimiento y feriados; el clima del sitio; la semilla y
+  «Otro tiempo»). Cada cambio es una edición como cualquier otra (deshacer, guardado, la simulación se
+  rehace); un campo en uso conserva el cursor mientras la ventana se redibuja.
+- **Valores.** Cada campo acepta un número, un parámetro o una expresión, como todo valor de un bloque. Un
+  número se lee en la unidad del campo («5» son 5 kW); un parámetro con una unidad de la misma clase llega en SI
+  y se convierte (`Pc = 8 [kW]` son 8 kW; `h0 = 6 [h]` son las seis). Fuera de rango, o un nombre que no
+  existe: error en el campo, como en cualquier bloque.
+- **Unidades.** La fuente da números en la unidad escrita en el bloque (regla de las fuentes, §7.4). Elegir
+  otra de la lista de la magnitud (kW → MW, °C → K) cambia los números; escribir a mano otra cosa en el campo
+  Unidad es solo una etiqueta.
+- **El mismo tiempo en dos bloques.** Con el mismo sitio, inicio y semilla, dos fuentes viven el mismo tiempo:
+  la PV sigue a la irradiancia, la demanda a la temperatura.
+- **Motor.** `cx.hstep(v)` (nuevo): ningún paso más largo que `v`, sin tocar el análisis de valores propios
+  (a diferencia de `hcap`, que es para los retardos). Una fuente especial pide
+  `max(tEnd/4000, τ/2)`, con τ el tiempo más corto en que la magnitud cambia sola (nubes 5 min, ráfagas 2 min,
+  demanda 30 min, temperatura 3 h): el solver no saltea una nube. La integral de cada magnitud queda a menos
+  de 0,3 % de una suma fina (30 días de eólica incluidos).
+- **IA.** `llms.txt` lleva el bloque, sus magnitudes y sus campos (tablas generadas del código);
+  `js/reader.js` completa un `env` escrito a mano, dice si la magnitud no existe (`rd_envq`) y toma la unidad
+  escrita en el bloque; `tools/check.js` lo simula.
+- **Buscador.** «temperatura», «solar», «pv», «viento», «eolienne», «demanda», «clima», «meteo»…
+- **Ejemplos** (tema nuevo «Energía»): `batterie` (PV en Papeete menos consumo, batería limitada, tres días),
+  `chauffage` (temperatura de Montreal en enero y un termostato), `eolien` (demanda de una ciudad menos N
+  aerogeneradores: lo que debe dar una central de respaldo, una semana).
+- **No está:** el eje de tiempo en horas o fechas en los Tracés (quedó en segundos, como se pidió); cargar
+  mediciones reales (un CSV) como fuente; el consumo de una casa; más de un año de crecimiento visible en la
+  demanda solo aparece en simulaciones muy largas.
+
 ## 9. Bloque «Équations d'état» **[F]**
 
 Un bloque con dos modos, elegidos con un selector en la pestaña Bloc. El texto se escribe en el **mismo

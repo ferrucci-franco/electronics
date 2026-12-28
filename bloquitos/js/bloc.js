@@ -12,7 +12,7 @@
   const errsOf = (b) => app().run.errors.filter((e) => e.block === b.id || (e.blocks && e.blocks.includes(b.id)));
   const numP = (b, key) => { const r = P.evalExpr(b.p[key], vals()); return r.err || r.v.m ? NaN : r.v.s; };
   const fakeCx = (b) => ({ vals: vals(), P: (k) => numP(b, k), err: () => {} });
-  const typeName = (b) => t(b.type === 'src' ? 'src_' + b.p.kind : 'bt_' + b.type);
+  const typeName = (b) => t(BL.labelKey(b.type, b.p));
 
   // ---------------------------------------------------------------------------------------------------
   // Rows
@@ -612,7 +612,7 @@
       + (filt ? row(b, 'tau', { label: esc(t('lab_tau')), unit: 's' }) : e ? `<button class="fix sec" data-bact="tofilt">${esc(t('der_tofilt'))}</button>` : '');
   };
   const EDIT = {
-    src: srcEditor, sum: sumEditor, ss: ssEditor, tf: tfEditor, deriv: derEditor,
+    src: srcEditor, env: (b) => BQ.envwin.editor(b), sum: sumEditor, ss: ssEditor, tf: tfEditor, deriv: derEditor,
     tdelay: (b) => { const [yN, uN] = ioNames(b).map(BL.nameTeX); return panel.math(yN + '(t) = ' + uN + '(t - \\tau) \\qquad H(s) = \\mathrm{e}^{-\\tau s}', 'y(t) = u(t − τ),  H(s) = e^(−τ·s)') + row(b, 'tau', { label: esc(t('lab_td')), unit: 's' }) + row(b, 'y0', { label: esc(t('lab_td_y0')), unit: pUnit(b) }) + `<p class="muted small">${esc(t('td_note'))}</p>`; },
     delay: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '[k] = ' + BL.nameTeX(ioNames(b)[1]) + '[k-1]', 'y[k] = u[k − 1]') + row(b, 'y0', { label: esc(t('lab_y0')), unit: pUnit(b) }) + tsRow(),
     delayn: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '[k] = ' + BL.nameTeX(ioNames(b)[1]) + '[k-N]', 'y[k] = u[k − N]') + row(b, 'n', { label: esc(t('lab_dn')), expr: true }) + row(b, 'y0', { label: esc(t('lab_y0')), unit: pUnit(b) }) + tsRow(),
@@ -881,7 +881,7 @@
     }
     if (el.dataset.ssf && b.type === 'ss') { ssApply(b, ssEdit(b, el.dataset.ssf, el.value), 'ssf:' + b.id + ':' + el.dataset.ssf); return true; }
     if (el.dataset.bname) { A.edit(t('act_name'), () => { b.name = el.value.trim().replace(/\s+/g, '_'); }, 'bname:' + b.id); return true; }
-    if (el.dataset.bunit) { s.ed.unitQ = el.value; s.ed.unitOpen = true; A.edit(t('act_unit'), () => { b.unit = el.value.trim(); }, 'bunit:' + b.id); return true; }
+    if (el.dataset.bunit) { s.ed.unitQ = el.value; s.ed.unitOpen = true; A.edit(t('act_unit'), () => { b.unit = el.value.trim(); BL.envUnitTyped(b); }, 'bunit:' + b.id); return true; }
     if (el.dataset.edta === 'ss' || el.dataset.edta === 'fx') {
       const id = el.dataset.edta;
       s.ed.caret = el.selectionStart; s.ed.compSel = 0;

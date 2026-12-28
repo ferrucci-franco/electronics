@@ -892,7 +892,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   {
     const st = () => ev(() => ({ topics: document.querySelectorAll('#mbox [data-ext]').length, on: document.querySelector('#mbox [data-ext].on').dataset.ext, cards: [...document.querySelectorAll('#mbox .excard')].map((c) => BQ.examples.list()[+c.dataset.example].id).join() }));
     const a = await st(); await pg.click('#mbox [data-ext=fluid]'); await wait(150); const b = await st();
-    ok('the examples are shown by topic: seven topics, the first one open', a.topics === 7 && a.on === 'meca' && a.cards === 'msd,ressort,pendule,frottement,deuxblocs,deuxmasses', a);
+    ok('the examples are shown by topic: eight topics, the first one open', a.topics === 8 && a.on === 'meca' && a.cards === 'msd,ressort,pendule,frottement,deuxblocs,deuxmasses', a);
     ok('a topic chosen shows its own examples', b.on === 'fluid' && b.cards === 'communicants,reservoir,niveau', b);
     await pg.click('#mbox .excard:nth-child(2)'); await wait(700);
     const v = await ev(() => ({ shut: document.getElementById('modal').hidden, name: BQ.app.S.model.name, ok: BQ.app.run.errors.length === 0 && !BQ.app.run.res.error })); ok('an example chosen there opens and runs', v.shut && v.name === 'Réservoir qui se vide' && v.ok, v);
@@ -1110,6 +1110,70 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pt.click('[data-lang=en]'); await pt.waitForTimeout(200); ok('the language changed during the tour: its text follows', await pt.evaluate(() => /Place a block/.test(document.getElementById('tour').textContent)) === true);
     await pt.click('#tabbar [data-ctab="0"]'); await pt.waitForTimeout(300); ok('another diagram shown: the tour gives way', await pt.evaluate(() => !BQ.tour.state().on && !document.querySelector('.tour, .tourring')) === true);
     await ct.close(); }
+  // ---- the special sources (weather and energy of a site, js/weather.js and js/envwin.js): six cells of the
+  // palette, a window that opens when one is put down, and what it sets
+  await pg.setViewportSize(vp0); await pg.goto(URL + '?lang=es'); await wait(700);
+  {
+    await ev(() => BQ.app.load(BQ.app.blank())); await wait(200);
+    const st = () => ev(() => { const A = BQ.app, b = A.S.model.blocks.find((x) => x.type === 'env'); return { n: A.S.model.blocks.length, open: !document.getElementById('modal').hidden && !!document.querySelector('#mbox .envw'), p: b && b.p, name: b && b.name, unit: b && b.unit, tEnd: A.S.model.sim.tEnd, errs: A.run.errors.length }; });
+    const cells = await ev(() => { BQ.app.S.family = 'src'; BQ.app.renderPalette(); return BQ.app.palItems().map((x, i) => [i, x.type, x.preset && x.preset.q]).filter((x) => x[1] === 'env'); });
+    ok('weather sources: six cells in the palette of the sources, each with its name', cells.length === 6 && await ev((c) => c.every(([i]) => { const el = document.querySelector('#palStrip [data-pal="' + i + '"]'); return el && el.title.length > 3 && el.querySelector('svg path'); }), cells), cells);
+    await pg.locator('#palStrip [data-pal="' + cells[2][0] + '"]').scrollIntoViewIfNeeded(); await pg.click('#palStrip [data-pal="' + cells[2][0] + '"]');
+    const dr = await ev(() => { const r = document.getElementById('diag').getBoundingClientRect(); return [r.left + 260, r.top + 160]; });
+    await pg.mouse.click(dr[0], dr[1]); await wait(250);
+    let s = await st();
+    ok('weather sources: put down, the PV production opens its window, named and in kW', s.n === 1 && s.open && s.p.q === 'pv' && s.name === 'P_pv' && s.unit === 'kW', s);
+    ok('weather sources: the window shows a curve and what it spans, in days', await ev(() => { const w = document.querySelector('#mbox .envw'), d = w.querySelector('.envplot .mln').getAttribute('d'); return d.length > 800 && /1 día/.test(w.querySelector('[data-el="cap"]').textContent) && w.querySelectorAll('.envq button').length === 6 && w.querySelectorAll('.ewchips button').length === 8; }) === true);
+    ok('weather sources: a simulation of a few seconds is said to be too short, with the days to choose', await ev(() => { const r = document.querySelector('#mbox .envsim'); return r.classList.contains('short') && r.querySelectorAll('[data-esim]').length === 4; }) === true);
+    await pg.click('#mbox [data-esim="7"]'); s = await st();
+    ok('weather sources: « 7 días » sets the duration of the simulation, in seconds', s.tEnd === '604800' && await ev(() => !document.querySelector('#mbox .envsim').classList.contains('short') && /7 días \(604800 s\)/.test(document.querySelector('#mbox .envsim').textContent)), s.tEnd);
+    await pg.click('#mbox [data-eq="temp"]'); s = await st();
+    ok('weather sources: another quantity renames the signal and changes its unit', s.p.q === 'temp' && s.name === 'T_ext' && s.unit === '°C', s);
+    await pg.click('#mbox [data-eunit="K"]'); s = await st();
+    ok('weather sources: in kelvin, the numbers follow', s.unit === 'K' && s.p.unit === 'K' && /2[5-9]\d K/.test(await ev(() => document.querySelector('#mbox [data-el="st"]').textContent)));
+    await pg.click('#mbox [data-eq="pv"]'); await pg.click('#mbox [data-ecity="papeete"]'); s = await st();
+    ok('weather sources: a city sets the latitude and the sky', s.name === 'P_pv' && s.unit === 'kW' && s.p.city === 'papeete' && s.p.lat === '-17.5' && s.p.cloud === '35', s.p);
+    await pg.click('#ew-lat'); await pg.keyboard.press('Control+A'); await pg.keyboard.type('-30'); s = await st();
+    ok('weather sources: a latitude typed is no longer the city; the field keeps the caret while the window is redrawn', s.p.lat === '-30' && s.p.city === '' && await ev(() => document.activeElement.id === 'ew-lat' && document.activeElement.value === '-30' && document.querySelector('#mbox [data-ecity=""]').classList.contains('on')) === true, s.p);
+    await pg.keyboard.press('Control+A'); await pg.keyboard.type('80'); s = await st();
+    ok('weather sources: a latitude beyond the polar circle is said under its field', s.errs === 1 && /entre -66 y 66/.test(await ev(() => document.querySelector('#mbox [data-el="h-lat"]').textContent)));
+    await pg.keyboard.press('Control+A'); await pg.keyboard.type('49'); s = await st();
+    await ev(() => BQ.app.edit('p', (m) => { m.params = 'Pc = 8 [kW]'; }, null, { hard: true }));
+    await pg.click('#ew-peak'); await pg.keyboard.press('Control+A'); await pg.keyboard.type('Pc'); s = await st();
+    ok('weather sources: a parameter with a unit as the peak power is read in the unit of the field', s.errs === 0 && s.p.peak === 'Pc' && /= 8 kW/.test(await ev(() => document.querySelector('#mbox [data-el="h-peak"]').textContent)), s);
+    const mx = () => ev(() => { const A = BQ.app, b = A.S.model.blocks.find((x) => x.type === 'env'), Y = A.run.res.Y[A.run.sys.signals.find((q) => q.block === b.id).idx]; let m = -1; for (const v of Y) if (v > m) m = v; return m; });
+    const m8 = await mx();
+    ok('weather sources: simulated over the week — 8 kW of panels give between 2 and 7.2 kW at best', m8 > 2 && m8 <= 7.2 + 1e-9, m8);
+    await pg.click('#mbox [data-emore]');
+    const seed0 = (await st()).p.seed; await pg.click('#mbox [data-eseed]'); s = await st();
+    ok('weather sources: « more settings » shows the tilt and the seed; « other weather » draws another seed', s.p.seed !== seed0 && await ev(() => !!document.getElementById('ew-tilt') && !!document.getElementById('ew-seed') && document.getElementById('ew-seed').value === BQ.app.S.model.blocks[0].p.seed) === true);
+    await pg.locator('#mbox [data-efr="cloud"]').fill('10'); s = await st();
+    ok('weather sources: the slider of a field writes it', s.p.cloud === '10' && await pg.inputValue('#ew-cloud') === '10');
+    await pg.keyboard.press('Escape'); await wait(120); s = await st();
+    ok('weather sources: Escape closes the window; the panel says the site and offers to open it again', !s.open && await ev(() => { const p = document.getElementById('pbody'); return /lat\. 49°/.test(p.textContent) && !!p.querySelector('[data-envopen]') && !!p.querySelector('.envplot .mln'); }) === true);
+    await pg.fill('#pbody [data-bunit]', 'MW'); s = await st();
+    const mMW = await mx();
+    ok('weather sources: a unit of its list typed on the block — the numbers follow', s.unit === 'MW' && s.p.unit === 'MW' && Math.abs(mMW * 1000 / (await ev(() => { const A = BQ.app, b = A.S.model.blocks[0], f = BQ.blocks.envFn(Object.assign({}, b.p, { unit: '' }), (k) => (k === 'peak' ? 8 : +b.p[k])); let m = -1; for (const t of A.run.res.t) { const v = f(t); if (v > m) m = v; } return m; })) - 1) < 1e-9, [s.unit, mMW]);
+    await pg.click('#pbody [data-envopen]'); s = await st();
+    ok('weather sources: the button of the panel opens the window', s.open);
+    await pg.click('#mbox .mrow2 [data-act="closemodal"]');
+    const c0 = await center(await ev(() => BQ.app.S.model.blocks[0].id));
+    await pg.mouse.dblclick(c0[0], c0[1]); await wait(250); s = await st();
+    ok('weather sources: a double click on the block too', s.open); await pg.keyboard.press('Escape');
+    for (let i = 0; i < 40 && (await st()).n; i++) await ev(() => BQ.app.undo());
+    ok('weather sources: every step is undone, back to the empty diagram', (await st()).n === 0);
+    // found by the search, and put down from it with its window
+    await ev(() => { const r = document.getElementById('diag').getBoundingClientRect(); BQ.search.open(r.left + 200, r.top + 120, BQ.editor.toWorld(r.left + 200, r.top + 120)); });
+    await pg.keyboard.type('viento'); await wait(120); await pg.keyboard.press('Enter'); await wait(250); s = await st();
+    ok('weather sources: « viento » in the search puts the wind speed down and opens its window', s.n === 1 && s.p.q === 'wind' && s.name === 'v' && s.unit === 'm/s' && s.open && await ev(() => !document.querySelector('#mbox #ew-cloud') && !!document.querySelector('#mbox #ew-mean')) === true, s);
+    await pg.keyboard.press('Escape');
+    // the three examples of the topic « Energía »
+    for (const id of ['batterie', 'chauffage', 'eolien']) {
+      await pg.goto(URL + '?lang=es&ex=' + id); await wait(900);
+      const r = await ev(() => { const A = BQ.app, env = A.S.model.blocks.filter((b) => b.type === 'env'); return { env: env.length, errs: A.run.errors.length, err: A.run.res && A.run.res.error, warns: A.run.dims ? A.run.dims.warns.length : 0, icons: document.querySelectorAll('#diag [data-b] path').length, modal: !document.getElementById('modal').hidden }; });
+      ok('example ' + id + ': opens with its weather sources, simulated, nothing to complain about, no window', r.env >= 1 && r.errs === 0 && !r.err && r.warns === 0 && !r.modal, r);
+    }
+  }
   }
   if (part(6)) {   // ======== part 6 of 9
   // ---- the Text block: a note with formatting and equations, to explain a diagram (js/textnote.js, js/notes.js)
@@ -1674,7 +1738,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await ev(() => { BQ.app.action('undo'); }); await wait(200);
   // ---- sources: the constant comes right after the step, in the palette and in the kinds of the editor
   await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd&lang=fr'); await wait(900);
-  ok('the constant is the second source, after the step, in the palette and in the editor of a source', await ev(async () => { const A = BQ.app; A.S.family = 'src'; A.renderPalette(); const pal = [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim()); A.select({ b: A.S.model.blocks.find((x) => x.type === 'src').id }, { open: true }); await new Promise((f) => setTimeout(f, 250)); const kinds = [...document.querySelectorAll('#pbody .kinds [data-kind]')].map((b) => b.dataset.kind); return /chelon/.test(pal[0]) && /Constante/.test(pal[1]) && kinds[0] === 'echelon' && kinds[1] === 'constante' && kinds.length === 9 && pal.length === 9 && kinds[7] === 'bruit' && kinds[8] === 'formule'; }), await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim())));
+  ok('the constant is the second source, after the step, in the palette and in the editor of a source; the six weather sources follow the nine kinds, each under its own name', await ev(async () => { const A = BQ.app; A.S.family = 'src'; A.renderPalette(); const pal = [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim()); A.select({ b: A.S.model.blocks.find((x) => x.type === 'src').id }, { open: true }); await new Promise((f) => setTimeout(f, 250)); const kinds = [...document.querySelectorAll('#pbody .kinds [data-kind]')].map((b) => b.dataset.kind); return /chelon/.test(pal[0]) && /Constante/.test(pal[1]) && kinds[0] === 'echelon' && kinds[1] === 'constante' && kinds.length === 9 && pal.length === 15 && new Set(pal).size === 15 && /Temp/.test(pal[9]) && /PV/.test(pal[11]) && kinds[7] === 'bruit' && kinds[8] === 'formule'; }), await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim())));
   // ---- computer: the four families are one rectangle cut in four, flush with the edges of the palette
   await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd'); await wait(900);
   ok('the families fill the left end of the palette, from its top edge to its bottom edge, in two columns: six cells for the families, the last one giving a third of its place to the magnifier', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')].map((b) => b.getBoundingClientRect()), near = (a, b) => Math.abs(a - b) <= 1.5; return bs.length === 7 && near(f.left, pal.left) && near(f.top, pal.top) && near(f.bottom, pal.bottom) && near(bs[0].width, bs[1].width) && near(bs[0].height, bs[2].height) && near(bs[0].height, bs[4].height) && near(bs[0].height * 3, f.height) && near(bs[0].width * 2, f.width - 1) && near(bs[4].width, bs[0].width) && near(bs[5].width + bs[6].width, bs[0].width) && near(bs[5].width, 2 * bs[6].width) && near(bs[6].top, bs[4].top) && near(bs[6].height, bs[4].height) && near(bs[6].right, f.right - 1) && document.querySelector('#palFam button:last-child').dataset.fam === 'find' && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && document.querySelector('#palStrip').getBoundingClientRect().left >= f.right; }), await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(); return [pal.left, pal.top, pal.bottom, f.left, f.top, f.bottom, f.width, [...document.querySelectorAll('#palFam button')].map((b) => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])]; }));

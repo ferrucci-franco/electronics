@@ -32,6 +32,12 @@
     'src:impulsion': 'pulse pulso impulse impulso dirac choc golpe',
     'src:bruit': 'noise ruido random aleatorio aleatoire hasard azar gauss gaussien perturbation perturbacion disturbance',
     'src:formule': 'formula f(t) expression expresion equation ecuacion signal senal',
+    'env:temp': 'temperature temperatura exterieure exterior outdoor ambient ambiante ambiente air aire meteo weather clima climat climate tiempo',
+    'env:ghi': 'sun soleil sol solar solaire irradiance irradiancia eclairement ensoleillement radiation rayonnement radiacion ghi meteo weather clima',
+    'env:pv': 'pv photovoltaic photovoltaique fotovoltaico fotovoltaica solar solaire panel panneau paneles production produccion sun soleil sol energy energie energia',
+    'env:wind': 'wind vent viento speed vitesse velocidad weibull meteo weather clima',
+    'env:pwind': 'wind vent viento turbine eolienne eolica aerogenerador aerogenerateur production produccion energy energie energia',
+    'env:demand': 'demand demande demanda load charge carga consumption consommation consumo electricity electricite electricidad city ville ciudad country pays pais grid reseau red',
     sum: 'sum suma somme add adder addition adicion + - soustraction resta subtract comparateur comparador comparator erreur error sigma',
     gain: 'gain k multiplier multiplicador multiplicateur amplificateur amplificador amplifier coefficient coeficiente proportionnel proporcional pid',
     prod: 'product multiplication multiplicar multiplier multiply x * times',
@@ -80,7 +86,7 @@
   /** What can be found: every cell of the palette, in its order, then the Text block. */
   search.entries = () => {
     const out = [];
-    for (const fam of BQ.blocks.FAMILIES) for (const [type, preset] of BQ.blocks.PALETTE[fam]) out.push({ key: type === 'src' ? 'src:' + preset.kind : type, type, preset, fam, name: type === 'src' ? 'src_' + preset.kind : 'bt_' + type });
+    for (const fam of BQ.blocks.FAMILIES) for (const [type, preset] of BQ.blocks.PALETTE[fam]) out.push({ key: type === 'src' ? 'src:' + preset.kind : type === 'env' ? 'env:' + preset.q : type, type, preset, fam, name: BQ.blocks.labelKey(type, preset) });
     out.push({ key: 'note', note: true, fam: 'txt' });
     return out;
   };
@@ -167,6 +173,7 @@
     s.sel = [{ b: b.id }]; s.tab = 'bloc'; s.place = null; s.connect = null;
     A.renderPalette();
     A.changed({ hard: true });
+    if (b.type === 'env') BQ.envwin.open(b.id);          // (a special source is set in its window)
     return b;
   };
   search.close = () => {

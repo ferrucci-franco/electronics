@@ -12,7 +12,7 @@
  * the site into a temporary folder (BLOQUITOS_URL to take them elsewhere). */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
-const NEED = ['expr', 'units', 'params', 'blocks', 'eig', 'engine', 'i18n', 'reader', 'dims'];
+const NEED = ['expr', 'units', 'params', 'weather', 'blocks', 'eig', 'engine', 'i18n', 'reader', 'dims'];
 const SITE = (process.env.BLOQUITOS_URL || 'https://ferrucci-lab.com/bloquitos/').replace(/\/?$/, '/');
 
 async function appFolder() {

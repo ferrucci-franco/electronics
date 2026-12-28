@@ -74,7 +74,7 @@ for (const [q, k, lang] of [['abs', 'abs', 'es'], ['sign', 'sign', 'en'], ['min'
 ok('what a result says of a function is in the three languages', BQ.missing.size === 0 && new Set(['fr', 'en', 'es'].map((l) => why('log', l)[0])).size === 3 && why('log', 'es')[0] === 'se escribe aquí: log(…)', [[...BQ.missing], why('log', 'es')]);
 ok('a block found by its own name says nothing more', why('funcion', 'es').every((x) => x === '') && why('retardo', 'es').every((x) => x === '') && SE.find('', 'es').every((e) => SE.why(e, 'es') === ''));
 ok('« exp »: the function before what merely begins so (« explicación »)', JSON.stringify(keys('exp', 'es').slice(0, 3)) === JSON.stringify(W) && keys('exp', 'es').includes('note'), keys('exp', 'es'));
-ok('the beginning of the name of a function, from two letters, after every block that answers otherwise', JSON.stringify(keys('lo', 'es')) === JSON.stringify(['table'].concat(W)) && why('lo', 'es')[1] === 'se escribe aquí: log(…), log10(…)' && JSON.stringify(keys('sqr', 'en')) === JSON.stringify(W) && (() => { const r = keys('co', 'es'), n = r.length - W.length; return n > 0 && JSON.stringify(r.slice(n)) === JSON.stringify(W) && why('co', 'es').slice(0, n).every((x) => x === ''); })(), [keys('lo', 'es'), keys('co', 'es')]);
+ok('the beginning of the name of a function, from two letters, after every block that answers otherwise', JSON.stringify(keys('lo', 'es')) === JSON.stringify(['env:demand', 'table'].concat(W)) && why('lo', 'es')[2] === 'se escribe aquí: log(…), log10(…)' && JSON.stringify(keys('sqr', 'en')) === JSON.stringify(W) && (() => { const r = keys('co', 'es'), n = r.length - W.length; return n > 0 && JSON.stringify(r.slice(n)) === JSON.stringify(W) && why('co', 'es').slice(0, n).every((x) => x === ''); })(), [keys('lo', 'es'), keys('co', 'es')]);
 ok('one letter is not the beginning of a function', ['l', 'a', 'c', 't', 'f', 'r', 'm'].every((q) => SE.find(q, 'es').every((e) => SE.why(e, 'es') === '')) && keys('l', 'es').length === 0);
 ok('typed as it is written — « log( », « sqrt(u) », « LOG10(U) » — it is the same word', ['log(', 'log()', 'atan2(u,1)', 'LOG10(U)', 'sqrt(u)'].every((q) => JSON.stringify(keys(q, 'es')) === JSON.stringify(W)) && keys('f(u)', 'es')[0] === 'fn' && why('f(u)', 'es')[0] === '' && keys('zz(u)', 'es').length === 0, ['log(', 'atan2(u,1)', 'f(u)'].map((q) => keys(q, 'es')));
 ok('a function with another word: both must be found', JSON.stringify(keys('log funcion', 'es')) === JSON.stringify(['fn']) && why('log funcion', 'es')[0] === 'se escribe aquí: log(…)' && keys('log zzz', 'es').length === 0, keys('log funcion', 'es'));
@@ -84,6 +84,11 @@ ok('a word that is no function and no block still finds nothing', ['logx', 'tang
 ok('two words: both must be found', JSON.stringify(keys('retardo puro', 'es')) === JSON.stringify(['tdelay']) && keys('retardo zzz', 'es').length === 0, keys('retardo puro', 'es'));
 ok('nothing answers nonsense', keys('xyzzy', 'en').length === 0 && keys('q', 'en').length === 0);
 ok('one letter finds only what begins with it or is called so', keys('k', 'en')[0] === 'gain' && keys('s', 'es').every((k) => /^s/.test(SE.norm(SE.label(all.find((e) => e.key === k), 'es'))) || ['fr', 'en'].some((l) => SE.norm(SE.label(all.find((e) => e.key === k), l)).split(/[\s/]+/).some((w) => w.startsWith('s')))), keys('s', 'es'));
+
+// --- the special sources (weather and energy)
+for (const [q, k, lang] of [['temperatura', 'env:temp', 'es'], ['solar', 'env:ghi', 'es'], ['pv', 'env:pv', 'en'], ['fotovoltaica', 'env:pv', 'es'], ['viento', 'env:wind', 'es'], ['vent', 'env:wind', 'fr'], ['eolienne', 'env:pwind', 'fr'], ['éolienne', 'env:pwind', 'fr'], ['turbine', 'env:pwind', 'en'], ['demanda', 'env:demand', 'es'], ['clima', 'env:temp', 'es'], ['meteo', 'env:temp', 'fr']])
+  ok(`« ${q} » (${lang}) finds ${k}, first`, keys(q, lang)[0] === k, keys(q, lang));
+ok('« energia » finds the three productions and uses', ['env:pv', 'env:pwind'].every((k) => keys('energia', 'es').includes(k)), keys('energia', 'es'));
 
 console.log(fails ? `${fails} FAILED of ${count}` : `search: ${count} checks passed`);
 process.exit(fails ? 1 : 0);

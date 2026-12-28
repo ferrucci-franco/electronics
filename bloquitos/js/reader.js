@@ -38,6 +38,9 @@
     // a saturation or a dead zone is symmetric unless told otherwise (its lower limit is then −hi); one that is
     // given a lower limit and not told means that limit
     if ((b.type === 'sat' || b.type === 'dz') && !given.includes('sym') && given.includes('lo')) p.sym = false;
+    // a special source: a quantity that does not exist is said by read(). The unit written on the block, when it
+    // is one its quantity can be given in, is the unit of its numbers (and the other way round when none is written)
+    if (b.type === 'env') { for (const k of Object.keys(BL.ENV_DEF)) if (p[k] == null) p[k] = BL.ENV_DEF[k]; p.hol = p.hol === true || p.hol === 'true'; if (!b.unit) b.unit = BL.envUnit(p)[0]; else if (!given.includes('unit')) BL.envUnitTyped(b); }
     if (b.name == null) b.name = '';
     if (b.unit == null) b.unit = '';
     b.flip = !!b.flip;
@@ -55,9 +58,10 @@
       b.id = String(b.id);
       if (!BL.DEFS[b.type]) { add('rd_type', b.id, b.type, Object.keys(BL.DEFS).join(', ')); return; }
       if (byId.has(b.id)) { add('rd_dup', b.id); return; }
+      if (b.type === 'env' && isObj(b.p) && b.p.q != null && !BL.ENV_Q.includes(b.p.q)) { add('rd_envq', b.id, b.p.q, BL.ENV_Q.join(', ')); b.p.q = 'temp'; }
       const bad = reader.fix(b);
       if (bad != null) add('rd_kind', b.id, bad, BL.SRC_KINDS.join(', '));
-      if (b.type !== 'ss' && bad == null) { const K = known(b); for (const key of Object.keys(b.p)) if (!(key in K)) add('rd_param', b.id, b.type === 'src' ? 'src ' + b.p.kind : b.type, key, Object.keys(K).filter((x) => x !== 'kind').join(', ') || '—'); }
+      if (b.type !== 'ss' && bad == null) { const K = known(b); for (const key of Object.keys(b.p)) if (!(key in K)) add('rd_param', b.id, b.type === 'src' ? 'src ' + b.p.kind : b.type === 'env' ? 'env ' + b.p.q : b.type, key, Object.keys(K).filter((x) => x !== 'kind').join(', ') || '—'); }
       if (!isFinite(b.x) || !isFinite(b.y) || b.x === null || b.y === null) { add('rd_xy', b.id); b.x = 40 + 130 * (lost % 6); b.y = 40 + 100 * Math.floor(lost / 6); lost++; }
       b.x = Math.round(+b.x / 10) * 10; b.y = Math.round(+b.y / 10) * 10;
       byId.set(b.id, b); blocks.push(b);

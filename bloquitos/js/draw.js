@@ -27,6 +27,15 @@
   const nameHTML = (n) => { const [b, i, pr] = nameParts(n); return esc(b) + (i ? '<sub>' + esc(i) + '</sub>' : '') + esc(pr); };
   // (dy, not baseline-shift, which Firefox does not draw; the empty-looking tspan brings the line back for what follows)
   const nameSVG = (n) => { const [b, i, pr] = nameParts(n); return esc(b) + (i ? '<tspan class="nsub" dy="0.34em" font-size="72%">' + esc(i) + '</tspan><tspan dy="-0.245em">&#8203;</tspan>' : '') + esc(pr); };
+  // the special sources (js/weather.js): thermometer, sun, panel, wind, turbine, town
+  const ENV_ICON = {
+    temp: 'M11.2 3.2a1.8 1.8 0 0 1 3.6 0v6.6a3.4 3.4 0 1 1-3.6 0ZM13 5.5v6.8',
+    ghi: 'M13 5.5a3 3 0 1 0 0 6a3 3 0 0 0 0-6ZM13 1v2M13 14v2M5.5 8.5h2M18.5 8.5h2M7.7 3.2l1.4 1.4M16.9 12.4l1.4 1.4M7.7 13.8l1.4-1.4M16.9 4.6l1.4-1.4',
+    pv: 'M7 4H23L20 14H3ZM12.3 4L8.7 14M17.7 4L14.3 14M5 9H21.5',
+    wind: 'M2 5.5H14a2.3 2.3 0 1 0-2.3-2.3M2 9.5H20a2.3 2.3 0 1 1-2.3 2.3M2 13.5H10',
+    pwind: 'M13 8V16M10.5 16h5M13 8V1M13 8L19 11.5M13 8L7 11.5',
+    demand: 'M3 15V8H8V15M8 15V3H14V15M14 15V6H19V15M19 15V10H23V15M1 15H25',
+  };
   const ICON = {
     echelon: 'M2 14H10V3H24', rampe: 'M2 14H8L24 3', sinus: 'M2 8.5C5 0 8 0 11 8.5S17 17 20 8.5 23 2 24 4', creneau: 'M2 14H5V3H11V14H17V3H23',
     trapeze: 'M2 14H5L9 3H15L19 14H24', impulsion: 'M2 14H9V3H14V14H24', constante: 'M2 8H24',
@@ -108,6 +117,7 @@
     const mir = (s) => `<g transform="${g.m}">${s}</g>`;
     switch (b.type) {
       case 'src': return b.p.kind === 'formule' ? txt('f(t)') : icon(ICON[b.p.kind], w, h, 1.5);
+      case 'env': return icon(ENV_ICON[BQ.blocks.envQ(b.p)], w, h, 1.5);
       case 'sum': {
         if (g.shape === 'circle') {
           if (style === 'din') {
@@ -316,5 +326,5 @@
   }
   const pathD = (pts) => 'M' + pts.map((p) => (+p[0].toFixed(1)) + ' ' + (+p[1].toFixed(1))).join('L');
 
-  BQ.draw = { G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, hitBox, wirePath, segAt, divergence, pathD, simplify, dispName, nameHTML, nameSVG, nameParts, esc, ICON, sumPos, labelOf, SUM_AUTO };
+  BQ.draw = { G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, hitBox, wirePath, segAt, divergence, pathD, simplify, dispName, nameHTML, nameSVG, nameParts, esc, ICON, ENV_ICON, sumPos, labelOf, SUM_AUTO };
 })(typeof window !== 'undefined' ? window : globalThis);
