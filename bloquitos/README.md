@@ -68,16 +68,20 @@ node tests/llms.test.js         # la guía para IA: al día con el código, todo
 node tests/stamp.test.js        # versión escrita en la copia publicada, decisión del aviso de versión nueva
 node tests/ui.check.js          # armar, conectar, escribir, barrer, deshacer… en un navegador
 node tests/layout.check.js      # cada pantalla en 5 tamaños y 3 idiomas
+node tests/all.js               # todo lo anterior a la vez (unos 3 min; `node tests/all.js ui`, `layout:phone`, `unit`…)
 ```
 
 Los dos últimos necesitan Playwright (`npm i playwright && npx playwright install chromium`; o
 `CHROME=/usr/bin/google-chrome` para usar un navegador ya instalado). Los cuatro corren en
 `.github/workflows/deploy-pages.yml` antes de cada publicación: una falla de los dos primeros detiene la
 publicación de todo el sitio; los dos de navegador por ahora solo avisan (`continue-on-error`, a quitar cuando
-hayan pasado varias veces en la CI). Allí corren en paralelo, un trabajo cada uno: `ui.check.js` en sus tres
-partes (`UI_PART=1`, `2` o `3`; cada parte arranca de una página recién cargada) y `layout.check.js` un tamaño
-por trabajo (`node tests/layout.check.js phone`). Una sección nueva de `ui.check.js` va en la parte más corta, y
-no usa nada que haya dejado una parte anterior. Los gestos de los gráficos se verifican con
+hayan pasado varias veces en la CI). Allí corren en paralelo, un trabajo cada uno: `ui.check.js` en sus nueve
+partes (`UI_PART=1` … `9`; cada parte arranca de una página recién cargada) y `layout.check.js` un tamaño
+por trabajo, con sus tres idiomas en tres tramos cada uno y nueve páginas a la vez
+(`node tests/layout.check.js phone --split 3 --jobs 9`). La publicación tarda lo que tarda el trabajo más largo:
+una sección nueva de `ui.check.js` va en la parte más corta y no usa nada que haya dejado una parte anterior, y
+una parte que pasa del minuto se corta de nuevo donde se carga una página (`UI_TIMES=1 node tests/ui.check.js`
+dice dónde se va el tiempo; el número de partes está en `PARTS` y en la matriz del workflow). Los gestos de los gráficos se verifican con
 `.claude/skills/plot-interactions/scripts/check-plot-interactions.js <url>/bloquitos/?tab=plots gT0 gT1`
 (y `…/?tab=plots&plot=phase&ex=pendule gP` para el plano de fase).
 

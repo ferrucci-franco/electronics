@@ -15,6 +15,9 @@
  *     node tests/layout.check.js --shots DIR  a screenshot of every screen with a fault, in DIR
  *     node tests/layout.check.js https://…    the published site instead of the files here
  *     node tests/layout.check.js --jobs 1     one size and language at a time (4 at a time otherwise)
+ *     node tests/layout.check.js desk --split 3 --jobs 9   the screens of each language cut in 3 runs, 9 pages at a
+ *                                             time (a page mostly waits for a screen to settle: more of them than
+ *                                             processors is fine)
  *     node tests/layout.check.js --only AI    only the screens whose name holds these letters (while working on one)
  *
  * It ends with status 1 when a fault is found. Run it before publishing any change to the interface (HTML,
@@ -1295,7 +1298,7 @@ const JOIN = { c: [['din', 'A', 0, 0, 0, { bits: 2 }], ['din', 'B', 0, 4, 0], ['
   const site = args.find(a => /^https?:/.test(a));
   const jobs = args.includes('--jobs') ? +args[args.indexOf('--jobs') + 1] || 1 : 4;
   const only = args.includes('--only') ? String(args[args.indexOf('--only') + 1] || '') : '';
-  const pick = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--shots' && args[i - 1] !== '--jobs' && args[i - 1] !== '--only' && a !== site);
+  const pick = args.filter((a, i) => !a.startsWith('--') && !['--shots', '--jobs', '--only', '--split'].includes(args[i - 1]) && a !== site);
   const sizes = Object.keys(SIZES).filter(k => !pick.some(p => SIZES[p]) || pick.includes(k));
   const langs = LANGS.filter(l => !pick.some(p => LANGS.includes(p)) || pick.includes(l));
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -1303,7 +1306,11 @@ const JOIN = { c: [['din', 'A', 0, 0, 0, { bits: 2 }], ['din', 'B', 0, 4, 0], ['
   const browser = await chromium.launch();
   let faults = 0, looked = 0;
   // one size in one language: its screens one after the other, in a page of its own
-  async function combo(sz, lang) {
+  // --split n: the screens of a size and a language are looked at in n runs side by side, each with its own page
+  // (a screen opens and closes by itself, so a run can start anywhere in the list)
+  const list = SCREENS.filter((q) => !only || q[0].includes(only));
+  const split = args.includes('--split') ? Math.max(1, Math.min(list.length || 1, Math.round(+args[args.indexOf('--split') + 1]) || 1)) : 1;
+  async function combo(sz, lang, k) {
     const S = SIZES[sz], log = [];
     const ctx = await browser.newContext({ viewport: { width: S.width, height: S.height }, hasTouch: S.phone, isMobile: S.phone, deviceScaleFactor: 1 });
     const pg = await ctx.newPage();
@@ -1313,7 +1320,7 @@ const JOIN = { c: [['din', 'A', 0, 0, 0, { bits: 2 }], ['din', 'B', 0, 4, 0], ['
     // (no animation, no transition: a screen is looked at as it ends up, not half-way through its entrance)
     await pg.addStyleTag({ content: '*, *::before, *::after{animation-duration:0s !important; animation-delay:0s !important; transition-duration:0s !important; transition-delay:0s !important}' });
     await pg.evaluate((l) => document.querySelector('button[data-lang=' + l + ']').click(), lang);
-    for (const [name, open, root, close] of SCREENS.filter((q) => !only || q[0].includes(only))) {
+    for (const [name, open, root, close] of list.slice(Math.round(list.length * k / split), Math.round(list.length * (k + 1) / split))) {
       let found;
       try {
         const own = await open(pg);
@@ -1335,8 +1342,8 @@ const JOIN = { c: [['din', 'A', 0, 0, 0, { bits: 2 }], ['din', 'B', 0, 4, 0], ['
   }
   // (a few at a time: most of the time is spent waiting for the screens to settle)
   const todo = [];
-  for (const sz of sizes) for (const lang of langs) todo.push([sz, lang]);
-  const worker = async () => { for (let c = todo.shift(); c; c = todo.shift()) await combo(c[0], c[1]); };
+  for (const sz of sizes) for (const lang of langs) for (let k = 0; k < split; k++) todo.push([sz, lang, k]);
+  const worker = async () => { for (let c = todo.shift(); c; c = todo.shift()) await combo(c[0], c[1], c[2]); };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, todo.length)) }, worker));
   await browser.close();
   server.close();

@@ -20,11 +20,17 @@ concurrency:
 #   dcs-tests   circuit-simulator: numerical tests                                 a fault stops the publication
 #   dcs-layout  circuit-simulator: tests/layout.check.js, one job for each size    a fault stops the publication
 #   bq-tests    bloquitos: numerical tests, examples and texts                     a fault stops the publication
-#   bq-ui       bloquitos: tests/ui.check.js, its three parts (UI_PART)            a fault is reported
+#   bq-ui       bloquitos: tests/ui.check.js, its nine parts (UI_PART)             a fault is reported
 #   bq-layout   bloquitos: tests/layout.check.js, one job for each screen size     a fault is reported
 #
 # A browser check is skipped when this very version of the app (its git tree) has already passed it, so a
 # change to another app does not pay for it.
+#
+# How long the publication takes is the longest of these jobs, so they are kept short and alike (about a minute):
+# ui.check.js is cut in parts of some 45 s (UI_TIMES=1 says where the time goes: a new section goes in the
+# shortest part, and a part that grows is cut again), and a layout job looks at its three languages in three
+# runs each, nine pages at a time (--split 3 --jobs 9: a page mostly waits for a screen to settle). Only the
+# browser the checks use is fetched (--only-shell).
 jobs:
   # circuit-simulator: its numerical tests (under a minute: always run).
   dcs-tests:
@@ -72,12 +78,12 @@ jobs:
           SIZE: ${{ matrix.size }}
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps --only-shell chromium
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
           mkdir -p "$RUNNER_TEMP/layout-shots"
           cd circuit-simulator
-          # (a fault found twice is a fault; once only, the machine was slow)
-          node tests/layout.check.js "$SIZE" || node tests/layout.check.js "$SIZE" --shots "$RUNNER_TEMP/layout-shots"
+          # (a fault found twice is a fault; once only, the machine was slow — the second time, fewer pages at a time)
+          node tests/layout.check.js "$SIZE" --split 3 --jobs 9 || node tests/layout.check.js "$SIZE" --shots "$RUNNER_TEMP/layout-shots"
           mkdir -p ~/.dcs-checks-passed && date > ~/.dcs-checks-passed/ok
 
       - name: Screenshots of the screens with a fault
@@ -105,18 +111,18 @@ jobs:
           done
 
   # bloquitos, in a real browser: tests/ui.check.js (build, connect, type, sweep, undo with the mouse and the
-  # keyboard), cut in three parts that each start from a page loaded anew.
+  # keyboard), cut in nine parts that each start from a page loaded anew.
   # (The browser checks of this app are new: for now a fault is reported — the job is red, with screenshots for
   # the layout — but does not stop the publication of the site. Remove continue-on-error here and in bq-layout,
   # and add the two jobs to the condition of « build », once they have been green here for a while.)
   bq-ui:
-    name: Bloquitos - use with mouse and keyboard (${{ matrix.part }}/3)
+    name: Bloquitos - use with mouse and keyboard (${{ matrix.part }}/9)
     runs-on: ubuntu-latest
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -132,13 +138,13 @@ jobs:
           path: ~/.bq-checks-passed
           key: bq-ui-${{ matrix.part }}-passed-${{ steps.tree.outputs.tree }}
 
-      - name: Use with mouse and keyboard, part ${{ matrix.part }} of 3
+      - name: Use with mouse and keyboard, part ${{ matrix.part }} of 9
         if: steps.passed.outputs.cache-hit != 'true'
         env:
           UI_PART: ${{ matrix.part }}
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps --only-shell chromium
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
           cd bloquitos
           # (a fault found twice is a fault; once only, the machine was slow)
@@ -176,12 +182,12 @@ jobs:
           SIZE: ${{ matrix.size }}
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps --only-shell chromium
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
           mkdir -p "$RUNNER_TEMP/bq-shots"
           cd bloquitos
-          # (a fault found twice is a fault; once only, the machine was slow)
-          node tests/layout.check.js "$SIZE" || node tests/layout.check.js "$SIZE" --shots "$RUNNER_TEMP/bq-shots"
+          # (a fault found twice is a fault; once only, the machine was slow — the second time, fewer pages at a time)
+          node tests/layout.check.js "$SIZE" --split 3 --jobs 9 || node tests/layout.check.js "$SIZE" --shots "$RUNNER_TEMP/bq-shots"
           mkdir -p ~/.bq-checks-passed && date > ~/.bq-checks-passed/ok
 
       - name: Screenshots of the screens with a fault

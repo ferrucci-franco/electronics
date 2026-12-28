@@ -15,6 +15,9 @@
  *     node tests/layout.check.js              every size, every language
  *     node tests/layout.check.js phone es     only the sizes and languages named (se, phone, land, tablet, desk; en, fr, es)
  *     node tests/layout.check.js --shots DIR  a screenshot of every screen with a fault, in DIR
+ *     node tests/layout.check.js desk --split 2 --jobs 6   the screens of each language cut in 2 runs, 6 pages at a
+ *                                             time (a page mostly waits for a screen to settle: more of them than
+ *                                             processors is fine). --jobs alone: 4. tests/all.js runs everything.
  *     CHROME=/usr/bin/google-chrome node tests/layout.check.js     with a browser already on the machine
  *
  * It ends with status 1 when a fault is found. Run it before publishing any change to the interface. A new
@@ -300,7 +303,10 @@ for (let i = 0; i < NBLOCKS; i++) SCREENS.push(['block editor ' + i, async (pg) 
   const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
   const site = args.find(a => /^https?:/.test(a));
   const jobs = args.includes('--jobs') ? +args[args.indexOf('--jobs') + 1] || 1 : 4;
-  const pick = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--shots' && args[i - 1] !== '--jobs' && a !== site);
+  // --split n: the screens of a size and a language are looked at in n runs side by side, each with its own page
+  // (a screen opens and closes by itself, so a run can start anywhere in the list)
+  const split = args.includes('--split') ? Math.max(1, Math.min(SCREENS.length, Math.round(+args[args.indexOf('--split') + 1]) || 1)) : 1;
+  const pick = args.filter((a, i) => !a.startsWith('--') && !['--shots', '--jobs', '--split'].includes(args[i - 1]) && a !== site);
   const sizes = Object.keys(SIZES).filter(k => !pick.some(p => SIZES[p]) || pick.includes(k));
   const langs = LANGS.filter(l => !pick.some(p => LANGS.includes(p)) || pick.includes(l));
   if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -308,7 +314,7 @@ for (let i = 0; i < NBLOCKS; i++) SCREENS.push(['block editor ' + i, async (pg) 
   const URL = site || 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
   let faults = 0, looked = 0;
-  async function combo(sz, lang) {
+  async function combo(sz, lang, k) {
     const S = SIZES[sz], log = [];
     const ctx = await browser.newContext({ viewport: { width: S.width, height: S.height }, hasTouch: S.phone, isMobile: S.phone, deviceScaleFactor: 1, serviceWorkers: 'block' });
     const pg = await ctx.newPage();
@@ -319,7 +325,7 @@ for (let i = 0; i < NBLOCKS; i++) SCREENS.push(['block editor ' + i, async (pg) 
     await pg.goto(URL + '?lang=' + lang); await pg.waitForTimeout(500);
     // (no animation, no transition: a screen is looked at as it ends up, not half-way through its entrance)
     await pg.addStyleTag({ content: '*, *::before, *::after{animation-duration:0s !important; animation-delay:0s !important; transition-duration:0s !important; transition-delay:0s !important}' });
-    for (const [name, open, root, close] of SCREENS) {
+    for (const [name, open, root, close] of SCREENS.slice(Math.round(SCREENS.length * k / split), Math.round(SCREENS.length * (k + 1) / split))) {
       let found;
       try {
         await open(pg);
@@ -342,8 +348,8 @@ for (let i = 0; i < NBLOCKS; i++) SCREENS.push(['block editor ' + i, async (pg) 
     if (log.length) console.log(log.join('\n'));
   }
   const todo = [];
-  for (const sz of sizes) for (const lang of langs) todo.push([sz, lang]);
-  const worker = async () => { for (let c = todo.shift(); c; c = todo.shift()) await combo(c[0], c[1]); };
+  for (const sz of sizes) for (const lang of langs) for (let k = 0; k < split; k++) todo.push([sz, lang, k]);
+  const worker = async () => { for (let c = todo.shift(); c; c = todo.shift()) await combo(c[0], c[1], c[2]); };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, todo.length)) }, worker));
   await browser.close();
   server.close();

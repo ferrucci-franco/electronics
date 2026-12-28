@@ -2,7 +2,9 @@
  * connect it, change values, write parameters, sweep, read the curves, undo, share.
  *
  *     node tests/ui.check.js
- *     UI_PART=2 node tests/ui.check.js                          one of its three parts (as the deployment runs them, side by side)
+ *     UI_PART=2 node tests/ui.check.js                          one of its nine parts (as the deployment runs them, side by side)
+ *     UI_TIMES=1 node tests/ui.check.js                         where the time goes (to keep the parts short and alike)
+ *     node tests/all.js ui                                      the nine parts side by side, here
  *     CHROME=/usr/bin/google-chrome node tests/ui.check.js     with a browser already on the machine
  *
  * Needs Playwright (npm i playwright && npx playwright install chromium). Status 1 when a check fails. */
@@ -16,9 +18,11 @@ const server = http.createServer((req, res) => {
   if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
   fs.readFile(file, (err, data) => { if (err) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' }); res.end(data); });
 });
-// The checks are cut in three parts, each of which starts from a page loaded anew, so that they can run side by
-// side (UI_PART=1, 2 or 3; without it, the three one after the other).
-const PARTS = 3, ONLY = +process.env.UI_PART || 0, part = (n) => !ONLY || ONLY === n;
+// The checks are cut in nine parts, each of which starts from a page loaded anew, so that they can run side by
+// side (UI_PART=1 … 9; without it, all of them one after the other). How long the publication takes is the
+// longest part: a new section goes in the shortest one, and a part that passes a minute is cut again, where a
+// page is loaded (UI_TIMES=1). PARTS is read by tests/all.js; the deployment lists the parts in its matrix.
+const PARTS = 9, ONLY = +process.env.UI_PART || 0, part = (n) => !ONLY || ONLY === n;
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' + name + (info === undefined ? '' : '  ' + JSON.stringify(info))); } };
 
@@ -34,12 +38,14 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.goto(URL); await pg.waitForTimeout(600);
   const ev = (f, a) => pg.evaluate(f, a), wait = (ms) => pg.waitForTimeout(ms);
   const vp0 = pg.viewportSize();
+  // UI_TIMES=1: the seconds gone at each page loaded anew, with its line — where a part can be cut, and how long each is
+  if (process.env.UI_TIMES) { const t0 = Date.now(), go = pg.goto.bind(pg); pg.goto = (...a) => { console.log('TIME ' + ((Date.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  line ' + ((new Error().stack.split('\n')[2] || '').match(/ui\.check\.js:(\d+)/) || [])[1]); return go(...a); }; process.on('exit', () => console.log('TIME ' + ((Date.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  end')); }
   const center = (id) => ev((id) => { const r = document.querySelector('[data-b="' + id + '"] .shape').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id);
   const port = (kind, id, i) => ev(([kind, id, i]) => { const r = document.querySelector('.phit[data-' + kind + '="' + id + ':' + i + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, [kind, id, i]);
   const drag = async (a, b) => { await pg.mouse.move(a[0], a[1]); await pg.mouse.down(); await pg.mouse.move(b[0], b[1], { steps: 8 }); await pg.mouse.up(); await wait(70); };
   const pal = async (fam, i) => { await pg.click('#palFam [data-fam=' + fam + ']'); await pg.click('#palStrip [data-pal="' + i + '"]'); await wait(60); };
 
-  if (part(1)) {   // ======== part 1 of 3 (the lines of a part are not indented further: it is cut where the page is loaded anew)
+  if (part(1)) {   // ======== part 1 of 9 (the lines of a part are not indented further: it is cut where the page is loaded anew)
   // ---- a first-order loop built from nothing: each block is chosen in the palette, then put down with a click
   await ev(() => BQ.app.action('new'));
   ok('« new » opens a tab', await ev(() => BQ.app.tabs.length) === 2);
@@ -418,6 +424,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     { const r = await fld(); ok('… and max from the window is written max(u1, u2), both selected', r[0] === 'max(u1, u2)' && r[3] === 'u1, u2', r); }
     await ev(() => { const b = BQ.app.selBlock(); BQ.app.edit('n', () => { b.p.n = '1'; b.p.f = 'u^2'; }, null, { hard: true }); }); await wait(250);
     await pg.click('#pbody [data-fxhelp]'); await wait(200); }
+  }
+  if (part(2)) {   // ======== part 2 of 9
   // ---- every editor in the same order; a formula before its curve; help on the kinds of source and on what a value may be
   await pg.goto(URL + '?ex=frottement&lang=fr'); await wait(900);
   const made = await ev(() => { const A = BQ.app, out = {}; let x = 40; for (const ty of Object.keys(BQ.blocks.DEFS)) { if (ty === 'src') continue; out[ty] = A.addBlock(ty, {}, x, 600).id; x += 90; } out.fx = A.addBlock('src', { kind: 'formule' }, x, 600).id; out.sin = A.addBlock('src', { kind: 'sinus' }, x + 90, 600).id; A.changed({ hard: true }); return out; });
@@ -730,6 +738,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       ok('phone menu: no error in the page', em.length === 0, em.slice(0, 3));
       await cm.close(); }
   }
+  }
+  if (part(3)) {   // ======== part 3 of 9
   // ---- state-space block: equations and matrices are two writings of one system
   await pg.goto(URL + '?ex=ss&lang=fr'); await wait(900);
   await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'ss' && x.p.mode === 'nl'); BQ.app.select({ b: b.id }, { open: true }); }); await wait(300);
@@ -829,7 +839,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('« Uniforme »: minimum and maximum take the place of mean and σ, and every value stays between them', await ev(() => { const A = BQ.app, b = A.selBlock(), Y = A.run.res.Y[A.run.sys.signals.find((z) => z.block === b.id).idx]; return !!document.querySelector('#pbody [data-bp="lo"]') && !!document.querySelector('#pbody [data-bp="hi"]') && !document.querySelector('#pbody [data-bp="sigma"]') && Array.from(Y).every((v) => v >= -1 && v < 1) && A.run.errors.length === 0; }));
   ok('the new families of the palette: « Dynamique » has the derivative and the transfer function, « Discret » the delays and the hold', await ev(() => { const A = BQ.app, names = (f) => { A.S.family = f; A.renderPalette(); return [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title); }; const c = names('cont'), d = names('disc'); A.S.family = 'src'; A.renderPalette(); return c.join('|') === [BQ.t('bt_integ'), BQ.t('bt_deriv'), BQ.t('bt_tf'), BQ.t('bt_tdelay'), BQ.t('bt_ss')].join('|') && d.join('|') === [BQ.t('bt_delay'), BQ.t('bt_delayn'), BQ.t('bt_zoh')].join('|'); }));
   }
-  if (part(2)) {   // ======== part 2 of 3
+  if (part(4)) {   // ======== part 4 of 9
   // ---- phone and tablet: two fingers never zoom the page itself (js/nozoom.js), they still zoom the diagram
   for (const [dev, vw, vh] of [['phone', 393, 800], ['tablet', 820, 1180]]) {
     const cz = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), pz = await cz.newPage(), cdz = await cz.newCDPSession(pz);
@@ -987,6 +997,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('[data-simhelp]'); await wait(200);
   ok('the window on the computation explains the four methods', await ev(() => document.querySelectorAll('#mbox .shm').length === 4 && /raides/.test(document.querySelector('#mbox').textContent)) === true);
   await pg.keyboard.press('Escape'); await wait(150);
+  }
+  if (part(5)) {   // ======== part 5 of 9
   // ---- the curves of a sweep as a CSV file: one object per value, all the curves
   await pg.goto(URL + '?ex=msd'); await wait(900);
   {
@@ -1098,6 +1110,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pt.click('[data-lang=en]'); await pt.waitForTimeout(200); ok('the language changed during the tour: its text follows', await pt.evaluate(() => /Place a block/.test(document.getElementById('tour').textContent)) === true);
     await pt.click('#tabbar [data-ctab="0"]'); await pt.waitForTimeout(300); ok('another diagram shown: the tour gives way', await pt.evaluate(() => !BQ.tour.state().on && !document.querySelector('.tour, .tourring')) === true);
     await ct.close(); }
+  }
+  if (part(6)) {   // ======== part 6 of 9
   // ---- the Text block: a note with formatting and equations, to explain a diagram (js/textnote.js, js/notes.js)
   {
     await pg.setViewportSize(vp0); await pg.goto(URL); await wait(700);
@@ -1385,7 +1399,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('units: no example has anything in yellow', exs.length === 0, exs);
   }
   }
-  if (part(3)) {   // ======== part 3 of 3
+  if (part(7)) {   // ======== part 7 of 9
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const pz = (id, dy) => ev(([id, dy]) => { const g = document.getElementById(id), r = g.getBoundingClientRect(), z = g._fullLayout._size, x0 = g._fullLayout.xaxis.range.slice(), y0 = g._fullLayout.yaxis.range.slice(); const px = r.left + z.l + 0.25 * z.w, py = r.top + z.t + 0.5 * z.h; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: dy, clientX: px, clientY: py }); g.dispatchEvent(e); return { stopped: e.defaultPrevented, x0, y0, x1: g._fullLayout.xaxis.range.slice(), y1: g._fullLayout.yaxis.range.slice() }; }, [id, dy]);
@@ -1608,6 +1622,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await ev(() => BQ.app.action('undo')); await wait(200);
   // ---- names: what follows an underscore is an index, below the line; digits at the end need no underscore
   ok('P_thermal is P with index thermal; x1 and x_1 are x with index 1; the name itself is unchanged', await ev(() => { const H = BQ.draw.nameHTML, T = BQ.draw.dispName; return H('P_thermal') === 'P<sub>thermal</sub>' && H('x1') === 'x<sub>1</sub>' && H('x_1') === 'x<sub>1</sub>' && H('T_amb2') === 'T<sub>amb2</sub>' && H('x_i_j') === 'x<sub>i,j</sub>' && H('P__th') === 'P<sub>th</sub>' && H("v_1'") === "v<sub>1</sub>'" && H('ω0') === 'ω<sub>0</sub>' && H('m') === 'm' && H('_x') === '_x' && H('x_') === 'x_' && H('k12') === 'k<sub>12</sub>' && T('P_thermal') === 'P_thermal' && T('x1') === 'x₁' && T('x_1') === 'x₁' && /<tspan[^>]*dy=/.test(BQ.draw.nameSVG('P_thermal')) && BQ.draw.nameSVG('m') === 'm'; }));
+  }
+  if (part(8)) {   // ======== part 8 of 9
   await pg.goto(URL + '?ex=msd'); await wait(900);
   await ev(() => { const A = BQ.app, g = A.S.model.blocks.find((x) => x.type === 'gain'); A.edit('n', (m) => { m.params += '\nP_thermal = 44 [W]\nx_max = 2*P_thermal'; g.name = 'a_cc'; g.p.k = '1/m'; m.ui.names = true; }); A.S.tab = 'params'; A.S.paramView = 'liste'; A.changed({ hard: true }); A.refresh(); }); await wait(500);
   ok('in the list of parameters the index is written below the line', await ev(() => { const bs = [...document.querySelectorAll('#pbody .lnameb b')].map((b) => b.innerHTML); return bs.includes('P<sub>thermal</sub>') && bs.includes('x<sub>max</sub>') && BQ.app.run.pm.nErr === 0 && Math.abs(BQ.app.run.pm.vals.get('x_max').s - 88) < 1e-9; }), await ev(() => [...document.querySelectorAll('#pbody .lnameb b')].map((b) => b.innerHTML)));
@@ -1836,6 +1852,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('held and lifted, nothing is left behind; held on a block, no rectangle is armed', R3.sel === 0 && !R3.ring && !onBlock, [R3, onBlock]);
     await c3.close();
   }
+  }
+  if (part(9)) {   // ======== part 9 of 9
   // ---- a block that is moved pushes the line in front of it: a wire shaped by hand never runs under its own block
   await pg.setViewportSize(vp0); await pg.goto(URL); await wait(700);
   const kc = await ev(() => { const A = BQ.app; A.load(A.blank()); const a = A.addBlock('integ', {}, 100, 200), b = A.addBlock('gain', {}, 500, 60); A.connect([a.id, 0], [b.id, 0]); A.changed({ hard: true }); BQ.editor.view({ x: 40, y: 0, k: 1 }); const w = A.S.model.wires[0]; A.edit('v', () => { w.via = [260]; }); return { a: a.id, b: b.id, w: w.id }; });

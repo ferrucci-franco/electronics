@@ -1327,6 +1327,13 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   Desde el 26/12/2026 corren **en paralelo** (pedido de Franco: «separa los tests como en unditas»): un trabajo
   por cada una de las tres partes de `ui.check.js` (`UI_PART`) y por cada tamaño de `layout.check.js`, más los
   de circuit-simulator y el de los tests numéricos; el sitio se arma y se publica cuando terminan todos.
+  Desde el 28/12/2026 son **más cortos** (pedido de Franco: «busca la forma que los tests tarden menos, quizás
+  ponerlos en paralelo»): medido, casi todo el tiempo de una verificación en navegador es espera (a que una
+  pantalla se asiente), no cálculo. `ui.check.js` pasó de 3 partes de ~115 s a **9 partes de 25–50 s**
+  (`UI_TIMES=1` dice dónde se va el tiempo); `layout.check.js` mira cada idioma en tres tramos, nueve páginas a
+  la vez (`--split 3 --jobs 9`: 80 s → 38 s por tamaño; lo mismo en circuit-simulator); la CI baja solo el
+  navegador que usa (`--only-shell`). Y **`node tests/all.js`** corre todo a la vez en una máquina (unidad,
+  las 9 partes, los 15 tamaño × idioma), con un segundo intento para lo que falla una vez.
 - **Buscador de bloques** (pedido de Franco el 27/12/2026: «no tenemos un buscador de bloque»; de las cuatro
   ubicaciones propuestas eligió dos juntas). Un solo índice (`js/search.js`), dos puertas:
   - **la lupa de la paleta**, última celda de las familias (la familia que la precede le cede un tercio de su
