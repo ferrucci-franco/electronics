@@ -232,26 +232,31 @@
     if (hi >= z) z = hi + more;
     return cvScale(a, z);
   }
-  // A knob held against an end of its rail pushes that end further, faster and faster (asked by Franco, 27/12/2026:
+  // A knob held near an end of its rail pushes that end further, faster and faster (asked by Franco, 27/12/2026:
   // «un poquito magnético», so that the limits are moved without typing a number). It starts after a short
-  // while, so that a knob merely brought to the end leaves the rail as it is.
+  // while, so that a knob merely brought to the end leaves the rail as it is. « Near »: within cvZone of the end,
+  // not on it — a hand that holds a knob trembles by a pixel, and on a short rail a pixel is a step: the push
+  // used to start over at every tremble and never came (seen by Franco on the slider of a held input).
   let cvPush = null;
-  function cvPushStop() { if (cvPush) { clearInterval(cvPush.timer); cvPush = null; } }
-  function cvPushStart(el, dir, apply) {
+  const cvZone = (el) => Math.max(1.5 * +el.step, 0.03 * (+el.max - +el.min));
+  const cvPushing = (el, dir) => !!cvPush && cvPush.el === el && cvPush.dir === dir && cvPush.wait <= 0;
+  function cvPushStop() { if (cvPush) { clearInterval(cvPush.timer); if (cvPush.el.parentElement) cvPush.el.parentElement.classList.remove('push-hi', 'push-lo'); cvPush = null; } }
+  function cvPushStart(el, dir, k, apply) {
     if (cvPush && cvPush.el === el && cvPush.dir === dir) return;
     cvPushStop();
-    const p = cvPush = { el, dir, wait: 6, rate: 0.012, timer: setInterval(() => {
+    const p = cvPush = { el, dir, k, wait: 6, left: 400, rate: 0.008, timer: setInterval(() => {
       if (cvPush !== p) return;
-      if (!cvHold || !document.body.contains(el)) { cvPushStop(); return; }
+      const v = +el.value;
+      if (!cvHold || !document.body.contains(el) || p.left-- <= 0 || (dir > 0 ? v < +el.max - cvZone(el) : v > +el.min + cvZone(el))) { cvPushStop(); return; }
       if (p.wait-- > 0) return;
       const far = (cvHold.z - cvHold.a) * (1 + p.rate), step = cvNice(far / 200), n = Math.ceil(far / step - 1e-9);
-      p.rate = Math.min(0.04, p.rate * 1.04);
+      p.rate = Math.min(0.025, p.rate * 1.03);
       if (dir > 0) cvHold.z = +(cvHold.a + n * step).toPrecision(12); else cvHold.a = +(cvHold.z - n * step).toPrecision(12);
       cvHold.step = step;
       apply(dir > 0 ? cvHold.z : cvHold.a);
     }, 50) };
   }
-  for (const ev of ['pointerup', 'pointercancel', 'blur']) root.addEventListener && root.addEventListener(ev, cvPushStop, true);
+  for (const ev of ['pointerup', 'blur']) root.addEventListener(ev, cvPushStop, true);
   /** The settings of the curve, under it: which input runs along x and over what range, the value of the others.
    *  Each input has a slider (two knobs for a range) and fields; on its slider, in the colour of the simulation,
    *  what the input covered. */
@@ -260,17 +265,18 @@
     const nm = (q) => `<b class="mono">${esc(q.name)}</b>${V.n > 1 && q.from ? ` <span class="fcv-from">(${D.nameHTML(q.from)})</span>` : ''}`;
     const fld = (k, attr, v, label) => `<input class="fld mono" data-k="${k}" ${attr} value="${cvNum(v)}" inputmode="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(label)}">`;
     const at = (v, a, z) => Math.max(0, Math.min(1, (v - a) / (z - a))).toFixed(4);
+    const pushed = (q) => (cvPush && cvPush.wait <= 0 && cvPush.k === b.id + ':' + q.i ? (cvPush.dir > 0 ? ' push-hi' : ' push-lo') : '');   // (the end being pushed shows it)
     const seen = (q, a, z) => `<i class="fcv-seen" style="--p0:${q.seen ? at(q.seen[0], a, z) : 0};--p1:${q.seen ? at(q.seen[1], a, z) : 0}"${q.seen ? '' : ' hidden'}></i>`;
     let s = V.n > 1 ? `<div class="row seg-row"><label>${esc(t('cv_axis'))}</label><div class="seg sm" data-live="cv-x">${V.ins.map((q) => `<button data-cvx="${q.i}" class="${q.i === V.x ? 'on' : ''}">${esc(q.name)}</button>`).join('')}</div></div>` : '';
     { const [a, z, step] = cvTrack(b, X), R = X.range, shown = X.raw || X.auto, sl = (side) => `<input type="range" class="fcv-sl${side === 0 && +at(R[0], a, z) > 0.5 ? ' top' : ''}" data-k="cv-rs${side}" data-cvrs="${X.i}:${side}" min="${a}" max="${z}" step="${step}" value="${R[side]}" aria-label="${esc(X.name + ' ' + t(side ? 'cv_to' : 'cv_from'))}">`;
       s += `<div class="row fcv-row${X.bad ? ' err' : ''}"><label>${esc(t('cv_range'))} ${nm(X)}</label>`
-        + `<div class="fcv-tr two">${seen(X, a, z)}<i class="fcv-sel" style="--p0:${at(R[0], a, z)};--p1:${at(R[1], a, z)}"></i>${sl(0)}${sl(1)}</div>`
+        + `<div class="fcv-tr two${pushed(X)}">${seen(X, a, z)}<i class="fcv-sel" style="--p0:${at(R[0], a, z)};--p1:${at(R[1], a, z)}"></i>${sl(0)}${sl(1)}</div>`
         + `<div class="fcv-f"><span class="muted">${esc(t('cv_from'))}</span>${fld('cv-lo', `data-cvr="${X.i}:0"`, shown[0], t('cv_from'))}<span class="muted">${esc(t('cv_to'))}</span>${fld('cv-hi', `data-cvr="${X.i}:1"`, shown[1], t('cv_to'))}${rz('r', X.i, !!X.raw, 'cv_reset_r')}</div>`
         + `<div class="rhint" data-live="cv-rh">${X.bad ? `<span class="e">✕ ${esc(t('cv_badrange'))}</span>` : `<span class="muted">${esc(t(X.raw ? 'cv_byhand' : X.seen ? 'cv_auto_r' : 'cv_auto_r0'))}</span>`}</div></div>`; }
     for (const q of V.ins) {
       if (q.i === V.x) continue;
       const [a, z, step] = cvTrack(b, q);
-      s += `<div class="row fcv-row"><label>${esc(t('cv_held'))} ${nm(q)}</label><div class="fcv-f"><div class="fcv-tr">${seen(q, a, z)}<input type="range" class="fcv-sl" data-k="cv-s${q.i}" data-cvs="${q.i}" min="${a}" max="${z}" step="${step}" value="${q.val}" aria-label="${esc(q.name)}"></div>`
+      s += `<div class="row fcv-row"><label>${esc(t('cv_held'))} ${nm(q)}</label><div class="fcv-f"><div class="fcv-tr${pushed(q)}">${seen(q, a, z)}<input type="range" class="fcv-sl" data-k="cv-s${q.i}" data-cvs="${q.i}" min="${a}" max="${z}" step="${step}" value="${q.val}" aria-label="${esc(q.name)}"></div>`
         + `${fld('cv-v' + q.i, `data-cvv="${q.i}"`, q.val, q.name)}${rz('v', q.i, q.byHand, 'cv_reset_v')}</div>`
         + `<div class="rhint" data-live="cv-vh${q.i}"><span class="muted">${esc(q.byHand ? t('cv_byhand') : !q.U ? t('cv_auto_v0') : live ? t('cv_auto_vt', BQ.fmt(S().t, 3)) : t('cv_auto_vend'))}</span></div></div>`;
     }
@@ -829,8 +835,10 @@
         const f = document.querySelector(`#pbody [${side < 0 ? `data-cvv="${i}"` : `data-cvr="${i}:${side}"`}]`); if (f) f.value = cvNum(val);
         return val;
       };
-      const val = set(+el.value), end = val >= +el.max - 1e-12 ? 1 : val <= +el.min + 1e-12 ? -1 : 0;
-      if (end) cvPushStart(el, end, set); else cvPushStop();
+      // near an end of the rail (the upper knob of a range: its upper end only, and so on), the end is pushed further
+      const raw = +el.value, end = side !== 0 && raw >= +el.max - cvZone(el) ? 1 : side !== 1 && raw <= +el.min + cvZone(el) ? -1 : 0;
+      set(cvPushing(el, end) ? (end > 0 ? +el.max : +el.min) : raw);
+      if (end) cvPushStart(el, end, b.id + ':' + i, set); else cvPushStop();
       return true;
     }
     if (el.dataset.cvv && b.type === 'fn') {       // the value an input is held at, typed: its slider follows

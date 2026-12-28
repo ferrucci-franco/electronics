@@ -465,6 +465,10 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .fcv-tr .fcv-sl::-webkit-slider-runnable-track{background:none} .fcv-tr .fcv-sl::-moz-range-track{background:none}
 .fcv-tr.two .fcv-sl{pointer-events:none} .fcv-tr.two .fcv-sl.top{z-index:1}
 .fcv-tr.two .fcv-sl::-webkit-slider-thumb{pointer-events:auto; cursor:pointer} .fcv-tr.two .fcv-sl::-moz-range-thumb{pointer-events:auto; cursor:pointer}
+/* the end of a rail that is being pushed further by its knob */
+.fcv-tr.push-hi::after, .fcv-tr.push-lo::after{position:absolute; top:-5px; font:700 14px/1 system-ui,sans-serif; color:var(--accent); animation:fcvpush .45s ease-in-out infinite alternate}
+.fcv-tr.push-hi::after{content:'»'; right:1px} .fcv-tr.push-lo::after{content:'«'; left:1px}
+@keyframes fcvpush{from{opacity:.3} to{opacity:1}}
 /* what each stroke of the curve is, in its colour */
 .fcv-lg{list-style:none; margin:8px 0 0; padding:0; display:flex; flex-direction:column; gap:5px; font-size:13px; color:var(--fg)}
 .fcv-lg li{display:flex; align-items:center; gap:9px} .fcv-lg b{font-weight:700}

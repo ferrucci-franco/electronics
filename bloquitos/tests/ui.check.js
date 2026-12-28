@@ -487,11 +487,18 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
         // comes back, and once released the rail goes a little beyond the knob
         const max0 = +k1.max; await drag(k1, max0); await nap(40); const soon = +k1.max; await nap(900);
         out.push = { max0, soon, max1: +k1.max, val: +k1.value, hi: +q('[data-k="cv-hi"]').value, set: (F().view.r || {})[0][1] };
-        await drag(k1, max0); const m2 = +k1.max; await nap(400); out.push.stopped = +k1.max === m2;
+        out.push.cue = q('.fcv-tr.two').classList.contains('push-hi');
+        await drag(k1, 0.5 * max0); const m2 = +k1.max; await nap(400); out.push.stopped = +k1.max === m2 && !q('.fcv-tr.two').classList.contains('push-hi');
         k1.dispatchEvent(new Event('change', { bubbles: true })); await nap(); out.push.after = [+k1.value, +k1.max];
         // (brought to the end and let go at once: the rail has not moved under the knob)
         const max3 = +k1.max; await drag(k1, max3); out.push.quick = +k1.max === max3; k1.dispatchEvent(new Event('change', { bubbles: true })); await nap(); await nap(500); out.push.quiet = +k1.max;  await nap(300); out.push.quiet = out.push.quiet === +k1.max;
-        q('[data-cvreset="r:0"]').click(); await nap(); out.pushBack = snap().view; }
+        q('[data-cvreset="r:0"]').click(); await nap(); out.pushBack = snap().view;
+        // the slider of a held input, held at its end by a hand that trembles: one step back and forth, again and
+        // again (on a short rail a pixel is a step). The end is pushed all the same.
+        const h = q('[data-cvs="1"]'), hm = +h.max, st = +h.step;
+        for (let k = 0; k < 9; k++) { h.value = +h.max - (k % 2 ? st : 0); h.dispatchEvent(new Event('input', { bubbles: true })); await nap(100); }
+        out.tremble = { max0: hm, max1: +h.max, val: +h.value, set: (F().view.v || {})[1], field: +q('[data-cvv="1"]').value };
+        h.dispatchEvent(new Event('change', { bubbles: true })); await nap(); q('[data-cvreset="v:1"]').click(); await nap(); out.trembleBack = snap().view; }
       await type('[data-k="cv-v1"]', '5'); out.typed = snap();
       { const el = q('[data-cvs="1"]'); el.value = 2; el.dispatchEvent(new Event('input', { bubbles: true })); await nap(); el.dispatchEvent(new Event('change', { bubbles: true })); await nap(60); } out.slid = snap(); out.sims = sims; out.sameRes = A.run.res === res;
       out.saved = JSON.stringify(A.normalize(JSON.parse(JSON.stringify(A.S.model))).blocks.find((b) => b.id === fid).view);
@@ -521,8 +528,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('a knob dragged: the range follows, its field too, and the scale of the slider stays as it was for the time of the drag', cv.knobLo.view === '{"r":{"0":[0,2.2]}}' && cv.knobLo.lo === 0 && cv.knobLo.scale === cv.knobs.scale && cv.knobLo.d !== cv.auto.d, cv.knobLo);
     ok('a knob stops one step short of the other one', near(cv.knobStop.k, 2.2 - cv.knobStop.step, 1e-9) && cv.knobStop.view === JSON.stringify({ r: { 0: [+(2.2 - cv.knobStop.step).toPrecision(6), 2.2] } }) && cv.knobStop.hint === cv.T.byhand, cv.knobStop);
     ok('the other knob, then ↺: back to the range of the simulation', /^\{"r":\{"0":\[[0-9.]+,4\]\}\}$/.test(cv.knobHi.view) && cv.knobBack.view === 'null' && cv.knobBack.d === cv.auto.d, [cv.knobHi.view, cv.knobBack.view]);
-    ok('a knob held against the end of its rail pushes the end further (no number to type), after a short while and not before', cv.push.soon === cv.push.max0 && cv.push.max1 > cv.push.max0 * 1.1 && near(cv.push.val, cv.push.max1, 1e-9) && near(cv.push.set, cv.push.max1, 1e-4 * cv.push.max1) && near(cv.push.hi, cv.push.max1, 0.01 * cv.push.max1), cv.push);
+    ok('a knob held against the end of its rail pushes the end further (no number to type), after a short while and not before', cv.push.soon === cv.push.max0 && cv.push.max1 > cv.push.max0 * 1.1 && cv.push.cue === true && near(cv.push.val, cv.push.max1, 1e-9) && near(cv.push.set, cv.push.max1, 1e-4 * cv.push.max1) && near(cv.push.hi, cv.push.max1, 0.01 * cv.push.max1), cv.push);
     ok('the push stops when the knob comes back; released, the rail goes a little beyond the knob; a knob let go at once leaves the rail still', cv.push.stopped === true && cv.push.after[0] < cv.push.after[1] && cv.push.quick === true && cv.push.quiet === true && cv.pushBack === 'null', [cv.push, cv.pushBack]);
+    ok('held near the end of its rail by a hand that trembles, the slider of a held input pushes its end too (it used to start over at every tremble)', cv.tremble.max1 > cv.tremble.max0 * 1.05 && cv.tremble.set > cv.tremble.max0 && near(cv.tremble.field, cv.tremble.set, 0.01 * cv.tremble.set) && cv.trembleBack === 'null', [cv.tremble, cv.trembleBack]);
     ok('the value of a held input typed outside its range: the curve follows and the slider is widened to it', cv.typed.view === '{"v":{"1":5}}' && cv.typed.d !== cv.auto.d && cv.typed.sl[0][0] <= 1 && cv.typed.sl[0][1] >= 5 && near(cv.typed.sl[0][2], 5, 0.03) && cv.typed.resets === '01', cv.typed);
     ok('the slider of a held input: the field shows the same value, and the whole drag is one step to undo', cv.slid.view === '{"v":{"1":2}}' && cv.slid.held === '1=2' && cv.undone.view === '{"v":{"1":5}}', [cv.slid, cv.undone]);
     ok('how the curve is looked at is kept with the block when the model is saved and opened again', cv.saved === '{"v":{"1":2}}', cv.saved);

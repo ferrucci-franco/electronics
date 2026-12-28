@@ -1517,6 +1517,11 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     más rápido (`cvPushStart`); se detiene al volver el mando o al soltar. Al soltar, el riel queda un 15 % más
     allá del mando, para que se pueda volver a empujar. Un mando llevado al extremo y soltado enseguida no
     mueve el riel.
+    «Contra el extremo» es **cerca** de él (a menos del 3 % del riel, `cvZone`), no exactamente sobre él: la
+    mano que sostiene un mando tiembla un píxel, y en un riel corto un píxel es un paso; el empuje se
+    cancelaba y volvía a empezar en cada temblor, y nunca llegaba (visto por Franco en el deslizador de u2,
+    más corto que el de u1: «¿por qué la parte magnética es solo para u1?»). Mientras empuja, el extremo
+    muestra una doble flecha (» o «).
   - **Leyenda con colores bajo el gráfico**, en lugar de un párrafo (mismo pedido: «la explicación es muy
     larga y difícil de entender… quizás con color, estilo leyenda»): trazo azul «La función, con u2 = 0,8»
     (los valores de las entradas fijas; «en t = …» si la fórmula usa el tiempo), trazo naranja «Recorrido
