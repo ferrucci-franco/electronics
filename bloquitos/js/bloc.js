@@ -224,9 +224,34 @@
    *  widened to what is set by hand (a value typed further away). */
   function cvTrack(b, q) {
     if (cvHold && cvHold.k === b.id + ':' + q.i) return [cvHold.a, cvHold.z, cvHold.step];
-    const w = (q.auto[1] - q.auto[0]) / 2;
-    return cvScale(Math.min(q.auto[0] - w, q.range[0], q.val), Math.max(q.auto[1] + w, q.range[1], q.val));
+    const w = (q.auto[1] - q.auto[0]) / 2, lo = Math.min(q.range[0], q.val), hi = Math.max(q.range[1], q.val);
+    let a = q.auto[0] - w, z = q.auto[1] + w;
+    // (what is set beyond that: the rail goes a little further still, so that the knob is not left against its end)
+    const more = 0.15 * (Math.max(z, hi) - Math.min(a, lo));
+    if (lo <= a) a = lo - more;
+    if (hi >= z) z = hi + more;
+    return cvScale(a, z);
   }
+  // A knob held against an end of its rail pushes that end further, faster and faster (asked by Franco, 27/12/2026:
+  // «un poquito magnético», so that the limits are moved without typing a number). It starts after a short
+  // while, so that a knob merely brought to the end leaves the rail as it is.
+  let cvPush = null;
+  function cvPushStop() { if (cvPush) { clearInterval(cvPush.timer); cvPush = null; } }
+  function cvPushStart(el, dir, apply) {
+    if (cvPush && cvPush.el === el && cvPush.dir === dir) return;
+    cvPushStop();
+    const p = cvPush = { el, dir, wait: 6, rate: 0.012, timer: setInterval(() => {
+      if (cvPush !== p) return;
+      if (!cvHold || !document.body.contains(el)) { cvPushStop(); return; }
+      if (p.wait-- > 0) return;
+      const far = (cvHold.z - cvHold.a) * (1 + p.rate), step = cvNice(far / 200), n = Math.ceil(far / step - 1e-9);
+      p.rate = Math.min(0.04, p.rate * 1.04);
+      if (dir > 0) cvHold.z = +(cvHold.a + n * step).toPrecision(12); else cvHold.a = +(cvHold.z - n * step).toPrecision(12);
+      cvHold.step = step;
+      apply(dir > 0 ? cvHold.z : cvHold.a);
+    }, 50) };
+  }
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) root.addEventListener && root.addEventListener(ev, cvPushStop, true);
   /** The settings of the curve, under it: which input runs along x and over what range, the value of the others.
    *  Each input has a slider (two knobs for a range) and fields; on its slider, in the colour of the simulation,
    *  what the input covered. */
@@ -755,7 +780,7 @@
     if (!b || s.tab !== 'bloc') return;
     let el;
     if ((el = q('[data-cvx]')) && b.type === 'fn') { const i = +el.dataset.cvx; cvEdit(b, null, (v) => { v.x = i; }); return true; }
-    if ((el = q('[data-cvreset]')) && b.type === 'fn') { cvHold = null; const [what, i] = el.dataset.cvreset.split(':'); cvEdit(b, null, (v) => { delete v[what][i]; }); return true; }
+    if ((el = q('[data-cvreset]')) && b.type === 'fn') { cvPushStop(); cvHold = null; const [what, i] = el.dataset.cvreset.split(':'); cvEdit(b, null, (v) => { delete v[what][i]; }); return true; }
     if ((el = q('[data-kind]'))) { if (el.dataset.kind !== b.p.kind) A.edit(t('act_kind'), () => BL.setSrcKind(b, el.dataset.kind), null, { hard: true }); return true; }
     if ((el = q('[data-ssask]'))) {
       const ask = s.ed.ssAsk; s.ed.ssAsk = null;
@@ -788,23 +813,29 @@
       return true;
     }
     if ((el.dataset.cvs || el.dataset.cvrs) && b.type === 'fn') { const k = b.id + ':' + parseInt(el.dataset.cvs || el.dataset.cvrs, 10); if (!cvHold || cvHold.k !== k) cvHold = { k, a: +el.min, z: +el.max, step: +el.step }; }
-    if (el.dataset.cvrs && b.type === 'fn') {      // a knob of the range along x: it stops one step short of the other
-      const [i, side] = el.dataset.cvrs.split(':').map(Number), q0 = fnView(b).ins[i], cur = q0.range.slice(), step = +el.step;
-      let val = +el.value;
-      if (side === 0 ? val > cur[1] - step : val < cur[0] + step) { val = side === 0 ? cur[1] - step : cur[0] + step; el.value = val; }
-      cur[side] = +val.toPrecision(6);
-      cvEdit(b, 'r' + i, (v) => { v.r[i] = cur; });
-      const f = document.querySelector(`#pbody [data-cvr="${i}:${side}"]`); if (f) f.value = cvNum(val);
+    if ((el.dataset.cvs || el.dataset.cvrs) && b.type === 'fn') {
+      // a knob: of the range along x (it stops one step short of the other one), or of the value an input is held at
+      const [i, side] = (el.dataset.cvrs || el.dataset.cvs + ':-1').split(':').map(Number);
+      const set = (val) => {
+        if (side < 0) cvEdit(b, 'v' + i, (v) => { v.v[i] = +(+val).toPrecision(6); });
+        else {
+          const cur = fnView(b).ins[i].range.slice(), step = +el.step;
+          if (side === 0 ? val > cur[1] - step : val < cur[0] + step) val = side === 0 ? cur[1] - step : cur[0] + step;
+          cur[side] = +(+val).toPrecision(6);
+          cvEdit(b, 'r' + i, (v) => { v.r[i] = cur; });
+        }
+        // (the knob and its field say the same value: the one that is not being used follows, even with the focus)
+        if (+el.value !== val) el.value = val;
+        const f = document.querySelector(`#pbody [${side < 0 ? `data-cvv="${i}"` : `data-cvr="${i}:${side}"`}]`); if (f) f.value = cvNum(val);
+        return val;
+      };
+      const val = set(+el.value), end = val >= +el.max - 1e-12 ? 1 : val <= +el.min + 1e-12 ? -1 : 0;
+      if (end) cvPushStart(el, end, set); else cvPushStop();
       return true;
     }
-    if ((el.dataset.cvs || el.dataset.cvv) && b.type === 'fn') {   // the value an input is held at: its slider, or its field
-      const i = +(el.dataset.cvs || el.dataset.cvv), val = el.dataset.cvs ? +el.value : cvParse(el.value);
-      if (isFinite(val)) {
-        cvEdit(b, 'v' + i, (v) => { v.v[i] = +(+val).toPrecision(6); });
-        // (the slider and the field say the same value: the one that is not being used follows, even with the focus)
-        const other = document.querySelector(`#pbody [${el.dataset.cvs ? 'data-cvv' : 'data-cvs'}="${i}"]`);
-        if (other) other.value = el.dataset.cvs ? cvNum(val) : String(val);
-      }
+    if (el.dataset.cvv && b.type === 'fn') {       // the value an input is held at, typed: its slider follows
+      const i = +el.dataset.cvv, val = cvParse(el.value);
+      if (isFinite(val)) { cvEdit(b, 'v' + i, (v) => { v.v[i] = +(+val).toPrecision(6); }); const sl = document.querySelector(`#pbody [data-cvs="${i}"]`); if (sl) sl.value = String(val); }
       return true;
     }
     if (el.dataset.bp) {
@@ -833,7 +864,7 @@
   panel.on('change', (e) => {
     const A = app(), s = S(), el = e.target, b = A.selBlock();
     if (!b || s.tab !== 'bloc') return;
-    if (el.dataset.cvs || el.dataset.cvrs) { A.endGesture(); if (cvHold) { cvHold = null; A.viewed(); } return true; }   // (the drag is over: the scale is taken again)
+    if (el.dataset.cvs || el.dataset.cvrs) { cvPushStop(); A.endGesture(); if (cvHold) { cvHold = null; A.viewed(); } return true; }   // (the drag is over: the scale is taken again)
     if (el.dataset.bps || el.dataset.cvv || el.dataset.cvr) { A.endGesture(); return true; }
     if (el.dataset.ssn && b.type === 'ss') {   // a name is taken when the field is left (or Enter), and changed everywhere in the block
       const [w, i] = el.dataset.ssn.split(':'), patch = ssEdit(b, (w === 's' ? 'sn' : 'an') + ':' + i, el.value);

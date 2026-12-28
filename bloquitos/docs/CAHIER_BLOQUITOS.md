@@ -1511,6 +1511,12 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     punta se detiene un paso antes de la otra. Se acepta la coma decimal. Bajo cada renglón, de dónde sale lo
     que muestra («Rango de la simulación», «Valor de la simulación en t = 300 s», «Elegido a mano · ↺ vuelve a
     la simulación»).
+  - **Extremos «magnéticos»** (pedido de Franco, 27/12: «al llegar al límite deberían ser un poquito
+    magnéticos, de manera que el usuario pueda seguir corriendo los límites sin tener que ingresar un
+    número»): un mando sostenido contra el extremo de su riel **empuja ese extremo**, tras 0,3 s y cada vez
+    más rápido (`cvPushStart`); se detiene al volver el mando o al soltar. Al soltar, el riel queda un 15 % más
+    allá del mando, para que se pueda volver a empujar. Un mando llevado al extremo y soltado enseguida no
+    mueve el riel.
   - **Leyenda con colores bajo el gráfico**, en lugar de un párrafo (mismo pedido: «la explicación es muy
     larga y difícil de entender… quizás con color, estilo leyenda»): trazo azul «La función, con u2 = 0,8»
     (los valores de las entradas fijas; «en t = …» si la fórmula usa el tiempo), trazo naranja «Recorrido
