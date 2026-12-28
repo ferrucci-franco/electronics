@@ -454,6 +454,59 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('the part of a characteristic the block worked on follows the curve, with no stroke across it when the input jumps', chr.band === 1 && chr.pts > 20 && chr.off === 0 && chr.stray === 0, chr);
     ok('the operating point of a characteristic is drawn with the animation bar, and goes away with it', chr.dotOff === 0 && chr.dotOn === 1 && chr.dotAfter === 0, chr);
     ok('the names of the axes of a small plot are written in the italic of the formulas (KaTeX), and the font is there', /^"?KaTeX_Math/.test(chr.font) && chr.loaded, chr); }
+  // the curve of a « Fonction » block of several inputs (asked by Franco, 27/12/2026): one input along x, the others
+  // held at a value; ranges and values come from the simulation unless they are set by hand, which is kept with
+  // the block and simulates nothing
+  { const cv = await ev(async () => {
+      const A = BQ.app, keep = [A.S.model.blocks, A.S.model.wires], nap = (ms) => new Promise((r) => setTimeout(r, ms || 160)); A.S.model.blocks = []; A.S.model.wires = [];
+      const s1 = A.addBlock('src', { kind: 'sinus', A: '2', f: '1' }, 40, 100), s2 = A.addBlock('src', { kind: 'echelon', t0: '1', before: '1', after: '3' }, 40, 220), f0 = A.addBlock('fn', { f: 'u1*u1 + u2', n: '2' }, 300, 150), fid = f0.id, F = () => A.block(fid);   // (the block is another object after an undo)
+      A.S.model.wires.push({ id: 'wcv1', from: [s1.id, 0], to: [fid, 0] }, { id: 'wcv2', from: [s2.id, 0], to: [fid, 1] }); A.changed({ hard: true }); A.select({ b: fid }, { open: true }); await nap(500);
+      let sims = 0; const rc = A.recompute; A.recompute = function () { sims++; return rc.apply(this, arguments); };
+      const q = (sel) => document.querySelector('#pbody ' + sel), all = (sel) => [...document.querySelectorAll('#pbody ' + sel)], out = { errs: A.run.errors.length };
+      const type = async (sel, v) => { const el = q(sel); el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await nap(); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); await nap(60); };
+      const curve = () => { const p = q('[data-live="chr"] path.mln'); return p ? p.getAttribute('d') : ''; };
+      const snap = () => ({ d: curve(), lo: +q('[data-k="cv-lo"]').value, hi: +q('[data-k="cv-hi"]').value, hint: q('[data-live="cv-rh"]').textContent, resets: all('.fcv-z').map((e) => (e.disabled ? 0 : 1)).join(''),
+        held: all('[data-cvv]').map((e) => e.dataset.cvv + '=' + e.value).join(' '), sl: all('[data-cvs]').map((e) => [+e.min, +e.max, +e.value]), vh: all('[data-live^="cv-vh"]').map((e) => e.textContent).join('|'),
+        axis: all('[data-cvx]').map((e) => (e.classList.contains('on') ? '[' + e.textContent + ']' : e.textContent)).join(' '), view: JSON.stringify(F().view || null), tr: all('[data-live="chr"] path.mtr').length, band: all('[data-live="chr"] path.mseen').length, dot: all('[data-live="chr"] .mpt').length });
+      const res = A.run.res; out.auto = snap(); out.note = q('.fcv') && q('.fcv').parentNode.textContent.includes(BQ.t('cv_note'));
+      out.T = { byhand: BQ.t('cv_byhand'), bad: BQ.t('cv_badrange'), vt: BQ.t('cv_auto_vt', BQ.fmt(0.125, 3)) };
+      await type('[data-k="cv-lo"]', '0'); await type('[data-k="cv-hi"]', '1,5'); out.range = snap();
+      { const sv = q('[data-live="chr"] svg'), bg = sv.querySelector('.mbg'), x0 = +bg.getAttribute('x'), xs = (sv.querySelector('.mtr').getAttribute('d').match(/[ML](-?[0-9.]+)/g) || []).map((v) => +v.slice(1));
+        out.range.spill = xs.length < 20 || Math.min(...xs) < x0 - 0.2 || Math.max(...xs) > x0 + +bg.getAttribute('width') + 0.2; }
+      await type('[data-k="cv-hi"]', '-4'); out.bad = snap();
+      q('[data-cvreset="r:0"]').click(); await nap(); out.rangeBack = snap();
+      await type('[data-k="cv-v1"]', '5'); out.typed = snap();
+      { const el = q('[data-cvs="1"]'); el.value = 2; el.dispatchEvent(new Event('input', { bubbles: true })); await nap(); el.dispatchEvent(new Event('change', { bubbles: true })); await nap(60); } out.slid = snap(); out.sims = sims; out.sameRes = A.run.res === res;
+      out.saved = JSON.stringify(A.normalize(JSON.parse(JSON.stringify(A.S.model))).blocks.find((b) => b.id === fid).view);
+      A.undo(); await nap(); out.undone = snap(); A.redo(); await nap();
+      q('[data-cvreset="v:1"]').click(); await nap(); out.valueBack = snap();
+      q('[data-cvx="1"]').click(); await nap(); out.axis2 = snap();
+      // with the animation bar, a held input follows the instant shown, and the operating point lies on the curve
+      A.setPlayer(true); await nap(250); A.S.t = 0.125; A.refresh(); await nap(); out.live = snap();
+      { const nums = (d) => (d.match(/-?[0-9.]+/g) || []).map(Number), C = nums(curve()), m = q('[data-live="chr"] .mpt'), x = +m.getAttribute('cx'), y = +m.getAttribute('cy'); let best = Infinity;
+        for (let k = 0; k + 3 < C.length; k += 2) { const x0 = C[k], y0 = C[k + 1], x1 = C[k + 2], y1 = C[k + 3]; if (x >= Math.min(x0, x1) - 0.3 && x <= Math.max(x0, x1) + 0.3) best = Math.min(best, Math.abs((x1 === x0 ? y0 : y0 + (y1 - y0) * (x - x0) / (x1 - x0)) - y)); } out.dotOff = best; }
+      A.setPlayer(false); await nap(250);
+      // what a file may hold is made sound, and what was set for an input that is no more goes with it
+      { const m = JSON.parse(JSON.stringify(A.S.model)), g = m.blocks.find((b) => b.id === fid); g.view = { x: 7, r: { 0: [1, 'a'], 1: [0, 2], 9: [0, 1] }, v: { 0: 'x', 1: 3, 5: 2 }, zz: 1 }; m.blocks[0].view = { x: 1 };
+        const n = A.normalize(m); out.junk = JSON.stringify(n.blocks.find((b) => b.id === fid).view) + ' ' + (n.blocks[0].view === undefined); }
+      A.edit('t', () => { F().view = { x: 1, r: { 1: [0, 2] }, v: { 0: 0.5, 1: 2 } }; }, null, { hard: true }); await nap();
+      q('[data-bpo="n:1"]').click(); await nap(); A.edit('t', () => { F().p.f = '2*u'; }, null, { hard: true }); await nap(400); out.one = Object.assign(snap(), { p: F().p.n, wires: A.S.model.wires.filter((w) => w.to[0] === fid).length });
+      A.recompute = rc; A.S.model.blocks = keep[0]; A.S.model.wires = keep[1]; A.changed({ hard: true }); A.select({ b: keep[0][0].id }, { open: true });
+      return out; });
+    const near = (a, b, tol) => Math.abs(a - b) <= (tol || 1e-6);
+    ok('a function of several inputs shows its curve: one input along x over the range it covered, the others at their value at the end of the simulation', cv.errs === 0 && cv.auto.d.length > 200 && cv.auto.axis === '[u1] u2' && near(cv.auto.lo, -2.12, 0.02) && near(cv.auto.hi, 2.12, 0.02) && cv.auto.held === '1=3' && cv.auto.resets === '00' && cv.auto.view === 'null' && cv.auto.tr === 1 && cv.auto.dot === 0 && cv.note === true, cv.auto);
+    ok('the range along x set by hand (a decimal comma is read): the curve is drawn over it, what the block went through is cut at its ends, the line says so and ↺ is offered', cv.range.view === '{"r":{"0":[0,1.5]}}' && cv.range.d !== cv.auto.d && cv.range.hint === cv.T.byhand && cv.range.resets === '10' && cv.range.spill === false, cv.range);
+    ok('a start that is not below the end: said, and the curve is the one of the range of the simulation', cv.bad.hint.includes(cv.T.bad) && cv.bad.d === cv.auto.d, cv.bad);
+    ok('↺ on the range: back to the simulation, nothing kept in the block', cv.rangeBack.view === 'null' && cv.rangeBack.d === cv.auto.d && near(cv.rangeBack.lo, -2.12, 0.02) && cv.rangeBack.resets === '00', cv.rangeBack);
+    ok('the value of a held input typed outside its range: the curve follows and the slider is widened to it', cv.typed.view === '{"v":{"1":5}}' && cv.typed.d !== cv.auto.d && cv.typed.sl[0][0] <= 1 && cv.typed.sl[0][1] >= 5 && near(cv.typed.sl[0][2], 5, 0.03) && cv.typed.resets === '01', cv.typed);
+    ok('the slider of a held input: the field shows the same value, and the whole drag is one step to undo', cv.slid.view === '{"v":{"1":2}}' && cv.slid.held === '1=2' && cv.undone.view === '{"v":{"1":5}}', [cv.slid, cv.undone]);
+    ok('how the curve is looked at is kept with the block when the model is saved and opened again', cv.saved === '{"v":{"1":2}}', cv.saved);
+    ok('↺ on a held input: back to its value in the simulation', cv.valueBack.view === 'null' && cv.valueBack.held === '1=3' && cv.valueBack.d === cv.auto.d, cv.valueBack);
+    ok('another input along x: its own range from the simulation, the first one is now held', cv.axis2.axis === 'u1 [u2]' && cv.axis2.view === '{"x":1}' && near(cv.axis2.lo, 0.94, 0.02) && near(cv.axis2.hi, 3.06, 0.02) && /^0=/.test(cv.axis2.held) && cv.axis2.d !== cv.auto.d, cv.axis2);
+    ok('with the animation bar a held input has its value at the instant shown, and the operating point lies on the curve', near(+cv.live.held.slice(2), Math.SQRT2, 0.01) && cv.live.dot === 1 && cv.dotOff < 1 && cv.live.vh === cv.T.vt, [cv.live, cv.dotOff]);
+    ok('looking at the curve differently simulates nothing: the result is the same one', cv.sims === 0 && cv.sameRes === true, [cv.sims, cv.sameRes]);
+    ok('a file with a senseless « view » is opened: what can be read is kept, the rest dropped (and nothing on another kind of block)', cv.junk === '{"r":{"1":[0,2]},"v":{"1":3}} true', cv.junk);
+    ok('one input fewer: what was set for the input that is gone goes with it, and a function of one input keeps its band and has a range to set', cv.one.p === '1' && cv.one.view === '{"v":{"0":0.5}}' && cv.one.axis === '' && cv.one.held === '' && cv.one.band === 1 && cv.one.tr === 0 && cv.one.wires === 1 && isFinite(cv.one.lo), cv.one); }
   await openB('fx');
   ok('formula source: the field, its line of help and the functions button come before the curve', await ev(() => { const y = (q) => document.querySelector('#pbody ' + q).getBoundingClientRect().top; return y('textarea[data-edta="fx"]') < y('[data-fxhelp="fx"]') && y('[data-fxhelp="fx"]') < y('[data-live="srcpv"]'); }));
   ok('the curve of a formula is drawn from the formula itself, even while other blocks are in error', await ev(() => BQ.app.run.errors.length > 0 && !!document.querySelector('#pbody [data-live="srcpv"] svg.mini path.mln')), await ev(() => BQ.app.run.errors.length));

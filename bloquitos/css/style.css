@@ -445,6 +445,15 @@ table.mat{border-collapse:collapse; font-family:var(--mono); font-size:12px; dis
 button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:var(--accent); background:var(--accent-soft)} }
 .fxbtn{margin-top:6px}
 .fnin{margin:6px 0 2px; display:flex; align-items:center; gap:6px 8px; flex-wrap:wrap}
+/* the settings of the curve of a « Fonction » block: the input along x and its range, the value of the others */
+.fcv{display:flex; flex-direction:column; gap:10px}
+.fcv-f{flex:1 1 100%; min-width:0; display:flex; align-items:center; gap:8px}
+.fcv-f .fld{flex:1 1 0; min-width:0; width:auto}
+.fcv-f .fcv-sl{flex:2.2 1 0; min-width:60px; -webkit-appearance:none; appearance:none; height:36px; margin:0; background:none; touch-action:pan-y; cursor:pointer}
+.fcv-row > label b{color:var(--fg); font-weight:700} .fcv-from{font-weight:500}
+.fcv-z{flex:0 0 auto; width:34px; height:34px; border:1px solid var(--line); border-radius:9px; background:var(--card); color:var(--accent); font-size:17px; line-height:1; padding:0; cursor:pointer}
+.fcv-z:disabled{visibility:hidden}
+@media (hover:hover){ .fcv-z:hover{border-color:var(--accent); background:var(--accent-soft)} }
 .fnvars{display:inline-flex; gap:5px}
 .fnv{border:1px solid var(--line); background:var(--card); border-radius:7px; min-width:30px; min-height:28px; padding:2px 8px; font-family:var(--mono); font-size:13px; font-weight:600; color:var(--accent)}
 @media (hover:hover){ .fnv:hover{border-color:var(--accent); background:var(--accent-soft)} }

@@ -42,7 +42,7 @@
   // Small plots drawn in SVG (preview of a source, characteristic of a non-linear block)
   // ---------------------------------------------------------------------------------------------------
   function mini(o) {
-    const W = 320, H = o.h || 190, l = 44, r = 12, tp = o.yl ? 24 : 10, bt = o.xl ? 36 : 22, xr = o.xr, yr = o.yr;   // (a row above for the name of y, one below the graduations for the name of x)
+    const W = 320, H = o.h || 190, l = o.l || 44, r = 12, tp = o.yl ? 24 : 10, bt = o.xl ? 36 : 22, xr = o.xr, yr = o.yr;   // (a row above for the name of y, one below the graduations for the name of x)
     const X = (x) => l + (x - xr[0]) / (xr[1] - xr[0]) * (W - l - r), Y = (y) => H - bt - (y - yr[0]) / (yr[1] - yr[0]) * (H - tp - bt);
     const cl = (v, a, b2) => Math.max(a, Math.min(b2, v));
     const path = (pts) => { let d = '', pen = false; for (const p of pts) { if (!p || !isFinite(p[0]) || !isFinite(p[1])) { pen = false; continue; } d += (pen ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + cl(Y(p[1]), -20, H + 20).toFixed(1); pen = true; } return d; };
@@ -103,20 +103,138 @@
     const cur = pts.length ? (() => { let k = 0; while (k < pts.length - 1 && pts[k + 1][0] <= now) k++; return pts[k][1]; })() : NaN;
     return { svg: mini({ xr: [0, te], yr, paths: [{ pts, cls: 'mln' }], xt: [0, te / 2, te], yt: [...new Set([lo, hi, 0])], guides: now < te ? [{ x: now }] : [], marks: now < te ? [{ x: now, y: cur }] : [], xl: 't [s]', yl: { svg: D.nameSVG(b.name || 'u') + esc(b.unit ? ' [' + b.unit + ']' : '') } }), breaks };
   }
-  /** The curve y = f(u) of a « Fonction » block with one input (parameters at their current values). */
-  function fnChr(b) {
+  // ---------------------------------------------------------------------------------------------------
+  // The curve of a « Fonction » block. One input runs along x; the others are held at a value. What is not
+  // chosen by hand comes from the simulation: the range of the input along x is the one it covered, an input
+  // that is held has the value it had at the instant shown. What is chosen by hand is kept with the block
+  // (b.view = { x: input along x, r: { input: [from, to] }, v: { input: value } }) and changes nothing of the
+  // simulation: it is only how the curve is looked at.
+  // ---------------------------------------------------------------------------------------------------
+  const fnN = (b) => Math.max(1, Math.min(4, +b.p.n || 1));
+  const cvNum = (v) => String(+(+v).toPrecision(4));
+  /** A number typed in a field of the curve (a decimal comma is accepted), or NaN while it is not one yet. */
+  const cvParse = (txt) => { const q = String(txt).trim().replace(',', '.').replace(/−/g, '-'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(q) ? +q : NaN; };
+  /** The scale of a slider over [a, z]: round steps (1, 2 or 5 × a power of ten, some 200 of them), ends on a step. */
+  const cvScale = (a, z) => {
+    const raw = (z - a) / 200 || 1e-3, p = Math.pow(10, Math.floor(Math.log10(raw))), step = +((raw / p <= 1 ? 1 : raw / p <= 2 ? 2 : raw / p <= 5 ? 5 : 10) * p).toPrecision(1);
+    return [+(Math.floor(a / step) * step).toPrecision(12), +(Math.ceil(z / step) * step).toPrecision(12), step];
+  };
+  const CV_DEF = [-2.4, 2.4];                                    // (no simulation to tell where the input goes)
+  function fnView(b) {
+    const A = app(), n = fnN(b), v = b.view || {}, run = A.shown(), res = run && run.res && run.res.Y && !run.res.error ? run.res : null;
+    const x = Number.isInteger(v.x) && v.x >= 0 && v.x < n ? v.x : 0, ins = [];
+    for (let i = 0; i < n; i++) {
+      const ii = res ? inIdx(b, i) : -1, U = ii >= 0 ? res.Y[ii] : null;
+      let lo = Infinity, hi = -Infinity;
+      if (U) for (let k = 0; k < U.length; k++) { if (U[k] < lo) lo = U[k]; if (U[k] > hi) hi = U[k]; }
+      const seen = U && isFinite(lo) && isFinite(hi) ? [lo, hi] : null;
+      const raw = v.r && Array.isArray(v.r[i]) && v.r[i].length === 2 && v.r[i].every((q) => typeof q === 'number' && isFinite(q)) ? v.r[i] : null;
+      const auto = !seen ? CV_DEF : seen[1] > seen[0] ? [seen[0] - 0.03 * (seen[1] - seen[0]), seen[1] + 0.03 * (seen[1] - seen[0])] : pad(seen[0], seen[0], 1);
+      const mv = v.v && typeof v.v[i] === 'number' && isFinite(v.v[i]) ? v.v[i] : null, now = U ? A.cleanAt(res, ii, S().t) : NaN;
+      const w = S().model.wires.find((q) => q.to[0] === b.id && q.to[1] === i), sb = w && A.block(w.from[0]);
+      ins.push({ i, name: n > 1 ? 'u' + (i + 1) : 'u', from: sb && sb.name ? sb.name : '', ii, U, seen, auto, raw, bad: !!raw && !(raw[0] < raw[1]), range: raw && raw[0] < raw[1] ? raw : auto,
+        val: mv != null ? mv : isFinite(now) ? now : 1, byHand: mv != null });
+    }
+    return { n, x, ins, res };
+  }
+  /** y = f(input along x), the other inputs held (parameters at their current values). */
+  function fnChr(b, V) {
     const vs = vals(), E = BQ.expr;
     let ast;
     try { ast = E.parse(String(b.p.f)); } catch (e) { return null; }
     const tt = isFinite(S().t) ? S().t : 0;
     // (moving: the formula reads the time, so its curve is the one of the instant shown and changes with it)
-    const ch = { fn: true, kinks: [], moving: false, f: (u) => { try { const v = E.evalStatic(ast, (name) => { if (name === 'u' || name === 'u1') return { s: u, d: E.D0 }; if (name === 't') { ch.moving = true; return { s: tt, d: E.D0 }; } if (!vs.has(name)) throw { code: 'undef' }; return vs.get(name); }, () => {}); return v.m ? NaN : v.s; } catch (e) { return NaN; } } };
+    const ch = { fn: true, kinks: [], moving: false, f: (u) => { try { const v = E.evalStatic(ast, (name) => {
+      const m = /^u([1-4])?$/.exec(name), k = m ? (m[1] ? +m[1] - 1 : 0) : -1;
+      if (k >= 0 && k < V.n) return { s: k === V.x ? u : V.ins[k].val, d: E.D0 };
+      if (name === 't') { ch.moving = true; return { s: tt, d: E.D0 }; }
+      if (!vs.has(name)) throw { code: 'undef' };
+      return vs.get(name);
+    }, () => {}); return v.m ? NaN : v.s; } catch (e) { return NaN; } } };
     for (const u of [0, 1, -1]) ch.f(u);
     return ch;
   }
+  function fnPlot(b) {
+    const A = app(), V = fnView(b), ch = fnChr(b, V);
+    if (!ch) return '';
+    const X = V.ins[V.x], [lo, hi] = X.range, oi = V.res ? sigIdx(b, 0) : -1, Yv = oi >= 0 ? V.res.Y[oi] : null, U = Yv ? X.U : null;
+    const pts = [], paths = [], marks = [];
+    for (let k = 0; k <= 240; k++) { const u = lo + (hi - lo) * k / 240; pts.push([u, ch.f(u)]); }
+    let y0 = Infinity, y1 = -Infinity;
+    const ext = (v) => { if (isFinite(v)) { if (v < y0) y0 = v; if (v > y1) y1 = v; } };
+    for (const q of pts) ext(q[1]);
+    paths.push({ pts, cls: 'mln' });
+    if (U) {
+      // Where the block worked. With one input and a formula that does not read the time, the samples lie on the
+      // curve: it is followed between the smallest and the largest input (straight lines between samples would
+      // cut across it whenever the input jumped). Otherwise the curve drawn is the one of an instant, or of a
+      // value of the other inputs, and the samples are shown as they came.
+      if (V.n === 1 && !ch.moving) {
+        const a = Math.max(lo, X.seen[0]), z = Math.min(hi, X.seen[1]);
+        if (a <= z) paths.unshift({ pts: [[a, ch.f(a)], ...pts.filter((q) => q[0] > a && q[0] < z), [z, ch.f(z)]], cls: 'mseen' });
+      } else {
+        // (cut at the ends of the range along x: a range set by hand may be narrower than what the input covered)
+        const st = Math.max(1, Math.floor(U.length / 1500)), traj = [], inside = (u) => u >= lo && u <= hi;
+        const cut = (p, q, e) => [e, p[1] + (q[1] - p[1]) * (e - p[0]) / (q[0] - p[0])], side = (u) => (u < lo ? lo : hi);
+        let prev = null;
+        for (let k = 0; k < U.length; k += st) {
+          const cur = [U[k], Yv[k]], on = inside(cur[0]);
+          if (!prev) { if (on) traj.push(cur); }
+          else if (Math.max(prev[0], cur[0]) < lo || Math.min(prev[0], cur[0]) > hi) traj.push(null);      // (all of it outside)
+          else {
+            if (!inside(prev[0])) traj.push(null, cut(prev, cur, side(prev[0])));
+            traj.push(on ? cur : cut(prev, cur, side(cur[0])));
+          }
+          if (on) ext(cur[1]);
+          prev = cur;
+        }
+        paths.unshift({ pts: traj, cls: 'mtr' });
+      }
+      // the operating point is the instant the animation bar shows: without the bar there is no instant to show
+      if (S().lay.player) { const mx = A.valueAt(V.res, X.ii, S().t); if (mx >= lo && mx <= hi) marks.push({ x: mx, y: A.valueAt(V.res, oi, S().t) }); }
+    }
+    if (!isFinite(y0)) return `<div class="mini none">${esc(t('cv_nan'))}</div>`;
+    const yr = pad(Math.min(y0, 0), Math.max(y1, 0), 0.14), xs = [lo, hi], ys = [y0, y1];
+    const far = (v, list, span) => list.every((q) => Math.abs(v - q) > 0.12 * span);   // (a 0 is graduated where it does not sit on a neighbour)
+    // (the graduations are the ends of what is drawn, numbers of any length: the margin on the left makes room for them)
+    const yts = [...new Set(ys.concat(far(0, ys, yr[1] - yr[0]) ? [0] : []))], wide = Math.max(...yts.map((q) => BQ.fmt(q, 3).length));
+    return mini({ h: 190, l: Math.max(44, 12 + 7 * wide), xr: [lo, hi], yr, paths, marks, xt: xs.concat(far(0, xs, hi - lo) ? [0] : []), yt: yts,
+      xl: { svg: D.nameSVG(V.n > 1 ? X.name : X.from || 'u') }, yl: { svg: D.nameSVG(b.name || 'y') } });
+  }
+  /** The settings of the curve, under it: which input runs along x and over what range, the value of the others. */
+  function fnCurve(b) {
+    const V = fnView(b), X = V.ins[V.x], live = !!(V.res && S().lay.player), rz = (what, i, on, tip) => `<button class="fcv-z" data-cvreset="${what}:${i}" title="${esc(t(tip))}" aria-label="${esc(t(tip))}"${on ? '' : ' disabled'}>↺</button>`;
+    const nm = (q) => `<b class="mono">${esc(q.name)}</b>${V.n > 1 && q.from ? ` <span class="fcv-from">(${D.nameHTML(q.from)})</span>` : ''}`;
+    let s = V.n > 1 ? `<div class="row seg-row"><label>${esc(t('cv_axis'))}</label><div class="seg sm" data-live="cv-x">${V.ins.map((q) => `<button data-cvx="${q.i}" class="${q.i === V.x ? 'on' : ''}">${esc(q.name)}</button>`).join('')}</div></div>` : '';
+    const shown = X.raw || X.auto;
+    s += `<div class="row fcv-row${X.bad ? ' err' : ''}"><label>${esc(t('cv_range'))} ${nm(X)}</label><div class="fcv-f"><span class="muted">${esc(t('cv_from'))}</span><input class="fld mono" data-k="cv-lo" data-cvr="${X.i}:0" value="${cvNum(shown[0])}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(t('cv_from'))}">`
+      + `<span class="muted">${esc(t('cv_to'))}</span><input class="fld mono" data-k="cv-hi" data-cvr="${X.i}:1" value="${cvNum(shown[1])}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(t('cv_to'))}">${rz('r', X.i, !!X.raw, 'cv_reset_r')}</div>`
+      + `<div class="rhint" data-live="cv-rh">${X.bad ? `<span class="e">✕ ${esc(t('cv_badrange'))}</span>` : `<span class="muted">${esc(t(X.raw ? 'cv_byhand' : X.seen ? 'cv_auto_r' : 'cv_auto_r0'))}</span>`}</div></div>`;
+    for (const q of V.ins) {
+      if (q.i === V.x) continue;
+      // the slider goes over the range of this input (the one chosen for it when it ran along x, or the one it
+      // covered); a value typed outside widens it
+      const base = q.raw && !q.bad ? q.raw : q.seen ? (q.seen[1] > q.seen[0] ? q.seen : pad(q.seen[0], q.seen[0], 1)) : CV_DEF, [a, z, step] = cvScale(Math.min(base[0], q.val), Math.max(base[1], q.val));
+      s += `<div class="row fcv-row"><label>${esc(t('cv_held'))} ${nm(q)}</label><div class="fcv-f"><input type="range" class="fcv-sl" data-k="cv-s${q.i}" data-cvs="${q.i}" min="${a}" max="${z}" step="${step}" value="${q.val}" aria-label="${esc(q.name)}">`
+        + `<input class="fld mono" data-k="cv-v${q.i}" data-cvv="${q.i}" value="${cvNum(q.val)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(q.name)}">${rz('v', q.i, q.byHand, 'cv_reset_v')}</div>`
+        + `<div class="rhint" data-live="cv-vh${q.i}"><span class="muted">${esc(q.byHand ? t('cv_byhand') : !q.U ? t('cv_auto_v0') : live ? t('cv_auto_vt', BQ.fmt(S().t, 3)) : t('cv_auto_vend'))}</span></div></div>`;
+    }
+    return `<div class="fcv">${s}</div>`;
+  }
+  /** A change of how the curve is looked at (kept with the block, one step of the history per gesture). */
+  function cvEdit(b, key, fn) {
+    const A = app();
+    A.checkpoint(t('cv_act'), key ? 'cv:' + b.id + ':' + key : null);
+    BL.fnViewFit(b);
+    const v = b.view = b.view || {}; v.r = v.r || {}; v.v = v.v || {};
+    fn(v);
+    BL.fnViewFit(b);
+    A.viewed({ hard: !key });
+  }
   function charPlot(b) {
     const A = app(), run = A.shown(), def = BL.DEFS[b.type];
-    const ch = def.chr ? def.chr(b, fakeCx(b)) : fnChr(b);
+    if (b.type === 'fn') return fnPlot(b);
+    const ch = def.chr(b, fakeCx(b));
     if (!ch) return '';
     const ks = (ch.kinks || []).filter(isFinite);
     const ii = inIdx(b, 0), oi = sigIdx(b, 0), res = run && run.res;
@@ -496,13 +614,14 @@
       const unTxt = un.length > 1 ? t('err_unconnected_n', un.slice(0, -1).map(inName).join(', '), inName(un[un.length - 1])) : un.length ? t('err_unconnected', inName(un[0])) : '';
       const errs = `<div data-live="berr">${unTxt ? `<div class="berr">✕ ${esc(unTxt)}</div>` : ''}${rest.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
       const desc = t('bd_' + b.type).split('\n').map((x) => `<p class="bdesc">${esc(x)}</p>`).join('');
-      const chr = def.chr || (b.type === 'fn' && +b.p.n <= 1) ? `<div data-live="chr">${charPlot(b)}</div><p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : 'chr_hint'))}</p>` : '';
+      // (a « Fonction »: its curve, then the settings of the curve, within reach of it, then what the drawing shows)
+      const chr = def.chr || b.type === 'fn' ? `<div data-live="chr">${charPlot(b)}</div>` + (b.type === 'fn' ? fnCurve(b) : '') + `<p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : b.type === 'fn' && +b.p.n > 1 ? 'cv_hint_n' : 'chr_hint'))}${b.type === 'fn' ? ' ' + esc(t('cv_note')) : ''}</p>` : '';
       const body = EDIT[b.type](b);
       // every value of a block may be a number, a parameter or an expression: said once, with the window that lists what an expression may hold
       const fh = /data-bp="/.test(body) && b.type !== 'fn' && !(b.type === 'src' && b.p.kind === 'formule') ? `<p class="muted small fhint">${esc(t('fld_hint'))} <button class="lnk" data-fxhelp="">${esc(t('fx_open'))}</button></p>` : '';
       // what the block is, then the name of its signal. What is typed (an expression, points) comes before its curve;
       // what is tuned with sliders keeps its curve just above them, in view while a slider moves.
-      const typed = b.type === 'fn' || b.type === 'table', chrT = chr ? `<div class="fsec"><h4>${esc(t(b.type === 'fric' ? 'chr_title_fric' : 'chr_title'))}</h4></div>` + chr : '';
+      const typed = b.type === 'fn' || b.type === 'table', chrT = chr ? `<div class="fsec"><h4>${esc(t(b.type === 'fric' ? 'chr_title_fric' : b.type === 'fn' ? 'cv_title' : 'chr_title'))}</h4></div>` + chr : '';
       return `<div class="bloc">${head}${errs}${desc}${nameUnit(b)}${typed ? body + chrT : chrT + body}${fh}</div>`;
     }
     if (w) {
@@ -604,6 +723,8 @@
     const A = app(), s = S(), b = A.selBlock(), q = (sel) => e.target.closest(sel);
     if (!b || s.tab !== 'bloc') return;
     let el;
+    if ((el = q('[data-cvx]')) && b.type === 'fn') { const i = +el.dataset.cvx; cvEdit(b, null, (v) => { v.x = i; }); return true; }
+    if ((el = q('[data-cvreset]')) && b.type === 'fn') { const [what, i] = el.dataset.cvreset.split(':'); cvEdit(b, null, (v) => { delete v[what][i]; }); return true; }
     if ((el = q('[data-kind]'))) { if (el.dataset.kind !== b.p.kind) A.edit(t('act_kind'), () => BL.setSrcKind(b, el.dataset.kind), null, { hard: true }); return true; }
     if ((el = q('[data-ssask]'))) {
       const ask = s.ed.ssAsk; s.ed.ssAsk = null;
@@ -612,7 +733,7 @@
       return true;
     }
     if ((el = q('[data-bpo]')) && b.type === 'ss' && el.dataset.bpo.startsWith('mode:')) { ssMode(b, el.dataset.bpo.slice(5)); return true; }
-    if ((el = q('[data-bpo]'))) { const [k, v] = el.dataset.bpo.split(':'); A.edit(t('act_edit'), () => { b.p[k] = v; if (b.type === 'fn' && k === 'n') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= +v)); if (b.type === 'ss') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); }, null, { hard: true }); return true; }
+    if ((el = q('[data-bpo]'))) { const [k, v] = el.dataset.bpo.split(':'); A.edit(t('act_edit'), () => { b.p[k] = v; if (b.type === 'fn' && k === 'n') { s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= +v)); BL.fnViewFit(b); } if (b.type === 'ss') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); }, null, { hard: true }); return true; }
     if ((el = q('[data-sgn]'))) { const i = +el.dataset.sgn; A.edit(t('act_sign'), () => { const a = b.p.signs.split(''); a[i] = a[i] === '-' ? '+' : '-'; b.p.signs = a.join(''); if (b.autoNeg) delete b.autoNeg[i]; }, null, { hard: true }); return true; }
     if ((el = q('[data-rmin]'))) { A.edit(t('sum_rm'), () => A.sumRemoveInput(b, +el.dataset.rmin), null, { hard: true }); return true; }
     if ((el = q('[data-udom]'))) { s.ed.unitDom = el.dataset.udom || null; panel.render({ soft: true }); return true; }
@@ -630,6 +751,21 @@
   panel.on('input', (e) => {
     const A = app(), s = S(), el = e.target, b = A.selBlock();
     if (!b || s.tab !== 'bloc') return;
+    if (el.dataset.cvr && b.type === 'fn') {       // a bound of the range along x: the other one keeps what it shows
+      const [i, side] = el.dataset.cvr.split(':').map(Number), val = cvParse(el.value);
+      if (isFinite(val)) { const q = fnView(b).ins[i], cur = (q.raw || q.auto).map((x) => +cvNum(x)); cur[side] = val; cvEdit(b, 'r' + i, (v) => { v.r[i] = cur; }); }
+      return true;
+    }
+    if ((el.dataset.cvs || el.dataset.cvv) && b.type === 'fn') {   // the value an input is held at: its slider, or its field
+      const i = +(el.dataset.cvs || el.dataset.cvv), val = el.dataset.cvs ? +el.value : cvParse(el.value);
+      if (isFinite(val)) {
+        cvEdit(b, 'v' + i, (v) => { v.v[i] = +(+val).toPrecision(6); });
+        // (the slider and the field say the same value: the one that is not being used follows, even with the focus)
+        const other = document.querySelector(`#pbody [${el.dataset.cvs ? 'data-cvv' : 'data-cvs'}="${i}"]`);
+        if (other) other.value = el.dataset.cvs ? cvNum(val) : String(val);
+      }
+      return true;
+    }
     if (el.dataset.bp) {
       const key = el.dataset.bp;
       A.edit(t('act_edit'), (m) => {
@@ -656,7 +792,7 @@
   panel.on('change', (e) => {
     const A = app(), s = S(), el = e.target, b = A.selBlock();
     if (!b || s.tab !== 'bloc') return;
-    if (el.dataset.bps) { A.endGesture(); return true; }
+    if (el.dataset.bps || el.dataset.cvs || el.dataset.cvv || el.dataset.cvr) { A.endGesture(); return true; }
     if (el.dataset.ssn && b.type === 'ss') {   // a name is taken when the field is left (or Enter), and changed everywhere in the block
       const [w, i] = el.dataset.ssn.split(':'), patch = ssEdit(b, (w === 's' ? 'sn' : 'an') + ':' + i, el.value);
       if (patch) ssApply(b, patch);

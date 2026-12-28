@@ -1493,6 +1493,27 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   dibujo (`icon.svg`, también el icono de la pestaña y el de la pantalla de inicio del teléfono) es nuevo: dos
   bloques unidos en un lazo —uno va al otro y el otro vuelve—, blancos sobre un degradé azul-violeta. El anterior
   (sumador, bloque integrador y realimentación, todo en trazo fino) no se leía a 30 px.
+- **La curva de un bloque Fonction con varias entradas** (27/12/2026, pedido de Franco: «las funciones no
+  permiten ver la curva; entiendo que no es fácil, porque depende de los rangos de u1, u2…»; y luego: «¿no
+  podrían elegirse los rangos: a) de la simulación, b) overwrite, con sliders con textbox?»). Antes solo el
+  bloque de **una** entrada mostraba su curva; ahora todos, bajo el título «La curva»:
+  - **Una entrada va en el eje x** (botones u1 | u2 | …), las otras quedan **fijas en un valor**.
+  - **Por defecto todo sale de la simulación**: el rango del eje x es el que esa entrada recorrió; una entrada
+    fija vale lo que valía en el instante mostrado (con la barra de animación sigue al cursor; sin ella, el
+    final de la simulación). Sin simulación: rango −2,4…2,4 y valor 1.
+  - **A mano**: el rango, con dos campos «de … a …»; el valor de una entrada fija, con un deslizador (que
+    recorre el rango de esa entrada) y un campo (que acepta un valor fuera de él; se acepta la coma decimal).
+    Cada renglón dice de dónde sale lo que muestra («Rango recorrido durante la simulación», «Su valor en
+    t = 300 s», «Elegido a mano») y el botón **↺** vuelve a la simulación.
+  - El trazo fino es lo que el bloque recorrió (las muestras tal cual: con varias entradas no caen sobre la
+    curva, que es la de un valor de las otras); el punto, con la barra de animación, es el instante mostrado
+    (cae sobre la curva mientras las entradas fijas siguen al cursor).
+  - **Se guarda con el bloque** (`view: { x, r: { entrada: [de, a] }, v: { entrada: valor } }`, entradas
+    contadas desde 0; `BQ.blocks.fnViewFit` lo sanea al abrir un archivo y al cambiar el número de entradas) y
+    entra en deshacer. **No cambia la simulación**: el texto bajo la curva lo dice, y no se vuelve a simular al
+    tocar estos ajustes (`app.viewed`). Una IA puede escribir ese campo en el JSON (`llms.txt`).
+  - Las fuentes ya tenían su vista previa y no cambian.
+  Probado en `tests/ui.check.js` («the curve of a function of several inputs…»).
 
 ### 16.2 No está en la v1
 

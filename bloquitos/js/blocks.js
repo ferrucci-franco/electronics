@@ -1002,8 +1002,23 @@
   }
   const nin = (b) => DEFS[b.type].nin(b), nout = (b) => DEFS[b.type].nout(b);
   /** Does the diagram hold a block that lives at the sampling instants (a delay, a hold, a noise)? */
+  /** How the curve of a « Fonction » block is looked at (b.view: see bloc.js), made sound: a file may hold
+   *  anything, and what was chosen for an input the block no longer has is dropped. Nothing of it is simulated. */
+  const fnViewFit = (b) => {
+    const v = b.view, n = b.type === 'fn' ? Math.max(1, Math.min(4, +b.p.n || 1)) : 0, num = (q) => typeof q === 'number' && isFinite(q);
+    if (!v || typeof v !== 'object' || Array.isArray(v) || !n) { delete b.view; return b; }
+    const out = {}, obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+    if (Number.isInteger(v.x) && v.x > 0 && v.x < n) out.x = v.x;
+    for (let i = 0; i < n; i++) {
+      const r = obj(v.r)[i], q = obj(v.v)[i];
+      if (Array.isArray(r) && r.length === 2 && r.every(num)) (out.r = out.r || {})[i] = [r[0], r[1]];
+      if (num(q)) (out.v = out.v || {})[i] = q;
+    }
+    if (Object.keys(out).length) b.view = out; else delete b.view;
+    return b;
+  };
   const usesTs = (model) => model.blocks.some((b) => DEFS[b.type].fam === 'disc' || (b.type === 'src' && b.p.kind === 'bruit'));
 
-  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  BQ.blocks = { DEFS, FAMILIES, PALETTE, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

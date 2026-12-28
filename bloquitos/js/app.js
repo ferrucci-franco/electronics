@@ -29,7 +29,7 @@
     m.sim = Object.assign(app.blank().sim, m.sim || {});
     m.ui = Object.assign(app.blank().ui, m.ui || {});
     m.blocks = (m.blocks || []).filter((x) => BQ.blocks.DEFS[x.type]);
-    for (const x of m.blocks) { BQ.reader.fix(x); x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.type === 'ss' ? BQ.blocks.ssMigrate(x.p || {}) : x.p || {}); }   // (js/reader.js: the fields of a source, a number given as a number…)
+    for (const x of m.blocks) { BQ.reader.fix(x); x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.type === 'ss' ? BQ.blocks.ssMigrate(x.p || {}) : x.p || {}); if (x.view !== undefined) BQ.blocks.fnViewFit(x); }   // (js/reader.js: the fields of a source, a number given as a number…)
     const ids = new Set(m.blocks.map((x) => x.id));
     m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
     for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }
@@ -250,6 +250,9 @@
     clearTimeout(saveT);
     saveT = setTimeout(app.store, 300);
   };
+  /** How something is looked at changed (the curve of a « Fonction » block): it is kept with the model and can be
+   *  undone, but nothing of it is simulated, so the simulation is not run again and the plots stay as they are. */
+  app.viewed = (o) => { BQ.panel.render(o && o.hard ? {} : { soft: true }); app.renderHeader(); clearTimeout(saveT); saveT = setTimeout(app.store, 300); };
   /** Selection, tab or view changed: nothing to simulate again. */
   app.refresh = (o) => { BQ.editor.render(); BQ.panel.render(o || {}); BQ.plots.render(); app.renderHeader(); };
   app.select = (sel, o) => {
