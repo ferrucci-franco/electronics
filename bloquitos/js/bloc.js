@@ -801,7 +801,11 @@
     if ((el = q('[data-rmin]'))) { A.edit(t('sum_rm'), () => A.sumRemoveInput(b, +el.dataset.rmin), null, { hard: true }); return true; }
     if ((el = q('[data-udom]'))) { s.ed.unitDom = el.dataset.udom || null; panel.render({ soft: true }); return true; }
     if ((el = q('[data-ufill]'))) { const u = el.dataset.ufill; A.edit(t('act_unit'), () => { b.unit = u; }, null, { hard: true }); return true; }
-    if ((el = q('[data-usym]'))) { const u = el.dataset.usym; s.ed.recentUnits = [u].concat((s.ed.recentUnits || []).filter((x) => x !== u)).slice(0, 6); s.ed.unitOpen = false; A.edit(t('act_unit'), () => { b.unit = u; }, null, { hard: true }); return true; }
+    if ((el = q('[data-usym]'))) { const u = el.dataset.usym; s.ed.recentUnits = [u].concat((s.ed.recentUnits || []).filter((x) => x !== u)).slice(0, 6); s.ed.unitOpen = false;
+      // (the field has kept the focus, and a field in focus is left alone by the panel: the unit is written in it here,
+      // or it would stay as it was — empty, with the unit on the block all the same)
+      const f = document.querySelector('#pbody [data-bunit]'); if (f) { f.value = u; f.blur(); }
+      A.edit(t('act_unit'), () => { b.unit = u; }, null, { hard: true }); return true; }
     if ((el = q('[data-bact]'))) {
       const a = el.dataset.bact;
       if (a === 'toformula') A.edit(t('src_toformula'), () => BL.setSrcKind(b, 'formule'), null, { hard: true });

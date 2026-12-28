@@ -1350,6 +1350,16 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await ev(() => BQ.app.select({ b: 'g' }, { open: true })); await wait(200);
     await pg.click('#panel [data-ufill]'); await wait(300);
     ok('units, « Fill in »: the unit is written on the block, and no longer pale', await ev(() => BQ.app.block('g').unit === 'N' && document.querySelector('#panel [data-bunit]').value === 'N' && !document.querySelector('#panel [data-ufill]') && [...document.querySelectorAll('#cv .wname .wauto')].length === 2));
+    // a unit chosen in the list under the field, with a real click: the field shows it (it kept the focus, and
+    // stayed empty with the unit on the block all the same), in a field that was empty and in one that held a unit
+    for (const [was, pick] of [['', 'cm'], ['N', 'km']]) {
+      await ev((was) => { const A = BQ.app; A.edit('test', () => { A.block('g').unit = was; }, null, { hard: true }); }, was); await wait(200);
+      await pg.click('#panel [data-bunit]'); await wait(250);
+      await pg.locator(`#panel .upop.on [data-usym="${pick}"]`).first().scrollIntoViewIfNeeded(); await pg.click(`#panel .upop.on [data-usym="${pick}"]`); await wait(350);
+      ok(`units: « ${pick} » clicked in the list, in a field that held « ${was} » — the field shows it, the block has it, the list is closed`, await ev((pick) => { const f = document.querySelector('#panel [data-bunit]'); return BQ.app.block('g').unit === pick && f.value === pick && !document.querySelector('#panel .upop.on') && document.activeElement !== f; }, pick), await ev(() => { const f = document.querySelector('#panel [data-bunit]'); return [BQ.app.block('g').unit, f.value, !!document.querySelector('#panel .upop.on')]; }));
+    }
+    for (let k = 0; k < 4; k++) { await ev(() => BQ.app.undo()); await wait(120); }   // (the four steps of these two picks: back to « Fill in »)
+    ok('units: the picks undone, the block is as « Fill in » left it', await ev(() => BQ.app.block('g').unit === 'N' && document.querySelector('#panel [data-bunit]').value === 'N'));
     await ev(() => BQ.app.undo()); await wait(250);
     ok('units, « Fill in »: undone in one step', await ev(() => BQ.app.block('g').unit === '' && document.querySelectorAll('#cv .wname .wauto').length === 3));
     // the menu: all at once, and the switch

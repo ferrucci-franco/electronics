@@ -1529,6 +1529,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     extremo calculado como suma, 0.27 + 0.14, no la cumplía); (2) el empuje también arranca al **apretar**
     un mando que ya está en la zona del extremo (`pointerdown` → `cvKnob(el, b, false)`), y el gesto termina
     al levantar el puntero (`cvGestureEnd`), porque un apretón que no cambió el valor no da `change`.
+  - **Unidad elegida en la lista del bloque: el campo la muestra** (Franco, 28/12/2026: «cuando hacemos click en
+    la unidad, el textbox no la toma, queda en blanco»). La unidad sí quedaba en el bloque, pero el campo
+    conservaba el foco y el panel no toca el valor de un campo con foco. Ahora el clic escribe la unidad en
+    el campo y le quita el foco, como ya hacía la lista de unidades de un parámetro.
   - **Leyenda con colores bajo el gráfico**, en lugar de un párrafo (mismo pedido: «la explicación es muy
     larga y difícil de entender… quizás con color, estilo leyenda»): trazo azul «La función, con u2 = 0,8»
     (los valores de las entradas fijas; «en t = …» si la fórmula usa el tiempo), trazo naranja «Recorrido
