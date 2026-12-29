@@ -84,6 +84,9 @@
       <div class="player" id="player"><button class="plb" data-pl="reset" id="plReset">⟲</button><button class="plb pri" data-pl="play" id="plPlay">▶</button>
         <input type="range" id="plT" min="0" max="1000" step="1" value="1000"><span class="plv" id="plV"></span><button class="plb sp" data-pl="speed" id="plSpeed"></button><span class="phopts" id="phOpts" hidden></span></div>`;
     gT = [0, 1, 2].map((i) => $('#gT' + i)); gP = $('#gP');
+    // a cell can change size after its plot is drawn (a row of buttons that appears above, another plot beside it):
+    // the plot follows, or its buttons would stay over those of the next one
+    if (root.ResizeObserver) { const ro = new ResizeObserver((L) => requestAnimationFrame(() => { for (const { target: gd } of L) if (gd.data && gd._fullLayout && gd.offsetParent !== null && (Math.abs(gd._fullLayout.height - gd.clientHeight) > 1 || Math.abs(gd._fullLayout.width - gd.clientWidth) > 1)) root.Plotly.Plots.resize(gd); })); [...gT, gP].forEach((gd) => ro.observe(gd)); }
     BQ.cursors.init(host);
     [...gT, gP].forEach(pinchZoom);
     /* With a finger, the controls of the animation answer the finger itself, when it lifts. A phone turns a tap
@@ -308,9 +311,10 @@
     const xMemo = new Map(), X = (T) => { if (kx === 1) return T; if (!xMemo.has(T)) xMemo.set(T, Float64Array.from(T, (v) => Math.round(v * kx * 1e9) / 1e9)); return xMemo.get(T); };
     const kxChanged = drawn.kx !== undefined && (drawn.kx !== kx || drawn.km !== km);
     drawn.kx = kx; drawn.km = km;
+    // (the cells first, all of them: a plot drawn before the next one has its place would take the whole height, then shrink)
+    for (let gi = 0; gi < 3; gi++) $('#cT' + gi).hidden = gi >= groups.length;
     groups.forEach((g, gi) => {
       const gd = gT[gi], cell = $('#cT' + gi);
-      cell.hidden = false;
       const narrow = cell.clientWidth < 520, lay = baseLayout(th, narrow), data = [];
       let lo = Infinity, hiV = -Infinity;
       const ext = (Y) => { for (let i = 0; i < Y.length; i++) { const v = Y[i]; if (v < lo) lo = v; if (v > hiV) hiV = v; } };
@@ -344,7 +348,6 @@
       else if (!gd._bqIn) { piT.add(gd); gd._bqIn = true; hookClick(gd); }
       piT.setFitView(gd, { x: xr, y: yr });
     });
-    for (let gi = groups.length; gi < 3; gi++) { const cell = $('#cT' + gi); if (!cell.hidden) { cell.hidden = true; } }
     drawn.cur = { res: app().view(run.res), te, kx, km, list, groups: groups.map((g, gi) => ({ gd: gT[gi], cell: $('#cT' + gi), sigs: g.sigs })) };
   }
   /** What the cursors need: the result shown, its duration, the curves plotted and the plot each one is on. */

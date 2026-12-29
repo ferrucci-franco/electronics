@@ -106,6 +106,9 @@
     const b = e.target.closest('[data-tour]');
     if (!b) return;
     const k = b.dataset.tour;
+    // the second click of a double click, or a click while a step already done shows its green mark, does nothing: it
+    // would do the step twice (two integrators), or go past the next card before it has been read
+    if (e.detail > 1 || (k === 'do' && doneAt)) return;
     if (k === 'stop') T.stop();
     else if (k === 'examples') { T.stop(); app().action('examples'); }
     else if (k === 'next') next();

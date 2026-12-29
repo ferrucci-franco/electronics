@@ -464,7 +464,7 @@
     const A = app(), m = S().model, set = new Set(ids), pm = A.run ? A.run.pm : BQ.params.build(m.params);
     const blocks = m.blocks.filter((b) => set.has(b.id)), lines = [], seen = new Set();
     const need = (name) => { if (seen.has(name)) return; seen.add(name); const L = pm.defs.get(name); if (!L) return; for (const d of L.deps || []) need(d); lines.push(L.raw); };
-    for (const b of blocks) for (const k in b.p) if (typeof b.p[k] === 'string') { try { for (const n of BQ.expr.idsOf(BQ.expr.parse(b.p[k]))) need(n); } catch (e) { for (const mm of b.p[k].matchAll(new RegExp('[' + BQ.expr.IDC + '][' + BQ.expr.IDC + '0-9]*', 'g'))) need(mm[0]); } }
+    for (const b of blocks) for (const k in b.p) if (typeof b.p[k] === 'string') { try { for (const n of BQ.expr.idsOf(BQ.expr.parse(b.p[k]))) if (!(k === 'rv' && n === BQ.blocks.ownName(b))) need(n); } catch (e) { for (const mm of b.p[k].matchAll(new RegExp('[' + BQ.expr.IDC + '][' + BQ.expr.IDC + '0-9]*', 'g'))) need(mm[0]); } }
     return { bq: 'clip', blocks: JSON.parse(JSON.stringify(blocks)), wires: JSON.parse(JSON.stringify(m.wires.filter((w) => set.has(w.from[0]) && set.has(w.to[0])))), lines };
   }
   function pasteClip(c, dx) {
@@ -475,7 +475,7 @@
       for (const b of c.blocks) {
         const nb = JSON.parse(JSON.stringify(b));
         nb.id = A.newId(); map.set(b.id, nb.id); nb.x += dx; nb.y += dx;
-        if (nb.name) { let n = nb.name, i = 2; const base = nb.name.replace(/\d+$/, ''); while (used.has(n)) n = base + (i++); nb.name = n; used.add(n); }
+        if (nb.name) { let n = nb.name, i = 2; const base = nb.name.replace(/\d+$/, ''); while (used.has(n)) n = base + (i++); nb.name = n; used.add(n); if (nb.type === 'integ') nb.p.rv = BQ.blocks.ownRename(nb.p.rv, BQ.blocks.ownName(b), BQ.blocks.ownName(nb)); }
         m.blocks.push(nb);
       }
       for (const w of c.wires) m.wires.push(Object.assign({ id: A.newId('w'), from: [map.get(w.from[0]), w.from[1]], to: [map.get(w.to[0]), w.to[1]] }, Array.isArray(w.via) ? { via: w.via.map((v) => v + dx) } : {}));

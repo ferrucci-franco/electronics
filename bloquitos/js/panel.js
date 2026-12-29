@@ -316,7 +316,7 @@
       A.edit(t('act_rename', old, nn), (m) => {
         if (everywhere) {
           pm.Ls.forEach((Q, j) => { if (j !== i && Q.kind === 'assign' && Q.exprS != null && Q.exprE != null && re.test(Q.raw.slice(Q.exprS, Q.exprE).replace(/µ/g, 'μ'))) ls[j] = Q.raw.slice(0, Q.exprS) + rep(Q.raw.slice(Q.exprS, Q.exprE)) + Q.raw.slice(Q.exprE); re.lastIndex = 0; });
-          for (const b of m.blocks) for (const k in b.p) if (typeof b.p[k] === 'string' && !NOT_EXPR.has(k)) { re.lastIndex = 0; if (re.test(b.p[k].replace(/µ/g, 'μ'))) b.p[k] = rep(b.p[k]); re.lastIndex = 0; }
+          for (const b of m.blocks) for (const k in b.p) if (typeof b.p[k] === 'string' && !NOT_EXPR.has(k) && !(k === 'rv' && BQ.blocks.ownName(b) === old)) { re.lastIndex = 0; if (re.test(b.p[k].replace(/µ/g, 'μ'))) b.p[k] = rep(b.p[k]); re.lastIndex = 0; }
           if (m.sweep && m.sweep.key === old) m.sweep.key = nn;
         }
         ls[i] = lineWith(L, 'name', nn);

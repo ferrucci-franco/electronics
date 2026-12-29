@@ -26,6 +26,7 @@ const SIZES = ['se', 'phone', 'land', 'tablet', 'desk'], LANGS = ['en', 'fr', 'e
 const runs = [];
 for (let p = 1; p <= PARTS; p++) runs.push({ group: 'ui', name: 'ui:' + p, cmd: ['tests/ui.check.js'], env: { UI_PART: String(p) } });
 for (const sz of SIZES) for (const lang of LANGS) runs.push({ group: 'layout', name: 'layout:' + sz + ':' + lang, cmd: ['tests/layout.check.js', sz, lang, '--jobs', '1'] });
+runs.push({ group: 'layout', name: 'layout:alone', cmd: ['tests/layout.check.js', 'tablet', 'en', '--split', '999', '--jobs', '4'] });     // (each screen in a page of its own: none leans on another)
 for (const f of fs.readdirSync(HERE).filter((f) => f.endsWith('.test.js')).sort()) runs.push({ group: 'unit', name: 'unit:' + f.replace(/\.test\.js$/, ''), cmd: ['tests/' + f] });
 runs.push({ group: 'unit', name: 'unit:llms.txt', cmd: ['tools/llms.js', '--check'] });
 const todo = runs.filter((r) => !pick.length || pick.some((p) => r.group === p || r.name === p || r.name.startsWith(p + ':')));
@@ -41,13 +42,15 @@ function run(r) {
   });
 }
 const last = (out) => (out.trim().split('\n').filter((l) => l.trim() && !/^\[agent-proxy\]|^- \S+:443|^If a host|^Use the Read tool/.test(l)).pop() || '').trim().slice(0, 110);
+// (what failed the first time is written even if the second try passes: a check that fails now and then has a cause)
+const why = (out) => out.trim().split('\n').filter((l) => /^FAIL|^  \w+ {2,}|^\w+ \d+×\d+ ·/.test(l)).slice(0, 12).map((l) => '        ' + l.slice(0, 260)).join('\n');
 const line = (mark, r, res) => console.log(mark.padEnd(6) + res.s.toFixed(1).padStart(6) + ' s  ' + r.name.padEnd(22) + last(res.out));
 
 (async () => {
   const t0 = Date.now(), again = [], bad = [];
   console.log(todo.length + ' runs, ' + Math.min(jobs, todo.length) + ' at a time');
   const queue = todo.slice();
-  const worker = async () => { for (let r = queue.shift(); r; r = queue.shift()) { const res = await run(r); if (res.code) { again.push(r); line('again', r, res); } else line('ok', r, res); } };
+  const worker = async () => { for (let r = queue.shift(); r; r = queue.shift()) { const res = await run(r); if (res.code) { again.push(r); line('again', r, res); console.log(why(res.out)); } else line('ok', r, res); } };
   await Promise.all(Array.from({ length: Math.min(jobs, todo.length) }, worker));
   for (const r of again) { const res = await run(r); if (res.code) { bad.push(r); line('FAIL', r, res); console.log(res.out.trim().split('\n').map((l) => '        ' + l).join('\n')); } else line('ok', r, res); }
   const s = ((Date.now() - t0) / 1000).toFixed(0);

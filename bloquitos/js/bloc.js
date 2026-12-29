@@ -36,6 +36,13 @@
     return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf"><input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"><span class="un">${esc(o.unit || '')}</span></div>${slider}<div class="rhint" data-live="rh-${key}">${hint}</div></div>`;
   }
   const check = (b, key, label, note) => `<label class="chk row"><input type="checkbox" data-k="bc-${key}" data-bpc="${key}" ${b.p[key] ? 'checked' : ''}><span>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span></label>`;
+  let naming = null;                                       // the integrator whose name is being typed, and its formula before that
+  /** Under the new value of an integrator: what its name means there, and three examples written with that name. */
+  function rvHelp(b) {
+    const n = BL.ownName(b), nm = D.nameHTML(b.name || 'x'), code = `<code>${esc(n)}</code>`;
+    const li = (v, k) => `<li><button class="fnv" data-rvex="${esc(v)}">${esc(v)}</button><span>${panel.tH(k, nm)}</span></li>`;
+    return `<div class="rvhelp muted small" data-live="rvh"><p>${n === (b.name || 'x') ? panel.tH('rv_note', code) : panel.tH('rv_note_n', code, nm)}</p><p class="rvexs">${esc(t('rv_exs'))}</p><ul>${li('0', 'rv_ex0') + li('-0.8*' + n, 'rv_ex1') + li(n + ' + 1', 'rv_ex2')}</ul></div>`;
+  }
   const seg = (b, key, opts, label) => `<div class="row seg-row">${label ? `<label>${esc(label)}</label>` : ''}<div class="seg sm" data-live="sg-${key}">${opts.map(([v, l]) => `<button data-bpo="${key}:${v}" class="${String(b.p[key]) === String(v) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>`;
 
   // ---------------------------------------------------------------------------------------------------
@@ -789,7 +796,7 @@
     commut: (b) => row(b, 's', { label: esc(t('lab_seuil')) }),
     integ: (b) => row(b, 'x0', { label: panel.tH('lab_x0', D.nameHTML(b.name || 'x')), unit: pUnit(b) })
       + check(b, 'lim', t('integ_lim'), t('integ_lim_note')) + (b.p.lim ? row(b, 'lo', { label: esc(t('lab_lo')), unit: pUnit(b) }) + row(b, 'hi', { label: esc(t('lab_hi')), unit: pUnit(b) }) : '')
-      + check(b, 'reset', t('integ_reset'), t('integ_reset_note')) + (b.p.reset ? seg(b, 'rby', [['f', t('rby_f')], ['in', t('rby_in')]], t('lab_rby')) + (b.p.rby === 'in' ? `<p class="muted small">${esc(t('rby_in_note'))}</p>` : row(b, 'rv', { label: esc(t('lab_rv')), expr: true }) + `<div class="rvhelp muted small"><p>${b.name && b.name !== 'x' ? panel.tH('rv_note_n', '<code>x</code>', D.nameHTML(b.name)) : panel.tH('rv_note', '<code>x</code>')}</p><ul>${['0', '-0.8*x', 'x + 1'].map((v, i) => `<li><button class="fnv" data-rvex="${v}">${v}</button> ${esc(t('rv_ex' + i))}</li>`).join('')}</ul></div>`) : ''),
+      + check(b, 'reset', t('integ_reset'), t('integ_reset_note')) + (b.p.reset ? seg(b, 'rby', [['f', t('rby_f')], ['in', t('rby_in')]], t('lab_rby')) + (b.p.rby === 'in' ? `<p class="muted small">${esc(t('rby_in_note'))}</p>` : row(b, 'rv', { label: panel.tH('lab_rv', D.nameHTML(b.name || 'x')), expr: true }) + rvHelp(b)) : ''),
     sat: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_lim' : 'lab_hi')) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_lo')) })),
     dz: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_dzw' : 'lab_dzhi')) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_dzlo')) })),
     sign: () => '', abs: () => '',
@@ -1059,7 +1066,13 @@
       return true;
     }
     if (el.dataset.ssf && b.type === 'ss') { ssApply(b, ssEdit(b, el.dataset.ssf, el.value), 'ssf:' + b.id + ':' + el.dataset.ssf); return true; }
-    if (el.dataset.bname) { A.edit(t('act_name'), () => { b.name = el.value.trim().replace(/\s+/g, '_'); }, 'bname:' + b.id); return true; }
+    if (el.dataset.bname) {
+      // the formula of its new value calls it by its name: it follows, always from what it was before the first key
+      // (typing « k_v » goes through « k », which may be a parameter of that same formula)
+      if (b.type === 'integ' && !(naming && naming.id === b.id && naming.rv === b.p.rv)) naming = { id: b.id, src: b.p.rv, from: BL.ownName(b) };
+      A.edit(t('act_name'), () => { b.name = el.value.trim().replace(/\s+/g, '_'); if (b.type === 'integ') naming.rv = b.p.rv = BL.ownRename(naming.src, naming.from, BL.ownName(b)); }, 'bname:' + b.id);
+      return true;
+    }
     if (el.dataset.bunit) { s.ed.unitQ = el.value; s.ed.unitOpen = true; A.edit(t('act_unit'), () => { b.unit = el.value.trim(); BL.envUnitTyped(b); }, 'bunit:' + b.id); return true; }
     if (el.dataset.edta === 'ss' || el.dataset.edta === 'fx') {
       const id = el.dataset.edta;

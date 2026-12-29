@@ -164,7 +164,7 @@
       integ: (b, cx) => {
         let v = uni(sec(cx.in(0), 1), cx.P('x0'), 'x0');
         if (b.p.lim) { v = uni(v, cx.P('lo'), 'lo'); v = uni(v, cx.P('hi'), 'hi'); }
-        if (b.p.reset) v = b.p.rby === 'in' ? uni(v, cx.in(2)) : uni(v, evs(b.p.rv, { x: fin(v), t: T }), 'rv');
+        if (b.p.reset) v = b.p.rby === 'in' ? uni(v, cx.in(2)) : uni(v, evs(b.p.rv, BL.ownVars(b, fin(v), T)), 'rv');
         return v;
       },
       deriv: (b, cx) => { if (b.p.mode === 'filt') cx.time('tau'); return sec(cx.in(0), -1); },

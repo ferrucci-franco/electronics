@@ -972,6 +972,17 @@
     return { I, usesT, which: fresh(which), val: full, of: (k) => fresh(Y[k]), used: (c) => { full(c); return I.pre.map((_, i) => (at[i] === now ? val[i] : null)); } };
   }
 
+  // The new value of an integrator that is reset may depend on its own output, called by the name of the block (v1).
+  // « x » always stands for it too: it is what a block without a usable name has, and what older diagrams wrote.
+  const ownName = (b) => { const n = String(b.name || '').replace(/µ/g, 'μ'); return E.RE_NAME.test(n) && n !== 't' && !(n in E.CONST) && !E.FN[n] ? n : 'x'; };
+  const ownVars = (b, x, t) => ({ x, [ownName(b)]: x, t });
+  /** The formula with its own output called « to » instead of « from »; « x » where « to » already means something else in it. */
+  const ownRename = (src, from, to) => {
+    const re = (n) => new RegExp('(^|[^' + E.IDC + '0-9])' + n + '(?![' + E.IDC + '0-9])', 'g');
+    if (from === to || !re(from).test(src)) return src;
+    return src.replace(re(from), '$1' + (re(to).test(src) ? 'x' : to));
+  };
+
   const DEFS = {
     src: { fam: 'src', p: { kind: 'echelon' }, nin: zero, nout: one, sim: srcSim },
     env: { fam: 'src', p: ENV_DEF, nin: zero, nout: one, sim: envSim },
@@ -1046,7 +1057,7 @@
         if (b.p.reset) {
           // the value on the wire is read as it was just before the event: y is computed again only once every
           // integrator reset at this instant has its new value (two masses that hit each other)
-          const tr = cx.inp(1), vi = b.p.rby === 'in' ? cx.inp(2) : -1, rv = vi >= 0 ? () => y[vi] : cx.fn(b.p.rv, { x: (c) => c.x[xi], t: (c) => c.t }, 'rv');
+          const tr = cx.inp(1), vi = b.p.rby === 'in' ? cx.inp(2) : -1, rv = vi >= 0 ? () => y[vi] : cx.fn(b.p.rv, ownVars(b, (c) => c.x[xi], (c) => c.t), 'rv');
           cx.zc(() => y[tr], 1, (c) => { c.x[xi] = rv(c); if (di >= 0) c.d[di] = 0; });
         }
         return {
@@ -1202,6 +1213,6 @@
 
   /** The key of the text that names a block: a source by its kind, a special source by its quantity. */
   const labelKey = (type, p) => (type === 'src' ? 'src_' + p.kind : type === 'env' ? 'env_' + envQ(p) : 'bt_' + type);
-  BQ.blocks = { DEFS, FAMILIES, PALETTE, labelKey, ENV_Q, ENV_DEF, ENV_UNITS, ENV_NAME, ENV_SITE, ENV_FIELDS, ENV_OPT, envQ, envUnit, envCity, envSky, envOptions, envFn, envUnitTyped, envFieldUnit, envScale, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, ifOf, ifMake, ifPreText, IF_MAX, IF_PRE, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  BQ.blocks = { ownName, ownVars, ownRename, DEFS, FAMILIES, PALETTE, labelKey, ENV_Q, ENV_DEF, ENV_UNITS, ENV_NAME, ENV_SITE, ENV_FIELDS, ENV_OPT, envQ, envUnit, envCity, envSky, envOptions, envFn, envUnitTyped, envFieldUnit, envScale, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, ifOf, ifMake, ifPreText, IF_MAX, IF_PRE, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1058,7 +1058,7 @@
     const p = B('fn', { f: 'u - D' }, 620, 320, { name: 'c_2p', unit: 'm' });
     const mx = B('minmax', { op: 'max' }, 440, 230, { flip: true, unit: 'm' });
     const z = B('src', { kind: 'constante', C: '0' }, 450, 420);
-    const N = B('integ', { x0: '0', reset: true, rv: 'x + 1' }, 580, 420, { name: 'N' });
+    const N = B('integ', { x0: '0', reset: true, rv: 'N + 1' }, 580, 420, { name: 'N' });
     W(a1, v1, 0); W(v1, x1); W(a2, v2, 0); W(v2, x2); W(x1, s, 0); W(x2, s, 1); W(x2, p);
     W(s, v1, 1, 0, { via: [270] }); W(f1, v1, 2, 0, { via: [230] }); W(mx, v2, 1, 0, { via: [270] }); W(f2, v2, 2, 0, { via: [230] });
     W(s, mx, 0, 0, { via: [530] }); W(p, mx, 1, 0, { via: [700, 270, 520] });

@@ -1109,6 +1109,10 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pt.click('.menub'); await pt.click('#menu [data-act=tour]'); await pt.waitForTimeout(300);
     for (let i = 0; i < 7 && await step(); i++) { const s0 = await step(); const b = await pt.$('#tour [data-tour=do], #tour [data-tour=next], #tour .btn[data-tour=stop]'); await b.click(); for (let j = 0; j < 20 && await step() === s0; j++) { await pt.waitForTimeout(100); const nx = await pt.$('#tour [data-tour=next]'); if (nx && await step() === s0 && s0 === 'curve') await nx.click(); } }
     ok(dev + ': from the menu too; « Le faire pour moi » goes through it to the end', await step() === null && await pt.evaluate(() => BQ.app.S.model.blocks.length === 2 && BQ.app.S.model.wires.length === 1 && BQ.app.S.model.blocks[0].p.after === '3') === true, await step());
+    // (a double click is one click: the step done twice would leave two integrators, or go past the last card)
+    await pt.evaluate(() => BQ.tour.start()); await pt.waitForTimeout(300); await pt.dblclick('#tour [data-tour=do]'); await pt.waitForTimeout(200);
+    ok(dev + ': a double click on « Le faire pour moi » does the step once', await until('wire') === true && await pt.evaluate(() => BQ.app.S.model.blocks.length) === 2, await step());
+    await pt.evaluate(() => BQ.tour.stop());
     await ct.close();
   }
   { const ct = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' }), pt = await ct.newPage(); await pt.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
@@ -2135,6 +2139,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     });
     ok('no symbol is drawn over the name of a port (the switch in its four turns and flipped, the division, the integrator with a reset, a function of three inputs, the friction)', bad.bad.length === 0 && bad.names >= 6 * 3 + 2 + 1 + 2 + 3 + 3 + 2, bad);
   }
+  // --- two plots one under the other: the first one has its height from its first drawing on
+  await pg.goto(URL + '?ex=ss&lang=fr'); await wait(700);
+  { const r = await ev(async () => { const A = BQ.app, o = []; A.load(BQ.examples.list().find((q) => q.id === 'msd').build()); BQ.plots.resize(); for (let i = 0; i < 25; i++) { await new Promise((q) => requestAnimationFrame(q)); const e = document.querySelector('#cT0 .main-svg'), c = document.getElementById('cT0'); if (e && !document.getElementById('cT1').hidden) o.push(Math.round(e.getBoundingClientRect().height - c.clientHeight)); } return o; });
+    ok('two plots: the first one is never drawn over the second', r.length > 5 && r.every((d) => d <= 1), r); }
+  { const r = await ev(async () => { const c = document.getElementById('pvTime'), nap = (ms) => new Promise((q) => setTimeout(q, ms)), d = () => ['gT0', 'gT1'].map((i) => { const g = document.getElementById(i); return Math.round(g.querySelector('.main-svg').getBoundingClientRect().height - g.clientHeight); }); await nap(300); c.style.maxHeight = c.clientHeight - 60 + 'px'; await nap(400); const a = d(); c.style.maxHeight = ''; await nap(400); return a.concat(d()); });
+    ok('… and when the place they have changes after they are drawn, they follow', r.length === 4 && r.every((v) => Math.abs(v) <= 1), r); }
   // --- the integrator reset by an event: its new value from a formula or from a third input
   { const r = await ev(async () => {
       const A = BQ.app, nap = (ms) => new Promise((q) => setTimeout(q, ms || 200)), out = {}, q = (x) => document.querySelector('#pbody ' + x);
@@ -2150,7 +2160,20 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       q('[data-bpo="rby:f"]').click(); await nap(); out.w2 = wires(); q('[data-bpc="reset"]').click(); await nap(); out.w1 = wires();
       return out; });
     ok('integrator reset: the new value from a formula, or from a third input named « val », asked for while it is not connected; 7 at t = 1, then 8 at the end', r.formula && r.n2 === 2 && r.input && /↺/.test(r.names) && /val/.test(r.names) && r.missing === 'unconnected:2' && r.errs === 0 && Math.abs(r.max - 8) < 1e-6, r);
-    ok('… under « New value »: a number, a parameter, or a formula of x, with examples to click', /x/.test(r.help) && /-0\.8\*x/.test(r.help) && r.rv === 'x + 1|x + 1', r);
+    ok('… under « New value »: a number, a parameter, or a formula of x, with examples to click', /x/.test(r.help) && /-0\.8\*x/.test(r.help) && /Exemples|Examples|Ejemplos/.test(r.help) && r.rv === 'x + 1|x + 1', r);
+    const nm = await ev(async () => {
+      const A = BQ.app, nap = (ms) => new Promise((q) => setTimeout(q, ms || 200)), q = (x) => document.querySelector('#pbody ' + x), out = {};
+      A.S.model.blocks = []; A.S.model.wires = []; A.S.model.params = 'k = 0.8';
+      const c = A.addBlock('src', { kind: 'constante', C: '1' }, 60, 100), g = A.addBlock('src', { kind: 'formule', fx: 't - 1' }, 60, 200), i = A.addBlock('integ', { reset: true, rv: '-k*x' }, 260, 100), id = i.id;
+      A.S.model.wires.push({ id: 'wa', from: [c.id, 0], to: [id, 0] }, { id: 'wb', from: [g.id, 0], to: [id, 1] }); A.changed({ hard: true }); A.select({ b: id }, { open: true }); await nap(400);
+      const type = async (v) => { const e = q('[data-bname]'); e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); await nap(); return A.block(id).p.rv; };
+      out.seq = []; for (const v of ['', 'k', 'k_', 'k_v', 'v', 'v1']) out.seq.push(await type(v));
+      document.activeElement.blur(); await nap(); out.field = q('[data-k="bp-rv"]').value; out.help = q('.rvhelp').textContent; out.label = q('[data-k="bp-rv"]').closest('.row').querySelector('label').textContent;
+      const end = () => { const R = A.run.res, k = A.run.sys.signals.find((z) => z.name === 'v1').idx; return Math.min(...R.Y[k]); };
+      out.errs = A.run.errors.length; out.min = end(); A.block(id).p.rv = '-k*x'; A.changed({ hard: true }); await nap(400); out.old = end();
+      A.select({ b: id }, { open: true }); await nap(); q('[data-rvex="v1 + 1"]').click(); await nap(); out.ex = A.block(id).p.rv; return out; });
+    ok('… the formula calls the output by the name of the block, and follows it when it is renamed, a parameter met on the way untouched', nm.seq.join('|') === '-k*x|-k*x|-k*k_|-k*k_v|-k*v|-k*v1' && nm.field === '-k*v1', nm);
+    ok('… v1 in the label, the note and the examples; « x » from older diagrams gives the same', /^v1/.test(nm.label) && /-0\.8\*v1/.test(nm.help) && !/x/.test(nm.help.replace(/[a-z]x|x[a-z]/gi, '')) && nm.errs === 0 && Math.abs(nm.min + 0.8) < 1e-6 && Math.abs(nm.old + 0.8) < 1e-6 && nm.ex === 'v1 + 1', nm);
     ok('… going back to the formula, then to no reset, takes away the wires that have no input left', r.w2 === 'wa,wb' && r.w1 === 'wa', r);
   }
   // --- « Si / Sinon »
