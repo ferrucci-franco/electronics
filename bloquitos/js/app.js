@@ -613,7 +613,7 @@
   }
   function openMenu(kind, anchor) {
     const el = $('#menu'), sheet = app.phone();
-    el.classList.toggle('msheet', sheet);
+    el.classList.toggle('msheet', sheet); el.classList.remove('tabm');
     el.innerHTML = menuHTML(sheet);
     el.style.transform = '';
     el.hidden = false;                                                     // (the page behind is dimmed by the style sheet: .msheet + .menuback)
@@ -626,7 +626,7 @@
   /** Right click on the tab of a diagram. */
   function tabMenu(k, x, y) {
     const el = $('#menu'), n = app.tabs.length;
-    el.classList.remove('msheet'); el.style.transform = '';
+    el.classList.remove('msheet'); el.classList.add('tabm'); el.style.transform = '';
     const item = (act, label, off) => `<button class="mit" data-tabact="${act}:${k}"${off ? ' disabled' : ''}>${mico('tab_' + act)}<span class="ml">${esc(label)}</span></button>`;
     el.innerHTML = item('rename', t('tab_rename')) + item('dup', t('tab_dup')) + '<hr>' + item('close', t('tab_close')) + item('others', t('tab_close_others'), n < 2) + item('all', t('tab_close_all'));
     el.hidden = false;
@@ -947,11 +947,24 @@
       const end = (e) => { if (g && g.id === e.pointerId) { g = null; bar.classList.remove('drag'); } };
       bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
     }
+    // The menu of a tab with the finger: held still on it for half a second (an iPhone sends no « contextmenu »). The
+    // click that may follow when the finger is lifted is not one: it would close the menu, or change of diagram.
+    let holdT = 0, hold0 = null, held = false;
+    document.addEventListener('pointerdown', (e) => {
+      clearTimeout(holdT); held = false; hold0 = null;
+      const ct = e.pointerType !== 'mouse' && e.isPrimary && e.target.closest && e.target.closest('#tabbar [data-ctab]');
+      if (!ct || e.target.closest('input')) return;
+      hold0 = { x: e.clientX, y: e.clientY };
+      holdT = setTimeout(() => { if (!ct.isConnected) return; const q = ct.getBoundingClientRect(); held = true; tabMenu(+ct.dataset.ctab, Math.max(q.left, 8), q.bottom + 2); }, 500);
+    }, true);
+    document.addEventListener('pointermove', (e) => { if (hold0 && Math.hypot(e.clientX - hold0.x, e.clientY - hold0.y) > 9) { clearTimeout(holdT); hold0 = null; } }, { passive: true, capture: true });
+    for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { clearTimeout(holdT); hold0 = null; }, true);
+    document.addEventListener('click', (e) => { if (held && e.target.closest('#tabbar')) { e.stopPropagation(); e.preventDefault(); } held = false; }, true);
     // The right button belongs to the app: no browser menu (reload, « view source »…) over the diagram, the plots
     // or the panel. Text fields keep theirs, for copy and paste. The tabs of the diagrams have a menu of their own.
     document.addEventListener('contextmenu', (e) => {
       const ct = e.target.closest && e.target.closest('#tabbar [data-ctab]');
-      if (ct && !e.target.closest('input')) { e.preventDefault(); tabMenu(+ct.dataset.ctab, e.clientX, e.clientY); return; }
+      if (ct && !e.target.closest('input')) { e.preventDefault(); clearTimeout(holdT); if (!held) tabMenu(+ct.dataset.ctab, e.clientX, e.clientY); return; }
       if (!(e.target.closest && e.target.closest('input:not([type=range]):not([type=checkbox]), textarea, [contenteditable]'))) e.preventDefault();
     });
     if (root.AppFullscreen) app.fs = root.AppFullscreen.install({ button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen'), exitFullscreen: t('exit_fullscreen'), exitPill: t('exit_pill') }) });

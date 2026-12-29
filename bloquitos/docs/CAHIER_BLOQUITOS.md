@@ -1469,6 +1469,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   `tests/search.test.js` (el índice: cada bloque se encuentra por su nombre en cada idioma, los otros nombres,
   ningún alias huérfano), `tests/ui.check.js` (parte 3: lupa, campo, resultados, Intro, Escape, cuadro rápido
   bajo el puntero, deshacer, teléfono con el dedo) y `tests/layout.check.js` (seis pantallas nuevas).
+- **Pestañas en pantalla táctil** **[F]** (29/12/2026): el nombre de un esquema no se corta nunca (con ratón, el nombre
+  entero sale en el texto emergente). En el teléfono en vertical las pestañas tienen una fila propia; si aun así no
+  entra, sigue en una segunda línea. De costado y en tableta, idiomas, tema y ejemplos pasan al menú y dejan su
+  lugar a los nombres. Mantener el dedo medio segundo sobre una pestaña abre el menú del botón derecho.
 - **Atajos de teclado** **[F]** (29/12/2026, `js/keys.js`): la barra espaciadora muestra todo el esquema; una letra pone
   el bloque bajo el puntero (I integrador, G ganancia, S suma, P producto, C constante, E escalón, U función, B Si/Si no,
   D derivada, L saturación, T función de transferencia, Q ecuaciones de estado, N texto), iguales en los tres idiomas;
