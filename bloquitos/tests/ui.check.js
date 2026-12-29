@@ -389,6 +389,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const nt0 = await ev(() => BQ.app.tabs.length);
   await pg.click('#tabbar [data-ctab="1"]', { button: 'right' }); await wait(150);
   ok('right click on a tab: every line has its icon', await ev(() => [...document.querySelectorAll('#menu [data-tabact]')].every((b) => b.querySelector('svg.mi') && b.querySelector('svg.mi').children.length)));
+  // (a long name is cut on its tab: the whole of it is in what pops up, before « double click: rename »)
+  { const r = await ev(async () => { const A = BQ.app, was = A.S.model.name, long = 'Masa – resorte – amortiguador con rozamiento seco y "dos" topes <v2>', tip = () => document.querySelector('#tabbar .ctab.on').title.split('\n'); A.S.model.name = long; A.refresh(); const a = tip(), n = document.querySelector('#tabbar .ctab.on .ctab-name'), cut = n.scrollWidth > n.clientWidth; A.S.model.name = ''; A.refresh(); const b = tip(); A.S.model.name = was; A.refresh(); return { a, b, cut, long, tab: BQ.t('tab_tip'), un: BQ.t('untitled'), back: tip()[0] === (was || BQ.t('untitled')) }; });
+    ok('the tooltip of a tab: the whole name of the diagram, then how to rename it', r.cut && r.a.length === 2 && r.a[0] === r.long && r.a[1] === r.tab && r.b[0] === r.un && r.back, r); }
   ok('right click on a tab: rename, duplicate, close, close the others, close all', await ev(() => !document.getElementById('menu').hidden && document.querySelectorAll('#menu [data-tabact]').length === 5));
   await pg.click('#menu [data-tabact^="dup"]'); await wait(250);
   ok('« duplicate » opens a copy in a new tab', await ev((n) => BQ.app.tabs.length === n + 1 && /\(copie\)|\(copy\)|\(copia\)/.test(BQ.app.S.model.name) && BQ.app.S.model.blocks.length > 0, nt0));
@@ -1582,11 +1585,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.mouse.move(emx, ecv.b - 6, { steps: 4 }); await wait(700);
   ev1 = await eview();
   ok('held near the bottom edge, the diagram goes up and the end of the wire stays under the pointer', ev1.y < ev0.y - 150 && ev1.x === ev0.x && await ev(([x, y]) => { const p = BQ.editor.toWorld(x, y), q = BQ.editor.pointer(); return Math.abs(p.x - q.x) < 1 && Math.abs(p.y - q.y) < 1; }, [emx, ecv.b - 6]), [ev0, ev1]);
-  const ey1 = ev1.y; await pg.mouse.move(emx, emy, { steps: 2 }); await wait(300);
-  ok('back in the middle, it stops', Math.abs((await eview()).y - ey1) < 30 && (await eview()).y === (await (async () => { await wait(200); return eview(); })()).y);
+  // (measured from the moment the pointer is back: before, the diagram rightly goes on, for as long as the machine takes to move the pointer)
+  await pg.mouse.move(emx, emy, { steps: 2 }); await wait(120);
+  { const y1 = (await eview()).y; await wait(400); const y2 = (await eview()).y; ok('back in the middle, it stops', y1 === y2, { atEdge: ev1.y, back: y1, later: y2 }); ev1 = await eview(); }
   await pg.mouse.move(ecv.l + 4, ecv.t + 4, { steps: 3 }); await wait(600);
   let ev2 = await eview();
-  ok('in a corner it goes both ways (left and top: the diagram goes right and down)', ev2.x > ev1.x + 100 && ev2.y > ey1 + 100, [ev1, ev2]);
+  ok('in a corner it goes both ways (left and top: the diagram goes right and down)', ev2.x > ev1.x + 100 && ev2.y > ev1.y + 100, [ev1, ev2]);
   await pg.mouse.move(emx, emy, { steps: 2 }); await pg.mouse.up(); await pg.keyboard.press('Escape'); await wait(200);
   // a block
   await ev(() => BQ.editor.fit()); await wait(200);

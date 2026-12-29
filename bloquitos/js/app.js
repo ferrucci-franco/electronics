@@ -328,7 +328,7 @@
     u.title = H.undo.length ? t('undo_what', H.undo[H.undo.length - 1].label) : t('undo_none');
     r.title = H.redo.length ? t('redo_what', H.redo[H.redo.length - 1].label) : t('redo_none');
     document.title = (S.model.name ? S.model.name + ' — ' : '') + 'Bloquitos';
-    const bar = $('#tabbar'), html = app.tabs.map((tb, k) => { const nm = k === app.tabIdx ? S.model.name : tb.model.name; return `<div class="ctab${k === app.tabIdx ? ' on' : ''}" data-ctab="${k}" role="tab" title="${esc(t('tab_tip'))}"><span class="ctab-name">${esc(nm || t('untitled'))}</span><button class="ctab-x" data-ctabx="${k}" title="${esc(t('tab_close'))}" aria-label="${esc(t('tab_close'))}">×</button></div>`; }).join('');
+    const bar = $('#tabbar'), html = app.tabs.map((tb, k) => { const nm = k === app.tabIdx ? S.model.name : tb.model.name; return `<div class="ctab${k === app.tabIdx ? ' on' : ''}" data-ctab="${k}" role="tab" title="${esc((nm || t('untitled')) + '\n' + t('tab_tip'))}"><span class="ctab-name">${esc(nm || t('untitled'))}</span><button class="ctab-x" data-ctabx="${k}" title="${esc(t('tab_close'))}" aria-label="${esc(t('tab_close'))}">×</button></div>`; }).join('');
     if (bar.dataset.html !== html && !bar.querySelector('input')) { bar.dataset.html = html; bar.innerHTML = html; const on = bar.querySelector('.ctab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     $('#tabAdd').title = t('m_new');
     document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === BQ.lang));
