@@ -935,6 +935,67 @@
     ], { open: false });
     return done();
   }
+  function tropPlein() {
+    const { m, B, W, T, done } = mk(L('Réservoir à trop-plein : Si / Sinon', 'Tank with an overflow: If / Else', 'Tanque con rebosadero: Si / Si no'));
+    m.params = al([
+      ['% ' + L('Un robinet remplit un réservoir ; au-dessus de h_m, l\'eau déborde', 'A tap fills a tank; above h_m the water overflows', 'Una canilla llena un tanque; por encima de h_m, el agua rebosa')],
+      ['Q_e = 2 [L/s]', L('débit du robinet, fermé à t = 500 s', 'flow of the tap, closed at t = 500 s', 'caudal de la canilla, cerrada en t = 500 s')],
+      ['S   = 0.5 [m²]', L('section du réservoir', 'section of the tank', 'sección del tanque')],
+      ['h_m = 0.8 [m]', L('hauteur du trop-plein', 'height of the overflow', 'altura del rebosadero')],
+      ['K   = 0.02 [m²/s]', L('débit évacué par mètre d\'eau au-dessus du trop-plein', 'flow drained per metre of water above the overflow', 'caudal evacuado por metro de agua sobre el rebosadero')],
+    ]);
+    const q = B('src', { kind: 'echelon', t0: '500', before: 'Q_e', after: '0' }, 40, 80, { name: 'q_e', unit: 'm³/s' });
+    const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270] });
+    const k = B('gain', { k: '1/S' }, 240, 80);
+    const h = B('integ', { x0: '0' }, 350, 80, { name: 'h', unit: 'm' });
+    const f = B('ifelse', { c1: 'u > h_m', y1: 'K*(u - h_m)', els: '0' }, 290, 180, { flip: true, name: 'q_s', unit: 'm³/s' });
+    W(q, s, 0); W(s, k); W(k, h); W(h, f); W(f, s, 1);
+    m.plots[0].sigs = [h.id + ':0', q.id + ':0', f.id + ':0'];
+    m.sim.tEnd = '800';
+    T(470, 60, 340, ['Deux cas', 'Two cases', 'Dos casos'], [
+      'L\'eau ne sort que si le niveau dépasse le trop-plein. Le bloc *Si / Sinon* l\'écrit tel quel :\n$$ q_s = \\begin{cases} K\\,(h - h_m) & \\text{si } h > h_m \\\\ 0 & \\text{sinon} \\end{cases} $$\net le bilan d\'eau donne le niveau : $S\\,\\dot{h} = q_e - q_s$.\n\nLe niveau monte en ligne droite jusqu\'à $h_m$ (à 200 s), puis s\'arrête un peu au-dessus, à 0,9 m, quand $q_s = q_e$. À 500 s le robinet se ferme : l\'eau redescend jusqu\'au trop-plein, et y reste.',
+      'The water leaves only if the level is above the overflow. The *If / Else* block writes it just so:\n$$ q_s = \\begin{cases} K\\,(h - h_m) & \\text{if } h > h_m \\\\ 0 & \\text{else} \\end{cases} $$\nand the water balance gives the level: $S\\,\\dot{h} = q_e - q_s$.\n\nThe level rises in a straight line up to $h_m$ (at 200 s), then stops a little above it, at 0.9 m, when $q_s = q_e$. At 500 s the tap closes: the water goes down to the overflow, and stays there.',
+      'El agua solo sale si el nivel supera el rebosadero. El bloque *Si / Si no* lo escribe tal cual:\n$$ q_s = \\begin{cases} K\\,(h - h_m) & \\text{si } h > h_m \\\\ 0 & \\text{si no} \\end{cases} $$\ny el balance de agua da el nivel: $S\\,\\dot{h} = q_e - q_s$.\n\nEl nivel sube en línea recta hasta $h_m$ (a los 200 s) y se detiene un poco más arriba, en 0,9 m, cuando $q_s = q_e$. A los 500 s la canilla se cierra: el agua baja hasta el rebosadero y ahí se queda.',
+    ]);
+    T(30, 260, 300, TRY, [
+      '- Double-cliquez sur le bloc *Si / Sinon* : sa courbe a une couleur par cas.\n- Mettez `K = 0.005` (évacuation étroite) : le niveau vise $h_m + Q_e/K = 1{,}2$ m.\n- Mettez `h_m = 2.5` : le robinet se ferme avant le débordement, et le premier cas ne sert jamais.',
+      '- Double-click the *If / Else* block: its curve has one colour per case.\n- Set `K = 0.005` (narrow drain): the level heads for $h_m + Q_e/K = 1.2$ m.\n- Set `h_m = 2.5`: the tap closes before the water overflows, and the first case is never used.',
+      '- Doble clic en el bloque *Si / Si no*: su curva tiene un color por caso.\n- Ponga `K = 0.005` (desagüe angosto): el nivel tiende a $h_m + Q_e/K = 1{,}2$ m.\n- Ponga `h_m = 2.5`: la canilla se cierra antes de que el agua rebose, y el primer caso no se usa nunca.',
+    ], { open: false });
+    return done();
+  }
+  function butees() {
+    const { m, B, W, T, done } = mk(L('Masse entre deux butées : Si / Sinon si / Sinon', 'Mass between two stops: If / Else if / Else', 'Masa entre dos topes: Si / Si no, si / Si no'));
+    m.params = al([
+      ['% ' + L('Un ressort au centre, une butée souple de chaque côté', 'A spring in the middle, a soft stop on each side', 'Un resorte en el centro, un tope blando de cada lado')],
+      ['m   = 1 [kg]', L('masse', 'mass', 'masa')],
+      ['c   = 0.6 [N·s/m]', L('amortissement', 'damping', 'amortiguamiento')],
+      ['k   = 20 [N/m]', L('raideur du ressort', 'stiffness of the spring', 'rigidez del resorte')],
+      ['k_b = 400 [N/m]', L('raideur des butées', 'stiffness of the stops', 'rigidez de los topes')],
+      ['d   = 0.1 [m]', L('distance entre le centre et chaque butée', 'distance from the centre to each stop', 'distancia del centro a cada tope')],
+      ['v0  = 2 [m/s]', L('vitesse de lancement', 'launch speed', 'velocidad de lanzamiento')],
+    ]);
+    const s = B('sum', { signs: '--' }, 160, 80, { pos: [270, 225] });
+    const g = B('gain', { k: '1/m' }, 240, 80, { name: 'a', unit: 'm/s²' });
+    const iv = B('integ', { x0: 'v0' }, 350, 80, { name: 'v', unit: 'm/s' });
+    const ix = B('integ', { x0: '0' }, 470, 80, { name: 'x', unit: 'm' });
+    const gc = B('gain', { k: 'c' }, 350, 170, { flip: true });
+    const f = B('ifelse', { m: '2', c1: 'u > d', y1: 'k*u + k_b*(u - d)', c2: 'u < -d', y2: 'k*u + k_b*(u + d)', els: 'k*u' }, 340, 260, { flip: true, name: 'F_r', unit: 'N' });
+    W(s, g); W(g, iv); W(iv, ix); W(iv, gc); W(ix, f); W(gc, s, 0); W(f, s, 1);
+    m.plots[0].sigs = [ix.id + ':0', f.id + ':0'];
+    m.sim.tEnd = '10';
+    T(590, 40, 380, ['Trois cas', 'Three cases', 'Tres casos'], [
+      'Le ressort agit toujours ; une butée ne pousse que si la masse la touche, à droite ou à gauche :\n$$ F_r = \\begin{cases} k\\,x + k_b\\,(x - d) & \\text{si } x > d \\\\ k\\,x + k_b\\,(x + d) & \\text{sinon si } x < -d \\\\ k\\,x & \\text{sinon} \\end{cases} $$\nLe bloc *Si / Sinon* lit les cas de haut en bas et garde le premier qui est vrai. Le mouvement suit $m\\,\\ddot{x} = -c\\,\\dot{x} - F_r$.\n\nLancée à 2 m/s, la masse rebondit d\'une butée à l\'autre, vite ; quand elle a perdu assez d\'énergie, elle ne les touche plus et oscille lentement sur son ressort seul.',
+      'The spring always acts; a stop pushes only if the mass touches it, on the right or on the left:\n$$ F_r = \\begin{cases} k\\,x + k_b\\,(x - d) & \\text{if } x > d \\\\ k\\,x + k_b\\,(x + d) & \\text{else if } x < -d \\\\ k\\,x & \\text{else} \\end{cases} $$\nThe *If / Else* block reads the cases from top to bottom and keeps the first one that is true. The motion follows $m\\,\\ddot{x} = -c\\,\\dot{x} - F_r$.\n\nLaunched at 2 m/s, the mass bounces fast from one stop to the other; once it has lost enough energy, it no longer touches them and swings slowly on its spring alone.',
+      'El resorte actúa siempre; un tope solo empuja si la masa lo toca, a la derecha o a la izquierda:\n$$ F_r = \\begin{cases} k\\,x + k_b\\,(x - d) & \\text{si } x > d \\\\ k\\,x + k_b\\,(x + d) & \\text{si no, si } x < -d \\\\ k\\,x & \\text{si no} \\end{cases} $$\nEl bloque *Si / Si no* lee los casos de arriba hacia abajo y se queda con el primero que es verdadero. El movimiento sigue $m\\,\\ddot{x} = -c\\,\\dot{x} - F_r$.\n\nLanzada a 2 m/s, la masa rebota rápido de un tope al otro; cuando perdió bastante energía, ya no los toca y oscila lentamente con su resorte solo.',
+    ]);
+    T(40, 350, 330, TRY, [
+      '- Double-cliquez sur le bloc *Si / Sinon* : la courbe a trois morceaux, et la bande du bas montre quand la masse touche une butée.\n- Mettez `v0 = 0.4` : elle n\'atteint aucune butée, seul « Sinon » sert.\n- Mettez `k_b = 5000` : les butées deviennent presque rigides, les chocs plus brefs et plus forts.',
+      '- Double-click the *If / Else* block: the curve has three pieces, and the strip at the bottom shows when the mass touches a stop.\n- Set `v0 = 0.4`: it reaches neither stop, only “Else” is used.\n- Set `k_b = 5000`: the stops become almost rigid, the impacts shorter and stronger.',
+      '- Doble clic en el bloque *Si / Si no*: la curva tiene tres tramos, y la franja de abajo muestra cuándo la masa toca un tope.\n- Ponga `v0 = 0.4`: no llega a ningún tope, solo se usa «Si no».\n- Ponga `k_b = 5000`: los topes se vuelven casi rígidos, los choques más breves y más fuertes.',
+    ], { open: false });
+    return done();
+  }
   const LIST = [
     { id: 'msd', build: msd, title: () => L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador'), desc: () => L('Le schéma-bloc de base : deux intégrateurs, deux retours. Dépassement, ξ et ω₀.', 'The basic block diagram: two integrators, two feedbacks. Overshoot, ξ and ω₀.', 'El esquema básico: dos integradores, dos realimentaciones. Sobreimpulso, ξ y ω₀.') },
     { id: 'rc', build: rc, title: () => L('Circuit RC et créneau', 'RC circuit and square wave', 'Circuito RC y onda cuadrada'), desc: () => L('Un premier ordre : la constante de temps τ = RC, avec des unités électriques.', 'A first-order system: the time constant τ = RC, with electrical units.', 'Un primer orden: la constante de tiempo τ = RC, con unidades eléctricas.') },
@@ -966,6 +1027,8 @@
     { id: 'passebande', build: passeBande, title: () => L('Filtre passe-bande et harmoniques', 'Band-pass filter and harmonics', 'Filtro pasabanda y armónicos'), desc: () => L('Un créneau contient des sinusoïdes : un filtre accordé en sort une. À 10 Hz le fondamental, à 30 Hz l\'harmonique 3.', 'A square wave contains sine waves: a tuned filter gets one out. At 10 Hz the fundamental, at 30 Hz the 3rd harmonic.', 'Una onda cuadrada contiene senoidales: un filtro sintonizado saca una. A 10 Hz la fundamental, a 30 Hz el armónico 3.') },
     { id: 'pi', build: pi, title: () => L('Correcteur PI', 'PI controller', 'Controlador PI'), desc: () => L('Avec P seul il reste une erreur ; l\'action intégrale l\'annule, aussi après une perturbation. Trop forte, elle fait osciller.', 'With P alone an error is left; the integral action removes it, after a disturbance too. Too strong, it makes the loop oscillate.', 'Con P solo queda un error; la acción integral lo anula, también después de una perturbación. Demasiado fuerte, hace oscilar.') },
     { id: 'proies', build: proies, title: () => L('Proies et prédateurs', 'Prey and predators', 'Presas y depredadores'), desc: () => L('Deux populations qui dépendent l\'une de l\'autre : dans le plan de phase, la trajectoire se referme.', 'Two populations that depend on each other: in the phase plane, the path closes on itself.', 'Dos poblaciones que dependen una de la otra: en el plano de fase, la trayectoria se cierra.') },
+    { id: 'tropplein', build: tropPlein, title: () => L('Réservoir à trop-plein : Si / Sinon', 'Tank with an overflow: If / Else', 'Tanque con rebosadero: Si / Si no'), desc: () => L('Deux cas : au-dessus du trop-plein l\'eau s\'évacue, sinon rien ne sort. Le niveau monte en ligne droite, puis se stabilise.', 'Two cases: above the overflow the water drains, else nothing leaves. The level rises in a straight line, then settles.', 'Dos casos: por encima del rebosadero el agua se evacua, si no, nada sale. El nivel sube en línea recta y luego se estabiliza.') },
+    { id: 'butees', build: butees, title: () => L('Masse entre deux butées : Si / Sinon si / Sinon', 'Mass between two stops: If / Else if / Else', 'Masa entre dos topes: Si / Si no, si / Si no'), desc: () => L('Trois cas : butée de droite, butée de gauche, ou le ressort seul. La masse rebondit, puis oscille sans plus toucher.', 'Three cases: the right stop, the left stop, or the spring alone. The mass bounces, then swings without touching any more.', 'Tres casos: tope derecho, tope izquierdo o el resorte solo. La masa rebota y luego oscila sin volver a tocar.') },
   ];
   /* The examples by topic, in the order of the window (its texts: ext_<id> in js/i18n.js). An example belongs to one
      topic; tests/examples.test.js checks that none is left out. */
@@ -977,7 +1040,7 @@
     { id: 'fluid', icon: '💧', keys: ['communicants', 'reservoir', 'niveau'] },
     { id: 'filt', icon: '〰️', keys: ['passebas', 'passebas2', 'passebande', 'bruit'] },
     { id: 'regul', icon: '🎯', keys: ['pi', 'tempsmort', 'echantillonne'] },
-    { id: 'eq', icon: '📐', keys: ['ss', 'transfert', 'recurrence', 'proies'] },
+    { id: 'eq', icon: '📐', keys: ['ss', 'transfert', 'recurrence', 'proies', 'tropplein', 'butees'] },
   ];
   BQ.examples = { list: () => LIST, topics: TOPICS };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;

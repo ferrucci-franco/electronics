@@ -722,6 +722,9 @@ usuario completa adentro; más cálculos intermedios antes del «si». Se hizo p
   franja que dice qué caso estuvo activo a lo largo del tiempo. «Jamais utilisé» en un caso que no se usó.
   El caso activo se marca en el bloque y en su tarjeta **solo con la barra de animación** (sin ella no hay
   instante que mostrar).
+- **Dos ejemplos** (pedido de Franco, 28/12), en «Équations»: `tropplein`, un tanque con rebosadero (Si / Sinon), y
+  `butees`, una masa entre dos topes (Si / Sinon si / Sinon). Verificados en `tests/examples.test.js` contra la
+  solución exacta y contra un Runge-Kutta de paso fino.
 - Probado en `tests/newblocks.test.js` (soluciones exactas), `dims`, `reader`, `search` y `tests/ui.check.js`.
 
 ## 9. Bloque «Équations d'état» **[F]**

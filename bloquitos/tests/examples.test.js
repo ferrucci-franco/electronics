@@ -70,6 +70,23 @@ for (const lang of ['fr', 'en', 'es']) {
     ok('diode with a source of ' + Vm + ' V: exact too', !r.error && Math.abs(vmax - +Vm) < 1e-9 && wi < 1e-8, [r.error, vmax, wi]);
   }
 }
+// « Si / Sinon »: the tank against its exact solution; the mass between its stops against a small-step Runge-Kutta
+{
+  BQ.lang = 'fr';
+  const go = (id, par) => { const m = BQ.examples.list().find((e) => e.id === id).build(); for (const [x, y] of par || []) { ok(id + ': « ' + x + ' » is in its parameters', m.params.includes(x)); m.params = m.params.replace(x, y); } const T = +m.sim.tEnd, c = BQ.engine.compile(m, { tEnd: T }), r = BQ.engine.simulate(c.sys, { tEnd: T, method: 'auto' }), Y = (nm) => r.Y[c.sys.signals.find((q) => q.name === nm).idx]; return { r, Y, at: (nm, t) => Y(nm)[r.t.findIndex((q) => q >= t - 1e-9)] }; };
+  const a = go('tropplein'), h5 = 0.8 + 0.1 * (1 - Math.exp(-12));
+  const want = (t) => (t < 200 ? 0.004 * t : t < 500 ? 0.8 + 0.1 * (1 - Math.exp(-(t - 200) / 25)) : 0.8 + (h5 - 0.8) * Math.exp(-(t - 500) / 25));
+  { let e = 0; a.r.t.forEach((t, i) => { e = Math.max(e, Math.abs(a.Y('h')[i] - want(t))); }); ok('tank with an overflow: the exact level, to a tenth of a millimetre', e < 1e-4, e); }
+  ok('… 1.2 m aimed at with a narrow drain; never full with a high overflow', Math.abs(go('tropplein', [['K   = 0.02', 'K   = 0.005']]).at('h', 500) - (0.8 + 0.4 * (1 - Math.exp(-3)))) < 1e-4 && go('tropplein', [['h_m = 0.8', 'h_m = 2.5']]).Y('q_s').every((v) => v === 0));
+  const b = go('butees'), F = (x) => 20 * x + (x > 0.1 ? 400 * (x - 0.1) : x < -0.1 ? 400 * (x + 0.1) : 0), f = (x, v) => -0.6 * v - F(x), dt = 1e-4;
+  let x = 0, v = 2, w = 0, j = 0;
+  for (let k = 0; k <= 1e5; k++) { const t = k * dt; while (j < b.r.t.length && b.r.t[j] <= t + 1e-9) { if (Math.abs(b.r.t[j] - t) < 1e-9) w = Math.max(w, Math.abs(b.Y('x')[j] - x)); j++; }
+    const k1 = f(x, v), k2 = f(x + dt / 2 * v, v + dt / 2 * k1), k3 = f(x + dt / 2 * (v + dt / 2 * k1), v + dt / 2 * k2), k4 = f(x + dt * (v + dt / 2 * k2), v + dt * k3); x += dt * v + dt * dt / 6 * (k1 + k2 + k3); v += dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4); }
+  const X = b.Y('x'), last = [...b.r.t].filter((t, i) => Math.abs(X[i]) > 0.1).pop();
+  ok('mass between two stops: the position of the reference', w < 1e-4, w);
+  ok('… it hits both stops, then no more', Math.max(...X) > 0.15 && Math.min(...X) < -0.15 && last > 2 && last < 8, [Math.max(...X), Math.min(...X), last]);
+  ok('… launched slowly it touches neither', go('butees', [['v0  = 2 ', 'v0  = 0.4 ']]).Y('x').every((q) => Math.abs(q) < 0.1));
+}
 // the topics of the window of examples: every example in one topic, and only one
 {
   const keys = BQ.examples.topics.flatMap((q) => q.keys), ids = BQ.examples.list().map((e) => e.id);
