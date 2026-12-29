@@ -49,8 +49,19 @@
     let s = `<svg class="mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><rect class="mbg" x="${l}" y="${tp}" width="${W - l - r}" height="${H - tp - bt}"/>`;
     if (yr[0] < 0 && yr[1] > 0) s += `<path class="max" d="M${l} ${Y(0).toFixed(1)}H${W - r}"/>`;
     if (xr[0] < 0 && xr[1] > 0) s += `<path class="max" d="M${X(0).toFixed(1)} ${tp}V${H - bt}"/>`;
-    for (const v of o.xt || []) if (v >= xr[0] && v <= xr[1]) s += `<path class="mtk" d="M${X(v).toFixed(1)} ${H - bt}v4"/><text class="mtx" x="${X(v).toFixed(1)}" y="${H - bt + 16}" text-anchor="middle">${esc(BQ.fmt(v, 3))}</text>`;
-    for (const v of o.yt || []) if (v >= yr[0] && v <= yr[1]) s += `<path class="mtk" d="M${l - 4} ${Y(v).toFixed(1)}h4"/><text class="mtx" x="${l - 7}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${esc(BQ.fmt(v, 3))}</text>`;
+    // (every tick has its mark; a number that would be written over one already there is left out, the first given first:
+    //  the thresholds of a relay at −2 and 2 keep theirs, and the 0 between them goes without)
+    const seenX = [], seenY = [];
+    for (const v of o.xt || []) if (v >= xr[0] && v <= xr[1]) {
+      const lab = BQ.fmt(v, 3), x = X(v), half = lab.length * 3.2 + 3, free = seenX.every((q) => Math.abs(q[0] - x) >= q[1] + half);
+      if (free) seenX.push([x, half]);
+      s += `<path class="mtk" d="M${x.toFixed(1)} ${H - bt}v4"/>` + (free ? `<text class="mtx" x="${x.toFixed(1)}" y="${H - bt + 16}" text-anchor="middle">${esc(lab)}</text>` : '');
+    }
+    for (const v of o.yt || []) if (v >= yr[0] && v <= yr[1]) {
+      const y = Y(v), free = seenY.every((q) => Math.abs(q - y) >= 12);
+      if (free) seenY.push(y);
+      s += `<path class="mtk" d="M${l - 4} ${y.toFixed(1)}h4"/>` + (free ? `<text class="mtx" x="${l - 7}" y="${(y + 3.5).toFixed(1)}" text-anchor="end">${esc(BQ.fmt(v, 3))}</text>` : '');
+    }
     for (const g of o.guides || []) s += g.x != null ? `<path class="mgd" d="M${X(g.x).toFixed(1)} ${tp}V${H - bt}"/>` : `<path class="mgd" d="M${l} ${Y(g.y).toFixed(1)}H${W - r}"/>`;
     for (const p of o.paths || []) s += `<path class="${p.cls || 'mln'}" d="${path(p.pts)}"${p.arrow ? ' marker-mid="url(#marw)"' : ''}/>`;
     for (const m of o.marks || []) if (isFinite(m.x) && isFinite(m.y)) s += `<circle class="${m.cls || 'mpt'}" cx="${cl(X(m.x), l, W - r).toFixed(1)}" cy="${cl(Y(m.y), tp, H - bt).toFixed(1)}" r="${m.r || 5}"/>`;

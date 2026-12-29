@@ -297,6 +297,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.keyboard.press('Escape');
   await pg.click('#layCtl [data-lay=panel]'); await wait(150); await pg.click('#layCtl [data-lay=panel]'); await wait(150);
   ok('and brought back', await ev(() => document.getElementById('panel').offsetWidth > 200));
+  // the panel is put away from its own tabs too: a cross at their right end, as on the bar of the plots
+  ok('the tabs of the panel end with « hide the panel », at the right end, and no tab is cut for it', await ev(() => { const b = document.getElementById('panelClose'), r = b.getBoundingClientRect(), q = document.querySelector('.ptabs').getBoundingClientRect(), tb = [...document.querySelectorAll('#tabs button')]; return b.offsetWidth >= 28 && !!b.title && Math.abs(q.right - r.right - 10) <= 2 && tb.every((x) => x.scrollWidth <= x.clientWidth && x.getBoundingClientRect().right <= r.left); }));
+  await pg.click('#panelClose'); await wait(150);
+  ok('it hides the panel, and the button of the header is no longer pressed', await ev(() => document.getElementById('panel').offsetWidth === 0 && !BQ.app.S.lay.panel && !document.querySelector('#layCtl [data-lay=panel]').classList.contains('on')));
+  await pg.click('#layCtl [data-lay=panel]'); await wait(150);
+  ok('the button of the header brings it back', await ev(() => document.getElementById('panel').offsetWidth > 200));
   for (const l of ['en', 'es', 'fr']) { await pg.click('#langs [data-lang=' + l + ']'); await wait(150); ok('language ' + l, await ev(() => document.documentElement.lang) === l); }
   for (const s of ['laplace', 'din', 'temporel']) { await ev((s) => BQ.app.action('style:' + s), s); await wait(100); }
   // the phase plane of the pendulum: a click starts another trajectory
@@ -338,8 +344,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('.simtab [data-simhelp] >> nth=0'); await wait(150);
   ok('« ? » opens a window that explains steps, events, algebraic loops and the four methods', await ev(() => !document.getElementById('modal').hidden && document.querySelectorAll('#mbox .shm').length === 4 && document.querySelectorAll('#mbox h3').length === 5));
   await pg.keyboard.press('Escape'); await wait(100);
-  const tw = await ev(() => { const a = document.getElementById('tabs').getBoundingClientRect(), b = document.getElementById('pbody').getBoundingClientRect(); return [a.width, b.width]; });
-  ok('the tabs of the panel take its whole width', tw[0] > tw[1] - 30, tw);
+  // (from the first tab to the cross « hide the panel » that ends them)
+  const tw = await ev(() => { const a = document.getElementById('tabs').getBoundingClientRect(), c = document.getElementById('panelClose').getBoundingClientRect(), b = document.getElementById('pbody').getBoundingClientRect(); return [(c.width ? c.right : a.right) - a.left, b.width, c.left - a.right]; });
+  ok('the tabs of the panel, with the cross that ends them, take its whole width', tw[0] > tw[1] - 30 && tw[2] < 12, tw);
   ok('results at a constant period: 2001 samples by default', await ev(() => { const r = BQ.app.run.res; return r.t.length === 2001 && r.t[7] === 7 * r.dt; }));
   await pg.fill('[data-sim=dt]', '0.001'); await wait(400);
   ok('Δt typed in the Simulation tab is the one of the results (and of the CSV)', await ev(() => { const r = BQ.app.run.res; return r.dt === 0.001 && r.t[1] === 0.001 && r.t.length === Math.round(BQ.app.run.opt.tEnd / 0.001) + 1; }), await ev(() => [BQ.app.run.res.dt, BQ.app.run.res.t.length]));
@@ -454,14 +461,14 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       const B = band ? nums(band) : []; let off = 0; for (let k = 0; k + 1 < B.length; k += 2) if (!onCurve(B[k], B[k + 1])) off++;
       await document.fonts.ready;
       const out = { band: q('.mseen').length, pts: B.length / 2, off, stray: q('.mtr').length, dotOff: q('.mpt').length,
-        font: getComputedStyle(q('.mlb')[0]).fontFamily, loaded: document.fonts.check('italic 15px KaTeX_Math') && [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'KaTeX_Math' && f.status === 'loaded') };
+        font: getComputedStyle(q('.mlb')[0]).fontFamily, style: getComputedStyle(q('.mlb')[0]).fontStyle, tick: getComputedStyle(q('.mtx')[0]).fontFamily, app: getComputedStyle(document.body).fontFamily };
       A.setPlayer(true); await new Promise((r) => setTimeout(r, 250)); out.dotOn = q('.mpt').length;
       A.setPlayer(false); await new Promise((r) => setTimeout(r, 250)); out.dotAfter = q('.mpt').length;
       A.S.model.blocks = keep[0]; A.S.model.wires = keep[1]; A.changed({ hard: true }); A.select({ b: keep[0][0].id }, { open: true });
       return out; });
     ok('the part of a characteristic the block worked on follows the curve, with no stroke across it when the input jumps', chr.band === 1 && chr.pts > 20 && chr.off === 0 && chr.stray === 0, chr);
     ok('the operating point of a characteristic is drawn with the animation bar, and goes away with it', chr.dotOff === 0 && chr.dotOn === 1 && chr.dotAfter === 0, chr);
-    ok('the names of the axes of a small plot are written in the italic of the formulas (KaTeX), and the font is there', /^"?KaTeX_Math/.test(chr.font) && chr.loaded, chr); }
+    ok('the names of the axes of a small plot and their numbers are written in the letter of the app, upright, as the plots of the curves', chr.font === chr.app && chr.tick === chr.app && chr.style === 'normal' && !/KaTeX|Times|serif$/.test(chr.font.replace('sans-serif', '')), chr); }
   // the curve of a « Fonction » block of several inputs (asked by Franco, 27/12/2026): one input along x, the others
   // held at a value; ranges and values come from the simulation unless they are set by hand, which is kept with
   // the block and simulates nothing
@@ -1474,6 +1481,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('an ordinary wheel over a plot is left to the page', await ev(() => { const g = document.getElementById('gT0'), e = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100 }); g.dispatchEvent(e); return !e.defaultPrevented; }));
   // ---- the plots are closed from their own bar too
   ok('the bar of the plots has « enlarge » and « close »', await pg.locator('#dockCtl [data-dockpos]').count() === 2);
+  { // (with no curve yet the cursors are hidden: the box of the animation then leads the group to the right end)
+    const ends = await ev(async () => { const A = BQ.app, out = {}, cur = document.getElementById('curBtn'), was = cur.hidden;
+      const gap = () => { const bar = document.querySelector('.dock .pbar'), b = bar.getBoundingClientRect(), q = document.getElementById('dockCtl').getBoundingClientRect(); return Math.round(b.right - parseFloat(getComputedStyle(bar).paddingRight) - q.right); };
+      for (const pos of ['side', 'bottom']) { A.setDock(pos); await new Promise((r) => setTimeout(r, 300)); cur.hidden = false; out[pos] = gap(); cur.hidden = true; out[pos + '0'] = gap(); cur.hidden = was; }
+      return out; });
+    ok('« enlarge » and « close » keep to the right end of the bar of the plots, at the side and under the diagram, with curves and with none', [ends.side, ends.side0, ends.bottom, ends.bottom0].every((g) => Math.abs(g) <= 1), ends); await wait(200); }
   await pg.click('#dockCtl [data-dockpos=off]'); await wait(250);
   ok('« close » hides the plots; the header button is no longer pressed', await ev(() => !BQ.app.docked() && document.getElementById('plots').offsetParent === null && !document.querySelector('#layCtl [data-lay=bottom]').classList.contains('on')));
   await pg.click('#layCtl [data-lay=bottom]'); await wait(250);

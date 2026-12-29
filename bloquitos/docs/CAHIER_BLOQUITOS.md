@@ -650,8 +650,17 @@ segundos». Y luego: «No olvidar Temperatura».
   casa (unditas lo arma con eventos y promedios por intervalo; no es una función continua del tiempo).
 - **El tiempo sigue en segundos.** `t = 0` es la fecha y la hora de inicio de la fuente (hora solar del sitio).
   Como nadie escribe 604800, la ventana y el panel tienen botones **1 · 3 · 7 · 30 días** que ponen la
-  duración de la simulación, y avisan cuando la simulación dura menos de una hora («la fuente casi no habrá
-  cambiado»). La vista previa lleva horas o fechas en el eje y se puede mirar sobre la simulación, 1, 7 o 30
+  duración de la simulación; el recuadro dice siempre lo mismo («La simulación dura 10 s. Cambiar a:») y se
+  pone amarillo cuando la simulación dura menos de una hora, sin más explicación (29/12: la frase «la fuente
+  casi no habrá cambiado» confundía). **Los gráficos chicos del panel** (vista previa de una fuente, de una
+  fuente de clima, característica de un no lineal, «La curva» de una Función) escriben sus ejes en la letra de
+  la app, derecha, como los Trazados: «P_pv [kW]», números en 11 px, fechas «4 jun» (29/12: la serif de las
+  ecuaciones, con la unidad en cursiva, no gustó). Un número de eje que caería sobre otro ya escrito no se
+  escribe (queda la marca): los umbrales −2 y 2 de un relé conservan el suyo, el 0 del medio no. De paso
+  (29/12): «agrandar» y «cerrar» de la barra de los trazados quedan siempre a la derecha (al costado y sin
+  curvas se pegaban a la izquierda, porque «Cursores», oculto, ya no empujaba), y **las pestañas del panel
+  terminan con una cruz «Ocultar el panel»**, igual a la de los trazados (en el celular no: el panel es la
+  hoja, que se guarda con su barra). La vista previa lleva horas o fechas en el eje y se puede mirar sobre la simulación, 1, 7 o 30
   días; debajo, mínimo, media, máximo y —para una potencia— la energía.
 - **La ventana** (`js/envwin.js`, `app.modal`): se abre al colocar el bloque (paleta, arrastre o buscador), con
   doble clic sobre él y con «Configurar…» en la pestaña Bloc. Magnitud (seis botones con icono) → vista

@@ -127,6 +127,11 @@ button:disabled{opacity:.4; cursor:default}
 .seg button.on{background:var(--accent); color:var(--accent-fg)}
 .seg.sm button{padding:5px 10px; min-height:30px; font-size:13px}
 #tabs{flex:1 1 auto; display:flex}
+/* « hide the panel », at the right end of its tabs: the same cross as on the bar of the plots (on a phone the panel is
+   the sheet, which is put away with its bar: no cross there) */
+.pclose{flex:none; display:inline-flex; align-items:center; justify-content:center; width:32px; align-self:stretch; min-height:30px; padding:0; border:1px solid var(--line); border-radius:9px; background:var(--card); color:var(--muted)}
+.pclose svg path{fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round}
+@media (hover:hover){ .pclose:hover{color:var(--accent)} }
 #tabs button{flex:1 1 auto; min-width:0; padding-left:5px; padding-right:5px; overflow:hidden; text-overflow:ellipsis}
 
 /* ---------- diagram ---------- */
@@ -395,9 +400,9 @@ input[type=range]:disabled{opacity:.4}
 .mini{display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:var(--card)}
 .mini.none{padding:18px 12px; text-align:center; color:var(--muted); font-size:13px}
 .mbg{fill:none} .max{stroke:var(--muted); stroke-width:.8; opacity:.6; fill:none} .mtk{stroke:var(--muted); stroke-width:1; fill:none}
-/* the names of the axes and their numbers as a formula writes them: the fonts of KaTeX (js/vendor/katex), which the
-   page already loads for the formulas of the panel */
-.mtx{font:12px KaTeX_Main, "Times New Roman", Times, serif; fill:var(--muted)} .mlb{font:italic 15px KaTeX_Math, "Times New Roman", Times, serif; fill:var(--muted)}
+/* the names of the axes and their numbers in the letter of the app, upright, as the plots of the curves write
+   them (« P_pv [kW] »): a small plot of the panel and the curves under the diagram read the same */
+.mtx{font:11px var(--sans); font-variant-numeric:tabular-nums; fill:var(--muted)} .mlb{font:12.5px var(--sans); fill:var(--muted)}
 .mgd{stroke:var(--fg); stroke-width:1; stroke-dasharray:2 3; opacity:.5; fill:none}
 .mln{fill:none; stroke:var(--accent); stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round}
 .mln.b{stroke:var(--neg)} .mln.stick{stroke-width:4.5; opacity:.55}
@@ -714,7 +719,9 @@ button.chip.on{background:var(--accent); color:var(--accent-fg); border-color:va
 .player.noanim > .plb, .player.noanim > #plT, .player.noanim > .plv, .player.noanim > .phopts{display:none}
 /* the switch of the animation bar, in the bar of the plots */
 /* measurement cursors A and B on the time plots (js/cursors.js) */
-.curbtn{flex:none; margin-left:auto; gap:5px} .curbtn + .animck{margin-left:0}
+/* (the buttons of the right end keep to the right: the cursors lead them when they are there; with no curve yet
+   the cursors are hidden, and the animation box leads in their place) */
+.curbtn{flex:none; margin-left:auto; gap:5px} .curbtn:not([hidden]) + .animck{margin-left:0}
 .curbtn .ab{font-weight:700; letter-spacing:.02em}   /* (the same mark as in unditas) */
 .curbtn[hidden]{display:none}
 @container (max-width:560px){ .curbtn .lg{display:none} .curbtn{padding:2px 8px} }
@@ -918,7 +925,7 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
   .grabrow{display:block; position:relative; flex:none; height:34px}
   .grab{display:flex; align-items:center; justify-content:center; height:34px; touch-action:none; cursor:grab}
   .grab i{width:44px; height:5px; border-radius:3px; background:var(--line)}
-  .ptabs{padding-top:0}
+  .ptabs{padding-top:0} .pclose{display:none}
   .sheetctl{position:absolute; right:10px; top:4px; display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card)}
   .sheetbtn{display:inline-flex; align-items:center; justify-content:center; width:40px; height:28px; padding:0; border:0; background:none; color:var(--fg)}
   .sheetbtn + .sheetbtn{border-left:1px solid var(--line)}

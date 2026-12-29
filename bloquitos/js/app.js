@@ -352,6 +352,7 @@
     if (mx) { mx.classList.toggle('on', S.lay.dock === 'max'); mx.title = t(S.lay.dock === 'max' ? 'dock_restore' : 'dock_max'); }
     const cl = document.querySelector('#dockCtl [data-dockpos=off]');
     if (cl) cl.title = t('dock_close');
+    { const pc = $('#panelClose'); if (pc) { pc.title = t('panel_close'); pc.setAttribute('aria-label', t('panel_hide')); } }
     document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
     { const b = $('#aiBtn'); if (b) { if (!b.firstChild) b.innerHTML = aiIcon(21); b.title = t('ai_title'); b.setAttribute('aria-label', t('ai_title')); } }
   };

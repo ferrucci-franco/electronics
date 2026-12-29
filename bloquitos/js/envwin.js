@@ -35,12 +35,12 @@
   }
   /** The graduations of the time axis: [t, text]. Hours of the day over a day or two, dates beyond. */
   function timeTicks(span, startMs) {
-    const out = [], two = (n) => String(n).padStart(2, '0');
+    const out = [];
     if (span < 2 * 3600) { for (const v of nice(0, span, 4)) out.push([v, fmt(v) + ' s']); return out; }
     const s0 = startMs / 1000, every = span <= 12 * 3600 ? 2 * 3600 : span <= 1.5 * DAY ? 6 * 3600 : span <= 3.5 * DAY ? 12 * 3600 : span <= 12 * DAY ? DAY : span <= 70 * DAY ? 7 * DAY : 30 * DAY;
     for (let a = Math.ceil(s0 / every - 1e-9) * every; a <= s0 + span + 1e-6; a += every) {
       const d = new Date(a * 1000), h = d.getUTCHours();
-      out.push([a - s0, every < DAY && !(h === 0 && span > 1.5 * DAY) ? h + ' h' : d.getUTCDate() + '/' + two(d.getUTCMonth() + 1)]);
+      out.push([a - s0, every < DAY && !(h === 0 && span > 1.5 * DAY) ? h + ' h' : t('ew_daymon', d.getUTCDate(), t('ew_months').split(',')[d.getUTCMonth()])]);
     }
     return out;
   }
@@ -67,7 +67,7 @@
     for (const v of nice(a, z, 4)) s += `<path class="mtk" d="M${l - 4} ${Y(v).toFixed(1)}h4"/><text class="mtx" x="${l - 7}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${esc(fmt(v))}</text>`;
     if (a < 0 && z > 0) s += `<path class="max" d="M${l} ${Y(0).toFixed(1)}H${Wd - r}"/>`;
     s += `<path class="mln" d="${pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('')}"/>`;
-    s += `<text class="mlb" x="${l - 4}" y="${tp - 7}">${D.nameSVG(b.name || BL.ENV_NAME[q])}${u ? ' (' + esc(u) + ')' : ''}</text></svg>`;
+    s += `<text class="mlb" x="${l - 4}" y="${tp - 7}">${D.nameSVG(b.name || BL.ENV_NAME[q])}${u ? ' [' + esc(u) + ']' : ''}</text></svg>`;
     const kv = (k, v) => `<span><i>${esc(k)}</i> <b>${esc(v)}</b></span>`;
     const stats = kv(t('ew_min'), fmt(lo) + ' ' + u) + kv(t('ew_mean'), fmt(mean) + ' ' + u) + kv(t('ew_max'), fmt(hi) + ' ' + u)
       + (POWER[q] ? kv(t('ew_energy'), fmt(mean * span / 3600) + ' ' + u + '·h') : '');
