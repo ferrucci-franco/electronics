@@ -1077,6 +1077,14 @@ puntos para tracés y exportes.
 
 - **Modelo**: JSON (bloques, cables con nombre y unidad, parámetros con nombre, tracés, barrido, ajustes).
   Guardado por pestaña en `localStorage`, archivo `.bloquitos.json`, **enlace compartible + QR** (`share.js`).
+- **Informe en PDF** (`js/report.js`, 29/12/2026, pedido por Franco: «un PDF lindo, muy lindo, que el estudiante lo puede bajar y le
+  sirve para analizar»): páginas A4 con el esquema, los parámetros y sus valores (con la fórmula de los calculados), los ajustes de
+  cada bloque, la simulación, las notas y las curvas: las elegidas en las gráficas, a todo el ancho y con una tabla de inicio, mínimo,
+  máximo y final; el plano de fase si hay dos estados; todas las demás señales con nombre, de a dos; las constantes, escritas. Con un
+  barrido, una curva por valor. Tiene el aspecto de los policopiés del curso: Palatino en el texto y en las ecuaciones (TeX Gyre
+  Pagella, `js/vendor/pagella`; KaTeX con esas letras), títulos azul marino numerados, figuras numeradas, tablas de tres líneas. Los
+  ajustes se leen de los editores de los bloques (`panel.blockFields`): un bloque nuevo entra solo. En la computadora se abre la
+  impresión del navegador («Guardar como PDF», vectorial); en teléfono y tableta se hace el archivo y va al menú de compartir.
 - **CSV** (`js/csv.js`): todas las señales, nombre y unidad en el encabezado. Con un barrido **[F]** (25/12/2026):
   todas las curvas de todas las corridas, una sola columna de tiempo, y cada columna con el valor del parámetro en
   su nombre: `k = 10 N/m.x [m]`. unditas lee lo que va antes del punto como un objeto, así que cada valor del

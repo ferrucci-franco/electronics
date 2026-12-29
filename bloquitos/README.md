@@ -40,6 +40,8 @@ los tests.
 | `js/vendor/` | Plotly (basic) y generador de QR |
 | `sw.js` | Service worker: red primero, caché si no hay red |
 | `js/update.js` | Aviso «hay una versión nueva» con Recargar / Más tarde (compara `<html data-build>` con `version.json`) |
+| `js/report.js` | Informe en PDF: esquema, parámetros, ajustes de los bloques, notas y todas las curvas, en páginas A4 (SVG propio, sin Plotly), con la letra de los policopiés (`js/vendor/pagella`: TeX Gyre Pagella recortada, licencia GUST) |
+| `js/share-export.js` | Copia del módulo común del sitio: en teléfono y tableta, el PDF va al menú de compartir |
 | `js/csv.js` | Curvas en CSV; con un barrido, todas las corridas, un objeto de unditas por valor (`k = 10 N/m.x [m]`) |
 | `js/unditas.js` | «Ouvrir dans unditas»: ese mismo CSV pasa a una pestaña de unditas.com con `postMessage`, sin descarga ni servidor; si falla, ofrece el CSV |
 | `js/tour.js` | Visita guiada (primera visita, menú, `?tour=1`) |

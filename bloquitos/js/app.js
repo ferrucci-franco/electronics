@@ -441,6 +441,7 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   const fileBase = () => (S.model.name || 'bloquitos').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().replace(/\s+/g, '_') || 'bloquitos';
+  app.fileBase = fileBase;
   app.save = () => download(fileBase() + '.bloquitos.json', JSON.stringify(S.model, null, 1));
   /** A diagram that arrives (a file, a text pasted): opened, and what could not be read in it is said (js/reader.js). */
   app.open = (text) => {
@@ -563,6 +564,7 @@
     save: '<path d="M12 4v10.5M7.5 10.5l4.5 4.5 4.5-4.5M4.5 17v1.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V17"/>',
     rename: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
     share: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    report: '<path d="M13.5 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M13.5 3.5v5h5M8.5 17l2.3-3.6 2.2 2 2.6-4"/>',
     csv: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15"/>',
     'style:temporel': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M14 8.2c-1.7-.4-2 .8-2 3.8s-.3 4.2-2 3.8"/>',
     'style:laplace': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M14.6 9.6c-.9-1.2-4.8-1.1-4.8.9 0 2.3 5 1.2 5 3.5 0 2-4.1 2.2-5.2.7"/>',
@@ -580,10 +582,11 @@
   };
   // A little colour, one per family of commands: to find one's way (a: discover, b: the file, c: send out, d: the look,
   // e: what is shown, f: close). « Open in unditas » carries the logo of unditas itself, the one of its app.
-  const MIHUE = { examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', csv: 'c', 'style:temporel': 'd', 'style:laplace': 'd', 'style:din': 'd',
+  const MIHUE = { examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', report: 'c', csv: 'c', 'style:temporel': 'd', 'style:laplace': 'd', 'style:din': 'd',
     names: 'e', values: 'e', units: 'e', unitfill: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
   const mico = (k) => k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">'
     : `<svg class="mi mi-${MIHUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${MICON[k] || ''}</svg>`;
+  const repLabel = () => t(BQ.report.shares() ? 'm_reportsh' : 'm_report');
   function menuHTML(phone) {
     const m = S.model;
     const item = (act, label, on) => `<button class="mit${on ? ' on' : ''}" data-act="${act}">${mico(act)}<span class="ml">${esc(label)}</span></button>`;
@@ -592,7 +595,7 @@
     const sep = '<hr>';
     if (phone) return menuSheet(item, box);
     return item('examples', t('examples')) + item('tour', t('m_tour')) + item('keys', t('m_keys')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
-      + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
+      + item('report', repLabel()) + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
       + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + box('player', t('m_player'), S.lay.player)
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
@@ -602,13 +605,14 @@
    *  tiles; the style of the blocks is three tiles, one of them on; what is switched on or off is a group of lines
    *  with a switch of the size of a finger; the language and the theme are in the head, beside the cross. The same
    *  actions, the same words and the same icons as on the desktop. */
+  // (« New diagram » is not among the tiles: the ＋ beside the tabs, always in view, does it — nine tiles, three rows)
   function menuSheet(item, box) {
     const m = S.model, tile = (h) => h.replace('class="mit', 'class="mit mtile');
     const style = (k) => tile(item('style:' + k, t('style_' + k), m.ui.style === k)).replace('<button ', `<button role="menuitemradio" aria-checked="${m.ui.style === k}" `);
     return `<span class="msgrab" aria-hidden="true"></span>
       <div class="mshead"><div class="mslangs">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div><button class="msth" data-act="theme" aria-label="${esc(t('m_theme'))}">🌗</button><button class="msx" data-act="closemenu" aria-label="${esc(t('tab_close'))}">✕</button></div>
       <div class="msbody">
-        <div class="mtiles">${[['examples', t('examples')], ['tour', t('m_tour')], ['new', t('m_new')], ['openfile', t('m_open')], ['save', t('m_save')], ['rename', t('m_rename')], ['share', t('m_share')], ['csv', t('m_csv')], ['unditas', t('m_unditas') + '\u00a0↗']].map(([a, l]) => tile(item(a, l))).join('')}</div>
+        <div class="mtiles">${[['examples', t('examples')], ['tour', t('m_tour')], ['openfile', t('m_open')], ['save', t('m_save')], ['rename', t('m_rename')], ['report', repLabel()], ['share', t('m_share')], ['csv', t('m_csv')], ['unditas', t('m_unditas') + '\u00a0↗']].map(([a, l]) => tile(item(a, l))).join('')}</div>
         <div class="mh">${esc(t('m_style'))}</div>
         <div class="mtiles" role="group" aria-label="${esc(t('m_style'))}">${['temporel', 'laplace', 'din'].map(style).join('')}</div>
         <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + box('player', t('m_player'), S.lay.player)}</div>
@@ -813,6 +817,7 @@
     else if (act === 'pasteopen') { const v = $('#pasteBox').value; if (!v.trim()) return true; app.openText(v).then((ok) => { if (ok) { aiCopied = null; if ($('#pasteBox')) app.closeModal(); } }); }   // (not understood: the window stays, the text can be put right)
     else if (act === 'copylink') { try { navigator.clipboard.writeText(app._shareUrl); app.toast(t('copied')); } catch (e) { /* no clipboard */ } }
     else if (act === 'csv') app.csv();
+    else if (/^report(go|dl)?$/.test(act)) BQ.report.action(act);
     else if (act === 'unditas') app.unditas();
     else if (act === 'undcsv') { app.closeModal(); app.csv(); }
     else if (act === 'theme') { const h = document.documentElement, dark = !h.classList.contains('dark'); h.classList.toggle('dark', dark); h.classList.toggle('light', !dark); LS.set('bq.theme', dark ? 'dark' : 'light'); app.refresh(); }

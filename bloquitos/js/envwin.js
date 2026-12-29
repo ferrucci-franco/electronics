@@ -88,7 +88,9 @@
   // In the « Bloc » tab: the preview, what was chosen in a few lines, and the button that opens the window
   // ---------------------------------------------------------------------------------------------------
   const cityName = (id) => t('ew_city_' + id);
-  function summary(b) {
+  /** (js/report.js: the same lines, as fields) */
+  const fields = (b) => lines(b).map(([label, value]) => ({ label: esc(label), text: '', value }));
+  function lines(b) {
     const p = b.p, q = BL.envQ(p), city = BL.envCity(p), L = [];
     L.push([t('ew_site'), (city && +p.lat === city.lat ? cityName(city.id) + ' · ' : '') + t('ew_lat_v', String(p.lat)) + (BL.envSky(q) ? ' · ' + t('ew_cloud_v', String(p.cloud)) : '')]);
     L.push([t('ew_start'), dateText(b)]);
@@ -97,8 +99,9 @@
     if (q === 'pwind') L.push([t('ew_rated'), String(p.rated) + ' ' + sizeUnit(q)]);
     if (q === 'demand') L.push([t('ew_dem'), String(p.dem) + ' ' + sizeUnit(q) + ' · ' + t('ew_sens_' + p.sens)]);
     L.push([t('ew_seed'), String(p.seed)]);
-    return L.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+    return L;
   }
+  const summary = (b) => lines(b).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
   function editor(b) {
     const errs = app().run.errors.filter((e) => e.block === b.id && e.param);
     return `<div class="fsec"><h4>${esc(t('ew_preview'))}</h4></div>
@@ -241,5 +244,5 @@
     });
   }
 
-  BQ.envwin = { open, editor, refresh, preview, html, timeTicks, spanOf };
+  BQ.envwin = { fields, open, editor, refresh, preview, html, timeTicks, spanOf };
 })(typeof window !== 'undefined' ? window : globalThis);

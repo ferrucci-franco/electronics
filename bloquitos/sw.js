@@ -5,9 +5,9 @@
 const CACHE = 'bloquitos-dev';   // the publication writes the commit of the app here (tools/stamp.js)
 const FILES = ['./', 'index.html', 'llms.txt', 'css/style.css', 'css/textnote.css', 'icon.svg', 'unditas.svg',
   'js/vendor/plotly-basic.min.js', 'js/vendor/qrcode.js', 'js/vendor/katex/katex.min.js', 'js/vendor/katex/katex.min.css',
-  ...['Main-Regular', 'Main-Italic', 'Main-Bold', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => 'js/vendor/katex/fonts/KaTeX_' + f + '.woff2'), 'js/plot-interactions.js', 'js/fullscreen.js',
+  ...['Main-Regular', 'Main-Italic', 'Main-Bold', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => 'js/vendor/katex/fonts/KaTeX_' + f + '.woff2'), ...['regular', 'bold', 'italic', 'bolditalic', 'math-regular', 'math-italic'].map((f) => 'js/vendor/pagella/pagella-' + f + '.woff2'), 'js/plot-interactions.js', 'js/fullscreen.js',
   'js/expr.js', 'js/units.js', 'js/params.js', 'js/weather.js', 'js/blocks.js', 'js/reader.js', 'js/dims.js', 'js/eig.js', 'js/engine.js', 'js/i18n.js', 'js/router.js', 'js/draw.js',
-  'js/examples.js', 'js/textedit.js', 'js/editor.js', 'js/plots.js', 'js/cursors.js', 'js/panel.js', 'js/bloc.js', 'js/envwin.js', 'js/textnote.js', 'js/notes.js', 'js/search.js', 'js/keys.js', 'js/csv.js', 'js/unditas.js', 'js/tour.js', 'js/app.js', 'js/nozoom.js', 'js/update.js'];
+  'js/examples.js', 'js/textedit.js', 'js/editor.js', 'js/plots.js', 'js/cursors.js', 'js/panel.js', 'js/bloc.js', 'js/envwin.js', 'js/textnote.js', 'js/notes.js', 'js/search.js', 'js/keys.js', 'js/csv.js', 'js/share-export.js', 'js/report.js', 'js/unditas.js', 'js/tour.js', 'js/app.js', 'js/nozoom.js', 'js/update.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).catch(() => {}).then(() => self.skipWaiting()));

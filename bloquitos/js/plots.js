@@ -63,6 +63,8 @@
     }
     return { x, y, all };
   }
+  // (for the report, js/report.js)
+  Object.assign(plots, { COL, phaseSigs, stateOf, span: (...a) => span(...a), swColor: (...a) => swColor(...a) });
   function stateOf(sys, s) {
     if (!sys || !s) return -1;
     const q = s.hidden ? sys.states.find((z) => z.block === s.block && z.name === s.name) : sys.states.find((z) => z.block === s.block && app().block(s.block) && app().block(s.block).type === 'integ');

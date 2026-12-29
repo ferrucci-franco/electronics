@@ -1011,6 +1011,77 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
 .pal.off .paltog .ptl{display:inline}
 .pal.off .paltog svg{transform:rotate(180deg)}
 @media (hover:none), (max-width:820px){ .pal.off .paltog{min-height:36px} }
+/* ---------- the report (js/report.js): A4 pages with the look of the handouts of the course — Palatino for the
+   text and the equations (TeX Gyre Pagella, js/vendor/pagella), navy titles, tables with three rules ---------- */
+@font-face{font-family:RpText; src:url(../js/vendor/pagella/pagella-regular.woff2) format('woff2')}
+@font-face{font-family:RpText; font-weight:700; src:url(../js/vendor/pagella/pagella-bold.woff2) format('woff2')}
+@font-face{font-family:RpText; font-style:italic; src:url(../js/vendor/pagella/pagella-italic.woff2) format('woff2')}
+@font-face{font-family:RpText; font-weight:700; font-style:italic; src:url(../js/vendor/pagella/pagella-bolditalic.woff2) format('woff2')}
+@font-face{font-family:RpSym; src:url(../js/vendor/pagella/pagella-math-regular.woff2) format('woff2')}
+@font-face{font-family:RpMath; font-style:italic; src:url(../js/vendor/pagella/pagella-math-italic.woff2) format('woff2')}
+/* in the equations: the letters and the figures; the signs stay those of KaTeX, as in LaTeX with mathpazo */
+@font-face{font-family:RpKx; src:url(../js/vendor/pagella/pagella-regular.woff2) format('woff2'); unicode-range:U+2C, U+2E, U+30-39, U+41-5A, U+61-7A, U+C0-17F}
+@font-face{font-family:RpKx; font-style:italic; src:url(../js/vendor/pagella/pagella-italic.woff2) format('woff2'); unicode-range:U+2C, U+2E, U+30-39, U+41-5A, U+61-7A, U+C0-17F}
+@font-face{font-family:RpKx; font-weight:700; src:url(../js/vendor/pagella/pagella-bold.woff2) format('woff2'); unicode-range:U+2C, U+2E, U+30-39, U+41-5A, U+61-7A, U+C0-17F}
+#report{display:none}
+#report.rp-measure, #report.rp-render{display:block; position:absolute; left:-12000px; top:0; width:210mm}
+#report{--navy:#004987; --bg:#fff; --panel:#fff; --card:#fff; --soft:#f2f6f9; --line:#c9d3df; --grid:#e6ebf3; --fg:#000; --muted:#444; --accent:#004987; --accent-soft:#e4edff; --sel:#0b6cff; --canvas:#fff; --sym:#111; --wire:#222; --blk:#fff;
+  --neg:#d6336c; --warn:#b76e00; --warn-bg:#fff4dd; --err:#c0271b; --err-bg:#feeceb; --sw:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --if2:#0b7f88; --sans:RpText, RpSym, Palatino, "Palatino Linotype", serif; --tn-line:#c9d3df; --tn-muted:#444; --tn-soft:#e6edf3; --tn-accent:#004987;
+  color:var(--fg); background:#fff; font:13.2px/1.42 var(--sans); -webkit-print-color-adjust:exact; print-color-adjust:exact}
+#report .katex{font-family:RpKx, KaTeX_Main, serif; font-size:1.02em; line-height:1.2}
+#report .katex .textrm, #report .katex .mathit, #report .katex .mainrm, #report .katex .mathrm{font-family:RpKx, KaTeX_Main}
+#report .katex .mathnormal{font-family:RpMath, KaTeX_Math}
+#report .btxt, #report .btxt.mono, #report .btxt.frac, #report .stxt, #report .plab, #report .vtxt, #report .sgn text, #report .wname{font-family:var(--sans)}
+#report .btxt.mono{font-weight:400; font-size:14.5px} #report .vtxt{font-size:12px; font-weight:400} #report .wname{font-size:14.5px; font-weight:400; fill:var(--navy)}
+.rp-page{width:210mm; height:296.6mm; padding:13mm 14mm 9mm; display:flex; flex-direction:column; background:#fff; overflow:hidden; break-after:page; break-inside:avoid}
+.rp-page:last-child{break-after:auto}
+.rp-body{flex:1 1 0; min-height:0; overflow:hidden}
+.rp-head{flex:none; text-align:center; border:1px solid var(--navy); padding:11px 20px 12px; margin:0 14mm 14px}
+.rp-head h1{margin:2px 0 3px; font-size:23px; line-height:1.2; color:var(--navy); overflow-wrap:anywhere}
+.rp-head p{margin:0; color:#333; font-size:14px} .rp-head .rp-date{font-size:12.5px}
+.rp-run{flex:none; display:flex; justify-content:space-between; gap:20px; font-size:12px; color:#333; padding-bottom:3px; margin-bottom:14px; border-bottom:1px solid #000; white-space:nowrap}
+.rp-rn{overflow:hidden; text-overflow:ellipsis}
+.rp-foot{flex:none; text-align:center; font-size:12px; padding-top:8px}
+#report h2{margin:0; padding:15px 0 7px; font-size:17px; line-height:1.25; color:var(--navy)} #report h2 span{margin-right:13px}
+#report h3{margin:0; padding:9px 0 5px; font-size:14px; line-height:1.3; color:#3a75ac}
+.rp-it:first-child > h2:first-child{padding-top:0}
+.rp-diag{display:flex; justify-content:center; padding:4px 0}
+svg.diag.rp-svg{position:static; inset:auto; cursor:auto; touch-action:auto; flex:none; width:auto; height:auto}
+.rp-cap{margin:5px 0 4px; text-align:center; font-size:12.2px}
+.rp-t{border-collapse:collapse; margin:3px auto 6px; font-size:12.6px; line-height:1.35; border-top:1.4px solid #000; border-bottom:1.4px solid #000; max-width:100%}
+.rp-t th{text-align:left; font-weight:400; border-bottom:.8px solid #000; padding:4px 9px; vertical-align:bottom; white-space:nowrap}
+.rp-t td{padding:3px 9px; vertical-align:middle; overflow-wrap:anywhere}
+.rp-t tbody tr:first-child td{padding-top:6px} .rp-t tbody tr:last-child td{padding-bottom:6px}
+.rp-t .rp-n{white-space:nowrap; overflow-wrap:normal}
+.rp-tp .rp-v{text-align:right; white-space:nowrap}
+.rp-t .rp-sec td{font-style:italic; color:var(--navy); padding-top:7px}
+.rp-t small{color:var(--muted); font-size:11px} .rp-sw{color:#b45309; font-weight:400}
+.rp-tb{width:100%} .rp-tb td:first-child{width:70px} .rp-tb td:nth-child(2){width:158px}
+#report code, #report pre{font:11.5px/1.45 var(--mono); margin:0; background:none; padding:0; white-space:pre-wrap; overflow-wrap:anywhere}
+#report sub, #report sup{font-size:.72em; line-height:0}
+.rp-kv{display:inline-block; margin-right:18px} .rp-kv i{color:var(--muted); font-style:normal}
+.rp-f{padding:3.5px 0}
+.rp-sim{margin:0; line-height:1.7}
+.rp-err{border:1px solid var(--err); background:var(--err-bg); color:var(--err); border-radius:4px; padding:7px 10px; margin-top:12px}
+.rp-box{border:1.3px solid var(--navy); border-radius:5px; overflow:hidden; background:var(--soft); margin:3px 0 11px}
+.rp-bt{background:var(--navy); color:#fff; font-weight:700; padding:3px 16px 4px}
+.rp-bb.tn-b{padding:8px 16px 9px; font-size:13px} .rp-note .tn-eq{overflow:visible !important; font-size:13.6px !important}
+.rp-pl{padding-top:2px} .rp-mid{display:flex; justify-content:center} .rp-plot{display:block}
+.rp-leg{display:flex; flex-wrap:wrap; gap:3px 16px; align-items:center; justify-content:center; padding:0 0 3px}
+.rp-leg span{display:inline-flex; align-items:center; gap:6px} .rp-leg .katex span{display:inline-block; gap:0} .rp-leg i{display:inline-block; width:20px; height:3px}
+.rp-dot{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px}
+.rp-two{display:flex; gap:16px; justify-content:center}
+.rp-still{margin:4px 0}
+.rp-wait{display:flex; align-items:center; gap:10px; color:var(--muted)}
+.rp-spin{width:18px; height:18px; border-radius:50%; border:2.5px solid var(--line); border-top-color:var(--accent); animation:rpspin .8s linear infinite}
+@keyframes rpspin{to{transform:rotate(360deg)}}
+@media print{
+  body.rp-printing{overflow:visible; height:auto; background:#fff}
+  html:has(body.rp-printing){height:auto; background:#fff}
+  body.rp-printing > *:not(#report){display:none !important}
+  body.rp-printing #report{display:block; width:210mm}
+}
+@page{size:A4 portrait; margin:0}
 @media print{ .pal, .panel, .hdr, .zoomb, .ctx, .statrow, .plotsbtn{display:none !important} }
 
 /* ---- guided tour (js/tour.js): a card that never covers what it talks about, and rings on what to touch ---- */

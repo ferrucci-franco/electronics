@@ -12,7 +12,7 @@
 const path = require('path'), fs = require('fs'), http = require('http');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]), file = path.join(ROOT, rel.endsWith('/') ? rel + 'index.html' : rel);
   if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
@@ -709,7 +709,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
           return { tiles: tiles.map((b) => b.dataset.act), rows: rows.map((b) => b.dataset.act), small: all.filter((b) => { const [w, h] = box(b); return w < 40 || h < 40; }).map((b) => (b.dataset.act || b.dataset.lang) + ' ' + box(b)), noicon: tiles.concat(rows).filter((b) => !b.querySelector('.mi')).length, cut: tiles.filter((b) => !inside(b)).map((b) => b.dataset.act),
             styles: q('[role=menuitemradio]').map((b) => b.dataset.act + '=' + b.getAttribute('aria-checked') + (b.classList.contains('on') ? '!' : '')), cols: new Set(tiles.map((b) => Math.round(b.getBoundingClientRect().left))).size, langs: q('.mslangs [data-lang]').map((b) => b.dataset.lang + (b.classList.contains('on') ? '!' : '')).join(' '), label: document.getElementById('menu').getAttribute('aria-label'), old: q('.mrow, hr').length };
         });
-        ok('phone menu: the nine things done once are tiles, three to a row, then the three styles of blocks', JSON.stringify(v.tiles) === JSON.stringify(['examples', 'tour', 'new', 'openfile', 'save', 'rename', 'share', 'csv', 'unditas', 'style:temporel', 'style:laplace', 'style:din']) && v.cols === 3, v.tiles);
+        ok('phone menu: the nine things done once are tiles, three to a row, then the three styles of blocks', JSON.stringify(v.tiles) === JSON.stringify(['examples', 'tour', 'openfile', 'save', 'rename', 'report', 'share', 'csv', 'unditas', 'style:temporel', 'style:laplace', 'style:din']) && v.cols === 3, v.tiles);
         ok('phone menu: what is switched on or off is a group of lines', ['toggle:names', 'toggle:values', 'toggle:units', 'player'].every((a) => v.rows.includes(a)), v.rows);
         ok('phone menu: every tile and every line has its icon, no label is cut', v.noicon === 0 && v.cut.length === 0, v);
         ok('phone menu: nothing to press is smaller than 40 px', v.small.length === 0, v.small);
@@ -861,6 +861,56 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('#pbody [data-bpo="law:unif"]'); await wait(400);
   ok('« Uniforme »: minimum and maximum take the place of mean and σ, and every value stays between them', await ev(() => { const A = BQ.app, b = A.selBlock(), Y = A.run.res.Y[A.run.sys.signals.find((z) => z.block === b.id).idx]; return !!document.querySelector('#pbody [data-bp="lo"]') && !!document.querySelector('#pbody [data-bp="hi"]') && !document.querySelector('#pbody [data-bp="sigma"]') && Array.from(Y).every((v) => v >= -1 && v < 1) && A.run.errors.length === 0; }));
   ok('the new families of the palette: « Dynamique » has the derivative and the transfer function, « Discret » the delays and the hold', await ev(() => { const A = BQ.app, names = (f) => { A.S.family = f; A.renderPalette(); return [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title.replace(/ \([^()]*: [A-Z]\)/, '')); }; const c = names('cont'), d = names('disc'); A.S.family = 'src'; A.renderPalette(); return c.join('|') === [BQ.t('bt_integ'), BQ.t('bt_deriv'), BQ.t('bt_tf'), BQ.t('bt_tdelay'), BQ.t('bt_ss')].join('|') && d.join('|') === [BQ.t('bt_delay'), BQ.t('bt_delayn'), BQ.t('bt_zoh')].join('|'); }));
+  // ---- the report (PDF): its pages, whatever the diagram; the print dialog of a computer
+  { await pg.goto(URL + '?lang=es'); await pg.waitForTimeout(600);
+    const r = await ev(async () => {
+      const A = BQ.app, R = BQ.report, H = document.getElementById('report'), out = { bad: [], n: 0 };
+      A.setLang('es'); await R.fonts();
+      out.fonts = ['12px RpText', 'italic 12px RpMath', '12px RpKx'].every((q) => document.fonts.check(q, 'a'));
+      const look = (id) => {
+        const P = R.build(); H.className = 'rp-render'; out.n += P.length;
+        P.forEach((p, i) => { const B = p.querySelector('.rp-body'), last = B.lastElementChild; if (B.scrollHeight > B.clientHeight + 1) out.bad.push(id + ' page ' + (i + 1) + ' too full'); if (!last || last.dataset.keep) out.bad.push(id + ' page ' + (i + 1) + ' ends on a title'); });
+        if (H.querySelector('.katex-error, .texplain') || /undefined|NaN|\brp_/.test(H.textContent)) out.bad.push(id + ' text');
+        H.className = ''; return P;
+      };
+      const ex = (id) => A.load(BQ.examples.list().find((e) => e.id === id).build());
+      for (const id of ['choc', 'chocmur', 'pendule', 'chauffage', 'ss', 'recurrence', 'passebande', 'transfert']) { ex(id); look(id); }
+      // every signal that has a name is on a curve, or among those that do not move
+      ex('chocmur'); look('chocmur'); out.figs = H.querySelectorAll('.rp-cap').length; out.flat = H.querySelector('.rp-still').textContent;
+      const drawn = [...H.querySelectorAll('.rp-cap, .rp-still')].map((e) => e.textContent).join(' ');
+      out.miss = A.signals().filter((s) => !s.hidden && A.block(s.block).name).filter((s) => !drawn.includes(BQ.draw.nameParts(s.name).join(''))).map((s) => s.name);
+      // the dark theme and the selection stay out of it; the diagram of the page is left as it was
+      A.select({ b: A.S.model.blocks[0].id }); document.documentElement.classList.add('dark');
+      look('dark'); H.className = 'rp-render'; out.fill = getComputedStyle(H.querySelector('.rp-svg .shape')).fill; out.sel = H.querySelectorAll('.rp-svg .sel').length; out.selApp = document.querySelectorAll('#lb .sel').length; H.className = '';
+      document.documentElement.classList.remove('dark');
+      // a long list of parameters goes on over the pages, with its heading each time
+      ex('msd'); A.edit('x', (m) => { m.params += '\n' + Array.from({ length: 90 }, (_, i) => 'q_' + i + ' = ' + i + ' [m]  # valor ' + i).join('\n'); }); look('long');
+      out.heads = H.querySelectorAll('.rp-tp thead').length; out.rows = H.querySelectorAll('.rp-tp tbody tr:not(.rp-sec)').length;
+      // an error: a report without curves, that says why
+      ex('msd'); A.edit('x', (m) => { m.params = m.params.replace(/^m .*$/m, ''); }); await new Promise((q) => setTimeout(q, 300)); look('error'); out.err = !!H.querySelector('.rp-err'); out.curves = H.querySelectorAll('.rp-plot').length;
+      // printed: the page shows the report alone, takes the name of the diagram, then comes back
+      ex('msd'); const title = document.title; let at = null; const real = window.print;
+      window.print = () => { at = { cls: document.body.classList.contains('rp-printing'), title: document.title, pages: H.querySelectorAll('.rp-page').length }; };
+      A.action('report'); for (let i = 0; i < 40 && !at; i++) await new Promise((q) => setTimeout(q, 50));
+      window.print = real; out.print = at; window.dispatchEvent(new Event('afterprint')); out.after = [document.title === title, H.children.length, document.body.classList.contains('rp-printing')];
+      // a phone: the pages, their drawings turned into pictures, go to the share menu as one file
+      const SE = window.ShareExport, keep = Object.assign({}, SE); let got = null;
+      SE.wantsShare = () => true;
+      SE.pagesToPdf = async (P) => { got = { pages: P.length, svg: P.reduce((n, p) => n + p.querySelectorAll('svg.rp-plot, svg.rp-svg').length, 0), pics: P.reduce((n, p) => n + p.querySelectorAll('canvas').length, 0) }; const c = P[0].querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; got.ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) got.ink++; return new Blob(['x']); };
+      SE.deliver = async (file, o) => { got.name = file.name; o.askTap(() => { got.shared = true; }); };
+      await R.run(); const go = document.querySelector('#mbox [data-act="reportgo"]'); if (go) go.click();
+      Object.assign(SE, keep); out.phone = got; out.closed = document.getElementById('modal').hidden && H.children.length === 0;
+      return out;
+    });
+    ok('report: on a phone, one file for the share menu, asked again once it is ready', r.phone && r.phone.pages >= 2 && r.phone.svg === 0 && r.phone.pics >= 4 && r.phone.ink > 5000 && /^Masa.*\.pdf$/.test(r.phone.name) && r.phone.shared && r.closed, [r.phone, r.closed]);
+    ok('report: pages that are filled and not overfull, no title alone at the foot, for eight examples', r.bad.length === 0 && r.n >= 16, r.bad.concat(r.n));
+    ok('report: the letters of the handouts are there', r.fonts, r);
+    ok('report: every named signal is drawn, or written when it does not move', r.miss.length === 0 && r.figs >= 5 && /a1/.test(r.flat), r);
+    ok('report: always light, without the selection, which stays in the diagram', r.fill === 'rgb(255, 255, 255)' && r.sel === 0 && r.selApp > 0, r);
+    ok('report: a long list of parameters goes on over the pages under its heading', r.heads >= 3 && r.rows === 98, [r.heads, r.rows]);
+    ok('report: with an error, it says why and has no curve', r.err && r.curves === 0, r);
+    ok('report: printed alone, under the name of the diagram, then the app is back', r.print && r.print.cls && /^Masa/.test(r.print.title) && r.print.pages >= 2 && r.after.join() === 'true,0,false', r);
+  }
   }
   if (part(4)) {   // ======== part 4 of 9
   // ---- phone and tablet: two fingers never zoom the page itself (js/nozoom.js), they still zoom the diagram

@@ -805,6 +805,45 @@
     table: (b) => row(b, 'pts', { label: esc(t('lab_pts')), expr: true }) + `<p class="muted small">${esc(t('table_help'))}</p>` + seg(b, 'extrap', [['const', t('table_const')], ['slope', t('table_slope')]], t('table_extrap')),
     fric: (b) => row(b, 'Fs', { label: esc(t('lab_Fs')), unit: pUnit(b) }) + row(b, 'Fc', { label: esc(t('lab_Fc')), unit: pUnit(b) }) + row(b, 'c', { label: esc(t('lab_cv')) }),
   };
+  /** What is set in a block, for the report (js/report.js): a list of { tex } (an equation), { html } or
+   *  { label (markup), text, value, unit, calc, expr }, read from the fields of its own editor, so that a block
+   *  added later is in the report too. expr: the value is an expression, written as an equation is. */
+  panel.blockFields = (b) => {
+    const p = b.p, E = BQ.expr, x = (src) => '\\displaystyle ' + BL.exprTeX(E.parse(String(src))), nm = BL.nameTeX, code = (s) => ({ html: `<pre>${esc(String(s).replace(/\s+$/, ''))}</pre>` });
+    try {
+      if (b.type === 'ifelse') return (ifTeX(b) || []).map((q) => ({ tex: '\\displaystyle ' + q }));
+      if (b.type === 'ss') {
+        if (p.mode === 'lin') {
+          const mat = (src) => { const n = E.parse(src); return n.k === 'mat' ? '\\begin{pmatrix}' + n.rows.map((r) => r.map(BL.exprTeX).join(' & ')).join(' \\\\ ') + '\\end{pmatrix}' : BL.exprTeX(n); };
+          const L = p.lin.split('\n').map((l) => /^\s*([A-Za-z]\w*)\s*=\s*([^#%]+)$/.exec(l.replace(/\s*(\/\/|#|%).*$/, ''))), eq = L.filter(Boolean).map((m) => nm(m[1]) + ' = ' + mat(m[2]));
+          return [{ tex: '\\dot{X} = A\\,X + B\\,U \\qquad Y = C\\,X + D\\,U' }, { tex: eq.join(' \\quad ') }];
+        }
+        const R = BL.ssOf(b);
+        if (R.errs.length) return [code(p.nl)];
+        const ini = R.states.filter((q) => q.x0 != null).map((q) => nm(q.name) + '(0) = ' + BL.exprTeX(E.parse(q.x0)));
+        return R.aux.map((q) => ({ tex: nm(q.name) + ' = ' + x(q.src) })).concat(R.states.map((q) => ({ tex: '\\dfrac{\\mathrm{d}' + nm(q.name) + '}{\\mathrm{d}t} = ' + x(q.src) })), ini.length ? [{ tex: ini.join(' \\qquad ') }] : []);
+      }
+      if (b.type === 'src' && p.kind === 'formule') return [{ tex: nm(b.name || 'u') + '(t) = ' + x(p.fx) }];
+      if (b.type === 'fn') return [{ tex: 'f(' + (+p.n > 1 ? Array.from({ length: +p.n }, (_, i) => 'u_{' + (i + 1) + '}').join(',\\,') : 'u') + ') = ' + x(p.f) }];
+    } catch (ex) { return [code((p.mode === 'lin' ? p.lin : p.nl) || p.fx || p.f || '')]; }
+    if (b.type === 'env') return BQ.envwin.fields(b);
+    if (/^(sum|prod|div|sign|abs|minmax|seuil)$/.test(b.type)) return [];     // (nothing is set, or the drawing says it)
+    if (b.type === 'deriv' && p.mode !== 'filt') return [];
+    const box = document.createElement('div'), out = [];
+    try { box.innerHTML = EDIT[b.type](b); } catch (ex) { return []; }
+    if (b.type === 'tf') { const [yN, uN] = ioNames(b); try { out.push({ tex: '\\displaystyle ' + BL.tfTeX(p, yN, uN).h }); } catch (ex) { /* its fields say it */ } }
+    box.querySelectorAll('.row').forEach((r) => {
+      const lab = r.querySelector('label'), inp = r.querySelector('input.fld'), text = lab ? lab.textContent.trim() : '';
+      if (r.matches('.chk')) { if (r.querySelector('input').checked) out.push({ label: '', text: '', value: r.querySelector('span').firstChild.textContent }); return; }
+      if (inp) {
+        const value = inp.getAttribute('value'), key = inp.dataset.bp;
+        if (!value || b.type === 'tf' && out.length && /^(num|den)$/.test(key)) return;
+        const c = r.querySelector('.rhint > span'), calc = c && !c.classList.contains('e') && /^=/.test(c.textContent) ? c.textContent : '', un = r.querySelector('.un');
+        out.push({ label: lab ? lab.innerHTML : '', text, value, unit: calc ? '' : un ? un.textContent : '', calc, expr: !/^(pts|ic)$/.test(key) });
+      } else if (r.matches('.seg-row') && !r.querySelector('[data-bpo="rby:f"].on')) { const on = r.querySelector('.seg button.on'); if (on) out.push({ label: lab ? lab.innerHTML : '', text, value: on.textContent }); }
+    });
+    return out;
+  };
   function unitPop(b) {
     const edS = S().ed;
     if (!edS.unitOpen) return '';
