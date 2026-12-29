@@ -461,14 +461,14 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       const B = band ? nums(band) : []; let off = 0; for (let k = 0; k + 1 < B.length; k += 2) if (!onCurve(B[k], B[k + 1])) off++;
       await document.fonts.ready;
       const out = { band: q('.mseen').length, pts: B.length / 2, off, stray: q('.mtr').length, dotOff: q('.mpt').length,
-        font: getComputedStyle(q('.mlb')[0]).fontFamily, style: getComputedStyle(q('.mlb')[0]).fontStyle, tick: getComputedStyle(q('.mtx')[0]).fontFamily, app: getComputedStyle(document.body).fontFamily };
+        font: getComputedStyle(q('.mlb')[0]).fontFamily, style: getComputedStyle(q('.mlb')[0]).fontStyle, tick: getComputedStyle(q('.mtx')[0]).fontFamily, bold: getComputedStyle(q('.mlb')[0]).fontWeight, tickBold: getComputedStyle(q('.mtx')[0]).fontWeight, app: getComputedStyle(document.body).fontFamily };
       A.setPlayer(true); await new Promise((r) => setTimeout(r, 250)); out.dotOn = q('.mpt').length;
       A.setPlayer(false); await new Promise((r) => setTimeout(r, 250)); out.dotAfter = q('.mpt').length;
       A.S.model.blocks = keep[0]; A.S.model.wires = keep[1]; A.changed({ hard: true }); A.select({ b: keep[0][0].id }, { open: true });
       return out; });
     ok('the part of a characteristic the block worked on follows the curve, with no stroke across it when the input jumps', chr.band === 1 && chr.pts > 20 && chr.off === 0 && chr.stray === 0, chr);
     ok('the operating point of a characteristic is drawn with the animation bar, and goes away with it', chr.dotOff === 0 && chr.dotOn === 1 && chr.dotAfter === 0, chr);
-    ok('the names of the axes of a small plot and their numbers are written in the letter of the app, upright, as the plots of the curves', chr.font === chr.app && chr.tick === chr.app && chr.style === 'normal' && !/KaTeX|Times|serif$/.test(chr.font.replace('sans-serif', '')), chr); }
+    ok('the names of the axes of a small plot and their numbers are written in the letter of the app, upright, the names in bold, as the plots of the curves', chr.font === chr.app && chr.tick === chr.app && chr.style === 'normal' && +chr.bold >= 700 && +chr.tickBold === 400 && !/KaTeX|Times|serif$/.test(chr.font.replace('sans-serif', '')), chr); }
   // the curve of a « Fonction » block of several inputs (asked by Franco, 27/12/2026): one input along x, the others
   // held at a value; ranges and values come from the simulation unless they are set by hand, which is kept with
   // the block and simulates nothing

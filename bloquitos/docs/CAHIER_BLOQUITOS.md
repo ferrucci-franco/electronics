@@ -654,7 +654,7 @@ segundos». Y luego: «No olvidar Temperatura».
   pone amarillo cuando la simulación dura menos de una hora, sin más explicación (29/12: la frase «la fuente
   casi no habrá cambiado» confundía). **Los gráficos chicos del panel** (vista previa de una fuente, de una
   fuente de clima, característica de un no lineal, «La curva» de una Función) escriben sus ejes en la letra de
-  la app, derecha, como los Trazados: «P_pv [kW]», números en 11 px, fechas «4 jun» (29/12: la serif de las
+  la app, derecha, como los Trazados: «P_pv [kW]», el nombre de cada eje en negrita y los números en 10 px (28/12, pedido), fechas «4 jun» (29/12: la serif de las
   ecuaciones, con la unidad en cursiva, no gustó). Un número de eje que caería sobre otro ya escrito no se
   escribe (queda la marca): los umbrales −2 y 2 de un relé conservan el suyo, el 0 del medio no. De paso
   (29/12): «agrandar» y «cerrar» de la barra de los trazados quedan siempre a la derecha (al costado y sin
