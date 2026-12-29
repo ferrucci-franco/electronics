@@ -359,7 +359,19 @@
   /** What the strip of the palette shows: the cells of the family, or — the magnifier — the blocks that answer the
    *  text typed, of every family (js/search.js). A cell: { type, preset } or { note } for the Text block. */
   app.palItems = () => (S.family === 'find' ? BQ.search.find(S.findQ || '') : S.family === 'txt' ? [{ note: true }] : BQ.blocks.PALETTE[S.family].map(([type, preset]) => ({ type, preset })));
+  /** The palette put away, or back (asked by Franco, 29/12/2026): it leaves a thin line where it stands, with the same
+   *  button at the same end. Remembered with the layout. The diagram is fitted again only if it was. */
+  app.setPalette = (on) => {
+    if (on === !S.lay.palOff) return;
+    if (!on && S.family === 'find') app.find(false);
+    const fit = BQ.editor.fitted();
+    S.lay.palOff = !on; saveLay(); app.renderPalette(); app.refresh();
+    if (fit) BQ.editor.fit();
+    BQ.plots.resize();
+  };
   app.renderPalette = () => {
+    { const off = !!S.lay.palOff, b = $('#palTog'), tip = t(off ? 'pal_show' : 'pal_hide');
+      $('#pal').classList.toggle('off', off); b.title = tip; b.setAttribute('aria-label', tip); b.setAttribute('aria-expanded', String(!off)); b.firstElementChild.textContent = t('pal_name'); }
     const find = S.family === 'find', items = app.palItems();
     // (the last family holds what is not a block of the simulation: the Text block, js/notes.js; the last cell is
     //  the magnifier: the families give way to a field, and the strip shows the blocks that answer it)
@@ -381,6 +393,7 @@
   const FIND_ICON = '<svg class="lico" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
   /** The search of the palette, opened (its field takes the keyboard) or closed (the family that was shown is back). */
   app.find = (on) => {
+    if (on) app.setPalette(true);
     if (on) { if (S.family !== 'find') S.famBack = S.family; S.family = 'find'; S.findQ = ''; $('#palQ').value = ''; }
     else if (S.family === 'find') { S.family = S.famBack || 'src'; if (document.activeElement === $('#palQ')) $('#palQ').blur(); }
     app.renderPalette();
@@ -786,6 +799,7 @@
     else if (act === 'new') app.newTab(app.blank());
     else if (act === 'rename') app.renameTab(app.tabIdx);
     else if (act === 'dock') app.setDock(S.lay.dock === 'off' ? 'show' : 'off');
+    else if (act === 'palette') app.setPalette(!!S.lay.palOff);
     else if (act === 'panel') { S.lay.panel = !S.lay.panel; saveLay(); app.refresh(); BQ.plots.resize(); BQ.editor.fit(); }
     else if (act === 'openfile') $('#fileIn').click();
     else if (act === 'save') app.save();
@@ -901,7 +915,7 @@
       if (e.target.closest('#palQx')) { app.find(false); return; }
       if (fam) { S.family = fam.dataset.fam; if (S.family === 'txt' && S.place) { S.place = null; app.refresh(); } app.renderPalette(); return; }
       if (e.target.closest('[data-palnote]')) { BQ.notes.add(); return; }
-      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #plotsBtn, #loopBtn');
+      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #plotsBtn, #loopBtn, #palTog');
       if (a && app.action(a.dataset.act, a)) { if (inMenu) { if (MENU_STAYS(a.dataset.act)) refillMenu(); else closeMenu(); } return; }
       const dp = e.target.closest('[data-dockpos]');
       if (dp) { app.setDock(dp.dataset.dockpos); return; }

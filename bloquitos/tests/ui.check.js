@@ -748,7 +748,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
         await pm.evaluate((n) => { BQ.app.newTab(BQ.app.blank()); BQ.app.S.model.name = n; BQ.app.refresh(); }, LONG); await pm.waitForTimeout(250);
         const seen = () => pm.evaluate(() => { const n = document.querySelector('#tabbar .ctab.on .ctab-name'), r = n.getBoundingClientRect(), b = document.getElementById('tabbar').getBoundingClientRect(); return { txt: n.textContent, whole: n.scrollWidth <= n.clientWidth + 1 && r.left >= b.left && r.right <= b.right + 1 && b.right <= innerWidth, lines: Math.round(r.height / 16), x: r.left + 20, y: r.top + r.height / 2 }; });
         const vp = pm.viewportSize(), out = []; for (const [w, h] of [[320, 568], [844, 390], [820, 1180], [1180, 820], [vp.width, vp.height]]) { await pm.setViewportSize({ width: w, height: h }); await pm.waitForTimeout(250); await pm.evaluate(() => { document.getElementById('tabbar').dataset.html = ''; BQ.app.renderHeader(); }); out.push(Object.assign(await seen(), { w })); }
-        ok('touch screens: the name of the diagram is whole on its tab, in two lines at most', out.every((q) => q.txt === LONG && q.whole && q.lines <= 2), out);
+        ok('touch screens: the name of the diagram is whole on its tab, in two lines at most (more on the narrowest phone, with a wide font)', out.every((q) => q.txt === LONG && q.whole && q.lines <= (q.w < 360 ? 4 : 2)), out);
         const s = await seen(), n = await pm.evaluate(() => BQ.app.tabs.length), menu = () => pm.evaluate(() => !document.getElementById('menu').hidden && [...document.querySelectorAll('#menu [data-tabact]')].map((b) => b.dataset.tabact.split(':')[0]).join());
         await tp('touchStart', s.x, s.y); await pm.waitForTimeout(150); await tp('touchEnd'); await pm.waitForTimeout(600); const short = await menu();
         await tp('touchStart', s.x, s.y); await pm.waitForTimeout(100); await tp('touchMove', s.x + 30, s.y); await pm.waitForTimeout(600); const slid = await menu(); await tp('touchEnd'); await pm.waitForTimeout(400);
@@ -1815,6 +1815,19 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click('.menub'); await pg.click('#menu [data-act=keys]'); await wait(100); ok('keys: the list from the menu too', await ev(() => !!document.querySelector('.modal.keysm .keys'))); await press('Escape');
     await pg.click('#palFam [data-fam=cont]'); ok('keys: the palette says the letter', await ev(() => /\(atajo: I\)$/.test(document.querySelector('#palStrip [data-pal="0"]').title)));
     await ev((l) => BQ.app.setLang(l), lang0);
+  }
+  // ---- the palette put away and back
+  {
+    await pg.goto(URL + '?ex=msd&lang=es'); await wait(900);
+    const st = () => ev(() => { const R = (s) => document.querySelector(s).getBoundingClientRect(), b = R('#palTog svg'); return { off: document.getElementById('pal').classList.contains('off'), h: R('#pal').height, cv: R('#diag').height, bottom: R('#pal').bottom, x: b.left + b.width / 2, cells: [...document.querySelectorAll('#palStrip .pitem, #palFam button')].filter((e) => e.offsetParent).length, tip: document.getElementById('palTog').title, k: BQ.editor.view().k, fitted: BQ.editor.fitted() }; });
+    const a = await st(); await pg.click('#palTog'); await wait(300); const b = await st();
+    ok('palette: a button puts it away — a thin line is left where it stood, the diagram takes the room', !a.off && a.cells > 5 && /Ocultar/.test(a.tip) && b.off && b.cells === 0 && b.h < 32 && b.bottom === a.bottom && b.cv > a.cv + 20 && b.k >= a.k && b.fitted && /Mostrar/.test(b.tip), [a, b]);
+    ok('palette: the button that brings it back is at the same end of that line', Math.abs(a.x - b.x) < 12, [a.x, b.x]);
+    await pg.reload(); await wait(900); ok('palette: still away when the app is opened again', (await st()).off);
+    { const at = await ev(() => { const r = document.getElementById('diag').getBoundingClientRect(); return [r.left + 70, r.bottom - 100]; }), n = await ev(() => BQ.app.S.model.blocks.length); await pg.mouse.move(...at); await pg.keyboard.press('g'); await wait(150); ok('palette: away, the letters still put a block down', await ev(() => BQ.app.S.model.blocks.length) === n + 1 && (await st()).off); await ev(() => BQ.app.undo()); await wait(100); }
+    await ev(() => BQ.app.action('zoomin')); const k1 = (await st()).k; await pg.click('#palTog'); await wait(300); const c = await st();
+    ok('palette: back as it was; a view zoomed by hand is left alone', !c.off && c.cells === a.cells && Math.abs(c.h - a.h) < 1 && c.k === k1, [a, c]);
+    await pg.click('#palTog'); await wait(100); await ev(() => BQ.tour.start()); await wait(200); ok('palette: the guided tour, whose first step is there, brings it back', !(await st()).off); await ev(() => BQ.tour.stop());
   }
   // ---- looking for a block (js/search.js): the magnifier of the palette, and the quick box of the keyboard
   {

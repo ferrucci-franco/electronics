@@ -243,6 +243,7 @@ const SCREENS = [
   ['unit search', async (pg) => { await sel(pg, 'b4'); await pg.evaluate(() => { BQ.app.S.ed.unitOpen = true; BQ.app.S.ed.unitQ = 'pres'; BQ.panel.render(); }); }, panelRoot, async (pg) => pg.evaluate(() => { BQ.app.S.ed.unitOpen = false; })],
   ['menu', async (pg) => { await pg.evaluate(() => document.querySelector('[data-menu=main]').click()); }, '#menu'],
   ['window: unditas could not be opened', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const o = window.open; window.open = () => null; BQ.app.action('unditas'); window.open = o; }); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
+  ['the palette put away', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.app.setPalette(false)); }, 'body', async (pg) => pg.evaluate(() => BQ.app.setPalette(true))],
   ['window: the keyboard shortcuts', async (pg) => { await pg.evaluate(() => BQ.keys.help()); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
   ['menu, with the page behind', async (pg) => { await pg.evaluate(() => document.querySelector('[data-menu=main]').click()); }, 'body'],
   ['three tabs', async (pg) => { await pg.evaluate(() => { BQ.app.newTab(BQ.examples.list()[7].build()); BQ.app.newTab(BQ.examples.list()[6].build()); }); }, 'body'],

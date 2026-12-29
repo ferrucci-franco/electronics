@@ -56,6 +56,7 @@
     T.invite(false); LS.set('bq.tour', '1');
     if (on) T.stop();
     A.closeModal();
+    A.setPalette(true);                                  // (its first step is there)
     A.newTab(model());
     tab = A.tabs[A.tabIdx];
     const b = A.addBlock('src', { kind: 'echelon', t0: '1', before: '0', after: '1' }, 80, 100);
