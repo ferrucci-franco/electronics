@@ -161,6 +161,7 @@
     rp_still: ['Signaux constants :', 'Constant signals:', 'Señales constantes:'],
     rp_nores: ['La simulation n\'a pas de résultat : ce rapport n\'a pas de courbes.', 'The simulation has no result: this report has no curves.', 'La simulación no tiene resultado: este informe no tiene curvas.'],
     rp_stopped: ['La simulation s\'est arrêtée avant la fin.', 'The simulation stopped before the end.', 'La simulación se detuvo antes del final.'],
+    rp_link: ['Lien', 'Link', 'Enlace'],
     rp_diag: ['Schéma', 'Diagram', 'Esquema'],
     rp_fig: ['Figure {0}', 'Figure {0}', 'Figura {0}'],
     rp_figdiag: ['Schéma-blocs du modèle.', 'Block diagram of the model.', 'Diagrama de bloques del modelo.'],

@@ -225,16 +225,25 @@
   // ---------------------------------------------------------------------------------------------------
   // The pages
   // ---------------------------------------------------------------------------------------------------
-  report.build = () => {
+  /** o: { url, qr } — the link of the diagram, behind one word, and its QR code (report.links). */
+  report.links = async () => {
+    // (?report: a link that differs from the address of the page by its « # » alone is taken by the browser, when it
+    //  prints, for a jump inside the document, and is not written in the PDF)
+    const [at, code] = (await app().shareLink()).split('#');
+    return { url: at.split('?')[0] + '?report#' + code, qr: await app().paperQR() };
+  };
+  report.build = (o) => {
+    o = o || {};
     const A = app(), m = A.S.model, run = A.run, host = $('#report'), title = m.name || 'Bloquitos', pages = [];
     host.innerHTML = '';
     host.lang = BQ.lang;
     const date = new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[BQ.lang], { day: 'numeric', month: 'long', year: 'numeric' });
     let body;
+    const link = o.url ? `<a class="rp-link" href="${esc(o.url)}">${esc(t('rp_link'))}</a>` : '';
     const page = () => {
       const p = document.createElement('section'), first = !pages.length;
       p.className = 'rp-page' + (first ? ' rp-first' : '');
-      p.innerHTML = (first ? `<header class="rp-head"><p>${esc(t('rp_sub'))}</p><h1></h1><p class="rp-date">${esc(date)}</p></header>` : '<header class="rp-run"><span class="rp-rn"></span><span>Bloquitos – ferrucci-lab.com/bloquitos</span></header>')
+      p.innerHTML = (first ? `<header class="rp-head${o.qr ? ' rp-wqr' : ''}"><div class="rp-tt"><p>${esc(t('rp_sub'))}</p><h1></h1><p class="rp-date">${esc(date)}</p>${o.url && !o.qr ? link : ''}</div>${o.qr ? `<div class="rp-qrb" style="width:${Math.min(50, Math.max(32, o.qr.n * 0.44)).toFixed(1)}mm">${o.qr.svg}${link}</div>` : ''}</header>` : '<header class="rp-run"><span class="rp-rn"></span><span>Bloquitos – ferrucci-lab.com/bloquitos</span></header>')
         + '<div class="rp-body"></div><footer class="rp-foot">1</footer>';
       p.querySelector('h1, .rp-rn').textContent = title;
       host.appendChild(p); pages.push(p);
@@ -322,7 +331,7 @@
    *  the letters of the page: its lines are drawn that way, and its texts are then written over them. */
   async function flatten(pages) {
     const K = 3;
-    for (const p of pages) for (const svg of p.querySelectorAll('svg.rp-svg, svg.rp-plot')) {
+    for (const p of pages) for (const svg of p.querySelectorAll('svg.rp-svg, svg.rp-plot, svg.rp-qr')) {
       const box = svg.getBoundingClientRect(), cv = document.createElement('canvas'), g = cv.getContext('2d');
       cv.width = Math.round(box.width * K); cv.height = Math.round(box.height * K);
       cv.style.cssText = `display:block; flex:none; width:${box.width}px; height:${box.height}px`;
@@ -363,7 +372,7 @@
       if (share) { A.modal(`<div class="mhead"><h2>${esc(t('rp_busy'))}</h2></div><p class="rp-wait"><i class="rp-spin"></i>${esc(t('rp_busyp'))}</p>`, 'narrow'); await new Promise((r) => setTimeout(r, 60)); }
       // (the letters first: the pages are filled by measuring them)
       if (document.fonts) await Promise.all(FACES.map((q) => document.fonts.load(q, 'aωA=').catch(() => {})));
-      const pages = report.build();
+      const pages = report.build(await report.links().catch(() => ({})));
 
       if (!share) { print(); return; }
       let blob;

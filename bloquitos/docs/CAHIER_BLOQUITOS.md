@@ -1085,6 +1085,9 @@ puntos para tracés y exportes.
   Pagella, `js/vendor/pagella`; KaTeX con esas letras), títulos azul marino numerados, figuras numeradas, tablas de tres líneas. Los
   ajustes se leen de los editores de los bloques (`panel.blockFields`): un bloque nuevo entra solo. En la computadora se abre la
   impresión del navegador («Guardar como PDF», vectorial); en teléfono y tableta se hace el archivo y va al menú de compartir.
+  Junto al título, un **código QR** y la palabra «Enlace» con el vínculo (pedido de Franco: sin la dirección a la vista). El enlace
+  lleva el esquema entero. El QR lo lleva abreviado (`app.shorten`, código `d…` en cifras), sin las notas, que ya están impresas:
+  unos 65 a 100 módulos de lado en vez de 133 a 177, legible en papel; si pasa de 125 no se pone.
 - **CSV** (`js/csv.js`): todas las señales, nombre y unidad en el encabezado. Con un barrido **[F]** (25/12/2026):
   todas las curvas de todas las corridas, una sola columna de tiempo, y cada columna con el valor del parámetro en
   su nombre: `k = 10 N/m.x [m]`. unditas lee lo que va antes del punto como un objeto, así que cada valor del

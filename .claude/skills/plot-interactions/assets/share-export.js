@@ -13,7 +13,7 @@
  * pagesToPdf(): renders each element with html2canvas and puts it on an A4 page with jsPDF (both loaded from
  * jsDelivr on first use, ~550 KB, never on page load). The elements must be laid out (not display:none),
  * e.g. the print report shown off-screen with a fixed width of 186 mm (A4 minus the margins).
- * The text in the PDF is an image (not selectable), which is fine for a lab report.
+ * The text in the PDF is an image (not selectable), which is fine for a lab report. Links (a[href^=http]) stay clickable.
  */
 (function(global){
   'use strict';
@@ -74,7 +74,12 @@
       let w = W, h = canvas.height * W / canvas.width;
       if(h > H){ w = w * H / h; h = H; }   // a very long table: shrink the page to fit
       if(i) pdf.addPage();
-      pdf.addImage(canvas.toDataURL('image/png'), 'PNG', marginSide + (W - w) / 2, marginTop, w, h, undefined, 'FAST');
+      const x0 = marginSide + (W - w) / 2, box = pages[i].getBoundingClientRect(), k = w / box.width;
+      pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x0, marginTop, w, h, undefined, 'FAST');
+      // the links of the page still work in the file
+      for(const a of pages[i].querySelectorAll('a[href^="http"]')){
+        for(const r of a.getClientRects()) pdf.link(x0 + (r.left - box.left) * k, marginTop + (r.top - box.top) * k, r.width * k, r.height * k, {url:a.href});
+      }
     }
     return pdf.output('blob');
   }

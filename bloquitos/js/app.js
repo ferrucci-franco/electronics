@@ -528,12 +528,52 @@
     const m = /[#&]m=([A-Za-z0-9_-]+)/.exec(location.hash);
     return m ? app.decode(m[1]) : null;
   };
+  /* « d… »: compressed, written in figures only. A QR code packs figures much tighter than letters: the same diagram
+     takes a quarter less of it. Seven bytes make 17 figures; what is left over makes fewer. */
+  const DIG = [0, 3, 5, 8, 10, 13, 15, 17];
+  const digits = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 7) { const q = u8.subarray(i, i + 7); let v = 0n; for (const x of q) v = v * 256n + BigInt(x); s += String(v).padStart(DIG[q.length], '0'); } return s; };
+  const unDigits = (s) => { const out = []; for (let i = 0; i < s.length; i += 17) { const q = s.slice(i, i + 17), n = DIG.indexOf(q.length); let v = BigInt(q); const b = []; for (let k = 0; k < n; k++) { b.unshift(Number(v % 256n)); v /= 256n; } out.push(...b); } return Uint8Array.from(out); };
+  /* The diagram written short, for the QR code of the report: lists instead of names, and only what differs from a new
+     diagram and from a new block. The notes stay out: they are printed beside it, and would take half of the code. */
+  const differ = (o, d) => { const r = {}; for (const k in o) if (JSON.stringify(o[k]) !== JSON.stringify(d[k])) r[k] = o[k]; return r; };
+  const blockOf = (type, p) => Object.assign({}, BQ.blocks.DEFS[type].p, BQ.blocks.create(type, type === 'src' && p.kind ? { kind: p.kind } : {}).p);
+  const cut = (a) => { while (a.length && (a[a.length - 1] === '' || a[a.length - 1] === 0 || JSON.stringify(a[a.length - 1]) === '{}')) a.pop(); return a; };
+  app.shorten = (m) => {
+    const z = app.blank(), r = { q: 1, n: m.name, p: m.params, i: m.nid, s: differ(m.sim, z.sim), u: differ(m.ui, z.ui) };
+    if (m.sweep.on) r.w = differ(m.sweep, z.sweep);
+    r.g = m.plots;
+    r.b = m.blocks.map((b) => { const { type, id, x, y, name, unit, p, flip, ...more } = b, q = differ(p, blockOf(type, p)); if (type === 'src') q.kind = p.kind; return cut([type, id, x, y, name, unit, q, flip ? 1 : 0, more]); });
+    r.c = m.wires.map((w) => { const { id, from, to, ...more } = w; return cut([from[0], to[0], from[1], to[1], more]); });
+    return r;
+  };
+  app.lengthen = (r) => {
+    const z = app.blank(), m = Object.assign(z, { name: r.n, params: r.p, nid: Math.max(r.i, r.c.length + 1), sim: Object.assign(z.sim, r.s), ui: Object.assign(z.ui, r.u), sweep: Object.assign(z.sweep, r.w), plots: r.g, notes: [] });
+    m.blocks = r.b.map(([type, id, x, y, name, unit, p, flip, more]) => Object.assign({ type, p: Object.assign(blockOf(type, p || {}), p), id, x: x || 0, y: y || 0, flip: !!flip, name: name || '', unit: unit || '' }, more));
+    m.wires = r.c.map(([a, b, i, o, more], k) => Object.assign({ id: 'w' + (k + 1), from: [a, i || 0], to: [b, o || 0] }, more));
+    return m;
+  };
+  /** The QR code of a diagram, for paper: { svg, n } — n modules on a side — or null when it would be too dense to be read. */
+  app.paperQR = async () => {
+    if (!root.CompressionStream) return null;
+    try {
+      const d = digits(await pipe(new TextEncoder().encode(JSON.stringify(app.shorten(S.model))), new CompressionStream('deflate-raw')));
+      await loadQR();
+      const q = root.qrcode(0, 'L');
+      q.addData(location.href.split(/[?#]/)[0] + '#m=d', 'Byte'); q.addData(d, 'Numeric'); q.make();
+      const n = q.getModuleCount();
+      if (n > 125) return null;
+      let p = '';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) { let k = c; while (k < n && q.isDark(r, k)) k++; p += `M${c} ${r}h${k - c}v1h${c - k}z`; c = k; }
+      return { n, code: 'd' + d, svg: `<svg class="rp-qr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path d="${p}" fill="#000000"/></svg>` };
+    } catch (e) { return null; }
+  };
   /** The diagram of the code of a link (« z… »: compressed; « j… »: as it is), or null. */
   app.decode = async (code) => {
     try {
-      const bytes = unb64u(code.slice(1));
-      const raw = code[0] === 'z' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
-      return JSON.parse(new TextDecoder().decode(raw));
+      const bytes = code[0] === 'd' ? unDigits(code.slice(1)) : unb64u(code.slice(1));
+      const raw = code[0] === 'z' || code[0] === 'd' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
+      const m = JSON.parse(new TextDecoder().decode(raw));
+      return m && m.q ? app.lengthen(m) : m;
     } catch (e) { return null; }
   };
   /** The curves as a CSV file { name, text, note } — or nothing, and it is said, when there is no result. */
@@ -779,6 +819,7 @@
       <div class="mrow2 end"><button class="btn" data-act="ai">${esc(t('back'))}</button><button class="btn pri" data-act="pasteopen">${esc(t('paste_open'))}</button></div>`, 'blur');
     const b = $('#pasteBox'); if (b) { if (text) b.value = text; if (!app.phone()) b.focus(); }
   }
+  const loadQR = () => (root.qrcode ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/vendor/qrcode.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }));
   async function shareWindow() {
     const url = await app.shareLink();
     app.modal(`<div class="mhead"><h2>${esc(t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
@@ -786,7 +827,7 @@
       <div class="mrow2"><button class="btn pri" data-act="copylink">${esc(t('share_copy'))}</button><span class="muted">${url.length} ${esc(t('chars'))}</span></div><div class="qr" id="qr"></div>`);
     app._shareUrl = url;
     try {
-      if (!root.qrcode) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/vendor/qrcode.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      await loadQR();
       const q = root.qrcode(0, 'L'); q.addData(url, 'Byte'); q.make();
       $('#qr').innerHTML = q.createSvgTag({ cellSize: 3, margin: 4, scalable: true });
     } catch (e) { $('#qr').innerHTML = `<span class="muted">${esc(t('share_noqr'))}</span>`; }
