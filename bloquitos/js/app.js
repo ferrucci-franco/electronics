@@ -374,7 +374,7 @@
       if (it.note) return BQ.notes.paletteHTML();
       const { type, preset } = it, b = Object.assign(BQ.blocks.create(type, preset), { x: 0, y: 0, id: 'pal' });
       const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w), why = find ? BQ.search.why(it) : '';   // (found by a function written in it: said)
-      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(BQ.blocks.labelKey(type, preset)) + (why ? ' — ' + why : ''))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(BQ.blocks.labelKey(type, preset)))}</span></button>`;
+      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(BQ.blocks.labelKey(type, preset)) + (BQ.keys.of(it) ? ' (' + BQ.keys.of(it) + ')' : '') + (why ? ' — ' + why : ''))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(BQ.blocks.labelKey(type, preset)))}</span></button>`;
     }).join('');
     app.fixStrip();
   };
@@ -389,12 +389,13 @@
   };
   /** The quick box (js/search.js): under the pointer when it is over the diagram, else in the middle of what is in
    *  view. The block chosen is put down there. */
-  app.quickFind = () => {
+  app.pointerSpot = () => {
     const r = $('#diag').getBoundingClientRect(), m = app._mouse;
     const on = m && m.over && m.x > r.left && m.x < r.right && m.y > r.top && m.y < r.bottom;
     const cx = on ? m.x : r.left + r.width / 2, cy = on ? m.y : r.top + Math.min(r.height / 2, 160);
-    BQ.search.open(cx, cy, BQ.editor.toWorld(cx, cy));
+    return { cx, cy, p: BQ.editor.toWorld(cx, cy) };
   };
+  app.quickFind = () => { const q = app.pointerSpot(); BQ.search.open(q.cx, q.cy, q.p); };
   /** The scrollbar of the palette (the app's own: see the style sheet): where the strip is, and how much of it shows. */
   app.fixStrip = () => {
     const st = $('#palStrip'), bar = $('#palBar'), th = $('#palThumb'), over = st.scrollWidth - st.clientWidth;
@@ -543,6 +544,7 @@
   const MICON = {
     examples: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
     tour: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.500h8"/>',
     new: '<path d="M13.5 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M13.5 3.5v5h5M12 12v5M9.5 14.5h5"/>',
     openfile: '<path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h7A1.5 1.5 0 0 1 19.5 9v1.5"/><path d="M3.5 18l2.3-6.5a1.5 1.5 0 0 1 1.4-1h12.3a1 1 0 0 1 .95 1.3L18.5 18a1.5 1.5 0 0 1-1.4 1H4.5a1 1 0 0 1-1-1z"/>',
     save: '<path d="M12 4v10.5M7.5 10.5l4.5 4.5 4.5-4.5M4.5 17v1.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V17"/>',
@@ -565,7 +567,7 @@
   };
   // A little colour, one per family of commands: to find one's way (a: discover, b: the file, c: send out, d: the look,
   // e: what is shown, f: close). « Open in unditas » carries the logo of unditas itself, the one of its app.
-  const MIHUE = { examples: 'a', tour: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', csv: 'c', 'style:temporel': 'd', 'style:laplace': 'd', 'style:din': 'd',
+  const MIHUE = { examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', csv: 'c', 'style:temporel': 'd', 'style:laplace': 'd', 'style:din': 'd',
     names: 'e', values: 'e', units: 'e', unitfill: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
   const mico = (k) => k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">'
     : `<svg class="mi mi-${MIHUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${MICON[k] || ''}</svg>`;
@@ -576,7 +578,7 @@
     const box = (act, label, on) => `<button class="mit${on ? ' tgon' : ''}" data-act="${act}" role="menuitemcheckbox" aria-checked="${on ? 'true' : 'false'}">${mico(act.replace('toggle:', ''))}<span class="ml">${esc(label)}</span><span class="msw" aria-hidden="true"></span></button>`;
     const sep = '<hr>';
     if (phone) return menuSheet(item, box);
-    return item('examples', t('examples')) + item('tour', t('m_tour')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
+    return item('examples', t('examples')) + item('tour', t('m_tour')) + item('keys', t('m_keys')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
       + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + box('player', t('m_player'), S.lay.player)
@@ -780,6 +782,7 @@
     else if (act === 'examples') examplesWindow();
     else if (act === 'closemodal') app.closeModal();
     else if (act === 'tour') BQ.tour.start();
+    else if (act === 'keys') BQ.keys.help();
     else if (act === 'new') app.newTab(app.blank());
     else if (act === 'rename') app.renameTab(app.tabIdx);
     else if (act === 'dock') app.setDock(S.lay.dock === 'off' ? 'show' : 'off');
@@ -915,11 +918,15 @@
       const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .spring');
       if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) app.redo(); else app.undo(); return; }
       if (e.key === 'Escape') { if (BQ.search.isOpen()) BQ.search.close(); else if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (e.target.id === 'palQ') app.find(false); else if (inField) e.target.blur(); else if (S.family === 'find') app.find(false); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); return; }
-      if (inField) return;
+      // (a box or a slider clicked in the panel keeps the keyboard; back over the diagram, the keys are for the diagram)
+      const quiet = inField && e.target.matches('input[type=checkbox], input[type=range]') && !/^(Arrow|Home|End|Page|Tab)/.test(e.key) && BQ.keys.onDiagram();
+      if (inField && !quiet) return;
       // « / » (or Ctrl + F): the quick search of a block, under the pointer (js/search.js)
       if (((e.key === '/' && !mod && !e.altKey) || (mod && k === 'f' && !e.shiftKey && !e.altKey)) && $('#modal').hidden && $('#menu').hidden) { e.preventDefault(); app.quickFind(); return; }
+      if ($('#modal').hidden && $('#menu').hidden && !BQ.search.isOpen() && BQ.keys.press(e, mod, k)) { e.preventDefault(); return; }
       if (BQ.editor.key(e, mod, k)) e.preventDefault();
     }, true);
+    BQ.keys.init();
     document.addEventListener('beforeinput', (e) => { if (e.inputType === 'historyUndo') { e.preventDefault(); app.undo(); } else if (e.inputType === 'historyRedo') { e.preventDefault(); app.redo(); } }, true);
     let wasDocked = app.wide();
     window.addEventListener('resize', () => { const d = app.wide(); if (d !== wasDocked) { wasDocked = d; if (d && S.tab === 'plots') S.tab = 'bloc'; app.refresh(); } BQ.editor.resize(); BQ.plots.resize(); app.fixStrip(); if (BQ.notes) BQ.notes.render(); });

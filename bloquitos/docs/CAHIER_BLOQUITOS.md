@@ -1469,6 +1469,12 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   `tests/search.test.js` (el índice: cada bloque se encuentra por su nombre en cada idioma, los otros nombres,
   ningún alias huérfano), `tests/ui.check.js` (parte 3: lupa, campo, resultados, Intro, Escape, cuadro rápido
   bajo el puntero, deshacer, teléfono con el dedo) y `tests/layout.check.js` (seis pantallas nuevas).
+- **Atajos de teclado** **[F]** (29/12/2026, `js/keys.js`): la barra espaciadora muestra todo el esquema; una letra pone
+  el bloque bajo el puntero (I integrador, G ganancia, S suma, P producto, C constante, E escalón, U función, B Si/Si no,
+  D derivada, L saturación, T función de transferencia, Q ecuaciones de estado, N texto), iguales en los tres idiomas;
+  «?» o el menú muestran la lista, y la paleta dice la letra en el nombre emergente. Solo valen cuando el ratón está
+  sobre el esquema (o fue lo último que se tocó): nunca al escribir en un campo, sobre los trazados o el panel. R y F
+  siguen girando y volteando el bloque elegido.
 - **El buscador encuentra las funciones** (pedido de Franco el 27/12/2026: «Buscar: si escribimos "log", no
   aparece nada. Lo mismo si escribo cualquier otra función: tan, atan, cos, log10, exp, etc.»). Una función de
   las expresiones no es un bloque: su nombre lleva ahora a los bloques **en los que se escribe** — Función

@@ -844,7 +844,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('another seed: another sequence, in the preview and in the simulation', pv1 !== pv0 && pv1.length > 200);
   await pg.click('#pbody [data-bpo="law:unif"]'); await wait(400);
   ok('« Uniforme »: minimum and maximum take the place of mean and σ, and every value stays between them', await ev(() => { const A = BQ.app, b = A.selBlock(), Y = A.run.res.Y[A.run.sys.signals.find((z) => z.block === b.id).idx]; return !!document.querySelector('#pbody [data-bp="lo"]') && !!document.querySelector('#pbody [data-bp="hi"]') && !document.querySelector('#pbody [data-bp="sigma"]') && Array.from(Y).every((v) => v >= -1 && v < 1) && A.run.errors.length === 0; }));
-  ok('the new families of the palette: « Dynamique » has the derivative and the transfer function, « Discret » the delays and the hold', await ev(() => { const A = BQ.app, names = (f) => { A.S.family = f; A.renderPalette(); return [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title); }; const c = names('cont'), d = names('disc'); A.S.family = 'src'; A.renderPalette(); return c.join('|') === [BQ.t('bt_integ'), BQ.t('bt_deriv'), BQ.t('bt_tf'), BQ.t('bt_tdelay'), BQ.t('bt_ss')].join('|') && d.join('|') === [BQ.t('bt_delay'), BQ.t('bt_delayn'), BQ.t('bt_zoh')].join('|'); }));
+  ok('the new families of the palette: « Dynamique » has the derivative and the transfer function, « Discret » the delays and the hold', await ev(() => { const A = BQ.app, names = (f) => { A.S.family = f; A.renderPalette(); return [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title.replace(/ \([A-Z]\)/, '')); }; const c = names('cont'), d = names('disc'); A.S.family = 'src'; A.renderPalette(); return c.join('|') === [BQ.t('bt_integ'), BQ.t('bt_deriv'), BQ.t('bt_tf'), BQ.t('bt_tdelay'), BQ.t('bt_ss')].join('|') && d.join('|') === [BQ.t('bt_delay'), BQ.t('bt_delayn'), BQ.t('bt_zoh')].join('|'); }));
   }
   if (part(4)) {   // ======== part 4 of 9
   // ---- phone and tablet: two fingers never zoom the page itself (js/nozoom.js), they still zoom the diagram
@@ -1763,6 +1763,41 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('on a phone too: one rectangle cut in cells, flush with the edges of the palette, square corners, no name cut', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')]; return Math.abs(f.left - pal.left) < 0.6 && f.top - pal.top < 1.6 && Math.abs(pal.bottom - f.bottom) < 0.6 && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && bs.length === 7 && bs.every((b) => b.scrollWidth <= b.clientWidth + 1) && Math.abs(bs[0].getBoundingClientRect().height - bs[2].getBoundingClientRect().height) < 1.5 && Math.abs(bs[4].getBoundingClientRect().width + bs[5].getBoundingClientRect().width + bs[6].getBoundingClientRect().width - f.width) < 2 && bs[6].getBoundingClientRect().width >= 26 && bs[6].getBoundingClientRect().height >= 26; }));
   await pg.setViewportSize(vp0); await wait(200);
 
+  // ---- the keyboard of the diagram (js/keys.js): the space bar, a letter for a block, the list
+  {
+    const lang0 = await ev(() => BQ.lang);
+    await pg.goto(URL + '?ex=msd&lang=es'); await wait(900);
+    const nb = () => ev(() => BQ.app.S.model.blocks.length), view = () => ev(() => document.getElementById('world').getAttribute('transform'));
+    const at = await ev(() => { const r = document.getElementById('diag').getBoundingClientRect(); return [r.left + 70, r.bottom - 100]; }), press = async (k) => { await pg.keyboard.press(k); await wait(150); };
+    const mid = (sel) => ev((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+    const fit = await view(), n0 = await nb(), zoom = async () => { await ev(() => { BQ.app.action('zoomin'); BQ.app.action('zoomin'); }); await wait(60); };
+    await pg.mouse.move(...at); await zoom(); const z = await view(); await press(' ');
+    ok('keys: the space bar shows the whole diagram', z !== fit && await view() === fit, [fit, z, await view()]);
+    await press('i');
+    const r1 = await ev(([x, y]) => { const A = BQ.app, b = A.S.model.blocks[A.S.model.blocks.length - 1], g = BQ.draw.geom(b), p = BQ.editor.toWorld(x, y); return { type: b.type, sel: A.S.sel.length === 1 && A.S.sel[0].b === b.id, d: Math.hypot(b.x + g.w / 2 - p.x, b.y + g.h / 2 - p.y) }; }, at);
+    ok('keys: I puts an integrator down under the pointer, selected', await nb() === n0 + 1 && r1.type === 'integ' && r1.sel && r1.d < 12, r1);
+    await press('r'); await press('f'); ok('keys: R and F still turn and flip it', await nb() === n0 + 1 && await ev(() => { const b = BQ.app.S.model.blocks.slice(-1)[0]; return b.rot === 1 && b.flip === true; }));
+    await ev(() => { BQ.app.undo(); BQ.app.undo(); BQ.app.undo(); }); await wait(150); ok('keys: undone', await nb() === n0);
+    const got = []; for (const [k] of await ev(() => BQ.keys.BLOCKS.filter((q) => q[1]).map((q) => [q[0]]))) { await press(k); got.push(await ev((k) => { const b = BQ.app.S.model.blocks.slice(-1)[0], e = BQ.keys.BLOCKS.find((q) => q[0] === k); return b.type === e[1] && (b.type !== 'src' || b.p.kind === e[2].kind); }, k)); await ev(() => BQ.app.undo()); }
+    ok('keys: every letter gives its block; none is R or F, none is there twice', got.length === 12 && got.every(Boolean) && await nb() === n0 && await ev(() => { const L = BQ.keys.BLOCKS.map((q) => q[0]); return new Set(L).size === L.length && !L.includes('r') && !L.includes('f'); }), got);
+    await pg.keyboard.down('g'); await pg.keyboard.down('g'); await pg.keyboard.down('g'); await pg.keyboard.up('g'); await wait(150); ok('keys: held down, one block only', await nb() === n0 + 1); await ev(() => BQ.app.undo()); await wait(100);
+    // elsewhere: nothing
+    await zoom(); const z2 = await view();
+    await pg.mouse.move(...await mid('#pbody')); await press('i'); await press(' '); const a = [await nb() === n0, await view() === z2];
+    await pg.mouse.move(...await mid('#plots')); await press('i'); await press(' '); a.push(await nb() === n0, await view() === z2);
+    ok('keys: over the panel or the plots, neither the letters nor the space bar touch the diagram', a.every(Boolean), a);
+    await pg.click('#palFam [data-fam=find]'); await pg.mouse.move(...at); await pg.keyboard.type('i g'); await wait(150); ok('keys: in a field they are text, even with the pointer over the diagram', await nb() === n0 && await view() === z2 && await ev(() => document.getElementById('palQ').value) === 'i g'); await press('Escape'); await press('Escape');
+    // a button clicked last is not pressed again by the space bar; one reached with Tab is
+    await pg.click('#palFam [data-fam=cont]'); await pg.click('#palStrip [data-pal="0"]'); await wait(100); await pg.mouse.move(...at); await press(' ');
+    ok('keys: after a click on the palette, the space bar fits the diagram and leaves the choice alone', await view() === fit && await ev(() => !!BQ.app.S.place), [fit, await view()]); await press('Escape');
+    await ev(() => document.getElementById('tabAdd').previousElementSibling); const t0 = await ev(() => BQ.app.tabs.length); await pg.keyboard.press('Tab'); await ev(() => document.getElementById('tabAdd').focus()); await press(' '); ok('keys: a button reached with Tab is still pressed by the space bar', await ev(() => BQ.app.tabs.length) === t0 + 1);
+    await pg.goto(URL + '?ex=msd&lang=es'); await wait(900); await pg.mouse.move(...at);
+    await press('?'); const h = await ev(() => ({ open: !document.getElementById('modal').hidden, txt: document.getElementById('mbox').textContent, n: document.querySelectorAll('#mbox .kblk li').length, tip: BQ.keys.of({ type: 'integ', preset: {} }) }));
+    await press('i'); ok('keys: « ? » lists them, and nothing is put down behind the list', h.open && /Integrador/.test(h.txt) && /Texto/.test(h.txt) && h.n === 13 && h.tip === 'I' && await nb() === n0, h); await press('Escape');
+    await pg.click('.menub'); await pg.click('#menu [data-act=keys]'); await wait(100); ok('keys: the list from the menu too', await ev(() => !!document.querySelector('.modal.keysm .keys'))); await press('Escape');
+    await pg.click('#palFam [data-fam=cont]'); ok('keys: the palette says the letter', await ev(() => /\(I\)$/.test(document.querySelector('#palStrip [data-pal="0"]').title)));
+    await ev((l) => BQ.app.setLang(l), lang0);
+  }
   // ---- looking for a block (js/search.js): the magnifier of the palette, and the quick box of the keyboard
   {
     const lang0 = await ev(() => BQ.lang);
@@ -1810,7 +1845,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click('#palQx'); await pg.click('#langs [data-lang=es]'); await wait(200);
     // (a function of the expressions is no block: its name leads to the blocks in which it is written)
     await pg.click('#palFam [data-fam=find]'); await pg.keyboard.type('log'); await wait(80);
-    { const sf = await st(), tt = await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title));
+    { const sf = await st(), tt = await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title.replace(/ \([A-Z]\)/, '')));
       ok('search: the name of a function — « log » — finds the blocks in which it is written, the Function block first; each one says why', JSON.stringify(sf.names) === JSON.stringify(['Función', 'Si / Si no', 'Fórmula', 'Ecuaciones de estado']) && sf.n === '4 bloques' && JSON.stringify(tt) === JSON.stringify(sf.names.map((x) => x + ' — se escribe aquí: log(…)')), [sf, tt]); }
     await pg.keyboard.press('Enter'); await wait(120);
     ok('search: … and Enter chooses the Function block, as for any other result', (await st()).place === 'fn', await st());
