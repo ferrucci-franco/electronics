@@ -205,9 +205,9 @@
     const rows = [], ext = (Y, T) => { let a = 0, b = 0; for (let i = 1; i < Y.length; i++) { if (Y[i] < Y[a]) a = i; if (Y[i] > Y[b]) b = i; } const at = (i) => `${num(Y[i])} <small>(${km ? 'k = ' + num(T[i] * kx) : 't = ' + num(T[i], 3) + ' s'})</small>`; return `<td>${num(Y[0])}</td><td>${at(a)}</td><td>${at(b)}</td><td>${num(Y[Y.length - 1])}</td>`; };
     for (const q of list) for (const r of runs || [{ res }]) if (r.res.Y[q.idx].length) rows.push(`<tr><td class="rp-n">${nameH(q.name)}${unitH(q.unit)}</td>${runs ? `<td><i class="rp-dot" style="background:${r.color}"></i>${num(r.v)}</td>` : ''}${ext(r.res.Y[q.idx], r.res.t)}</tr>`);
     if (rows.length) out.push({ html: `<h3>${esc(t('rp_worth'))}</h3>`, keep: true }, { cls: 'rp-t rp-tv', head: `<tr><th>${esc(t('rp_signal'))}</th>${runs ? `<th>${nameH(run.sw.key)}${unitH(run.sw.L.unitSrc)}</th>` : ''}<th>${esc(t('rp_start'))}</th><th>${esc(t('rp_min'))}</th><th>${esc(t('rp_max'))}</th><th>${esc(t('rp_end'))}</th></tr>`, rows });
-    // the phase plane, for a system with two states or more
+    // the phase plane, when its axes were chosen: the app cannot know which two signals make sense together
     const ph = P.phaseSigs(run), free = m.plots[0].px && m.plots[0].py;
-    if (run.sys.nx >= 2 && (free || P.stateOf(run.sys, ph.x) >= 0 && P.stateOf(run.sys, ph.y) >= 0) && ph.x && ph.y && ph.x !== ph.y && res.Y[ph.x.idx] && res.Y[ph.y.idx]) {
+    if (free && ph.x && ph.y && ph.x !== ph.y && res.Y[ph.x.idx] && res.Y[ph.y.idx]) {
       const S = runs || [{ res, color: C[0] }], gx = range(S.map((r) => r.res.Y[ph.x.idx]), 0.08), gy = range(S.map((r) => r.res.Y[ph.y.idx]), 0.08);
       out.push(H2(t('rp_phase')));
       out.push({ html: `${cap}<div class="rp-pl rp-mid">${plot({ w: 440, h: 285, xr: gx, yr: gy, xt: nm(ph.x), yt: nm(ph.y), curves: S.map((r) => ({ x: r.res.Y[ph.x.idx], y: r.res.Y[ph.y.idx], color: r.color, order: true, dot: true, width: 1.6 })) })}</div>`, fig: panelH('rp_figph', nameH(ph.x.name), nameH(ph.y.name)) + ' ' + esc(t('rp_phasecap')) });

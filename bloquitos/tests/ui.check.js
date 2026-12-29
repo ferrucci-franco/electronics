@@ -879,6 +879,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       ex('chocmur'); look('chocmur'); out.figs = H.querySelectorAll('.rp-cap').length; out.flat = H.querySelector('.rp-still').textContent;
       const drawn = [...H.querySelectorAll('.rp-cap, .rp-still')].map((e) => e.textContent).join(' ');
       out.miss = A.signals().filter((s) => !s.hidden && A.block(s.block).name).filter((s) => !drawn.includes(BQ.draw.nameParts(s.name).join(''))).map((s) => s.name);
+      // the phase plane is there when its axes were chosen, not otherwise (the app cannot know which pair makes sense)
+      const phase = (id) => { ex(id); look(id); return [...H.querySelectorAll('h2')].some((h) => h.textContent.includes(BQ.t('rp_phase'))); };
+      out.phase = [phase('pendule'), phase('msd')]; ex('chocmur');
       // the dark theme and the selection stay out of it; the diagram of the page is left as it was
       A.select({ b: A.S.model.blocks[0].id }); document.documentElement.classList.add('dark');
       look('dark'); H.className = 'rp-render'; out.fill = getComputedStyle(H.querySelector('.rp-svg .shape')).fill; out.sel = H.querySelectorAll('.rp-svg .sel').length; out.selApp = document.querySelectorAll('#lb .sel').length; H.className = '';
@@ -904,6 +907,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     });
     ok('report: on a phone, one file for the share menu, asked again once it is ready', r.phone && r.phone.pages >= 2 && r.phone.svg === 0 && r.phone.pics >= 4 && r.phone.ink > 5000 && /^Masa.*\.pdf$/.test(r.phone.name) && r.phone.shared && r.closed, [r.phone, r.closed]);
     ok('report: pages that are filled and not overfull, no title alone at the foot, for eight examples', r.bad.length === 0 && r.n >= 16, r.bad.concat(r.n));
+    ok('report: the phase plane only when its axes were chosen', r.phase.join() === 'true,false', r.phase);
     ok('report: the letters of the handouts are there', r.fonts, r);
     ok('report: every named signal is drawn, or written when it does not move', r.miss.length === 0 && r.figs >= 5 && /a1/.test(r.flat), r);
     ok('report: always light, without the selection, which stays in the diagram', r.fill === 'rgb(255, 255, 255)' && r.sel === 0 && r.selApp > 0, r);

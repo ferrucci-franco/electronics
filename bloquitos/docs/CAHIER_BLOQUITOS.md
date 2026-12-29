@@ -1080,7 +1080,7 @@ puntos para tracés y exportes.
 - **Informe en PDF** (`js/report.js`, 29/12/2026, pedido por Franco: «un PDF lindo, muy lindo, que el estudiante lo puede bajar y le
   sirve para analizar»): páginas A4 con el esquema, los parámetros y sus valores (con la fórmula de los calculados), los ajustes de
   cada bloque, la simulación, las notas y las curvas: las elegidas en las gráficas, a todo el ancho y con una tabla de inicio, mínimo,
-  máximo y final; el plano de fase si hay dos estados; todas las demás señales con nombre, de a dos; las constantes, escritas. Con un
+  máximo y final; el plano de fase solo si se eligieron sus ejes (Franco, 29/12: la app no puede saber qué pareja tiene sentido); todas las demás señales con nombre, de a dos; las constantes, escritas. Con un
   barrido, una curva por valor. Tiene el aspecto de los policopiés del curso: Palatino en el texto y en las ecuaciones (TeX Gyre
   Pagella, `js/vendor/pagella`; KaTeX con esas letras), títulos azul marino numerados, figuras numeradas, tablas de tres líneas. Los
   ajustes se leen de los editores de los bloques (`panel.blockFields`): un bloque nuevo entra solo. En la computadora se abre la

@@ -402,7 +402,7 @@
   function contreReaction() {
     const { m, B, W, T, done } = mk(L('Amplificateur à contre-réaction', 'Amplifier with feedback', 'Amplificador realimentado'));
     m.params = al([
-      ['% ' + L('Un gain A très grand, rebouclé par β : la sortie vaut à peu près u/β', 'A very large gain A, fed back through β: the output is about u/β', 'Una ganancia A muy grande, realimentada por β: la salida vale aproximadamente u/β')],
+      ['% ' + L('Un amplificateur et sa contre-réaction', 'An amplifier and its feedback', 'Un amplificador y su realimentación')],
       ['Um   = 1 [V]', L("amplitude de l'entrée : essayez 1.5", 'amplitude of the input: try 1.5', 'amplitud de la entrada: pruebe 1.5')],
       ['A    = 1000', L('gain de l\'amplificateur : essayez 10, puis 100000', 'gain of the amplifier: try 10, then 100000', 'ganancia del amplificador: pruebe 10 y luego 100000')],
       ['β    = 0.1', L('part de la sortie ramenée à l\'entrée', 'share of the output brought back to the input', 'parte de la salida devuelta a la entrada')],
@@ -459,7 +459,7 @@
   function moteur() {
     const { m, B, W, T, done } = mk(L('Moteur à courant continu', 'DC motor', 'Motor de corriente continua'));
     m.params = al([
-      ['% ' + L('Le courant réagit en L/R = 0,5 ms, la vitesse en près de 1 s : un système raide', 'The current reacts in L/R = 0.5 ms, the speed in almost 1 s: a stiff system', 'La corriente reacciona en L/R = 0,5 ms, la velocidad en casi 1 s: un sistema rígido')],
+      ['% ' + L('Moteur à courant continu : les données', 'DC motor: the data', 'Motor de corriente continua: los datos')],
       ['U = 24 [V]', L("tension d'alimentation", 'supply voltage', 'tensión de alimentación')],
       ['R = 1 [Ω]', L("résistance de l'induit", 'armature resistance', 'resistencia del inducido')],
       ['L = 0.5 [mH]', L("inductance de l'induit", 'armature inductance', 'inductancia del inducido')],
@@ -580,7 +580,7 @@
   function maison() {
     const { m, B, W, T, done } = mk(L("Maison : l'air et les murs", 'House: the air and the walls', 'Casa: el aire y las paredes'));
     m.params = al([
-      ['% ' + L("L'air s'échauffe vite, les murs lentement", 'The air warms up fast, the walls slowly', 'El aire se calienta rápido, las paredes lentamente')],
+      ['% ' + L('Une maison : l\'air et les murs', 'A house: the air and the walls', 'Una casa: el aire y las paredes')],
       ['P  = 3000 [W]', L('chauffage, coupé au bout de 48 h', 'heating, switched off after 48 h', 'calefacción, cortada a las 48 h')],
       ['Tm = 10 [°C]', L('température extérieure moyenne', 'mean outside temperature', 'temperatura exterior media')],
       ['ΔT = 5 [K]', L("amplitude du jour et de la nuit", 'amplitude of day and night', 'amplitud del día y la noche')],
@@ -734,7 +734,7 @@
   function passeBas2() {
     const { m, B, W, T, done } = mk(L('Filtre du second ordre : le facteur Q', 'Second-order filter: the Q factor', 'Filtro de segundo orden: el factor Q'));
     m.params = al([
-      ['% ' + L('Q petit : lent ; Q grand : la sortie dépasse et oscille', 'Small Q: slow; large Q: the output overshoots and rings', 'Q chico: lento; Q grande: la salida se pasa y oscila')],
+      ['% ' + L('Filtre passe-bas du second ordre', 'Second-order low-pass filter', 'Filtro pasabajos de segundo orden')],
       ['f0 = 10 [Hz]', L('fréquence propre', 'natural frequency', 'frecuencia propia')],
       ['Q  = 0.7', L('facteur de qualité', 'quality factor', 'factor de calidad')],
       ['ω0 = 2*π*f0 [rad/s]', L('pulsation propre', 'natural angular frequency', 'pulsación propia')],
@@ -786,7 +786,7 @@
   function pi() {
     const { m, B, W, T, done } = mk(L('Correcteur PI', 'PI controller', 'Controlador PI'));
     m.params = al([
-      ['% ' + L("L'intégrale annule l'erreur qui reste avec P seul", 'The integral removes the error left by P alone', 'La integral anula el error que queda con P solo')],
+      ['% ' + L('Un procédé et son correcteur PI', 'A process and its PI controller', 'Un proceso y su controlador PI')],
       ['r  = 1', L('consigne', 'set point', 'consigna')],
       ['Kp = 2', L('gain proportionnel', 'proportional gain', 'ganancia proporcional')],
       ['Ki = 1 [1/s]', L('gain intégral : 0 = P seul', 'integral gain: 0 = P alone', 'ganancia integral: 0 = P solo')],
@@ -999,7 +999,7 @@
   /* Two bodies that collide. Each speed is an integrator reset at the contact; its new value comes by a wire from a
      formula of the two speeds just before (js/blocks.js, integ, rby: 'in'). */
   const chocPar = (m1, m2, v1, cr, more) => al([
-    ['% ' + L('Aucune force entre les chocs : l\'accélération est nulle', 'No force between the collisions: the acceleration is zero', 'Ninguna fuerza entre los choques: la aceleración es nula')],
+    ['% ' + L('Deux masses sur un rail, sans frottement', 'Two masses on a rail, without friction', 'Dos masas sobre un riel, sin rozamiento')],
     ['m1  = ' + m1 + ' [kg]', L('masse 1', 'mass 1', 'masa 1')],
     ['m2  = ' + m2 + ' [kg]', L('masse 2', 'mass 2', 'masa 2')],
     ['V1  = ' + v1 + ' [m/s]', L('vitesse initiale de la masse 1', 'initial speed of mass 1', 'velocidad inicial de la masa 1')],
