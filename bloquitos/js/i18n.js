@@ -84,6 +84,7 @@
     // the keyboard of the diagram (js/keys.js)
     m_keys: ['Raccourcis clavier', 'Keyboard shortcuts', 'Atajos de teclado'],
     k_note: ['Ces touches agissent quand la souris est sur le schéma. Elles ne font rien pendant que vous écrivez dans un champ, ni sur les tracés ou le panneau.', 'These keys work while the mouse is over the diagram. They do nothing while you type in a field, nor over the plots or the panel.', 'Estas teclas actúan cuando el ratón está sobre el esquema. No hacen nada mientras escribe en un campo, ni sobre los trazados o el panel.'],
+    k_tip: ['raccourci : {0}', 'shortcut: {0}', 'atajo: {0}'],
     k_blocks: ['Poser un bloc sous la souris', 'Put a block down under the mouse', 'Poner un bloque bajo el ratón'],
     k_diag: ['Travailler sur le schéma', 'Work on the diagram', 'Trabajar en el esquema'],
     key_space: ['Espace', 'Space', 'Espacio'], key_del: ['Suppr', 'Del', 'Supr'], key_esc: ['Échap', 'Esc', 'Esc'],

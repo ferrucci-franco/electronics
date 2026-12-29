@@ -103,7 +103,7 @@
   notes.boxes = () => { if (!L) return []; notes.render(); return list().map((n) => L.box(n.id)).filter(Boolean); };
   notes.isOpen = (id) => { const n = byId(id); return !!(n && L && L.isOpen(n)); };
   notes.setOpen = (id, open) => { if (L && byId(id)) L.setOpen(id, open); };
-  notes.paletteHTML = () => `<button class="pitem ptxt" data-palnote="1" title="${TN.esc(tr('pal_tip'))}"><i class="pnico">${TN.ICON.doc}</i><span>${TN.esc(tr('block'))}</span></button>`;
+  notes.paletteHTML = () => `<button class="pitem ptxt" data-palnote="1" title="${TN.esc(tr('pal_tip') + BQ.keys.tip({ note: true }))}"><i class="pnico">${TN.ICON.doc}</i><span>${TN.esc(tr('block'))}</span></button>`;
   /** A new note in the middle of what is in view, unfolded, its form open (on a phone: its text over the diagram). */
   notes.add = (at) => {
     const A = app(), s = S(), r = document.getElementById('diag').getBoundingClientRect(), v = BQ.editor.view();

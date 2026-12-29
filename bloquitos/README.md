@@ -64,6 +64,7 @@ su editor en `EDIT` (`js/bloc.js`), sus textos `bt_…` y `bd_…` en `js/i18n.j
 node tests/engine.test.js       # motor numérico contra soluciones exactas
 node tests/examples.test.js     # ejemplos en los tres idiomas, textos de la interfaz
 node tests/textnote.test.js     # bloque Texto: Markdown, lo que una nota no puede hacer, notas de los ejemplos
+node tests/keys.test.js         # atajos de teclado: qué bloque pone cada letra y cuándo no hacen nada
 node tests/search.test.js       # buscador de bloques: qué encuentra cada texto y en qué orden
 node tests/dims.test.js         # unidades: lo que se deduce, lo que se avisa, lo que nunca se avisa (números sin unidad), la conversión; los 27 ejemplos sin avisos
 node tests/reader.test.js       # esquema escrito fuera de la app: lo que se completa, lo que se deja de lado y se dice; tools/check.js

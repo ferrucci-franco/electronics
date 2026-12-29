@@ -17,6 +17,9 @@
   /** The letter of a cell of the palette ({ type, preset } or { note }), or ''. */
   keys.of = (it) => { const e = BLOCKS.find(([, ty, p]) => (it.note ? ty === null : ty === it.type && (ty !== 'src' || p.kind === it.preset.kind))); return e ? e[0].toUpperCase() : ''; };
 
+  /** What the name that pops up over the palette adds: « (atajo: I) ». */
+  keys.tip = (it) => { const k = keys.of(it); return k ? ' (' + t('k_tip', k) + ')' : ''; };
+
   // where one works: what the mouse is over, else (it is over the palette or the bar, or there is none) the last press
   const OTHER = '#panel, #plots, #dock', DIAG = '#cv';
   const area = (el) => (!el || !el.closest ? null : el.closest(OTHER) ? 'other' : el.closest(DIAG) ? 'diag' : null);
