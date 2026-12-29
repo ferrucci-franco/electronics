@@ -78,14 +78,15 @@ for (const lang of ['fr', 'en', 'es']) {
   const want = (t) => (t < 200 ? 0.004 * t : t < 500 ? 0.8 + 0.1 * (1 - Math.exp(-(t - 200) / 25)) : 0.8 + (h5 - 0.8) * Math.exp(-(t - 500) / 25));
   { let e = 0; a.r.t.forEach((t, i) => { e = Math.max(e, Math.abs(a.Y('h')[i] - want(t))); }); ok('tank with an overflow: the exact level, to a tenth of a millimetre', e < 1e-4, e); }
   ok('… 1.2 m aimed at with a narrow drain; never full with a high overflow', Math.abs(go('tropplein', [['K   = 0.02', 'K   = 0.005']]).at('h', 500) - (0.8 + 0.4 * (1 - Math.exp(-3)))) < 1e-4 && go('tropplein', [['h_m = 0.8', 'h_m = 2.5']]).Y('q_s').every((v) => v === 0));
-  const b = go('butees'), F = (x) => 20 * x + (x > 0.1 ? 400 * (x - 0.1) : x < -0.1 ? 400 * (x + 0.1) : 0), f = (x, v) => -0.6 * v - F(x), dt = 1e-4;
-  let x = 0, v = 2, w = 0, j = 0;
-  for (let k = 0; k <= 1e5; k++) { const t = k * dt; while (j < b.r.t.length && b.r.t[j] <= t + 1e-9) { if (Math.abs(b.r.t[j] - t) < 1e-9) w = Math.max(w, Math.abs(b.Y('x')[j] - x)); j++; }
+  const b = go('butees'), F = (x) => 20 * x + (x > 0.1 ? 5000 * (x - 0.1) : x < -0.1 ? 5000 * (x + 0.1) : 0), f = (x, v) => -0.6 * v - F(x), dt = 1e-4;
+  let x = 0, v = 1, w = 0, j = 0;
+  for (let k = 0; k <= 5e4; k++) { const t = k * dt; while (j < b.r.t.length && b.r.t[j] <= t + 1e-9) { if (Math.abs(b.r.t[j] - t) < 1e-9) w = Math.max(w, Math.abs(b.Y('x')[j] - x)); j++; }
     const k1 = f(x, v), k2 = f(x + dt / 2 * v, v + dt / 2 * k1), k3 = f(x + dt / 2 * (v + dt / 2 * k1), v + dt / 2 * k2), k4 = f(x + dt * (v + dt / 2 * k2), v + dt * k3); x += dt * v + dt * dt / 6 * (k1 + k2 + k3); v += dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4); }
   const X = b.Y('x'), last = [...b.r.t].filter((t, i) => Math.abs(X[i]) > 0.1).pop();
   ok('mass between two stops: the position of the reference', w < 1e-4, w);
-  ok('… it hits both stops, then no more', Math.max(...X) > 0.15 && Math.min(...X) < -0.15 && last > 2 && last < 8, [Math.max(...X), Math.min(...X), last]);
-  ok('… launched slowly it touches neither', go('butees', [['v0  = 2 ', 'v0  = 0.4 ']]).Y('x').every((q) => Math.abs(q) < 0.1));
+  ok('… it hits both stops, going past them by about 1 cm, then no more', Math.max(...X) > 0.105 && Math.max(...X) < 0.112 && Math.min(...X) < -0.105 && last > 1 && last < 3, [Math.max(...X), Math.min(...X), last]);
+  { const s = Math.max(...go('butees', [['k_b = 5000', 'k_b = 400']]).Y('x')); ok('… soft stops are squeezed by several centimetres', s > 0.13 && s < 0.14, s); }
+  ok('… launched slowly it touches neither', go('butees', [['v0  = 1 ', 'v0  = 0.4 ']]).Y('x').every((q) => Math.abs(q) < 0.1));
 }
 // the topics of the window of examples: every example in one topic, and only one
 {

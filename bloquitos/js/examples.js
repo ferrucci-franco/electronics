@@ -967,13 +967,13 @@
   function butees() {
     const { m, B, W, T, done } = mk(L('Masse entre deux butées : Si / Sinon si / Sinon', 'Mass between two stops: If / Else if / Else', 'Masa entre dos topes: Si / Si no, si / Si no'));
     m.params = al([
-      ['% ' + L('Un ressort au centre, une butée souple de chaque côté', 'A spring in the middle, a soft stop on each side', 'Un resorte en el centro, un tope blando de cada lado')],
+      ['% ' + L('Un chariot tenu par un ressort, une butée en caoutchouc dur de chaque côté', 'A cart held by a spring, a hard rubber stop on each side', 'Un carrito sujeto por un resorte, un tope de goma dura de cada lado')],
       ['m   = 1 [kg]', L('masse', 'mass', 'masa')],
       ['c   = 0.6 [N·s/m]', L('amortissement', 'damping', 'amortiguamiento')],
       ['k   = 20 [N/m]', L('raideur du ressort', 'stiffness of the spring', 'rigidez del resorte')],
-      ['k_b = 400 [N/m]', L('raideur des butées', 'stiffness of the stops', 'rigidez de los topes')],
+      ['k_b = 5000 [N/m]', L('raideur des butées', 'stiffness of the stops', 'rigidez de los topes')],
       ['d   = 0.1 [m]', L('distance entre le centre et chaque butée', 'distance from the centre to each stop', 'distancia del centro a cada tope')],
-      ['v0  = 2 [m/s]', L('vitesse de lancement', 'launch speed', 'velocidad de lanzamiento')],
+      ['v0  = 1 [m/s]', L('vitesse de lancement', 'launch speed', 'velocidad de lanzamiento')],
     ]);
     const s = B('sum', { signs: '--' }, 160, 80, { pos: [270, 225] });
     const g = B('gain', { k: '1/m' }, 240, 80, { name: 'a', unit: 'm/s²' });
@@ -983,16 +983,16 @@
     const f = B('ifelse', { m: '2', c1: 'u > d', y1: 'k*u + k_b*(u - d)', c2: 'u < -d', y2: 'k*u + k_b*(u + d)', els: 'k*u' }, 340, 260, { flip: true, name: 'F_r', unit: 'N' });
     W(s, g); W(g, iv); W(iv, ix); W(iv, gc); W(ix, f); W(gc, s, 0); W(f, s, 1);
     m.plots[0].sigs = [ix.id + ':0', f.id + ':0'];
-    m.sim.tEnd = '10';
+    m.sim.tEnd = '5';
     T(590, 40, 380, ['Trois cas', 'Three cases', 'Tres casos'], [
-      'Le ressort agit toujours ; une butée ne pousse que si la masse la touche, à droite ou à gauche :\n$$ F_r = \\begin{cases} k\\,x + k_b\\,(x - d) & \\text{si } x > d \\\\ k\\,x + k_b\\,(x + d) & \\text{sinon si } x < -d \\\\ k\\,x & \\text{sinon} \\end{cases} $$\nLe bloc *Si / Sinon* lit les cas de haut en bas et garde le premier qui est vrai. Le mouvement suit $m\\,\\ddot{x} = -c\\,\\dot{x} - F_r$.\n\nLancée à 2 m/s, la masse rebondit d\'une butée à l\'autre, vite ; quand elle a perdu assez d\'énergie, elle ne les touche plus et oscille lentement sur son ressort seul.',
-      'The spring always acts; a stop pushes only if the mass touches it, on the right or on the left:\n$$ F_r = \\begin{cases} k\\,x + k_b\\,(x - d) & \\text{if } x > d \\\\ k\\,x + k_b\\,(x + d) & \\text{else if } x < -d \\\\ k\\,x & \\text{else} \\end{cases} $$\nThe *If / Else* block reads the cases from top to bottom and keeps the first one that is true. The motion follows $m\\,\\ddot{x} = -c\\,\\dot{x} - F_r$.\n\nLaunched at 2 m/s, the mass bounces fast from one stop to the other; once it has lost enough energy, it no longer touches them and swings slowly on its spring alone.',
-      'El resorte actúa siempre; un tope solo empuja si la masa lo toca, a la derecha o a la izquierda:\n$$ F_r = \\begin{cases} k\\,x + k_b\\,(x - d) & \\text{si } x > d \\\\ k\\,x + k_b\\,(x + d) & \\text{si no, si } x < -d \\\\ k\\,x & \\text{si no} \\end{cases} $$\nEl bloque *Si / Si no* lee los casos de arriba hacia abajo y se queda con el primero que es verdadero. El movimiento sigue $m\\,\\ddot{x} = -c\\,\\dot{x} - F_r$.\n\nLanzada a 2 m/s, la masa rebota rápido de un tope al otro; cuando perdió bastante energía, ya no los toca y oscila lentamente con su resorte solo.',
+      'Un chariot sur un rail est ramené vers le centre, $x = 0$, par un ressort. À 10 cm de chaque côté, une butée en caoutchouc dur ne pousse que pendant que le chariot l\'écrase. La force de rappel a donc trois cas :\n$$ F_r = \\begin{cases} k\\,x + k_b\\,(x - d) & \\text{si } x > d \\\\ k\\,x + k_b\\,(x + d) & \\text{sinon si } x < -d \\\\ k\\,x & \\text{sinon} \\end{cases} $$\nLe bloc *Si / Sinon* lit les cas de haut en bas et garde le premier qui est vrai. Le mouvement suit $m\\,\\ddot{x} = -c\\,\\dot{x} - F_r$.\n\nÀ $x = 0{,}11$ m, le ressort fait 2,2 N et la butée, écrasée de 1 cm, 50 N : chaque pic de $F_r$ est un choc. Quand le chariot a perdu assez d\'énergie, il ne touche plus les butées et oscille sur son ressort seul.',
+      'A cart on a rail is pulled back to the centre, $x = 0$, by a spring. 10 cm away on each side, a hard rubber stop pushes only while the cart is squeezing it. So the restoring force has three cases:\n$$ F_r = \\begin{cases} k\\,x + k_b\\,(x - d) & \\text{if } x > d \\\\ k\\,x + k_b\\,(x + d) & \\text{else if } x < -d \\\\ k\\,x & \\text{else} \\end{cases} $$\nThe *If / Else* block reads the cases from top to bottom and keeps the first one that is true. The motion follows $m\\,\\ddot{x} = -c\\,\\dot{x} - F_r$.\n\nAt $x = 0.11$ m, the spring gives 2.2 N and the stop, squeezed by 1 cm, 50 N: each peak of $F_r$ is an impact. Once the cart has lost enough energy, it no longer touches the stops and swings on its spring alone.',
+      'Un resorte lleva un carrito sobre un riel hacia el centro, $x = 0$. A 10 cm de cada lado, un tope de goma dura empuja solo mientras el carrito lo aplasta. La fuerza de retorno tiene entonces tres casos:\n$$ F_r = \\begin{cases} k\\,x + k_b\\,(x - d) & \\text{si } x > d \\\\ k\\,x + k_b\\,(x + d) & \\text{si no, si } x < -d \\\\ k\\,x & \\text{si no} \\end{cases} $$\nEl bloque *Si / Si no* lee los casos de arriba hacia abajo y se queda con el primero que es verdadero. El movimiento sigue $m\\,\\ddot{x} = -c\\,\\dot{x} - F_r$.\n\nEn $x = 0{,}11$ m, el resorte hace 2,2 N y el tope, aplastado 1 cm, 50 N: cada pico de $F_r$ es un choque. Cuando el carrito perdió bastante energía, ya no toca los topes y oscila solo con su resorte.',
     ]);
     T(40, 350, 330, TRY, [
-      '- Double-cliquez sur le bloc *Si / Sinon* : la courbe a trois morceaux, et la bande du bas montre quand la masse touche une butée.\n- Mettez `v0 = 0.4` : elle n\'atteint aucune butée, seul « Sinon » sert.\n- Mettez `k_b = 5000` : les butées deviennent presque rigides, les chocs plus brefs et plus forts.',
-      '- Double-click the *If / Else* block: the curve has three pieces, and the strip at the bottom shows when the mass touches a stop.\n- Set `v0 = 0.4`: it reaches neither stop, only “Else” is used.\n- Set `k_b = 5000`: the stops become almost rigid, the impacts shorter and stronger.',
-      '- Doble clic en el bloque *Si / Si no*: la curva tiene tres tramos, y la franja de abajo muestra cuándo la masa toca un tope.\n- Ponga `v0 = 0.4`: no llega a ningún tope, solo se usa «Si no».\n- Ponga `k_b = 5000`: los topes se vuelven casi rígidos, los choques más breves y más fuertes.',
+      '- Double-cliquez sur le bloc *Si / Sinon* : la courbe a trois morceaux, et la bande du bas montre quand la masse touche une butée.\n- Mettez `v0 = 0.4` : elle n\'atteint aucune butée, seul « Sinon » sert.\n- Mettez `k_b = 400` : les butées sont molles, le chariot les écrase de plusieurs centimètres et les chocs sont plus longs et moins forts.',
+      '- Double-click the *If / Else* block: the curve has three pieces, and the strip at the bottom shows when the mass touches a stop.\n- Set `v0 = 0.4`: it reaches neither stop, only “Else” is used.\n- Set `k_b = 400`: the stops are soft, the cart squeezes them by several centimetres and the impacts are longer and weaker.',
+      '- Doble clic en el bloque *Si / Si no*: la curva tiene tres tramos, y la franja de abajo muestra cuándo la masa toca un tope.\n- Ponga `v0 = 0.4`: no llega a ningún tope, solo se usa «Si no».\n- Ponga `k_b = 400`: los topes son blandos, el carrito los aplasta varios centímetros y los choques son más largos y menos fuertes.',
     ], { open: false });
     return done();
   }
