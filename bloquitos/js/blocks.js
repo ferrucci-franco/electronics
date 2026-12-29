@@ -1029,7 +1029,9 @@
       sim: (b, cx) => { const s = cx.P('s'), a = cx.inp(0), cc = cx.inp(1), d = cx.inp(2), o = cx.outp(0), y = cx.y; cx.zc(() => y[cc] - s); return { direct: true, alg: true, nodif: 'derjump', out: () => { y[o] = y[cc] > s ? y[a] : y[d]; } }; },
     },
     integ: {
-      fam: 'cont', p: { x0: '0', lim: false, lo: '0', hi: '1', reset: false, rv: '0' }, nin: (b) => (b.p.reset ? 2 : 1), nout: one, ins: (b) => (b.p.reset ? ['', '↺'] : ['']),
+      fam: 'cont', p: { x0: '0', lim: false, lo: '0', hi: '1', reset: false, rby: 'f', rv: '0' }, nout: one,
+      // the reset adds the input that triggers it and, if the new value comes by a wire (rby: 'in'), a third one
+      nin: (b) => (b.p.reset ? (b.p.rby === 'in' ? 3 : 2) : 1), ins: (b) => (b.p.reset ? (b.p.rby === 'in' ? ['', '↺', 'val'] : ['', '↺']) : ['']),
       sim: (b, cx) => {
         const y = cx.y, u = cx.inp(0), o = cx.outp(0);
         let x0 = cx.P('x0'), lo = -Infinity, hi = Infinity;
@@ -1042,7 +1044,9 @@
           cx.zc((c) => (c.d[di] === 1 ? -y[u] : c.d[di] === -1 ? y[u] : -1), 1, (c) => { c.d[di] = 0; });
         }
         if (b.p.reset) {
-          const tr = cx.inp(1), rv = cx.fn(b.p.rv, { x: (c) => c.x[xi], t: (c) => c.t }, 'rv');
+          // the value on the wire is read as it was just before the event: y is computed again only once every
+          // integrator reset at this instant has its new value (two masses that hit each other)
+          const tr = cx.inp(1), vi = b.p.rby === 'in' ? cx.inp(2) : -1, rv = vi >= 0 ? () => y[vi] : cx.fn(b.p.rv, { x: (c) => c.x[xi], t: (c) => c.t }, 'rv');
           cx.zc(() => y[tr], 1, (c) => { c.x[xi] = rv(c); if (di >= 0) c.d[di] = 0; });
         }
         return {

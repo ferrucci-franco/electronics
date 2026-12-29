@@ -996,6 +996,90 @@
     ], { open: false });
     return done();
   }
+  /* Two bodies that collide. Each speed is an integrator reset at the contact; its new value comes by a wire from a
+     formula of the two speeds just before (js/blocks.js, integ, rby: 'in'). */
+  const chocPar = (m1, m2, v1, cr, more) => al([
+    ['% ' + L('Aucune force entre les chocs : l\'accélération est nulle', 'No force between the collisions: the acceleration is zero', 'Ninguna fuerza entre los choques: la aceleración es nula')],
+    ['m1  = ' + m1 + ' [kg]', L('masse 1', 'mass 1', 'masa 1')],
+    ['m2  = ' + m2 + ' [kg]', L('masse 2', 'mass 2', 'masa 2')],
+    ['V1  = ' + v1 + ' [m/s]', L('vitesse initiale de la masse 1', 'initial speed of mass 1', 'velocidad inicial de la masa 1')],
+    ['V2  = 0 [m/s]', L('vitesse initiale de la masse 2', 'initial speed of mass 2', 'velocidad inicial de la masa 2')],
+    ['X2  = 1 [m]', L('position initiale de la masse 2 (la masse 1 part de 0)', 'initial position of mass 2 (mass 1 starts from 0)', 'posición inicial de la masa 2 (la masa 1 sale de 0)')],
+    ...more,
+    ['C_r = 1', cr],
+  ]);
+  const NV1 = '(m1*u1 + m2*u2 - m2*C_r*(u1 - u2))/(m1 + m2)', NV2 = '(m1*u1 + m2*u2 + m1*C_r*(u1 - u2))/(m1 + m2)';
+  function choc() {
+    const { m, B, W, T, done } = mk(L('Choc de deux masses', 'Collision of two masses', 'Choque de dos masas'));
+    m.params = chocPar(1, 3, 2, L('coefficient de restitution : 1 élastique, 0 les masses restent ensemble', 'coefficient of restitution: 1 elastic, 0 the masses stay together', 'coeficiente de restitución: 1 elástico, 0 las masas quedan juntas'), []);
+    const RS = { reset: true, rby: 'in' };
+    const a1 = B('src', { kind: 'constante', C: '0' }, 120, 40, { name: 'a1', unit: 'm/s²' });
+    const f1 = B('fn', { f: NV1, n: '2' }, 100, 130, { unit: 'm/s' });
+    const v1 = B('integ', Object.assign({ x0: 'V1' }, RS), 300, 40, { name: 'v1', unit: 'm/s' });
+    const x1 = B('integ', { x0: '0' }, 440, 60, { name: 'x1', unit: 'm' });
+    const a2 = B('src', { kind: 'constante', C: '0' }, 120, 280, { name: 'a2', unit: 'm/s²' });
+    const f2 = B('fn', { f: NV2, n: '2' }, 100, 370, { unit: 'm/s' });
+    const v2 = B('integ', Object.assign({ x0: 'V2' }, RS), 300, 280, { name: 'v2', unit: 'm/s' });
+    const x2 = B('integ', { x0: 'X2' }, 440, 300, { name: 'x2', unit: 'm' });
+    const s = B('sum', { signs: '+-' }, 550, 190, { flip: true, pos: [90, 270], unit: 'm' });
+    W(a1, v1, 0); W(v1, x1); W(a2, v2, 0); W(v2, x2); W(x1, s, 0); W(x2, s, 1);
+    W(s, v1, 1, 0, { via: [270] }); W(s, v2, 1, 0, { via: [270] }); W(f1, v1, 2, 0, { via: [230] }); W(f2, v2, 2, 0, { via: [230] });
+    // the two speeds go round to the formulas: v1 above, v2 below
+    const up = { via: [390, 0, 70] }, dn = { via: [390, 460, 50] };
+    W(v1, f1, 0, 0, up); W(v1, f2, 0, 0, up); W(v2, f1, 1, 0, dn); W(v2, f2, 1, 0, dn);
+    m.plots[0].sigs = [x1.id + ':0', x2.id + ':0', v1.id + ':0', v2.id + ':0'];
+    m.sim.tEnd = '1.5';
+    T(660, 20, 400, ['Un choc instantané', 'An instantaneous collision', 'Un choque instantáneo'], [
+      'La masse 1 rattrape la masse 2, immobile. Quand $x_1 - x_2$ devient positif, elles se touchent : l\'entrée ↺ des deux intégrateurs de vitesse reçoit ce signal, et chaque vitesse **saute** à sa nouvelle valeur :\n$$ v_1^+ = \\frac{m_1 v_1 + m_2 v_2 - m_2 C_r\\,(v_1 - v_2)}{m_1 + m_2} $$\n$$ v_2^+ = \\frac{m_1 v_1 + m_2 v_2 + m_1 C_r\\,(v_1 - v_2)}{m_1 + m_2} $$\nLes deux blocs *Fonction* calculent ces formules avec les vitesses juste avant le choc, et les envoient à l\'entrée « val ».\n\nIci, $v_1$ passe de 2 à −1 m/s et $v_2$ de 0 à 1 m/s : la quantité de mouvement (2 kg·m/s) et l\'énergie (2 J) sont conservées.',
+      'Mass 1 catches up with mass 2, at rest. When $x_1 - x_2$ becomes positive, they touch: the input ↺ of the two speed integrators receives this signal, and each speed **jumps** to its new value:\n$$ v_1^+ = \\frac{m_1 v_1 + m_2 v_2 - m_2 C_r\\,(v_1 - v_2)}{m_1 + m_2} $$\n$$ v_2^+ = \\frac{m_1 v_1 + m_2 v_2 + m_1 C_r\\,(v_1 - v_2)}{m_1 + m_2} $$\nThe two *Function* blocks compute these formulas with the speeds just before the collision, and send them to the input “val”.\n\nHere $v_1$ goes from 2 to −1 m/s and $v_2$ from 0 to 1 m/s: the momentum (2 kg·m/s) and the energy (2 J) are conserved.',
+      'La masa 1 alcanza a la masa 2, que está quieta. Cuando $x_1 - x_2$ se vuelve positivo, se tocan: la entrada ↺ de los dos integradores de velocidad recibe esa señal, y cada velocidad **salta** a su nuevo valor:\n$$ v_1^+ = \\frac{m_1 v_1 + m_2 v_2 - m_2 C_r\\,(v_1 - v_2)}{m_1 + m_2} $$\n$$ v_2^+ = \\frac{m_1 v_1 + m_2 v_2 + m_1 C_r\\,(v_1 - v_2)}{m_1 + m_2} $$\nLos dos bloques *Función* calculan estas fórmulas con las velocidades justo antes del choque, y las envían a la entrada «val».\n\nAquí $v_1$ pasa de 2 a −1 m/s y $v_2$ de 0 a 1 m/s: la cantidad de movimiento (2 kg·m/s) y la energía (2 J) se conservan.',
+    ]);
+    T(100, 510, 400, TRY, [
+      '- Mettez `m2 = 1` : à masses égales, la première s\'arrête et la seconde part à sa vitesse.\n- Mettez `C_r = 0` : elles repartent ensemble, et une partie de l\'énergie est perdue.\n- Mettez `V2 = -1` : elles se rencontrent plus tôt, de face.',
+      '- Set `m2 = 1`: with equal masses, the first one stops and the second one leaves at its speed.\n- Set `C_r = 0`: they leave together, and part of the energy is lost.\n- Set `V2 = -1`: they meet earlier, head-on.',
+      '- Ponga `m2 = 1`: con masas iguales, la primera se detiene y la segunda sale con su velocidad.\n- Ponga `C_r = 0`: salen juntas, y se pierde una parte de la energía.\n- Ponga `V2 = -1`: se encuentran antes, de frente.',
+    ], { open: false });
+    return done();
+  }
+  function chocMur() {
+    const { m, B, W, T, done } = mk(L('Deux masses et un mur : combien de chocs ?', 'Two masses and a wall: how many collisions?', 'Dos masas y una pared: ¿cuántos choques?'));
+    m.params = chocPar(16, 1, 1, L('coefficient de restitution : 1 élastique, moins de 1 chaque choc perd de l\'énergie', 'coefficient of restitution: 1 elastic, below 1 each collision loses energy', 'coeficiente de restitución: 1 elástico, menos de 1 cada choque pierde energía'), [['D   = 2 [m]', L('position du mur', 'position of the wall', 'posición de la pared')]]);
+    const RS = { reset: true, rby: 'in' };
+    const a1 = B('src', { kind: 'constante', C: '0' }, 120, 40, { name: 'a1', unit: 'm/s²' });
+    const f1 = B('fn', { f: NV1, n: '2' }, 100, 130, { unit: 'm/s' });
+    const v1 = B('integ', Object.assign({ x0: 'V1' }, RS), 300, 40, { name: 'v1', unit: 'm/s' });
+    const x1 = B('integ', { x0: '0' }, 440, 60, { name: 'x1', unit: 'm' });
+    const a2 = B('src', { kind: 'constante', C: '0' }, 120, 300, { name: 'a2', unit: 'm/s²' });
+    // the small mass: hit by the big one if this contact is the closer of the two, by the wall otherwise
+    const f2 = B('ifelse', { n: '4', c1: 'u3 > u4', y1: NV2, els: '-C_r*u2' }, 80, 390, { unit: 'm/s' });
+    const v2 = B('integ', Object.assign({ x0: 'V2' }, RS), 300, 300, { name: 'v2', unit: 'm/s' });
+    const x2 = B('integ', { x0: 'X2' }, 440, 320, { name: 'x2', unit: 'm' });
+    const s = B('sum', { signs: '+-' }, 550, 180, { flip: true, pos: [90, 270], name: 'c12', unit: 'm' });
+    const p = B('fn', { f: 'u - D' }, 620, 320, { name: 'c_2p', unit: 'm' });
+    const mx = B('minmax', { op: 'max' }, 440, 230, { flip: true, unit: 'm' });
+    const z = B('src', { kind: 'constante', C: '0' }, 450, 420);
+    const N = B('integ', { x0: '0', reset: true, rv: 'x + 1' }, 580, 420, { name: 'N' });
+    W(a1, v1, 0); W(v1, x1); W(a2, v2, 0); W(v2, x2); W(x1, s, 0); W(x2, s, 1); W(x2, p);
+    W(s, v1, 1, 0, { via: [270] }); W(f1, v1, 2, 0, { via: [230] }); W(mx, v2, 1, 0, { via: [270] }); W(f2, v2, 2, 0, { via: [230] });
+    W(s, mx, 0, 0, { via: [530] }); W(p, mx, 1, 0, { via: [700, 270, 520] });
+    const up = { via: [390, 0, 50] }, dn = { via: [390, 540, 30] };
+    W(v1, f1, 0, 0, up); W(v1, f2, 0, 0, up); W(v2, f1, 1, 0, dn); W(v2, f2, 1, 0, dn);
+    W(s, f2, 2, 0, { via: [40] }); W(p, f2, 3, 0, { via: [700, 520, 50] });
+    W(z, N, 0); W(mx, N, 1, 0, { via: [420, 490, 560] });
+    m.plots[0].sigs = [x1.id + ':0', x2.id + ':0', v1.id + ':0', v2.id + ':0', N.id + ':0'];
+    m.sim.tEnd = '4';
+    T(740, 0, 420, ['Le mur et le compteur', 'The wall and the counter', 'La pared y el contador'], [
+      'La grosse masse 1 pousse la petite masse 2, immobile, vers un mur en $x = D$. La petite rebondit sur le mur, revient, retape la grosse, et ainsi de suite, de plus en plus vite, jusqu\'à ce que la grosse reparte en arrière.\n\nLa vitesse $v_1$ ne change qu\'au contact des deux masses ($c_{12} = x_1 - x_2$ devient positif). La vitesse $v_2$ change aussi au mur ($c_{2p} = x_2 - D$ devient positif) : le bloc *max* réunit les deux événements, et le bloc *Si / Sinon* choisit la nouvelle vitesse :\n$$ v_2^+ = \\begin{cases} \\text{formule du choc} & \\text{si } c_{12} > c_{2p} \\\\ -C_r\\,v_2 & \\text{sinon (mur)} \\end{cases} $$\n$N$ compte les chocs : c\'est un intégrateur d\'entrée nulle, qui passe à `x + 1` à chaque événement. Ici, 12 chocs.',
+      'The big mass 1 pushes the small mass 2, at rest, towards a wall at $x = D$. The small one bounces off the wall, comes back, hits the big one again, and so on, faster and faster, until the big one goes back.\n\nThe speed $v_1$ changes only when the two masses touch ($c_{12} = x_1 - x_2$ becomes positive). The speed $v_2$ also changes at the wall ($c_{2p} = x_2 - D$ becomes positive): the *max* block brings the two events together, and the *If / Else* block chooses the new speed:\n$$ v_2^+ = \\begin{cases} \\text{collision formula} & \\text{if } c_{12} > c_{2p} \\\\ -C_r\\,v_2 & \\text{else (wall)} \\end{cases} $$\n$N$ counts the collisions: it is an integrator with a zero input, which goes to `x + 1` at each event. Here, 12 collisions.',
+      'La masa grande 1 empuja a la masa pequeña 2, que está quieta, hacia una pared en $x = D$. La pequeña rebota en la pared, vuelve, choca otra vez con la grande, y así cada vez más rápido, hasta que la grande retrocede.\n\nLa velocidad $v_1$ cambia solo cuando las dos masas se tocan ($c_{12} = x_1 - x_2$ se vuelve positivo). La velocidad $v_2$ cambia también en la pared ($c_{2p} = x_2 - D$ se vuelve positivo): el bloque *max* reúne los dos eventos, y el bloque *Si / Si no* elige la nueva velocidad:\n$$ v_2^+ = \\begin{cases} \\text{fórmula del choque} & \\text{si } c_{12} > c_{2p} \\\\ -C_r\\,v_2 & \\text{si no (pared)} \\end{cases} $$\n$N$ cuenta los choques: es un integrador con entrada nula, que pasa a `x + 1` en cada evento. Aquí, 12 choques.',
+    ]);
+    T(80, 590, 420, TRY, [
+      '- Mettez `m1 = 1` : masses égales, 3 chocs.\n- Mettez `m1 = 100` : 31 chocs. Puis `m1 = 10000`, avec une durée de 10 s : 314 chocs. Ce sont les chiffres de $\\pi$ !\n- Changez `V1` : les chocs viennent plus tôt ou plus tard, mais leur nombre reste le même.\n- Mettez `C_r = 0.9` : chaque choc perd de l\'énergie.',
+      '- Set `m1 = 1`: equal masses, 3 collisions.\n- Set `m1 = 100`: 31 collisions. Then `m1 = 10000`, with a duration of 10 s: 314 collisions. These are the digits of $\\pi$!\n- Change `V1`: the collisions come earlier or later, but their number stays the same.\n- Set `C_r = 0.9`: each collision loses energy.',
+      '- Ponga `m1 = 1`: masas iguales, 3 choques.\n- Ponga `m1 = 100`: 31 choques. Luego `m1 = 10000`, con una duración de 10 s: 314 choques. ¡Son las cifras de $\\pi$!\n- Cambie `V1`: los choques llegan antes o después, pero su número sigue igual.\n- Ponga `C_r = 0.9`: cada choque pierde energía.',
+    ], { open: false });
+    return done();
+  }
   const LIST = [
     { id: 'msd', build: msd, title: () => L('Masse – ressort – amortisseur', 'Mass – spring – damper', 'Masa – resorte – amortiguador'), desc: () => L('Le schéma-bloc de base : deux intégrateurs, deux retours. Dépassement, ξ et ω₀.', 'The basic block diagram: two integrators, two feedbacks. Overshoot, ξ and ω₀.', 'El esquema básico: dos integradores, dos realimentaciones. Sobreimpulso, ξ y ω₀.') },
     { id: 'rc', build: rc, title: () => L('Circuit RC et créneau', 'RC circuit and square wave', 'Circuito RC y onda cuadrada'), desc: () => L('Un premier ordre : la constante de temps τ = RC, avec des unités électriques.', 'A first-order system: the time constant τ = RC, with electrical units.', 'Un primer orden: la constante de tiempo τ = RC, con unidades eléctricas.') },
@@ -1029,11 +1113,13 @@
     { id: 'proies', build: proies, title: () => L('Proies et prédateurs', 'Prey and predators', 'Presas y depredadores'), desc: () => L('Deux populations qui dépendent l\'une de l\'autre : dans le plan de phase, la trajectoire se referme.', 'Two populations that depend on each other: in the phase plane, the path closes on itself.', 'Dos poblaciones que dependen una de la otra: en el plano de fase, la trayectoria se cierra.') },
     { id: 'tropplein', build: tropPlein, title: () => L('Réservoir à trop-plein : Si / Sinon', 'Tank with an overflow: If / Else', 'Tanque con rebosadero: Si / Si no'), desc: () => L('Deux cas : au-dessus du trop-plein l\'eau s\'évacue, sinon rien ne sort. Le niveau monte en ligne droite, puis se stabilise.', 'Two cases: above the overflow the water drains, else nothing leaves. The level rises in a straight line, then settles.', 'Dos casos: por encima del rebosadero el agua se evacua, si no, nada sale. El nivel sube en línea recta y luego se estabiliza.') },
     { id: 'butees', build: butees, title: () => L('Masse entre deux butées : Si / Sinon si / Sinon', 'Mass between two stops: If / Else if / Else', 'Masa entre dos topes: Si / Si no, si / Si no'), desc: () => L('Trois cas : butée de droite, butée de gauche, ou le ressort seul. La masse rebondit, puis oscille sans plus toucher.', 'Three cases: the right stop, the left stop, or the spring alone. The mass bounces, then swings without touching any more.', 'Tres casos: tope derecho, tope izquierdo o el resorte solo. La masa rebota y luego oscila sin volver a tocar.') },
+    { id: 'choc', build: choc, title: () => L('Choc de deux masses', 'Collision of two masses', 'Choque de dos masas'), desc: () => L('Un contact instantané : les deux vitesses sautent en même temps, chacune calculée avec les deux d\'avant.', 'An instantaneous contact: the two speeds jump together, each computed from the two before.', 'Un contacto instantáneo: las dos velocidades saltan a la vez, cada una calculada con las dos de antes.') },
+    { id: 'chocmur', build: chocMur, title: () => L('Deux masses et un mur : combien de chocs ?', 'Two masses and a wall: how many collisions?', 'Dos masas y una pared: ¿cuántos choques?'), desc: () => L('Une grosse masse pousse une petite contre un mur : elle rebondit entre les deux, de plus en plus vite. Un compteur compte les chocs.', 'A big mass pushes a small one against a wall: it bounces between the two, faster and faster. A counter counts the collisions.', 'Una masa grande empuja a una pequeña contra una pared: rebota entre las dos, cada vez más rápido. Un contador cuenta los choques.') },
   ];
   /* The examples by topic, in the order of the window (its texts: ext_<id> in js/i18n.js). An example belongs to one
      topic; tests/examples.test.js checks that none is left out. */
   const TOPICS = [
-    { id: 'meca', icon: '⚙️', keys: ['msd', 'ressort', 'pendule', 'frottement', 'deuxblocs', 'deuxmasses'] },
+    { id: 'meca', icon: '⚙️', keys: ['msd', 'ressort', 'pendule', 'frottement', 'deuxblocs', 'deuxmasses', 'choc', 'chocmur'] },
     { id: 'elec', icon: '⚡', keys: ['rc', 'diode', 'contrereaction', 'moteur'] },
     { id: 'therm', icon: '🌡️', keys: ['cafe', 'maison', 'thermostat'] },
     { id: 'ener', icon: '☀️', keys: ['batterie', 'chauffage', 'eolien'] },

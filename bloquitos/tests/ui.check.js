@@ -899,7 +899,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   {
     const st = () => ev(() => ({ topics: document.querySelectorAll('#mbox [data-ext]').length, on: document.querySelector('#mbox [data-ext].on').dataset.ext, cards: [...document.querySelectorAll('#mbox .excard')].map((c) => BQ.examples.list()[+c.dataset.example].id).join() }));
     const a = await st(); await pg.click('#mbox [data-ext=fluid]'); await wait(150); const b = await st();
-    ok('the examples are shown by topic: eight topics, the first one open', a.topics === 8 && a.on === 'meca' && a.cards === 'msd,ressort,pendule,frottement,deuxblocs,deuxmasses', a);
+    ok('the examples are shown by topic: eight topics, the first one open', a.topics === 8 && a.on === 'meca' && a.cards === 'msd,ressort,pendule,frottement,deuxblocs,deuxmasses,choc,chocmur', a);
     ok('a topic chosen shows its own examples', b.on === 'fluid' && b.cards === 'communicants,reservoir,niveau', b);
     await pg.click('#mbox .excard:nth-child(2)'); await wait(700);
     const v = await ev(() => ({ shut: document.getElementById('modal').hidden, name: BQ.app.S.model.name, ok: BQ.app.run.errors.length === 0 && !BQ.app.run.res.error })); ok('an example chosen there opens and runs', v.shut && v.name === 'Réservoir qui se vide' && v.ok, v);
@@ -2117,7 +2117,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       let x = 40;
       for (const [rot, flip] of [[0, false], [1, false], [2, false], [3, false], [0, true], [1, true]]) { const r = A.addBlock('commut', {}, x, 60), bl = A.block(r.id || r); bl.rot = rot; bl.flip = flip; x += 110; }
       x = 40;
-      for (const [type, preset] of [['div', {}], ['integ', { reset: true }], ['fn', { n: '3' }], ['ifelse', { n: '3', m: '3' }], ['fric', {}]]) { A.addBlock(type, preset, x, 220); x += 130; }
+      for (const [type, preset] of [['div', {}], ['integ', { reset: true }], ['integ', { reset: true, rby: 'in' }], ['fn', { n: '3' }], ['ifelse', { n: '3', m: '3' }], ['fric', {}]]) { A.addBlock(type, preset, x, 220); x += 130; }
       A.changed(); BQ.editor.render(); BQ.editor.view({ k: 2, x: 20, y: -60 });
       // (the names are drawn in a layer of their own, over the blocks: each against every stroke of every symbol)
       const bad = [], labs = [...document.querySelectorAll('#diag .plab')], names = labs.length;
@@ -2133,7 +2133,25 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       }
       return { bad, names };
     });
-    ok('no symbol is drawn over the name of a port (the switch in its four turns and flipped, the division, the integrator with a reset, a function of three inputs, the friction)', bad.bad.length === 0 && bad.names >= 6 * 3 + 2 + 1 + 3 + 3 + 2, bad);
+    ok('no symbol is drawn over the name of a port (the switch in its four turns and flipped, the division, the integrator with a reset, a function of three inputs, the friction)', bad.bad.length === 0 && bad.names >= 6 * 3 + 2 + 1 + 2 + 3 + 3 + 2, bad);
+  }
+  // --- the integrator reset by an event: its new value from a formula or from a third input
+  { const r = await ev(async () => {
+      const A = BQ.app, nap = (ms) => new Promise((q) => setTimeout(q, ms || 200)), out = {}, q = (x) => document.querySelector('#pbody ' + x);
+      A.S.model.blocks = []; A.S.model.wires = []; A.S.model.params = ''; A.S.model.sim.tEnd = '2';
+      const c = A.addBlock('src', { kind: 'constante', C: '1' }, 60, 100), g = A.addBlock('src', { kind: 'formule', fx: 't - 1' }, 60, 200), v = A.addBlock('src', { kind: 'constante', C: '7' }, 60, 300), i = A.addBlock('integ', {}, 260, 100), id = i.id;
+      A.S.model.wires.push({ id: 'wa', from: [c.id, 0], to: [id, 0] }); A.changed({ hard: true }); A.select({ b: id }, { open: true }); await nap(400);
+      const names = () => [...document.querySelectorAll('#diag .plab')].map((e) => e.textContent).join(' '), wires = () => A.S.model.wires.map((w) => w.id).join();
+      q('[data-bpc="reset"]').click(); await nap(); out.formula = !!q('[data-k="bp-rv"]') && !q('[data-bpo="rby:in"].on'); out.n2 = BQ.blocks.DEFS.integ.nin(A.block(id));
+      A.S.model.wires.push({ id: 'wb', from: [g.id, 0], to: [id, 1] }); A.changed({ hard: true }); await nap(400);
+      out.help = (q('.rvhelp') || {}).textContent || ''; q('[data-rvex="x + 1"]').click(); await nap(); out.rv = A.block(id).p.rv + '|' + q('[data-k="bp-rv"]').value;
+      q('[data-bpo="rby:in"]').click(); await nap(); out.input = !q('[data-k="bp-rv"]') && !!q('[data-bpo="rby:in"].on'); out.names = names(); out.missing = A.run.errors.map((e) => e.code + ':' + e.port).join();
+      A.S.model.wires.push({ id: 'wc', from: [v.id, 0], to: [id, 2] }); A.changed({ hard: true }); await nap(500); out.errs = A.run.errors.length; out.max = A.run.res ? Math.max(...A.run.res.Y.map((y) => y[y.length - 1])) : null;
+      q('[data-bpo="rby:f"]').click(); await nap(); out.w2 = wires(); q('[data-bpc="reset"]').click(); await nap(); out.w1 = wires();
+      return out; });
+    ok('integrator reset: the new value from a formula, or from a third input named « val », asked for while it is not connected; 7 at t = 1, then 8 at the end', r.formula && r.n2 === 2 && r.input && /↺/.test(r.names) && /val/.test(r.names) && r.missing === 'unconnected:2' && r.errs === 0 && Math.abs(r.max - 8) < 1e-6, r);
+    ok('… under « New value »: a number, a parameter, or a formula of x, with examples to click', /x/.test(r.help) && /-0\.8\*x/.test(r.help) && r.rv === 'x + 1|x + 1', r);
+    ok('… going back to the formula, then to no reset, takes away the wires that have no input left', r.w2 === 'wa,wb' && r.w1 === 'wa', r);
   }
   // --- « Si / Sinon »
   { const r = await ev(async () => {

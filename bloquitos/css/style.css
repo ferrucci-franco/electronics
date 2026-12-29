@@ -500,6 +500,11 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .ifins{display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:8px 0}
 .ifjump{margin-top:8px; padding:7px 10px; border-radius:9px; background:var(--warn-bg); color:var(--warn); font-size:13px}
 .ifstrip rect{fill:var(--k)} .ifst{font:600 11px var(--sans); fill:var(--accent-fg)}
+.rvhelp{margin:2px 0 8px}
+.rvhelp p{margin:0 0 6px}
+.rvhelp ul{list-style:none; margin:0; padding:0; display:grid; gap:5px}
+.rvhelp .fnv{min-width:64px; margin-right:6px}
+.rvhelp code{font-family:var(--mono); font-weight:600; color:var(--fg)}
 .fnv{border:1px solid var(--line); background:var(--card); border-radius:7px; min-width:30px; min-height:28px; padding:2px 8px; font-family:var(--mono); font-size:13px; font-weight:600; color:var(--accent)}
 @media (hover:hover){ .fnv:hover{border-color:var(--accent); background:var(--accent-soft)} }
 /* how to write it, one kind of line after the other: the code, then what it is */

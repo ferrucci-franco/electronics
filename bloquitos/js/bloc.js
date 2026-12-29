@@ -789,7 +789,7 @@
     commut: (b) => row(b, 's', { label: esc(t('lab_seuil')) }),
     integ: (b) => row(b, 'x0', { label: panel.tH('lab_x0', D.nameHTML(b.name || 'x')), unit: pUnit(b) })
       + check(b, 'lim', t('integ_lim'), t('integ_lim_note')) + (b.p.lim ? row(b, 'lo', { label: esc(t('lab_lo')), unit: pUnit(b) }) + row(b, 'hi', { label: esc(t('lab_hi')), unit: pUnit(b) }) : '')
-      + check(b, 'reset', t('integ_reset'), t('integ_reset_note')) + (b.p.reset ? row(b, 'rv', { label: esc(t('lab_rv')), expr: true }) : ''),
+      + check(b, 'reset', t('integ_reset'), t('integ_reset_note')) + (b.p.reset ? seg(b, 'rby', [['f', t('rby_f')], ['in', t('rby_in')]], t('lab_rby')) + (b.p.rby === 'in' ? `<p class="muted small">${esc(t('rby_in_note'))}</p>` : row(b, 'rv', { label: esc(t('lab_rv')), expr: true }) + `<div class="rvhelp muted small"><p>${b.name && b.name !== 'x' ? panel.tH('rv_note_n', '<code>x</code>', D.nameHTML(b.name)) : panel.tH('rv_note', '<code>x</code>')}</p><ul>${['0', '-0.8*x', 'x + 1'].map((v, i) => `<li><button class="fnv" data-rvex="${v}">${v}</button> ${esc(t('rv_ex' + i))}</li>`).join('')}</ul></div>`) : ''),
     sat: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_lim' : 'lab_hi')) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_lo')) })),
     dz: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_dzw' : 'lab_dzhi')) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_dzlo')) })),
     sign: () => '', abs: () => '',
@@ -962,8 +962,9 @@
       else panel.render();
       return true;
     }
+    if ((el = q('[data-rvex]')) && b.type === 'integ') { A.edit(t('act_edit'), () => { b.p.rv = el.dataset.rvex; }, null, { hard: true }); return true; }
     if ((el = q('[data-bpo]')) && b.type === 'ss' && el.dataset.bpo.startsWith('mode:')) { ssMode(b, el.dataset.bpo.slice(5)); return true; }
-    if ((el = q('[data-bpo]'))) { const [k, v] = el.dataset.bpo.split(':'); A.edit(t('act_edit'), () => { b.p[k] = v; if (written(b) && k === 'n') { s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= +v)); BL.fnViewFit(b); } if (b.type === 'ss') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); }, null, { hard: true }); return true; }
+    if ((el = q('[data-bpo]'))) { const [k, v] = el.dataset.bpo.split(':'); A.edit(t('act_edit'), () => { b.p[k] = v; if (written(b) && k === 'n') { s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= +v)); BL.fnViewFit(b); } if (b.type === 'integ') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b))); if (b.type === 'ss') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); }, null, { hard: true }); return true; }
     if ((el = q('[data-sgn]'))) { const i = +el.dataset.sgn; A.edit(t('act_sign'), () => { const a = b.p.signs.split(''); a[i] = a[i] === '-' ? '+' : '-'; b.p.signs = a.join(''); if (b.autoNeg) delete b.autoNeg[i]; }, null, { hard: true }); return true; }
     if ((el = q('[data-ifdel]')) && b.type === 'ifelse') {      // those below move up
       const k = +el.dataset.ifdel, C = BL.ifOf(b).cases.filter((_, i) => i !== k);
@@ -1081,7 +1082,7 @@
     }
     if (el.dataset.bpc) {
       const key = el.dataset.bpc;
-      A.edit(t('act_edit'), (m) => { b.p[key] = el.checked; if (b.type === 'integ' && key === 'reset' && !el.checked) m.wires = m.wires.filter((w) => !(w.to[0] === b.id && w.to[1] === 1)); }, null, { hard: true });
+      A.edit(t('act_edit'), (m) => { b.p[key] = el.checked; if (b.type === 'integ' && key === 'reset') m.wires = m.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b))); }, null, { hard: true });
       return true;
     }
   });

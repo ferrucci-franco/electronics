@@ -88,6 +88,20 @@ for (const lang of ['fr', 'en', 'es']) {
   { const s = Math.max(...go('butees', [['k_b = 5000', 'k_b = 400']]).Y('x')); ok('… soft stops are squeezed by several centimetres', s > 0.13 && s < 0.14, s); }
   ok('… launched slowly it touches neither', go('butees', [['v0  = 1 ', 'v0  = 0.4 ']]).Y('x').every((q) => Math.abs(q) < 0.1));
 }
+// instantaneous collisions: the speeds, the momentum and the energy are those of the textbook; the count of the
+// collisions against a wall is known (1, 100, 10000 times heavier: 3, 31, 314)
+{
+  BQ.lang = 'fr';
+  const go = (id, par, T) => { const m = BQ.examples.list().find((e) => e.id === id).build(); for (const [x, y] of par || []) { ok(id + ': « ' + x + ' » is in its parameters', m.params.includes(x)); m.params = m.params.replace(x, y); } T = T || +m.sim.tEnd; const c = BQ.engine.compile(m, { tEnd: T }), r = BQ.engine.simulate(c.sys, { tEnd: T, method: 'auto' }), Y = (nm) => r.Y[c.sys.signals.find((q) => q.name === nm).idx]; return { r, Y, end: (nm) => Y(nm)[r.t.length - 1] }; };
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  for (const [par, a, b, t] of [[[], -1, 1, 0.5], [[['m2  = 3', 'm2  = 1']], 0, 2, 0.5], [[['C_r = 1', 'C_r = 0']], 0.5, 0.5, 0.5], [[['V2  = 0', 'V2  = -1']], -2.5, 0.5, 1 / 3]]) {
+    const q = go('choc', par); ok('two masses ' + JSON.stringify(par) + ': v1 = ' + a + ', v2 = ' + b, near(q.end('v1'), a) && near(q.end('v2'), b) && near(q.r.events[0].t, t), [q.end('v1'), q.end('v2'), q.r.events]);
+  }
+  for (const [M, N, T] of [[1, 3, 4], [16, 12, 4], [100, 31, 4], [10000, 314, 10]]) {
+    const q = go('chocmur', M === 16 ? [] : [['m1  = 16', 'm1  = ' + M]], T), E = (M * q.end('v1') ** 2 + q.end('v2') ** 2) / M;
+    ok(M + ' times heavier: ' + N + ' collisions, the energy kept, no mass through the other or the wall', !q.r.error && q.end('N') === N && near(E, 1) && q.Y('x1').every((x, i) => x <= q.Y('x2')[i] + 1e-9) && q.Y('x2').every((x) => x <= 2 + 1e-9), [q.end('N'), E, q.r.error]);
+  }
+}
 // the topics of the window of examples: every example in one topic, and only one
 {
   const keys = BQ.examples.topics.flatMap((q) => q.keys), ids = BQ.examples.list().map((e) => e.id);
@@ -141,7 +155,7 @@ for (const f of ['app', 'editor', 'panel', 'bloc', 'plots', 'textedit']) {
   }
 }
 const D = BQ.blocks.DEFS, fam = {
-  'bt_*': Object.keys(D), 'bd_*': Object.keys(D).filter((x) => x !== 'src'), 'src_*': BQ.blocks.SRC_KINDS, 'env_*': BQ.blocks.ENV_Q, 'srcd_*': BQ.blocks.SRC_KINDS, 'fam_*': BQ.blocks.FAMILIES,
+  'rv_ex*': ['0', '1', '2'], 'bt_*': Object.keys(D), 'bd_*': Object.keys(D).filter((x) => x !== 'src'), 'src_*': BQ.blocks.SRC_KINDS, 'env_*': BQ.blocks.ENV_Q, 'srcd_*': BQ.blocks.SRC_KINDS, 'fam_*': BQ.blocks.FAMILIES,
   'tab_*': ['bloc', 'params', 'plots', 'sim'], 'style_*': ['temporel', 'laplace', 'din'], 'meth_*': ['auto', 'rk4', 'euler'], 'dom_*': ['all'].concat(BQ.units.DOMAINS),
   'sf_*': [...new Set(Object.values(BQ.blocks.SRC_FIELDS).flat().map((x) => x[0]).filter((x) => x !== 'fT'))].concat(['f', 'T']),
   'dock_*': ['bottom', 'side'],

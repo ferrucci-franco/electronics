@@ -856,6 +856,14 @@ detecta `abs`, `sign`, `min`, `max`, comparaciones y condicionales y genera esas
 - **Integrador con límites** (≠ saturar su salida): deja de integrar en el tope y vuelve a integrar cuando
   la entrada cambia de signo. Nivel de un tanque ≥ 0, apertura de una válvula entre 0 y 1, antiwindup.
 - **Integrador con reinicio**: una entrada de disparo y un valor de reinicio (pelota que rebota: v → −e·v).
+  **[F]** (29/12, pedido de Franco) El valor viene, a elección, de una **fórmula** de la propia salida (`x`), `t` y los
+  parámetros, o de una **entrada** «val» (`rby: 'in'`), leída justo antes del evento. Los integradores reiniciados en
+  el mismo instante leen todos los valores de antes: así dos masas que chocan intercambian sus velocidades.
+  Bajo «Nouvelle valeur», la app dice que puede ser un número, un parámetro o una fórmula de la salida (`x`), con tres
+  ejemplos para tocar (`0`, `-0.8*x`, `x + 1`). Si el disparo no depende de nada de lo que se reinicia (un reloj, un
+  contador), el cruce se procesa **una sola vez** (`passCrossing` en `engine.js`); antes se repetía y detenía el cálculo.
+  Ejemplos en «Mécanique»: `choc` (dos masas) y `chocmur` (dos masas y una pared, con un contador de choques: 3, 31
+  y 314 para una masa 1, 100 y 10000 veces mayor). Verificados en `tests/examples.test.js`.
   **Rebotes infinitos** (Zeno): con un mínimo de tiempo entre eventos, la app detiene la cadena y avisa («la
   balle s'arrête : rebonds trop rapprochés»).
 - **Castañeteo en general**: más de N eventos por segundo simulado → aviso con el bloque responsable.

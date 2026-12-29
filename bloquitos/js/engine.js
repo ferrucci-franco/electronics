@@ -272,6 +272,14 @@
     const ders = nodes.filter((n) => n.der).map((n) => n.der), inits = nodes.filter((n) => n.init).map((n) => n.init);
     const c = { t: 0, x: null, d: null, tlo: 0, thi: Infinity };
     const shifts = nodes.filter((n) => n.smp && n.smp.shift).map((n) => n.smp.shift), holds = order.filter((n) => n.smp && n.smp.hold).map((n) => n.smp.hold), grabs = nodes.filter((n) => n.smp && n.smp.grab).map((n) => n.smp.grab);
+    // the integrators that an event resets → the blocks upstream of the signal that triggers it
+    const trig = new Map();
+    for (const { b } of nodes) {
+      if (b.type !== 'integ' || !b.p.reset) continue;
+      const up = new Set(), todo = [wireTo.get(b.id + ':1')];
+      while (todo.length) { const w = todo.pop(), id = w && w.from[0]; if (!w || up.has(id)) continue; up.add(id); const q = byId.get(id); for (let i = 0, ni = q ? BQ.blocks.DEFS[q.type].nin(q) : 0; i < ni; i++) todo.push(wireTo.get(id + ':' + i)); }
+      trig.set(b.id, up);
+    }
     const sys = {
       nx: x0.length, x0: Float64Array.from(x0), d0: d0.slice(), ny: sig.length + nh, y, c, signals, states, zcs, order: order.map((n) => n.b.id),
       modes: nodes.filter((n) => n.mode).map((n) => ({ block: n.b.id, f: n.mode })),
@@ -285,7 +293,7 @@
       },
       rhs: (t, x, dx) => { sys.evalOut(t, x); for (let i = 0; i < ders.length; i++) ders[i](c, dx); },
       init: () => { for (const f of inits) f(c); },
-      hcap, hstep, hists, flags,
+      hcap, hstep, hists, flags, trig,
       loops: loops.map((L) => ({ k: L.k, blocks: L.blocks, wires: L.wires, unknowns: L.zs.length, state: L })), algStats,
       Ts, sampled: Ts > 0 && shifts.length + holds.length + grabs.length > 0,
       allDisc: x0.length === 0 && signals.every((q) => q.disc),      // nothing changes between two sampling instants
@@ -775,6 +783,7 @@
           const before = Int8Array.from(g1, sgn);
           for (const f of event.list) { const z = sys.zcs[f.k]; if (z.h) { z.h(c); changed = true; } res.events.push({ t, block: z.block }); }
           cascade(before);
+          passCrossing(event, hs);
         } else for (const f of event.list) res.events.push({ t, block: sys.zcs[f.k].block });
         sys.evalOut(t, x);
         if (badValue(t)) break;
@@ -798,6 +807,22 @@
       if (badValue(t)) break;
       record(t);
       if (toStop && (t < tEnd || c.thi <= tEnd * (1 + 1e-12))) advanceTimeEvent();     // (an instant where something jumps is processed even when it ends the simulation)
+    }
+    // An event is processed just before its crossing. When nothing that was reset acts on the signal that triggers
+    // (a clock, a counter: sys.trig, the blocks upstream of the trigger), the same crossing is still ahead, less than
+    // the width of the bisection away: it is passed here, or it would be processed again and again. Everywhere else
+    // (a ball that bounces) the crossing is watched as before: two bodies must never go through each other.
+    function passCrossing(ev, hs) {
+      const acts = ev.list.filter((f) => sys.zcs[f.k].h), done = acts.map((f) => sys.zcs[f.k].block);
+      const free = acts.filter((f) => { const up = sys.trig.get(sys.zcs[f.k].block); return up && !done.some((b) => up.has(b)); });
+      const dt = Math.min(2 * (Math.max(...acts.map((f) => f.hi)) - ev.lo) * hs, Math.min(tEnd, c.thi) - t);
+      if (!free.length || !(dt > 0)) return;
+      sys.evalOut(t, x);
+      const g0 = free.map((f) => sys.zcs[f.k].g(c));
+      rhs(t, x, k1);
+      for (let i = 0; i < n; i++) xi[i] = x[i] + dt * k1[i];
+      sys.evalOut(t + dt, xi);
+      if (free.some((f, q) => g0[q] <= 0 && sys.zcs[f.k].g(c) > 0)) { x.set(xi); t += dt; }
     }
     // after a jump (a source edge, a reset, a mode change): the switching functions that jumped across zero
     // fire at once, and so on while something changes

@@ -157,6 +157,22 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   near('ball: height of the first bounce', Math.max(...Array.from(r.res.t).map((t, i) => (t > t1 + 0.01 && t < ev[1] ? r.sigOf(x)[i] : 0))), 0.64, 1e-4);
   M.sim.tEnd = 10; r = run(M); truthy('ball: Zeno detected', r.res.error && r.res.error.code === 'zeno' && Math.abs(r.res.error.t - t1 * (1 + 2 * 0.8 / 0.2)) < 0.01);
 }
+// ---- 7 bis. a reset whose trigger does not depend on it is done once for each crossing; its value from a formula or a wire
+{
+  const one = B('src', { kind: 'constante', C: '1' }), z = B('src', { kind: 'constante', C: '0' }), sev = B('src', { kind: 'constante', C: '7' }), clk = B('src', { kind: 'formule', fx: 't - 1' }), sn = B('src', { kind: 'formule', fx: 'sin(2*pi*t - 1)' });
+  const go = (blocks, wires, tEnd, method) => run({ blocks, wires, params: '', sim: { tEnd } }, { method });
+  for (const method of ['auto', 'rk4', 'euler', 'radau']) {
+    const a = B('integ', { reset: true, rby: 'in' }), b = B('integ', { reset: true, rv: 'x + 5' }), n = B('integ', { reset: true, rv: 'x + 1' });
+    const r = go([one, z, sev, clk, sn, a, b, n], [W(one, 0, a, 0), W(clk, 0, a, 1), W(sev, 0, a, 2), W(one, 0, b, 0), W(clk, 0, b, 1), W(z, 0, n, 0), W(sn, 0, n, 1)], 5, method), last = (q) => { const Y = r.sigOf(q); return Y[Y.length - 1]; };
+    truthy('reset by a clock (' + method + '): no error', !r.res.error);
+    near('… to the value of a wire: 7, then 4 s at 1 per second', last(a), 11, 1e-9); near('… to a formula of its own value: 1 + 5 + 4', last(b), 10, 1e-9);
+    near('… a counter of the upward crossings of a sine', last(n), 5, 1e-9);
+  }
+  // two integrators that exchange their values: each one reads the other as it was before
+  const p = B('integ', { x0: '3', reset: true, rby: 'in' }), q = B('integ', { x0: '8', reset: true, rby: 'in' });
+  const r = go([z, clk, p, q], [W(z, 0, p, 0), W(clk, 0, p, 1), W(q, 0, p, 2), W(z, 0, q, 0), W(clk, 0, q, 1), W(p, 0, q, 2)], 2), end = (k) => { const Y = r.sigOf(k); return Y[Y.length - 1]; };
+  near('two integrators exchange their values: 3 becomes 8', end(p), 8, 1e-12); near('… and 8 becomes 3', end(q), 3, 1e-12);
+}
 // ---- 8. dry friction: a braked mass stops at v0·m/Fc and stays there; it starts again when the force exceeds Fs
 {
   const F = B('src', { kind: 'echelon', t0: '3', before: '0', after: 'Fa' }), S = B('sum', { signs: '+-' }), g = B('gain', { k: '1/m' }), v = B('integ', { x0: '2' }), fr = B('fric', { Fc: '4', Fs: '6', c: '0' });

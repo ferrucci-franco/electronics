@@ -27,7 +27,7 @@ const NOTES = {
   ifelse: ['n > 1, n = 1 to 4', 'a function by cases: `m` conditions (1 to 3), read from top to bottom; the first one that holds gives the output: `c1` ? `y1` : `c2` ? `y2` : `c3` ? `y3` : `els`. Expressions of `u` (or `u1`, `u2`…), of `t` and of the parameters; comparisons `<  <=  >  >=  ==  !=`, `&&`, `||`. `pre`: up to 6 intermediate values, one line each (`"pre": "Re = rho*u*D/mu\\nf0 = 64/Re"`), each may use those above it, computed only when the case that holds needs them; their names must differ from the parameters and from the name of the output. Prefer it to products of comparisons'],
   seuil: [null, '1 if u > s (with `"op": "<"`: if u < s), else 0'],
   commut: [null, 'switch: in1 > s ? in0 : in2 (in1 is the control)'],
-  integ: ['1 > 1; 2 > 1 with `reset`', 'integrator, initial value `x0`. `lim: true` stops the state at `lo` and `hi`. `reset: true` adds an input 1: when it crosses zero upwards the state goes to `rv`'],
+  integ: ['1 > 1; 2 > 1 with `reset`; 3 > 1 with `reset` and `"rby": "in"`', 'integrator, initial value `x0`. `lim: true` stops the state at `lo` and `hi`. `reset: true` adds an input 1: when it crosses zero upwards the state goes to `rv`, a formula of `x` (its own value just before), `t` and the parameters. With `"rby": "in"` the new value is read on input 2 instead, as it was just before the event: this is how two masses that collide exchange their speeds'],
   ss: ['by its text', 'state equations: see below'],
   deriv: [null, 'derivative; `"mode": "filt"` = s/(τs + 1) (avoid: rule 5)'],
   tf: [null, 'transfer function, coefficients by decreasing power of s, separated by spaces; parameters allowed. `ic`: initial values y(0), y′(0)… (only when the numerator is a constant; empty = zero)'],
