@@ -41,6 +41,8 @@
     // a special source: a quantity that does not exist is said by read(). The unit written on the block, when it
     // is one its quantity can be given in, is the unit of its numbers (and the other way round when none is written)
     if (b.type === 'env') { for (const k of Object.keys(BL.ENV_DEF)) if (p[k] == null) p[k] = BL.ENV_DEF[k]; p.hol = p.hol === true || p.hol === 'true'; if (!b.unit) b.unit = BL.envUnit(p)[0]; else if (!given.includes('unit')) BL.envUnitTyped(b); }
+    // « Si / Sinon »: the calculations may come as a list of lines, and the number of cases is that of the cases given
+    if (b.type === 'ifelse') { if (Array.isArray(p.pre)) p.pre = p.pre.map(String).join('\n'); if (!given.includes('m')) p.m = given.includes('c3') && p.c3 !== '' ? '3' : given.includes('c2') && p.c2 !== '' ? '2' : '1'; }
     if (b.name == null) b.name = '';
     if (b.unit == null) b.unit = '';
     b.flip = !!b.flip;

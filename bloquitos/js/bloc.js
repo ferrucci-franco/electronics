@@ -121,6 +121,8 @@
   // (b.view = { x: input along x, r: { input: [from, to] }, v: { input: value } }) and changes nothing of the
   // simulation: it is only how the curve is looked at.
   // ---------------------------------------------------------------------------------------------------
+  /** The blocks written with expressions of their inputs: they show a curve and its settings. */
+  const written = (b) => b.type === 'fn' || b.type === 'ifelse';
   const fnN = (b) => Math.max(1, Math.min(4, +b.p.n || 1));
   const cvNum = (v) => String(+(+v).toPrecision(4));
   /** A number typed in a field of the curve (a decimal comma is accepted), or NaN while it is not one yet. */
@@ -164,6 +166,7 @@
   }
   /** y = f(input along x), the other inputs held (parameters at their current values). */
   function fnChr(b, V) {
+    if (b.type === 'ifelse') return ifChr(b, V);
     const vs = vals(), E = BQ.expr;
     let ast;
     try { ast = E.parse(String(b.p.f)); } catch (e) { return null; }
@@ -183,12 +186,12 @@
     const A = app(), V = fnView(b), ch = fnChr(b, V);
     if (!ch) return '';
     const X = V.ins[V.x], [lo, hi] = X.range, oi = V.res ? sigIdx(b, 0) : -1, Yv = oi >= 0 ? V.res.Y[oi] : null, U = Yv ? X.U : null;
-    const pts = [], paths = [], marks = [];
-    for (let k = 0; k <= 240; k++) { const u = lo + (hi - lo) * k / 240; pts.push([u, ch.f(u)]); }
+    const pts = [], paths = [], marks = [], segs = ch.which ? ifPieces(ch, lo, hi) : null;
+    if (segs) for (const g of segs) pts.push(...g.pts); else for (let k = 0; k <= 240; k++) { const u = lo + (hi - lo) * k / 240; pts.push([u, ch.f(u)]); }
     let y0 = Infinity, y1 = -Infinity;
     const ext = (v) => { if (isFinite(v)) { if (v < y0) y0 = v; if (v > y1) y1 = v; } };
     for (const q of pts) ext(q[1]);
-    paths.push({ pts, cls: 'mln' });
+    if (!segs) paths.push({ pts, cls: 'mln' });
     if (U) {
       // Where the block worked. With one input and a formula that does not read the time, the samples lie on the
       // curve: it is followed between the smallest and the largest input (straight lines between samples would
@@ -218,6 +221,9 @@
       // the operating point is the instant the animation bar shows: without the bar there is no instant to show
       if (S().lay.player) { const mx = A.valueAt(V.res, X.ii, S().t); if (mx >= lo && mx <= hi) marks.push({ x: mx, y: A.valueAt(V.res, oi, S().t) }); }
     }
+    const bands = paths.length > (segs ? 0 : 1);
+    // each case in its colour; where one hands over to the next, a dashed line joins the two values
+    if (segs) segs.forEach((g, i) => { const z = segs[i + 1]; paths.push({ pts: g.pts, cls: 'mln ' + D.ifCls(g.k, ch.m) }); if (z) paths.push({ pts: [g.pts[g.pts.length - 1], z.pts[0]], cls: 'mjump' }); });
     if (!isFinite(y0)) return `<div class="mini none">${esc(t('cv_nan'))}</div>`;
     // round graduations, as many as there is room for (the margin on the left is as wide as the longest of them)
     const yr = pad(Math.min(y0, 0), Math.max(y1, 0), 0.14), len = (q) => BQ.fmt(q, 3).length;
@@ -225,11 +231,155 @@
     const xt = cvTicks(lo, hi, 6, (l) => l.length * (6.5 * Math.max(...l.map(len)) + 12) <= 320 - left - 12);
     // what each stroke is, in its colour
     const held = V.ins.filter((q) => q.i !== V.x).map((q) => `<b class="mono">${esc(q.name)}</b> = ${esc(BQ.fmt(q.val, 3))}`), tNow = BQ.fmt(isFinite(S().t) ? S().t : 0, 3);
-    const lg = [`<li><i class="lg-ln"></i><span>${esc(t('cv_lg_fn'))}${held.length ? ', ' + esc(t('cv_lg_with')) + ' ' + held.join(', ') : ''}${ch.moving ? ', ' + esc(t('cv_lg_at', tNow)) : ''}</span></li>`];
-    if (paths.length > 1) lg.push(`<li><i class="${paths[0].cls === 'mseen' ? 'lg-band' : 'lg-tr'}"></i><span>${esc(t('cv_lg_seen'))}</span></li>`);
+    const strokes = !segs ? [['lg-ln', t('cv_lg_fn')]] : Array.from({ length: ch.m + 1 }, (_, k) => k).filter((k) => segs.some((g) => g.k === k)).map((k) => ['lg-ln ' + D.ifCls(k, ch.m), ifName(k, ch.m)]);
+    const lg = strokes.map(([cls, name]) => `<li><i class="${cls}"></i><span>${esc(name)}${held.length ? ', ' + esc(t('cv_lg_with')) + ' ' + held.join(', ') : ''}${ch.moving ? ', ' + esc(t('cv_lg_at', tNow)) : ''}</span></li>`);
+    if (bands) lg.push(`<li><i class="${paths[0].cls === 'mseen' ? 'lg-band' : 'lg-tr'}"></i><span>${esc(t('cv_lg_seen'))}</span></li>`);
     if (marks.length) lg.push(`<li><i class="lg-pt"></i><span>${esc(t('cv_lg_dot', tNow))}</span></li>`);
     return mini({ h: 190, l: left, xr: [lo, hi], yr, paths, marks, xt, yt, xl: { svg: D.nameSVG(V.n > 1 ? X.name : X.from || 'u') }, yl: { svg: D.nameSVG(b.name || 'y') } })
-      + `<ul class="fcv-lg">${lg.join('')}</ul>`;
+      + `<ul class="fcv-lg">${lg.join('')}</ul>` + (segs ? ifJumps(b, segs, X, y1 - y0) : '');
+  }
+
+  // ---------------------------------------------------------------------------------------------------
+  // « Si / Sinon »: its cases, what they give at the instant shown, and which one held over time
+  // ---------------------------------------------------------------------------------------------------
+  /** The name of a case: « Si », « Sinon si » (numbered when there are two), « Sinon ». */
+  const ifName = (k, m) => { const w = t(D.ifWord(k, m)); return w[0].toUpperCase() + w.slice(1) + (m > 2 && k > 0 && k < m ? ' (' + k + ')' : ''); };
+  /** The block ready to compute with the values of the parameters shown, or null while something in it is wrong.
+   *  A point is { u: [inputs], t }. */
+  function ifLive(b) {
+    const E = BQ.expr, vs = vals(), n = fnN(b), vars = { t: (c) => c.t };
+    let bad = false;
+    for (let i = 0; i < n; i++) { vars['u' + (i + 1)] = (c) => c.u[i]; if (!i) vars.u = vars.u1; }
+    const F = BL.ifMake(b, vars, { vals: vs, name: b.name, err: () => { bad = true; }, fn: (src, V) => {
+      try { return E.compile(E.parse(src), (name) => { if (name in V) return V[name]; const v = vs.get(name); if (!v || v.m) throw { code: 'undef' }; return v.s; }); }
+      catch (ex) { bad = true; return Object.assign(() => NaN, { bad: true }); }
+    } });
+    return bad ? null : F;
+  }
+  /** The point of the instant shown, when the animation bar is there to show one. */
+  function ifPoint(b) {
+    const A = app(), run = A.shown(), res = run && run.res;
+    if (!S().lay.player || !res) return null;
+    const u = [];
+    for (let i = 0; i < fnN(b); i++) { const ii = inIdx(b, i); if (ii < 0) return null; u.push(A.valueAt(res, ii, S().t)); }
+    return u.every(isFinite) ? { u, t: Math.min(S().t, res.t[res.t.length - 1]) } : null;
+  }
+  /** The case that holds at the instant shown (for the drawing of the block), or null. */
+  panel.ifNow = (b) => { const c = ifPoint(b), F = c && ifLive(b); return F ? F.which(c) : null; };
+  function ifChr(b, V) {
+    const F = ifLive(b);
+    if (!F) return null;
+    const tt = isFinite(S().t) ? S().t : 0, at = (u) => ({ u: V.ins.map((q, i) => (i === V.x ? u : q.val)), t: tt });
+    return { fn: true, kinks: [], moving: F.usesT, m: F.I.m, f: (u) => F.val(at(u)), which: (u) => F.which(at(u)), of: (k, u) => F.of(k)(at(u)) };
+  }
+  /** The curve cut where the case changes (found by halving): [{ k, pts }] */
+  function ifPieces(ch, lo, hi) {
+    const N = 360, out = [];
+    let k = ch.which(lo), x = lo, cur = { k, pts: [[lo, ch.f(lo)]] };
+    for (let i = 1; i <= N; i++) {
+      const x1 = lo + (hi - lo) * i / N, k1 = ch.which(x1);
+      if (k1 !== k) {
+        let a = x, z = x1;
+        for (let j = 0; j < 50; j++) { const mid = (a + z) / 2; if (ch.which(mid) === k) a = mid; else z = mid; }
+        cur.pts.push([a, ch.f(a)]); out.push(cur);
+        k = ch.which(z); cur = { k, pts: [[z, ch.f(z)]] };
+      }
+      if (k1 === k) cur.pts.push([x1, ch.f(x1)]);
+      x = x1;
+    }
+    return out.concat([cur]);
+  }
+  /** Where the output jumps along the curve: allowed, and often wanted, but better known than discovered. */
+  function ifJumps(b, segs, X, full) {
+    const u = pUnit(b) ? ' ' + pUnit(b) : '', L = [], z0 = (v) => (Math.abs(v) < 1e-6 * full ? 0 : v);   // (read just beside the change: a root that starts there is 0, not 5e-9)
+    segs.forEach((g, i) => { const z = segs[i + 1]; if (!z) return; const p = g.pts[g.pts.length - 1], q = z.pts[0]; if (Math.abs(q[1] - p[1]) > 0.005 * full) L.push(t('if_jump', X.name, BQ.fmt(q[0], 3), BQ.fmt(z0(p[1]), 3), BQ.fmt(z0(q[1]), 3) + u)); });
+    return L.length ? `<div class="ifjump">${L.slice(0, 4).map((x) => `<div>${esc(x)}</div>`).join('')}<div>${esc(t('if_jumpok'))}</div></div>` : '';
+  }
+  /** Which case held during the simulation: [{ k, a, z }] (instants), kept with the result. */
+  const ifMemo = new WeakMap();
+  function ifSpans(b) {
+    const A = app(), run = A.shown(), res = run && run.res;
+    if (!res || !res.Y || res.error) return null;
+    const ii = Array.from({ length: fnN(b) }, (_, i) => inIdx(b, i)), key = b.id + JSON.stringify(b.p) + ii.join();
+    if (ii.some((i) => i < 0)) return null;
+    let M = ifMemo.get(res); if (!M) ifMemo.set(res, M = new Map());
+    if (M.has(key)) return M.get(key);
+    const F = ifLive(b), T = res.t, out = [];
+    if (F) for (let j = 0; j < T.length; j++) {
+      const k = F.which({ u: ii.map((i) => res.Y[i][j]), t: T[j] }), last = out[out.length - 1];
+      if (last && last.k === k) last.z = T[j]; else { if (last) last.z = T[j]; out.push({ k, a: T[j], z: T[j] }); }
+    }
+    const R = F ? out : null;
+    if (M.size > 40) M.clear();
+    M.set(key, R);
+    return R;
+  }
+  function ifStrip(b) {
+    const L = ifSpans(b);
+    if (!L || !L.length) return '';
+    const m = BL.ifOf(b).m, te = L[L.length - 1].z || 1, W = 320, l = 12, w = W - 2 * l, X = (x) => l + x / te * w, now = S().lay.player && S().t <= te ? S().t : null;
+    let s = '';
+    for (const q of L) {
+      const a = X(q.a), d = X(q.z) - a, name = ifName(q.k, m);
+      s += `<rect class="${D.ifCls(q.k, m)}" x="${a.toFixed(1)}" y="10" width="${Math.max(0.8, d).toFixed(1)}" height="20"/>` + (d > name.length * 6.6 + 8 ? `<text class="ifst" x="${(a + d / 2).toFixed(1)}" y="24" text-anchor="middle">${esc(name)}</text>` : '');
+    }
+    const xt = cvTicks(0, te, 6, (q) => q.length <= 7);
+    for (const v of xt) s += `<path class="mtk" d="M${X(v).toFixed(1)} 30v4"/><text class="mtx" x="${X(v).toFixed(1)}" y="46" text-anchor="middle">${esc(BQ.fmt(v, 3))}</text>`;
+    if (now != null) s += `<path class="mgd" d="M${X(now).toFixed(1)} 4V34"/>`;
+    return `<div class="fsec"><h4>${esc(t('if_strip'))}</h4></div><svg class="mini ifstrip" viewBox="0 0 ${W} 62">${s}<text class="mlb" x="${W - l}" y="59" text-anchor="end">t [s]</text></svg>`;
+  }
+  /** The formula as mathematics writes it: a brace, a line for each case, then the intermediate values. */
+  function ifTeX(b) {
+    const E = BQ.expr, I = BL.ifOf(b), w = (key) => '\\text{' + t(key).replace(/[\\{}$&#%^~_]/g, '') + '}';
+    try {
+      const x = (src) => BL.exprTeX(E.parse(src)), c = (src) => x(src).replace(/\\land(?![a-z])/g, w('if_and')).replace(/\\lor(?![a-z])/g, w('if_or'));
+      const main = BL.nameTeX(b.name || 'y') + ' = \\begin{cases}' + I.cases.map((q) => x(q.y) + ' & ' + w('if_if') + '\\ ' + c(q.c)).concat([x(I.els) + ' & ' + w('if_else')]).join(' \\\\[4pt] ') + '\\end{cases}';
+      return [main].concat(I.pre.length ? ['\\begin{array}{l}' + I.pre.map((q, k) => (k ? '\\phantom{' + w('cv_lg_with') + '}' : w('cv_lg_with')) + '\\ ' + BL.nameTeX(q.name) + ' = ' + x(q.src)).join(' \\\\[6pt] ') + '\\end{array}'] : []);
+    } catch (ex) { return null; }
+  }
+  // the fields of the block: « c1 », « y2 », « els », and « pre:0 », the expression of the first calculation
+  const fldGet = (b, key) => { const m = /^pre:(\d+)$/.exec(key); return m ? (BL.ifOf(b).pre[+m[1]] || { src: '' }).src : String(b.p[key] == null ? '' : b.p[key]); };
+  function fldSet(b, key, v) {
+    const m = /^pre:(\d+)(:n)?$/.exec(key);
+    if (!m) { b.p[key] = v; return; }
+    const L = BL.ifOf(b).pre, q = L[+m[1]];
+    if (!q) return;
+    if (m[2]) q.name = v.replace(/[=\n]/g, '').trim(); else q.src = v.replace(/\n/g, ' ');
+    b.p.pre = BL.ifPreText(L);
+  }
+  let ifKey = 'c1';                                                 // the field the buttons « insert » write in: the last one used
+  const ifHere = (b) => { const I = BL.ifOf(b), m = /^([cy])(\d)$/.exec(ifKey), q = /^pre:(\d+)$/.exec(ifKey); return (m ? +m[2] <= I.m : q ? +q[1] < I.pre.length : ifKey === 'els') ? ifKey : 'c1'; };
+  function ifEditor(b) {
+    const A = app(), I = BL.ifOf(b), errs = errsOf(b), n = I.n, c = ifPoint(b), F = ifLive(b), act = F && c ? F.which(c) : null, used = F && c ? F.used(c) : [];
+    const spans = F ? ifSpans(b) : null, ever = spans && new Set(spans.map((q) => q.k)), un = pUnit(b);
+    const errOf = (key) => errs.find((e) => e.param === key);
+    const errHTML = (e) => `<span class="e">✕ ${esc(e.code === 'char' && e.args[0] === '=' ? t('err_ifeq') : A.errText(e))}</span>` + (e.code === 'undef' && e.args[0] && !A.run.pm.defs.has(e.args[0]) ? `<button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : '');
+    const att = 'spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"';
+    const inp = (key, ph, label) => `<input class="fld mono${errOf(key) ? ' bad' : ''}" data-k="bp-${key}" data-bp="${key}" value="${esc(fldGet(b, key))}" placeholder="${esc(ph)}" aria-label="${esc(label)}" ${att}>`;
+    const out = `<span class="ifeq">${D.nameHTML(b.name || 'y')} =</span>`;
+    const card = (k) => {
+      const els = k === I.m, name = ifName(k, I.m), ck = 'c' + (k + 1), yk = els ? 'els' : 'y' + (k + 1), es = (els ? [yk] : [ck, yk]).map(errOf).filter(Boolean);
+      const st = es.length ? es.map((e) => `<div>${errHTML(e)}</div>`).join('') : k === act ? `<b class="ifon">${esc(t('if_on'))}</b>` : ever && !ever.has(k) ? `<span class="muted">${esc(t('if_never'))}</span>` : '';
+      return `<div class="ifcase ${D.ifCls(k, I.m)}${k === act ? ' on' : ''}" data-k="ifcase-${k}">`
+        + `<div class="ifl"><b class="ifkw">${esc(name)}</b>${els ? '' : inp(ck, t('if_ph_c'), name)}${!els && k > 0 ? `<button class="ssx" data-ifdel="${k}" title="${esc(t('if_del'))}" aria-label="${esc(t('if_del'))}">✕</button>` : ''}</div>`
+        + `<div class="ifl">${out}${inp(yk, t('if_ph_y'), name + ' : ' + (b.name || 'y'))}${un ? `<span class="un">${esc(un)}</span>` : ''}</div><div class="rhint" data-live="ifs-${k}">${st}</div></div>`;
+    };
+    const line = (q, i) => {
+      const key = 'pre:' + i, es = [errOf(key + ':n'), errOf(key)].filter(Boolean);
+      const st = es.length ? es.map((e) => `<div>${errHTML(e)}</div>`).join('') : !F || !c ? '' : used[i] != null ? `<span class="muted">${esc(t('if_val', BQ.fmt(used[i], 4)))}</span>` : `<span class="muted">${esc(t('if_unused'))}</span>`;
+      return `<div class="ifpre"><div class="ifl"><input class="fld mono ifn${errOf(key + ':n') ? ' bad' : ''}" data-k="bp-${key}:n" data-bp="${key}:n" value="${esc(q.name)}" placeholder="${esc(t('if_ph_n'))}" aria-label="${esc(t('if_ph_n'))}" maxlength="16" ${att}><span class="ifeq">=</span>${inp(key, t('if_ph_x'), t('if_pre'))}<button class="ssx" data-ifpdel="${i}" title="${esc(t('if_pdel'))}" aria-label="${esc(t('if_pdel'))}">✕</button></div><div class="rhint" data-live="ifp-${i}">${st}</div></div>`;
+    };
+    const ins = (n > 1 ? Array.from({ length: n }, (_, i) => 'u' + (i + 1)) : ['u']).concat('t').map((v) => [v, v, t(v === 't' ? 'fx_t' : 'fx_u')])
+      .concat([['>', ' > ', ''], ['<', ' < ', ''], [t('if_and'), ' && ', '&&'], [t('if_or'), ' || ', '||']], I.pre.filter((q, i) => q.name && !errOf('pre:' + i + ':n')).map((q) => [q.name, q.name, t('if_pre')]),
+        [...A.run.pm.defs.values()].filter((L) => L.name && !(A.run.pm.vals.get(L.name) || {}).m).slice(0, 16).map((L) => [L.name, L.name, t('tab_params')]));
+    const tex = F ? ifTeX(b) : null;
+    return seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n'))
+      + `<div class="ifb" data-k="ifb-${I.pre.length}-${I.m}">` + (I.pre.length ? `<div class="ifpres"><b class="ifh">${esc(t('if_pre'))}</b>${I.pre.map(line).join('')}</div>` : '')
+      + (I.pre.length < BL.IF_PRE ? `<button class="ladd" data-bact="ifpadd">＋ ${esc(t('if_padd'))}</button>` : '')
+      + I.cases.map((_, k) => card(k)).join('') + (I.m < BL.IF_MAX ? `<button class="ladd" data-bact="ifadd">＋ ${esc(t('if_add'))}</button>` : '') + card(I.m) + '</div>'
+      + `<div class="ifins" data-live="ifins"><span class="muted small">${esc(t('if_ins'))}</span>${ins.map(([l, v, tip]) => `<button class="fnv" data-ifins="${esc(v)}"${tip ? ` title="${esc(tip)}"` : ''}>${/^[A-Za-zµ\u0370-\u03ff]/.test(l) && v === l ? D.nameHTML(l) : esc(l)}</button>`).join('')}</div>`
+      + `<button class="btn sm fxbtn" data-fxhelp="*">ƒ ${esc(t('fx_open'))}</button>`
+      + `<div data-live="iftex">${tex ? tex.map((x) => panel.math(x, '')).join('') : ''}</div>`;
   }
   /** The scale of the slider(s) of an input: what it covered in the simulation and half as much on each side,
    *  widened to what is set by hand (a value typed further away). */
@@ -306,7 +456,7 @@
   }
   function charPlot(b) {
     const A = app(), run = A.shown(), def = BL.DEFS[b.type];
-    if (b.type === 'fn') return fnPlot(b);
+    if (written(b)) return fnPlot(b);
     const ch = def.chr(b, fakeCx(b));
     if (!ch) return '';
     const ks = (ch.kinks || []).filter(isFinite);
@@ -634,6 +784,7 @@
       // how the input is called is not guessed: it is said under the field, with buttons that write it at the caret
       + `<p class="muted small fnin">${esc(t(+b.p.n > 1 ? 'fn_inn' : 'fn_in1'))} <span class="fnvars">${(+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + (i + 1)) : ['u']).concat('t').map((v) => `<button class="fnv" data-fnvar="${v}" title="${esc(t(v === 't' ? 'fx_t' : 'fx_u'))}">${v}</button>`).join('')}</span></p>`
       + `<button class="btn sm fxbtn" data-fxhelp="f">ƒ ${esc(t('fx_open'))}</button>`,
+    ifelse: ifEditor,
     seuil: (b) => seg(b, 'op', [['>', t('seuil_gt')], ['<', t('seuil_lt')]]) + row(b, 's', { label: esc(t('lab_seuil')) }),
     commut: (b) => row(b, 's', { label: esc(t('lab_seuil')) }),
     integ: (b) => row(b, 'x0', { label: panel.tH('lab_x0', D.nameHTML(b.name || 'x')), unit: pUnit(b) })
@@ -688,14 +839,14 @@
       const errs = `<div data-live="berr">${unTxt ? `<div class="berr">✕ ${esc(unTxt)}</div>` : ''}${rest.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
       const desc = t('bd_' + b.type).split('\n').map((x) => `<p class="bdesc">${esc(x)}</p>`).join('');
       // (a « Fonction »: its curve, then the settings of the curve, within reach of it, then what the drawing shows)
-      const chr = b.type === 'fn' ? `<div data-live="chr">${charPlot(b)}</div>${fnCurve(b)}<p class="muted small">${esc(t('cv_note'))}</p>`
+      const chr = written(b) ? `<div data-live="chr">${charPlot(b)}</div>${fnCurve(b)}<p class="muted small">${esc(t('cv_note'))}</p>${b.type === 'ifelse' ? `<div data-live="ifstrip">${ifStrip(b)}</div>` : ''}`
         : def.chr ? `<div data-live="chr">${charPlot(b)}</div><p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : 'chr_hint'))}</p>` : '';
       const body = EDIT[b.type](b);
       // every value of a block may be a number, a parameter or an expression: said once, with the window that lists what an expression may hold
-      const fh = /data-bp="/.test(body) && b.type !== 'fn' && !(b.type === 'src' && b.p.kind === 'formule') ? `<p class="muted small fhint">${esc(t('fld_hint'))} <button class="lnk" data-fxhelp="">${esc(t('fx_open'))}</button></p>` : '';
+      const fh = /data-bp="/.test(body) && !written(b) && !(b.type === 'src' && b.p.kind === 'formule') ? `<p class="muted small fhint">${esc(t('fld_hint'))} <button class="lnk" data-fxhelp="">${esc(t('fx_open'))}</button></p>` : '';
       // what the block is, then the name of its signal. What is typed (an expression, points) comes before its curve;
       // what is tuned with sliders keeps its curve just above them, in view while a slider moves.
-      const typed = b.type === 'fn' || b.type === 'table', chrT = chr ? `<div class="fsec"><h4>${esc(t(b.type === 'fric' ? 'chr_title_fric' : b.type === 'fn' ? 'cv_title' : 'chr_title'))}</h4></div>` + chr : '';
+      const typed = written(b) || b.type === 'table', chrT = chr ? `<div class="fsec"><h4>${esc(t(b.type === 'fric' ? 'chr_title_fric' : written(b) ? 'cv_title' : 'chr_title'))}</h4></div>` + chr : '';
       return `<div class="bloc">${head}${errs}${desc}${nameUnit(b)}${typed ? body + chrT : chrT + body}${fh}</div>`;
     }
     if (w) {
@@ -770,15 +921,17 @@
   function fxWrite(ins, isRep) {
     const A = app(), b = A.selBlock(), fx = S().ed.fx;
     if (!b || !fx) return;
-    const v = String(b.p[fx.key] == null ? '' : b.p[fx.key]), a = fx.pos == null ? v.length : Math.min(fx.pos, v.length), z = fx.end == null ? a : Math.min(Math.max(fx.end, a), v.length);
+    const v = fldGet(b, fx.key), a = fx.pos == null ? v.length : Math.min(fx.pos, v.length), z = fx.end == null ? a : Math.min(Math.max(fx.end, a), v.length);
     const call = !isRep && /\(\)$/.test(ins) && ins.length > 2, sel = v.slice(a, z);
     // (a function of two arguments is written with both: u1, u2 with several inputs, else the variable and a 1)
-    const two = call && (BQ.expr.FN[ins.slice(0, -2)] || [])[0] === 2, v1 = fx.key === 'fx' ? 't' : b.type === 'fn' ? (+b.p.n > 1 ? 'u1' : 'u') : '';
+    const two = call && (BQ.expr.FN[ins.slice(0, -2)] || [])[0] === 2, v1 = fx.key === 'fx' ? 't' : written(b) ? (+b.p.n > 1 ? 'u1' : 'u') : '';
     const arg = !call || sel ? sel + (call && two ? ', 1' : '') : !v1 ? '' : two ? (v1 === 'u1' ? 'u1, u2' : v1 + ', 1') : v1;
     const pick = !call || !arg ? '' : sel || two && v1 !== 'u1' ? (two ? '1' : '') : arg;      // what the next key replaces
     const txt = call ? ins.slice(0, -1) + arg + ')' : ins, end = isRep ? txt.length : a + (call ? txt.length - 1 : txt.length), from = end - pick.length;
-    A.edit(t('act_edit'), () => { b.p[fx.key] = isRep ? txt : v.slice(0, a) + txt + v.slice(z); }, null, { hard: true });
+    A.edit(t('act_edit'), () => { fldSet(b, fx.key, isRep ? txt : v.slice(0, a) + txt + v.slice(z)); }, null, { hard: true });
     const f = fxField(fx.key);
+    // (a field that kept the focus — a browser that does not give it to a button — was left alone by the panel)
+    if (f && f.value !== undefined) { const now = fldGet(b, fx.key); if (f.value !== now) f.value = now; }
     if (f) { f.focus(); try { f.setSelectionRange(from, end); } catch (err) { /* not a text field */ } }
   }
   document.addEventListener('click', (e) => {
@@ -787,9 +940,12 @@
     // a variable of the Function block (u, u1…, t), written at the caret of its field
     const vb = e.target.closest && e.target.closest('#pbody [data-fnvar]');
     if (vb) { const f = fxField('f'), car = f && fxTouched.has(f) && f.selectionStart != null; S().ed.fx = { key: 'f', pos: car ? f.selectionStart : null, end: car ? f.selectionEnd : null }; fxWrite(vb.dataset.fnvar, false); }
+    // « Si / Sinon »: the same, in the last of its fields that was used
+    const ib = e.target.closest && e.target.closest('#pbody [data-ifins]'), b = ib && app().selBlock();
+    if (b) { const key = ifHere(b), f = fxField(key), car = f && fxTouched.has(f) && f.selectionStart != null; S().ed.fx = { key, pos: car ? f.selectionStart : null, end: car ? f.selectionEnd : null }; fxWrite(ib.dataset.ifins, false); }
   });
   panel.on('click', (e) => {
-    { const fh = e.target.closest('[data-fxhelp]'); if (fh) { fxWindow(fh.dataset.fxhelp); return true; } }
+    { const fh = e.target.closest('[data-fxhelp]'); if (fh) { fxWindow(fh.dataset.fxhelp === '*' ? ifHere(app().selBlock()) : fh.dataset.fxhelp); return true; } }
     if (e.target.closest('[data-srchelp]')) { srcHelp(); return true; }
     { const sv = e.target.closest('[data-ssview]'); if (sv) { S().ed.ssView = sv.dataset.ssview; S().ed.comp = null; panel.render(); return true; } }
     { const sa = e.target.closest('[data-ssact]'), b = app().selBlock(); if (sa && b && b.type === 'ss') { ssApply(b, ssEdit(b, sa.dataset.ssact, '')); return true; } }
@@ -797,8 +953,8 @@
     const A = app(), s = S(), b = A.selBlock(), q = (sel) => e.target.closest(sel);
     if (!b || s.tab !== 'bloc') return;
     let el;
-    if ((el = q('[data-cvx]')) && b.type === 'fn') { const i = +el.dataset.cvx; cvEdit(b, null, (v) => { v.x = i; }); return true; }
-    if ((el = q('[data-cvreset]')) && b.type === 'fn') { cvPushStop(); cvHold = null; const [what, i] = el.dataset.cvreset.split(':'); cvEdit(b, null, (v) => { delete v[what][i]; }); return true; }
+    if ((el = q('[data-cvx]')) && written(b)) { const i = +el.dataset.cvx; cvEdit(b, null, (v) => { v.x = i; }); return true; }
+    if ((el = q('[data-cvreset]')) && written(b)) { cvPushStop(); cvHold = null; const [what, i] = el.dataset.cvreset.split(':'); cvEdit(b, null, (v) => { delete v[what][i]; }); return true; }
     if ((el = q('[data-kind]'))) { if (el.dataset.kind !== b.p.kind) A.edit(t('act_kind'), () => BL.setSrcKind(b, el.dataset.kind), null, { hard: true }); return true; }
     if ((el = q('[data-ssask]'))) {
       const ask = s.ed.ssAsk; s.ed.ssAsk = null;
@@ -807,8 +963,14 @@
       return true;
     }
     if ((el = q('[data-bpo]')) && b.type === 'ss' && el.dataset.bpo.startsWith('mode:')) { ssMode(b, el.dataset.bpo.slice(5)); return true; }
-    if ((el = q('[data-bpo]'))) { const [k, v] = el.dataset.bpo.split(':'); A.edit(t('act_edit'), () => { b.p[k] = v; if (b.type === 'fn' && k === 'n') { s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= +v)); BL.fnViewFit(b); } if (b.type === 'ss') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); }, null, { hard: true }); return true; }
+    if ((el = q('[data-bpo]'))) { const [k, v] = el.dataset.bpo.split(':'); A.edit(t('act_edit'), () => { b.p[k] = v; if (written(b) && k === 'n') { s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= +v)); BL.fnViewFit(b); } if (b.type === 'ss') s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); }, null, { hard: true }); return true; }
     if ((el = q('[data-sgn]'))) { const i = +el.dataset.sgn; A.edit(t('act_sign'), () => { const a = b.p.signs.split(''); a[i] = a[i] === '-' ? '+' : '-'; b.p.signs = a.join(''); if (b.autoNeg) delete b.autoNeg[i]; }, null, { hard: true }); return true; }
+    if ((el = q('[data-ifdel]')) && b.type === 'ifelse') {      // those below move up
+      const k = +el.dataset.ifdel, C = BL.ifOf(b).cases.filter((_, i) => i !== k);
+      A.edit(t('if_del'), () => { for (let i = 0; i < BL.IF_MAX; i++) { b.p['c' + (i + 1)] = C[i] ? C[i].c : ''; b.p['y' + (i + 1)] = C[i] ? C[i].y : ''; } b.p.m = String(C.length); }, null, { hard: true });
+      return true;
+    }
+    if ((el = q('[data-ifpdel]')) && b.type === 'ifelse') { const k = +el.dataset.ifpdel; A.edit(t('if_pdel'), () => { b.p.pre = BL.ifPreText(BL.ifOf(b).pre.filter((_, i) => i !== k)); }, null, { hard: true }); return true; }
     if ((el = q('[data-rmin]'))) { A.edit(t('sum_rm'), () => A.sumRemoveInput(b, +el.dataset.rmin), null, { hard: true }); return true; }
     if ((el = q('[data-udom]'))) { s.ed.unitDom = el.dataset.udom || null; panel.render({ soft: true }); return true; }
     if ((el = q('[data-ufill]'))) { const u = el.dataset.ufill; A.edit(t('act_unit'), () => { b.unit = u; }, null, { hard: true }); return true; }
@@ -821,6 +983,11 @@
       const a = el.dataset.bact;
       if (a === 'toformula') A.edit(t('src_toformula'), () => BL.setSrcKind(b, 'formule'), null, { hard: true });
       else if (a === 'tofilt') A.edit(t('act_edit'), () => { b.p.mode = 'filt'; }, null, { hard: true });
+      else if (a === 'ifadd' || a === 'ifpadd') {      // a case more (a calculation more): the caret goes into it
+        const I = BL.ifOf(b), key = a === 'ifadd' ? 'c' + (I.m + 1) : 'pre:' + I.pre.length + ':n';
+        A.edit(t(a === 'ifadd' ? 'if_add' : 'if_padd'), () => { if (a === 'ifadd') { b.p.m = String(I.m + 1); b.p['c' + (I.m + 1)] = b.p['y' + (I.m + 1)] = ''; } else b.p.pre = BL.ifPreText(I.pre.concat([{ name: '', src: '' }])); }, null, { hard: true });
+        const f = fxField(key); if (f) f.focus();
+      }
       else if (a === 'addin') { if (b.p.signs.length < (b.p.shape === 'rect' ? 8 : 7)) A.edit(t('sum_add'), () => { b.p.signs += '+'; b.pos = D.sumPos(b); }, null, { hard: true }); }
       return true;
     }
@@ -854,7 +1021,7 @@
   // ends without a « change »: the end of the gesture is the pointer going up.
   panel.on('pointerdown', (e) => {
     const el = e.target && e.target.closest ? e.target.closest('[data-cvs], [data-cvrs]') : null, b = el && S().tab === 'bloc' ? app().selBlock() : null;
-    if (b && b.type === 'fn') setTimeout(() => { if (document.body.contains(el) && app().selBlock() === b) cvKnob(el, b, false); }, 0);
+    if (b && written(b)) setTimeout(() => { if (document.body.contains(el) && app().selBlock() === b) cvKnob(el, b, false); }, 0);
   });
   function cvGestureEnd() {
     cvPushStop();
@@ -867,13 +1034,13 @@
   panel.on('input', (e) => {
     const A = app(), s = S(), el = e.target, b = A.selBlock();
     if (!b || s.tab !== 'bloc') return;
-    if (el.dataset.cvr && b.type === 'fn') {       // a bound of the range along x: the other one keeps what it shows
+    if (el.dataset.cvr && written(b)) {       // a bound of the range along x: the other one keeps what it shows
       const [i, side] = el.dataset.cvr.split(':').map(Number), val = cvParse(el.value);
       if (isFinite(val)) { const q = fnView(b).ins[i], cur = (q.raw || q.auto).map((x) => +cvNum(x)); cur[side] = val; cvEdit(b, 'r' + i, (v) => { v.r[i] = cur; }); }
       return true;
     }
-    if ((el.dataset.cvs || el.dataset.cvrs) && b.type === 'fn') { cvKnob(el, b, true); return true; }
-    if (el.dataset.cvv && b.type === 'fn') {       // the value an input is held at, typed: its slider follows
+    if ((el.dataset.cvs || el.dataset.cvrs) && written(b)) { cvKnob(el, b, true); return true; }
+    if (el.dataset.cvv && written(b)) {       // the value an input is held at, typed: its slider follows
       const i = +el.dataset.cvv, val = cvParse(el.value);
       if (isFinite(val)) { cvEdit(b, 'v' + i, (v) => { v.v[i] = +(+val).toPrecision(6); }); const sl = document.querySelector(`#pbody [data-cvs="${i}"]`); if (sl) sl.value = String(val); }
       return true;
@@ -886,7 +1053,7 @@
           if (!sg) return;
           m.wires = m.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= sg.length));
           b.p.signs = sg; b.pos = D.sumPos(b); b.autoNeg = null;
-        } else b.p[key] = el.value;
+        } else fldSet(b, key, el.value);
       }, 'bp:' + b.id + ':' + key);
       return true;
     }
@@ -918,6 +1085,7 @@
       return true;
     }
   });
+  panel.on('focusin', (e) => { const k = e.target.dataset && e.target.dataset.bp; if (k && /^([cy]\d|els|pre:\d+)$/.test(k)) ifKey = k; });
   panel.on('focusin', (e) => { if (e.target.dataset && e.target.dataset.bunit) { const s = S(); s.ed.unitOpen = true; s.ed.unitQ = ''; panel.render({ soft: true }); return true; } });
   panel.on('focusout', (e) => { if (e.target.dataset && e.target.dataset.bunit) { setTimeout(() => { const s = S(); if (s.ed.unitOpen && !(document.activeElement && document.activeElement.dataset.bunit)) { s.ed.unitOpen = false; BQ.panel.render({ soft: true }); } }, 180); } });
 })(window);

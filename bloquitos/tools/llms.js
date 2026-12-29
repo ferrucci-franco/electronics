@@ -24,6 +24,7 @@ const NOTES = {
   prod: [null, 'y = in0 · in1'],
   div: [null, 'y = in0 / in1'],
   fn: ['n > 1, n = 1 to 4', 'expression of `u` (with `"n": "2"` or more: `u1`, `u2`…), of `t` and of the parameters'],
+  ifelse: ['n > 1, n = 1 to 4', 'a function by cases: `m` conditions (1 to 3), read from top to bottom; the first one that holds gives the output: `c1` ? `y1` : `c2` ? `y2` : `c3` ? `y3` : `els`. Expressions of `u` (or `u1`, `u2`…), of `t` and of the parameters; comparisons `<  <=  >  >=  ==  !=`, `&&`, `||`. `pre`: up to 6 intermediate values, one line each (`"pre": "Re = rho*u*D/mu\\nf0 = 64/Re"`), each may use those above it, computed only when the case that holds needs them; their names must differ from the parameters and from the name of the output. Prefer it to products of comparisons'],
   seuil: [null, '1 if u > s (with `"op": "<"`: if u < s), else 0'],
   commut: [null, 'switch: in1 > s ? in0 : in2 (in1 is the control)'],
   integ: ['1 > 1; 2 > 1 with `reset`', 'integrator, initial value `x0`. `lim: true` stops the state at `lo` and `hi`. `reset: true` adds an input 1: when it crosses zero upwards the state goes to `rv`'],

@@ -904,6 +904,74 @@
     cx.smp({ shift: (c) => { c.d[cur] = c.d[line[c.d[head]]]; }, grab: (c) => { const h = c.d[head]; c.d[line[h]] = y[i]; c.d[head] = (h + 1) % N; } });
     return { pc: true, nodif: 'derdisc', out: (c) => { y[o] = c.d[cur]; } };
   }
+  // --- « Si / Sinon »: a list of cases read from top to bottom, the first condition that holds gives the output
+  /** What the block holds: { n, m, pre: [{ name, src }], cases: [{ c, y }], els }. The intermediate calculations are
+   *  one text, a line for each (« Re = rho*u*D/mu »); the lines keep their number, even when half written. */
+  const IF_MAX = 3, IF_PRE = 6;
+  const ifLine = (l) => { const m = /^([^=]*)=(?!=)([\s\S]*)$/.exec(l); return m ? { name: m[1].trim().replace(/µ/g, 'μ'), src: m[2].trim() } : { name: '', src: l.trim() }; };
+  function ifOf(b) {
+    const p = b.p, clip = (v, hi) => Math.max(1, Math.min(hi, Math.round(+v) || 1)), m = clip(p.m, IF_MAX), txt = (v) => String(v == null ? '' : v);
+    return { n: clip(p.n, 4), m, pre: txt(p.pre) === '' ? [] : txt(p.pre).split('\n').map(ifLine), cases: Array.from({ length: m }, (_, k) => ({ c: txt(p['c' + (k + 1)]), y: txt(p['y' + (k + 1)]) })), els: txt(p.els) };
+  }
+  const ifPreText = (L) => L.map((x) => x.name + ' = ' + x.src).join('\n');
+  /** The block made ready to compute, for the simulation and for its editor.
+   *    vars          u, u1…, t: closures of the point c
+   *    o.vals        the parameters of the diagram;  o.name: the name of the output
+   *    o.fn(src, vars, key, collect)   compiles an expression (its errors go to key; .bad on what it returns then)
+   *    o.err(code, args, key)          notes an error;  o.zc(g): notes a switching function
+   *  Returns { usesT, which(c): the active case (0, 1… ; m for « Sinon »), val(c), of(k): the value of case k,
+   *  used(c): the intermediate values needed at that point }. Only what the active case needs is computed: a
+   *  square root kept behind « u > 0 » is never asked for a negative number. */
+  function ifMake(b, vars, o) {
+    const E = BQ.expr, I = ifOf(b), np = I.pre.length, V = Object.assign({}, vars), zc = o.zc || (() => {});
+    const val = new Float64Array(np), at = new Float64Array(np).fill(-1), state = I.pre.map(() => 'later');
+    let now = 0;                                              // the number of the evaluation: a value is computed once in each
+    const fresh = (f) => (c) => { now++; return f(c); };
+    const none = (code, args, key) => { o.err(code, args, key); return Object.assign(() => NaN, { bad: true }); };
+    /** compiles, after looking for the intermediate values that cannot be used here */
+    const comp = (src, key, collect) => {
+      if (!src.trim()) return none('ifempty', [], key);
+      let ids = null;
+      try { ids = E.idsOf(E.parse(src)); } catch (ex) { /* said by the compiler */ }
+      for (const id of ids || []) {
+        if (id in V) continue;
+        const i = I.pre.findIndex((x) => x.name === id);
+        if (i >= 0 && state[i] !== 'taken') return state[i] === 'later' ? none('iflater', [id], key) : none('ifbad', [id], key);
+      }
+      return o.fn(src, V, key, collect);
+    };
+    if (np > IF_PRE) o.err('ifmany', [IF_PRE]);
+    I.pre.forEach((x, i) => {
+      const key = 'pre:' + i, n = x.name;
+      const taken = n in vars || n === 't' || /^u[1-4]?$/.test(n) || n in E.FN || n in E.CONST || (o.vals && o.vals.has(n)) || (o.name && n === o.name) || I.pre.findIndex((z) => z.name === n) < i;
+      if (!n) { state[i] = 'bad'; o.err('ifnoname', [], key + ':n'); } else if (!E.RE_NAME.test(n)) { state[i] = 'bad'; o.err('ifname', [n], key + ':n'); } else if (taken) { state[i] = 'taken'; o.err('iftaken', [n], key + ':n'); }
+      const G = [], f = comp(x.src, key, (g) => G.push(g));
+      if (state[i] !== 'later') return;
+      state[i] = f.bad ? 'bad' : 'ok';
+      if (f.bad) return;
+      V[n] = (c) => { if (at[i] !== now) { val[i] = f(c); at[i] = now; } return val[i]; };
+      for (const g of G) zc(fresh(g));                        // (a value that does not exist at this point has no sign: nothing is crossed)
+    });
+    const C = [], Y = [];
+    const which = (c) => { let k = 0; while (k < I.m && C[k](c) === 0) k++; return k; };
+    I.cases.forEach((x, k) => {
+      const G = [];
+      C[k] = comp(x.c, 'c' + (k + 1), (g) => G.push(g));
+      // a condition counts only when those above it do not hold
+      const reached = (c) => { for (let j = 0; j < k; j++) if (C[j](c) !== 0) return false; return true; };
+      if (!G.length && C[k].k === undefined) G.push((c) => (C[k](c) !== 0 ? 1 : -1));
+      for (const g of G) zc(fresh((c) => (reached(c) ? g(c) : 0)));
+    });
+    for (let k = 0; k <= I.m; k++) {
+      const G = [];
+      Y[k] = comp(k < I.m ? I.cases[k].y : I.els, k < I.m ? 'y' + (k + 1) : 'els', (g) => G.push(g));
+      for (const g of G) zc(fresh((c) => (which(c) === k ? g(c) : 0)));
+    }
+    const full = fresh((c) => Y[which(c)](c));
+    const texts = [I.els].concat(I.pre.map((x) => x.src), ...I.cases.map((x) => [x.c, x.y])), usesT = texts.some((x) => /(^|[^\w.])t([^\w(]|$)/.test(x));
+    return { I, usesT, which: fresh(which), val: full, of: (k) => fresh(Y[k]), used: (c) => { full(c); return I.pre.map((_, i) => (at[i] === now ? val[i] : null)); } };
+  }
+
   const DEFS = {
     src: { fam: 'src', p: { kind: 'echelon' }, nin: zero, nout: one, sim: srcSim },
     env: { fam: 'src', p: ENV_DEF, nin: zero, nout: one, sim: envSim },
@@ -933,6 +1001,23 @@
           return { f: (c) => { let s = usesT ? partT(c) : 0; for (let i = 0; i < n; i++) s += part(c, ks[i]) * d[i].f(c); return s; }, deps: [...ks, ...[].concat(...d.map((x) => x.deps))] };
         };
         return { direct: true, alg: !usesT, out: (c) => { y[o] = f(c); }, dif };
+      },
+    },
+    ifelse: {
+      fam: 'ops', p: { n: '1', pre: '', m: '1', c1: 'u > 0', y1: 'u', c2: '', y2: '', c3: '', y3: '', els: '0' }, nin: (b) => ifOf(b).n, nout: one,
+      ins: (b) => { const n = ifOf(b).n; return n > 1 ? Array.from({ length: n }, (_, i) => 'u' + (i + 1)) : ['']; },
+      sim: (b, cx) => {
+        const I = ifOf(b), n = I.n, y = cx.y, o = cx.outp(0), ks = Array.from({ length: n }, (_, i) => cx.inp(i)), vars = { t: (c) => c.t };
+        ks.forEach((k, i) => { vars['u' + (i + 1)] = () => y[k]; if (!i) vars.u = vars.u1; });
+        const F = ifMake(b, vars, { vals: cx.vals, name: b.name, fn: cx.fn, err: cx.err, zc: cx.zc });
+        // the derivative: that of the active case, held while the inputs are moved a little (see « fn »)
+        const dif = (q, Dd) => {
+          const d = ks.map((_, i) => Dd(i)), ofs = Array.from({ length: I.m + 1 }, (_, k) => F.of(k));
+          const part = (c, f, k) => { const v = y[k], h = 1e-6 * Math.max(1, Math.abs(v)); y[k] = v + h; const hi = f(c); y[k] = v - h; const lo = f(c); y[k] = v; return (hi - lo) / (2 * h); };
+          const partT = (c, f) => { const t0 = c.t, h = 1e-6 * Math.max(1, cx.tEnd), v = dtIn((tt) => { c.t = tt; return f(c); }, t0, h, c.tlo, c.thi); c.t = t0; return v; };
+          return { f: (c) => { const f = ofs[F.which(c)]; let s = F.usesT ? partT(c, f) : 0; for (let i = 0; i < n; i++) s += part(c, f, ks[i]) * d[i].f(c); return s; }, deps: [...ks, ...[].concat(...d.map((x) => x.deps))] };
+        };
+        return { direct: true, alg: !F.usesT, out: (c) => { y[o] = F.val(c); }, dif };
       },
     },
     seuil: {
@@ -1071,7 +1156,7 @@
   // what the palette offers: [type, preset of p]
   const PALETTE = {
     src: SRC_KINDS.map((k) => ['src', { kind: k }]).concat(ENV_Q.map((q) => ['env', { q }])),
-    ops: [['sum', {}], ['gain', {}], ['prod', {}], ['div', {}], ['fn', {}], ['seuil', {}], ['commut', {}]],
+    ops: [['sum', {}], ['gain', {}], ['prod', {}], ['div', {}], ['fn', {}], ['ifelse', {}], ['seuil', {}], ['commut', {}]],
     cont: [['integ', {}], ['deriv', {}], ['tf', {}], ['tdelay', {}], ['ss', {}]],
     disc: [['delay', {}], ['delayn', {}], ['zoh', {}]],
     nl: [['sat', {}], ['dz', {}], ['relay', {}], ['fric', {}], ['table', {}], ['sign', {}], ['abs', {}], ['minmax', {}]],
@@ -1097,7 +1182,7 @@
   /** How the curve of a « Fonction » block is looked at (b.view: see bloc.js), made sound: a file may hold
    *  anything, and what was chosen for an input the block no longer has is dropped. Nothing of it is simulated. */
   const fnViewFit = (b) => {
-    const v = b.view, n = b.type === 'fn' ? Math.max(1, Math.min(4, +b.p.n || 1)) : 0, num = (q) => typeof q === 'number' && isFinite(q);
+    const v = b.view, n = b.type === 'fn' || b.type === 'ifelse' ? Math.max(1, Math.min(4, +b.p.n || 1)) : 0, num = (q) => typeof q === 'number' && isFinite(q);
     if (!v || typeof v !== 'object' || Array.isArray(v) || !n) { delete b.view; return b; }
     const out = {}, obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
     if (Number.isInteger(v.x) && v.x > 0 && v.x < n) out.x = v.x;
@@ -1113,6 +1198,6 @@
 
   /** The key of the text that names a block: a source by its kind, a special source by its quantity. */
   const labelKey = (type, p) => (type === 'src' ? 'src_' + p.kind : type === 'env' ? 'env_' + envQ(p) : 'bt_' + type);
-  BQ.blocks = { DEFS, FAMILIES, PALETTE, labelKey, ENV_Q, ENV_DEF, ENV_UNITS, ENV_NAME, ENV_SITE, ENV_FIELDS, ENV_OPT, envQ, envUnit, envCity, envSky, envOptions, envFn, envUnitTyped, envFieldUnit, envScale, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  BQ.blocks = { DEFS, FAMILIES, PALETTE, labelKey, ENV_Q, ENV_DEF, ENV_UNITS, ENV_NAME, ENV_SITE, ENV_FIELDS, ENV_OPT, envQ, envUnit, envCity, envSky, envOptions, envFn, envUnitTyped, envFieldUnit, envScale, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, ifOf, ifMake, ifPreText, IF_MAX, IF_PRE, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

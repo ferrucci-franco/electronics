@@ -441,7 +441,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   for (const k of Object.keys(made)) {
     await openB(k);
     const r = await ev(() => { const top = (q) => { const el = document.querySelector('#pbody ' + q); return el ? el.getBoundingClientRect().top + document.querySelector('#pbody').scrollTop : null; };
-      const b = BQ.app.selBlock(), d = top('.bloc > .bdesc'), n = top('.bsig'), c = top('[data-live="chr"]'), f = top('[data-bp], textarea[data-edta]'), typed = b.type === 'fn' || b.type === 'table';
+      const b = BQ.app.selBlock(), d = top('.bloc > .bdesc'), n = top('.bsig'), c = top('[data-live="chr"]'), f = top('[data-bp], textarea[data-edta]'), typed = ['fn', 'ifelse', 'table'].includes(b.type);
       return { d, n, c, f, typed, ok: d != null && (n == null || d < n) && (c == null || f == null || (typed ? f < c : c < f)) && (c == null || !!document.querySelector('#pbody .fsec + [data-live="chr"]')) }; });
     if (!r.ok) orderBad.push([k, r]);
   }
@@ -1807,7 +1807,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     // (a function of the expressions is no block: its name leads to the blocks in which it is written)
     await pg.click('#palFam [data-fam=find]'); await pg.keyboard.type('log'); await wait(80);
     { const sf = await st(), tt = await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((x) => x.title));
-      ok('search: the name of a function — « log » — finds the blocks in which it is written, the Function block first; each one says why', JSON.stringify(sf.names) === JSON.stringify(['Función', 'Fórmula', 'Ecuaciones de estado']) && sf.n === '3 bloques' && JSON.stringify(tt) === JSON.stringify(sf.names.map((x) => x + ' — se escribe aquí: log(…)')), [sf, tt]); }
+      ok('search: the name of a function — « log » — finds the blocks in which it is written, the Function block first; each one says why', JSON.stringify(sf.names) === JSON.stringify(['Función', 'Si / Si no', 'Fórmula', 'Ecuaciones de estado']) && sf.n === '4 bloques' && JSON.stringify(tt) === JSON.stringify(sf.names.map((x) => x + ' — se escribe aquí: log(…)')), [sf, tt]); }
     await pg.keyboard.press('Enter'); await wait(120);
     ok('search: … and Enter chooses the Function block, as for any other result', (await st()).place === 'fn', await st());
     await pg.keyboard.press('Escape'); await wait(80); await pg.click('#palQx'); await wait(80);
@@ -1840,7 +1840,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('quick box: a click on a line puts that block down', await ev((nb0) => { const A = BQ.app, b = A.S.model.blocks[A.S.model.blocks.length - 1]; return A.S.model.blocks.length === nb0 + 1 && b.type === 'src' && b.p.kind === 'sinus' && !document.getElementById('quick'); }, nb0));
     await pg.keyboard.press('Control+z'); await wait(150);
     await pg.keyboard.press('/'); await wait(100); await pg.keyboard.type('abs'); await wait(60);
-    ok('quick box: the name of a function — « abs » —: the block of that name first, then the blocks in which it is written, which say so on a second line, whole', await ev(() => { const it = [...document.querySelectorAll('#quick .q-it')], why = it.map((x) => (x.querySelector('em') || {}).textContent || ''); return JSON.stringify(it.map((x) => x.querySelector('b').textContent)) === JSON.stringify(['Valor absoluto', 'Función', 'Fórmula', 'Ecuaciones de estado']) && JSON.stringify(why) === JSON.stringify(['', 'se escribe aquí: abs(…)', 'se escribe aquí: abs(…)', 'se escribe aquí: abs(…)']) && it.every((x) => [...x.querySelectorAll('em')].every((q) => q.scrollWidth <= q.clientWidth + 1))   /* (the name itself may be cut short where the font is wide, as for any line of the box) */ && it[1].getBoundingClientRect().height > it[0].getBoundingClientRect().height; }), await ev(() => [...document.querySelectorAll('#quick .q-it')].map((x) => x.textContent)));
+    ok('quick box: the name of a function — « abs » —: the block of that name first, then the blocks in which it is written, which say so on a second line, whole', await ev(() => { const it = [...document.querySelectorAll('#quick .q-it')], why = it.map((x) => (x.querySelector('em') || {}).textContent || ''); return JSON.stringify(it.map((x) => x.querySelector('b').textContent)) === JSON.stringify(['Valor absoluto', 'Función', 'Si / Si no', 'Fórmula', 'Ecuaciones de estado']) && JSON.stringify(why) === JSON.stringify(['', 'se escribe aquí: abs(…)', 'se escribe aquí: abs(…)', 'se escribe aquí: abs(…)', 'se escribe aquí: abs(…)']) && it.every((x) => [...x.querySelectorAll('em')].every((q) => q.scrollWidth <= q.clientWidth + 1))   /* (the name itself may be cut short where the font is wide, as for any line of the box) */ && it[1].getBoundingClientRect().height > it[0].getBoundingClientRect().height; }), await ev(() => [...document.querySelectorAll('#quick .q-it')].map((x) => x.textContent)));
     await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter'); await wait(250);
     ok('quick box: Enter on such a line puts the Function block down, selected', await ev((nb0) => { const A = BQ.app, b = A.S.model.blocks[A.S.model.blocks.length - 1]; return A.S.model.blocks.length === nb0 + 1 && b.type === 'fn' && Object.keys(b).every((k) => k !== 'wr') && A.S.sel.length === 1 && A.S.sel[0].b === b.id && !document.getElementById('quick'); }, nb0));
     await pg.keyboard.press('Control+z'); await wait(150);
@@ -2117,13 +2117,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       let x = 40;
       for (const [rot, flip] of [[0, false], [1, false], [2, false], [3, false], [0, true], [1, true]]) { const r = A.addBlock('commut', {}, x, 60), bl = A.block(r.id || r); bl.rot = rot; bl.flip = flip; x += 110; }
       x = 40;
-      for (const [type, preset] of [['div', {}], ['integ', { reset: true }], ['fn', { n: '3' }], ['fric', {}]]) { A.addBlock(type, preset, x, 220); x += 130; }
+      for (const [type, preset] of [['div', {}], ['integ', { reset: true }], ['fn', { n: '3' }], ['ifelse', { n: '3', m: '3' }], ['fric', {}]]) { A.addBlock(type, preset, x, 220); x += 130; }
       A.changed(); BQ.editor.render(); BQ.editor.view({ k: 2, x: 20, y: -60 });
       // (the names are drawn in a layer of their own, over the blocks: each against every stroke of every symbol)
       const bad = [], labs = [...document.querySelectorAll('#diag .plab')], names = labs.length;
       for (const e of labs) {
         const l = e.getBoundingClientRect();
-        for (const m of document.querySelectorAll('#diag .blk .dotf, #diag .blk .ico, #diag .blk .thin, #diag .blk .intg')) {
+        for (const m of document.querySelectorAll('#diag .blk .dotf, #diag .blk .ico, #diag .blk .thin, #diag .blk .intg, #diag .blk .ifbr')) {
           const type = BQ.app.block(m.closest('[data-b]').dataset.b).type;
           if (m.tagName === 'circle') { const r = m.getBoundingClientRect(); if (r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top) bad.push(type + ' « ' + e.textContent + ' »: a contact'); continue; }
           // (along the stroke: the box of a path is larger than what it draws)
@@ -2133,7 +2133,41 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       }
       return { bad, names };
     });
-    ok('no symbol is drawn over the name of a port (the switch in its four turns and flipped, the division, the integrator with a reset, a function of three inputs, the friction)', bad.bad.length === 0 && bad.names >= 6 * 3 + 2 + 1 + 3 + 2, bad);
+    ok('no symbol is drawn over the name of a port (the switch in its four turns and flipped, the division, the integrator with a reset, a function of three inputs, the friction)', bad.bad.length === 0 && bad.names >= 6 * 3 + 2 + 1 + 3 + 3 + 2, bad);
+  }
+  // --- « Si / Sinon »
+  { const r = await ev(async () => {
+      const A = BQ.app, nap = (ms) => new Promise((q) => setTimeout(q, ms || 160)), lang0 = BQ.lang, out = {};
+      A.S.model.blocks = []; A.S.model.wires = []; A.S.model.params = 'h_max = 1.2\nk = 2'; A.S.model.sim.tEnd = '10'; A.S.lay.player = false;
+      const s = A.addBlock('src', { kind: 'formule', fx: 't/5' }, 60, 100), b0 = A.addBlock('ifelse', {}, 240, 100), id = b0.id, P = () => A.block(id).p;
+      A.S.model.wires.push({ id: 'wif', from: [s.id, 0], to: [id, 0] }); A.changed({ hard: true }); A.select({ b: id }, { open: true }); await nap(400);
+      const q = (x) => document.querySelector('#pbody ' + x), all = (x) => [...document.querySelectorAll('#pbody ' + x)], f = (k) => q('[data-k="bp-' + k + '"]');
+      const type = async (k, v) => { const e = f(k); e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); await nap(); return document.activeElement === e || document.activeElement === f(k); };
+      const ins = (v) => q('[data-ifins="' + v + '"]').click(), shown = () => [...document.querySelectorAll('#diag [data-b="' + id + '"] .ifw')].map((e) => e.textContent + (e.classList.contains('on') ? '*' : '')).join('|');
+      out.kept = await type('c1', 'u'); ins(' > '); await nap(); ins('h_max'); await nap(); out.c1 = P().c1; out.caret = document.activeElement === f('c1');
+      await type('y1', 'k*(u - h_max)'); out.runs = A.run.errors.length; if (!A.run.res) return Object.assign(out, { errs: A.run.errors, p: P() }); out.end = A.run.res.Y[1][A.run.res.t.length - 1];
+      out.pieces = all('[data-live="chr"] path.mln').map((e) => e.getAttribute('class')).join(' / '); out.jump0 = !!q('.ifjump'); out.noinst = !q('.ifcase.on') && shown();
+      await type('y1', 'k*u'); out.jump = (q('.ifjump') || {}).textContent; out.strip = all('.ifstrip rect').length;
+      out.tex = !!q('[data-live="iftex"] .katex');
+      q('[data-bact="ifpadd"]').click(); await nap(); out.preFocus = document.activeElement === f('pre:0:n');
+      out.keptN = await type('pre:0:n', 'd'); await type('pre:0', 'sqrt(u - h_max)'); await type('y1', 'd'); out.pre = P().pre; out.preOk = A.run.errors.length === 0 && !A.run.res.error;
+      A.S.lay.player = true; BQ.plots.setT(1); await nap(); out.at1 = [shown(), all('.ifcase.on').length, q('[data-live="ifp-0"]').textContent, q('.ifcase.on [data-live]').textContent];
+      BQ.plots.setT(9); await nap(); out.at9 = [shown(), q('[data-live="ifp-0"]').textContent];
+      q('[data-bact="ifadd"]').click(); await nap(); out.addFocus = document.activeElement === f('c2'); out.addErr = A.run.errors.map((e) => e.code + ':' + e.param).join();
+      await type('c2', 'u = 1'); out.eq = q('[data-live="ifs-1"]').textContent; await type('c2', 'u > 5'); await type('y2', '7'); out.never = q('[data-live="ifs-1"]').textContent; out.rows = shown(); out.h = BQ.draw.geom(A.block(id)).h;
+      q('[data-ifdel="1"]').click(); await nap(); out.del = [P().m, P().c2, A.run.errors.length];
+      q('[data-ifpdel="0"]').click(); await nap(); out.undef = q('[data-live="ifs-0"]').textContent; A.undo(); await nap(); out.undo = [P().pre, A.run.errors.length];
+      q('[data-bpo="n:2"]').click(); await nap(); out.n2 = [BQ.draw.geom(A.block(id)).ins.length, all('[data-cvx]').length, !!q('[data-ifins="u2"]')];
+      out.T = { on: BQ.t('if_on'), never: BQ.t('if_never'), eq: BQ.t('err_ifeq'), unused: BQ.t('if_unused') };
+      A.S.lay.player = false; return out;
+    });
+    ok('Si / Sinon: typed and inserted in the field, which keeps the caret', r.kept && r.c1 === 'u > h_max' && r.caret && r.runs === 0 && Math.abs(r.end - 1.6) < 1e-6, r);
+    ok('Si / Sinon: its curve in two pieces, in the colours of the cases, without a jump; no active case without the animation bar', r.pieces === 'mln ife / mln if0' && !r.jump0 && r.noinst && !r.noinst.includes('*'), r);
+    ok('Si / Sinon: a jump is said, with its values; the strip has a piece for each case; the formula is composed', /1.2.*0.*2.4/.test(r.jump || '') && r.strip === 2 && r.tex, r);
+    ok('Si / Sinon: an intermediate calculation, computed only when the case needs it', r.preFocus && r.keptN && r.pre === 'd = sqrt(u - h_max)' && r.preOk && r.at1[2] === r.T.unused && /0.77/.test(r.at9[1]), r);
+    ok('Si / Sinon: the active case, on the block and on its card, at the instant shown', /^[^*]+\|[^*]+\*$/.test(r.at1[0]) && r.at1[1] === 1 && r.at1[3] === r.T.on && /^[^*]+\*\|[^*]+$/.test(r.at9[0]), r);
+    ok('Si / Sinon: a case more, its errors under it, the block one row higher; a case and a calculation removed, undone', r.addFocus && r.addErr === 'ifempty:c2,ifempty:y2' && r.eq.includes(r.T.eq) && r.never === r.T.never && r.rows.split('|').length === 3 && r.h === 60 && r.del.join() === '1,,0' && r.undef.length > 5 && r.undo[1] === 0 && r.undo[0] === r.pre, r);
+    ok('Si / Sinon: two inputs', r.n2.join() === '2,2,true', r.n2);
   }
   }
   ok('every text has its translation', (await ev(() => [...BQ.missing])).length === 0, await ev(() => [...BQ.missing]));

@@ -2,7 +2,7 @@
 
 > Bloquitos (https://ferrucci-lab.com/bloquitos/) draws and simulates block diagrams of dynamic systems in the browser. A diagram is one JSON object. You write the JSON; the person opens it in the app. No API key, no server.
 
-This guide is generated from the code of the app (2026-12-28): the tables below are what the app accepts today.
+This guide is generated from the code of the app (2026-12-29): the tables below are what the app accepts today.
 
 ## How to deliver a diagram
 
@@ -63,7 +63,7 @@ The person gets this guide from the app (the AI button > Copy the instructions).
 ```
 
 - `blocks`: `id` (any short text, unique), `type`, `x`, `y`, `p` (its parameters), `name` (of its output signal; may be empty), `unit` (label), `flip` (true: input on the right, output on the left).
-- A `fn` block may carry `view`, how its curve is looked at in its editor (never simulated; leave it out unless asked): `{"x": 1, "r": {"1": [0, 5]}, "v": {"0": 2.5}}` puts input u2 along x from 0 to 5 and holds u1 at 2.5 (inputs count from 0). What is not given comes from the simulation: the range the input covered, the value of a held input at the instant shown.
+- A `fn` or `ifelse` block may carry `view`, how its curve is looked at in its editor (never simulated; leave it out unless asked): `{"x": 1, "r": {"1": [0, 5]}, "v": {"0": 2.5}}` puts input u2 along x from 0 to 5 and holds u1 at 2.5 (inputs count from 0). What is not given comes from the simulation: the range the input covered, the value of a held input at the instant shown.
 - `wires`: `[block id, port number]`, ports count from 0. Routes are drawn by the app.
 - `plots[0].sigs`: signals to draw, `"block:output"`. One vertical axis per unit, three at most. Phase plane: add `"px": "id:0", "py": "id:0"`. Use only `plots[0]`.
 - `sim.tEnd`: a plain number of seconds, as text. `method`: `auto` (use this), `radau` (stiff systems), `rk4`, `euler` (these two use the step `h`). `Ts`: period of the sampled blocks.
@@ -92,6 +92,7 @@ The app does not arrange a diagram: you give every `x` and `y`.
 | `prod` | 2 > 1 | — | y = in0 · in1 |
 | `div` | 2 > 1 | — | y = in0 / in1 |
 | `fn` | n > 1, n = 1 to 4 | `f: "sin(u)"`, `n: "1"` | expression of `u` (with `"n": "2"` or more: `u1`, `u2`…), of `t` and of the parameters |
+| `ifelse` | n > 1, n = 1 to 4 | `n: "1"`, `pre: ""`, `m: "1"`, `c1: "u > 0"`, `y1: "u"`, `c2: ""`, `y2: ""`, `c3: ""`, `y3: ""`, `els: "0"` | a function by cases: `m` conditions (1 to 3), read from top to bottom; the first one that holds gives the output: `c1` ? `y1` : `c2` ? `y2` : `c3` ? `y3` : `els`. Expressions of `u` (or `u1`, `u2`…), of `t` and of the parameters; comparisons `<  <=  >  >=  ==  !=`, `&&`, `||`. `pre`: up to 6 intermediate values, one line each (`"pre": "Re = rho*u*D/mu\nf0 = 64/Re"`), each may use those above it, computed only when the case that holds needs them; their names must differ from the parameters and from the name of the output. Prefer it to products of comparisons |
 | `seuil` | 1 > 1 | `s: "0"`, `op: ">"` | 1 if u > s (with `"op": "<"`: if u < s), else 0 |
 | `commut` | 3 > 1 | `s: "0.5"` | switch: in1 > s ? in0 : in2 (in1 is the control) |
 | `integ` | 1 > 1; 2 > 1 with `reset` | `x0: "0"`, `lim: false`, `lo: "0"`, `hi: "1"`, `reset: false`, `rv: "0"` | integrator, initial value `x0`. `lim: true` stops the state at `lo` and `hi`. `reset: true` adds an input 1: when it crosses zero upwards the state goes to `rv` |

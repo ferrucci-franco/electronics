@@ -377,6 +377,7 @@ un cable tiene prioridad y se verifica contra la deducida.
 | Sources | Échelon, Constante, Rampe, Sinus, Créneau, **Trapèze [F]**; **[D]** Impulsion, f(t) | valores, instantes, período; **«Un seul cycle» [F]** en Sinus, Créneau y Trapèze, desmarcado por defecto (§8.1) | todos |
 | Opérations | Somme (signos), Gain, Produit, Division | expresiones | todos |
 | Opérations | Fonction f(u, t) | expresión (varias entradas: `u1`, `u2`…) | sin θ, √P, P = U²/R |
+| Opérations | **Si / Sinon [F]** | 1 a 3 condiciones con su valor, «Sinon», cálculos intermedios (§8 quinquies) | desborde de un tanque, f(Re) laminar/turbulento, topes |
 | Opérations | Comparateur, Commutateur | umbral; condición | lógica 0/1 |
 | Continu | Intégrateur | condición inicial; **[D]** opciones: límites (§10.3), reinicio (§10.3) | todos |
 | Continu | **Équations d'état** | §9 | todos los modelos del curso |
@@ -695,6 +696,33 @@ segundos». Y luego: «No olvidar Temperatura».
 - **No está:** el eje de tiempo en horas o fechas en los Tracés (quedó en segundos, como se pidió); cargar
   mediciones reales (un CSV) como fuente; el consumo de una casa; más de un año de crecimiento visible en la
   demanda solo aparece en simulaciones muy largas.
+
+## 8 quinquies. Bloque «Si / Sinon» (28/12/2026) **[F]**
+
+Pedido de Franco: un bloque «if, else» aparte de Fonction, con el «si» y el «sinon» ya escritos, donde el
+usuario completa adentro; más cálculos intermedios antes del «si». Se hizo primero una maqueta; aprobada.
+
+- **Tipo `ifelse`**, familia Opérations, después de Fonction. FR «Si / Sinon», EN «If / Else», ES «Si / Si no».
+  El Commutateur se conserva: conmuta entre dos señales; este bloque se escribe con expresiones.
+- **Parámetros** (todos textos): `n` entradas (1 a 4: `u` o `u1`…`u4`), `m` condiciones (1 a 3), `c1`…`c3`,
+  `y1`…`y3`, `els`, y `pre`, los cálculos intermedios (hasta 6, una línea «nombre = expresión» cada uno).
+- **Regla**: de arriba hacia abajo, la primera condición verdadera da la salida; si ninguna lo es, `els`.
+- **Cálculos intermedios**: cada uno puede usar los de más arriba. **Se calculan solo si el caso activo los
+  necesita**: `r = sqrt(u)` usado detrás de `u > 0` nunca detiene la simulación. Su nombre no puede ser el de un
+  parámetro, de una entrada, de la salida, de una función ni de otro cálculo.
+- **Instantes de cambio exactos**: cada comparación detiene el solver donde cambia de signo, y solo cuenta si
+  las condiciones de más arriba no se cumplen; los quiebres dentro del valor de un caso, solo mientras ese caso
+  está activo (`BQ.blocks.ifMake`, que usan el motor y el editor).
+- **Lazo algebraico**: se intenta resolver, como con Fonction (converge si la salida no salta).
+  **Derivada exacta**: la del caso activo. **Unidades**: los valores de los casos deben ser una misma magnitud.
+- **Dibujo**: una llave con las palabras «si / sinon si / sinon» en el idioma de la página, una fila por caso.
+- **Editor**: una tarjeta de color por caso, los errores bajo su campo, botones para insertar entradas, `t`,
+  `>`, `<`, «et», «ou», cálculos y parámetros; la fórmula compuesta con KaTeX; la curva por tramos, cada uno
+  del color de su caso, con los mismos ajustes que la de Fonction; un aviso si la salida salta (permitido); una
+  franja que dice qué caso estuvo activo a lo largo del tiempo. «Jamais utilisé» en un caso que no se usó.
+  El caso activo se marca en el bloque y en su tarjeta **solo con la barra de animación** (sin ella no hay
+  instante que mostrar).
+- Probado en `tests/newblocks.test.js` (soluciones exactas), `dims`, `reader`, `search` y `tests/ui.check.js`.
 
 ## 9. Bloque «Équations d'état» **[F]**
 
@@ -1169,6 +1197,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
 - **Bloques**: Sources (échelon, constante, rampe, sinus, créneau, trapèze, impulsion, formule; «Un seul
   cycle»; vista previa; instantes donde se detiene el solver; fórmula equivalente y «Modifier comme formule»),
   Sommateur, Gain, Produit, Division, Fonction (1 a 4 entradas; con una entrada muestra su curva y = f(u)),
+  Si / Sinon (§8 quinquies),
   Détecteur de seuil, Commutateur, Intégrateur (limitado, con remise sur événement), Équations d'état
   (ecuaciones y matrices), Saturation, Zone morte, Relais à hystérésis, Frottement sec (dos entradas), Table
   1D, Signe, Valeur absolue, Min / Max. Los no lineales muestran su característica con el camino recorrido y

@@ -126,5 +126,9 @@ ok('the code of a link', RD.linkCode('look: https://ferrucci-lab.com/bloquitos/#
   ok('check: a latitude that is not one is an error, in words', !bad.ok && /between -66 and 66/.test(bad.errors.join(' ')), bad.errors);
 }
 
+// --- « Si / Sinon » written elsewhere: the number of cases is that of the cases given, the calculations may be a list
+{ const r = RD.read(base([{ id: 'i', type: 'ifelse', x: 0, y: 0, p: { pre: ['a = 2*u', 'b = a + 1'], c1: 'u > 2', y1: 'b', c2: 'u > 1', y2: 1, els: 0 } }])), p = r.model.blocks[0].p;
+  ok('Si / Sinon: completed without a word', r.finds.length === 0 && p.m === '2' && p.pre === 'a = 2*u\nb = a + 1' && p.y2 === '1' && p.els === '0', [r.finds, p]); }
+
 console.log(fails ? `${fails} FAILED of ${count}` : `reader: ${count} checks passed`);
 process.exit(fails ? 1 : 0);

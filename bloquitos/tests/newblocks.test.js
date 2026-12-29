@@ -249,5 +249,48 @@ const exact2 = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * M
   truthy('the exact derivative does not go through a delay: refused, the delay named', (() => { const s2 = B('src', { kind: 'sinus' }), d0 = dl({ tau: '0.5' }), dv = B('deriv', {}), q = run([s2, d0, dv], [W(s2, d0), W(d0, dv)]); return q.code === 'dernot' && q.errors[0].via === d0.id; })());
   truthy('run twice: the same result (the memory of the delay starts empty each time)', (() => { const s2 = B('src', { kind: 'sinus' }), d0 = dl({ tau: '0.5' }), model = { blocks: [s2, d0], wires: [W(s2, d0)], params: PARAMS, sim: { tEnd: 3 } }, c = EN.compile(model), i0 = c.sys.signals.find((q) => q.block === d0.id).idx, a = EN.simulate(c.sys, { tEnd: 3 }), b2 = EN.simulate(c.sys, { tEnd: 3 }); return a.Y[i0].length === b2.Y[i0].length && a.Y[i0].every((v, k) => v === b2.Y[i0][k]); })());
 }
+// ---- « Si / Sinon »: the first case that holds gives the output
+{
+  const I = (p) => B('ifelse', p, { name: 'q' }), sn = (p) => B('src', Object.assign({ kind: 'formule' }, p));
+  const one = (src, p, sim) => { const s = sn({ fx: src }), b = I(p); return Object.assign(run([s, b], [W(s, b)], sim), { b, s }); };
+  let r = one('t - 1', { c1: 'u > 0', y1: 'K*u', els: '0' });
+  near('Si: before', r.at(r.b, 0.5), 0); near('Si: after', r.at(r.b, 3), 1.6);
+  truthy('the corner is one instant of the result, found exactly', r.res.events.length === 1 && Math.abs(r.res.events[0].t - 1) < 1e-9, r.res.events);
+  r = one('t', { m: '3', c1: 'u > 4', y1: '40', c2: 'u > 2', y2: '20', c3: 'u > 1', y3: '10', els: '-1' });
+  for (const [t, v] of [[0.5, -1], [1.5, 10], [3, 20], [5, 40]]) near('three cases, read from top to bottom, t = ' + t, r.at(r.b, t), v);
+  truthy('… three instants, at 1, 2 and 4', r.res.events.map((e) => +e.t.toFixed(8)).join() === '1,2,4', r.res.events);
+  r = one('t', { m: '2', c1: 'u > 1', y1: '1', c2: 'u > 2', y2: '2', els: '0' });
+  near('a case hidden by the one above it never holds', r.at(r.b, 5), 1); truthy('… and stops nothing', r.res.events.length === 1, r.res.events);
+  r = one('t', { c1: 'u > 2 && u < 2.001', y1: '5', els: '0' });
+  truthy('a very narrow case is not jumped over', r.res.events.length === 2, r.res.events);
+  // the intermediate calculations: in order, and only when the active case needs them
+  r = one('t - 1', { pre: 'r = sqrt(u)\ns = 2*r + 1', c1: 'u > 0', y1: 's', els: '-1' });
+  truthy('a root kept behind its condition never stops the simulation', !r.res.error && r.res.Y[r.sig(r.b).idx].every(isFinite), r.res.error);
+  near('… before', r.at(r.b, 0.2), -1); near('… after', r.at(r.b, 5), 5);
+  r = one('0.1 + t', { pre: 'Re = 1000*u', c1: 'Re < 2300', y1: '64/Re', els: '0.316/Re^0.25' });
+  near('friction factor, laminar', r.at(r.b, 1), 64 / 1100, 1e-4); near('… turbulent', r.at(r.b, 5), 0.316 / Math.pow(5100, 0.25), 1e-4);
+  truthy('… the change of regime at u = 2.3', r.res.events.length === 1 && Math.abs(r.res.events[0].t - 2.2) < 1e-9, r.res.events);
+  r = one('t', { pre: 'a = abs(u - 3)', c1: 'u > 1', y1: 'a', els: '9' });
+  truthy('the corner of an intermediate value is seen too', r.res.events.some((e) => Math.abs(e.t - 3) < 1e-9), r.res.events);
+  r = one('t', { c1: 't > 2', y1: 't^2', els: '0' }); near('the time in a case', r.at(r.b, 3), 9, 1e-4); truthy('… exactly at 2', Math.abs(r.res.events[0].t - 2) < 1e-9);
+  r = one('floor(t)', { c1: 'u == 3', y1: '1', els: '0' }); near('an equality', r.at(r.b, 3.5), 1); near('… and not', r.at(r.b, 4.5), 0);
+  { const s1 = sn({ fx: 't' }), s2 = sn({ fx: '3' }), b = I({ n: '2', c1: 'u1 > u2', y1: 'u1 - u2', els: 'u2' }), q = run([s1, s2, b], [W(s1, b, 0), W(s2, b, 1)]); near('two inputs', q.at(b, 5), 2); near('… Sinon', q.at(b, 1), 3); }
+  // in a loop: a tank that overflows, h' = 1 − q, q = 2(h − 1) above 1
+  { const c = B('src', { kind: 'constante', C: '1' }), e = B('sum', { signs: '+-' }), h = B('integ', {}), b = I({ c1: 'u > 1', y1: '2*(u - 1)', els: '0' }), q = run([c, e, h, b], [W(c, e, 0), W(b, e, 1), W(e, h), W(h, b)]);
+    near('a tank fills', q.at(h, 0.5), 0.5); near('… then overflows', q.at(h, 2), 1 + 0.5 * (1 - Math.exp(-2)), 1e-5); }
+  // an algebraic loop through it: x = 4 − q(x), q = 3x above 0
+  { const c = B('src', { kind: 'constante', C: '4' }), e = B('sum', { signs: '+-' }), b = I({ c1: 'u > 0', y1: '3*u', els: '0' }), q = run([c, e, b], [W(c, e, 0), W(b, e, 1), W(e, b)]); truthy('an algebraic loop through it is solved', !q.errors && !q.res.error, q.errors || q.res.error); if (q.res) near('… x = 1', q.at(e, 1), 1, 1e-6); }
+  // the exact derivative: that of the active case
+  { const s = B('src', { kind: 'sinus', A: '1', f: '0.1', t0: '0' }), x = B('integ', {}), b = I({ pre: 'w = u^2', c1: 'u > 0.5', y1: 'w', els: 'u/2' }), d = B('deriv', { mode: 'exact' }), q = run([s, x, b, d], [W(s, x), W(x, b), W(b, d)], { tEnd: 4 });
+    truthy('its derivative', !q.errors, q.errors); if (q.res) for (const t of [0.6, 3]) { const X = q.at(x, t), S1 = q.at(s, t); near('… at ' + t, q.at(d, t), X > 0.5 ? 2 * X * S1 : S1 / 2, 1e-4); } }
+  // what is said when it is badly written
+  const bad = (p, code, param, arg) => { const e = one('t', p).errors || []; truthy('error: ' + code + ' at ' + param, e.length === 1 && e[0].code === code && e[0].param === param && (arg === undefined || e[0].args[0] === arg), e); };
+  bad({ c1: '' }, 'ifempty', 'c1'); bad({ els: ' ' }, 'ifempty', 'els'); bad({ m: '2', c2: 'u > 1' }, 'ifempty', 'y2');
+  bad({ pre: 'a = b\nb = u' }, 'iflater', 'pre:0', 'b'); bad({ pre: 'u = 3' }, 'iftaken', 'pre:0:n', 'u'); bad({ pre: 'K = 3' }, 'iftaken', 'pre:0:n', 'K'); bad({ pre: 'q = 3' }, 'iftaken', 'pre:0:n', 'q');
+  bad({ pre: 'sin = 3' }, 'iftaken', 'pre:0:n', 'sin'); bad({ pre: 'a = 1\na = 2' }, 'iftaken', 'pre:1:n', 'a'); bad({ pre: '2a = 3' }, 'ifname', 'pre:0:n', '2a'); bad({ pre: ' = 3' }, 'ifnoname', 'pre:0:n');
+  bad({ c1: 'zz > 0' }, 'undef', 'c1', 'zz'); bad({ c1: 'u = 3' }, 'char', 'c1', '=');
+  { const e = one('t', { pre: 'a = u +', y1: 'a' }).errors; truthy('a value whose calculation is wrong: said there and where it is used', e.length === 2 && e[0].param === 'pre:0' && e[1].code === 'ifbad' && e[1].param === 'y1', e); }
+  truthy('text of the calculations: read and written back', BL.ifPreText(BL.ifOf({ p: { pre: 'a = u == 2\n = \nb = 3' } }).pre) === 'a = u == 2\n = \nb = 3');
+}
 console.log(fails ? fails + ' FAILED of ' + count : 'new blocks: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

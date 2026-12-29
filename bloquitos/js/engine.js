@@ -107,7 +107,7 @@
               if (v.m) throw { code: 'needscalar', args: [name], s: n.s, e: n.e };
               return v.s;
             }, { zc: collect || ((g) => zcs.push({ g, dir: 0, h: null, block: b.id })) });
-          } catch (ex) { errors.push({ block: b.id, param: key, code: ex.code || 'syntax', args: ex.args || [], pos: { s: ex.s, e: ex.e } }); return () => NaN; }
+          } catch (ex) { errors.push({ block: b.id, param: key, code: ex.code || 'syntax', args: ex.args || [], pos: { s: ex.s, e: ex.e } }); return Object.assign(() => NaN, { bad: true }); }
         },
       };
       let r = null;

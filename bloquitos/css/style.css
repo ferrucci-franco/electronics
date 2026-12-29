@@ -6,7 +6,7 @@
   --bg:#f3f6fb; --panel:#ffffff; --card:#ffffff; --soft:#f1f5fc; --line:#d9e2f1; --grid:#e6ebf3; --fg:#111827; --muted:#5d667a;
   --mi-e:#0b8d98; --accent:#2f6fde; --accent-fg:#ffffff; --accent-soft:#e4edff; --sel:#0b6cff;
   --canvas:#fbfcff; --dot:#c5cfe2; --sym:#1b2236; --wire:#2b3450; --blk:#ffffff;
-  --neg:#d6336c; --ok:#1f9d55; --warn:#b76e00; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --sw:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --pan:#7c3aed;
+  --neg:#d6336c; --ok:#1f9d55; --warn:#b76e00; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --sw:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --pan:#7c3aed; --if2:#0b7f88;
   --tk-num:#0b63c5; --tk-name:#7c2d92; --tk-unit:#0f7b6c; --tk-com:#7a8499; --tk-fn:#9a5b00; --tk-sec:#374151;
   --scroll-track:#e4ebf7; --scroll-thumb:#a8bbdb; --shadow:0 6px 22px rgba(20,30,60,.14);
   --lh:22px; --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
@@ -16,7 +16,7 @@ html.dark{
   --bg:#0b0e15; --panel:#111624; --card:#131a2b; --soft:#18203a; --line:#27324f; --grid:#222c45; --fg:#eaf0ff; --muted:#a3adc4;
   --mi-e:#3fcfd6; --accent:#6d9cff; --accent-fg:#08101f; --accent-soft:#1c2a4d; --sel:#7fb0ff;
   --canvas:#0e1321; --dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --blk:#161e33;
-  --neg:#ff7aa8; --ok:#4ade80; --warn:#fbbf24; --warn-bg:#33270a; --err:#ff7b72; --err-bg:#3a1512; --sw:#ffa94d; --loop:#ff8a1f; --loop-bg:#3b2209; --pan:#b79cff;
+  --neg:#ff7aa8; --ok:#4ade80; --warn:#fbbf24; --warn-bg:#33270a; --err:#ff7b72; --err-bg:#3a1512; --sw:#ffa94d; --loop:#ff8a1f; --loop-bg:#3b2209; --pan:#b79cff; --if2:#3fcfd6;
   --tk-num:#7cc0ff; --tk-name:#e0a3f5; --tk-unit:#5fd3bf; --tk-com:#7f8aa6; --tk-fn:#f0c070; --tk-sec:#cfd8ee;
   --scroll-track:#131b2e; --scroll-thumb:#415374; --shadow:0 10px 30px rgba(0,0,0,.5);
 }
@@ -484,6 +484,22 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .fcv-lg .lg-band::before{height:9px; margin-top:-4.5px; border-radius:4px; background:#f59e0b; opacity:.4}
 .fcv-lg .lg-pt::before{left:8px; right:auto; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:#f59e0b; box-shadow:0 0 0 2px var(--card)}
 .fnvars{display:inline-flex; gap:5px}
+/* « Si / Sinon »: a colour for each case — on its card, on its piece of curve, on the strip of time, on the block */
+.if0{--k:var(--accent)} .if1{--k:var(--pan)} .if2{--k:var(--if2)} .ife{--k:var(--neg)}
+.ifbr{fill:none; stroke:var(--sym); stroke-width:1.8; stroke-linecap:round}
+.btxt.ifw{font:600 13px var(--sans); text-anchor:start} .btxt.ifw.on{fill:var(--k); font-weight:800}
+.mln.if0,.mln.if1,.mln.if2,.mln.ife{stroke:var(--k)} .mjump{fill:none; stroke:var(--muted); stroke-width:1.2; stroke-dasharray:3 3}
+.fcv-lg .lg-ln.if0::before,.fcv-lg .lg-ln.if1::before,.fcv-lg .lg-ln.if2::before,.fcv-lg .lg-ln.ife::before{background:var(--k)}
+.ifb{display:flex; flex-direction:column; gap:8px; margin-top:4px} .ifb .ladd{margin-top:0}
+.ifcase,.ifpres{border:1px solid var(--line); border-left:4px solid var(--k,var(--muted)); border-radius:10px; padding:8px 10px; background:var(--card); display:flex; flex-direction:column; gap:7px}
+.ifcase.on{border-color:var(--k); background:color-mix(in srgb,var(--k) 7%,var(--card))}
+.ifl{display:flex; align-items:center; gap:8px} .ifl .fld{flex:1; min-width:0} .ifl .fld.ifn{flex:0 0 84px} .ifl .un{flex:none; font-size:12.5px; color:var(--muted)}
+.ifl .fld.bad{border-color:var(--err)}
+.ifkw{color:var(--k); flex:none; font-size:14px} .ifh{font-size:13px} .ifeq{flex:none; font-weight:600; font-size:13.5px} .ifon{color:var(--k); font-family:system-ui,sans-serif}
+.ifpre{display:flex; flex-direction:column; gap:4px} .ifb .rhint .fix{margin-left:8px} .ifb .rhint{flex:none; font-family:system-ui,sans-serif}
+.ifins{display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:8px 0}
+.ifjump{margin-top:8px; padding:7px 10px; border-radius:9px; background:var(--warn-bg); color:var(--warn); font-size:13px}
+.ifstrip rect{fill:var(--k)} .ifst{font:600 11px var(--sans); fill:var(--accent-fg)}
 .fnv{border:1px solid var(--line); background:var(--card); border-radius:7px; min-width:30px; min-height:28px; padding:2px 8px; font-family:var(--mono); font-size:13px; font-weight:600; color:var(--accent)}
 @media (hover:hover){ .fnv:hover{border-color:var(--accent); background:var(--accent-soft)} }
 /* how to write it, one kind of line after the other: the code, then what it is */

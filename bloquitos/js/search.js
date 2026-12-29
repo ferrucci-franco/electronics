@@ -44,6 +44,7 @@
     div: 'divide dividir diviser / quotient cociente ratio',
     fn: 'function f(u) expression expresion formula formule math racine raiz carre cuadrado',
     seuil: 'threshold umbral comparator comparador comparateur > < detector detecteur zero',
+    ifelse: 'if else elseif si sinon sino condition condicion case cases cas casos piecewise tramos morceaux seuil threshold umbral',
     commut: 'switch if si selector selecteur selection multiplexer mux llave interrupteur interruptor conmutar',
     integ: 'integrator 1/s integral integrale accumulateur acumulador pid',
     deriv: 'derivative d/dt du/dt derivar deriver differentiate pid',
@@ -68,7 +69,7 @@
    *  every function of that language — « log », « atan », « sqrt »… — and of its constants (« pi »): the list is the
    *  language's own (BQ.expr.FN, BQ.expr.CONST), so a function added there is found here with nothing to change.
    *  A constant of one letter (« e ») is not looked for: it is the beginning of too many words. */
-  const WRITTEN = ['fn', 'src:formule', 'ss'];
+  const WRITTEN = ['fn', 'ifelse', 'src:formule', 'ss'];
   const language = () => Object.keys(BQ.expr.FN).map((n) => [norm(n), n + '(…)'])   // [the name as it is compared, as it is shown]
     .concat(Object.keys(BQ.expr.CONST).filter((n) => !/^[a-z]$/i.test(n)).map((n) => [norm(n), n]));
   /** What a word typed finds of the language, in a block where it is written (`rank`: its place in WRITTEN):

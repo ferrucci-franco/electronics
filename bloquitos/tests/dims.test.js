@@ -137,5 +137,14 @@ for (const [w, n] of [['1/Ω', 'S'], ['A/V', 'S'], ['1/F', 'F⁻¹'], ['1/H', 'H
   ok('check: a diagram with such a source is right, and its signal has the unit of the quantity', c.ok && c.signals[0].unit === 'm/s' && c.signals[0].max > 0, [c.errors, c.signals]);
 }
 
+// --- « Si / Sinon »: its cases are one quantity, its conditions compare one quantity
+{
+  const I = (p) => run(P, [['s', 'src', { kind: 'constante', C: 'v0' }], ['i', 'ifelse', p, '', 's']]);
+  let r = I({ pre: 'a = c*u', c1: 'u > v0', y1: 'a', els: '2*F' }); ok('cases of one unit, through an intermediate value', r.codes.length === 0 && r.unit('i') === 'N', [r.codes, r.unit('i')]);
+  ok('a number without unit adopts', I({ c1: 'u > 1', y1: 'F', els: '0' }).codes.length === 0);
+  r = I({ c1: 'u > 0', y1: 'F', els: 'm' }); ok('two cases that are not one quantity', r.codes.join() === 'i:dim:if_else', r.codes); ok('… said with the word of the case', /^« sinon »/.test(BQ.dims.text(r.R.warns[0], 'fr')), BQ.dims.text(r.R.warns[0], 'fr'));
+  ok('a condition that compares a speed and a force', I({ c1: 'u > F', y1: '1', els: '0' }).codes.length === 1);
+}
+
 console.log(fails ? `${fails} FAILED of ${count}` : `units of the signals: ${count} checks passed`);
 process.exit(fails ? 1 : 0);

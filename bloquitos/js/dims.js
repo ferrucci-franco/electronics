@@ -150,6 +150,15 @@
       prod: (b, cx) => mul(cx.in(0), cx.in(1), 1),
       div: (b, cx) => mul(cx.in(0), cx.in(1), -1),
       fn: (b, cx) => { const vars = { t: T }; for (let i = 0; i < BL.nin(b); i++) { vars['u' + (i + 1)] = cx.in(i); if (!i) vars.u = vars.u1; } return evs(b.p.f, vars); },
+      // (every condition is read for the comparisons in it; the values of the cases are one quantity)
+      ifelse: (b, cx) => {
+        const I = BL.ifOf(b), vars = { t: T };
+        for (let i = 0; i < I.n; i++) { vars['u' + (i + 1)] = cx.in(i); if (!i) vars.u = vars.u1; }
+        for (const x of I.pre) if (x.name && !(x.name in vars)) vars[x.name] = evs(x.src, vars);
+        let v = null;
+        I.cases.forEach((x, k) => { evs(x.c, vars); v = uni(v, evs(x.y, vars), 'if_elif'); });
+        return uni(v, evs(I.els, vars), 'if_else');
+      },
       seuil: (b, cx) => { uni(cx.in(0), cx.P('s'), 's'); return W(); },
       commut: (b, cx) => { uni(cx.in(1), cx.P('s'), 's'); return uni(cx.in(0), cx.in(2)); },
       integ: (b, cx) => {
@@ -229,7 +238,7 @@
   /** A finding, in words (i18n.js: un_*) */
   function text(w, lang) {
     const none = BQ.tIn('un_none', lang), a = (w.args || []).map((x) => (x === '' ? none : x));
-    return (w.param ? BQ.tIn('un_param', lang, w.param) + ' ' : '') + BQ.tIn('un_' + w.code, lang, ...a);
+    return (w.param ? BQ.tIn('un_param', lang, /^if_/.test(w.param) ? BQ.tIn(w.param, lang) : w.param) + ' ' : '') + BQ.tIn('un_' + w.code, lang, ...a);
   }
   BQ.dims = { infer, name, text };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;

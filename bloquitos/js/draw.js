@@ -60,6 +60,8 @@
   };
   const SUPM = '⁰¹²³⁴⁵⁶⁷⁸⁹';
   const labelOf = (b) => (b.type === 'gain' ? exprLabel(b.p.k) : b.type === 'fn' ? exprLabel(b.p.f) : '');
+  /** The words of the cases (keys of i18n.js) and the class of their colour. k = m: « Sinon ». */
+  const ifWord = (k, m) => (k >= m ? 'if_else' : k ? 'if_elif' : 'if_if'), ifCls = (k, m) => (k >= m ? 'ife' : 'if' + k);
   const SUM_AUTO = [180, 270, 90, 225, 135, 315, 45];
 
   function sumPos(b) {
@@ -87,10 +89,12 @@
       if (b.type === 'sum') w = 40;
       else if (b.type === 'ss') w = 140;
       else if (b.type === 'tf') { const T = tfLabel(b), n = Math.max(T.num.length, T.den.length, T.lhs.length, T.rhs.length + 2); w = Math.max(80, Math.min(260, 20 * Math.ceil((n * 6.4 + 18) / 20))); }
+      else if (b.type === 'ifelse') w = (b.p.m > 1 ? 80 : 60) + (ni > 1 ? 20 : 0);
       else if (L > 8) w = 100; else if (L > 5) w = 80;
       const np = Math.max(ni, no);
       h = np <= 1 ? 40 : G * (np + 1);
       if (b.type === 'ss' || b.type === 'tf') h = Math.max(60, h);
+      if (b.type === 'ifelse') h = Math.max(h, G * (BQ.blocks.ifOf(b).m + 1));           // (a row for each case)
       for (let i = 0; i < ni; i++) ins.push({ x: 0, y: ni === 1 ? h / 2 : G * (i + 1) + (h - G * (ni + 1)) / 2, dx: -1, dy: 0, ux: -1, uy: 0 });
       for (let k = 0; k < no; k++) outs.push({ x: w, y: no === 1 ? h / 2 : G * (k + 1) + (h - G * (no + 1)) / 2, dx: 1, dy: 0, ux: 1, uy: 0 });
     }
@@ -111,7 +115,8 @@
   // Symbols
   // ---------------------------------------------------------------------------------------------------
   const icon = (d, w, h, sc) => `<g transform="translate(${w / 2 - 13 * sc} ${h / 2 - 8.5 * sc}) scale(${sc})"><path class="ico" d="${d}"/></g>`;
-  function symbol(b, g, style) {
+  /** act: the case of a « Si / Sinon » that holds at the instant shown (its row takes its colour), if there is one */
+  function symbol(b, g, style, act) {
     const { w, h } = g, cx = w / 2, cy = h / 2;
     const txt = (s, cls, dy) => `<text class="${cls || 'btxt'}" x="${cx}" y="${cy + (dy || 0)}">${esc(s)}</text>`;
     const mir = (s) => `<g transform="${g.m}">${s}</g>`;
@@ -143,6 +148,15 @@
       case 'prod': return txt('×', 'btxt big');
       case 'div': return txt('÷', 'btxt big');
       case 'fn': return txt(labelOf(b) === '…' ? 'f(u)' : labelOf(b), 'btxt mono');
+      case 'ifelse': {
+        // a brace and the words of its cases, as a function defined by cases is written; the names of the inputs,
+        // when there are several, keep their side
+        const m = BQ.blocks.ifOf(b).m, W0 = g.w0, H0 = g.h0, ox = g.ins.length > 1 ? (b.flip ? 0 : 20) : 0;
+        const x = ox + 7, y0 = H0 / 2 - 10 * (m + 1) + 5, y1 = H0 - y0, my = H0 / 2;
+        const s = `<path class="ifbr" d="M${x + 8} ${y0}Q${x + 4} ${y0} ${x + 4} ${y0 + 5}V${my - 4}Q${x + 4} ${my} ${x} ${my}Q${x + 4} ${my} ${x + 4} ${my + 4}V${y1 - 5}Q${x + 4} ${y1} ${x + 8} ${y1}"/>`
+          + Array.from({ length: m + 1 }, (_, k) => `<text class="btxt ifw${act === k ? ' on ' + ifCls(k, m) : ''}" x="${x + 12}" y="${my - 10 * m + 20 * k}">${esc(BQ.t(ifWord(k, m)))}</text>`).join('');
+        return g.rot % 2 ? `<g transform="${g.rot === 1 ? 'matrix(0 1 -1 0 ' + H0 + ' 0)' : 'matrix(0 -1 1 0 0 ' + W0 + ')'}">${s}</g>` : g.rot === 2 && g.ins.length > 1 ? `<g transform="translate(${b.flip ? 20 : -20} 0)">${s}</g>` : s;
+      }
       case 'seuil': return txt((b.p.op === '<' ? '< ' : '> ') + exprLabel(b.p.s), 'btxt mono');
       // (the contacts stand to the right of the names of the inputs — « 1 », « c », « 0 », written at the ports — and
       // the dashed link from the command stops under the blade: nothing is drawn over a name)
@@ -326,5 +340,5 @@
   }
   const pathD = (pts) => 'M' + pts.map((p) => (+p[0].toFixed(1)) + ' ' + (+p[1].toFixed(1))).join('L');
 
-  BQ.draw = { G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, hitBox, wirePath, segAt, divergence, pathD, simplify, dispName, nameHTML, nameSVG, nameParts, esc, ICON, ENV_ICON, sumPos, labelOf, SUM_AUTO };
+  BQ.draw = { ifWord, ifCls, G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, hitBox, wirePath, segAt, divergence, pathD, simplify, dispName, nameHTML, nameSVG, nameParts, esc, ICON, ENV_ICON, sumPos, labelOf, SUM_AUTO };
 })(typeof window !== 'undefined' ? window : globalThis);
