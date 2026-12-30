@@ -952,13 +952,17 @@
     }
     // a title that the buttons would cut takes the first row, with the buttons of the window; the tools go under it
     let rowsKey = '', headW = 0;
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const w = head.clientWidth; if (w && w !== headW) { headW = w; headRows(); } }).observe(head);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const w = head.clientWidth; if (w) { headW = w; headRows(); } }).observe(head);
+    // (a button that comes or goes changes the room of the title)
+    new MutationObserver(() => headRows()).observe(head, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
     function headRows() {
-      const key = headW + ' ' + title.dataset.h + ' ' + Array.from(head.children, b => (b.hidden ? 0 : 1)).join('');
-      if (key === rowsKey) return;
-      rowsKey = key;
+      const what = title.dataset.h + ' ' + Array.from(head.children, b => (b.hidden ? 0 : 1)).join('');
+      if (headW + ' ' + what === rowsKey) return;
+      const w = head.clientWidth;
+      if (!w) return;                    // (not shown yet: measured when it is)
+      headW = w; rowsKey = w + ' ' + what;   // (the width it was measured at: the window may be about to change places)
       head.classList.remove('two');
-      if (title.clientWidth && title.scrollWidth > title.clientWidth + 1) head.classList.add('two');
+      if (title.scrollWidth > title.clientWidth + 1) head.classList.add('two');
     }
     function titleOf(s, cvs) {
       const c = xcomp();

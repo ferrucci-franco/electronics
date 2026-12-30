@@ -978,6 +978,8 @@ const SCREENS = [
     await pg.click(big ? '#layCtl [data-lay=side]' : '#plotShow');
     await pg.waitForTimeout(400);
     const c = await now();
+    const cut = await pg.evaluate(() => { const e = document.querySelector('.swmon .mon-title'); return e.scrollWidth > e.clientWidth + 1 ? e.textContent + ' ' + e.clientWidth + '/' + e.scrollWidth : ''; });
+    if (cut) throw new Error('the title of the plot is cut: ' + cut);
     if (a[0] || !a[1] || !b[0] || b[1] || c[0] || !c[1] || c[2] !== a[2] || hint === big) throw new Error('open, closed, back: ' + JSON.stringify([a, b, c, big, hint]));
   }, 'body'],
   // the report (PDF): its window, the editor of the notes, the pages of three kinds of sheet
