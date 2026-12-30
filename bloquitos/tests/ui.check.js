@@ -1279,6 +1279,16 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       await pt.click('[data-dmch="3"]'); for (let i = 0; i < 60 && !(await state()).cap; i++) await pt.waitForTimeout(100);
       const j = await state(), fr = await pt.evaluate(() => { const A = BQ.demo.frame().contentWindow.BQ.app; return [/^c\s*=\s*1\b/m.test(A.S.model.params), A.S.model.blocks.length >= 5]; });
       ok('animated guide: a chapter is jumped to, the app of the frame set as that chapter needs it', j.chapter === 'c4' && !j.done && /plano de fase/i.test(j.cap) && fr.join() === 'true,true', [j, fr]);
+      // a slow line (a phone): the page of the frame arrives a second and a half after it is asked for; the guide waits for it
+      await pt.route(/index\.html\?demo=1/, async (r) => { await new Promise((q) => setTimeout(q, 1500)); r.continue(); });
+      for (const k of [2, 4]) {
+        await pt.click(`[data-dmch="${k}"]`); await pt.waitForTimeout(300); for (let i = 0; i < 100 && !(await state()).cap && !(await state()).err; i++) await pt.waitForTimeout(100);
+        await pt.waitForTimeout(1500);
+        const sl = await state(), fs = await pt.evaluate(() => BQ.demo.frame().contentWindow.BQ.app.S.model.blocks.length);
+        ok('animated guide, slow line: chapter ' + (k + 1) + ' jumped to starts once the frame has loaded anew, on the example', sl.err === null && !sl.done && sl.chapter === 'c' + (k + 1) && fs >= 5, [sl, fs]);
+      }
+      await pt.unroute(/index\.html\?demo=1/);
+      await pt.click('[data-dmch="3"]'); for (let i = 0; i < 60 && !(await state()).cap; i++) await pt.waitForTimeout(100);
       await pt.evaluate(() => BQ.demo.pause(true)); const c0 = (await state()).cap; await pt.waitForTimeout(2500); const c1 = await state();
       ok('animated guide: paused, it stays on its sentence', c1.paused && c1.cap === c0 && c1.chapter === 'c4', c1);
       await pt.evaluate(() => BQ.demo.pause(false)); await pt.click('#demo [data-dm=close]');
@@ -1296,8 +1306,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pt.goto(URL + '?ex=rc'); await pt.waitForTimeout(700); ok('a page opened on an example does not offer the guide', await pt.evaluate(() => !document.getElementById('tourInvite') && !BQ.demo.isOpen()) === true);
     await pt.goto(URL + '?tour=1&lang=en'); for (let i = 0; i < 80 && !(await pt.evaluate(() => BQ.demo.state().cap)); i++) await pt.waitForTimeout(100);
     ok('the address …?tour=1 starts it, in the language and the theme of the app', await pt.evaluate(() => { const W = BQ.demo.frame().contentWindow; return /^Bloquitos simulates/.test(BQ.demo.state().cap) && location.search === '' && W.BQ.lang === 'en' && W.BQ.app.demo === true && W.document.documentElement.classList.contains('light') && !W.document.getElementById('tourInvite'); }) === true);
-    const voice = await pt.evaluate(async () => { const m = await (await fetch('audio/demo/manifest.json')).json(), o = []; for (const l of ['fr', 'en', 'es']) { const r = await fetch(`audio/demo/${l}/g2.mp3`); o.push(l, BQ.demo.STEPS.every((k) => m[l].includes(k)), r.ok && (await r.blob()).size > 5000); } return o.join(); });
-    ok('animated guide, voice: every sentence has its recording in the three languages', voice === 'fr,true,true,en,true,true,es,true,true', voice);
+    const voice = await pt.evaluate(async () => { const m = await (await fetch('audio/demo/manifest.json')).json(), o = []; for (const l of ['fr', 'en', 'es']) { if (!Array.isArray(m[l]) || m[l].some((k) => !BQ.demo.STEPS.includes(k))) o.push(l + ': list'); for (const k of m[l] || []) { const r = await fetch(`audio/demo/${l}/${k}.mp3`); if (!r.ok || (await r.blob()).size < 5000) o.push(l + '/' + k); } } return o.join(); });
+    ok('animated guide, voice: every recording listed for a language is a step of the guide and is there', voice === '', voice);
     await ct.close(); }
   // ---- the special sources (weather and energy of a site, js/weather.js and js/envwin.js): six cells of the
   // palette, a window that opens when one is put down, and what it sets

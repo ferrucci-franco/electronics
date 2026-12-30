@@ -1099,7 +1099,7 @@ svg.diag.rp-svg{position:static; inset:auto; cursor:auto; touch-action:auto; fle
 .dm-hd{flex:none; display:flex; align-items:center; gap:12px; padding:10px 12px 10px 18px} .dm-hd b{font-size:17px} .dm-hd .hbtn{margin-left:auto}
 .dm-turn{display:none; font-size:13px; color:var(--muted)}
 .dm-stage{flex:1 1 0; min-height:0; display:flex; align-items:center; justify-content:center; background:var(--soft); overflow:hidden}
-.dm-fit{position:relative; flex:none; overflow:hidden; background:var(--bg); box-shadow:0 2px 14px rgba(20,30,60,.2)}
+.dm-fit{position:relative; flex:none; overflow:hidden; overflow:clip; background:var(--bg); box-shadow:0 2px 14px rgba(20,30,60,.2)}
 .dm-frame{position:absolute; left:0; top:0; border:0; transform-origin:0 0; transition:opacity .2s}
 .dm.busy .dm-frame{opacity:0}
 .dm-shield{position:absolute; inset:0; cursor:pointer}

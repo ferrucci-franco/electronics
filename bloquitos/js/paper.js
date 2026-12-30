@@ -186,7 +186,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
     if (root.katex) $('#ppEq span').innerHTML = root.katex.renderToString('\\sqrt{x}');
     new MutationObserver(keepSoon).observe(doc, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-tex', 'data-c', 'data-w', 'data-a', 'class'] });
     loadML();
-    setTimeout(() => { if (doc && doc.isConnected && !root.matchMedia('(pointer:coarse)').matches) { doc.focus(); caret(doc.lastElementChild || doc, 1); } }, 30);
+    setTimeout(() => { if (doc && doc.isConnected && !root.matchMedia('(pointer:coarse)').matches && !app().demo) { doc.focus({ preventScroll: !!app().demo }); caret(doc.lastElementChild || doc, 1); } }, 30);
   };
 
   // the place of a node: its block (a child of the sheet or of a box), its box
@@ -194,7 +194,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
   const boxOf = (n) => { n = n && (n.nodeType === 1 ? n : n.parentNode); const b = n && n.closest('.pp-bx'); return b && doc.contains(b) ? b : null; };
   const caret = (n, end) => { const s = getSelection(); s.selectAllChildren(n); if (end) s.collapseToEnd(); else s.collapseToStart(); rng = s.getRangeAt(0).cloneRange(); };
   const newP = () => { const p = document.createElement('p'); p.innerHTML = '<br>'; return p; };
-  const back = () => { doc.focus(); if (rng) { const s = getSelection(); s.removeAllRanges(); s.addRange(rng); } };
+  const back = () => { doc.focus({ preventScroll: !!app().demo }); if (rng) { const s = getSelection(); s.removeAllRanges(); s.addRange(rng); } };
   const bare = (n) => n.nodeName === 'P' && !n.textContent.trim() && !n.querySelector('.pp-eq');
 
   /** The spelling: the browser underlines, in the language chosen ('' : the language of the app). */
@@ -265,7 +265,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
   const mkEq = (tex, c) => { const e = document.createElement('span'); e.className = 'pp-eq' + (c ? ' c' : ''); e.dataset.tex = tex; draw(e, true); return e; };
 
   function setBox(c) {
-    doc.focus();
+    doc.focus({ preventScroll: !!app().demo });
     const r = rng, b = r && boxOf(r.startContainer);
     if (b) { if (c) b.dataset.c = c; else { const f = b.firstChild; b.replaceWith(...b.childNodes); if (f) caret(f, 1); } return; }
     if (!c) return;
@@ -328,13 +328,13 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
     if (ml) {
       const f = mf();
       palette();
-      try { f.smartFence = true; f.menuItems = []; f.mathVirtualKeyboardPolicy = root.matchMedia('(pointer:coarse)').matches ? 'auto' : 'manual'; } catch (er) { /* as above */ }
+      try { f.smartFence = true; f.menuItems = []; f.mathVirtualKeyboardPolicy = root.matchMedia('(pointer:coarse)').matches && !app().demo ? 'auto' : 'manual'; } catch (er) { /* as above */ }
       f.setValue(tex);
     } else $('#ppTip').textContent = t('pp_tip_tex');
     texEl().value = tex.replace(/\\placeholder\{\}/g, '□');
     { const n = !e && rng && doc.contains(rng.startContainer) && blk(rng.startContainer); setMode(e ? e.classList.contains('c') : !n || bare(n)); }
     $('#ppDel').hidden = !e; $('#ppOk').textContent = t(e ? 'pp_done' : 'pp_ins');
-    setTimeout(() => { if (!doc || !doc.isConnected) return; (ml ? mf() : texEl()).focus(); const at = e || (rng && rng.startContainer.nodeType === 1 ? rng.startContainer : rng && rng.startContainer.parentElement); if (at && at.scrollIntoView && doc.contains(at)) at.scrollIntoView({ block: 'center' }); }, 60);
+    setTimeout(() => { if (!doc || !doc.isConnected) return; if (!app().demo) (ml ? mf() : texEl()).focus(); const at = e || (rng && rng.startContainer.nodeType === 1 ? rng.startContainer : rng && rng.startContainer.parentElement); if (at && at.scrollIntoView && doc.contains(at) && !app().demo) at.scrollIntoView({ block: 'center' }); }, 60);
   }
   function closeEq() {
     if (cur) cur.classList.remove('sel');

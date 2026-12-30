@@ -36,11 +36,22 @@
     /** A place of the diagram, given in its own coordinates, on the screen. */
     d.world = (x, y) => { const v = W.BQ.editor.view(), r = D.getElementById('diag').getBoundingClientRect(); return { x: r.left + v.x + x * v.k, y: r.top + v.y + y * v.k }; };
     d.block = (b) => { const g = W.BQ.draw.geom(b); return d.world(g.x + g.w / 2, g.y + g.h / 2); };
+    /* Brought into view by scrolling the lists of the frame that hold it, and nothing else: scrollIntoView and focus()
+     * also scroll what is around the frame (the window of the guide cuts the frame: on an iPhone the frame slid away). */
+    const show = (e) => {
+      for (let n = e.parentElement; n && n !== D.documentElement; n = n.parentElement) {
+        if (n.scrollHeight <= n.clientHeight + 1 || !/auto|scroll/.test(W.getComputedStyle(n).overflowY)) continue;
+        const r = e.getBoundingClientRect(), q = n.getBoundingClientRect();
+        if (r.top < q.top + 4) n.scrollTop -= q.top + 4 - r.top; else if (r.bottom > q.bottom - 4) n.scrollTop += Math.min(r.bottom - q.bottom + 4, r.top - q.top - 4);
+      }
+    };
+    /** The caret in a field, without the keyboard of a phone and without anything scrolling. */
+    const focus = (e) => { try { e.setAttribute('inputmode', 'none'); e.focus({ preventScroll: true }); } catch (er) { /* an old browser */ } };
     const at = (target) => {
       const e = typeof target === 'function' ? target() : d.q(target);
       if (!e) throw new Error('demo: nothing at ' + target);
       if (e.x != null) return { x: e.x, y: e.y, el: null };
-      if (e.scrollIntoView) e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      show(e);
       const r = e.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 60), el: e };
     };
@@ -50,14 +61,14 @@
     d.click = async (target, o) => { o = o || {}; const e = await d.to(target, o.ms); await d.press(); if (e && !o.fake) e.click(); await d.wait(o.after == null ? 420 : o.after); return e; };
     d.type = async (target, text, o) => {
       const e = d.q(target); o = o || {};
-      e.focus();
+      focus(e);
       if (o.clear) { e.value = ''; e.dispatchEvent(new W.Event('input', { bubbles: true })); await d.wait(160); }
       for (const ch of text) { e.value += ch; e.dispatchEvent(new W.Event('input', { bubbles: true })); await d.wait(o.per || 55); }
       if (o.done) { e.dispatchEvent(new W.Event('change', { bubbles: true })); e.blur(); }
     };
     /** Typed in the sheet of the answers. */
     d.write = async (text) => { for (const ch of text) { D.execCommand('insertText', false, ch); await d.wait(38); } };
-    d.caretEnd = async () => { const e = d.q('#ppDoc'); e.focus(); const s = W.getSelection(); s.selectAllChildren(e); s.collapseToEnd(); await d.wait(80); };
+    d.caretEnd = async () => { const e = d.q('#ppDoc'); focus(e); const s = W.getSelection(); s.selectAllChildren(e); s.collapseToEnd(); await d.wait(80); };
     /** One sentence: shown, spoken when its recording exists, while `act` is done; it lasts until both are over. */
     d.step = async (key, act) => {
       live();
@@ -149,11 +160,11 @@
       await d.step('r4', async () => {
         await d.click('#ppEq'); await d.until(() => !d.q('#ppEqp').hidden && !!d.W.MathfieldElement && d.q('#ppPal .hbtn')); await d.wait(500);
         const mf = d.q('#ppMf'), put = async (f) => { f(); mf.dispatchEvent(new d.W.Event('input', { bubbles: true })); await d.wait(420); };
-        await put(() => mf.insert('x_{\\infty}=', { focus: true, feedback: false }));
+        await put(() => mf.insert('x_{\\infty}=', { focus: false, feedback: false }));
         await d.click('#ppPal [data-ppi="0"]');
-        await put(() => mf.executeCommand(['typedText', 'F', { focus: true, feedback: false }]));
+        await put(() => mf.executeCommand(['typedText', 'F', { focus: false, feedback: false }]));
         await put(() => mf.executeCommand('moveToNextPlaceholder'));
-        await put(() => mf.executeCommand(['typedText', 'k', { focus: true, feedback: false }]));
+        await put(() => mf.executeCommand(['typedText', 'k', { focus: false, feedback: false }]));
         await d.wait(500); await d.click('#ppOk');
         await d.click('#ppBox'); await d.click('.pp-sw[data-ppx=az]');
       });
@@ -180,19 +191,22 @@
   // The window
   // ---------------------------------------------------------------------------------------------------
   const theme = () => (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+  /** The app loaded anew in the frame. The page that was there stays in place until the new one arrives (on a phone,
+   *  a second or more): it is the new one that is waited for, known by the mark in its address. */
   function boot() {
     return new Promise((ok, no) => {
-      const f = st.frame, my = st.run;
+      const f = st.frame, my = st.run, tag = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       let n = 0;
       const look = () => {
         if (my !== st.run) return no(CANCEL);
-        let W = null; try { W = f.contentWindow; } catch (e) { /* not there yet */ }
-        if (W && W.BQ && W.BQ.app && W.BQ.app.demo && W.BQ.app.run && W.BQ.app.S.model && W.document.readyState === 'complete') return ok();
-        if (++n > 400) return no(new Error('demo: the app did not start in the frame'));
+        let W = null, here = false;
+        try { W = f.contentWindow; here = !!W && W.location.search.indexOf('r=' + tag) >= 0; } catch (e) { /* between two pages */ }
+        if (here && W.BQ && W.BQ.app && W.BQ.app.demo && W.BQ.app.run && W.BQ.app.S.model && W.BQ.editor && W.document.getElementById('diag') && W.document.readyState !== 'loading') return ok();
+        if (++n > 900) return no(new Error('demo: the app did not start in the frame'));
         setTimeout(look, 50);
       };
-      f.src = `index.html?demo=1&lang=${BQ.lang}&theme=${theme()}&r=${Date.now()}`;
-      setTimeout(look, 120);
+      f.src = `index.html?demo=1&lang=${BQ.lang}&theme=${theme()}&r=${tag}`;
+      setTimeout(look, 60);
     });
   }
   const mark = () => { [...st.el.querySelectorAll('[data-dmch]')].forEach((b, i) => { b.classList.toggle('on', i === st.at && !st.done); b.classList.toggle('past', i < st.at || st.done); }); const p = $('[data-dm=play]', st.el); p.textContent = st.paused ? '▶' : '❚❚'; p.title = t(st.paused ? 'dm_play' : 'dm_pause'); p.setAttribute('aria-label', p.title); const v = $('[data-dm=voice]', st.el); v.hidden = !st.clips.size; v.classList.toggle('off', !st.voice); v.title = t(st.voice ? 'dm_voice_off' : 'dm_voice_on'); v.setAttribute('aria-label', v.title); };
@@ -260,6 +274,8 @@
       else if (k === 'examples') { G.close(); BQ.app.action('examples'); }
     });
     root.addEventListener('resize', fit); document.addEventListener('keydown', onKey, true);
+    // (whatever happens in the frame, what is around it stays where it is)
+    el.addEventListener('scroll', (e) => { const x = e.target; if (x.classList && !x.classList.contains('dm-chs') && (x.scrollTop || x.scrollLeft)) { x.scrollTop = 0; x.scrollLeft = 0; } }, true);
     st.frame.addEventListener('load', () => { try { st.frame.contentWindow.document.addEventListener('keydown', onKey, true); } catch (e) { /* the frame is being changed */ } });
     fit(); mark();
     const go = () => { if (st.el === el) { mark(); play(o.from || 0); } };
