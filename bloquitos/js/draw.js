@@ -33,7 +33,7 @@
     ghi: 'M13 5.5a3 3 0 1 0 0 6a3 3 0 0 0 0-6ZM13 1v2M13 14v2M5.5 8.5h2M18.5 8.5h2M7.7 3.2l1.4 1.4M16.9 12.4l1.4 1.4M7.7 13.8l1.4-1.4M16.9 4.6l1.4-1.4',
     pv: 'M7 4H23L20 14H3ZM12.3 4L8.7 14M17.7 4L14.3 14M5 9H21.5',
     wind: 'M2 5.5H14a2.3 2.3 0 1 0-2.3-2.3M2 9.5H20a2.3 2.3 0 1 1-2.3 2.3M2 13.5H10',
-    pwind: 'M13 8V16M10.5 16h5M13 8V1M13 8L19 11.5M13 8L7 11.5',
+    pwind: 'M13 7.8999999999999995V16M6 16H20M13.5 5.4L15.5 1.2M13.7 7.7L16.4 11.5M11.7 6.7L7.0 7.1M14.3 6.6a1.3 1.3 0 1 0-2.6 0a1.3 1.3 0 1 0 2.6 0',   // (a hub, blades turned off the vertical, the ground: three spokes on a stem with a foot read as a plane seen from above)
     demand: 'M3 15V8H8V15M8 15V3H14V15M14 15V6H19V15M19 15V10H23V15M1 15H25',
   };
   const ICON = {
