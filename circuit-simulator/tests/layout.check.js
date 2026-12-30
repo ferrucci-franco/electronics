@@ -1221,6 +1221,22 @@ const SCREENS = [
     const shown = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win; return !w.hidden && !w.querySelector('.sw-r').hidden; });
     if (!shown) throw new Error('the triangles view is not shown');
   }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.clearThevenin(); }); }],
+  // the examples of the star and of the delta open with their phasors drawn (no curve to add first), still
+  ['power examples open with their phasors', async (pg) => {
+    for (const [key, n] of [['pwstar', 6], ['pwdelta', 9]]) {
+      await pg.evaluate((key) => { DCS.app.loadCircuit(DCS.examples.get(key), { fit: true }); document.getElementById('side').classList.remove('open'); }, key);
+      await settle(pg); await pg.waitForTimeout(300);
+      const bad = await pg.evaluate((n) => {
+        const a = DCS.app, w = a.ui.sweep.win, s = a.circuit.sweep;
+        if (!s || s.pv !== 'p' || s.ys.length !== n) return 'not kept: ' + JSON.stringify(s).slice(0, 160);
+        if (w.hidden || w.querySelector('.sw-p').hidden) return 'the phasors are not shown';
+        const ph = a.ui.sweep.phasors;
+        if (!ph || !ph.items || ph.items.length !== n || ph.items.some((q) => !(Math.hypot(q.z.re, q.z.im) > 1))) return 'phasors: ' + JSON.stringify(ph).slice(0, 200);
+        return w.querySelector('.sw-spin.on') ? 'the phasors turn' : '';
+      }, n);
+      if (bad) throw new Error(key + ': ' + bad);
+    }
+  }, 'body'],
   ['power network dialog', async (pg) => { await power(pg, RLAC); await click(pg, '#pwNet'); }, '#modal'],
   // three-phase: a Y load R = 40 Ω + X = 30 Ω (P = √3·U·I·cos φ = 2560 W), a motor 4 kW η 85 % cos φ 0.82, a bank
   // of 2 kvar; a network of 220/380 V 60 Hz then: the source follows, the plate of the motor does not

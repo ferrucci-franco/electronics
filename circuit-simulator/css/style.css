@@ -882,6 +882,8 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
   .sw-tri, .sw-popt{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; flex:0 0 auto}
   .sw-tri::-webkit-scrollbar, .sw-popt::-webkit-scrollbar{display:none}
   .sw-tri > *, .sw-popt > *{flex:0 0 auto}
+  /* (many phasors: their list keeps to two rows and a half and scrolls, the room is for the drawing) */
+  .swmon:has(.sw-p:not([hidden])) .sw-legend{max-height:58px; overflow-y:auto; flex:0 0 auto}
 }
 .sw-slope{color:var(--muted)}
 /* the equation of each curve in terms of the inputs (superposition, in the present region) */

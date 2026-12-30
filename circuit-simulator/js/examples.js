@@ -24,6 +24,8 @@
       const id = (name) => comps.find(c => c.name === name).id;
       out.sweep = { x: spec.sw.x ? { id: id(spec.sw.x[0]), key: spec.sw.x[1], from: spec.sw.x[2], to: spec.sw.x[3], log: false } : null, ys: spec.sw.y.map(([name, q], c) => ({ id: id(name), q, c })) };
       if (spec.sw.t) out.sweep.t = 1;
+      // (an electrotechnics sheet: the views shown, « t » time, « p » phasors, « r » triangles; js/sweep.js)
+      if (spec.sw.pv) out.sweep.pv = spec.sw.pv;
     }
     // capacitors, inductors: steady state rather than transient (ss), the length of time shown (tz, tzs)
     if (spec.sim) out.sim = Object.assign({}, spec.sim);
@@ -925,14 +927,16 @@
       s: Object.assign({
         c: [['src3', 'G1', 0, 0, 0], ['load3', 'Z1', 20, 0, 0, { conn: 'Y', zt: 'RL', R: 40, L: 0.0954930 }]],
         w: [[[3, -3], [17, -3]], [[3, -1], [17, -1]], [[3, 1], [17, 1]], [[3, 3], [17, 3]]],
+        // (it opens with its phasors: the three voltages and the three currents of the load)
+        sw: { y: [['Z1', 'V1'], ['Z1', 'V2'], ['Z1', 'V3'], ['Z1', 'I1'], ['Z1', 'I2'], ['Z1', 'I3']], t: 1, pv: 'p' },
         tn: [[-2, 6.5, 320, { fr: 'Étoile équilibrée', en: 'Balanced star', es: 'Estrella equilibrada' }, {
           fr: 'En étoile, chaque branche ($Z = \\sqrt{40^2 + 30^2} = 50\\ \\Omega$, $\\cos\\varphi = 0{,}8$) est entre une phase et le neutre : elle voit la tension simple $V = U/\\sqrt{3} \\approx 231\\ \\text{V}$.\n$$ I = \\frac{V}{Z} \\approx 4{,}62\\ \\text{A} $$\n$$ P = \\sqrt{3}\\,U I \\cos\\varphi \\approx 2{,}56\\ \\text{kW} $$\net $Q = \\sqrt{3}\\,U I \\sin\\varphi \\approx 1{,}92\\ \\text{kvar}$. Les trois courants, égaux et décalés de 120°, ont une somme nulle : le neutre ne porte rien.',
           en: 'In star, each branch ($Z = \\sqrt{40^2 + 30^2} = 50\\ \\Omega$, $\\cos\\varphi = 0.8$) is between a phase and the neutral: it sees the phase voltage $V = U/\\sqrt{3} \\approx 231\\ \\text{V}$.\n$$ I = \\frac{V}{Z} \\approx 4.62\\ \\text{A} $$\n$$ P = \\sqrt{3}\\,U I \\cos\\varphi \\approx 2.56\\ \\text{kW} $$\nand $Q = \\sqrt{3}\\,U I \\sin\\varphi \\approx 1.92\\ \\text{kvar}$. The three currents, equal and 120° apart, add up to zero: the neutral carries nothing.',
           es: 'En estrella, cada rama ($Z = \\sqrt{40^2 + 30^2} = 50\\ \\Omega$, $\\cos\\varphi = 0{,}8$) está entre una fase y el neutro: ve la tensión de fase $V = U/\\sqrt{3} \\approx 231\\ \\text{V}$.\n$$ I = \\frac{V}{Z} \\approx 4{,}62\\ \\text{A} $$\n$$ P = \\sqrt{3}\\,U I \\cos\\varphi \\approx 2{,}56\\ \\text{kW} $$\ny $Q = \\sqrt{3}\\,U I \\sin\\varphi \\approx 1{,}92\\ \\text{kvar}$. Las tres corrientes, iguales y desfasadas 120°, suman cero: el neutro no lleva nada.' }],
         [14, 6.5, 260, TRY, {
-          fr: '- Sélectionnez la charge : avec le bouton oscilloscope, la vue **Phaseurs** des tracés montre les trois courants à 120°.\n- Supprimez le fil de neutre : rien ne change, la charge est équilibrée.\n- Comparez avec la même charge en triangle : trois fois plus de puissance.',
-          en: '- Select the load: with the oscilloscope button, the **Phasors** view of the plots shows the three currents 120° apart.\n- Delete the neutral wire: nothing changes, the load is balanced.\n- Compare with the same load in delta: three times the power.',
-          es: '- Seleccione la carga: con el botón del osciloscopio, la vista **Fasores** de los gráficos muestra las tres corrientes a 120°.\n- Borre el cable de neutro: nada cambia, la carga está equilibrada.\n- Compare con la misma carga en triángulo: el triple de potencia.' }, 1]]
+          fr: '- Les **phaseurs** des tracés : trois tensions à 120°, et chaque courant en retard de 36,9° sur la sienne ($\\cos\\varphi = 0{,}8$). Le bouton **Temporel** ajoute les courbes.\n- Supprimez le fil de neutre : rien ne change, la charge est équilibrée.\n- Comparez avec la même charge en triangle : trois fois plus de puissance.',
+          en: '- The **phasors** of the plots: three voltages 120° apart, and each current 36.9° behind its own ($\\cos\\varphi = 0.8$). The **Time** button adds the curves.\n- Delete the neutral wire: nothing changes, the load is balanced.\n- Compare with the same load in delta: three times the power.',
+          es: '- Los **fasores** de los gráficos: tres tensiones a 120°, y cada corriente atrasada 36,9° respecto de la suya ($\\cos\\varphi = 0{,}8$). El botón **Temporal** agrega las curvas.\n- Borre el cable de neutro: nada cambia, la carga está equilibrada.\n- Compare con la misma carga en triángulo: el triple de potencia.' }, 1]]
       }, PW)
     },
     pwdelta: {
@@ -941,14 +945,16 @@
       s: Object.assign({
         c: [['src3', 'G1', 0, 0, 0], ['load3', 'Z1', 20, 0, 0, { conn: 'D', zt: 'RL', R: 40, L: 0.0954930 }]],
         w: [[[3, -3], [17, -3]], [[3, -1], [17, -1]], [[3, 1], [17, 1]]],
+        // (it opens with its phasors: the voltages of the branches, their currents J and the line currents I)
+        sw: { y: [['Z1', 'U12'], ['Z1', 'U23'], ['Z1', 'U31'], ['Z1', 'J12'], ['Z1', 'J23'], ['Z1', 'J31'], ['Z1', 'I1'], ['Z1', 'I2'], ['Z1', 'I3']], t: 1, pv: 'p' },
         tn: [[-2, 6.5, 320, { fr: 'Couplage triangle', en: 'Delta connection', es: 'Conexión en triángulo' }, {
           fr: 'En triangle, chaque branche ($Z = 50\\ \\Omega$) est entre deux phases : elle voit la tension composée $U = 400\\ \\text{V}$ et porte $J = U/Z = 8\\ \\text{A}$. Le courant de ligne est la différence de deux courants de branche :\n$$ I = \\sqrt{3}\\,J \\approx 13{,}9\\ \\text{A} $$\n$$ P = 3 R J^2 = 7{,}68\\ \\text{kW} $$\nC\'est trois fois la puissance de l\'étoile : la tension de branche est $\\sqrt{3}$ fois plus grande, et $P$ varie comme son carré.',
           en: 'In delta, each branch ($Z = 50\\ \\Omega$) is between two phases: it sees the line voltage $U = 400\\ \\text{V}$ and carries $J = U/Z = 8\\ \\text{A}$. The line current is the difference of two branch currents:\n$$ I = \\sqrt{3}\\,J \\approx 13.9\\ \\text{A} $$\n$$ P = 3 R J^2 = 7.68\\ \\text{kW} $$\nThat is three times the power of the star: the branch voltage is $\\sqrt{3}$ times larger, and $P$ goes as its square.',
           es: 'En triángulo, cada rama ($Z = 50\\ \\Omega$) está entre dos fases: ve la tensión de línea $U = 400\\ \\text{V}$ y lleva $J = U/Z = 8\\ \\text{A}$. La corriente de línea es la diferencia de dos corrientes de rama:\n$$ I = \\sqrt{3}\\,J \\approx 13{,}9\\ \\text{A} $$\n$$ P = 3 R J^2 = 7{,}68\\ \\text{kW} $$\nEs el triple de la potencia de la estrella: la tensión de rama es $\\sqrt{3}$ veces mayor, y $P$ varía con su cuadrado.' }],
         [14, 6.5, 260, TRY, {
-          fr: '- Comparez les courants de ligne : 13,9 A ici, 4,62 A en étoile, soit trois fois moins.\n- Sélectionnez la charge : avec le bouton oscilloscope, la vue **Phaseurs** des tracés montre tensions et courants.\n- C\'est le principe du démarrage étoile-triangle d\'un moteur : en étoile, le courant de ligne est divisé par 3.',
-          en: '- Compare the line currents: 13.9 A here, 4.62 A in star, three times less.\n- Select the load: with the oscilloscope button, the **Phasors** view of the plots shows voltages and currents.\n- This is the idea behind the star-delta starting of a motor: in star the line current is divided by 3.',
-          es: '- Compare las corrientes de línea: 13,9 A aquí, 4,62 A en estrella, tres veces menos.\n- Seleccione la carga: con el botón del osciloscopio, la vista **Fasores** de los gráficos muestra tensiones y corrientes.\n- Es el principio del arranque estrella-triángulo de un motor: en estrella la corriente de línea se divide por 3.' }, 1]]
+          fr: '- Comparez les courants de ligne : 13,9 A ici, 4,62 A en étoile, soit trois fois moins.\n- Les **phaseurs** des tracés : chaque courant de branche $J$ en retard de 36,9° sur sa tension $U$ ; chaque courant de ligne $I$, $\\sqrt{3}$ fois plus long, 30° derrière.\n- C\'est le principe du démarrage étoile-triangle d\'un moteur : en étoile, le courant de ligne est divisé par 3.',
+          en: '- Compare the line currents: 13.9 A here, 4.62 A in star, three times less.\n- The **phasors** of the plots: each branch current $J$ 36.9° behind its voltage $U$; each line current $I$, $\\sqrt{3}$ times longer, 30° further behind.\n- This is the idea behind the star-delta starting of a motor: in star the line current is divided by 3.',
+          es: '- Compare las corrientes de línea: 13,9 A aquí, 4,62 A en estrella, tres veces menos.\n- Los **fasores** de los gráficos: cada corriente de rama $J$ atrasada 36,9° respecto de su tensión $U$; cada corriente de línea $I$, $\\sqrt{3}$ veces más larga, 30° más atrás.\n- Es el principio del arranque estrella-triángulo de un motor: en estrella la corriente de línea se divide por 3.' }, 1]]
       }, PW)
     },
     pwunbal: {
