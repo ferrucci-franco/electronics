@@ -926,7 +926,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('report: printed alone, under the name of the diagram, then the app is back', r.print && r.print.cls && /^Masa/.test(r.print.title) && r.print.pages >= 2 && r.after.join() === 'true,0,false', r);
   }
   // ---- the report as a piece of work to hand in (js/paper.js): title and names, answers written in an editor, several diagrams
-  { await ev(() => localStorage.removeItem('bq.tabs')); await pg.goto(URL + '?lang=es'); await pg.waitForTimeout(600);
+  // (the diagrams are saved 300 ms after a change: on a slow machine that fell after the removal, and the tabs of the check before came back)
+  { await wait(400); await ev(() => localStorage.removeItem('bq.tabs')); await pg.goto(URL + '?lang=es'); await pg.waitForTimeout(600);
     await ev(() => { const A = BQ.app; A.setLang('es'); for (const id of ['pendule', 'chocmur']) A.newTab(BQ.examples.list().find((e) => e.id === id).build()); A.action('report'); });
     await pg.check('#ppHead'); await pg.fill('#ppTitle', 'Devoir 2'); await pg.fill('#ppNames', 'Ana y Luis');
     await pg.check('#ppAns'); await pg.check('#ppMulti'); await pg.check('[data-pptab="1"]');
