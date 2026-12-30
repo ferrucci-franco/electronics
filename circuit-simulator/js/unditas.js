@@ -82,8 +82,8 @@
   }
   /** Opened in a tab that cannot be shown from here: a line that goes away in two seconds would be missed. */
   function elsewhere(name) {
-    BQ.app.modal(`<div class="mhead" data-und="there"><h2>${esc(t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
-      <p>${esc(t('und_there', name))}</p><p class="muted">${esc(t('und_goto'))}</p>
+    BQ.app.modal(`<div class="mhead" data-und="there"><h2>${esc(t('und_sent'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+      <p>${esc(t('und_there'))}</p><p class="muted">${esc(name)}</p>
       <div class="mrow2 end"><button class="btn pri" data-act="closemodal">${esc(t('und_close'))}</button></div>`);
   }
   U.elsewhere = elsewhere;                                          // (tests/layout.check.js looks at it)
