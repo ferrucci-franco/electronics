@@ -238,7 +238,8 @@
       settings: () => openModal(t('set_title'), settingsForm())
     };
     act.report = () => root.BQ.paper.open();
-    act.csv = () => ui.exportCSV();
+    DCS.export.init(app, ui);
+    act.csv = () => ui.exportCurves();
     // « Open in unditas »: the same curves, sent to a tab of unditas (js/unditas.js); those of a sweep are one signal
     // each, the value that varies among them: unditas draws one against the other,
     // and a small window says how BEFORE its tab opens (what this page says after that is not seen)
@@ -933,7 +934,7 @@
         pins.push({ win, redraw });
         // (in its title bar: detach it from there, attach it again)
         const b = win._pop = document.createElement('button');
-        b.type = 'button'; b.className = 'btn sw-pop'; b.hidden = true;
+        b.type = 'button'; b.className = 'btn sw-pop sw-w'; b.hidden = true;
         b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 4.500H6A1.500 1.500 0 0 0 4.500 6v12A1.500 1.500 0 0 0 6 19.500h12a1.500 1.500 0 0 0 1.500-1.500v-4"/><path d="M14 4.500h5.500V10M19.500 4.500 11.500 12.500"/></svg>';
         b.addEventListener('click', () => ui.setLayout('float'));
         const hd = win.querySelector('.mon-head'); hd.insertBefore(b, hd.lastElementChild);
@@ -995,6 +996,9 @@
         if (k === 'float' && was0 === 'float') k = app.LS.get('dcs.plotBack') || 'side';
         if (!ui.hasPlots()) {
           app.LS.set('dcs.plotPos', k);
+          // (a plot that was closed comes back, there)
+          if (app.digital()) { if (!app.circuit.chrono) { app.digSet('chrono', 1); return; } }
+          else if (ui.plotBack && ui.plotBack()) return;
           ui.syncLayout();
           app.toast(app.tp(app.digital() ? 'lay_noplot_d' : app.power() ? 'lay_noplot_p' : 'lay_noplot'));
           return;
@@ -1007,21 +1011,17 @@
       new MutationObserver(() => ui.placePlots()).observe(side, { attributes: true, attributeFilter: ['class'] });
       (DOCK.addEventListener ? DOCK.addEventListener('change', () => ui.placePlots()) : DOCK.addListener(() => ui.placePlots()));
       window.addEventListener('resize', apply);
-      // the height of the plots in their place: beside the circuit, as tall as a plot needs (about square), the
-      // equations under them
+      // the height of the plots in their place: beside the circuit they take all of it (asked by Franco); the equations
+      // under them stay in sight, up to a third of the column
       ui.sizePinned = function () {
         const swin = ui.sweep && ui.sweep.win;
         if (!swin || !swin.classList.contains('pinned') || !appEl.classList.contains('plot-pinned')) return false;
         if (ui.plotPos() === 'bottom') return false;      // (all the height there is: the style sheet does it)
         const pc = swin.querySelector('.mon-cv'), eq = swin.querySelector('.sw-eq'), before = pc.style.height;
-        const ww = pdock.clientWidth, minH = swin._pref(ww).minH;
+        const minH = swin._pref(pdock.clientWidth).minH;
         pc.style.height = minH + 'px';
-        const chrome = swin.scrollHeight - minH - (eq && !eq.hidden ? eq.offsetHeight : 0);
-        const rowsN = swin._nplots() === 3 ? (ww >= 520 ? 2 : 3) : 1;
-        // (voltages, currents and powers one under the other: each its plot)
-        const nst = swin._nplots() === 3 ? 1 : swin._nstack();
-        const want = nst > 1 ? nst * 0.62 * ww + (nst - 1) * 6 : (rowsN === 2 ? 0.75 : rowsN === 3 ? 2.4 : 0.95) * ww;
-        pc.style.height = Math.round(Math.max(minH, Math.min(pdock.clientHeight - chrome - 8, want))) + 'px';
+        const eqH = eq && !eq.hidden ? eq.offsetHeight : 0, chrome = swin.scrollHeight - minH - eqH;
+        pc.style.height = Math.round(Math.max(minH, pdock.clientHeight - chrome - Math.min(eqH, pdock.clientHeight / 3) - 8)) + 'px';
         return pc.style.height !== before;
       };
       // the edge on the side of the circuit changes the width, or the height (kept)

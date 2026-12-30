@@ -358,13 +358,15 @@
     win.hidden = true;
     const head = el('div', 'mon-head');
     const title = el('span', 'mon-title');
-    const csvB = btn('CSV', () => exportCSV(), 'sw-csv');
+    // the curves as a file: CSV, PNG or SVG (js/export.js); always in the header
+    const csvB = btn('<svg viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M4.500 15.500V18a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.500"/></svg>', () => ui.exportCurves(), 'sw-csv');
     // the same quantities against time (two periods), next to the transfer plot or under it
     const timeB = btn('<span class="sw-ti">∿</span> t', () => { const s = sw(); if (!s || !s.x) return; app.checkpoint(); if (s.t) delete s.t; else s.t = 1; app.commit(); }, 'sw-time');
     // the rows of settings (what varies, range, family, regions) are put away: more room for the plots
     const compactOn = () => { const v = app.LS.get('dcs.swCompact'); return v === '1' || v === '0' ? v === '1' : stage.clientWidth < 640 || stage.clientHeight < 440; };
     const setB = btn('<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>', () => { app.LS.set('dcs.swCompact', compactOn() ? '0' : '1'); update(false); rearrange(); }, 'sw-set');
-    const closeB = btn('✕', () => { app.checkpoint(); delete app.circuit.sweep; stopPick(); setMax(false); app.commit(); });
+    // (closed, the plot is only put away, with all its settings: ui.plotBack shows it again; asked by Franco, 30/12/2026)
+    const closeB = btn('✕', () => { const s = sw(); if (!s) return; app.checkpoint(); if (s.x || s.t) s.off = 1; else delete app.circuit.sweep; stopPick(); setMax(false); app.commit(); });
     // maximize: the window over the whole circuit area (everything keeps working: cursor, limits, family)
     const maxB = btn('⤢', () => setMax(!win.classList.contains('max')));
     function setMax(on) {
@@ -383,6 +385,7 @@
     // the length of time the plot against time shows: twice as much, half as much
     const tzOut = btn('<svg viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>', () => app.simZoom(1), 'sw-tz');
     const tzIn = btn('<svg viewBox="0 0 24 24"><path d="M3 12h6M21 12h-6M6 8l4 4-4 4M18 8l-4 4 4 4"/></svg>', () => app.simZoom(-1), 'sw-tz');
+    for (const b of [maxB, ghostB, closeB]) b.classList.add('sw-w');
     ghostB.title = tp('mon_ghost');
     /* the levels of the curves in the periodic steady state: a dashed line at the mean of a power (P) and at the
      * RMS value of a voltage or a current, one per curve in its colour (by default on the electrotechnics
@@ -392,7 +395,7 @@
     const lvB = btn('<span class="sw-lv">x̄</span>', () => { const s = sw(); if (!s) return; s.lv = !levelsOn(s); lvB.classList.toggle('on', s.lv); draw(); }, 'sw-lvb');
     // the cursors A and B on the curves (js/cursors.js): against time when there is a plot against time, else on the sweep
     const curB = btn('<b class="ab">A|B</b>', () => cursors.toggle(), 'sw-cur');
-    head.appendChild(title); head.appendChild(curB); head.appendChild(lvB); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
+    head.appendChild(title); head.appendChild(curB); head.appendChild(lvB); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(csvB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
     const xrow = el('div', 'sw-x');
     const orow = el('div', 'sw-x sw-opt');
     const legend = el('div', 'sw-legend');
@@ -518,7 +521,14 @@
     let tdata = null, tKey = '', tFull = false, tspec = null, tRaf = 0, tIdle = 0, yWin = null;
     let yHold = {};   // (the vertical range of each plot against time, by unit, kept during a transient)
     const span = () => app.sim.viewSpan();
-    const sw = () => app.circuit.sweep || null;
+    // (sweep.off: a plot that was closed, kept with the circuit; a new curve takes its place)
+    const sw = () => (app.circuit.sweep && !app.circuit.sweep.off ? app.circuit.sweep : null);
+    let kept = null;
+    ui.plotKept = () => { const s = app.circuit.sweep; return !!(s && s.off && s.ys.some(y => !y.id || app.circuit.comps.some(c => c.id === y.id))); };
+    // on a smaller screen, without the buttons for the place of the plots: a button over the circuit shows it again
+    const showB = document.getElementById('plotShow');
+    showB.addEventListener('click', () => ui.plotBack());
+    ui.plotBack = () => { if (!ui.plotKept()) return false; app.checkpoint(); delete app.circuit.sweep.off; app.commit(); return !win.hidden; };
     const compById = (id) => app.circuit.comps.find(c => c.id === id) || null;
     const xcomp = () => { const s = sw(); return s && s.x ? compById(s.x.id) : null; };
     const xparam = () => { const s = sw(), c = xcomp(); return c ? params(c, app.circuit).find(p => p.key === s.x.key) || null : null; };
@@ -585,7 +595,8 @@
       y.c = ci;
       s.ys.push(y);
       timeFirst();
-      const fresh = !app.circuit.sweep;
+      const fresh = !sw();
+      if (fresh) kept = app.circuit.sweep || null;   // (a closed plot, back if this one is given up)
       app.circuit.sweep = s;
       // the axis takes the unit of the curve just added, so that it is seen (the others wait in the legend)
       const cv = curve(y, app.circuit, app.net);
@@ -655,7 +666,7 @@
     function stopPick() { picking = null; app.sweepPicking = false; banner.hidden = true; }
     function cancelPick() {
       const s = sw();
-      if (s && !s.x && !s.t) { stopPick(); app.checkpoint(); delete app.circuit.sweep; app.commit(); return; }   // nothing to plot yet: no sweep
+      if (s && !s.x && !s.t) { stopPick(); app.checkpoint(); if (kept && kept.off) app.circuit.sweep = kept; else delete app.circuit.sweep; app.commit(); return; }   // nothing to plot yet: no sweep
       stopPick(); update(false);
     }
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && picking && !banner.hidden) { e.stopPropagation(); cancelPick(); } }, true);
@@ -769,12 +780,10 @@
       const s = sw(), c = xcomp();
       xrow.innerHTML = ''; orow.innerHTML = '';
       if (!s) return;
-      const csv = () => { csvB.title = tp('sw_csv'); K(csvB, 'csv'); const sp = el('span', 'sw-grow'); return [sp, csvB]; };
       if (!c || picking === 'x') {
         if (s.t) {
           // (the oscilloscope shows time only: a transfer plot is opened from its own button, «Plot against a value»)
           zonesSel(xrow);
-          for (const e of csv()) xrow.appendChild(e);
           return;
         }
         xrow.appendChild(el('span', 'sw-ask', esc(t('sw_pick'))));
@@ -853,7 +862,6 @@
       }
       // regions
       if (!(fc && fp) && picking !== 'f') zonesSel(orow);
-      for (const e of csv()) orow.appendChild(e);
     }
     // the component whose regions are shaded, chosen in a list
     function zonesSel(row) {
@@ -903,7 +911,7 @@
         const swatch = fam ? `<i class="sw ln${dashIdx(s, y)}" style="border-color:var(--fg)"></i>` : `<i class="sw" style="background:${DCS.iv.slot(y.c)}"></i>`;
         const nm = el('span', 'sw-name', swatch + sub(cvv.name));
         it.appendChild(nm);
-        const x = btn('✕', () => { const s2 = sw(); if (!s2 || !s2.ys[j]) return; app.checkpoint(); s2.ys.splice(j, 1); if (!s2.ys.length) delete app.circuit.sweep; app.commit(); }, 'sw-del');
+        const x = btn('✕', () => { const s2 = sw(); if (!s2 || !s2.ys[j]) return; app.checkpoint(); if (s2.ys.length > 1) s2.ys.splice(j, 1); else if (s2.x || s2.t) s2.off = 1; else delete app.circuit.sweep; app.commit(); }, 'sw-del');
         x.title = tp('sw_remove');
         it.appendChild(x);
         legend.appendChild(it);
@@ -942,11 +950,22 @@
       ui.placePlots();
       if (shown && win.hidden) rearrange();   // (gone: the other windows and the circuit take the room)
     }
+    // a title that the buttons would cut takes the first row, with the buttons of the window; the tools go under it
+    let rowsKey = '', headW = 0;
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const w = head.clientWidth; if (w && w !== headW) { headW = w; headRows(); } }).observe(head);
+    function headRows() {
+      const key = headW + ' ' + title.dataset.h + ' ' + Array.from(head.children, b => (b.hidden ? 0 : 1)).join('');
+      if (key === rowsKey) return;
+      rowsKey = key;
+      head.classList.remove('two');
+      if (title.clientWidth && title.scrollWidth > title.clientWidth + 1) head.classList.add('two');
+    }
     function titleOf(s, cvs) {
       const c = xcomp();
       const names = cvs.filter(q => q && (stack || q.u === axisU)).map(q => sub(q.name));
       const th = (names.length ? names.join(', ') : esc(t('sw_title'))) + ' <span class="sw-vs">' + esc(t('sw_vs')) + '</span> ' + (c ? sub(paramName(c, s.x.key)) : '<i>t</i>');
       if (title.dataset.h !== th) { title.dataset.h = th; title.innerHTML = th; }
+      headRows();
     }
     // the title and the legend again (the window maximised or restored: one plot for each unit, or one plot)
     function heading() {
@@ -961,6 +980,7 @@
       if (!s || hidden) {
         // (a live refresh, e.g. a varying source running, leaves the menu of what to measure open)
         win.hidden = true; banner.hidden = true;
+        showB.hidden = hidden || !ui.plotKept() || ui.isDocked();
         if (!live || hidden) closeMenu();
         if (!s && app.sweepPicking) stopPick();
         return;
@@ -982,12 +1002,13 @@
       }
       banner.hidden = true;
       const wasHidden = win.hidden, was = rows + '|' + both + '|' + win.classList.contains('compact');
-      win.hidden = false;
+      win.hidden = false; showB.hidden = true;
       layoutPlots();
       // (shown, or its plots changed: the windows are arranged again, clear of each other and of the circuit)
       if (wasHidden || was !== rows + '|' + both + '|' + win.classList.contains('compact')) rearrange();
       closeB.title = tp('close'); maxB.title = tp(win.classList.contains('max') ? 'sw_restore' : 'iv_expand');
       setB.title = tp('sw_settings');
+      csvB.title = tp('exp_title'); csvB.setAttribute('aria-label', csvB.title);
       // (∿ t: only when the value that varies on the plot is a source that varies in time)
       timeB.hidden = !(s.x && inputComp(s));
       timeB.classList.toggle('on', !!s.t); timeB.title = tp('sw_time_tip');
@@ -1428,7 +1449,7 @@
           if (st && zset[st]) {
             const a = k0 === 0 ? pw.v0 : (lg ? Math.sqrt(xs[k0 - 1] * xs[k0]) : (xs[k0 - 1] + xs[k0]) / 2);
             const b = k === xs.length ? pw.v1 : (lg ? Math.sqrt(xs[k - 1] * xs[k]) : (xs[k - 1] + xs[k]) / 2);
-            regions.push({ v0: Math.min(a, b), v1: Math.max(a, b), i0: pw.i0, i1: pw.i1, color: colOf(zset[st][1]) });
+            regions.push({ v0: Math.min(a, b), v1: Math.max(a, b), i0: pw.i0, i1: pw.i1, color: colOf(zset[st][1]), label: zc.name + ' ' + t(zset[st][0]) });
           }
           k0 = k;
         }
@@ -1546,7 +1567,7 @@
         for (let k = 1; k <= ts.length; k++) {
           if (k < ts.length && zs[k] === zs[k0]) continue;
           const st = zs[k0];
-          if (st && zset[st]) regions.push({ v0: k0 === 0 ? 0 : (ts[k0 - 1] + ts[k0]) / 2, v1: k === ts.length ? tdata.span : (ts[k - 1] + ts[k]) / 2, i0: yw.i0, i1: yw.i1, color: colOf(zset[st][1]) });
+          if (st && zset[st]) regions.push({ v0: k0 === 0 ? 0 : (ts[k0 - 1] + ts[k0]) / 2, v1: k === ts.length ? tdata.span : (ts[k - 1] + ts[k]) / 2, i0: yw.i0, i1: yw.i1, color: colOf(zset[st][1]), label: zc.name + ' ' + t(zset[st][0]) });
           k0 = k;
         }
       }
@@ -1671,41 +1692,58 @@
       return best;
     }
 
-    /** The curves against time as the shared writer (js/csv.js) wants them, at a constant step. */
-    function timeCSV() {
-      const s = sw(); if (!s || !tdata) return null;
-      const D = tdata.full || tdata, on = s.ys.map((y, j) => ({ q: curve(y, app.circuit, app.net), y: D.ys[j] })).filter((o) => o.q && o.y);
-      if (!on.length || D.ts.length < 2) return null;
-      const e = DCS.cursors.even(D.ts, on.map((o) => o.y), tdata.span);
-      return root.BQ.csv.text({ signals: on.map((o, k) => ({ name: o.q.name.replace(/_/g, ''), unit: o.q.u, idx: k })), res: { t: e.t, Y: e.Y } });
+    /* The files (CSV, unditas) hold every quantity of the circuit, not only those plotted (asked by Franco). A column is
+     * « C1.V [V] », « C1.I [A] »: unditas reads what stands before the dot as an object, and shows each component with
+     * its own signals; the voltages of the nodes are together in the object « Nodes ». */
+    const plainName = (n) => String(n).replace(/_/g, '').replace(/\./g, '·');
+    const objectName = (n) => { const q = plainName(n).trim() || '?'; return /[\p{L}\p{N}_\])]$/u.test(q) ? q : q + '_'; };   // (a dot separates only after a letter, a digit or a bracket)
+    function allCurves() {
+      const list = [];
+      for (const c of app.circuit.comps) for (const q of quantities(c)) list.push({ y: { id: c.id, q: q.q }, u: q.u, name: objectName(c.name || c.type) + '.' + plainName(q.name.replace(' (' + c.name + ')', '').replace('_' + c.name, '')) });
+      if (app.net) app.net.nodes.forEach((nd, k) => { const p = k && nd.points[0]; if (p) list.push({ y: { n: [p.x, p.y] }, u: 'V', name: objectName(tp('exp_nodes')) + '.' + plainName('V' + nd.name) }); });
+      // (the current of a wire has no component: only those plotted)
+      const s = sw();
+      for (const y of (s && s.ys) || []) if (y.wi) { const q = curve(y, app.circuit, app.net); if (q) list.push({ y, u: q.u, name: plainName(q.name) }); }
+      return list;
     }
-    /** The curves of the sweep: the value that varies, then one column per curve; with a family, per curve and value. */
+    const some = (ys) => { for (let k = 0; k < ys.length; k++) if (isFinite(ys[k])) return true; return false; };
+    /** Against time, at a constant step. */
+    function timeCSV() {
+      const L = allCurves(), q = Object.assign({}, sw() || {}, { ys: L.map((o) => o.y), t: 1 }), d = app.sim.active ? simData(q) : safeTime(q, NT);
+      if (!d) return null;
+      const D = d.full || d, on = L.map((o, j) => ({ o, y: D.ys[j] })).filter((e) => e.y && some(e.y));
+      if (!on.length || D.ts.length < 2) return null;
+      const e = DCS.cursors.even(D.ts, on.map((o) => o.y), d.span);
+      return root.BQ.csv.text({ signals: on.map(({ o }, k) => ({ name: o.name, unit: o.u, idx: k })), res: { t: e.t, Y: e.Y } });
+    }
+    /** Against a value (DC sweep): this value, then every quantity; with a family, one object per value of it, « RC = 1000 Ω ». */
     function sweepCSV() {
-      const s = sw(), c = xcomp(), p = xparam(), fc = fcomp(), fp = fparam();
-      // while a source varies the plot has fewer points: the file is worked out with all of them, at this instant
-      const full = !data || dataFull ? data : safeRun(s, s.f ? NFAM : NPTS);
+      const s = sw(), c = xcomp(), p = xparam(), fc = fcomp(), fp = fparam(), L = allCurves();
+      const full = safeRun(Object.assign({}, s, { ys: L.map((o) => o.y) }), s.f ? NFAM : NPTS);
       if (!full) return null;
-      const cvs = s.ys.map(y => curve(y, app.circuit, app.net));
-      const plain = (n, u) => n.replace(/_/g, '') + (u ? ' [' + u + ']' : '');
-      const row = (vs) => vs.map(v => (isFinite(v) ? Number(v.toPrecision(8)) : '')).join(',');
-      const cols = [plain(paramName(c, s.x.key), p.unit)], xs = full.runs[0].xs, colsData = [];
-      for (const r of full.runs) {
-        const tag = r.fv !== null && fc ? ' (' + plain(paramName(fc, s.f.key), '') + ' = ' + fmt(r.fv, fp.unit) + ')' : '';
-        cvs.forEach((q, j) => {
-          if (!q) return;
-          cols.push(plain(q.name + tag, q.u)); colsData.push(r.ys[j]);
-          if (r.back && r.back[j]) { cols.push(plain(q.name + ' ←' + tag, q.u)); colsData.push(r.back[j]); }
-        });
-      }
-      const lines = [cols.map(x => '"' + x.replace(/"/g, '') + '"').join(',')];
-      for (let k = 0; k < xs.length; k++) lines.push(row([xs[k]].concat(colsData.map(ys => ys[k]))));
+      const head = (n, u) => '"' + (n + (u ? ' [' + u + ']' : '')).replace(/"/g, '') + '"';
+      const num = (v) => (isFinite(v) ? String(Number(v.toPrecision(8))) : '');
+      const obj = fc && full.runs[0].fv !== null ? root.BQ.csv.objects(plainName(paramName(fc, s.f.key)), full.runs.map((r) => r.fv), fp.unit) : null;
+      const names = new Map(), cols = [], ys = [], xs = full.runs[0].xs;
+      const put = (n, u, y) => { const k = (names.get(n) || 0) + 1; names.set(n, k); cols.push(head(k > 1 ? n + '_' + k : n, u)); ys.push(y); };
+      full.runs.forEach((r, i) => L.forEach((o, j) => {
+        if (!some(r.ys[j])) return;
+        const n = (obj ? obj[i] + '.' : '') + o.name;
+        put(n, o.u, r.ys[j]);
+        if (r.back && r.back[j]) put(n + ' ←', o.u, r.back[j]);
+      }));
+      if (!cols.length) return null;
+      const lines = [[head(plainName(paramName(c, s.x.key)), p.unit)].concat(cols).join(',')];
+      for (let k = 0; k < xs.length; k++) lines.push(num(xs[k]) + ',' + ys.map((y) => num(y[k])).join(','));
       return lines.join('\r\n');
     }
-    /** { name, text, time } of the file of the curves shown, or null (said, with why, when `say`). */
+    /** Is there something to write: a sweep, or a circuit that lives in time (plotted or not). */
+    ui.hasCurves = () => !app.digital() && !(app.quizHidden && app.quizHidden()) && (!!(xcomp() && xparam()) || !!(app.timed() && span()));
+    /** { name, text, time, x } of the file of the curves, or null (said, when `say`). */
     ui.curvesFile = (say) => {
-      const s = sw(), time = !!s && !xcomp() && !!s.t, text = !s || win.hidden ? null : time ? timeCSV() : xcomp() ? sweepCSV() : null;
-      if (!text) { if (say) app.toast(tp('lay_noplot'), 4200); return null; }
-      return { name: app.fileName('csv', time ? '' : 'sweep'), text, time, x: xcomp() ? paramName(xcomp(), s.x.key).replace(/_/g, '') : 't' };
+      const x = !!(xcomp() && xparam()), text = !ui.hasCurves() ? null : x ? sweepCSV() : timeCSV();
+      if (!text) { if (say) app.toast(tp(app.digital() ? 'exp_no_d' : 'exp_no'), 4200); return null; }
+      return { name: app.fileName('csv', x ? 'sweep' : ''), text, time: !x, x: x ? plainName(paramName(xcomp(), sw().x.key)) : 't' };
     };
     // (« both »: the transfer plot and the curves against time; the file is the one of the sweep, as before)
     function exportCSV() {

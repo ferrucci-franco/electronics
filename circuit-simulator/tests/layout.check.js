@@ -954,6 +954,32 @@ const SCREENS = [
     const ok = await pg.evaluate(() => { const b = document.querySelector('#mbox [data-act=undcsv]'); return !!b && DCS.app.modalOpen(); });
     if (!ok) throw new Error('nothing said, and no file offered');
   }, '#mbox'],
+  // the curves as a file: the window with CSV, PNG and SVG; the file has every quantity, by component
+  ['export window', async (pg) => {
+    await sweepOf(pg, true);
+    await pg.evaluate(() => DCS.app.ui.cursors.toggle(false));
+    await pg.click('.swmon .sw-csv');
+    const r = await pg.evaluate(() => {
+      const f = DCS.app.ui.curvesFile(() => {}), first = f.text.split(/\r?\n/)[0], names = DCS.app.circuit.comps.filter((c) => c.type !== 'ground').map((c) => c.name);
+      return [document.querySelectorAll('#mbox .expk input[type=radio]').length || document.querySelectorAll('#mbox [name]').length, names.filter((n) => !first.includes(n + '.')).join(), /^<svg/.test(DCS.app.ui.plotPicture('svg').text || DCS.app.ui.plotPicture('svg'))];
+    });
+    if (r[0] < 3 || r[1] || !r[2]) throw new Error('formats, components missing in the file, picture: ' + JSON.stringify(r));
+  }, '#mbox'],
+  // a plot of a DC sweep that is closed is kept, also when the page is loaded again, and comes back whole
+  ['a closed sweep comes back', async (pg) => {
+    await sweepOf(pg, true);
+    const now = () => pg.evaluate(() => { const s = JSON.parse(JSON.stringify(DCS.app.circuit.sweep)); const off = !!s.off; delete s.off; return [off, !document.querySelector('.swmon').hidden, JSON.stringify([s.x.key, s.x.from, s.x.to, !!s.x.log, s.ys, s.f || null])]; });
+    const a = await now();
+    await pg.evaluate(() => DCS.app.ui.cursors.toggle(false));
+    await pg.evaluate(() => document.querySelector('.swmon .mon-head').lastElementChild.click());
+    const b = await now();
+    await pg.evaluate(() => { const o = DCS.app.parse ? DCS.app.parse(JSON.stringify(DCS.app.circuit)) : JSON.parse(JSON.stringify(DCS.app.circuit)); DCS.app.loadCircuit(o); });
+    const big = await pg.isVisible('#layCtl [data-lay=side]'), hint = await pg.isVisible('#plotShow');
+    await pg.click(big ? '#layCtl [data-lay=side]' : '#plotShow');
+    await pg.waitForTimeout(400);
+    const c = await now();
+    if (a[0] || !a[1] || !b[0] || b[1] || c[0] || !c[1] || c[2] !== a[2] || hint === big) throw new Error('open, closed, back: ' + JSON.stringify([a, b, c, big, hint]));
+  }, 'body'],
   // the report (PDF): its window, the editor of the notes, the pages of three kinds of sheet
   ['report window', async (pg) => { await example(pg, 'rlc'); await pg.evaluate(() => { DCS.app.openInTab(DCS.examples.get('divider'), 'two'); DCS.app.ui.menuAct.report(); }); await pg.waitForTimeout(200); if (!await pg.evaluate(() => [...document.querySelectorAll('#mbox .pp-in')].length === 3 && [...document.querySelectorAll('#mbox .pp-in')].every((e) => e.offsetHeight === 0))) throw new Error('the three parts are not folded'); }, '#mbox'],
   ['report window, everything ticked', async (pg) => { await aiTabs(pg); await example(pg, 'rlc'); await pg.evaluate(() => DCS.app.newTab()); await example(pg, 'divider'); await pg.evaluate(() => { DCS.app.ui.menuAct.report(); for (const k of ['ppHead', 'ppAns', 'ppMulti']) document.getElementById(k).click(); }); await pg.waitForTimeout(200); if (!await pg.evaluate(() => [...document.querySelectorAll('#mbox .pp-in')].every((e) => e.offsetHeight > 0))) throw new Error('a ticked part stays folded'); }, '#mbox'],

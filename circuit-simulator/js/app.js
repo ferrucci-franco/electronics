@@ -1681,6 +1681,7 @@
         .map((y, k) => Object.assign(y.n ? { n: [Math.round(y.n[0]), Math.round(y.n[1])] } : isWi(y) ? Object.assign({ wi: y.wi.map(v => Math.round(v)), nm: /^W\d{1,2}$/.test(y.nm) ? y.nm : 'W' + (k + 1) }, y.q === 'p' ? { q: 'p' } : {}) : { id: String(y.id), q: y.q }, { c: isFinite(y.c) ? Math.abs(Math.round(y.c)) % 8 : k }));
       const x = sw.x && ids.has(String(sw.x.id)) && typeof sw.x.key === 'string' && isFinite(sw.x.from) && isFinite(sw.x.to) ? { id: String(sw.x.id), key: sw.x.key, from: +sw.x.from, to: +sw.x.to, log: !!sw.x.log } : null;
       if (ys.length) clean.sweep = { x, ys };
+      if (ys.length && sw.off) clean.sweep.off = 1;   // (closed: kept, not shown)
       if (ys.length && sw.t) clean.sweep.t = 1;   // the plot against time
       if (ys.length && (sw.lv === true || sw.lv === false)) clean.sweep.lv = sw.lv;   // (its levels shown or not)
       const f = sw.f;
@@ -1739,7 +1740,7 @@
     const o = { v: 1, c: app.circuit.comps.map(c => [c.type, c.name, c.x, c.y, (c.rot || 0) + (c.diag ? 4 : 0), c.flip ? 1 : 0, props(c), c.refV, c.refI]), w: app.circuit.wires.map(w => [w.x1, w.y1, w.x2, w.y2]), n: (app.circuit.nodeNames || []).map(nn => (nn.tag ? [nn.x, nn.y, nn.name, 1] : [nn.x, nn.y, nn.name])) };
     // the DC sweep, with the components by their place in the list
     const sw = app.circuit.sweep;
-    if (sw) {
+    if (sw && !sw.off) {   // (a plot that is closed stays out of the link)
       const ix = (id) => app.circuit.comps.findIndex(c => c.id === id);
       o.s = { x: sw.x ? [ix(sw.x.id), sw.x.key, sw.x.from, sw.x.to, sw.x.log ? 1 : 0] : null, y: sw.ys.map(y => (y.n ? [y.n[0], y.n[1], y.c] : y.wi ? ['w'].concat(y.wi, [y.nm, y.c], y.q === 'p' ? [1] : []) : [ix(y.id), y.q, y.c])) };
       if (sw.f) o.s.f = [ix(sw.f.id), sw.f.key, sw.f.vals];

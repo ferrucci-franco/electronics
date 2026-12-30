@@ -820,5 +820,5 @@
     return out;
   }
 
-  DCS.iv = { waveWins, waveTimes, build, mount, analyse, trace, portSpec, nlNames, subHtml, draw, xInv, slot, PAD, TIGHT_T };
+  DCS.iv = { subText, regionColor, waveWins, waveTimes, build, mount, analyse, trace, portSpec, nlNames, subHtml, draw, xInv, slot, PAD, TIGHT_T };
 })(window);

@@ -128,7 +128,10 @@ canvas:focus{outline:none}
 /* the sources that vary (sine): pause / play the time; green while it runs, amber while paused */
 :root{--wave-run:#2b8a3e; --wave-run-bg:#e6f6ea; --wave-stop:#b35c00; --wave-stop-bg:#fff1dc}
 html.dark{--wave-run:#69db7c; --wave-run-bg:#13301d; --wave-stop:#ffb347; --wave-stop-bg:#3a2a12}
-.wave-chip[hidden]{display:none}
+.wave-chip[hidden], .plot-chip[hidden]{display:none}
+/* a plot that was closed, on a smaller screen: shown again */
+.plot-chip{color:var(--accent); border-color:var(--accent)}
+.plot-chip svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
 /* the simulation bar: from t = 0 again, transient / steady state, speed, the instant shown */
 .simbar{display:inline-flex; gap:6px; flex-wrap:wrap; pointer-events:none}
 .simbar[hidden], .simbar [hidden]{display:none}
@@ -620,6 +623,10 @@ html.dark{--selbar-bg:#3d6fe0; --selbar-border:#5b88f0; --selbar-shadow:0 8px 26
 html.layout-mobile .monitor.tmon{left:auto; right:6px; width:min(240px, calc(100% - 12px)); top:48px}
 .mon-head{display:flex; align-items:center; gap:4px; font-size:13px; font-weight:600; cursor:move; touch-action:none}
 .mon-title{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.mon-head.two{flex-wrap:wrap}
+.mon-head.two .mon-title{flex:1 0 calc(100% - 118px); width:0}
+.mon-head.two > .btn{order:3}
+.mon-head.two > .sw-w{order:1}
 .mon-head .btn{padding:2px 8px; min-height:26px; cursor:pointer}
 .mon-head .btn[hidden]{display:none}
 /* the narrowest phones: the buttons of the title closer together, so that the last one (✕) stays on the screen */
@@ -787,7 +794,6 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .swmon.compact .sw-x{display:none}
 .swmon.compact.one .sw-legend{display:none}
 .sw-x .sw-grow{flex:1 1 0}
-.sw-x .sw-csv{font-size:11.5px; color:var(--muted)}
 .swpick-t{grid-column:1 / -1; justify-self:start; margin-top:6px; padding:5px 12px; min-height:34px; cursor:pointer; font-weight:600; border-color:var(--accent); color:var(--accent)}
 .sw-read{font-size:12.5px; line-height:1.4; font-variant-numeric:tabular-nums}
 .sw-read:empty{display:none}
@@ -1412,3 +1418,14 @@ html.layout-mobile .pal-end{padding:0; gap:0}
   html.layout-mobile .pal-end .pal-find{padding:4px} html.layout-mobile .pal-end .pal-tog{min-width:0}
   .pal-kind button{padding:3px 6px; min-height:22px}
 }
+
+/* the window « Export » (js/export.js): what to save, as cards */
+#mbox .expk{display:grid; gap:8px; margin-top:12px}
+#mbox .expo{display:flex; gap:11px; align-items:flex-start; padding:10px 13px; border:1px solid var(--border); border-radius:10px; cursor:pointer}
+#mbox .expo:has(input:checked){border-color:var(--accent); background:color-mix(in srgb, var(--accent) 9%, transparent)}
+#mbox .expo.na{opacity:.5; cursor:default}
+#mbox .expo input{flex:none; width:18px; height:18px; margin:2px 0 0; accent-color:var(--accent)}
+#mbox .expo b{display:block; font-size:15px} #mbox .expo small{display:block; margin-top:1px; font-size:13px; line-height:1.35; color:var(--muted)}
+#mbox .expn{display:block; margin-top:14px; font-weight:600; font-size:14px} #mbox .expf{display:flex; align-items:center; gap:8px; margin-top:5px}
+#mbox .expf input{flex:1 1 auto; min-width:0; min-height:40px; padding:6px 11px; font:inherit; font-weight:400; font-size:16px; color:var(--fg); background:var(--bg); border:1px solid var(--border); border-radius:9px}
+#mbox .expf i{flex:none; min-width:36px; font-style:normal; font-weight:400; color:var(--muted)}
