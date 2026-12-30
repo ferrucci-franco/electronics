@@ -29,6 +29,8 @@
     d.wait = async (ms) => { let left = ms / st.speed; live(); while (left > 0) { const q = Math.min(40, left); await new Promise((r) => setTimeout(r, q)); live(); if (!st.paused) left -= q; } };
     d.until = async (f, ms) => { for (let i = 0; i < (ms || 8000) / 50; i++) { live(); if (f()) return true; await new Promise((r) => setTimeout(r, 50)); } throw new Error('demo: waited in vain for ' + f); };
     d.q = (s) => (typeof s === 'string' ? D.querySelector(s) : s);
+    /** A control pressed without the pointer (to set a chapter up): waited for, a slow machine draws it a moment later. */
+    d.hit = async (s) => { await d.until(() => d.q(s)); d.q(s).click(); };
     let ptr = D.getElementById('dmPtr');
     if (!ptr) { ptr = D.createElement('div'); ptr.id = 'dmPtr'; ptr.className = 'dm-ptr'; ptr.innerHTML = '<i></i><svg viewBox="0 0 24 24" width="30" height="30"><path d="M5 2.5v17l4.6-4.3 3 6.6 2.9-1.3-3-6.5h6.3z"/></svg>'; D.body.appendChild(ptr); ptr.style.transform = `translate(${FW * 0.55}px, ${FH * 0.45}px)`; }
     /** A place of the diagram, given in its own coordinates, on the screen. */
@@ -42,7 +44,7 @@
       const r = e.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 60), el: e };
     };
-    d.to = async (target, ms) => { const p = at(target); ms = ms || 620; ptr.style.transitionDuration = ms / st.speed + 'ms'; ptr.style.transform = `translate(${p.x}px, ${p.y}px)`; await d.wait(ms + 60); return p.el; };
+    d.to = async (target, ms) => { await d.until(() => { try { return typeof target === 'function' ? target() : d.q(target); } catch (e) { return null; } }); const p = at(target); ms = ms || 620; ptr.style.transitionDuration = ms / st.speed + 'ms'; ptr.style.transform = `translate(${p.x}px, ${p.y}px)`; await d.wait(ms + 60); return p.el; };
     d.press = async () => { ptr.classList.add('down'); await d.wait(170); ptr.classList.remove('down'); };
     /** Go there and press; a real control is clicked (o.fake: only shown). */
     d.click = async (target, o) => { o = o || {}; const e = await d.to(target, o.ms); await d.press(); if (e && !o.fake) e.click(); await d.wait(o.after == null ? 420 : o.after); return e; };
@@ -95,7 +97,8 @@
   const addInt = (d) => d.A.edit(d.tt('act_add'), () => { d.A.addBlock('integ', null, 260, 100); d.A.S.place = null; }, null, { hard: true });
   const wire = (d) => d.A.edit(d.tt('act_connect'), () => { const a = blockOf(d, (b) => b.type === 'src'), b = blockOf(d, (q) => q.type === 'integ'); d.A.S.connect = null; d.A.connect([a.id, 0], [b.id, 0]); });
   const msd = (d, c) => { const m = ex(d, 'msd'); if (c) m.params = m.params.replace(/^(c\s*=\s*)4/m, '$1' + c); d.A.load(m); };
-  const listTab = (d) => { d.q('#tabs [data-tab=params]').click(); d.q('[data-pview=liste]').click(); };
+  const listTab = async (d) => { await d.hit('#tabs [data-tab=params]'); await d.hit('[data-pview=liste]'); };
+  const phase = (d) => d.hit('#pTabs [data-ptab=phase]');
   const rowOf = (d, name) => [...d.D.querySelectorAll('#pbody .lrow')].find((r) => { const b = r.querySelector('.lnameb b'); return b && b.textContent === name; });
   const ANSWER = { title: 'dm_w_title', names: 'dm_w_names', h: 'dm_w_h', p: 'dm_w_p' };
 
@@ -128,13 +131,13 @@
       await d.wait(600);
       d.A.edit(d.tt('act_edit'), (m) => { (m || d.A.S.model).sweep.on = false; }, null, { hard: true });
     } },
-    { id: 'c4', setup: (d) => { msd(d, 1); listTab(d); }, play: async (d) => {
+    { id: 'c4', setup: async (d) => { msd(d, 1); await listTab(d); }, play: async (d) => {
       await d.step('f1', async () => { await d.click('#pTabs [data-ptab=phase]'); await d.wait(600); await d.to('#gP', 900); });
       await d.step('f2', async () => { await d.click('#plOn'); await d.click('#player [data-pl=reset]'); await d.click('#player [data-pl=play]'); await d.to('#gP', 800); await d.wait(5200); });
-      if (d.A.S.playing) d.q('#player [data-pl=play]').click();
-      d.q('#plOn').click();
+      if (d.A.S.playing) await d.hit('#player [data-pl=play]');
+      await d.hit('#plOn');
     } },
-    { id: 'c5', setup: (d) => { msd(d, 1); listTab(d); d.q('#pTabs [data-ptab=phase]').click(); }, play: async (d) => {
+    { id: 'c5', setup: async (d) => { msd(d, 1); await listTab(d); await phase(d); }, play: async (d) => {
       await d.step('r1', async () => { await d.click('.menub'); await d.click('#menu [data-act=report]'); });
       await d.step('r2', async () => { await d.click('#ppHead'); await d.click('#ppTitle', { fake: true }); await d.type('#ppTitle', t(ANSWER.title)); await d.click('#ppNames', { fake: true }); await d.type('#ppNames', t(ANSWER.names)); });
       await d.step('r3', async () => {
@@ -160,12 +163,12 @@
       });
       d.W.BQ.report.clear();
     } },
-    { id: 'c6', setup: (d) => { msd(d, 1); d.q('#pTabs [data-ptab=phase]').click(); }, play: async (d) => {
+    { id: 'c6', setup: async (d) => { msd(d, 1); await phase(d); }, play: async (d) => {
       await d.step('u1', async () => { await d.click('.menub'); await d.click('#menu [data-act=unditas]'); });
     } },
-    { id: 'c7', setup: (d) => { msd(d, 1); d.q('#pTabs [data-ptab=phase]').click(); }, play: async (d) => {
+    { id: 'c7', setup: async (d) => { msd(d, 1); await phase(d); }, play: async (d) => {
       await d.step('g1', async () => { await d.click('.menub'); await d.to('#menu [data-act=save]'); await d.wait(1500); await d.to('#menu [data-act=share]'); await d.wait(1500); });
-      d.q('.menub').click();
+      await d.hit('.menub');
       await d.step('g2');
     } }
   ];
@@ -202,7 +205,7 @@
       await boot();
       const d = driver(my);
       await d.wait(250);
-      CH[k].setup(d);
+      await CH[k].setup(d);
       st.el.classList.remove('busy');
       await d.wait(500);
       for (let i = k; i < CH.length; i++) { st.at = i; mark(); await CH[i].play(d); await d.wait(500); }
