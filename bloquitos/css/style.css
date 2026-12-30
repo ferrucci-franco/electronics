@@ -1244,6 +1244,10 @@ html.demo #toast{font-size:17px}
 [data-ppa] i{display:block; width:20px; height:14px; margin:auto; border-top:2px solid currentColor; border-bottom:2px solid currentColor; position:relative; opacity:.9}
 [data-ppa] i::before{content:""; position:absolute; top:2px; bottom:2px; width:10px; background:currentColor; border-radius:1px} [data-ppa=l] i::before{left:0} [data-ppa=c] i::before{left:5px} [data-ppa=r] i::before{right:0}
 #ppImg, #ppSp{display:flex; gap:7px; align-items:center}
+::highlight(bq-spell){text-decoration:underline wavy #d6453d; text-decoration-thickness:1.5px; text-underline-offset:3px; background-color:rgba(214,69,61,.1)}
+#ppSp.busy #ppSpl{opacity:.45}
+#ppSpw{position:fixed; z-index:60; display:grid; gap:4px; min-width:150px; max-width:min(260px, calc(100vw - 12px)); padding:7px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.22)}
+#ppSpw[hidden]{display:none} #ppSpw .hbtn{justify-content:flex-start; text-align:left; font-weight:600} #ppSpw .hbtn.ghost{font-weight:400; opacity:.8; border-top:1px solid var(--line); border-radius:0 0 8px 8px} #ppSpw i{padding:4px 8px; font-size:13px; opacity:.7}
 #ppImg i{width:20px; height:15px; border:1.6px solid currentColor; border-radius:3px; background:radial-gradient(circle at 30% 35%, currentColor 0 2px, transparent 2.6px), linear-gradient(135deg, transparent 55%, currentColor 56%)}
 #ppSp i{font-style:normal; font-size:13.5px; text-decoration:underline wavy #d6453d; text-underline-offset:3px} #ppSp.off i{text-decoration:none; opacity:.55} #ppSpl{font-size:12px; font-weight:700; color:var(--muted)}
 #ppSpm{display:grid; gap:6px; width:min(270px, calc(100% - 16px))} #ppSpm[hidden]{display:none} #ppSpm .hbtn{justify-content:flex-start; text-align:left} #ppSpm .hbtn.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent)} #ppSpm small{font-size:12.5px; line-height:1.4; color:var(--muted)}

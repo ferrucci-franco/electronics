@@ -16,7 +16,7 @@
  * .json file, but never in a link nor in a QR code (app.shareLink, app.shorten), so that names do not travel
  * with a diagram that is passed on. The text is stored as a small, checked HTML (P.sane): a file made by somebody
  * else can only bring titles, paragraphs, lists, boxes, equations and pictures (data: addresses of bitmaps only).
- * The spelling is the browser's own checker: the button chooses its language, or turns it off (model.paper.spell). */
+ * The spelling is our own checker (js/spell.js): the button chooses its language, or turns it off (model.paper.spell). */
 (function (root) {
   'use strict';
   const BQ = root.BQ = root.BQ || {}, P = BQ.paper = {};
@@ -173,7 +173,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
 <button class="hbtn" id="ppSp" title="${esc(t('pp_spt'))}"><i>abc</i><span id="ppSpl"></span></button><div id="ppSpm" hidden><b>${esc(t('pp_spt'))}</b>${['fr', 'en', 'es', 'off'].map((k) => `<button class="hbtn" data-ppsp="${k}">${esc(k === 'off' ? t('pp_spoff') : { fr: 'Français', en: 'English', es: 'Español' }[k])}</button>`).join('')}<small>${esc(t('pp_spn'))}</small></div>
 <button class="btn pri" id="ppEq"><span></span>${esc(t('pp_eq'))}</button></div>
 <div class="pp-sc"><div id="ppDoc" class="pp-rt" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="${esc(t('pp_ans'))}"></div>
-<div id="ppImb" hidden>${seg(['l', 'c', 'r'].map((a, i) => { const n = t('pp_imal').split('|')[i]; return `<button class="hbtn ico" data-ppa="${a}" title="${esc(n)}" aria-label="${esc(n)}"><i></i></button>`; }).join(''))}<label><span>${esc(t('pp_imw'))}</span><input type="range" id="ppImw" min="10" max="100" step="1"><output id="ppImo"></output></label><button class="hbtn ico" id="ppImd" title="${esc(t('pp_del'))}" aria-label="${esc(t('pp_del'))}">✕</button></div></div>
+<div id="ppImb" hidden>${seg(['l', 'c', 'r'].map((a, i) => { const n = t('pp_imal').split('|')[i]; return `<button class="hbtn ico" data-ppa="${a}" title="${esc(n)}" aria-label="${esc(n)}"><i></i></button>`; }).join(''))}<label><span>${esc(t('pp_imw'))}</span><input type="range" id="ppImw" min="10" max="100" step="1"><output id="ppImo"></output></label><button class="hbtn ico" id="ppImd" title="${esc(t('pp_del'))}" aria-label="${esc(t('pp_del'))}">✕</button></div><div id="ppSpw" hidden></div></div>
 <div class="pp-hint" id="ppHint">${t('pp_hint')}</div>
 <div class="pp-eqp" id="ppEqp" hidden><div class="pp-tabs" id="ppTabs"></div><div id="ppPal"></div>
 <div class="pp-fld"><div id="ppMfw"><math-field id="ppMf"></math-field></div><div id="ppTexw" hidden><textarea id="ppTexIn" spellcheck="false" autocapitalize="off" aria-label="LaTeX"></textarea></div></div>
@@ -197,15 +197,65 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
   const back = () => { doc.focus({ preventScroll: !!app().demo }); if (rng) { const s = getSelection(); s.removeAllRanges(); s.addRange(rng); } };
   const bare = (n) => n.nodeName === 'P' && !n.textContent.trim() && !n.querySelector('.pp-eq');
 
-  /** The spelling: the browser underlines, in the language chosen ('' : the language of the app). */
+  /* ---- the spelling: our own checker (js/spell.js); the marks are CSS highlights, so the text itself is not touched ---- */
+  const WORD = /[\p{L}\p{M}]+(?:['\u2019-][\p{L}\p{M}]+)*/gu, HL = () => (window.CSS && CSS.highlights && window.Highlight ? CSS.highlights : null);
+  let marks = [], spT = 0, spOn = '';
+  /** Underlines the words the dictionary does not know. While typing, the word under the caret is left alone. */
+  function mark(typing) {
+    const H = HL(); marks = []; spw(null);
+    if (!H) return;
+    if (!doc || !spOn || !BQ.spell.ready(spOn)) { H.set('bq-spell', new Highlight()); return; }
+    const sel = getSelection(), cn = typing === true && sel.rangeCount && sel.isCollapsed ? sel.anchorNode : null, co = cn ? sel.anchorOffset : -1;
+    const tw = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentNode.closest('.pp-eq') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    for (let n; (n = tw.nextNode());) {
+      const d = n.data;
+      for (const m of d.matchAll(WORD)) {
+        const a = m.index, b = a + m[0].length, w = m[0];
+        if (w.length < 2 || /[\d_]/.test(d[a - 1] || '') || /[\d_]/.test(d[b] || '')) continue;     // (x2, k_1: names, not words)
+        if (w.length < 6 && w === w.toUpperCase()) continue;                                      // (PID, UPF)
+        if (n === cn && co >= a && co <= b) continue;
+        if (BQ.spell.ok(spOn, w)) continue;
+        const r = new Range(); r.setStart(n, a); r.setEnd(n, b); marks.push({ r, w });
+      }
+    }
+    H.set('bq-spell', new Highlight(...marks.map((m) => m.r)));
+    doc.dataset.spn = marks.length;
+  }
+  const markSoon = () => { clearTimeout(spT); spT = setTimeout(() => { mark(true); spT = setTimeout(mark, 1500); }, 350); };
+  /** The small list under a marked word: corrections, and « this word is right ». */
+  function spw(m) {
+    const w = $('#ppSpw'); if (!w) return;
+    if (!m) { w.hidden = true; w._m = null; return; }
+    const sg = BQ.spell.suggest(spOn, m.w);
+    w.innerHTML = (sg.length ? sg.map((x) => `<button class="hbtn" data-ppfix="${esc(x)}">${esc(x)}</button>`).join('') : `<i>${esc(t('pp_spnone'))}</i>`) + `<button class="hbtn ghost" data-ppfix="">${esc(t('pp_spok'))}</button>`;
+    w._m = m; w.hidden = false;
+    const q = m.r.getBoundingClientRect(), W = w.offsetWidth, Hh = w.offsetHeight;
+    w.style.left = Math.max(6, Math.min(q.left, innerWidth - W - 6)) + 'px';
+    w.style.top = (q.bottom + 6 + Hh > innerHeight - 6 ? Math.max(6, q.top - Hh - 6) : q.bottom + 6) + 'px';
+  }
+  const markAt = (x, y) => marks.find((m) => [...m.r.getClientRects()].some((q) => x >= q.left - 2 && x <= q.right + 2 && y >= q.top - 2 && y <= q.bottom + 3));
+  function fix(m, by) {
+    spw(null);
+    if (!by) { BQ.spell.learn(m.w); mark(); return; }
+    doc.focus({ preventScroll: true }); const s = getSelection(); s.removeAllRanges(); s.addRange(m.r.cloneRange());
+    if (!document.execCommand('insertText', false, by)) { m.r.deleteContents(); m.r.insertNode(document.createTextNode(by)); doc.dispatchEvent(new Event('input', { bubbles: true })); }
+    clearTimeout(spT); mark();
+  }
+  /** The language checked ('' in the model: the language of the app; 'off': none). */
   function spell(k) {
     const p = model.paper;
     if (k !== undefined) { p.spell = k === BQ.lang ? '' : k; save(); }
-    const l = p.spell || BQ.lang, on = l !== 'off' && !app().demo;   // (never in the animated guide: its text is typed by a script)
-    doc.spellcheck = on; if (on) doc.lang = l; else doc.removeAttribute('lang');
-    $('#ppSpl').textContent = on ? l.toUpperCase() : '—'; $('#ppSp').classList.toggle('off', !on);
+    const l = p.spell || BQ.lang, on = l !== 'off' && !app().demo && BQ.spell.langs.includes(l);   // (never in the animated guide: its text is typed by a script)
+    const own = !!HL();                                                                              // (an old browser: its own checker, as before)
+    doc.spellcheck = on && !own; if (on) doc.lang = l; else doc.removeAttribute('lang');
+    spOn = on && own ? l : ''; doc.dataset.sp = on ? l : 'off';
+    const lab = $('#ppSpl'); lab.textContent = on ? l.toUpperCase() : '—'; $('#ppSp').classList.toggle('off', !on);
     $$('[data-ppsp]').forEach((b) => b.classList.toggle('on', b.dataset.ppsp === l));
-    if (k !== undefined) { doc.blur(); back(); }               // (the words already there are looked at again)
+    mark(); setTimeout(mark, 0);                       // (again once the text of the sheet is in place, when the editor opens)
+    if (!spOn || BQ.spell.ready(l)) return;
+    $('#ppSp').classList.add('busy'); const d0 = doc;
+    BQ.spell.use(l).then(() => { if (doc === d0 && spOn === l) mark(); }, () => { if (doc === d0 && spOn === l) { spOn = ''; doc.dataset.sp = 'off'; lab.textContent = '—'; $('#ppSp').classList.add('off'); app().toast(t('pp_sperr')); } })
+      .then(() => { const b = $('#ppSp'); if (b) b.classList.remove('busy'); });
   }
 
   // pictures ------------------------------------------------------------------------------------------
@@ -387,11 +437,11 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
       if (x.id === 'ppMf') { if (document.activeElement !== texEl()) texEl().value = val().replace(/\\placeholder\{\}/g, '□'); upd(); }
       else if (x.id === 'ppTexIn') { if (ml) mf().setValue(x.value.replace(/□/g, '\\placeholder{}'), { silenceNotifications: true }); upd(); }
       else if (x.id === 'ppImw' && im) { im.dataset.w = x.value; im.style.width = x.value + '%'; pick(im); }
-      else if (x === doc) dollars();
+      else if (x === doc) { dollars(); if (spOn) markSoon(); }
     });
     box.addEventListener('drop', (e) => { if (!inWin('rpe') || !doc || !e.dataTransfer || ![...e.dataTransfer.files].some((f) => /^image\//.test(f.type))) return; e.preventDefault(); if (doc.contains(e.target) && document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(e.clientX, e.clientY); if (r) rng = r; } addPics(e.dataTransfer.files); });
     box.addEventListener('dragover', (e) => { if (inWin('rpe') && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
-    box.addEventListener('mousedown', (e) => { if (inWin('rpe') && e.target.closest('.pp-bar, #ppPal, #ppTabs, #ppMode, #ppImb .hbtn')) e.preventDefault(); });
+    box.addEventListener('mousedown', (e) => { if (inWin('rpe') && e.target.closest('.pp-bar, #ppPal, #ppTabs, #ppMode, #ppImb .hbtn, #ppSpw')) e.preventDefault(); });
     box.addEventListener('paste', (e) => { if (!inWin('rpe') || e.target !== doc && !doc.contains(e.target)) return; e.preventDefault(); const cd = e.clipboardData || root.clipboardData, fs = [...(cd.files || [])].filter((f) => /^image\//.test(f.type)); if (fs.length) { addPics(fs); return; } const tx = cd.getData('text/plain'); if (tx) document.execCommand('insertText', false, tx); });
     box.addEventListener('keydown', (e) => {
       if (!inWin('rpe') || !doc) return;
@@ -410,7 +460,9 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
       if (!inWin('rpe') || !doc) return;
       const b = e.target.closest('button'), menu = $('#ppBxm'), spm = $('#ppSpm');
       const under = (m, at) => { m.hidden = !m.hidden; m.style.left = Math.max(8, Math.min(at.offsetLeft, at.parentNode.clientWidth - m.offsetWidth - 8)) + 'px'; };
+      if (e.target.closest('#ppSpw')) { const w = $('#ppSpw'); if (b && w._m) fix(w._m, b.dataset.ppfix); return; }
       if (!b) {
+        spw(spOn && doc.contains(e.target) ? markAt(e.clientX, e.clientY) || null : null);
         const q = e.target.closest('.pp-eq'), g = e.target.closest('img.pp-img');
         menu.hidden = true; spm.hidden = true;
         if (!e.target.closest('#ppImb')) pick(g && doc.contains(g) ? g : null);
@@ -455,7 +507,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
       $$('.pp-sw').forEach((w) => w.classList.toggle('cur', !!bx && bx.dataset.c === w.dataset.ppx));
     });
     root.addEventListener('pagehide', () => { if (doc && doc.isConnected) keep(); });
-    $('#mbox').addEventListener('scroll', () => { if (im && e2()) pick(im); }, true);
+    $('#mbox').addEventListener('scroll', () => { if (im && e2()) pick(im); spw(null); }, true);
   }
   P.COLORS = COLORS; P.nameTex = nameTex;
 })(window);

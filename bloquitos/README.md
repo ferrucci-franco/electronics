@@ -41,6 +41,7 @@ los tests.
 | `sw.js` | Service worker: red primero, caché si no hay red |
 | `js/update.js` | Aviso «hay una versión nueva» con Recargar / Más tarde (compara `<html data-build>` con `version.json`) |
 | `js/report.js` | Informe en PDF: esquema, parámetros, ajustes de los bloques, notas y todas las curvas, en páginas A4 (SVG propio, sin Plotly), con la letra de los policopiés (`js/vendor/pagella`: TeX Gyre Pagella recortada, licencia GUST) |
+| `js/spell.js` | La ortografía de las notas: corrector propio (Hunspell en WebAssembly y un diccionario por idioma, en `js/vendor/hunspell`), cargado solo al abrir las notas. |
 | `js/paper.js` | El informe como trabajo para entregar: ventana con tres casillas (título y nombres, respuestas y notas, varios esquemas) y editor de las respuestas, con títulos, recuadros de color y ecuaciones en el texto o centradas (botones con casillas, o LaTeX; `js/vendor/mathlive`, licencia MIT, cargado al abrir el editor). Se guarda en el esquema (`model.paper`), nunca en el enlace ni en el QR |
 | `js/share-export.js` | Copia del módulo común del sitio: en teléfono y tableta, el PDF va al menú de compartir |
 | `js/csv.js` | Curvas en CSV; con un barrido, todas las corridas, un objeto de unditas por valor (`k = 10 N/m.x [m]`) |

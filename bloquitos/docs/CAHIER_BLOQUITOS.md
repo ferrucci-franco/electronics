@@ -1110,6 +1110,13 @@ puntos para tracés y exportes.
   Junto al título, un **código QR** y la palabra «Enlace» con el vínculo (pedido de Franco: sin la dirección a la vista). El enlace
   lleva el esquema entero. El QR lo lleva abreviado (`app.shorten`, código `d…` en cifras), sin las notas, que ya están impresas:
   unos 65 a 100 módulos de lado en vez de 133 a 177, legible en papel; si pasa de 125 no se pone.
+- **Corrector propio (30/12).** Franco: «ortografía: no funciona ni en chrome ni en firefox». El corrector del navegador
+  sigue los idiomas del navegador, no el elegido en la app. Ahora la app trae el suyo (`js/spell.js`): Hunspell en WebAssembly
+  (0,7 MB) y un diccionario por idioma (es 0,9 MB, en 0,6 MB, fr 1,4 MB), que se bajan al abrir las notas y quedan guardados
+  para usar sin conexión. Las palabras desconocidas se subrayan con la API de resaltado de CSS (el texto no se toca; el PDF
+  no lleva marcas). Un toque sobre una palabra subrayada lista hasta cinco correcciones y «Esta palabra está bien» (se
+  recuerda en el navegador, clave `bq.spell.ok`). No se marcan nombres pegados a cifras (x2), siglas cortas ni ecuaciones.
+  En un navegador sin esa API (Firefox anterior a 140, Safari anterior a 17.2) queda el corrector del navegador.
 - **CSV** (`js/csv.js`): todas las señales, nombre y unidad en el encabezado. Con un barrido **[F]** (25/12/2026):
   todas las curvas de todas las corridas, una sola columna de tiempo, y cada columna con el valor del parámetro en
   su nombre: `k = 10 N/m.x [m]`. unditas lee lo que va antes del punto como un objeto, así que cada valor del

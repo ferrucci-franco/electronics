@@ -1000,10 +1000,10 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       document.querySelector('[data-ppa=r]').click(); const w = document.querySelector('#ppImw'); w.value = 40; w.dispatchEvent(new Event('input', { bubbles: true }));
       const q = g.getBoundingClientRect(), dq = d.getBoundingClientRect(), cs = getComputedStyle(d);
       o.set = [g.dataset.w, g.dataset.a, Math.abs(q.width / (dq.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) - 0.4) < 0.02, Math.abs(dq.right - parseFloat(cs.paddingRight) - q.right) < 1.5];
-      o.sp0 = [d.spellcheck, d.lang, document.querySelector('#ppSpl').textContent];
+      o.sp0 = [d.dataset.sp, d.lang, document.querySelector('#ppSpl').textContent];
       document.querySelector('#ppSp').click(); o.menu = !document.querySelector('#ppSpm').hidden; document.querySelector('[data-ppsp=fr]').click();
-      o.sp1 = [d.spellcheck, d.lang, A.S.model.paper.spell, document.querySelector('#ppSpm').hidden];
-      document.querySelector('#ppSp').click(); document.querySelector('[data-ppsp=off]').click(); o.sp2 = [d.spellcheck, A.S.model.paper.spell]; document.querySelector('#ppSp').click(); document.querySelector('[data-ppsp=fr]').click();
+      o.sp1 = [d.dataset.sp, d.lang, A.S.model.paper.spell, document.querySelector('#ppSpm').hidden];
+      document.querySelector('#ppSp').click(); document.querySelector('[data-ppsp=off]').click(); o.sp2 = [d.dataset.sp, A.S.model.paper.spell]; document.querySelector('#ppSp').click(); document.querySelector('[data-ppsp=fr]').click();
       document.querySelector('#ppDone').click(); await new Promise((r2) => setTimeout(r2, 450));
       const st = JSON.parse(localStorage.getItem('bq.tabs')).tabs[A.tabIdx].paper;
       o.kept = [(st.html.match(/<img class="pp-img" data-w="40" data-a="r" style="width:40%" alt="" src="data:image\/(png|jpeg);base64,/g) || []).length, st.spell, /imágenes$/.test(document.querySelector('#ppSum').textContent)];
@@ -1019,7 +1019,27 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('work, picture: put on the right at 40 % of the line; kept so by the browser and counted in the window', pic.set.join() === '40,r,true,true' && pic.kept.join() === '1,fr,true', [pic.set, pic.kept]);
     ok('work, picture: in the PDF at the same width, and no page overflows', pic.pdf && pic.pdf.join() === 'true,0', pic.pdf);
     ok('work, picture: from a file, only a bitmap held in the text itself is kept, without its script', pic.sane === '<p>a</p><img class="pp-img" data-w="100" data-a="c" style="width:100%" alt="" src="data:image/png;base64,AAAA">', pic.sane);
-    ok('work, spelling: checked in the language of the app at first; the button chooses another language or turns it off, and it is kept', pic.sp0.join() === 'true,es,ES' && pic.menu && pic.sp1.join() === 'true,fr,fr,true' && pic.sp2.join() === 'false,off', [pic.sp0, pic.sp1, pic.sp2]);
+    ok('work, spelling: checked in the language of the app at first; the button chooses another language or turns it off, and it is kept', pic.sp0.join() === 'es,es,ES' && pic.menu && pic.sp1.join() === 'fr,fr,fr,true' && pic.sp2.join() === 'off,off', [pic.sp0, pic.sp1, pic.sp2]);
+    // our own spelling checker: marks by language, corrections, « this word is right »
+    const marked = () => ev(() => [...CSS.highlights.get('bq-spell')].map((r) => r.toString()).join());
+    await ev(() => { const A = BQ.app; A.S.model.paper.spell = 'es'; A.S.model.paper.html = '<p>La masa se detiene con un herror y una palabrra, con x2 y PID.</p><p>The spring stops.</p><p><span class="pp-eq" data-tex="zzqq"></span></p>'; BQ.paper.edit(); });
+    await pg.waitForFunction(() => BQ.spell.ready('es'), null, { timeout: 20000 }); await pg.waitForTimeout(200);
+    const sp = { es: await marked() };
+    const at = await ev(() => { const q = [...CSS.highlights.get('bq-spell')][0].getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
+    await pg.mouse.click(at[0], at[1]); await pg.waitForTimeout(150);
+    sp.list = await ev(() => { const w = document.querySelector('#ppSpw'), q = w.getBoundingClientRect(); return [!w.hidden, [...w.querySelectorAll('[data-ppfix]')].map((b) => b.dataset.ppfix).includes('error'), q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight]; });
+    await pg.click('#ppSpw [data-ppfix="error"]'); await pg.waitForTimeout(500);
+    sp.fixed = [await marked(), await ev(() => /un error y/.test(BQ.app.S.model.paper.html) && !/herror/.test(BQ.app.S.model.paper.html))];
+    const at2 = await ev(() => { const q = [...CSS.highlights.get('bq-spell')][0].getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
+    await pg.mouse.click(at2[0], at2[1]); await pg.waitForTimeout(150); await pg.click('#ppSpw [data-ppfix=""]'); await pg.waitForTimeout(150);
+    sp.learnt = [await marked(), await ev(() => localStorage.getItem('bq.spell.ok'))];
+    await pg.click('#ppSp'); await pg.click('[data-ppsp=en]'); await pg.waitForFunction(() => BQ.spell.ready('en'), null, { timeout: 20000 }); await pg.waitForTimeout(200);
+    sp.en = await marked();
+    await pg.click('#ppSp'); await pg.click('[data-ppsp=off]'); await pg.waitForTimeout(100); sp.off = await marked();
+    await ev(() => { localStorage.removeItem('bq.spell.ok'); document.querySelector('#ppDone').click(); BQ.app.S.model.paper.html = ''; BQ.app.S.model.paper.spell = ''; BQ.app.store(); });
+    ok('work, spelling: the words unknown in the language chosen are underlined (not names like x2, PID, nor equations)', sp.es === 'herror,palabrra,The,spring,stops', sp.es);
+    ok('work, spelling: a tap on an underlined word lists corrections within the screen; the one chosen replaces the word and is kept', sp.list.join() === 'true,true,true' && sp.fixed.join() === 'palabrra,The,spring,stops,true', [sp.list, sp.fixed]);
+    ok('work, spelling: « this word is right » is remembered; another language marks other words; « do not check » marks none', sp.learnt.join() === 'The,spring,stops,["palabrra"]' && /^masa,se,detiene/.test(sp.en) && !/spring/.test(sp.en) && sp.off === '', [sp.learnt, sp.en, sp.off]);
     await ev(() => BQ.app.closeModal()); await pg.setViewportSize({ width: 1280, height: 800 });
   }
   }
