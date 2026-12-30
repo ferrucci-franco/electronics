@@ -390,7 +390,9 @@
     const levelT = () => (app.sim.active && app.sim.mode() === 'ss' && app.sim.ss && app.sim.ss.T > 0 ? app.sim.ss.T : 0);
     const levelsOn = (s) => (s && s.lv != null ? !!s.lv : app.power());
     const lvB = btn('<span class="sw-lv">x̄</span>', () => { const s = sw(); if (!s) return; s.lv = !levelsOn(s); lvB.classList.toggle('on', s.lv); draw(); }, 'sw-lvb');
-    head.appendChild(title); head.appendChild(lvB); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
+    // the cursors A and B on the curves against time (js/cursors.js)
+    const curB = btn('<b class="ab">A|B</b>', () => cursors.toggle(), 'sw-cur');
+    head.appendChild(title); head.appendChild(curB); head.appendChild(lvB); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
     const xrow = el('div', 'sw-x');
     const orow = el('div', 'sw-x sw-opt');
     const legend = el('div', 'sw-legend');
@@ -407,7 +409,17 @@
     const read = el('div', 'sw-read');
     const eqrow = el('div', 'sw-eq');
     const grip = el('div', 'mon-grip');
-    for (const e of [head, xrow, orow, legend, plots, read, eqrow, grip]) win.appendChild(e);
+    const cursors = DCS.cursors.make({
+      panes: () => (tpane.hidden ? [] : tps.filter((q) => !q.pane.hidden).map((q) => ({ el: q.pane, cv: q.cv, unit: q.unit, spec: q.spec }))),
+      data: () => {
+        const s = sw(); if (!s || !tdata || tpane.hidden) return null;
+        const D = tdata.full || tdata, cvs = s.ys.map((y) => curve(y, app.circuit, app.net)), us = stack || [axisU];
+        return { span: tdata.span, list: s.ys.map((y, j) => (cvs[j] && us.includes(cvs[j].u) && D.ys[j] ? { key: [y.n, y.id, y.q, y.wi].join('/'), name: cvs[j].name, u: cvs[j].u, color: DCS.iv.slot(y.c), ts: D.ts, ys: D.ys[j] } : null)).filter(Boolean) };
+      },
+      moved: () => rearrange()
+    });
+    ui.cursors = cursors;
+    for (const e of [head, xrow, orow, legend, cursors.box, plots, read, eqrow, grip]) win.appendChild(e);
     stage.appendChild(win);
     ui.dragByHead(win, head);
     ui.pinnable(win, () => update(false));   // (on a large screen: attached under the circuit, or beside it)
@@ -961,6 +973,8 @@
       timeB.hidden = !(s.x && inputComp(s));
       timeB.classList.toggle('on', !!s.t); timeB.title = tp('sw_time_tip');
       tzIn.hidden = tzOut.hidden = !s.t || !span();
+      curB.hidden = !s.t || (!!s.x && (!inputComp(s) || document.documentElement.classList.contains('layout-mobile')));   // (with the transfer plot, a phone has no room for it)
+      curB.title = tp('cur_tip');
       lvB.hidden = !s.t || !levelT();
       lvB.classList.toggle('on', levelsOn(s)); lvB.title = tp('sw_lv_tip');
       if (!tzIn.hidden) { const sp = U.format(span(), 's', { trim: true }); tzIn.title = tp('sw_tz_in', { t: sp }); tzOut.title = tp('sw_tz_out', { t: sp }); }
@@ -1426,7 +1440,11 @@
     }
 
     // the curves against time: two periods, the present instant marked (dashed line, a point on each curve)
-    function drawTime() { (stack || [axisU]).forEach((u, k) => drawTimeOn(tps[k].cv, u, k === 0)); }
+    function drawTime() {
+      (stack || [axisU]).forEach((u, k) => { tps[k].unit = u; tps[k].spec = drawTimeOn(tps[k].cv, u, k === 0) || null; });
+      curB.classList.toggle('on', cursors.state.on);
+      if (cursors.sync()) rearrange();
+    }
     // (main: the plot the cursor is read on; the others have the same time axis)
     function drawTimeOn(tcv, axisU, main) {
       const s = sw(), sp = span(), col = DCS.render.colors();
@@ -1533,6 +1551,7 @@
       };
       if (main) tspec = sp1;
       DCS.iv.draw(tcv, sp1, null);
+      return sp1;
     }
     /* the input against time, under the transfer plot: the same x axis (the value of the source), the time
      * going down; its point and the cursor of the transfer plot are on the same vertical line */
@@ -1633,49 +1652,62 @@
       return best;
     }
 
-    function exportCSV() {
-      const s = sw(), c = xcomp();
-      if (!s) return;
+    /** The curves against time as the shared writer (js/csv.js) wants them, at a constant step. */
+    function timeCSV() {
+      const s = sw(); if (!s || !tdata) return null;
+      const D = tdata.full || tdata, on = s.ys.map((y, j) => ({ q: curve(y, app.circuit, app.net), y: D.ys[j] })).filter((o) => o.q && o.y);
+      if (!on.length || D.ts.length < 2) return null;
+      const e = DCS.cursors.even(D.ts, on.map((o) => o.y), tdata.span);
+      return root.BQ.csv.text({ signals: on.map((o, k) => ({ name: o.q.name.replace(/_/g, ''), unit: o.q.u, idx: k })), res: { t: e.t, Y: e.Y } });
+    }
+    /** The curves of the sweep: the value that varies, then one column per curve; with a family, per curve and value. */
+    function sweepCSV() {
+      const s = sw(), c = xcomp(), p = xparam(), fc = fcomp(), fp = fparam();
+      if (!data || !dataFull) return null;
       const cvs = s.ys.map(y => curve(y, app.circuit, app.net));
-      const plain = (n, u) => n.replace(/_/g, '') + (u ? ' (' + u + ')' : '');
-      const save = (lines, what) => {
-        const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = ((app.tabs[app.tabIdx] && app.tabs[app.tabIdx].name) || 'sweep').replace(/[^\w\- ]+/g, '_') + ' - ' + what + '.csv';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      };
+      const plain = (n, u) => n.replace(/_/g, '') + (u ? ' [' + u + ']' : '');
       const row = (vs) => vs.map(v => (isFinite(v) ? Number(v.toPrecision(8)) : '')).join(',');
-      const quote = (cols) => cols.map(x => '"' + x.replace(/"/g, '') + '"').join(',');
-      // against time only: the instants and the values (with the transfer plot: the points of the sweep)
-      if (!c) {
-        if (!tdata) return;
-        const on = cvs.map((q, j) => (q ? j : -1)).filter(j => j >= 0);
-        const lines = [quote(['t (s)'].concat(on.map(j => plain(cvs[j].name, cvs[j].u))))];
-        const D = tdata.full || tdata;
-        for (let k = 0; k < D.ts.length; k++) lines.push(row([D.ts[k]].concat(on.map(j => D.ys[j][k]))));
-        save(lines, 'time');
-        return;
-      }
-      if (!data || !dataFull) return;
-      const p = xparam();
-      const fc = fcomp(), fp = fparam();
-      const cols = [plain(paramName(c, s.x.key), p.unit)];
-      const xs = data.runs[0].xs;
-      const colsData = [];
+      const cols = [plain(paramName(c, s.x.key), p.unit)], xs = data.runs[0].xs, colsData = [];
       for (const r of data.runs) {
-        const tag = r.fv !== null && fc ? ' [' + plain(paramName(fc, s.f.key), '') + '=' + fmt(r.fv, fp.unit) + ']' : '';
+        const tag = r.fv !== null && fc ? ' (' + plain(paramName(fc, s.f.key), '') + ' = ' + fmt(r.fv, fp.unit) + ')' : '';
         cvs.forEach((q, j) => {
           if (!q) return;
-          cols.push(plain(q.name, q.u) + tag); colsData.push(r.ys[j]);
-          if (r.back && r.back[j]) { cols.push(plain(q.name, q.u) + tag + ' ←'); colsData.push(r.back[j]); }
+          cols.push(plain(q.name + tag, q.u)); colsData.push(r.ys[j]);
+          if (r.back && r.back[j]) { cols.push(plain(q.name + ' ←' + tag, q.u)); colsData.push(r.back[j]); }
         });
       }
-      const lines = [quote(cols)];
+      const lines = [cols.map(x => '"' + x.replace(/"/g, '') + '"').join(',')];
       for (let k = 0; k < xs.length; k++) lines.push(row([xs[k]].concat(colsData.map(ys => ys[k]))));
-      save(lines, 'sweep');
+      return lines.join('\r\n');
     }
+    /** { name, text, time } of the file of the curves shown, or null (said, with why, when `say`). */
+    ui.curvesFile = (say) => {
+      const s = sw(), time = !!s && !xcomp() && !!s.t, text = !s || win.hidden ? null : time ? timeCSV() : xcomp() ? sweepCSV() : null;
+      if (!text) { if (say) app.toast(tp('lay_noplot'), 4200); return null; }
+      return { name: app.fileName('csv', time ? '' : 'sweep'), text, time };
+    };
+    // (« both »: the transfer plot and the curves against time; the file is the one of the sweep, as before)
+    function exportCSV() {
+      const f = ui.curvesFile(true); if (!f) return;
+      app.deliver(new File([f.text + '\r\n'], f.name, { type: 'text/csv' }));
+    }
+    ui.exportCSV = exportCSV;
+
+    /** What is plotted, for the report (js/report.js): one entry per plot, against time (every unit has its own) and
+     *  against the value that varies: { spec: what DCS.iv.draw takes, names, vs, time, fam }. */
+    ui.plotSpecs = () => {
+      const s = sw(); if (!s || win.hidden || (app.quizHidden && app.quizHidden())) return [];
+      const cvs = s.ys.map((y) => curve(y, app.circuit, app.net)), out = [], c = xcomp(), u0 = axisU;
+      const legendOf = (u) => s.ys.map((y, j) => (cvs[j] && cvs[j].u === u ? { name: cvs[j].name, color: DCS.iv.slot(y.c) } : null)).filter(Boolean);
+      for (const u of unitsOf(cvs)) {
+        axisU = u; yWin = null;
+        if (c && data) { drawX(); if (spec && spec.series.length) out.push({ spec, names: legendOf(u), vs: paramName(c, s.x.key), fam: !!fcomp() }); }
+        if (s.t && tdata && (!c || inputComp(s))) { yWin = null; const q = drawTimeOn(tpane.hidden ? paperless : tps[0].cv, u, true); if (q && q.series.length) out.push({ spec: q, names: legendOf(u), vs: 't', time: true, fam: !!fcomp() }); }
+      }
+      axisU = u0; draw();
+      return out;
+    };
+    const paperless = document.createElement('canvas');
 
     // the probes drawn on the circuit: the nodes measured, with their letter in the colour of the curve
     function probes() {

@@ -1,0 +1,183 @@
+/* The report and the window that prepares it: the pages (#report), the three boxes, the editor of the notes.
+ * The rules of Bloquitos (css/style.css there), for the same html (js/paper.js is the same file); the names of the
+ * colours of that app are given here. The letters are those of the handouts, kept once for the two apps. */
+#bqModal{--line:var(--border); --soft:var(--panel); --accent-soft:var(--btn-hover); --shadow:0 10px 30px rgba(0,0,0,.25); --ink:var(--fg); --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+/* ---------- the report (js/report.js): A4 pages with the look of the handouts of the course — Palatino for the
+   text and the equations (TeX Gyre Pagella, js/vendor/pagella), navy titles, tables with three rules ---------- */
+@font-face{font-family:RpText; src:url(../../bloquitos/js/vendor/pagella/pagella-regular.woff2) format('woff2')}
+@font-face{font-family:RpText; font-weight:700; src:url(../../bloquitos/js/vendor/pagella/pagella-bold.woff2) format('woff2')}
+@font-face{font-family:RpText; font-style:italic; src:url(../../bloquitos/js/vendor/pagella/pagella-italic.woff2) format('woff2')}
+@font-face{font-family:RpText; font-weight:700; font-style:italic; src:url(../../bloquitos/js/vendor/pagella/pagella-bolditalic.woff2) format('woff2')}
+@font-face{font-family:RpSym; src:url(../../bloquitos/js/vendor/pagella/pagella-math-regular.woff2) format('woff2')}
+@font-face{font-family:RpMath; font-style:italic; src:url(../../bloquitos/js/vendor/pagella/pagella-math-italic.woff2) format('woff2')}
+/* in the equations: the letters and the figures; the signs stay those of KaTeX, as in LaTeX with mathpazo */
+@font-face{font-family:RpKx; src:url(../../bloquitos/js/vendor/pagella/pagella-regular.woff2) format('woff2'); unicode-range:U+2C, U+2E, U+30-39, U+41-5A, U+61-7A, U+C0-17F}
+@font-face{font-family:RpKx; font-style:italic; src:url(../../bloquitos/js/vendor/pagella/pagella-italic.woff2) format('woff2'); unicode-range:U+2C, U+2E, U+30-39, U+41-5A, U+61-7A, U+C0-17F}
+@font-face{font-family:RpKx; font-weight:700; src:url(../../bloquitos/js/vendor/pagella/pagella-bold.woff2) format('woff2'); unicode-range:U+2C, U+2E, U+30-39, U+41-5A, U+61-7A, U+C0-17F}
+#report{display:none}
+#report.rp-measure, #report.rp-render{display:block; position:absolute; left:-12000px; top:0; width:210mm}
+#report{--navy:#004987; --bg:#fff; --panel:#fff; --card:#fff; --soft:#f2f6f9; --line:#c9d3df; --grid:#e6ebf3; --fg:#000; --muted:#444; --accent:#004987; --accent-soft:#e4edff; --sel:#0b6cff; --canvas:#fff; --sym:#111; --wire:#222; --blk:#fff;
+  --neg:#d6336c; --warn:#b76e00; --warn-bg:#fff4dd; --err:#c0271b; --err-bg:#feeceb; --sw:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --if2:#0b7f88; --sans:RpText, RpSym, Palatino, "Palatino Linotype", serif; --tn-line:#c9d3df; --tn-muted:#444; --tn-soft:#e6edf3; --tn-accent:#004987;
+  color:var(--fg); background:#fff; font:13.2px/1.42 var(--sans); -webkit-print-color-adjust:exact; print-color-adjust:exact}
+#report .katex{font-family:RpKx, KaTeX_Main, serif; font-size:1.02em; line-height:1.2}
+#report .katex .textrm, #report .katex .mathit, #report .katex .mainrm, #report .katex .mathrm{font-family:RpKx, KaTeX_Main}
+#report .katex .mathnormal{font-family:RpMath, KaTeX_Math}
+#report .btxt, #report .btxt.mono, #report .btxt.frac, #report .stxt, #report .plab, #report .vtxt, #report .sgn text, #report .wname{font-family:var(--sans)}
+#report .btxt.mono{font-weight:400; font-size:14.5px} #report .vtxt{font-size:12px; font-weight:400} #report .wname{font-size:14.5px; font-weight:400; fill:var(--navy)}
+.rp-page{width:210mm; height:296.6mm; padding:13mm 14mm 9mm; display:flex; flex-direction:column; background:#fff; overflow:hidden; break-after:page; break-inside:avoid}
+.rp-page:last-child{break-after:auto}
+.rp-body{flex:1 1 0; min-height:0; overflow:hidden}
+.rp-head{flex:none; text-align:center; border:1px solid var(--navy); padding:11px 20px 12px; margin:0 14mm 14px}
+.rp-head.rp-wqr{display:flex; align-items:center; gap:16px; padding:11px 13px 9px 20px; margin:0 0 14px}
+.rp-wqr .rp-tt{flex:1 1 0; min-width:0}
+.rp-qrb{flex:none; text-align:center} svg.rp-qr{display:block; stroke:none; width:100%; height:auto}
+.rp-link{color:var(--navy); text-decoration:underline; font-size:13px; line-height:1.3} .rp-qrb .rp-link{display:inline-block; margin-top:4px}
+.rp-head h1{margin:2px 0 3px; font-size:23px; line-height:1.2; color:var(--navy); overflow-wrap:anywhere}
+.rp-head p{margin:0; color:#333; font-size:14px} .rp-head .rp-date{font-size:12.5px}
+.rp-run{flex:none; display:flex; justify-content:space-between; gap:20px; font-size:12px; color:#333; padding-bottom:3px; margin-bottom:14px; border-bottom:1px solid #000; white-space:nowrap}
+.rp-rn{overflow:hidden; text-overflow:ellipsis}
+.rp-foot{flex:none; text-align:center; font-size:12px; padding-top:8px}
+#report h2{margin:0; padding:15px 0 7px; font-size:17px; line-height:1.25; color:var(--navy)} #report h2 span{margin-right:13px}
+#report h3{margin:0; padding:9px 0 5px; font-size:14px; line-height:1.3; color:#3a75ac}
+.rp-it:first-child > h2:first-child{padding-top:0}
+.rp-diag{display:flex; justify-content:center; padding:4px 0}
+svg.diag.rp-svg{position:static; inset:auto; cursor:auto; touch-action:auto; flex:none; width:auto; height:auto}
+.rp-cap{margin:5px 0 4px; text-align:center; font-size:12.2px}
+.rp-t{border-collapse:collapse; margin:3px auto 6px; font-size:12.6px; line-height:1.35; border-top:1.4px solid #000; border-bottom:1.4px solid #000; max-width:100%}
+.rp-t th{text-align:left; font-weight:400; border-bottom:.8px solid #000; padding:4px 9px; vertical-align:bottom; white-space:nowrap}
+.rp-t td{padding:3px 9px; vertical-align:middle; overflow-wrap:anywhere}
+.rp-t tbody tr:first-child td{padding-top:6px} .rp-t tbody tr:last-child td{padding-bottom:6px}
+.rp-t .rp-n{white-space:nowrap; overflow-wrap:normal}
+.rp-tp .rp-v{text-align:right; white-space:nowrap}
+.rp-t .rp-sec td{font-style:italic; color:var(--navy); padding-top:7px}
+.rp-t small{color:var(--muted); font-size:11px} .rp-sw{color:#b45309; font-weight:400}
+.rp-tb{width:100%} .rp-tb td:first-child{width:70px} .rp-tb td:nth-child(2){width:158px}
+#report code, #report pre{font:11.5px/1.45 var(--mono); margin:0; background:none; padding:0; white-space:pre-wrap; overflow-wrap:anywhere}
+#report sub, #report sup{font-size:.72em; line-height:0}
+.rp-kv{display:inline-block; margin-right:18px} .rp-kv i{color:var(--muted); font-style:normal}
+.rp-f{padding:3.5px 0}
+.rp-sim{margin:0; line-height:1.7}
+.rp-err{border:1px solid var(--err); background:var(--err-bg); color:var(--err); border-radius:4px; padding:7px 10px; margin-top:12px}
+.rp-box{border:1.3px solid var(--navy); border-radius:5px; overflow:hidden; background:var(--soft); margin:3px 0 11px}
+.rp-bt{background:var(--navy); color:#fff; font-weight:700; padding:3px 16px 4px}
+.rp-bb.tn-b{padding:8px 16px 9px; font-size:13px} .rp-note .tn-eq{overflow:visible !important; font-size:13.6px !important}
+.rp-pl{padding-top:2px} .rp-mid{display:flex; justify-content:center} .rp-plot{display:block}
+.rp-leg{display:flex; flex-wrap:wrap; gap:3px 16px; align-items:center; justify-content:center; padding:0 0 3px}
+.rp-leg span{display:inline-flex; align-items:center; gap:6px} .rp-leg .katex span{display:inline-block; gap:0} .rp-leg i{display:inline-block; width:20px; height:3px}
+.rp-dot{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px}
+.rp-two{display:flex; gap:16px; justify-content:center}
+.rp-still{margin:4px 0}
+.rp-wait{display:flex; align-items:center; gap:10px; color:var(--muted)}
+.rp-spin{width:18px; height:18px; border-radius:50%; border:2.5px solid var(--line); border-top-color:var(--accent); animation:rpspin .8s linear infinite}
+@keyframes rpspin{to{transform:rotate(360deg)}}
+@media print{
+  body.rp-printing{overflow:visible; height:auto; background:#fff}
+  html:has(body.rp-printing){height:auto; background:#fff}
+  body.rp-printing > *:not(#report){display:none !important}
+  body.rp-printing #report{display:block; width:210mm}
+}
+@page{size:A4 portrait; margin:0}
+
+/* ---- the report as a piece of work to hand in (js/paper.js): the window of the three boxes, then the editor ---- */
+#bqModal.rpm #mbox{width:min(600px, 100%); padding:0; display:flex; flex-direction:column; overflow:hidden}
+.pp-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:18px 22px 11px}
+.pp-top h2, .pp-hd h2{margin:0; font-size:19px} .pp-top p{margin:3px 0 0; color:var(--muted); font-size:13.5px}
+.pp-mid{padding:0 22px; overflow:auto; flex:1 1 auto}
+.pp-opt{border-top:1px solid var(--line); padding:13px 0}
+.pp-opt > label{display:flex; gap:11px; align-items:flex-start; cursor:pointer}
+.pp-opt input[type=checkbox], .pp-ft input[type=checkbox]{width:19px; height:19px; flex:none; margin:1px 0 0; accent-color:var(--accent)}
+.pp-opt b{font-size:15px; display:block} .pp-opt small{color:var(--muted); font-size:13px; display:block; margin-top:1px}
+.pp-in{padding:11px 0 2px 30px; display:grid; gap:9px}
+.pp-f{font-size:12.5px; font-weight:600; color:var(--muted)}
+.pp-f input{display:block; width:100%; margin-top:3px; font:inherit; font-size:16px; font-weight:400; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:9px; padding:8px 10px}
+.pp-go{display:flex; align-items:center; gap:12px; flex-wrap:wrap} .pp-go span{color:var(--muted); font-size:13.5px}
+.pp-t{display:flex; gap:10px; align-items:flex-start; padding:3px 0; font-size:14.5px; cursor:pointer} .pp-t em{font-style:normal; color:var(--muted); font-size:12.5px}
+.pp-bot{display:flex; justify-content:flex-end; gap:9px; padding:13px 22px; border-top:1px solid var(--line)}
+.pp-bot .btn, .pp-go .btn, .pp-hd .btn, .pp-ft .btn, #ppEq{font-size:14.5px; min-height:38px}
+
+#bqModal.rpe #mbox{width:min(1000px, 100%); height:100%; padding:0; display:flex; flex-direction:column; overflow:hidden}
+.pp-hd{flex:none; display:flex; align-items:center; gap:10px; padding:11px 16px 9px} .pp-hd h2{flex:1} .pp-hd span{color:var(--muted); font-size:13px}
+.pp-bar{flex:none; position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:0 16px 10px; border-bottom:1px solid var(--line)}
+.pp-bar .hbtn, .pp-ft .hbtn{min-height:38px; font-size:14.5px}
+.pp-seg{display:flex} .pp-seg .hbtn{border-radius:0; margin-left:-1px} .pp-seg .hbtn:first-child{border-radius:9px 0 0 9px; margin-left:0} .pp-seg .hbtn:last-child{border-radius:0 9px 9px 0}
+.pp-seg .hbtn.on, #ppBox.on, .pp-tabs .hbtn.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent); position:relative}
+.pp-bar .hbtn.ico{width:38px} .pp-s1{font-weight:700; font-size:16px !important} .pp-s2{font-weight:700}
+#ppBox{display:flex; gap:8px; align-items:center} #ppBox i{width:20px; height:14px; border:1.6px solid currentColor; background:var(--accent-soft); border-radius:3px}
+#ppEq{margin-left:auto; display:flex; gap:8px; align-items:center} #ppEq > span{pointer-events:none}   /* (the tall invisible struts of its √x would cover the buttons of the row above, on a narrow screen) */
+#ppBxm, #ppSpm{position:absolute; top:calc(100% - 4px); z-index:5; display:grid; gap:9px; padding:10px 12px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow)}
+#ppBxm b{font-size:13px; color:var(--muted)} #ppBxm > div{display:flex; gap:8px}
+[data-c=az]{--bb:#e9f0f8; --bc:#004987} [data-c=ve]{--bb:#e7f4ea; --bc:#2e7d32} [data-c=am]{--bb:#fff5d1; --bc:#b08600} [data-c=ro]{--bb:#fdeaea; --bc:#c0271b} [data-c=gr]{--bb:#f1f2f4; --bc:#6b7280} [data-c=bl]{--bb:#fff; --bc:#004987}
+.pp-sw{width:40px; height:40px; border-radius:50%; background:var(--bb); border:2px solid var(--bc); padding:0} .pp-sw.cur{box-shadow:0 0 0 3px var(--card), 0 0 0 5px var(--accent)}
+.pp-bx{border:1.3px solid var(--bc); background:var(--bb); border-radius:6px; padding:7px 16px; margin:10px 0}
+.pp-sc{flex:1 1 0; min-height:90px; overflow:auto; background:var(--soft); padding:18px}
+#ppDoc{max-width:760px; min-height:100%; margin:0 auto; padding:26px 44px 40px; background:#fff; color:#111; box-shadow:0 2px 12px rgba(20,30,60,.13); outline:0; -webkit-user-select:text; user-select:text; caret-color:#0b6cff; cursor:text; overflow-wrap:anywhere}
+.pp-rt{font:16.5px/1.5 RpText, RpSym, Palatino, "Palatino Linotype", serif}
+.pp-rt h2{margin:14px 0 4px; color:#004987; font-size:21px; line-height:1.25} .pp-rt h3{margin:10px 0 3px; color:#3a75ac; font-size:17px} .pp-rt > h2:first-child{margin-top:0}
+.pp-rt p{margin:5px 0} .pp-rt ul, .pp-rt ol{margin:5px 0; padding-left:26px}
+.pp-rt .katex{font-family:RpKx, KaTeX_Main, serif; font-size:1.06em} .pp-rt .katex .mathrm, .pp-rt .katex .mainrm, .pp-rt .katex .textrm{font-family:RpKx, KaTeX_Main} .pp-rt .katex .mathnormal{font-family:RpMath, KaTeX_Math}
+.pp-eq{border-radius:6px; padding:1px 3px} .pp-eq.c{display:block; text-align:center; padding:7px; margin:6px 0; overflow-x:auto; overflow-y:hidden}
+.pp-img{display:block; max-width:100%; height:auto; margin:8px auto; border-radius:2px} .pp-img[data-a=l]{margin-left:0} .pp-img[data-a=r]{margin-right:0}
+#ppDoc .pp-img{cursor:pointer} #ppDoc .pp-img:hover{box-shadow:0 0 0 2px #b9cdf5} #ppDoc .pp-img.sel{box-shadow:0 0 0 3px #2f6fde}
+#report .pp-img{max-height:190mm; object-fit:contain; margin:5px auto; break-inside:avoid}
+.pp-sc{position:relative}
+#ppImb{position:absolute; z-index:4; display:flex; align-items:center; gap:8px; padding:6px 8px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow)}
+#ppImb[hidden]{display:none} #ppImb .hbtn{min-height:36px} #ppImb .hbtn.ico{width:38px}
+#ppImb label{display:flex; align-items:center; gap:7px; font-size:13.5px; color:var(--muted)} #ppImw{width:120px} #ppImo{min-width:44px; color:var(--ink); font-variant-numeric:tabular-nums}
+[data-ppa] i{display:block; width:20px; height:14px; margin:auto; border-top:2px solid currentColor; border-bottom:2px solid currentColor; position:relative; opacity:.9}
+[data-ppa] i::before{content:""; position:absolute; top:2px; bottom:2px; width:10px; background:currentColor; border-radius:1px} [data-ppa=l] i::before{left:0} [data-ppa=c] i::before{left:5px} [data-ppa=r] i::before{right:0}
+#ppImg, #ppSp{display:flex; gap:7px; align-items:center}
+::highlight(bq-spell){text-decoration:underline wavy #d6453d; text-decoration-thickness:1.5px; text-underline-offset:3px; background-color:rgba(214,69,61,.1)}
+#ppSp.busy #ppSpl{opacity:.45}
+.pp-bar .hbtn:disabled{opacity:.35; cursor:default}
+#ppSpw{position:fixed; z-index:60; display:grid; gap:4px; min-width:150px; max-width:min(260px, calc(100vw - 12px)); padding:7px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.22)}
+#ppSpw[hidden]{display:none} #ppSpw .hbtn{justify-content:flex-start; text-align:left; font-weight:600} #ppSpw > div{display:grid; gap:2px; padding-top:4px; border-top:1px solid var(--line)} #ppSpw .hbtn.ghost{font-weight:400; opacity:.85} #ppSpw i{padding:4px 8px; font-size:13px; opacity:.7}
+#ppImg i{width:20px; height:15px; border:1.6px solid currentColor; border-radius:3px; background:radial-gradient(circle at 30% 35%, currentColor 0 2px, transparent 2.6px), linear-gradient(135deg, transparent 55%, currentColor 56%)}
+#ppSp i{font-style:normal; font-size:13.5px; text-decoration:underline wavy #d6453d; text-underline-offset:3px} #ppSp.off i{text-decoration:none; opacity:.55} #ppSpl{font-size:12px; font-weight:700; color:var(--muted)}
+#ppSpm{display:grid; gap:6px; width:min(270px, calc(100% - 16px))} #ppSpm[hidden]{display:none} #ppSpm .hbtn{justify-content:flex-start; text-align:left} #ppSpm .hbtn.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent)} #ppSpm small{font-size:12.5px; line-height:1.4; color:var(--muted)}
+#ppDoc .pp-eq{cursor:pointer; -webkit-user-select:none; user-select:none} #ppDoc .pp-eq:hover{background:#e4edff} #ppDoc .pp-eq.sel{background:#e4edff; box-shadow:0 0 0 2px #2f6fde}
+.pp-hint{flex:none; padding:7px 16px; border-top:1px solid var(--line); color:var(--muted); font-size:13px} .pp-hint code{font:13px var(--mono); background:var(--soft); padding:1px 5px; border-radius:4px}
+.pp-eqp{flex:none; border-top:2px solid var(--accent); padding:10px 16px 12px}
+.pp-tabs{display:flex; align-items:center; gap:4px; overflow-x:auto; margin-bottom:8px; scrollbar-width:none} .pp-tabs::-webkit-scrollbar{display:none}
+.pp-tabs h3{margin:0 8px 0 0; font-size:16px; flex:none} .pp-tabs .hbtn{flex:none; border-color:transparent; background:none; color:var(--muted); font-weight:600}
+#ppPal{display:flex; flex-wrap:wrap; gap:6px; max-height:136px; overflow:auto}
+#ppPal .hbtn{width:90px; height:64px; padding:3px 2px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:1px; white-space:normal}
+#ppPal .hbtn > span{flex:1; display:flex; align-items:center; font-size:14.5px} #ppPal small{font-size:12px; color:var(--muted); line-height:1.15}
+#ppPal.sm .hbtn{width:52px; height:44px} #ppPal.sm .hbtn > span{font-size:17px}
+.pp-fld{display:flex; gap:10px; margin-top:9px} .pp-fld > div{flex:1 1 0; min-width:0}
+#ppMf{display:block; width:100%; min-height:74px; font-size:25px; border:1.5px solid var(--accent); border-radius:10px; padding:8px 12px; background:#fbfcff; color:#111; --placeholder-color:#4d84e6; --contains-highlight-background-color:transparent}
+#ppMf:focus-within{outline:2px solid var(--accent); outline-offset:1px}
+#ppMf::part(virtual-keyboard-toggle), #ppMf::part(menu-toggle){display:none}
+#ppTexIn{display:block; width:100%; height:100%; min-height:74px; font:16px/1.45 var(--mono); color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 11px; resize:none}
+.pp-ft{display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin-top:9px} #ppTip{flex:1 1 240px; color:var(--muted); font-size:13.5px} .pp-ft label{display:flex; gap:7px; align-items:center; font-weight:600}
+@media (max-width:640px){
+  #bqModal.rpe{padding:0} #bqModal.rpe #mbox{border-radius:0; border:0} .pp-hd{padding:8px 12px} .pp-hd span, .pp-hint, .pp-tabs h3{display:none}
+  #ppImb{gap:5px; padding:5px 6px; max-width:calc(100% - 12px)} #ppImb label span{display:none} #ppImw{width:84px}
+  .pp-bar{padding:0 10px 8px; gap:5px} .pp-bar .hbtn{padding:4px 9px} #ppEq{margin-left:0} .pp-sc{padding:0} #ppDoc{padding:16px 16px 30px} .pp-eqp{padding:8px 10px}
+  #ppPal{flex-wrap:nowrap; overflow:auto hidden} #ppPal.sm{flex-wrap:wrap; max-height:98px; overflow:auto} #ppPal .hbtn{flex:none; width:80px}
+  .pp-fld{flex-direction:column} #ppMf, #ppTexIn{min-height:60px} #ppTip{flex-basis:100%}
+}
+/* …and in the pages of the report */
+.rp-names{font-size:15px !important; margin-top:3px !important}
+#report h2.rp-name{font-size:19px; padding:0 0 2px}
+.rp-ans p{margin:4px 0} .rp-ans ul, .rp-ans ol{margin:4px 0; padding-left:24px}
+#report .rp-a1{margin:0; padding:9px 0 3px; font-size:15.5px; line-height:1.25; color:var(--navy)} #report .rp-a2{margin:0; padding:6px 0 2px; font-size:14px; color:#3a75ac}
+#report .pp-bx{margin:6px 0 8px; padding:5px 14px} #report .pp-eq{padding:0} #report .pp-eq.c{padding:5px 0; margin:2px 0; overflow:visible}
+
+/* what is of this app only: its drawings are pictures (canvas), its tables have names that are not equations */
+.rp-img{display:block; margin:0 auto; max-width:100%}
+.rp-t + .rp-t{margin-top:12px} .rp-t td.rp-n + td{overflow-wrap:normal; min-width:104px}
+.rp-t tbody th{border-bottom:0; vertical-align:middle; padding:3px 9px}
+.rp-t tbody tr:first-child th{padding-top:6px} .rp-t tbody tr:last-child th{padding-bottom:6px}
+.rp-diag svg.tri-svg{width:330px; height:auto}
+.rp-t .num, .rp-t td.r{text-align:right; white-space:nowrap}
+.rp-cols{display:flex; flex-wrap:wrap; gap:6px 26px; justify-content:center; align-items:flex-start}
+#report svg.tri-svg, #report svg{color:#111}
+#report .rp-sm{font-size:12.2px; color:var(--muted); margin:2px 0 4px; text-align:center}
+/* (a phone lying down: under the keyboard of the equations there is room for the equation alone) */
+@media (max-height:480px) and (pointer:coarse){
+  #bqModal.rpe:has(#ppEqp:not([hidden])) :is(.pp-hd, .pp-bar, .pp-sc, #ppTabs){display:none}
+  #ppEqp{padding:5px 10px; border-top:0} #ppPal, #ppPal.sm{flex-wrap:nowrap; overflow:auto hidden} #bqModal.rpe:has(#ppEqp:not([hidden])){padding:0} #ppPal .hbtn, #ppPal.sm .hbtn{flex:none; padding:1px 6px; height:36px} #ppPal .hbtn > :nth-child(2){display:none}
+  .pp-fld{margin:5px 0} #ppMf, #ppTexIn{min-height:38px; padding-block:2px} .pp-ft{margin:0} #ppTip{display:none}
+}
+@media (max-width:640px){ #bqModal.rpe:has(#ppEqp:not([hidden])) .pp-bar{display:none} }
+#bqModal [hidden]{display:none !important}

@@ -52,6 +52,29 @@
       const p = $('palette'), mob = getComputedStyle(p).flexDirection === 'row';
       p.classList.toggle('more-l', mob && p.scrollLeft > 4);
       p.classList.toggle('more-r', mob && p.scrollLeft + p.clientWidth < p.scrollWidth - 4);
+      // the scrollbar of the strip, always there when components are out of sight
+      const bar = $('palBar'), th = $('palThumb'), over = p.scrollWidth - p.clientWidth, on = mob && over > 1;
+      p.classList.toggle('own', on); bar.hidden = !on;
+      if (!on) return;
+      bar.style.left = p.offsetLeft + 8 + 'px'; bar.style.width = p.clientWidth - 16 + 'px';
+      const W = p.clientWidth - 16, w = Math.max(40, W * p.clientWidth / p.scrollWidth);
+      th.style.width = w + 'px'; th.style.left = (W - w) * p.scrollLeft / over + 'px';
+    }
+    {
+      // its thumb is dragged; a press beside it brings the strip there
+      const bar = $('palBar'), th = $('palThumb'), p = $('palette');
+      let g = null;
+      const to = (x) => { const r = bar.getBoundingClientRect(); p.scrollLeft = (p.scrollWidth - p.clientWidth) * Math.max(0, Math.min(1, (x - r.left - g.off) / Math.max(1, r.width - th.offsetWidth))); };
+      bar.addEventListener('pointerdown', (e) => {
+        const r = th.getBoundingClientRect(), on = e.clientX >= r.left && e.clientX <= r.right;
+        g = { id: e.pointerId, off: on ? e.clientX - r.left : r.width / 2 };
+        try { bar.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is gone */ }
+        bar.classList.add('drag'); e.preventDefault(); if (!on) to(e.clientX);
+      });
+      bar.addEventListener('pointermove', (e) => { if (g && g.id === e.pointerId) to(e.clientX); });
+      const end = (e) => { if (g && g.id === e.pointerId) { g = null; bar.classList.remove('drag'); } };
+      bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+      if (root.ResizeObserver) { const ro = new ResizeObserver(() => syncPalFade()); ro.observe(p); ro.observe($('palComps')); }
     }
     $('palette').addEventListener('scroll', syncPalFade, { passive: true });
     // the mouse wheel (or a two-finger swipe on a trackpad, up / down as well as sideways) scrolls the strip of
@@ -213,6 +236,16 @@
       qr: () => DCS.share.showQR(app, ui), scan: () => DCS.share.scan(app, ui), link: copyLink, png: () => app.exportPNG(),
       settings: () => openModal(t('set_title'), settingsForm())
     };
+    act.report = () => root.BQ.paper.open();
+    act.csv = () => ui.exportCSV();
+    // « Open in unditas »: the same curves, sent to a tab of unditas (js/unditas.js); only those against time
+    act.unditas = () => {
+      const f = ui.curvesFile(true); if (!f) return;
+      if (!f.time) return void app.toast(app.tp('und_time'), 4200);
+      if (app.demo) return void app.toast(app.tp('und_wait'));
+      root.BQ.unditas.send({ name: f.name, text: f.text });
+    };
+    root.BQ.app.on('undcsv', () => { root.BQ.app.closeModal(); ui.exportCSV(); });
     ui.menuAct = act;
     ui.settingChanged = () => changed();
     $('fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) app.openFile(f); e.target.value = ''; });
@@ -235,7 +268,7 @@
       if (modalCleanup) { const f = modalCleanup; modalCleanup = null; f(); }
     }
     ui.openModal = openModal;
-    app.modalOpen = () => modal.classList.contains('open');
+    app.modalOpen = () => modal.classList.contains('open') || root.BQ.app.modalOpen();
     app.closeModal = closeModal;
     $('modalClose').addEventListener('click', closeModal);
     modal.addEventListener('pointerdown', (e) => { if (e.target === modal) closeModal(); });
@@ -1670,16 +1703,17 @@
     // during a quiz question the simulated values stay hidden
     const quizHidden = () => !!(app.quizHidden && app.quizHidden());
     const hiddenNote = (pane) => { pane.innerHTML = ''; pane.appendChild(el('div', { class: 'card' }, `<div class="hint">${t('quiz_hidden')}</div>`)); };
-    function renderResults() {
-      if (quizHidden()) { hiddenNote($('pane-results')); return; }
-      const pane = $('pane-results');
+    // (into: another place than the panel, the report: the values of the instant shown, even while the time runs)
+    function renderResults(into) {
+      if (quizHidden()) { hiddenNote(into || $('pane-results')); return; }
+      const pane = into || $('pane-results');
       pane.innerHTML = '';
       issuesInto(pane);
       const res = app.result && app.result.ok ? app.result : null;
       if (!res) return;
       if (app.power() && ui.pw && ui.pw.results(pane)) return;
       // the time runs: no values (see liveCard); on pause, the instant they belong to
-      const live = app.varying();
+      const live = !into && app.varying();
       if (live) pane.appendChild(liveCard());
       else if (app.running() && C.wave.paused && simTimeText) pane.appendChild(el('div', { class: 'issue info' }, t('res_at', { t: esc(simTimeText) })));
       // capacitors, inductors: the time constants and the oscillations of the circuit as it is now
@@ -1741,7 +1775,7 @@
       card.appendChild(el('div', { class: 'hint' }, (app.settings.realDir ? `V: ${t('v_ref')} · I: ${t('i_ref')}` : t('tbl_refs')) + ` · P &gt; 0: ${t('absorbs')}, P &lt; 0: ${t('delivers')}`));
       card.appendChild(tbl);
       pane.appendChild(card);
-      pane.appendChild(kirchhoffCard(res));
+      if (!into) pane.appendChild(kirchhoffCard(res));
       const bal = el('div', { class: 'card' }, `<h3>${t('balance')}</h3><dl class="kv"><dt>${t('p_gen')}</dt><dd class="pg">${fmt(pGen, 'W')}</dd><dt>${t('p_abs')}</dt><dd class="pa">${fmt(pAbs, 'W')}</dd><dt>${t('p_sum')}</dt><dd>${fmt(res.pSum, 'W')}</dd></dl>`);
       pane.appendChild(bal);
     }
@@ -1846,6 +1880,9 @@
       return card;
     }
 
+    ui.panes = { results: (d) => (app.digital() ? ui.digi.results(d) : renderResults(d)), thevenin: (d) => renderThev(d) };
+    ui.propLabel = propLabel;
+
     /* ---------- Thévenin pane ---------- */
     // the Triangles tab of an electrotechnics sheet (drawn again only when what it shows changes)
     function renderTri() {
@@ -1858,9 +1895,9 @@
       if (quizHidden()) { hiddenNote($('pane-phasor')); return; }
       if (ui.ph) ui.ph.render($('pane-phasor'));
     }
-    function renderThev() {
-      if (quizHidden()) { hiddenNote($('pane-thev')); return; }
-      const pane = $('pane-thev');
+    function renderThev(into) {
+      if (quizHidden()) { hiddenNote(into || $('pane-thev')); return; }
+      const pane = into || $('pane-thev');
       pane.innerHTML = '';
       if (app.overlay.hl) { app.overlay.hl = null; app.requestRender(); }
       const intro = el('div', { class: 'card' });

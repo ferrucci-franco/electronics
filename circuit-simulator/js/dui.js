@@ -280,8 +280,8 @@
       const names = new Set(out.filter(s => s.kind !== 'net').map(s => s.name));
       return out.filter(s => s.kind !== 'net' || !names.has(s.name));
     }
-    digi.results = function () {
-      const pane = $('pane-results');
+    digi.results = function (into) {
+      const pane = into || $('pane-results');
       pane.innerHTML = '';
       H.issuesInto(pane);
       if (!app.circuit.comps.length) { pane.appendChild(el('div', 'card', `<div class="hint">${t('d_quick_help')}</div>`)); return; }
@@ -309,7 +309,7 @@
       // the signals: inputs, named wires, outputs
       const sg = signals();
       if (!sg.length) return;
-      if (running()) { pane.appendChild(liveNote()); return; }
+      if (!into && running()) { pane.appendChild(liveNote()); return; }
       const sc = el('div', 'card', `<h3>${t('d_signals')}</h3>`);
       sc.innerHTML += '<table class="dtab"><tbody>' + sg.map(s => `<tr><th>${esc(s.name)}</th><td class="num">${esc(val(s.v, s.w))}</td><td class="mut">${s.w > 1 ? esc(allForms(s.v, s.w).split(' · ').filter(x => x !== val(s.v, s.w)).join(' · ')) : ''}</td></tr>`).join('') + '</tbody></table>';
       pane.appendChild(sc);
@@ -324,8 +324,8 @@
     close.type = 'button';
     close.addEventListener('click', () => { app.digSet('chrono', null); requestAnimationFrame(() => ui.clampFloats()); });
     head.appendChild(title); head.appendChild(close);
-    const box = el('div', 'mon-cv chrono-cv'), cv = el('canvas');
-    box.appendChild(cv);
+    const box = el('div', 'mon-cv chrono-cv'), screen = el('canvas');
+    box.appendChild(screen);
     const grip = el('div', 'mon-grip');
     win.appendChild(head); win.appendChild(box); win.appendChild(grip);
     $('stage').appendChild(win);
@@ -356,11 +356,13 @@
         if (r.pts.length > 4000) r.pts.splice(0, 1000);
       }
     };
-    function drawChrono() {
-      if (win.hidden) return;
-      const sg = signals(), col = DCS.render.colors(), dpr = Math.min(3, window.devicePixelRatio || 1);
-      const W = box.clientWidth, Hh = Math.max(box.clientHeight, sg.length * ROW + AXIS + 6);
-      if (!W) return;
+    /** paper: { cv, w }, a picture of that width for the report (js/report.js) instead of the window; returns its height. */
+    function drawChrono(paper) {
+      const onPaper = !!(paper && paper.cv);
+      if (win.hidden && !onPaper) return 0;
+      const sg = signals(), col = DCS.render.colors(), dpr = onPaper ? 4 : Math.min(3, window.devicePixelRatio || 1), cv = onPaper ? paper.cv : screen;
+      const W = onPaper ? paper.w : box.clientWidth, Hh = Math.max(onPaper ? 0 : box.clientHeight, sg.length * ROW + AXIS + 6);
+      if (!W || !sg.length && onPaper) return 0;
       cv.style.width = W + 'px'; cv.style.height = Hh + 'px';
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
       const g = cv.getContext('2d');
@@ -417,6 +419,7 @@
           });
         }
       });
+      return Hh;
     }
     if (window.ResizeObserver) new ResizeObserver(() => drawChrono()).observe(box);
     digi.draw = drawChrono;

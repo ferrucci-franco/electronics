@@ -11,7 +11,7 @@
     set(k, v) { mem[k] = String(v); }
   } : {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; /* private mode, or no room left */ } }
   };
   const plain = (s) => String(s).replace(/<sub>(.*?)<\/sub>/g, '$1').replace(/<[^>]+>/g, '');
 
@@ -1462,9 +1462,13 @@
   app.tabs = [];
   app.tabIdx = 0;
   const EMPTY = '{"comps":[],"wires":[]}';
+  // (paper: what is written for the report of that circuit, js/paper.js; it is no part of the circuit, so that it
+  // is in no link and no QR code)
   function storeTabs() {
-    LS.set('dcs.tabs', JSON.stringify({ active: app.tabIdx, tabs: app.tabs.map(t => ({ name: t.name, circuit: t.circuit })) }));
+    return LS.set('dcs.tabs', JSON.stringify({ active: app.tabIdx, tabs: app.tabs.map(t => Object.assign({ name: t.name, circuit: t.circuit }, t.paper ? { paper: t.paper } : null)) }));
   }
+  app.saveTabs = () => { const t = app.tabs[app.tabIdx]; if (t) t.circuit = snap(); return storeTabs(); };
+  const paperOf = (p) => { const P = root.BQ && root.BQ.paper; return p && P ? P.clean(p) : undefined; };
   function keepCurrent() {
     const t = app.tabs[app.tabIdx];
     if (t) {
@@ -1779,8 +1783,10 @@
     const s = new Blob([bytes]).stream().pipeThrough(stream);
     return new Uint8Array(await new Response(s).arrayBuffer());
   }
-  app.shareLink = async function () {
-    const json = new TextEncoder().encode(compact());
+  app.shareLink = async function (opts) {
+    const all = JSON.parse(compact());
+    if (opts && opts.notes === false) delete all.t;
+    const json = new TextEncoder().encode(JSON.stringify(all));
     let code;
     if (typeof CompressionStream !== 'undefined') code = 'z' + b64u.enc(await streamBytes(json, new CompressionStream('deflate-raw')));
     else code = 'j' + b64u.enc(json);
@@ -1831,20 +1837,26 @@
     return root.ShareExport.deliver(file, { title: file.name, askTap: (share) => app.ui.confirm(app.tp('share_ready', { name: file.name }), { ok: app.tp('share_go') }).then((ok) => { if (ok) share(); }) });
   };
   app.saveFile = function () {
-    const data = JSON.stringify({ app: 'circuit-simulator', version: 1, circuit: app.circuit }, null, 1);
+    const tab = app.tabs[app.tabIdx], paper = tab && tab.paper && (tab.paper.html || tab.paper.title || tab.paper.names) ? { paper: tab.paper } : null;
+    const data = JSON.stringify(Object.assign({ app: 'circuit-simulator', version: 1, circuit: app.circuit }, paper), null, 1);
     app.deliver(new File([data], app.fileName('json'), { type: 'application/json' }));
   };
   app.openFile = function (file) {
     const rd = new FileReader();
     rd.onload = () => {
+      // (what was written for the report, in a file of this app)
+      let paper;
+      try { paper = paperOf(JSON.parse(rd.result).paper); } catch (e) { /* a text for the reader */ }
+      const withPaper = () => { const t = app.tabs[app.tabIdx]; if (paper && t && !t.paper) { t.paper = paper; storeTabs(); } };
       const name = String(file.name || '').replace(/\.(json|txt|md)$/i, '').slice(0, 40);
       // (a file the app did not write — an assistant's, one written by hand — is read by reader.js: js/ai.js)
-      if (app.openText) return void app.openText(String(rd.result), name).then((ok) => { if (!ok) app.toast(app.t('load_err')); }, () => app.toast(app.t('load_err')));
+      if (app.openText) return void app.openText(String(rd.result), name).then((ok) => { if (!ok) app.toast(app.t('load_err')); else withPaper(); }, () => app.toast(app.t('load_err')));
       try {
         const o = JSON.parse(rd.result);
         const c = o.circuit || o;
         if (!c || !Array.isArray(c.comps) || !Array.isArray(c.wires)) throw new Error('bad');
         app.openInTab(c, String(file.name || '').replace(/\.json$/i, '').slice(0, 40));
+        withPaper();
         app.toast(app.t('loaded'));
       } catch (e) { app.toast(app.t('load_err')); }
     };
@@ -1881,7 +1893,7 @@
     try {
       const o = JSON.parse(LS.get('dcs.tabs') || 'null');
       if (o && Array.isArray(o.tabs)) {
-        app.tabs = o.tabs.filter(t => t && typeof t.circuit === 'string').map(t => ({ name: String(t.name || '').slice(0, 40) || '?', circuit: t.circuit }));
+        app.tabs = o.tabs.filter(t => t && typeof t.circuit === 'string').map(t => ({ name: String(t.name || '').slice(0, 40) || '?', circuit: t.circuit, paper: paperOf(t.paper) }));
         active = Math.max(0, Math.min(app.tabs.length - 1, +o.active || 0));
       }
     } catch (e) { app.tabs = []; }

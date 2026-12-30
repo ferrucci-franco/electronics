@@ -79,7 +79,7 @@
       return `<span class="msgrab" aria-hidden="true"></span>
       <div class="mshead"><div class="mslangs">${langs()}</div><button type="button" class="msth" data-act="theme" aria-label="${esc(t('theme'))}">🌗</button>${document.fullscreenEnabled ? `<button type="button" class="msth" data-act="full" aria-label="${esc(t('fullscreen'))}">⛶</button>` : ''}<button type="button" class="msx" data-act="closemenu" aria-label="${esc(t('close'))}">✕</button></div>
       <div class="msbody">
-        <div class="mtiles">${['examples', 'quiz', 'tour', 'open', 'save', 'rename', 'report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas', 'keys', 'settings'].filter(has).filter((k) => k !== 'keys' || root.matchMedia('(any-hover:hover)').matches || !has('unditas') || !has('report')).map((k) => tile(item(k, t(LABEL[k]) + (k === 'unditas' ? NBSP + '↗' : '')))).join('')}</div>
+        <div class="mtiles">${['examples', 'quiz', 'tour', 'open', 'save', 'rename', 'report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas', 'keys', 'settings'].filter(has).map((k) => tile(item(k, t(LABEL[k]) + (k === 'unditas' ? NBSP + '↗' : '')))).join('')}</div>
         <div class="mh">${esc(t('m_sym'))}</div>
         <div class="mtiles two" role="group" aria-label="${esc(t('m_sym'))}">${tile(syms())}</div>
         <div class="mgroup">${ticks()}</div>

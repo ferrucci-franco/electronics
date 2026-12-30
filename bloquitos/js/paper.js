@@ -148,14 +148,14 @@
   const loadML = () => mlAsked || (mlAsked = new Promise((ok) => {
     if (root.MathfieldElement) return ok(true);
     const s = document.createElement('script');
-    s.src = 'js/vendor/mathlive/mathlive.min.js';
+    s.src = (BQ.vendor || 'js/vendor/') + 'mathlive/mathlive.min.js';
     s.onload = () => ok(!!root.MathfieldElement); s.onerror = () => { mlAsked = null; ok(false); };
     document.head.appendChild(s);
   }).then((there) => {
     if (!there) return false;
     const M = root.MathfieldElement;
-    try { M.fontsDirectory = new URL('js/vendor/katex/fonts', document.baseURI).href; M.soundsDirectory = null; M.locale = BQ.lang; M.decimalSeparator = BQ.lang === 'en' ? '.' : ','; } catch (e) { /* an option this version does not have */ }
-    try { root.mathVirtualKeyboard.layouts = ['numeric', 'alphabetic']; root.mathVirtualKeyboard.addEventListener('geometrychange', () => { const k = root.mathVirtualKeyboard, M2 = $('#modal'); M2.style.bottom = !M2.hidden && k.visible ? k.boundingRect.height + 'px' : ''; }); } catch (e) { /* no keyboard of its own */ }
+    try { M.fontsDirectory = new URL((BQ.vendor || 'js/vendor/') + 'katex/fonts', document.baseURI).href; M.soundsDirectory = null; M.locale = BQ.lang; M.decimalSeparator = BQ.lang === 'en' ? '.' : ','; } catch (e) { /* an option this version does not have */ }
+    try { root.mathVirtualKeyboard.layouts = ['numeric', 'alphabetic']; root.mathVirtualKeyboard.addEventListener('geometrychange', () => { const k = root.mathVirtualKeyboard, M2 = $('#mbox').parentNode; M2.style.bottom = !M2.hidden && k.visible ? k.boundingRect.height + 'px' : ''; }); } catch (e) { /* no keyboard of its own */ }
     return true;
   }));
 
@@ -447,7 +447,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
   // ---------------------------------------------------------------------------------------------------
   let bound = false;
   const e2 = () => doc && doc.isConnected && im && doc.contains(im);
-  const inWin = (c) => { const M = $('#modal'); return !M.hidden && M.classList.contains(c); };
+  const inWin = (c) => { const M = $('#mbox').parentNode; return !M.hidden && M.classList.contains(c); };
   function bind() {
     if (bound) return;
     bound = true;

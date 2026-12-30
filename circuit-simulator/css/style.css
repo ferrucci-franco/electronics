@@ -2,7 +2,7 @@
   --bg:#ffffff; --fg:#0f1222; --muted:#5a6275; --card:#eef4ff; --border:#d7e2f4; --link:#0b6cff; --accent:#2f6fde;
   --paper:#ffffff; --panel:#f6f8fc; --btn:#ffffff; --btn-hover:#e6eefc;
   --mi-a:#7c3aed; --mi-c:#15934b; --mi-d:#c2680a;      /* the icons of the menus, by family (learning, sharing, tools) */
-  --scroll-track:#e4ebf7; --scroll-thumb:#a8bbdb;
+  --scroll-track:#e4ebf7; --scroll-thumb:#7f96c0;
   --canvas:#ffffff; --grid-dot:#c3cee3; --sym:#1b2236; --wire:#2b3450; --sel:#0b6cff; --hover:#6d9cff;
   --c-volt:#c92a2a; --c-cur:#1864ab; --c-pabs:#c4540b; --c-pgen:#2b8a3e; --c-port:#9c36b5; --c-dot:#f08c00;
   --c-vpos:#e03131; --c-vneg:#1c7ed6; --c-err:#e03131; --d-hi:#0fcf58; --d-lo:#145f33; --c-don:#1f9d55; --c-dmid:#c98500; --c-doff:#d9480f;
@@ -15,7 +15,7 @@ html.dark{
   --bg:#0b0e15; --fg:#eaf0ff; --muted:#a9b1c6; --card:#151d30; --border:#27324f; --link:#8ab4ff; --accent:#6d9cff;
   --paper:#111624; --panel:#0f1524; --btn:#151d30; --btn-hover:#1d2742;
   --mi-a:#b79bff; --mi-c:#4ade80; --mi-d:#f6a94a;
-  --scroll-track:#131b2e; --scroll-thumb:#415374;
+  --scroll-track:#131b2e; --scroll-thumb:#5b719c;
   --canvas:#0f1422; --grid-dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --sel:#6d9cff; --hover:#6d9cff;
   --c-volt:#ff8787; --c-cur:#74c0fc; --c-pabs:#ffa94d; --c-pgen:#69db7c; --c-port:#da77f2; --c-dot:#ffd43b;
   --c-vpos:#ff6b6b; --c-vneg:#4dabf7; --c-err:#ff6b6b; --d-hi:#5cff95; --d-lo:#176337; --c-don:#3bbf74; --c-dmid:#f5b82e; --c-doff:#ff8a5c;
@@ -320,9 +320,10 @@ html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
 .keysbox h4{margin:12px 0 6px; font-size:15px}
 .keysbox p{margin:0}
 .keysbox ul.keys{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap:4px 18px}
-.keysbox ul.kcomp{grid-template-columns:repeat(auto-fill, minmax(min(220px, 100%), 1fr))}
+.keysbox ul.kcomp{grid-template-columns:repeat(auto-fill, minmax(min(270px, 100%), 1fr))}
 .keysbox li{display:flex; align-items:center; gap:10px; margin:0; min-height:30px; border-bottom:1px solid color-mix(in srgb, var(--border) 60%, transparent)}
-.keysbox .kk{flex:none; min-width:112px; display:inline-flex; align-items:center; gap:3px; flex-wrap:wrap}
+.keysbox .kk{flex:none; min-width:150px; display:inline-flex; align-items:center; gap:3px; flex-wrap:wrap}
+.keysbox .kcomp .kk{min-width:62px}
 .keysbox .kic{flex:none; width:44px; height:24px}
 .keysbox i{color:var(--muted)}
 kbd{display:inline-block; min-width:24px; padding:2px 7px; border:1px solid var(--border); border-bottom-width:2px; border-radius:6px; background:var(--paper); font:600 12.5px/1.3 ui-sans-serif, system-ui, sans-serif; text-align:center; white-space:nowrap}
@@ -421,9 +422,19 @@ html.layout-mobile .app-header > .hset, html.layout-mobile .app-header > #exampl
 }
 /* the bar of components: a strip that scrolls, and at its end what must not scroll away: the magnifier, and the
    button that puts the bar away (a thin line is left, with the same button) */
-.pal-wrap{grid-area:pal; display:flex; align-items:stretch; overflow:hidden}
+.pal-wrap{grid-area:pal; position:relative; display:flex; align-items:stretch; overflow:hidden}
 html.layout-mobile .pal-wrap{border-radius:14px}
 .pal-wrap > .palette{flex:1 1 auto; min-width:0; min-height:0}
+/* The scrollbar of the strip is drawn by the app, as in Bloquitos: the browser's is a hairline (Windows 11), or not
+   there at all until the strip moves. */
+html.layout-mobile .palette.own{scrollbar-width:none; padding-bottom:18px} html.layout-mobile .palette.own::-webkit-scrollbar{display:none}
+.sbar{position:absolute; bottom:4px; height:10px; border-radius:5px; background:var(--scroll-track); touch-action:none; cursor:pointer}
+.sbar::before{content:''; position:absolute; inset:-4px 0}                        /* (easier to catch than to see) */
+.sbar i{position:absolute; top:0; height:100%; border-radius:5px; background:var(--muted); cursor:grab}
+.sbar.drag i{background:var(--accent); cursor:grabbing}
+@media (hover:hover){ .sbar:hover i{background:var(--accent)} }
+@media (pointer:coarse){ html.layout-mobile .palette.own{padding-bottom:13px} .sbar{height:6px} }
+.pal-wrap.off .sbar{display:none}
 .pal-end{flex:none; display:flex; align-items:stretch; gap:4px; padding:6px 6px 6px 5px; border-left:1px solid var(--border)}
 .pal-end button{border:1px solid transparent; background:transparent; border-radius:10px; color:var(--fg); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:3px; padding:4px 6px; font-size:11px}
 .pal-find{flex-direction:column; min-width:52px}
@@ -1297,3 +1308,47 @@ html.dark .ai-box{border-color:#46557f}
   .modal-backdrop.ai-sheet{align-items:flex-end; padding:0}
   .modal-backdrop.ai-sheet .modal.ai-modal{width:100%; max-height:94dvh; border-radius:22px 22px 0 0; border-width:1px 0 0; padding-bottom:max(18px, env(safe-area-inset-bottom))}
 }
+
+/* ---------- the cursors A and B of the oscilloscope (js/cursors.js) ---------- */
+.sw-cur .ab{letter-spacing:.02em}
+.curbox{flex:none; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 14px; font-size:12.5px; font-variant-numeric:tabular-nums}
+.curbox[hidden]{display:none}
+.curhead, .curd, .curhint{grid-column:1 / -1}
+.curhead{display:flex; align-items:center; gap:6px; color:var(--muted)}
+.curhead .seg button{padding:3px 9px; font-size:12px; border:0; cursor:pointer; min-height:26px} .curhead .seg button:not(.active){background:none} .curhead .seg button{line-height:1}
+.curcopy{margin-left:auto; padding:2px 7px; min-height:26px}
+.curcopy svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.currow{display:grid; grid-template-columns:auto minmax(0, 1fr) auto auto; align-items:center; gap:3px 5px}
+.curl{display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:5px; color:#fff; font-size:12px}
+.currow select{min-width:0; width:100%; height:28px; border:1px solid var(--border); border-radius:8px; background:var(--card); color:var(--fg); font:inherit; padding:0 6px}
+.curstep{width:28px; height:28px; border:1px solid var(--border); background:var(--card); color:var(--accent); border-radius:8px; padding:0; font-size:17px; line-height:1; font-weight:700; cursor:pointer; touch-action:manipulation}
+.curv{grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:0 12px; white-space:nowrap}
+.curd{display:flex; flex-wrap:wrap; gap:0 14px; padding-top:4px; border-top:1px solid var(--border); white-space:nowrap}
+.curhint{margin:0; font-size:11.5px; color:var(--muted)}
+/* (one curve: no list to choose it from, the reading takes its place) */
+.curbox.one .currow{grid-template-columns:auto minmax(0, 1fr) auto auto}
+.curbox.one .curv{grid-column:2; grid-row:1; flex-direction:column; line-height:1.3}
+html.layout-mobile .curhint, html.layout-mobile .curhead > span{display:none}
+html.layout-mobile .curbox{gap:3px 10px; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr))}
+html.layout-mobile .curbox.one .curv{flex-direction:row}
+html.layout-mobile .curbox .curstep{height:30px}
+@media (pointer:coarse){ .curstep{width:36px; height:34px} .currow select{height:34px} .curhead .seg button, .curcopy{min-height:32px} }
+.curov{position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:2}
+.curov[hidden]{display:none}
+.curln{position:absolute; width:0; border-left:1.5px solid; transform:translateX(-.75px)}
+.curln.dash{border-left-style:dashed}
+.curdot{position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; border:2px solid var(--paper); box-shadow:0 0 0 1px rgba(0,0,0,.35); box-sizing:border-box}
+.curtab{position:absolute; transform:translate(-50%, -50%); display:flex; align-items:center; justify-content:center; border-radius:6px; color:#fff; font-size:11.5px; box-shadow:0 1px 3px rgba(0,0,0,.35); border:1.5px solid var(--paper); box-sizing:border-box}
+body.cur-pair .curln{border-left-width:3px}
+body.cur-dragging, body.cur-dragging *, .sw-pane.cur-near, .sw-pane.cur-near canvas{cursor:ew-resize !important}
+
+/* ---------- the window of the shared files (js/bq.js) ---------- */
+#bqModal{position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; padding:14px; background:rgba(10,16,32,.45)}
+#bqModal[hidden]{display:none}
+#mbox{box-sizing:border-box; width:min(520px, 100%); max-height:100%; overflow:auto; background:var(--paper); color:var(--fg); border:1px solid var(--border); border-radius:16px; padding:16px 18px; box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#mbox .mhead{display:flex; align-items:center; gap:10px} #mbox h2{margin:0; font-size:18px; flex:1}
+#mbox .muted{color:var(--muted); font-size:13.5px}
+#mbox .mrow2, #mbox .btnrow{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:14px}
+#mbox .btn.pri{background:var(--accent); border-color:var(--accent); color:#fff}
+#mbox .hbtn{border:1px solid var(--border); background:var(--card); color:var(--fg); border-radius:9px; min-height:34px; padding:4px 10px; font:inherit; font-size:14px; cursor:pointer}
+#mbox .hbtn.ico{min-width:34px; padding:4px 7px}

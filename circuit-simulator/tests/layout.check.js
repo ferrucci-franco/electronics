@@ -30,8 +30,9 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
-  const rel = decodeURIComponent(req.url.split('?')[0]), file = path.join(ROOT, rel.endsWith('/') ? rel + 'index.html' : rel);
-  if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
+  const rel = decodeURIComponent(req.url.split('?')[0]), shared = rel.startsWith('/bloquitos/'), base = shared ? path.resolve(ROOT, '../bloquitos') : ROOT,   // (the fonts, the formula keyboard and the dictionaries are read from Bloquitos)
+    file = shared ? path.join(ROOT, '..', rel) : path.join(ROOT, rel.endsWith('/') ? rel + 'index.html' : rel);
+  if (!file.startsWith(base)) { res.writeHead(403); res.end(); return; }
   fs.readFile(file, (err, data) => { if (err) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' }); res.end(data); });
 });
 const SIZES = {
@@ -161,7 +162,7 @@ const load = (pg, c) => pg.evaluate((c) => { const a = DCS.app; a.loadCircuit(DC
 const example = (pg, k) => pg.evaluate((k) => { const a = DCS.app; a.loadCircuit(DCS.examples.get(k), { fit: true }); a.ui.syncControls(); }, k);
 const select = (pg, name) => pg.evaluate((name) => { const a = DCS.app, c = a.circuit.comps.find(x => x.name === name); if (!c) throw new Error('no component ' + name); a.select([c.id]); }, name);
 const click = (pg, sel) => pg.evaluate((sel) => document.querySelector(sel).click(), sel);
-const closeAll = (pg) => pg.evaluate(() => { const a = DCS.app; if (a.modalOpen()) a.closeModal(); document.querySelectorAll('.dlg-backdrop').forEach(d => d.remove()); document.querySelectorAll('.menu').forEach(m => { m.hidden = true; }); a.ui.menu.close(); a.ui.hideQuick && a.ui.hideQuick(); const w = document.querySelector('.swmon.max'); if (w) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+const closeAll = (pg) => pg.evaluate(() => { const a = DCS.app; if (window.BQ) BQ.app.closeModal(); if (a.modalOpen()) a.closeModal(); document.querySelectorAll('.dlg-backdrop').forEach(d => d.remove()); document.querySelectorAll('.menu').forEach(m => { m.hidden = true; }); a.ui.menu.close(); a.ui.hideQuick && a.ui.hideQuick(); const w = document.querySelector('.swmon.max'); if (w) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
 
 /* The AI window (js/ai.js) copies and reads the clipboard: a clipboard of the test's own (window._clip; no: one that
  * refuses to be read, as a browser that was not given the permission). */
@@ -265,16 +266,30 @@ const SCREENS = [
     }
     for (const k of ['qr', 'examples', 'quiz', 'keys', 'settings']) {
       if (k === 'keys' && !await pg.evaluate(() => { DCS.app.ui.menu.open(); const q = !!document.querySelector('#mainMenu [data-act=keys]'); DCS.app.ui.menu.close(); return q; })) continue;
-      await tap('#menuBtn'); await tap('#mainMenu [data-act=' + k + ']'); await pg.waitForTimeout(200);
+      await tap('#menuBtn'); await tap('#mainMenu [data-act=' + k + ']'); await pg.waitForFunction(() => DCS.app.modalOpen(), null, { timeout: 6000 }).catch(() => {}); await pg.waitForTimeout(150);   // (the QR code loads its script first)
       if (await open() || !await pg.evaluate(() => DCS.app.modalOpen())) throw new Error('« ' + k + ' » in the menu does not open its window and close the menu');
       await pg.evaluate(() => DCS.app.closeModal());
     }
   }, 'body'],
+  // (the strip of components shows how much of it is out of sight, with a bar one can see and drag)
+  ['scrollbar of the components', async (pg) => {
+    const bad = await pg.evaluate(async () => { const p = document.getElementById('palette'), b = document.getElementById('palBar'), th = document.getElementById('palThumb'); DCS.app.ui.syncPalFade();
+      if (getComputedStyle(p).flexDirection !== 'row' || p.scrollWidth <= p.clientWidth + 1) return b.hidden ? '' : 'a bar with nothing to scroll';
+      if (b.hidden || th.getBoundingClientRect().height < 6) return 'no bar, or a hairline';
+      const r = th.getBoundingClientRect(), o = (x) => ({ bubbles: true, clientX: x, clientY: r.top + 2, pointerId: 5 });
+      th.dispatchEvent(new PointerEvent('pointerdown', o(r.left + 5))); b.dispatchEvent(new PointerEvent('pointermove', o(r.left + 3000))); b.dispatchEvent(new PointerEvent('pointerup', o(r.left + 3000)));
+      const end = p.scrollLeft; p.scrollLeft = 0; return end > p.scrollWidth - p.clientWidth - 3 ? '' : 'the bar does not bring the last component into view: ' + end; });
+    if (bad) throw new Error(bad);
+  }, '#palWrap'],
   ['keyboard shortcuts', async (pg) => {
     await pg.evaluate(() => document.activeElement && document.activeElement.blur());
     await pg.keyboard.press('?'); await pg.waitForTimeout(150);
     const bad = await pg.evaluate(() => { const b = document.querySelector('#modal.open .keysbox'); if (!b) return '« ? » does not open the list of the shortcuts';
-      const n = b.querySelectorAll('.kcomp li').length, w = Object.keys(DCS.Editor.SHORTCUTS).length; return DCS.app.digital() || n === w ? '' : n + ' letters listed, ' + w + ' in the editor'; });
+      const n = b.querySelectorAll('.kcomp li').length, w = Object.keys(DCS.Editor.SHORTCUTS).length; if (!DCS.app.digital() && n !== w + 2) return n + ' lines of components, ' + (w + 2) + ' expected (a line for each letter, T T and M M)';
+      // (in each list the texts start one under the other, and the keys of a line are on one line)
+      for (const u of b.querySelectorAll('ul.keys')) { const x = new Set([...u.children].map((l) => Math.round(l.lastElementChild.getBoundingClientRect().left - l.getBoundingClientRect().left))); if (x.size > 1) return 'the texts are not aligned: ' + [...x]; }
+      for (const q of b.querySelectorAll('.kk')) if (new Set([...q.querySelectorAll('kbd')].map((e) => Math.round(e.getBoundingClientRect().top))).size > 1) return 'keys on two lines: ' + q.textContent;
+      return ''; });
     if (bad) throw new Error(bad);
   }, '#modal'],
   // (the space bar: a press shows the whole circuit)
@@ -854,6 +869,73 @@ const SCREENS = [
   ['quick slider, square source', async (pg) => { await load(pg, RLC); await pg.evaluate(() => { document.getElementById('side').classList.remove('open'); DCS.app.ui.showQuick(DCS.app.circuit.comps.find(c => c.name === 'V1')); }); }, 'body'],
   ['oscilloscope, 3 curves', async (pg) => { await load(pg, scope([['C1', 'v'], ['V1', 'v'], ['L1', 'v']])); }, 'body'],
   ['oscilloscope, V I P', async (pg) => { await load(pg, scope([['C1', 'v'], ['C1', 'i'], ['C1', 'p']])); }, 'body'],
+  // the cursors A and B: taken by their tab they move, and the present instant does not; ‹ › go to the next
+  // maximum; the box fits, with one curve and with several
+  ['cursors on the oscilloscope', async (pg) => {
+    await load(pg, scope([['C1', 'v'], ['C1', 'i']]));
+    await pg.waitForTimeout(300);
+    await pg.evaluate(() => { DCS.app.sim.setMode && DCS.app.sim.setMode('ss'); DCS.app.ui.cursors.toggle(true); });
+    await pg.waitForTimeout(500);
+    const at = await pg.evaluate(() => { const e = [...document.querySelectorAll('.swmon .curtab[data-cursor=a]')].find((x) => x.offsetParent); if (!e) return null; const r = e.getBoundingClientRect(); DCS.comp.wave.paused = true; return { x: r.x + r.width / 2, y: r.y + r.height / 2, a: DCS.app.ui.cursors.state.a, t: DCS.comp.wave.t }; });
+    if (!at) throw new Error('no tab A on the plot');
+    await pg.mouse.move(at.x, at.y); await pg.mouse.down(); await pg.mouse.move(at.x + 30, at.y, { steps: 3 }); await pg.mouse.up();
+    const bad = await pg.evaluate((at) => {
+      const cu = DCS.app.ui.cursors, w = document.querySelector('.swmon'), b = cu.box, out = [];
+      if (!(cu.state.a > at.a + 0.02)) out.push('the tab does not follow the pointer');
+      if (DCS.comp.wave.t !== at.t) out.push('the present instant moved with the cursor');
+      if (b.scrollWidth > b.clientWidth + 1) out.push('the box of the cursors is too wide');
+      for (const e of b.querySelectorAll('.curv, .curd')) if (e.scrollWidth > e.clientWidth + 1) out.push('a reading is cut: ' + e.textContent);
+      if (!/^A\tt = /.test(cu.text())) out.push('no reading: ' + cu.text());
+      const f = DCS.app.ui.curvesFile(), L = f && f.text.split('\r\n'), T = L && L.slice(1).map((l) => +l.split(',')[0]);
+      if (!f || !f.time || L.length < 100 || !/^"t \[s\]"/.test(L[0])) out.push('no file of the curves');
+      else if (T.some((t, k) => k > 1 && Math.abs(t - T[k - 1] - (T[1] - T[0])) > 1e-6 * T[T.length - 1])) out.push('the step of the file is not constant');
+      return out.join(' · ');
+    }, at);
+    await pg.evaluate(() => { DCS.comp.wave.paused = false; });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  ['cursors, one curve', async (pg) => { await load(pg, scope([['C1', 'v']])); await pg.waitForTimeout(400); await pg.evaluate(() => DCS.app.ui.cursors.sync()); }, 'body'],
+  ['unditas refused by the browser', async (pg) => {
+    await pg.evaluate(() => { DCS.app.ui.cursors.toggle(false); const o = window.open; window.open = () => null; DCS.app.ui.menuAct.unditas(); window.open = o; });
+    const ok = await pg.evaluate(() => { const b = document.querySelector('#mbox [data-act=undcsv]'); return !!b && DCS.app.modalOpen(); });
+    if (!ok) throw new Error('nothing said, and no file offered');
+  }, '#mbox'],
+  // the report (PDF): its window, the editor of the notes, the pages of three kinds of sheet
+  ['report window', async (pg) => { await example(pg, 'rlc'); await pg.evaluate(() => { DCS.app.openInTab(DCS.examples.get('divider'), 'two'); DCS.app.ui.menuAct.report(); }); await pg.waitForTimeout(200); if (!await pg.evaluate(() => [...document.querySelectorAll('#mbox .pp-in')].length === 3 && [...document.querySelectorAll('#mbox .pp-in')].every((e) => e.offsetHeight === 0))) throw new Error('the three parts are not folded'); }, '#mbox'],
+  ['report window, everything ticked', async (pg) => { await pg.evaluate(() => { DCS.app.ui.menuAct.report(); for (const k of ['ppHead', 'ppAns', 'ppMulti']) document.getElementById(k).click(); }); await pg.waitForTimeout(200); if (!await pg.evaluate(() => [...document.querySelectorAll('#mbox .pp-in')].every((e) => e.offsetHeight > 0))) throw new Error('a ticked part stays folded'); }, '#mbox'],
+  ['notes of the report', async (pg) => {
+    await pg.evaluate(() => { const m = BQ.app.S.model; m.paper = Object.assign(BQ.paper.blank(), { head: true, title: 'Work 1', names: 'A, B', ans: true, html: '<h2>Part one</h2><p>Text <span class="pp-eq" data-tex="V_{C}=\\frac{Q}{C}"></span></p><div class="pp-bx" data-c="ve"><p>In a box</p></div><p><br></p>' }); BQ.paper.edit(); });
+    await pg.waitForTimeout(500);
+    const n = await pg.evaluate(() => DCS.app.circuit.comps.length);
+    await pg.click('#ppDoc p:last-child'); await pg.keyboard.type('rv dc'); await pg.keyboard.press('Backspace'); await pg.waitForTimeout(500);
+    const r = await pg.evaluate(() => [DCS.app.circuit.comps.length, /rv d</.test(BQ.app.S.model.paper.html), DCS.app.tool]);
+    if (r[0] !== n || !r[1] || r[2] !== 'select') throw new Error('what is typed in the notes reaches the circuit, or is not kept: ' + r);
+  }, '#mbox'],
+  ['notes of the report, an equation', async (pg) => { await pg.evaluate(() => BQ.paper.edit()); await pg.waitForTimeout(200); await pg.click('#ppEq'); await pg.waitForFunction(() => !document.querySelector('#ppEqp').hidden && document.querySelector('#ppPal .katex'), null, { timeout: 8000 }); await pg.waitForTimeout(700); }, '#ppEqp'],
+  ['report, its pages', async (pg) => {
+    const r = await pg.evaluate(async () => {
+      const A = DCS.app, out = [], html = BQ.app.S.model.paper.html, url = await A.shareLink(), H = document.getElementById('report'), pr = window.print, sh = BQ.report.shares;
+      const saved = JSON.parse(localStorage.getItem('dcs.tabs'));
+      if (!/Part one/.test(JSON.stringify(saved))) out.push('the notes are not saved with the tab');
+      const at = A.tabIdx; await A.openShared(url); if (!A.circuit.comps.length || BQ.app.S.model.paper) out.push('the link does not open, or carries the notes'); A.switchTab(at);
+      window.print = () => {}; BQ.report.shares = () => false;
+      const home = A.tabIdx, tabs = [home];
+      for (const k of ['rcsquare', 'dfulladd', 'pwunbal']) { A.openInTab(DCS.examples.get(k), k); tabs.push(A.tabIdx); await new Promise((q) => setTimeout(q, 300)); }
+      A.switchTab(home);
+      await BQ.report.run({ head: { title: 'Work 1', names: 'A, B' }, ans: html, tabs });
+      const P = [...H.querySelectorAll('.rp-page')], T = H.textContent;
+      if (A.tabIdx !== home) out.push('another tab is left open');
+      if (P.length < 5) out.push(P.length + ' pages');
+      if (!/Work 1/.test(T) || !/Part one/.test(T) || H.querySelectorAll('.pp-bx').length !== 1) out.push('title or notes missing');
+      if (H.querySelectorAll('svg.rp-qr').length !== 4) out.push(H.querySelectorAll('svg.rp-qr').length + ' QR codes');
+      if (H.querySelectorAll('img').length < 5) out.push(H.querySelectorAll('img').length + ' pictures');
+      if (/NaN|undefined|\brp_|\bp_[a-z]/.test(T)) out.push('raw text: ' + T.match(/.{12}(NaN|undefined|\brp_|\bp_[a-z]).{12}/));
+      for (const p of P) for (const e of p.querySelectorAll('img, table, svg.tri-svg')) { const a = p.getBoundingClientRect(), b = e.getBoundingClientRect(); if (a.width && (b.right > a.right || b.bottom > a.bottom || b.left < a.left)) out.push('out of the page: ' + e.outerHTML.slice(0, 60)); }
+      H.innerHTML = ''; H.className = ''; document.body.classList.remove('rp-printing'); window.print = pr; BQ.report.shares = sh;
+      return out;
+    });
+    if (r.length) throw new Error(r.join('; '));
+  }, 'body', async (pg) => { await aiTabs(pg); await pg.evaluate(() => { BQ.app.S.model.paper = BQ.paper.blank(); }); }],
   ['oscilloscope, full screen', async (pg) => { await load(pg, scope([['C1', 'v'], ['C1', 'i'], ['C1', 'p']])); await pg.waitForTimeout(300); await pg.evaluate(() => [...document.querySelectorAll('.swmon .mon-head button')].find(b => b.textContent === '⤢').click()); }, '.swmon'],
   ['sweep window with its settings', async (pg) => { await example(pg, 'bjtclip'); await pg.evaluate(() => { DCS.app.LS.set('dcs.swCompact', '0'); DCS.app.circuitChanged(); }); }, '.swmon', async (pg) => { await pg.evaluate(() => DCS.app.LS.set('dcs.swCompact', '')); }],
   // digital sheets: the microcontroller, the + menu, the panel of a ROM and of a number, the truth table, the

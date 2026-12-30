@@ -1274,6 +1274,13 @@ html.demo #toast{font-size:17px}
   #ppPal{flex-wrap:nowrap; overflow:auto hidden} #ppPal.sm{flex-wrap:wrap; max-height:98px; overflow:auto} #ppPal .hbtn{flex:none; width:80px}
   .pp-fld{flex-direction:column} #ppMf, #ppTexIn{min-height:60px} #ppTip{flex-basis:100%}
 }
+/* (a phone lying down: under the keyboard of the equations there is room for the equation alone) */
+@media (max-height:480px) and (pointer:coarse){
+  #modal.rpe:has(#ppEqp:not([hidden])) :is(.pp-hd, .pp-bar, .pp-sc, #ppTabs){display:none}
+  #ppEqp{padding:5px 10px; border-top:0} #ppPal, #ppPal.sm{flex-wrap:nowrap; overflow:auto hidden} #modal.rpe:has(#ppEqp:not([hidden])){padding:0} #ppPal .hbtn, #ppPal.sm .hbtn{flex:none; padding:1px 6px; height:36px} #ppPal .hbtn > :nth-child(2){display:none}
+  .pp-fld{margin:5px 0} #ppMf, #ppTexIn{min-height:38px; padding-block:2px} .pp-ft{margin:0} #ppTip{display:none}
+}
+@media (max-width:640px){ #modal.rpe:has(#ppEqp:not([hidden])) .pp-bar{display:none} }
 /* …and in the pages of the report */
 .rp-names{font-size:15px !important; margin-top:3px !important}
 #report h2.rp-name{font-size:19px; padding:0 0 2px}

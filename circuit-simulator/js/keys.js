@@ -11,7 +11,12 @@
     const app = DCS.app, t = app.tp, ctrl = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl';
     const S = DCS.Editor.SHORTCUTS, C = DCS.comp, kind = app.kind();
     const icons = [];
-    const comps = Object.keys(S).map((k) => { icons.push(S[k]); return `<li>${kb(k.toUpperCase())}<canvas class="kic"></canvas><span>${esc(t('c_' + ({ bjt: 'npn', mosfet: 'nmos' }[S[k]] || S[k])))}${S[k] === 'bjt' || S[k] === 'mosfet' ? ' &nbsp;' + kb(k.toUpperCase() + ' ' + k.toUpperCase()) + ` ${S[k] === 'bjt' ? 'PNP' : 'PMOS'}` : ''}</span></li>`; }).join('');
+    // (one line for each symbol: T, and T T for the other kind)
+    const one = (k, type, name, pol) => { icons.push([type, pol]); return `<li><span class="kk">${kb(k)}</span><canvas class="kic"></canvas><span>${esc(t('c_' + name))}</span></li>`; };
+    const comps = Object.keys(S).map((k) => {
+      const K = k.toUpperCase(), two = { bjt: ['npn', 'pnp'], mosfet: ['nmos', 'pmos'] }[S[k]];
+      return two ? one(K, S[k], two[0], two[0]) + one(K + ' ' + K, S[k], two[1], two[1]) : one(K, S[k], S[k]);
+    }).join('');
     const row = ([k, d]) => `<li><span class="kk">${kb(k)}</span><span>${esc(t(d))}</span></li>`;
     const work = [['/', 'k_find'], ['W', 'k_wire'], ['R', 'k_rot'], ['F', 'k_flip'], [t('key_del'), 'k_del'], ['← ↑ ↓ →', 'k_move'], ['Enter', 'k_edit'], ...(kind === 'analog' ? [['[ ]', 'k_pot']] : []),
       [ctrl + ' + D', 'k_dup'], [`${ctrl} + C , X , V`, 'k_copy'], [ctrl + ' + A', 'k_all'], [`${ctrl} + Z , Y`, 'k_undo'], [t('key_esc'), 'k_esc']];
@@ -24,7 +29,7 @@
       + (app.digital() ? '' : `<h4>${esc(t('k_take'))}</h4><ul class="keys kcomp">${comps}</ul>`);
     app.ui.openModal(esc(t('m_keys')), box);
     const col = DCS.render.colors().fg;
-    box.querySelectorAll('canvas.kic').forEach((cv, i) => DCS.render.drawIcon(cv, icons[i], C.defaults(icons[i]), app.settings.style, col));
+    box.querySelectorAll('canvas.kic').forEach((cv, i) => DCS.render.drawIcon(cv, icons[i][0], Object.assign(C.defaults(icons[i][0]), icons[i][1] ? { pol: icons[i][1] } : null), app.settings.style, col));
   };
   DCS.keys = keys;
 })(window);

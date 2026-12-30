@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const BQ = (window.BQ = window.BQ || {});
-  const DIR = 'js/vendor/hunspell/', LANGS = ['fr', 'en', 'es'], KEY = 'bq.spell.ok';
+  const DIR = (BQ.vendor || 'js/vendor/') + 'hunspell/', LANGS = ['fr', 'en', 'es'], KEY = 'bq.spell.ok';
   const dic = {}, known = {}, asked = {};
   let factory = null, own = null;
   const skipped = new Set();   // words ignored until the page is closed

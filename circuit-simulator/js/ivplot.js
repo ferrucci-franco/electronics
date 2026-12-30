@@ -449,7 +449,7 @@
     return w.v0 + f * (w.v1 - w.v0);
   }
   function draw(cv, spec, hover) {
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = cv.paper || Math.min(3, window.devicePixelRatio || 1);   // (paper: the pixels of a picture for the report)
     const W = cv.clientWidth, H = cv.clientHeight;
     if (!W || !H) return null;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
