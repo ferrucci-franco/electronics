@@ -34,6 +34,7 @@
     m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
     for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }
     if (!m.plots || !m.plots.length) m.plots = [{ id: 'p1', type: 'time', sigs: [] }];
+    if (BQ.paper) m.paper = BQ.paper.clean(m.paper);           // the report as a piece of work to hand in (js/paper.js)
     m.notes = root.TextNote.cleanList(m.notes);                 // Text blocks: no part in the simulation (js/notes.js)
     return m;
   };
@@ -116,7 +117,9 @@
   /** Change the model: app.edit(label, fn, key). `key` groups successive changes into one undo step. */
   app.edit = (label, fn, key, o) => { app.checkpoint(label, key); fn(S.model); app.changed(o); };
   function restore(snap, label, word) {
+    const paper = S.model.paper;                               // (what is written for the report is not part of the history of the diagram)
     S.model = app.normalize(JSON.parse(snap));
+    if (paper) S.model.paper = paper;
     S.sel = S.sel.filter((s) => (s.n ? S.model.notes.some((n) => n.id === s.n) : s.w ? S.model.wires.some((w) => w.id === s.w) : !!app.block(s.b)));
     S.connect = null; H.last = null;
     app.changed({ hard: true });
@@ -518,7 +521,7 @@
   const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   async function pipe(bytes, stream) { const r = new Response(new Blob([bytes]).stream().pipeThrough(stream)); return new Uint8Array(await r.arrayBuffer()); }
   app.shareLink = async () => {
-    const raw = new TextEncoder().encode(JSON.stringify(S.model));
+    const raw = new TextEncoder().encode(JSON.stringify(Object.assign({}, S.model, { paper: undefined })));   // (the names and the answers of a report stay with their author)
     let code;
     if (root.CompressionStream) code = 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
     else code = 'j' + b64u(raw);
@@ -770,6 +773,7 @@
     const g = (guide || '').trim() || AI_HEAD + '\n\nBloquitos draws and simulates block diagrams. Read the guide first: ' + app.guideURL();
     if (kind === 'new') return g + '\n\n---\n\n## What I ask\n\nA new diagram for Bloquitos, delivered as the guide says.\n\n' + t('ai_req_new') + ' ';
     const m = JSON.parse(JSON.stringify(S.model)), says = app.aiSays();
+    delete m.paper;
     for (const b of m.blocks) delete b.kinds;                    // (the kinds of source tried before: of no use to a reader)
     return g + '\n\n---\n\n## The diagram I am working on\n\n```json\n' + JSON.stringify(m) + '\n```\n\n## What the app reports about it\n\n'
       + (says.length ? says.map((l) => '- ' + l).join('\n') : 'No error and no warning: it runs.') + '\n\n## What I ask\n\n' + t('ai_req_mine') + ' ';
@@ -975,7 +979,7 @@
     $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const id = e ? e.block : app.run && app.run.res && app.run.res.error ? app.run.res.error.block : null; if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } else if (app.run && app.run.units && app.run.units.warns.length) app.select({ b: app.run.units.warns[0].block }, { open: true }); else if (app.loops().n) app.toggleLoops(); });
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-      const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .spring');
+      const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], math-field, .spring');
       if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) app.redo(); else app.undo(); return; }
       if (e.key === 'Escape') { if (BQ.search.isOpen()) BQ.search.close(); else if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (e.target.id === 'palQ') app.find(false); else if (inField) e.target.blur(); else if (S.family === 'find') app.find(false); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); return; }
       // (a box or a slider clicked in the panel keeps the keyboard; back over the diagram, the keys are for the diagram)
@@ -1025,7 +1029,7 @@
     document.addEventListener('contextmenu', (e) => {
       const ct = e.target.closest && e.target.closest('#tabbar [data-ctab]');
       if (ct && !e.target.closest('input')) { e.preventDefault(); clearTimeout(holdT); if (!held) tabMenu(+ct.dataset.ctab, e.clientX, e.clientY); return; }
-      if (!(e.target.closest && e.target.closest('input:not([type=range]):not([type=checkbox]), textarea, [contenteditable]'))) e.preventDefault();
+      if (!(e.target.closest && e.target.closest('input:not([type=range]):not([type=checkbox]), textarea, [contenteditable], math-field'))) e.preventDefault();
     });
     if (root.AppFullscreen) app.fs = root.AppFullscreen.install({ button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen'), exitFullscreen: t('exit_fullscreen'), exitPill: t('exit_pill') }) });
     // palette: a tap adds the block in the middle of the view; dragging it out of the palette places it

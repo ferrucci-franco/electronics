@@ -899,7 +899,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       // printed: the page shows the report alone, takes the name of the diagram, then comes back
       ex('msd'); const title = document.title; let at = null; const real = window.print;
       window.print = () => { at = { cls: document.body.classList.contains('rp-printing'), title: document.title, pages: H.querySelectorAll('.rp-page').length }; };
-      A.action('report'); for (let i = 0; i < 40 && !at; i++) await new Promise((q) => setTimeout(q, 50));
+      A.action('report'); out.win = [document.getElementById('modal').className, [...document.querySelectorAll('#mbox .pp-opt > label input')].map((e) => e.id + e.checked).join(), [...document.querySelectorAll('#mbox .pp-in')].every((e) => e.hidden)];
+      document.querySelector('#ppMake').click(); for (let i = 0; i < 40 && !at; i++) await new Promise((q) => setTimeout(q, 50));
+      out.plain = [H.querySelectorAll('.rp-name, .rp-names, .rp-ans').length, H.querySelector('.rp-head h1').textContent];
       window.print = real; out.print = at; window.dispatchEvent(new Event('afterprint')); out.after = [document.title === title, H.children.length, document.body.classList.contains('rp-printing')];
       // a phone: the pages, their drawings turned into pictures, go to the share menu as one file
       const SE = window.ShareExport, keep = Object.assign({}, SE); let got = null;
@@ -920,7 +922,72 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('report: always light, without the selection, which stays in the diagram', r.fill === 'rgb(255, 255, 255)' && r.sel === 0 && r.selApp > 0, r);
     ok('report: a long list of parameters goes on over the pages under its heading', r.heads >= 3 && r.rows === 98, [r.heads, r.rows]);
     ok('report: with an error, it says why and has no curve', r.err && r.curves === 0, r);
+    ok('report: it first opens a window with two boxes to tick, none ticked (a third when other tabs are open); with none, the plain report', /blur rpm/.test(r.win[0]) && /^ppHeadfalse,ppAnsfalse(,ppMultifalse)?$/.test(r.win[1]) && r.win[2] && r.plain[0] === 0 && /^Masa/.test(r.plain[1]), [r.win, r.plain]);
     ok('report: printed alone, under the name of the diagram, then the app is back', r.print && r.print.cls && /^Masa/.test(r.print.title) && r.print.pages >= 2 && r.after.join() === 'true,0,false', r);
+  }
+  // ---- the report as a piece of work to hand in (js/paper.js): title and names, answers written in an editor, several diagrams
+  { await ev(() => localStorage.removeItem('bq.tabs')); await pg.goto(URL + '?lang=es'); await pg.waitForTimeout(600);
+    await ev(() => { const A = BQ.app; A.setLang('es'); for (const id of ['pendule', 'chocmur']) A.newTab(BQ.examples.list().find((e) => e.id === id).build()); A.action('report'); });
+    await pg.check('#ppHead'); await pg.fill('#ppTitle', 'Devoir 2'); await pg.fill('#ppNames', 'Ana y Luis');
+    await pg.check('#ppAns'); await pg.check('#ppMulti'); await pg.check('[data-pptab="1"]');
+    ok('work: ticking a box shows its fields, and the open tabs can be chosen (this one always)', await ev(() => [...document.querySelectorAll('#mbox .pp-in')].every((e) => !e.hidden) && document.querySelectorAll('[data-pptab]').length === 3 && document.querySelector('[data-pptab="2"]').disabled && document.querySelector('#ppSum').textContent === BQ.t('pp_none')));
+    await pg.click('#ppWrite'); await pg.waitForTimeout(300); await pg.click('#ppDoc');
+    await pg.click('[data-ppb=h2]'); await pg.keyboard.type('Pregunta 1'); await pg.keyboard.press('Enter');
+    await pg.keyboard.type('El contador $N$ termina en 12.'); await pg.keyboard.press('Enter');
+    await pg.click('#ppBox'); await pg.click('.pp-sw[data-ppx=am]'); await pg.keyboard.type('Resultado: $$E=\\frac{1}{2}mv^2$$'); await pg.waitForTimeout(100);
+    await pg.keyboard.press('Enter'); await pg.keyboard.type('Fuera. g');                   // (« g » would add a Gain, were the keys of the diagram listening)
+    const d1 = await ev(() => { const d = document.querySelector('#ppDoc'); return { kids: [...d.children].map((e) => e.nodeName + (e.dataset.c || '')).join(), box: [...d.querySelector('.pp-bx').children].map((e) => e.nodeName + '.' + e.className).join(), eq: [...d.querySelectorAll('.pp-eq')].map((e) => e.dataset.tex + (e.classList.contains('c') ? '|c' : '') + (e.querySelector('.katex') ? '' : '!')).join(' ; '), blocks: BQ.app.S.model.blocks.length, n0: BQ.examples.list().find((e) => e.id === 'chocmur').build().blocks.length }; });
+    ok('work, editor: a title, a text, a coloured box that Enter on an empty line leaves; typing does not reach the diagram', d1.kids === 'H2,P,DIVam,P,P' && d1.blocks === d1.n0, d1);
+    ok('work, editor: $…$ becomes an equation in the line, $$…$$ a centred one, inside the box', d1.eq === 'N ; E=\\frac{1}{2}mv^2|c' && /P\.,SPAN\.pp-eq c/.test(d1.box), d1);
+    await pg.click('#ppEq'); await pg.waitForFunction(() => !document.querySelector('#ppEqp').hidden && !!window.MathfieldElement); await pg.waitForTimeout(250);
+    const m0 = await ev(() => [document.querySelector('#ppMode .on').dataset.ppm, document.querySelectorAll('#ppPal .hbtn').length, document.querySelectorAll('#ppPal .katex').length, document.querySelector('#ppTexw').hidden]);
+    await pg.click('[data-ppq=d]'); await pg.click('[data-ppi="0"]'); await pg.waitForTimeout(150); await pg.keyboard.type('x_1'); await pg.waitForTimeout(100);
+    await pg.check('#ppTex'); const tx = await ev(() => [document.querySelector('#ppTexIn').value, document.querySelector('#ppTip').textContent === BQ.t('pp_tip_der')]);
+    await pg.click('#ppOk'); await pg.waitForTimeout(100);
+    ok('work, equation: after some text it is proposed in the line; a button leaves a box to fill, with its advice, and the LaTeX is shown beside on demand', m0[0] === '' && m0[1] === 11 && m0[2] === 11 && m0[3] && tx[0] === '\\frac{dx_1}{dt}' && tx[1], [m0, tx]);
+    // an equation that is clicked opens again; it can be made centred, and « From my diagram » writes the names of the diagram
+    await pg.click('#ppDoc .pp-eq:not(.c) >> nth=1'); await pg.waitForTimeout(250);
+    const e1 = await ev(() => [document.querySelector('#ppMf').getValue('latex'), !document.querySelector('#ppDel').hidden, document.querySelector('#ppOk').textContent]);
+    await pg.click('[data-ppm="1"]'); await pg.click('[data-ppq=m]'); const mine = await ev(() => [...document.querySelectorAll('#ppPal .hbtn')].length); await pg.click('#ppOk'); await pg.waitForTimeout(400);
+    const d2 = await ev(() => ({ html: BQ.app.S.model.paper.html, c: document.querySelectorAll('#ppDoc .pp-eq.c').length, closed: document.querySelector('#ppEqp').hidden }));
+    ok('work, equation: clicked, it opens again and can be centred; the names of the diagram are offered', e1[0] === '\\frac{dx_1}{dt}' && e1[1] && e1[2] === 'Listo' && mine >= 10 && d2.c === 2 && d2.closed, [e1, mine, d2]);
+    ok('work: what is written is kept as a small, plain text (no drawing of the equations, no style)', /^<h2>Pregunta 1<\/h2><p>El contador <span class="pp-eq" data-tex="N"><\/span>/.test(d2.html) && /<div class="pp-bx" data-c="am"><p>Resultado: <\/p><span class="pp-eq c" data-tex="E=\\frac\{1\}\{2\}mv\^2"><\/span><\/div>/.test(d2.html) && !/katex|style=|contenteditable/.test(d2.html), d2.html);
+    await pg.click('#ppDone'); await pg.waitForTimeout(100);
+    const r = await ev(async () => {
+      const A = BQ.app, H = document.getElementById('report'), out = {};
+      out.sum = document.querySelector('#ppSum').textContent; out.again = document.querySelector('#ppWrite').textContent;
+      let at = null; const real = window.print; window.print = () => { at = true; };
+      document.querySelector('#ppMake').click(); for (let i = 0; i < 80 && !at; i++) await new Promise((q) => setTimeout(q, 50));
+      window.print = real; H.className = 'rp-render';
+      const P = [...H.querySelectorAll('.rp-page')], last = P[P.length - 1];
+      out.n = P.length; out.foot = P.map((p) => p.querySelector('.rp-foot').textContent).join(); out.full = P.filter((p) => { const B = p.querySelector('.rp-body'); return B.scrollHeight > B.clientHeight + 1; }).length;
+      out.first = [P[0].querySelector('.rp-head h1').textContent, P[0].querySelector('.rp-names').textContent, P[0].querySelector('.rp-name').textContent, !!P[0].querySelector('.rp-qrb svg')];
+      out.heads = [...H.querySelectorAll('.rp-head h1')].map((e) => e.textContent); out.qrs = H.querySelectorAll('.rp-head .rp-qr').length;
+      out.figs = [...H.querySelectorAll('.rp-cap b')].map((e) => +e.textContent.replace(/\D/g, '')); out.tab = A.tabIdx;
+      out.last = [last.querySelector('.rp-rn').textContent, last.querySelector('.rp-name').textContent, last.querySelector('.rp-a1').textContent, getComputedStyle(last.querySelector('.pp-bx')).backgroundColor, last.querySelectorAll('.rp-ans .katex').length, !!last.querySelector('.pp-bx .katex-display'), last.querySelectorAll('[contenteditable]').length];
+      window.dispatchEvent(new Event('afterprint'));
+      // kept by the browser and in the file; never in the link nor in the QR code; not undone with the diagram
+      await new Promise((q) => setTimeout(q, 400));
+      const st = JSON.parse(localStorage.getItem('bq.tabs')).tabs[2].paper, link = await A.decode((await A.shareLink()).split('#m=')[1]), qr = await A.decode((await A.paperQR()).code);
+      out.kept = [st.title, st.names, st.head, st.ans, /Pregunta 1/.test(st.html), /Devoir 2/.test(JSON.stringify(A.S.model)), JSON.stringify(A.normalize(link).paper) === JSON.stringify(BQ.paper.blank()), JSON.stringify(A.normalize(qr).paper) === JSON.stringify(BQ.paper.blank()), /Ana y Luis|Pregunta 1/.test(A.aiTextOf('mine', ''))];
+      A.edit('x', (m) => { m.name = 'Otro'; }); A.undo(); out.undo = [A.S.model.name !== 'Otro', A.S.model.paper.title];
+      // a text that comes from a file is rebuilt from what is allowed
+      out.sane = BQ.paper.clean({ head: 1, title: 'T', html: '<h2 onclick="x()">A<script>bad()</script></h2><img src=x onerror="bad()"><p style="color:red">b <a href="javascript:bad()">c</a> <span class="pp-eq c" data-tex="x&lt;1" onmouseover="bad()">junk</span></p><div class="pp-bx" data-c="zz"><p>d</p><div class="pp-bx" data-c="ve"><p>e</p></div></div><ul><li>f</li></ul>' }).html;
+      return out;
+    });
+    ok('work: back in the window, the answers are counted', /^[5-9] palabras, 3 ecuaciones$/.test(r.sum) && r.again === 'Seguir escribiendo', [r.sum, r.again]);
+    ok('work, PDF: the title and the names in the box of the first page, with the QR code inside it and the name of the diagram under it', r.first.join('|') === 'Devoir 2|Ana y Luis|Péndulo|true', r.first);
+    ok('work, PDF: each diagram starts a page with its own box and QR code; pages and figures are numbered through; the app is back on its tab', r.heads.join('|') === 'Devoir 2|Dos masas y una pared: ¿cuántos choques?' && r.qrs === 2 && r.n >= 6 && r.foot.split(',').every((f, i) => f === (i + 1) + ' / ' + r.n) && r.full === 0 && r.figs.every((f, i) => f === i + 1) && r.figs.length >= 8 && r.tab === 2, r);
+    ok('work, PDF: the answers come last, on pages of their own, with the title, the coloured box and the equations', r.last.join('|') === 'Devoir 2|Respuestas|Pregunta 1|rgb(255, 245, 209)|3|true|0', r.last);
+    ok('work: kept by the browser and in the file, but neither in the link, nor in the QR code, nor in the text for an AI; an undo of the diagram leaves it', r.kept.join() === 'Devoir 2,Ana y Luis,true,true,true,true,true,true,false' && r.undo.join() === 'true,Devoir 2', [r.kept, r.undo]);
+    ok('work: a text from a file keeps titles, paragraphs, lists, boxes and equations, and nothing else', r.sane === '<h2>A</h2><p>b c <span class="pp-eq c" data-tex="x&lt;1"></span></p><div class="pp-bx" data-c="az"><p>d</p><p>e</p></div><ul><li>f</li></ul>', r.sane);
+    // one diagram: the answers are its last numbered section; a phone shows the editor full screen
+    const one = await ev(async () => { const A = BQ.app, H = document.getElementById('report'); await BQ.report.fonts(); const P = BQ.report.build({ ans: A.S.model.paper.html }); const h = [...H.querySelectorAll('h2')].pop(); const o = [h.textContent.replace(/^\d+/, ''), /^\d+/.test(h.textContent), !!P[P.length - 1].querySelector('.pp-bx'), H.querySelectorAll('.rp-name').length]; H.innerHTML = ''; H.className = ''; return o; });
+    ok('work, PDF of one diagram: the answers are its last numbered section', one.join('|') === 'Respuestas|true|true|0', one);
+    await pg.setViewportSize({ width: 390, height: 780 }); await ev(() => { BQ.app.closeModal(); BQ.paper.edit(); }); await pg.waitForTimeout(250);
+    const ph = await ev(() => { const b = document.querySelector('#mbox').getBoundingClientRect(), d = document.querySelector('#ppDoc'); return [Math.round(b.width), Math.round(b.height), document.documentElement.scrollWidth <= 390, d.querySelectorAll('.katex').length, [...document.querySelectorAll('.pp-bar > .hbtn, .pp-bar > .btn, .pp-bar .pp-seg .hbtn')].every((e) => { const q = e.getBoundingClientRect(); return q.right <= 390.5 && q.height >= 36; })]; });
+    ok('work, phone: the editor takes the whole screen, its buttons fit and the text is there again', ph.join() === '390,780,true,3,true', ph);
+    await ev(() => BQ.app.closeModal()); await pg.setViewportSize({ width: 1280, height: 800 });
   }
   }
   if (part(4)) {   // ======== part 4 of 9

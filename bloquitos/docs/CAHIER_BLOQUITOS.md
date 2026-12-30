@@ -1078,6 +1078,22 @@ puntos para tracés y exportes.
 - **Modelo**: JSON (bloques, cables con nombre y unidad, parámetros con nombre, tracés, barrido, ajustes).
   Guardado por pestaña en `localStorage`, archivo `.bloquitos.json`, **enlace compartible + QR** (`share.js`).
 - **Informe en PDF** (`js/report.js`, 29/12/2026, pedido por Franco: «un PDF lindo, muy lindo, que el estudiante lo puede bajar y le
+- **Informe para entregar** (`js/paper.js`, 29/12/2026, pedido por Franco para recibir el PDF como *devoir*): «Informe (PDF)» abre
+  primero una ventana con fondo difuminado y tres casillas, desmarcadas al principio (sin marcar ninguna sale el informe de siempre):
+  **Título y nombres** (van en el recuadro de la primera página; el nombre del esquema pasa debajo), **Respuestas y notas** (texto
+  propio, después de las curvas) y **Varios esquemas** (pestañas abiertas a elegir; cada una empieza en su página con su recuadro y
+  su QR, las figuras y las páginas se numeran de corrido y las respuestas van al final, en páginas propias). El **QR va dentro del
+  recuadro** del título (Franco: «no me gusta que el qr code esté fuera del recuadro»).
+  El **editor de respuestas** (Franco rechazó la primera idea de campos de texto numerados: «no parece muy cómodo para escribir»)
+  es una hoja con la letra del informe: Título, Subtítulo, Texto, negrita, cursiva, listas, **recuadros con color de fondo**
+  (seis colores claros; Enter en un renglón vacío sale del recuadro) y **ecuaciones en el texto o centradas**. La ecuación se arma
+  con botones que dejan casillas para llenar («una especie de MathType bien pedagógico»: cada botón tiene dibujo, nombre y un
+  consejo), con las señales y los parámetros del esquema ya escritos, o en LaTeX (casilla «LaTeX», o `$…$` y `$$…$$` tecleados en
+  el texto). El editor de ecuaciones es MathLive (`js/vendor/mathlive`, se carga al abrir el editor; sin él, se escribe en LaTeX).
+  **Guardado:** todo queda en el esquema (`model.paper`), o sea en el navegador con las pestañas y en el archivo `.json`; no va en
+  el enlace, ni en el QR, ni en el texto para una IA, para que los nombres no circulen con el esquema. Deshacer en el esquema no
+  toca lo escrito. El texto se guarda como un HTML mínimo y se reconstruye al abrir un archivo (`paper.sane`): solo títulos,
+  párrafos, listas, recuadros y ecuaciones.
   sirve para analizar»): páginas A4 con el esquema, los parámetros y sus valores (con la fórmula de los calculados), los ajustes de
   cada bloque, la simulación, las notas y las curvas: las elegidas en las gráficas, a todo el ancho y con una tabla de inicio, mínimo,
   máximo y final; el plano de fase solo si se eligieron sus ejes (Franco, 29/12: la app no puede saber qué pareja tiene sentido); todas las demás señales con nombre, de a dos; las constantes, escritas. Con un

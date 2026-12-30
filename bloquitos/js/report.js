@@ -173,6 +173,22 @@
     return out.length ? [H2(t('rp_notes'))].concat(out) : [];
   }
 
+  /** The text written in the editor (js/paper.js), cut into pieces that the pages can take one by one. */
+  function answers(html) {
+    const box = document.createElement('div'), out = [];
+    box.innerHTML = BQ.paper.sane(html);
+    BQ.paper.paint(box);
+    const bare = (e) => e.nodeName === 'P' && !e.textContent.trim() && !e.querySelector('.pp-eq');
+    while (box.lastElementChild && bare(box.lastElementChild)) box.lastElementChild.remove();
+    const piece = (e) => (e.nodeName === 'H2' ? `<h3 class="rp-a1">${e.innerHTML}</h3>` : e.nodeName === 'H3' ? `<h4 class="rp-a2">${e.innerHTML}</h4>` : e.outerHTML);
+    for (const e of box.children) {
+      if (e.classList.contains('pp-bx')) { while (e.lastElementChild && bare(e.lastElementChild)) e.lastElementChild.remove(); }
+      if (e.classList.contains('pp-bx')) out.push({ cls: 'rp-ans', open: `<div class="pp-bx" data-c="${esc(e.dataset.c)}"></div>`, into: '.pp-bx', rows: [...e.children].map(piece) });
+      else out.push({ html: `<div class="rp-ans">${piece(e)}</div>`, keep: /^H[23]$/.test(e.nodeName) });
+    }
+    return out;
+  }
+
   function curves(run, m) {
     const A = app(), P = BQ.plots, C = P.COL.light, res = A.view(run.res), out = [], all = A.signals(), sg = all.filter((s) => !s.hidden && res.Y[s.idx]);
     // (a signal without a unit written on it takes the one that was found: by the units of the diagram, or of the state it is)
@@ -234,18 +250,21 @@
   };
   report.build = (o) => {
     o = o || {};
-    const A = app(), m = A.S.model, run = A.run, host = $('#report'), title = m.name || 'Bloquitos', pages = [];
-    host.innerHTML = '';
+    const A = app(), m = A.S.model, run = A.run, host = $('#report'), name = m.name || 'Bloquitos';
+    if (!o.more) host.innerHTML = '';
+    const pages = [...host.querySelectorAll('.rp-page')], n0 = pages.length, head = o.head || null;
+    let title = name;
     host.lang = BQ.lang;
     const date = new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[BQ.lang], { day: 'numeric', month: 'long', year: 'numeric' });
     let body;
     const link = o.url ? `<a class="rp-link" href="${esc(o.url)}">${esc(t('rp_link'))}</a>` : '';
     const page = () => {
-      const p = document.createElement('section'), first = !pages.length;
+      const p = document.createElement('section'), first = pages.length === n0 && !tail;
       p.className = 'rp-page' + (first ? ' rp-first' : '');
-      p.innerHTML = (first ? `<header class="rp-head${o.qr ? ' rp-wqr' : ''}"><div class="rp-tt"><p>${esc(t('rp_sub'))}</p><h1></h1><p class="rp-date">${esc(date)}</p>${o.url && !o.qr ? link : ''}</div>${o.qr ? `<div class="rp-qrb" style="width:${Math.min(50, Math.max(32, o.qr.n * 0.44)).toFixed(1)}mm">${o.qr.svg}${link}</div>` : ''}</header>` : '<header class="rp-run"><span class="rp-rn"></span><span>Bloquitos – ferrucci-lab.com/bloquitos</span></header>')
+      p.innerHTML = (first ? `<header class="rp-head${o.qr ? ' rp-wqr' : ''}"><div class="rp-tt"><p>${esc(t('rp_sub'))}</p><h1></h1>${head && head.names ? '<p class="rp-names"></p>' : ''}<p class="rp-date">${esc(date)}</p>${o.url && !o.qr ? link : ''}</div>${o.qr ? `<div class="rp-qrb" style="width:${Math.min(50, Math.max(32, o.qr.n * 0.44)).toFixed(1)}mm">${o.qr.svg}${link}</div>` : ''}</header>` : '<header class="rp-run"><span class="rp-rn"></span><span>Bloquitos – ferrucci-lab.com/bloquitos</span></header>')
         + '<div class="rp-body"></div><footer class="rp-foot">1</footer>';
-      p.querySelector('h1, .rp-rn').textContent = title;
+      p.querySelector('h1, .rp-rn').textContent = first && head && head.title ? head.title : title;
+      if (first && head && head.names) p.querySelector('.rp-names').textContent = head.names;
       host.appendChild(p); pages.push(p);
       body = p.querySelector('.rp-body');
     };
@@ -259,7 +278,7 @@
       take.forEach((e) => body.appendChild(e));
     };
     const put = (e, keep) => { if (keep) e.dataset.keep = '1'; body.appendChild(e); if (full() && body.children.length > 1) { e.remove(); turn(); body.appendChild(e); } };
-    let nsec = 0, nfig = 0;
+    let nsec = 0, nfig = o.fig || 0, tail = false;
     /** One piece: a heading, a figure or a text { html, fig, keep }, or something that may go on over the page —
      *  a table { cls, head, rows } or a box { cls, open, into, rows }. */
     const add = (q) => {
@@ -288,6 +307,7 @@
     };
     host.classList.add('rp-measure');
     page();
+    if (head && head.title) put(el(`<h2 class="rp-name">${esc(name)}</h2>`), true);
     if (m.blocks.length) {
       const svg = diagram(), box = el('<div class="rp-diag"></div>');
       add(H2(t('rp_diag')));
@@ -309,6 +329,14 @@
     }
     notes(m).forEach(add);
     if (ok) curves(run, m).forEach(add);
+    if (o.ans) {
+      // the answers: a section of this diagram, or pages of their own when several diagrams come before them
+      const A2 = answers(o.ans);
+      if (A2.length && o.parts > 1) { tail = true; title = o.over || t('rp_answers'); page(); put(el(`<h2 class="rp-name">${esc(t('rp_answers'))}</h2>`), true); }
+      else if (A2.length) add(H2(t('rp_answers')));
+      A2.forEach(add);
+    }
+    pages.fig = nfig;
     pages.forEach((p, i) => { p.querySelector('.rp-foot').textContent = (i + 1) + ' / ' + pages.length; });
     host.classList.remove('rp-measure');
     return pages;
@@ -362,7 +390,9 @@
       svg.replaceWith(cv);
     }
   }
-  report.run = async () => {
+  /** o: what the window of js/paper.js asked — { head: { title, names }, ans: the text of the answers, tabs: the diagrams to print }. */
+  report.run = async (o) => {
+    o = o || {};
     if (busy) return;
     const A = app(), SE = root.ShareExport, name = A.fileBase() + '.pdf';
     if (!A.S.model.blocks.length && !A.run.pm.defs.size) { A.toast(t('rp_empty')); return; }
@@ -372,7 +402,15 @@
       if (share) { A.modal(`<div class="mhead"><h2>${esc(t('rp_busy'))}</h2></div><p class="rp-wait"><i class="rp-spin"></i>${esc(t('rp_busyp'))}</p>`, 'narrow'); await new Promise((r) => setTimeout(r, 60)); }
       // (the letters first: the pages are filled by measuring them)
       if (document.fonts) await Promise.all(FACES.map((q) => document.fonts.load(q, 'aωA=').catch(() => {})));
-      const pages = report.build(await report.links().catch(() => ({})));
+      const home = A.tabIdx, list = o.tabs && o.tabs.length > 1 ? o.tabs : [home];
+      let pages = [], fig = 0;
+      for (let i = 0; i < list.length; i++) {               // (each diagram is shown in turn: its curves are those of the app)
+        A.switchTab(list[i]);
+        const L = await report.links().catch(() => ({}));
+        pages = report.build(Object.assign(L, { more: i > 0, parts: list.length, head: i === 0 ? o.head : null, ans: i === list.length - 1 ? o.ans : '', over: o.head && o.head.title, fig }));
+        fig = pages.fig;
+      }
+      A.switchTab(home);
 
       if (!share) { print(); return; }
       let blob;
@@ -391,7 +429,7 @@
     finally { busy = false; }
   };
   report.action = (act) => {
-    if (act === 'report') { report.run(); return true; }
+    if (act === 'report') { BQ.paper.open(); return true; }
     const p = pending; pending = null; app().closeModal();
     if (p) { if (act === 'reportgo') p.go(); else root.ShareExport.download(p.file); }
     return true;

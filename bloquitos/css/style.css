@@ -1159,3 +1159,69 @@ svg.diag.rp-svg{position:static; inset:auto; cursor:auto; touch-action:auto; fle
 .keys .kk i{font-style:normal; color:var(--muted)}
 .keys .kic{flex:none; width:44px; display:inline-flex; justify-content:center; align-items:center}
 .keys kbd{flex:none; min-width:26px; padding:3px 6px; text-align:center; font:600 12.5px var(--sans); color:var(--fg); background:var(--soft); border:1px solid var(--line); border-bottom-width:2px; border-radius:6px}
+
+/* ---- the report as a piece of work to hand in (js/paper.js): the window of the three boxes, then the editor ---- */
+.modal.rpm .mbox{width:min(600px, 100%); padding:0; display:flex; flex-direction:column; overflow:hidden}
+.pp-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:18px 22px 11px}
+.pp-top h2, .pp-hd h2{margin:0; font-size:19px} .pp-top p{margin:3px 0 0; color:var(--muted); font-size:13.5px}
+.pp-mid{padding:0 22px; overflow:auto; flex:1 1 auto}
+.pp-opt{border-top:1px solid var(--line); padding:13px 0}
+.pp-opt > label{display:flex; gap:11px; align-items:flex-start; cursor:pointer}
+.pp-opt input[type=checkbox], .pp-ft input[type=checkbox]{width:19px; height:19px; flex:none; margin:1px 0 0; accent-color:var(--accent)}
+.pp-opt b{font-size:15px; display:block} .pp-opt small{color:var(--muted); font-size:13px; display:block; margin-top:1px}
+.pp-in{padding:11px 0 2px 30px; display:grid; gap:9px}
+.pp-f{font-size:12.5px; font-weight:600; color:var(--muted)}
+.pp-f input{display:block; width:100%; margin-top:3px; font:inherit; font-size:16px; font-weight:400; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:9px; padding:8px 10px}
+.pp-go{display:flex; align-items:center; gap:12px; flex-wrap:wrap} .pp-go span{color:var(--muted); font-size:13.5px}
+.pp-t{display:flex; gap:10px; align-items:flex-start; padding:3px 0; font-size:14.5px; cursor:pointer} .pp-t em{font-style:normal; color:var(--muted); font-size:12.5px}
+.pp-bot{display:flex; justify-content:flex-end; gap:9px; padding:13px 22px; border-top:1px solid var(--line)}
+.pp-bot .btn, .pp-go .btn, .pp-hd .btn, .pp-ft .btn, #ppEq{font-size:14.5px; min-height:38px}
+
+.modal.rpe .mbox{width:min(1000px, 100%); height:100%; padding:0; display:flex; flex-direction:column; overflow:hidden}
+.pp-hd{flex:none; display:flex; align-items:center; gap:10px; padding:11px 16px 9px} .pp-hd h2{flex:1} .pp-hd span{color:var(--muted); font-size:13px}
+.pp-bar{flex:none; position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:0 16px 10px; border-bottom:1px solid var(--line)}
+.pp-bar .hbtn, .pp-ft .hbtn{min-height:38px; font-size:14.5px}
+.pp-seg{display:flex} .pp-seg .hbtn{border-radius:0; margin-left:-1px} .pp-seg .hbtn:first-child{border-radius:9px 0 0 9px; margin-left:0} .pp-seg .hbtn:last-child{border-radius:0 9px 9px 0}
+.pp-seg .hbtn.on, #ppBox.on, .pp-tabs .hbtn.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent); position:relative}
+.pp-bar .hbtn.ico{width:38px} .pp-s1{font-weight:700; font-size:16px !important} .pp-s2{font-weight:700}
+#ppBox{display:flex; gap:8px; align-items:center} #ppBox i{width:20px; height:14px; border:1.6px solid currentColor; background:var(--accent-soft); border-radius:3px}
+#ppEq{margin-left:auto; display:flex; gap:8px; align-items:center}
+#ppBxm{position:absolute; top:calc(100% - 4px); z-index:5; display:grid; gap:9px; padding:10px 12px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow)}
+#ppBxm b{font-size:13px; color:var(--muted)} #ppBxm > div{display:flex; gap:8px}
+[data-c=az]{--bb:#e9f0f8; --bc:#004987} [data-c=ve]{--bb:#e7f4ea; --bc:#2e7d32} [data-c=am]{--bb:#fff5d1; --bc:#b08600} [data-c=ro]{--bb:#fdeaea; --bc:#c0271b} [data-c=gr]{--bb:#f1f2f4; --bc:#6b7280} [data-c=bl]{--bb:#fff; --bc:#004987}
+.pp-sw{width:40px; height:40px; border-radius:50%; background:var(--bb); border:2px solid var(--bc); padding:0} .pp-sw.cur{box-shadow:0 0 0 3px var(--card), 0 0 0 5px var(--accent)}
+.pp-bx{border:1.3px solid var(--bc); background:var(--bb); border-radius:6px; padding:7px 16px; margin:10px 0}
+.pp-sc{flex:1 1 0; min-height:90px; overflow:auto; background:var(--soft); padding:18px}
+#ppDoc{max-width:760px; min-height:100%; margin:0 auto; padding:26px 44px 40px; background:#fff; color:#111; box-shadow:0 2px 12px rgba(20,30,60,.13); outline:0; -webkit-user-select:text; user-select:text; caret-color:#0b6cff; cursor:text; overflow-wrap:anywhere}
+.pp-rt{font:16.5px/1.5 RpText, RpSym, Palatino, "Palatino Linotype", serif}
+.pp-rt h2{margin:14px 0 4px; color:#004987; font-size:21px; line-height:1.25} .pp-rt h3{margin:10px 0 3px; color:#3a75ac; font-size:17px} .pp-rt > h2:first-child{margin-top:0}
+.pp-rt p{margin:5px 0} .pp-rt ul, .pp-rt ol{margin:5px 0; padding-left:26px}
+.pp-rt .katex{font-family:RpKx, KaTeX_Main, serif; font-size:1.06em} .pp-rt .katex .mathrm, .pp-rt .katex .mainrm, .pp-rt .katex .textrm{font-family:RpKx, KaTeX_Main} .pp-rt .katex .mathnormal{font-family:RpMath, KaTeX_Math}
+.pp-eq{border-radius:6px; padding:1px 3px} .pp-eq.c{display:block; text-align:center; padding:7px; margin:6px 0; overflow-x:auto; overflow-y:hidden}
+#ppDoc .pp-eq{cursor:pointer; -webkit-user-select:none; user-select:none} #ppDoc .pp-eq:hover{background:#e4edff} #ppDoc .pp-eq.sel{background:#e4edff; box-shadow:0 0 0 2px #2f6fde}
+.pp-hint{flex:none; padding:7px 16px; border-top:1px solid var(--line); color:var(--muted); font-size:13px} .pp-hint code{font:13px var(--mono); background:var(--soft); padding:1px 5px; border-radius:4px}
+.pp-eqp{flex:none; border-top:2px solid var(--accent); padding:10px 16px 12px}
+.pp-tabs{display:flex; align-items:center; gap:4px; overflow-x:auto; margin-bottom:8px; scrollbar-width:none} .pp-tabs::-webkit-scrollbar{display:none}
+.pp-tabs h3{margin:0 8px 0 0; font-size:16px; flex:none} .pp-tabs .hbtn{flex:none; border-color:transparent; background:none; color:var(--muted); font-weight:600}
+#ppPal{display:flex; flex-wrap:wrap; gap:6px; max-height:136px; overflow:auto}
+#ppPal .hbtn{width:90px; height:64px; padding:3px 2px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:1px; white-space:normal}
+#ppPal .hbtn > span{flex:1; display:flex; align-items:center; font-size:14.5px} #ppPal small{font-size:12px; color:var(--muted); line-height:1.15}
+#ppPal.sm .hbtn{width:52px; height:44px} #ppPal.sm .hbtn > span{font-size:17px}
+.pp-fld{display:flex; gap:10px; margin-top:9px} .pp-fld > div{flex:1 1 0; min-width:0}
+#ppMf{display:block; width:100%; min-height:74px; font-size:25px; border:1.5px solid var(--accent); border-radius:10px; padding:8px 12px; background:#fbfcff; color:#111; --placeholder-color:#4d84e6; --contains-highlight-background-color:transparent}
+#ppMf:focus-within{outline:2px solid var(--accent); outline-offset:1px}
+#ppMf::part(virtual-keyboard-toggle), #ppMf::part(menu-toggle){display:none}
+#ppTexIn{display:block; width:100%; height:100%; min-height:74px; font:16px/1.45 var(--mono); color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 11px; resize:none}
+.pp-ft{display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin-top:9px} #ppTip{flex:1 1 240px; color:var(--muted); font-size:13.5px} .pp-ft label{display:flex; gap:7px; align-items:center; font-weight:600}
+@media (max-width:640px){
+  .modal.rpe{padding:0} .modal.rpe .mbox{border-radius:0; border:0} .pp-hd{padding:8px 12px} .pp-hd span, .pp-hint, .pp-tabs h3{display:none}
+  .pp-bar{padding:0 10px 8px; gap:5px} .pp-bar .hbtn{padding:4px 9px} #ppEq{margin-left:0} .pp-sc{padding:0} #ppDoc{padding:16px 16px 30px} .pp-eqp{padding:8px 10px}
+  #ppPal{flex-wrap:nowrap; overflow:auto hidden} #ppPal.sm{flex-wrap:wrap; max-height:98px; overflow:auto} #ppPal .hbtn{flex:none; width:80px}
+  .pp-fld{flex-direction:column} #ppMf, #ppTexIn{min-height:60px} #ppTip{flex-basis:100%}
+}
+/* …and in the pages of the report */
+.rp-names{font-size:15px !important; margin-top:3px !important}
+#report h2.rp-name{font-size:19px; padding:0 0 2px}
+.rp-ans p{margin:4px 0} .rp-ans ul, .rp-ans ol{margin:4px 0; padding-left:24px}
+#report .rp-a1{margin:0; padding:9px 0 3px; font-size:15.5px; line-height:1.25; color:var(--navy)} #report .rp-a2{margin:0; padding:6px 0 2px; font-size:14px; color:#3a75ac}
+#report .pp-bx{margin:6px 0 8px; padding:5px 14px} #report .pp-eq{padding:0} #report .pp-eq.c{padding:5px 0; margin:2px 0; overflow:visible}
