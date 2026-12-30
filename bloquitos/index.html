@@ -8,11 +8,21 @@
 <script>
   (function () {
     var h = document.documentElement, th = null;
-    try { th = localStorage.getItem('bq.theme'); } catch (e) {}
+    // ?demo: the app inside the animated guide (js/demo.js). Nothing is read from nor written to what the browser
+    // keeps (a store in memory takes its place), no visit is counted, no service worker, no check for a new version.
+    var demo = /[?&]demo\b/.test(location.search);
+    if (demo) {
+      window.BQ_DEMO = true; window.goatcounter = { no_onload: true }; h.classList.add('demo');
+      var mem = function () { var m = {}; return { getItem: function (k) { return k in m ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; }, key: function () { return null; }, length: 0 }; };
+      try { Object.defineProperty(window, 'localStorage', { value: mem(), configurable: true }); Object.defineProperty(window, 'sessionStorage', { value: mem(), configurable: true }); } catch (e) {}
+      th = (/[?&]theme=(dark|light)/.exec(location.search) || [])[1];
+    } else {
+      try { th = localStorage.getItem('bq.theme'); } catch (e) {}
+    }
     if (th !== 'dark' && th !== 'light') th = 'light';
     h.classList.add(th);
     // service worker (sw.js): each load gets the current files, and the app opens offline; not from file://
-    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    if (!demo && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
     }
   })();
@@ -108,7 +118,7 @@
 <script src="js/report.js"></script>
 <script src="js/paper.js"></script>
 <script src="js/unditas.js"></script>
-<script src="js/tour.js"></script>
+<script src="js/demo.js"></script>
 <script src="js/app.js"></script>
 <script src="js/nozoom.js"></script>
 <script src="js/update.js"></script>

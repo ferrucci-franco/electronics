@@ -80,7 +80,7 @@ bloques discretos (fase posterior, con el motor ya preparado: §11.3), barrido d
 ### 4.1 De circuit-simulator (`electronics/circuit-simulator/js/`)
 
 Tal cual o casi: `units.js` (prefijos SI), `keypad.js` (teclado numérico del teléfono), `share.js` (enlace
-+ QR + lector), `fullscreen.js`, `update.js`, `tour.js` (motor), `quiz.js` (motor), `eigenvalues(A)` de
++ QR + lector), `fullscreen.js`, `update.js`, `demo.js` (guía animada), `quiz.js` (motor), `eigenvalues(A)` de
 `transient.js` y la idea de `modes()` (matriz A por perturbación), `tests/layout.check.js` con su paso en
 `.github/workflows/deploy-pages.yml`.
 
@@ -1444,11 +1444,19 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   cable vuelve a ser el de antes. Un cable así desviado se puede arrastrar, y lo que se arrastra pasa a ser la
   forma del usuario. Tests: `tests/router.test.js` (400 esquemas al azar, 3816 cables, 1149 cruzaban un bloque,
   ninguno después; ejemplos sin cambio).
-- **Visita guiada** (pedida el 24/12, `js/tour.js`): el alumno arma su primer esquema en siete pasos (poner el
-  integrador, conectar, ver la curva, abrir un bloque, cambiar un valor, las pestañas, los ejemplos). Cada paso
-  muestra con un anillo dónde tocar y espera a que esté hecho en la app misma; «Le faire pour moi» lo hace por él.
-  Se abre en su propia pestaña. Se ofrece una sola vez, en la primera visita (no si se llega por un enlace a un
-  esquema o a un ejemplo); después está en el menú y en la dirección `…/bloquitos/?tour=1`.
+- **Guía animada** (`js/demo.js`; pedida por Franco el 29/12 en lugar de la visita guiada del 24/12, que no le gustaba:
+  «preferiría tener una sola animación, donde se explique todo, incluso esta parte de pdf», como en unditas pero hablada;
+  ejemplo elegido por él: masa-resorte, «así también se ve el diagrama de fase», y la exportación a unditas después del
+  PDF). No es un video: la app real corre en un marco (`index.html?demo=1`) y un guion la maneja con un puntero dibujado,
+  así que siempre está al día, en el idioma y el tema de la app. En modo demostración la app no lee ni escribe nada de lo
+  que guarda el navegador, no cuenta visitas, no instala el service worker, no abre pestañas (unditas) y muestra las
+  páginas del informe en pantalla en vez del diálogo de impresión. Siete capítulos a los que se puede saltar (bloques y
+  cables, el ejemplo, parámetros y barrido, plano de fase, informe PDF con notas, unditas, guardar y compartir), pausa
+  (botón, clic en el marco o barra espaciadora), Esc cierra. Cada frase es un subtítulo y, si existe su grabación
+  (`audio/demo/<idioma>/<paso>.mp3`, lista en `audio/demo/manifest.json` hecha por `node tools/demo-voice.js`, que también
+  escribe `docs/DEMO_VOZ.md` con las frases a grabar), se dice en voz alta y el paso dura lo que dura la voz. Se ofrece en
+  la primera visita, está en el menú y en `…/bloquitos/?tour=1`. `tests/ui.check.js` la reproduce entera: si un control
+  que usa cambia de lugar, la prueba falla. En un teléfono vertical el marco queda chico (se sugiere girarlo).
 - **Nombre de la señal junto a la salida cuando el tope está ocupado** (pedido, 23/12: «¿qué es ese e = 0 en
   la línea vertical?»): el nombre (y el valor) de la señal de salida va encima del bloque, centrado; si por el
   tope llega o sale un cable (sumador alimentado desde arriba, bloque girado), quedaba escrito sobre ese cable

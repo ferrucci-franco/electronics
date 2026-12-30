@@ -112,5 +112,6 @@
     setInterval(() => { if (document.visibilityState === 'visible') U.check(); }, TIMER_MS);
     U.check();
   };
+  if (window.BQ_DEMO) return;                                // (inside the animated guide: js/demo.js)
   if (document.readyState === 'complete') U.init(); else window.addEventListener('load', U.init);
 })();

@@ -45,7 +45,7 @@ los tests.
 | `js/share-export.js` | Copia del módulo común del sitio: en teléfono y tableta, el PDF va al menú de compartir |
 | `js/csv.js` | Curvas en CSV; con un barrido, todas las corridas, un objeto de unditas por valor (`k = 10 N/m.x [m]`) |
 | `js/unditas.js` | «Ouvrir dans unditas»: ese mismo CSV pasa a una pestaña de unditas.com con `postMessage`, sin descarga ni servidor; si falla, ofrece el CSV |
-| `js/tour.js` | Visita guiada (primera visita, menú, `?tour=1`) |
+| `js/demo.js` | Guía animada: la app real en un marco (`?demo=1`), manejada por un guion, con subtítulos y voz grabada (`audio/demo/`); primera visita, menú, `?tour=1` |
 | `js/textnote.js`, `css/textnote.css` | Bloque Texto: la tarjeta, su Markdown con ecuaciones KaTeX, el formulario y sus textos. **El mismo archivo que en `circuit-simulator/`**: se cambia en una app y se copia a la otra (`tests/textnote.test.js` falla si difieren) |
 | `js/notes.js` | Une el bloque Texto a Bloquitos: `model.notes`, paleta, panel, historia, vista |
 | `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia, otros nombres como «1/s» o «if», y las funciones de las expresiones —«log», «atan», «sqrt»…—, que llevan a los bloques donde se escriben), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |

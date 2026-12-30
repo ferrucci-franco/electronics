@@ -169,25 +169,17 @@ const allBlocks = (pg) => pg.evaluate(() => {
 });
 const closeAll = (pg) => pg.evaluate(() => { BQ.app.closeModal(); document.getElementById('menu').hidden = true; BQ.plots.stop(); BQ.editor.cancel(); });
 const panelRoot = '#panel', plotsRoot = '#plots';
-/* The guided tour, brought to one of its steps. The step is read and the button clicked in the same breath: the tour
- * goes on by itself 0.65 s after a step is done, and a click sent after a look a moment old lands on the next card
- * (on a slow machine it went past the step that was asked for: « step not reached »). */
-const tourTo = async (pg, step) => {
-  await pg.evaluate(() => BQ.tour.start());
-  const at = await pg.waitForFunction((step) => {
-    const st = BQ.tour.state();
-    if (!st.on || st.step === step) return st.step || 'stopped';
-    const b = document.querySelector('#tour:not(.ok) [data-tour=do], #tour [data-tour=next]');
-    if (b) b.click();
-    return BQ.tour.state().step === step ? step : null;
-  }, step, { polling: 90, timeout: 15000 }).then((h) => h.jsonValue());
-  if (at !== step) throw new Error('step not reached: ' + at);
+/* The animated guide (js/demo.js), played fast up to the first sentence of a chapter, then held. */
+const guideAt = async (pg, from) => {
+  await pg.evaluate((from) => BQ.demo.open({ speed: 8, from }), from);
+  await pg.waitForFunction(() => { const s = BQ.demo.state(); if (s.err) throw new Error(s.err); return !!s.cap; }, null, { polling: 90, timeout: 20000 });
+  await pg.evaluate(() => BQ.demo.pause(true));
   await pg.waitForTimeout(150);
 };
 
 /* ---- the screens: [name, how to open it, what to look at] ---- */
 const SCREENS = [
-  ['first visit: the tour is offered', async (pg) => { await pg.evaluate(() => { if (!document.getElementById('tourInvite')) throw new Error('not offered'); }); }, '#tourInvite', async (pg) => pg.evaluate(() => { BQ.tour.stop(); BQ.tour.invite(false); })],
+  ['first visit: the animated guide is offered', async (pg) => { await pg.evaluate(() => { if (!document.getElementById('tourInvite')) throw new Error('not offered'); }); }, '#tourInvite', async (pg) => pg.evaluate(() => { BQ.demo.close(); BQ.demo.invite(false); })],
   ['main', async () => {}, 'body'],
   // a diagram written elsewhere (js/reader.js): the text for an assistant, a text pasted, what could not be read
   ['window: the AI button, as it opens', async (pg) => { await pg.evaluate(() => BQ.app.action('ai')); await pg.waitForFunction(() => { const b = document.querySelector('#mbox [data-act="aicopy:new"]'); return b && !b.disabled; }, null, { timeout: 4000 }).catch(() => {}); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
@@ -267,13 +259,8 @@ const SCREENS = [
   ['simulation, implicit method', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.app.edit('test', (m) => { m.sim.method = 'radau'; })); await tab(pg, 'sim'); }, panelRoot],
   ['simulation, a stiff system', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(BQ.examples.list().find((q) => q.id === 'moteur').build()); }); await tab(pg, 'sim'); }, panelRoot],
   ['example: DC motor', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(BQ.examples.list().find((q) => q.id === 'moteur').build()); }); await pg.waitForTimeout(200); }, 'body'],
-  ['guided tour, step place', (pg) => tourTo(pg, 'place'), '#tour', async (pg) => pg.evaluate(() => { BQ.tour.stop(); BQ.tour.invite(false); })],
-  ['guided tour, step wire', (pg) => tourTo(pg, 'wire'), '#tour', async (pg) => pg.evaluate(() => { BQ.tour.stop(); BQ.tour.invite(false); })],
-  ['guided tour, step curve', (pg) => tourTo(pg, 'curve'), '#tour', async (pg) => pg.evaluate(() => { BQ.tour.stop(); BQ.tour.invite(false); })],
-  ['guided tour, step block', (pg) => tourTo(pg, 'block'), '#tour', async (pg) => pg.evaluate(() => { BQ.tour.stop(); BQ.tour.invite(false); })],
-  ['guided tour, step value', (pg) => tourTo(pg, 'value'), '#tour', async (pg) => pg.evaluate(() => { BQ.tour.stop(); BQ.tour.invite(false); })],
-  ['guided tour, step tabs', (pg) => tourTo(pg, 'tabs'), '#tour', async (pg) => pg.evaluate(() => { BQ.tour.stop(); BQ.tour.invite(false); })],
-  ['guided tour, step end', (pg) => tourTo(pg, 'end'), '#tour', async (pg) => pg.evaluate(() => { BQ.tour.stop(); BQ.tour.invite(false); })],
+  ['animated guide, first chapter', (pg) => guideAt(pg, 0), '#demo', async (pg) => pg.evaluate(() => { BQ.demo.close(); BQ.demo.invite(false); })],
+  ['animated guide, report chapter', (pg) => guideAt(pg, 4), '#demo', async (pg) => pg.evaluate(() => { BQ.demo.close(); BQ.demo.invite(false); })],
   ['window: how the simulation is computed', async (pg) => { await tab(pg, 'sim', {}); await pg.evaluate(() => document.querySelector('[data-simhelp]').click()); }, '#mbox'],
   ['cursors on the time plots', async (pg) => { await ex(pg, 0); await tab(pg, 'plots', { plotTab: 'time' }); await pg.evaluate(() => { BQ.cursors.toggle(true); BQ.plots.resize(); }); }, 'body', async (pg) => pg.evaluate(() => BQ.cursors.toggle(false))],
   ['cursors, plots beside the diagram', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { BQ.app.setDock('side'); BQ.cursors.toggle(true); BQ.plots.resize(); }); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body', async (pg) => pg.evaluate(() => { BQ.cursors.toggle(false); BQ.app.setDock('bottom'); BQ.plots.resize(); })],
@@ -356,7 +343,7 @@ for (const n of GOES_ON) if (!SCREENS.some((q) => q[0] === n)) throw new Error('
     // (no animation, no transition: a screen is looked at as it ends up, not half-way through its entrance)
     await pg.addStyleTag({ content: '*, *::before, *::after{animation-duration:0s !important; animation-delay:0s !important; transition-duration:0s !important; transition-delay:0s !important}' });
     const from = Math.round(SCREENS.length * k / split);
-    if (from > 0) await pg.evaluate(() => BQ.tour.invite(false));       // (the offer of the first visit: the first screen looks at it, and puts it away)
+    if (from > 0) await pg.evaluate(() => BQ.demo.invite(false));       // (the offer of the first visit: the first screen looks at it, and puts it away)
     let j = from; while (j > 0 && GOES_ON.has(SCREENS[j][0])) j--;
     for (; j < from; j++) { await SCREENS[j][1](pg); await pg.waitForTimeout(260); if (SCREENS[j][3]) await SCREENS[j][3](pg); await closeAll(pg); await pg.waitForTimeout(60); }
     for (const [name, open, root, close] of SCREENS.slice(Math.round(SCREENS.length * k / split), Math.round(SCREENS.length * (k + 1) / split))) {

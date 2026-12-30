@@ -1249,54 +1249,53 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await ev(() => BQ.app.closeModal());
     await ctx.unroute('https://www.unditas.com/**');
   }
-  // ---- guided tour (js/tour.js)
+  // ---- animated guide (js/demo.js): the real app in a frame, driven by a script
   for (const [dev, vw, vh, touch] of [['computer', 1366, 768, false], ['phone', 390, 700, true]]) {
     const ct = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' }), pt = await ct.newPage(), errs = [];
     pt.on('pageerror', (e) => errs.push(e.message));
     await pt.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
-    await pt.goto(URL); await pt.waitForTimeout(900);
-    const step = () => pt.evaluate(() => BQ.tour.state().step), until = async (k) => { for (let i = 0; i < 40; i++) { if (await step() === k) return true; await pt.waitForTimeout(100); } return false; };
-    const ring = (i) => pt.evaluate((i) => { const r = [...document.querySelectorAll('.tourring:not([hidden])')][i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, i), tap = (x, y) => (touch ? pt.touchscreen.tap(x, y) : pt.mouse.click(x, y));
-    const clear = () => pt.evaluate(() => { const c = document.getElementById('tour').getBoundingClientRect(), inW = c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight; return inW && [...document.querySelectorAll('.tourring:not([hidden])')].every((q) => { const r = q.getBoundingClientRect(); return r.left >= c.right || r.right <= c.left || r.top >= c.bottom || r.bottom <= c.top; }); });
-    ok(dev + ': the very first visit offers the tour', await pt.evaluate(() => !!document.getElementById('tourInvite')) === true);
-    await pt.click('[data-tour=start]'); await pt.waitForTimeout(400);
-    const n0 = await pt.evaluate(() => BQ.app.tabs.length); let okc = await clear();
-    await tap(...await ring(0)); await pt.waitForTimeout(300); okc = okc && await clear();
-    await tap(...await ring(0)); await pt.waitForTimeout(300); okc = okc && await clear();
-    await tap(...await ring(0));
-    ok(dev + ': the tour opens in a tab of its own; family, block, place on the diagram: three touches and the integrator is there', n0 === 2 && await until('wire') === true, [n0, await step()]);
-    await pt.waitForTimeout(300); okc = okc && await clear();
-    { const a = await ring(0), b = await ring(1); if (touch) { await tap(...a); await pt.waitForTimeout(150); await tap(...b); } else { await pt.mouse.move(...a); await pt.mouse.down(); await pt.mouse.move((a[0] + b[0]) / 2, a[1], { steps: 4 }); await pt.mouse.move(...b, { steps: 4 }); await pt.mouse.up(); } }
-    ok(dev + ': the wire drawn from one ring to the other', await until('curve') === true, await step());
-    await pt.waitForTimeout(300); okc = okc && await clear();
-    if (touch) { await tap(...await ring(0)); await pt.waitForTimeout(900); ok(dev + ': the curve stays in view until « Suivant »', await step() === 'curve' && await pt.evaluate(() => BQ.app.S.tab === 'plots') === true); okc = okc && await clear(); }
-    await pt.click('[data-tour=next]'); await until('block'); await pt.waitForTimeout(300); okc = okc && await clear();
-    { const a = await ring(0); await tap(...a); if (touch) { await pt.waitForTimeout(400); okc = okc && await clear(); await tap(...await ring(0)); } else { await pt.waitForTimeout(80); await tap(...a); } }      // (phone: the block, then « Réglages », where the ring has moved)
-    ok(dev + ': the double click on the step (phone: a tap, then « Réglages ») opens its settings, the field to change is in view', await until('value') === true && await pt.evaluate(() => { const f = document.querySelector('#pbody [data-bp="after"]').getBoundingClientRect(), b = document.getElementById('pbody').getBoundingClientRect(); return f.top >= b.top - 1 && f.bottom <= b.bottom + 1; }) === true, await step());
-    await pt.waitForTimeout(300); okc = okc && await clear();
-    await pt.fill('#pbody [data-bp="after"]', '3'); await pt.evaluate(() => document.activeElement.blur());
-    ok(dev + ': the value typed, the ramp is three times as steep', await until('tabs') === true && await pt.evaluate(() => { const r = BQ.app.run.res, i = BQ.app.run.sys.signals.find((q) => q.name === 'x').idx; return Math.abs(r.Y[i][r.t.length - 1] - 12) < 1e-6; }) === true, await step());
-    await pt.waitForTimeout(300); okc = okc && await clear();
-    await pt.click('[data-tour=next]'); await until('end'); await pt.waitForTimeout(300); okc = okc && await clear();
-    ok(dev + ': at every step the card is whole on the screen and hides none of what it points at', okc === true);
-    await pt.click('#tour .btn[data-tour=stop]');
-    ok(dev + ': the end leaves nothing behind, and no error', await pt.evaluate(() => !document.querySelector('.tour, .tourring')) === true && errs.length === 0, errs);
-    await pt.waitForTimeout(400); await pt.reload(); await pt.waitForTimeout(800);
+    await pt.goto(URL + '?lang=es'); await pt.waitForTimeout(900);
+    const state = () => pt.evaluate(() => BQ.demo.state()), done = async (ms) => { for (let i = 0; i < ms / 200; i++) { if ((await state()).done) return true; await pt.waitForTimeout(200); } return false; };
+    const inside = () => pt.evaluate(() => { const r = document.querySelector('.dm-win').getBoundingClientRect(), f = document.querySelector('.dm-fit').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 && f.width > 200 && f.left >= r.left - 0.5 && f.right <= r.right + 0.5 && document.documentElement.scrollWidth <= innerWidth; });
+    ok(dev + ': the very first visit offers the animated guide', await pt.evaluate(() => !!document.getElementById('tourInvite')) === true);
+    await pt.click('[data-tour=start]'); await pt.waitForTimeout(500);
+    ok(dev + ': « Ver la guía » opens it, within the screen, and the offer is gone', (await state()).open === true && await inside() === true && await pt.evaluate(() => !document.getElementById('tourInvite')) === true, await state());
+    await pt.keyboard.press('Escape'); await pt.waitForTimeout(200);
+    ok(dev + ': Escape closes it and leaves nothing behind', await pt.evaluate(() => !BQ.demo.isOpen() && !document.querySelector('.dm, iframe')) === true);
+    await pt.waitForTimeout(500); await pt.reload(); await pt.waitForTimeout(800);
     ok(dev + ': the next visit does not offer it again', await pt.evaluate(() => !document.getElementById('tourInvite')) === true);
     await pt.click('.menub'); await pt.click('#menu [data-act=tour]'); await pt.waitForTimeout(300);
-    for (let i = 0; i < 7 && await step(); i++) { const s0 = await step(); const b = await pt.$('#tour [data-tour=do], #tour [data-tour=next], #tour .btn[data-tour=stop]'); await b.click(); for (let j = 0; j < 20 && await step() === s0; j++) { await pt.waitForTimeout(100); const nx = await pt.$('#tour [data-tour=next]'); if (nx && await step() === s0 && s0 === 'curve') await nx.click(); } }
-    ok(dev + ': from the menu too; « Le faire pour moi » goes through it to the end', await step() === null && await pt.evaluate(() => BQ.app.S.model.blocks.length === 2 && BQ.app.S.model.wires.length === 1 && BQ.app.S.model.blocks[0].p.after === '3') === true, await step());
-    // (a double click is one click: the step done twice would leave two integrators, or go past the last card)
-    await pt.evaluate(() => BQ.tour.start()); await pt.waitForTimeout(300); await pt.dblclick('#tour [data-tour=do]'); await pt.waitForTimeout(200);
-    ok(dev + ': a double click on « Le faire pour moi » does the step once', await until('wire') === true && await pt.evaluate(() => BQ.app.S.model.blocks.length) === 2, await step());
-    await pt.evaluate(() => BQ.tour.stop());
+    ok(dev + ': it is in the menu', (await state()).open === true);
+    await pt.waitForTimeout(600);
+    const kept = await pt.evaluate(() => JSON.stringify(localStorage));
+    if (!touch) {
+      await pt.evaluate(() => BQ.demo.open({ speed: 8 }));
+      const end = await done(90000), s = await state();
+      const got = await pt.evaluate(() => { const W = BQ.demo.frame().contentWindow, m = W.BQ.app.S.model, p = m.paper; return [m.blocks.length >= 5, /^c\s*=\s*1\b/m.test(m.params), W.BQ.app.S.plotTab, p.head, p.title, /<h2>Posición final<\/h2>/.test(p.html), /class="pp-bx" data-c="az"/.test(p.html), /\\frac\{F\}\{k\}/.test(p.html), W.BQ.app.tabs.length]; });
+      ok('animated guide: played from the first chapter to the last without a fault', end && s.err === null && s.chapter === 'c7' && errs.length === 0, [s, errs]);
+      ok('animated guide: it really did the work in the app of the frame: example opened, c set to 1, phase plane, title, notes with a title, an equation built with the buttons and a blue box', got.join('|') === 'true|true|phase|true|Trabajo 1: masa y resorte|true|true|true|2', got);
+      ok('animated guide: the end offers to watch again, the examples, or to start', await pt.evaluate(() => !document.querySelector('.dm-end').hidden && [...document.querySelectorAll('.dm-end [data-dm]')].map((b) => b.dataset.dm).join()) === 'again,examples,close');
+      // a chapter is jumped to; a pause holds everything
+      await pt.click('[data-dmch="3"]'); for (let i = 0; i < 60 && !(await state()).cap; i++) await pt.waitForTimeout(100);
+      const j = await state(), fr = await pt.evaluate(() => { const A = BQ.demo.frame().contentWindow.BQ.app; return [/^c\s*=\s*1\b/m.test(A.S.model.params), A.S.model.blocks.length >= 5]; });
+      ok('animated guide: a chapter is jumped to, the app of the frame set as that chapter needs it', j.chapter === 'c4' && !j.done && /plano de fase/i.test(j.cap) && fr.join() === 'true,true', [j, fr]);
+      await pt.evaluate(() => BQ.demo.pause(true)); const c0 = (await state()).cap; await pt.waitForTimeout(2500); const c1 = await state();
+      ok('animated guide: paused, it stays on its sentence', c1.paused && c1.cap === c0 && c1.chapter === 'c4', c1);
+      await pt.evaluate(() => BQ.demo.pause(false)); await pt.click('#demo [data-dm=close]');
+    } else {
+      await pt.evaluate(() => BQ.demo.open({ speed: 8, from: 5 }));
+      const end = await done(40000), s = await state();
+      ok('phone: the last chapters play to the end, the window within the screen', end && s.err === null && errs.length === 0 && await inside() === true, [s, errs]);
+      await pt.click('.dm-end [data-dm=close]');
+    }
+    await pt.waitForTimeout(500);
+    ok(dev + ': nothing the browser keeps was read into the guide nor changed by it', await pt.evaluate(() => JSON.stringify(localStorage)) === kept && await pt.evaluate(() => !BQ.demo.isOpen() && BQ.app.S.model.blocks.length > 0) === true);
     await ct.close();
   }
   { const ct = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' }), pt = await ct.newPage(); await pt.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
-    await pt.goto(URL + '?ex=rc'); await pt.waitForTimeout(700); ok('a page opened on an example does not offer the tour', await pt.evaluate(() => !document.getElementById('tourInvite') && !BQ.tour.state().on) === true);
-    await pt.goto(URL + '?tour=1'); await pt.waitForTimeout(700); ok('the address …?tour=1 starts it', await pt.evaluate(() => BQ.tour.state().step === 'place' && location.search === '') === true);
-    await pt.click('[data-lang=en]'); await pt.waitForTimeout(200); ok('the language changed during the tour: its text follows', await pt.evaluate(() => /Place a block/.test(document.getElementById('tour').textContent)) === true);
-    await pt.click('#tabbar [data-ctab="0"]'); await pt.waitForTimeout(300); ok('another diagram shown: the tour gives way', await pt.evaluate(() => !BQ.tour.state().on && !document.querySelector('.tour, .tourring')) === true);
+    await pt.goto(URL + '?ex=rc'); await pt.waitForTimeout(700); ok('a page opened on an example does not offer the guide', await pt.evaluate(() => !document.getElementById('tourInvite') && !BQ.demo.isOpen()) === true);
+    await pt.goto(URL + '?tour=1&lang=en'); for (let i = 0; i < 80 && !(await pt.evaluate(() => BQ.demo.state().cap)); i++) await pt.waitForTimeout(100);
+    ok('the address …?tour=1 starts it, in the language and the theme of the app', await pt.evaluate(() => { const W = BQ.demo.frame().contentWindow; return /^Bloquitos simulates/.test(BQ.demo.state().cap) && location.search === '' && W.BQ.lang === 'en' && W.BQ.app.demo === true && W.document.documentElement.classList.contains('light') && !W.document.getElementById('tourInvite'); }) === true);
     await ct.close(); }
   // ---- the special sources (weather and energy of a site, js/weather.js and js/envwin.js): six cells of the
   // palette, a window that opens when one is put down, and what it sets
@@ -1988,7 +1987,6 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     { const at = await ev(() => { const r = document.getElementById('diag').getBoundingClientRect(); return [r.left + 70, r.bottom - 100]; }), n = await ev(() => BQ.app.S.model.blocks.length); await pg.mouse.move(...at); await pg.keyboard.press('g'); await wait(150); ok('palette: away, the letters still put a block down', await ev(() => BQ.app.S.model.blocks.length) === n + 1 && (await st()).off); await ev(() => BQ.app.undo()); await wait(100); }
     await ev(() => BQ.app.action('zoomin')); const k1 = (await st()).k; await pg.click('#palTog'); await wait(300); const c = await st();
     ok('palette: back as it was; a view zoomed by hand is left alone', !c.off && c.cells === a.cells && Math.abs(c.h - a.h) < 1 && c.k === k1, [a, c]);
-    await pg.click('#palTog'); await wait(100); await ev(() => BQ.tour.start()); await wait(200); ok('palette: the guided tour, whose first step is there, brings it back', !(await st()).off); await ev(() => BQ.tour.stop());
   }
   // ---- looking for a block (js/search.js): the magnifier of the palette, and the quick box of the keyboard
   {

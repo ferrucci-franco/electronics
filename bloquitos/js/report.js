@@ -347,10 +347,12 @@
   // ---------------------------------------------------------------------------------------------------
   const clear = () => { document.body.classList.remove('rp-printing'); const h = $('#report'); h.className = ''; h.innerHTML = ''; if (docTitle != null) { document.title = docTitle; docTitle = null; } };
   let docTitle = null, busy = false, pending = null;
-  report.shares = () => !!(root.ShareExport && root.ShareExport.wantsShare('application/pdf'));
+  report.clear = clear;
+  report.shares = () => !app().demo && !!(root.ShareExport && root.ShareExport.wantsShare('application/pdf'));
   function print() {
     docTitle = document.title;
     document.title = app().fileBase();                      // (the name the browser proposes for the file)
+    if (app().demo) { $('#report').className = 'rp-show'; return; }   // (the animated guide shows the pages instead of the print dialog)
     document.body.classList.add('rp-printing');
     root.print();
   }

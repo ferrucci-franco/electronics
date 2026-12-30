@@ -5,7 +5,8 @@
   'use strict';
   const BQ = root.BQ, t = (...a) => BQ.t(...a), $ = (s) => document.querySelector(s);
   const esc = BQ.draw.esc;
-  const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; /* private mode, or no room left */ } } };
+  const MEM = root.BQ_DEMO ? new Map() : null;               // (inside the animated guide nothing kept by the browser is read or written: index.html, js/demo.js)
+  const LS = MEM ? { get: (k) => (MEM.has(k) ? MEM.get(k) : null), set: (k, v) => { MEM.set(k, String(v)); return true; } } : { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; /* private mode, or no room left */ } } };
 
   const app = BQ.app = {
     S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0, player: false, ph: { full: true, trace: true, vec: true, dvec: true, zoom: false } }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
@@ -592,7 +593,7 @@
   };
   app.csv = () => { const f = app.csvFile(); if (!f) return; download(f.name, f.text, 'text/csv'); if (f.note) app.toast(f.note); };
   /** The same file, opened in unditas.com without a download (js/unditas.js). */
-  app.unditas = () => { const f = app.csvFile(); if (f) BQ.unditas.send(f); };
+  app.unditas = () => { const f = app.csvFile(); if (!f) return; if (app.demo) { app.toast(t('und_wait')); return; } BQ.unditas.send(f); };   // (the animated guide opens no tab)
 
   // ---------------------------------------------------------------------------------------------------
   // Menus and windows
@@ -843,7 +844,7 @@
     else if (act === 'redo') app.redo();
     else if (act === 'examples') examplesWindow();
     else if (act === 'closemodal') app.closeModal();
-    else if (act === 'tour') BQ.tour.start();
+    else if (act === 'tour') BQ.demo.open();
     else if (act === 'keys') BQ.keys.help();
     else if (act === 'new') app.newTab(app.blank());
     else if (act === 'rename') app.renameTab(app.tabIdx);
@@ -891,13 +892,14 @@
     app.refresh(); BQ.plots.resize();
   };
   app.saveLay = saveLay;
-  app.setLang = (l) => { BQ.lang = l; LS.set('bq.lang', l); document.documentElement.lang = l; if (S.model.name === BQ.tIn('untitled', app._lang0)) S.model.name = t('untitled'); app._lang0 = l; $('#tabbar').dataset.html = ''; app.renderPalette(); app.refresh(); BQ.plots.refreshTexts(); BQ.plots.render(true); if (app.fs) app.fs.refresh && app.fs.refresh(); if (BQ.tour) BQ.tour.langChanged(); };
+  app.setLang = (l) => { BQ.lang = l; LS.set('bq.lang', l); document.documentElement.lang = l; if (S.model.name === BQ.tIn('untitled', app._lang0)) S.model.name = t('untitled'); app._lang0 = l; $('#tabbar').dataset.html = ''; app.renderPalette(); app.refresh(); BQ.plots.refreshTexts(); BQ.plots.render(true); if (app.fs) app.fs.refresh && app.fs.refresh(); if (BQ.demo) BQ.demo.langChanged(); };
 
   // ---------------------------------------------------------------------------------------------------
   // Start
   // ---------------------------------------------------------------------------------------------------
   app.init = async () => {
     const q = new URLSearchParams(location.search);
+    app.demo = !!root.BQ_DEMO;
     BQ.lang = q.get('lang') || LS.get('bq.lang') || 'fr';
     if (!['fr', 'en', 'es'].includes(BQ.lang)) BQ.lang = 'fr';
     app._lang0 = BQ.lang;
@@ -910,6 +912,7 @@
     if (S.lay.dock === 'max') S.lay.dock = S.lay.last === 'side' ? 'side' : 'bottom';                               // a visit never starts with the diagram covered
     // the diagrams of the last visit (one tab each); a diagram that comes by link or by ?ex= opens in a tab of its own
     try { const o = JSON.parse(LS.get('bq.tabs')); if (o && Array.isArray(o.tabs)) { app.tabs = o.tabs.filter((m) => m && m.app === 'bloquitos').map((m) => ({ model: app.normalize(m) })); app.tabIdx = Math.max(0, Math.min(app.tabs.length - 1, +o.active || 0)); } } catch (e) { app.tabs = []; }
+    if (app.demo) app.tabs = [{ model: app.normalize(app.blank()) }];
     if (!app.tabs.length) { let old = null; try { old = JSON.parse(LS.get('bq.model')); } catch (e) { /* none */ } app.tabs = [{ model: app.normalize(old && old.app === 'bloquitos' ? old : BQ.examples.list()[0].build()) }]; app.tabIdx = 0; }
     const linked = await app.fromHash(), exq = BQ.examples.list().find((e) => e.id === q.get('ex'));
     if (linked) history.replaceState(null, '', location.pathname + location.search);
@@ -928,10 +931,10 @@
     app.renderPalette();
     app.changed({ hard: true });
     BQ.editor.fit();
-    // the very first visit: a tour is offered; ?tour=1 (a link for students) starts it
-    const first = !LS.get('bq.tabs') && !LS.get('bq.model') && !arrive;
-    if (q.get('tour') === '1') { history.replaceState(null, '', location.pathname); setTimeout(() => BQ.tour.start(), 60); }
-    else if (first && !BQ.tour.seen()) BQ.tour.invite(true);
+    // the very first visit: the animated guide is offered; ?tour=1 (a link for students) starts it
+    const first = !app.demo && !LS.get('bq.tabs') && !LS.get('bq.model') && !arrive;
+    if (q.get('tour') === '1' && !app.demo) { history.replaceState(null, '', location.pathname); setTimeout(() => BQ.demo.open(), 60); }
+    else if (first && !LS.get('bq.tour')) BQ.demo.invite();
     if (lread && lread.finds.length) readWindow(lread.finds);
 
     document.addEventListener('click', (e) => {
