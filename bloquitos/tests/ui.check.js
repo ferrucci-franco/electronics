@@ -978,15 +978,48 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('work: back in the window, the answers are counted', /^[5-9] palabras, 3 ecuaciones$/.test(r.sum) && r.again === 'Seguir escribiendo', [r.sum, r.again]);
     ok('work, PDF: the title and the names in the box of the first page, with the QR code inside it and the name of the diagram under it', r.first.join('|') === 'Devoir 2|Ana y Luis|Péndulo|true', r.first);
     ok('work, PDF: each diagram starts a page with its own box and QR code; pages and figures are numbered through; the app is back on its tab', r.heads.join('|') === 'Devoir 2|Dos masas y una pared: ¿cuántos choques?' && r.qrs === 2 && r.n >= 6 && r.foot.split(',').every((f, i) => f === (i + 1) + ' / ' + r.n) && r.full === 0 && r.figs.every((f, i) => f === i + 1) && r.figs.length >= 8 && r.tab === 2, r);
-    ok('work, PDF: the answers come last, on pages of their own, with the title, the coloured box and the equations', r.last.join('|') === 'Devoir 2|Respuestas|Pregunta 1|rgb(255, 245, 209)|3|true|0', r.last);
+    ok('work, PDF: the answers come last, on pages of their own, with the title, the coloured box and the equations', r.last.join('|') === 'Devoir 2|Notas|Pregunta 1|rgb(255, 245, 209)|3|true|0', r.last);
     ok('work: kept by the browser and in the file, but neither in the link, nor in the QR code, nor in the text for an AI; an undo of the diagram leaves it', r.kept.join() === 'Devoir 2,Ana y Luis,true,true,true,true,true,true,false' && r.undo.join() === 'true,Devoir 2', [r.kept, r.undo]);
     ok('work: a text from a file keeps titles, paragraphs, lists, boxes and equations, and nothing else', r.sane === '<h2>A</h2><p>b c <span class="pp-eq c" data-tex="x&lt;1"></span></p><div class="pp-bx" data-c="az"><p>d</p><p>e</p></div><ul><li>f</li></ul>', r.sane);
     // one diagram: the answers are its last numbered section; a phone shows the editor full screen
     const one = await ev(async () => { const A = BQ.app, H = document.getElementById('report'); await BQ.report.fonts(); const P = BQ.report.build({ ans: A.S.model.paper.html }); const h = [...H.querySelectorAll('h2')].pop(); const o = [h.textContent.replace(/^\d+/, ''), /^\d+/.test(h.textContent), !!P[P.length - 1].querySelector('.pp-bx'), H.querySelectorAll('.rp-name').length]; H.innerHTML = ''; H.className = ''; return o; });
-    ok('work, PDF of one diagram: the answers are its last numbered section', one.join('|') === 'Respuestas|true|true|0', one);
+    ok('work, PDF of one diagram: the answers are its last numbered section', one.join('|') === 'Notas|true|true|0', one);
     await pg.setViewportSize({ width: 390, height: 780 }); await ev(() => { BQ.app.closeModal(); BQ.paper.edit(); }); await pg.waitForTimeout(250);
     const ph = await ev(() => { const b = document.querySelector('#mbox').getBoundingClientRect(), d = document.querySelector('#ppDoc'); return [Math.round(b.width), Math.round(b.height), document.documentElement.scrollWidth <= 390, d.querySelectorAll('.katex').length, [...document.querySelectorAll('.pp-bar > .hbtn, .pp-bar > .btn, .pp-bar .pp-seg .hbtn')].every((e) => { const q = e.getBoundingClientRect(); return q.right <= 390.5 && q.height >= 36; })]; });
     ok('work, phone: the editor takes the whole screen, its buttons fit and the text is there again', ph.join() === '390,780,true,3,true', ph);
+    // pictures (picked, pasted; place and width; in the PDF) and the language of the spelling
+    const pic = await ev(async () => {
+      const A = BQ.app, d = document.querySelector('#ppDoc'), o = {}, wait = (f) => new Promise((ok) => { let n = 0; const q = () => (f() || ++n > 80 ? ok() : setTimeout(q, 50)); q(); });
+      const c = document.createElement('canvas'); c.width = 2800; c.height = 1000; c.getContext('2d').fillRect(0, 0, 900, 500);
+      const file = await new Promise((ok) => c.toBlob((b) => ok(new File([b], 'foto.png', { type: 'image/png' })), 'image/png'));
+      const dt = new DataTransfer(); dt.items.add(file);
+      d.focus(); d.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      await wait(() => d.querySelector('img.pp-img.sel'));
+      const g = d.querySelector('img.pp-img'), bar = document.querySelector('#ppImb').getBoundingClientRect();
+      o.in = [g.naturalWidth, g.dataset.a, !document.querySelector('#ppImb').hidden, bar.left >= 0 && bar.right <= 390];
+      document.querySelector('[data-ppa=r]').click(); const w = document.querySelector('#ppImw'); w.value = 40; w.dispatchEvent(new Event('input', { bubbles: true }));
+      const q = g.getBoundingClientRect(), dq = d.getBoundingClientRect(), cs = getComputedStyle(d);
+      o.set = [g.dataset.w, g.dataset.a, Math.abs(q.width / (dq.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) - 0.4) < 0.02, Math.abs(dq.right - parseFloat(cs.paddingRight) - q.right) < 1.5];
+      o.sp0 = [d.spellcheck, d.lang, document.querySelector('#ppSpl').textContent];
+      document.querySelector('#ppSp').click(); o.menu = !document.querySelector('#ppSpm').hidden; document.querySelector('[data-ppsp=fr]').click();
+      o.sp1 = [d.spellcheck, d.lang, A.S.model.paper.spell, document.querySelector('#ppSpm').hidden];
+      document.querySelector('#ppSp').click(); document.querySelector('[data-ppsp=off]').click(); o.sp2 = [d.spellcheck, A.S.model.paper.spell]; document.querySelector('#ppSp').click(); document.querySelector('[data-ppsp=fr]').click();
+      document.querySelector('#ppDone').click(); await new Promise((r2) => setTimeout(r2, 450));
+      const st = JSON.parse(localStorage.getItem('bq.tabs')).tabs[A.tabIdx].paper;
+      o.kept = [(st.html.match(/<img class="pp-img" data-w="40" data-a="r" style="width:40%" alt="" src="data:image\/(png|jpeg);base64,/g) || []).length, st.spell, /imágenes$/.test(document.querySelector('#ppSum').textContent)];
+      await BQ.report.fonts(); const H = document.getElementById('report'), P = BQ.report.build({ ans: A.S.model.paper.html }); H.className = 'rp-render';
+      const im = H.querySelector('.rp-ans .pp-img'); if (im) await im.decode().catch(() => {});
+      o.pdf = im ? [Math.abs(im.getBoundingClientRect().width / im.parentNode.getBoundingClientRect().width - 0.4) < 0.02, P.filter((p2) => { const B = p2.querySelector('.rp-body'); return B.scrollHeight > B.clientHeight + 1; }).length] : null;
+      H.innerHTML = ''; H.className = '';
+      o.sane = BQ.paper.sane('<p>a<img class="pp-img" data-w="500" data-a="x" src="data:image/png;base64,AAAA" onerror="bad()"></p><img src="https://x.org/a.png"><img src="data:image/svg+xml;base64,AAAA"><img src="data:text/html;base64,AAAA">');
+      A.S.model.paper.html = A.S.model.paper.html.replace(/<img[^>]*>/g, ''); A.store();
+      return o;
+    });
+    ok('work, picture: pasted, it is made smaller (1400 px at most), put centred, and its bar opens within the screen', pic.in.join() === '1400,c,true,true', pic.in);
+    ok('work, picture: put on the right at 40 % of the line; kept so by the browser and counted in the window', pic.set.join() === '40,r,true,true' && pic.kept.join() === '1,fr,true', [pic.set, pic.kept]);
+    ok('work, picture: in the PDF at the same width, and no page overflows', pic.pdf && pic.pdf.join() === 'true,0', pic.pdf);
+    ok('work, picture: from a file, only a bitmap held in the text itself is kept, without its script', pic.sane === '<p>a</p><img class="pp-img" data-w="100" data-a="c" style="width:100%" alt="" src="data:image/png;base64,AAAA">', pic.sane);
+    ok('work, spelling: checked in the language of the app at first; the button chooses another language or turns it off, and it is kept', pic.sp0.join() === 'true,es,ES' && pic.menu && pic.sp1.join() === 'true,fr,fr,true' && pic.sp2.join() === 'false,off', [pic.sp0, pic.sp1, pic.sp2]);
     await ev(() => BQ.app.closeModal()); await pg.setViewportSize({ width: 1280, height: 800 });
   }
   }

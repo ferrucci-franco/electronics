@@ -5,7 +5,7 @@
   'use strict';
   const BQ = root.BQ, t = (...a) => BQ.t(...a), $ = (s) => document.querySelector(s);
   const esc = BQ.draw.esc;
-  const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
+  const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; /* private mode, or no room left */ } } };
 
   const app = BQ.app = {
     S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0, player: false, ph: { full: true, trace: true, vec: true, dvec: true, zoom: false } }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },

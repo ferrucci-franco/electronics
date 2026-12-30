@@ -3,18 +3,20 @@
  * « Report (PDF) » first opens a window with three boxes to tick, all empty at first — with none of them the
  * report is the plain one:
  *   - title and names, written in the box at the top of the first page;
- *   - answers and notes, a text of its own printed after the curves, written in the editor below;
+ *   - notes, a text of its own printed after the curves, written in the editor below;
  *   - several diagrams, chosen among the tabs that are open, in one file.
  *
  * The editor is a sheet with the letters of the report: titles, subtitles, text, lists, boxes with a background
- * colour, and equations — in the line or centred. An equation is built with buttons that leave boxes to fill
+ * colour, pictures (pasted, dropped or picked on the device; made smaller before they are kept, then placed left,
+ * centred or right, at a chosen width), and equations — in the line or centred. An equation is built with buttons that leave boxes to fill
  * (js/vendor/mathlive, loaded when the editor opens), or typed in LaTeX; `$…$` and `$$…$$` typed in the text
  * become equations too.
  *
  * What is written lives in the diagram (model.paper): it is kept by the browser with the tabs and goes in the
  * .json file, but never in a link nor in a QR code (app.shareLink, app.shorten), so that names do not travel
  * with a diagram that is passed on. The text is stored as a small, checked HTML (P.sane): a file made by somebody
- * else can only bring titles, paragraphs, lists, boxes and equations. */
+ * else can only bring titles, paragraphs, lists, boxes, equations and pictures (data: addresses of bitmaps only).
+ * The spelling is the browser's own checker: the button chooses its language, or turns it off (model.paper.spell). */
 (function (root) {
   'use strict';
   const BQ = root.BQ = root.BQ || {}, P = BQ.paper = {};
@@ -26,7 +28,10 @@
   // ---------------------------------------------------------------------------------------------------
   // What is kept
   // ---------------------------------------------------------------------------------------------------
-  P.blank = () => ({ head: false, title: '', names: '', ans: false, html: '', multi: false });
+  P.blank = () => ({ head: false, title: '', names: '', ans: false, html: '', multi: false, spell: '' });
+  const SPELL = ['fr', 'en', 'es', 'off'], IMGMAX = 3000000;                 // (characters of pictures in one text: the browser keeps about 5 million for the whole app)
+  const isImg = (e) => e.nodeName === 'IMG' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(e.getAttribute('src') || '');
+  const imgHTML = (e) => { const w = Math.max(10, Math.min(100, Math.round(+e.dataset.w) || 60)), a = /^[lcr]$/.test(e.dataset.a) ? e.dataset.a : 'c'; return `<img class="pp-img" data-w="${w}" data-a="${a}" style="width:${w}%" alt="" src="${e.getAttribute('src')}">`; };
   const isEq = (e) => e.nodeName === 'SPAN' && e.classList.contains('pp-eq') && e.dataset.tex != null;
   const eqHTML = (e) => `<span class="pp-eq${e.classList.contains('c') ? ' c' : ''}" data-tex="${esc(e.dataset.tex)}"></span>`;
   /** The text of the answers, rebuilt from what is allowed in it and nothing else. */
@@ -34,11 +39,14 @@
     html = String(html || '');
     if (!html.trim() || typeof DOMParser === 'undefined') return '';
     const src = new DOMParser().parseFromString('<body>' + html, 'text/html').body;
+    let pics = '', room = IMGMAX;                               // (a picture found inside a line goes after its block)
+    const pic = (c) => { const h = imgHTML(c); if (h.length > room) return ''; room -= h.length; return h; };
     const one = (c) => {
       if (c.nodeType === 3) return esc(c.data);
       if (c.nodeType !== 1) return '';
       if (isEq(c)) return eqHTML(c);
       const k = c.nodeName;
+      if (k === 'IMG') { if (isImg(c)) pics += pic(c); return ''; }
       if (k === 'BR') return '<br>';
       if (k === 'B' || k === 'STRONG') return '<b>' + inl(c) + '</b>';
       if (k === 'I' || k === 'EM') return '<i>' + inl(c) + '</i>';
@@ -48,12 +56,13 @@
     const inl = (n) => [...n.childNodes].map(one).join('');
     const blocks = (n, deep) => {
       let out = '', run = '';
-      const flush = () => { if (run.replace(/<br>|\s/g, '')) out += '<p>' + run + '</p>'; run = ''; };
+      const flush = () => { if (run.replace(/<br>|\s/g, '')) out += '<p>' + run + '</p>'; run = ''; out += pics; pics = ''; };
       for (const c of n.childNodes) {
         const k = c.nodeType === 1 ? c.nodeName : '';
         if (k && isEq(c) && c.classList.contains('c')) { flush(); out += eqHTML(c); }
-        else if (/^(H2|H3|P)$/.test(k)) { flush(); const q = k.toLowerCase(); out += `<${q}>${inl(c) || '<br>'}</${q}>`; }
-        else if (k === 'UL' || k === 'OL') { flush(); const q = k.toLowerCase(), li = [...c.children].filter((e) => e.nodeName === 'LI').map((e) => '<li>' + (inl(e) || '<br>') + '</li>').join(''); if (li) out += `<${q}>${li}</${q}>`; }
+        else if (k === 'IMG') { flush(); if (isImg(c)) out += pic(c); }
+        else if (/^(H2|H3|P)$/.test(k)) { flush(); const q = k.toLowerCase(); out += `<${q}>${inl(c) || '<br>'}</${q}>` + pics; pics = ''; }
+        else if (k === 'UL' || k === 'OL') { flush(); const q = k.toLowerCase(), li = [...c.children].filter((e) => e.nodeName === 'LI').map((e) => '<li>' + (inl(e) || '<br>') + '</li>').join(''); if (li) out += `<${q}>${li}</${q}>`; out += pics; pics = ''; }
         else if (k === 'DIV' && c.classList.contains('pp-bx') && !deep) { flush(); const inner = blocks(c, true); if (inner) out += `<div class="pp-bx" data-c="${COLORS.includes(c.dataset.c) ? c.dataset.c : 'az'}">${inner}</div>`; }
         else if (/^(DIV|H1|H4|H5|H6|BLOCKQUOTE|SECTION|ARTICLE|TABLE|TBODY|TR|PRE|LI)$/.test(k)) { flush(); out += blocks(c, deep); }
         else run += one(c);
@@ -61,12 +70,13 @@
       flush();
       return out;
     };
-    return blocks(src, false).slice(0, 400000);
+    const all = blocks(src, false);
+    return all.length - (IMGMAX - room) <= 400000 ? all : all.replace(/<img[^>]*>/g, '').slice(0, 400000);
   };
   P.clean = (p) => {
     const b = P.blank();
     if (!p || typeof p !== 'object') return b;
-    return { head: !!p.head, title: String(p.title || '').slice(0, 160), names: String(p.names || '').slice(0, 300), ans: !!p.ans, html: P.sane(p.html), multi: !!p.multi };
+    return { head: !!p.head, title: String(p.title || '').slice(0, 160), names: String(p.names || '').slice(0, 300), ans: !!p.ans, html: P.sane(p.html), multi: !!p.multi, spell: SPELL.includes(p.spell) ? p.spell : '' };
   };
   /** The equations of a text, drawn (editable: they are not typed into, they are opened). */
   const draw = (e, edit) => {
@@ -78,14 +88,16 @@
   const words = (html) => { const d = document.createElement('div'); d.innerHTML = html; $$('.pp-eq', d).forEach((e) => e.remove()); return (d.textContent.match(/\S+/g) || []).length; };
 
   let saveT = 0;
-  const save = () => { clearTimeout(saveT); saveT = setTimeout(() => app().store(), 300); };
+  let full = false;
+  /** Kept by the browser a moment later; when it has no room left (pictures), it is said once. */
+  const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { const ok = app().store() !== false; if (!ok && !full) app().toast(t('pp_full')); full = !ok; }, 300); };
 
   // ---------------------------------------------------------------------------------------------------
   // The window: what goes in the report
   // ---------------------------------------------------------------------------------------------------
   let picked = new Set();                                     // the other diagrams to print (their models)
   const tabsOf = () => { const A = app(); return A.tabs.map((tb, k) => ({ k, m: k === A.tabIdx ? A.S.model : tb.model })).filter((q) => q.m.blocks.length || q.k === A.tabIdx); };
-  const sumText = (p) => { const n = words(p.html), q = (p.html.match(/class="pp-eq/g) || []).length; return n || q ? t('pp_sum', n, q) : t('pp_none'); };
+  const sumText = (p) => { const n = words(p.html), q = (p.html.match(/class="pp-eq/g) || []).length, i = (p.html.match(/<img /g) || []).length; return i ? t('pp_sum3', n, q, i) : n || q ? t('pp_sum', n, q) : t('pp_none'); };
   P.open = () => {
     const A = app(), m = A.S.model;
     if (!m.blocks.length && !A.run.pm.defs.size) { A.toast(t('rp_empty')); return; }
@@ -128,7 +140,7 @@
   const mf = () => $('#ppMf'), texEl = () => $('#ppTexIn');
   const val = () => (ml ? mf().getValue('latex') : texEl().value.replace(/□/g, '\\placeholder{}'));
   const centred = () => $('#ppMode .on') && $('#ppMode .on').dataset.ppm === '1';
-  const keep = () => { if (!doc || !model) return; clearTimeout(keepT); const d = doc.cloneNode(true); model.paper.html = P.sane(d.innerHTML); save(); };
+  const keep = () => { if (!doc || !model) return; clearTimeout(keepT); model.paper.html = P.sane(doc.innerHTML); save(); };
   const keepSoon = () => { clearTimeout(keepT); keepT = setTimeout(keep, 300); };
 
   let mlAsked = null;
@@ -157,18 +169,22 @@
 <div class="pp-bar">${seg(`<button class="hbtn pp-s1" data-ppb="h2">${esc(t('pp_h1'))}</button><button class="hbtn pp-s2" data-ppb="h3">${esc(t('pp_h2'))}</button><button class="hbtn" data-ppb="p">${esc(t('pp_tx'))}</button>`)}
 ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i>'))}${seg(ic('insertUnorderedList', t('pp_ul'), '•≡') + ic('insertOrderedList', t('pp_ol'), '1.'))}${seg(ic('undo', t('pp_undo'), '↶') + ic('redo', t('pp_redo'), '↷'))}
 <button class="hbtn" id="ppBox"><i></i>${esc(t('pp_box'))}</button><div id="ppBxm" hidden><b>${esc(t('pp_boxcol'))}</b><div>${COLORS.map((c, i) => { const n = t('pp_cols').split('|')[i]; return `<button class="pp-sw" data-ppx="${c}" data-c="${c}" title="${esc(n)}" aria-label="${esc(n)}"></button>`; }).join('')}</div><button class="hbtn" data-ppx="">${esc(t('pp_boxoff'))}</button></div>
+<button class="hbtn" id="ppImg" title="${esc(t('pp_imgt'))}"><i></i>${esc(t('pp_img'))}</button><input type="file" id="ppFile" accept="image/*" hidden>
+<button class="hbtn" id="ppSp" title="${esc(t('pp_spt'))}"><i>abc</i><span id="ppSpl"></span></button><div id="ppSpm" hidden><b>${esc(t('pp_spt'))}</b>${['fr', 'en', 'es', 'off'].map((k) => `<button class="hbtn" data-ppsp="${k}">${esc(k === 'off' ? t('pp_spoff') : { fr: 'Français', en: 'English', es: 'Español' }[k])}</button>`).join('')}<small>${esc(t('pp_spn'))}</small></div>
 <button class="btn pri" id="ppEq"><span></span>${esc(t('pp_eq'))}</button></div>
-<div class="pp-sc"><div id="ppDoc" class="pp-rt" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="${esc(t('pp_ans'))}"></div></div>
+<div class="pp-sc"><div id="ppDoc" class="pp-rt" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="${esc(t('pp_ans'))}"></div>
+<div id="ppImb" hidden>${seg(['l', 'c', 'r'].map((a, i) => { const n = t('pp_imal').split('|')[i]; return `<button class="hbtn ico" data-ppa="${a}" title="${esc(n)}" aria-label="${esc(n)}"><i></i></button>`; }).join(''))}<label><span>${esc(t('pp_imw'))}</span><input type="range" id="ppImw" min="10" max="100" step="1"><output id="ppImo"></output></label><button class="hbtn ico" id="ppImd" title="${esc(t('pp_del'))}" aria-label="${esc(t('pp_del'))}">✕</button></div></div>
 <div class="pp-hint" id="ppHint">${t('pp_hint')}</div>
 <div class="pp-eqp" id="ppEqp" hidden><div class="pp-tabs" id="ppTabs"></div><div id="ppPal"></div>
 <div class="pp-fld"><div id="ppMfw"><math-field id="ppMf"></math-field></div><div id="ppTexw" hidden><textarea id="ppTexIn" spellcheck="false" autocapitalize="off" aria-label="LaTeX"></textarea></div></div>
 <div class="pp-ft"><span id="ppTip"></span><label id="ppTexl"><input type="checkbox" id="ppTex">LaTeX</label><div class="pp-seg" id="ppMode"><button class="hbtn" data-ppm="">${esc(t('pp_inl'))}</button><button class="hbtn" data-ppm="1">${esc(t('pp_cen'))}</button></div><button class="btn" id="ppDel">${esc(t('pp_del'))}</button><button class="btn pri" id="ppOk"></button></div></div>`, 'blur rpe');
-    doc = $('#ppDoc'); rng = null; cur = null;
+    doc = $('#ppDoc'); rng = null; cur = null; im = null;
+    spell();
     doc.innerHTML = model.paper.html || '<p><br></p>';
     P.paint(doc, true);
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* the browser keeps its own */ }
     if (root.katex) $('#ppEq span').innerHTML = root.katex.renderToString('\\sqrt{x}');
-    new MutationObserver(keepSoon).observe(doc, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-tex', 'data-c', 'class'] });
+    new MutationObserver(keepSoon).observe(doc, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-tex', 'data-c', 'data-w', 'data-a', 'class'] });
     loadML();
     setTimeout(() => { if (doc && doc.isConnected && !root.matchMedia('(pointer:coarse)').matches) { doc.focus(); caret(doc.lastElementChild || doc, 1); } }, 30);
   };
@@ -180,6 +196,72 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
   const newP = () => { const p = document.createElement('p'); p.innerHTML = '<br>'; return p; };
   const back = () => { doc.focus(); if (rng) { const s = getSelection(); s.removeAllRanges(); s.addRange(rng); } };
   const bare = (n) => n.nodeName === 'P' && !n.textContent.trim() && !n.querySelector('.pp-eq');
+
+  /** The spelling: the browser underlines, in the language chosen ('' : the language of the app). */
+  function spell(k) {
+    const p = model.paper;
+    if (k !== undefined) { p.spell = k === BQ.lang ? '' : k; save(); }
+    const l = p.spell || BQ.lang, on = l !== 'off';
+    doc.spellcheck = on; if (on) doc.lang = l; else doc.removeAttribute('lang');
+    $('#ppSpl').textContent = on ? l.toUpperCase() : '—'; $('#ppSp').classList.toggle('off', !on);
+    $$('[data-ppsp]').forEach((b) => b.classList.toggle('on', b.dataset.ppsp === l));
+    if (k !== undefined) { doc.blur(); back(); }               // (the words already there are looked at again)
+  }
+
+  // pictures ------------------------------------------------------------------------------------------
+  let im = null;
+  /** A picture file as a data: address, made smaller (1400 px at most; PNG when it stays light, else JPEG). */
+  const shrink = (file) => new Promise((ok, no) => {
+    const u = URL.createObjectURL(file), g = new Image();
+    g.onerror = () => { URL.revokeObjectURL(u); no(new Error('not a picture')); };
+    g.onload = () => {
+      URL.revokeObjectURL(u);
+      const k = Math.min(1, 1400 / Math.max(g.naturalWidth, g.naturalHeight, 1)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(g.naturalWidth * k)); c.height = Math.max(1, Math.round(g.naturalHeight * k));
+      const x = c.getContext('2d');
+      x.drawImage(g, 0, 0, c.width, c.height);
+      let d = file.type === 'image/jpeg' ? '' : c.toDataURL('image/png');
+      if (!d || d.length > 350000) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', 0.85); }
+      ok({ src: d, w: c.width });
+    };
+    g.src = u;
+  });
+  async function addPics(files) {
+    files = [...files].filter((f) => /^image\//.test(f.type));
+    if (!files.length || !doc) return;
+    for (const f of files) {
+      let q = null;
+      try { q = await shrink(f); } catch (e) { app().toast(t('pp_imbad')); continue; }
+      if (!doc || !doc.isConnected) return;
+      const used = $$('img.pp-img', doc).reduce((n, e) => n + e.src.length, 0);
+      if (used + q.src.length > IMGMAX - 2000) { app().toast(t('pp_full')); return; }
+      const e = document.createElement('img');
+      e.className = 'pp-img'; e.alt = ''; e.src = q.src;
+      e.dataset.w = Math.max(20, Math.min(70, Math.round(q.w / 9))); e.dataset.a = 'c'; e.style.width = e.dataset.w + '%';
+      if (!rng || !doc.contains(rng.startContainer)) { rng = document.createRange(); rng.selectNodeContents(doc); rng.collapse(false); }
+      const n = blk(rng.startContainer);
+      if (!n) doc.append(e); else { n.after(e); if (bare(n)) n.remove(); }
+      let p = e.nextElementSibling;
+      if (!p || p.nodeName !== 'P') { p = newP(); e.after(p); }
+      rng = document.createRange(); rng.setStart(p, 0);
+      e.decode().catch(() => {}).then(() => { if (doc && doc.contains(e)) { e.scrollIntoView({ block: 'nearest' }); pick(e); } });
+    }
+  }
+  /** A picture is chosen: its bar (place, width, delete) sits over it. */
+  function pick(e) {
+    if (im) im.classList.remove('sel');
+    im = e;
+    const bar = $('#ppImb');
+    if (!bar) return;
+    bar.hidden = !e;
+    if (!e) return;
+    e.classList.add('sel');
+    $('#ppImw').value = e.dataset.w; $('#ppImo').textContent = e.dataset.w + ' %';
+    $$('[data-ppa]').forEach((b) => b.classList.toggle('on', b.dataset.ppa === e.dataset.a));
+    const sc = bar.parentNode, r = e.getBoundingClientRect(), s = sc.getBoundingClientRect();
+    bar.style.top = Math.max(sc.scrollTop + 6, r.top - s.top + sc.scrollTop - bar.offsetHeight - 6) + 'px';
+    bar.style.left = Math.max(6, Math.min(sc.clientWidth - bar.offsetWidth - 6, r.left - s.left + r.width / 2 - bar.offsetWidth / 2)) + 'px';
+  }
   const mkEq = (tex, c) => { const e = document.createElement('span'); e.className = 'pp-eq' + (c ? ' c' : ''); e.dataset.tex = tex; draw(e, true); return e; };
 
   function setBox(c) {
@@ -283,6 +365,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
   // What is clicked and typed, in both windows (#mbox is emptied each time: one set of listeners, on it)
   // ---------------------------------------------------------------------------------------------------
   let bound = false;
+  const e2 = () => doc && doc.isConnected && im && doc.contains(im);
   const inWin = (c) => { const M = $('#modal'); return !M.hidden && M.classList.contains(c); };
   function bind() {
     if (bound) return;
@@ -294,7 +377,8 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
         const key = { ppHead: 'head', ppAns: 'ans', ppMulti: 'multi' }[x.id];
         if (key) { p[key] = x.checked; x.closest('.pp-opt').querySelector('.pp-in').hidden = !x.checked; save(); }
         else if (x.dataset.pptab) { const m = A.tabs[+x.dataset.pptab].model; if (x.checked) picked.add(m); else picked.delete(m); }
-      } else if (inWin('rpe') && x.id === 'ppTex') { $('#ppTexw').hidden = !x.checked; texEl().value = val().replace(/\\placeholder\{\}/g, '□'); if (x.checked) texEl().focus(); }
+      } else if (inWin('rpe') && x.id === 'ppFile') { addPics(x.files); x.value = ''; }
+      else if (inWin('rpe') && x.id === 'ppTex') { $('#ppTexw').hidden = !x.checked; texEl().value = val().replace(/\\placeholder\{\}/g, '□'); if (x.checked) texEl().focus(); }
     });
     box.addEventListener('input', (e) => {
       const x = e.target;
@@ -302,13 +386,18 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
       if (!inWin('rpe')) return;
       if (x.id === 'ppMf') { if (document.activeElement !== texEl()) texEl().value = val().replace(/\\placeholder\{\}/g, '□'); upd(); }
       else if (x.id === 'ppTexIn') { if (ml) mf().setValue(x.value.replace(/□/g, '\\placeholder{}'), { silenceNotifications: true }); upd(); }
+      else if (x.id === 'ppImw' && im) { im.dataset.w = x.value; im.style.width = x.value + '%'; pick(im); }
       else if (x === doc) dollars();
     });
-    box.addEventListener('mousedown', (e) => { if (inWin('rpe') && e.target.closest('.pp-bar, #ppPal, #ppTabs, #ppMode')) e.preventDefault(); });
-    box.addEventListener('paste', (e) => { if (!inWin('rpe') || e.target !== doc && !doc.contains(e.target)) return; e.preventDefault(); const tx = (e.clipboardData || root.clipboardData).getData('text/plain'); if (tx) document.execCommand('insertText', false, tx); });
+    box.addEventListener('drop', (e) => { if (!inWin('rpe') || !doc || !e.dataTransfer || ![...e.dataTransfer.files].some((f) => /^image\//.test(f.type))) return; e.preventDefault(); if (doc.contains(e.target) && document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(e.clientX, e.clientY); if (r) rng = r; } addPics(e.dataTransfer.files); });
+    box.addEventListener('dragover', (e) => { if (inWin('rpe') && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+    box.addEventListener('mousedown', (e) => { if (inWin('rpe') && e.target.closest('.pp-bar, #ppPal, #ppTabs, #ppMode, #ppImb .hbtn')) e.preventDefault(); });
+    box.addEventListener('paste', (e) => { if (!inWin('rpe') || e.target !== doc && !doc.contains(e.target)) return; e.preventDefault(); const cd = e.clipboardData || root.clipboardData, fs = [...(cd.files || [])].filter((f) => /^image\//.test(f.type)); if (fs.length) { addPics(fs); return; } const tx = cd.getData('text/plain'); if (tx) document.execCommand('insertText', false, tx); });
     box.addEventListener('keydown', (e) => {
       if (!inWin('rpe') || !doc) return;
       if (e.key === 'Enter' && !e.shiftKey && (e.target.id === 'ppMf')) { e.preventDefault(); okEq(); return; }
+      if (im && (e.key === 'Delete' || e.key === 'Backspace') && e.target.id !== 'ppImw' && !e.target.closest('#ppEqp')) { e.preventDefault(); const n = im; pick(null); n.remove(); back(); return; }
+      if (im && e.target.id !== 'ppImw' && !/^(Shift|Control|Alt|Meta)$/.test(e.key)) pick(null);
       if (!doc.contains(e.target) && e.target !== doc) return;
       if (e.altKey && e.key === '=') { e.preventDefault(); openEq(null); return; }
       if (e.key === 'Enter' && !e.shiftKey) {                  // an empty last line of a box: the caret leaves the box
@@ -319,16 +408,24 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
     box.addEventListener('click', (e) => {
       if (inWin('rpm')) { const b = e.target.closest('button'); if (!b) return; if (b.id === 'ppWrite') P.edit(); else if (b.id === 'ppMake') make(); return; }
       if (!inWin('rpe') || !doc) return;
-      const b = e.target.closest('button'), menu = $('#ppBxm');
+      const b = e.target.closest('button'), menu = $('#ppBxm'), spm = $('#ppSpm');
+      const under = (m, at) => { m.hidden = !m.hidden; m.style.left = Math.max(8, Math.min(at.offsetLeft, at.parentNode.clientWidth - m.offsetWidth - 8)) + 'px'; };
       if (!b) {
-        const q = e.target.closest('.pp-eq');
-        menu.hidden = true;
+        const q = e.target.closest('.pp-eq'), g = e.target.closest('img.pp-img');
+        menu.hidden = true; spm.hidden = true;
+        if (!e.target.closest('#ppImb')) pick(g && doc.contains(g) ? g : null);
         if (q && doc.contains(q)) openEq(q); else if (doc.contains(e.target) && !$('#ppEqp').hidden) closeEq();
         return;
       }
-      if (b.id === 'ppBox') { menu.hidden = !menu.hidden; menu.style.left = Math.max(8, Math.min(b.offsetLeft, b.parentNode.clientWidth - menu.offsetWidth - 8)) + 'px'; return; }
+      if (b.id === 'ppBox') { spm.hidden = true; under(menu, b); return; }
+      if (b.id === 'ppSp') { menu.hidden = true; under(spm, b); return; }
       if (b.dataset.ppx !== undefined) { setBox(b.dataset.ppx); menu.hidden = true; return; }
-      menu.hidden = true;
+      menu.hidden = true; spm.hidden = true;
+      if (b.dataset.ppa) { if (im) { im.dataset.a = b.dataset.ppa; pick(im); } return; }
+      if (b.id === 'ppImd') { if (im) { const n = im; pick(null); n.remove(); back(); } return; }
+      pick(null);
+      if (b.dataset.ppsp) { spell(b.dataset.ppsp); return; }
+      if (b.id === 'ppImg') { $('#ppFile').click(); return; }
       if (b.id === 'ppEq') openEq(null);
       else if (b.dataset.ppb) { back(); document.execCommand('formatBlock', false, b.dataset.ppb); }
       else if (b.dataset.ppc) { back(); document.execCommand(b.dataset.ppc); }
@@ -342,7 +439,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
       else if (b.dataset.ppm !== undefined) { setMode(b.dataset.ppm); (ml ? mf() : texEl()).focus(); }
       else if (b.id === 'ppDel') { if (cur) cur.remove(); closeEq(); back(); }
       else if (b.id === 'ppOk') okEq();
-      else if (b.id === 'ppDone') { closeEq(); keep(); doc = null; P.open(); }
+      else if (b.id === 'ppDone') { closeEq(); pick(null); keep(); doc = null; P.open(); }
     });
     document.addEventListener('selectionchange', () => {
       if (!doc || !doc.isConnected) return;
@@ -358,6 +455,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
       $$('.pp-sw').forEach((w) => w.classList.toggle('cur', !!bx && bx.dataset.c === w.dataset.ppx));
     });
     root.addEventListener('pagehide', () => { if (doc && doc.isConnected) keep(); });
+    $('#mbox').addEventListener('scroll', () => { if (im && e2()) pick(im); }, true);
   }
   P.COLORS = COLORS; P.nameTex = nameTex;
 })(window);

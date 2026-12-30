@@ -1080,10 +1080,16 @@ puntos para tracés y exportes.
 - **Informe en PDF** (`js/report.js`, 29/12/2026, pedido por Franco: «un PDF lindo, muy lindo, que el estudiante lo puede bajar y le
 - **Informe para entregar** (`js/paper.js`, 29/12/2026, pedido por Franco para recibir el PDF como *devoir*): «Informe (PDF)» abre
   primero una ventana con fondo difuminado y tres casillas, desmarcadas al principio (sin marcar ninguna sale el informe de siempre):
-  **Título y nombres** (van en el recuadro de la primera página; el nombre del esquema pasa debajo), **Respuestas y notas** (texto
+  **Título y nombres** (van en el recuadro de la primera página; el nombre del esquema pasa debajo), **Notas** (primero se llamó «Respuestas y notas»; Franco, 29/12: «no me gusta que el punto de las notas en el pdf se llame Respuestas»; texto
   propio, después de las curvas) y **Varios esquemas** (pestañas abiertas a elegir; cada una empieza en su página con su recuadro y
   su QR, las figuras y las páginas se numeran de corrido y las respuestas van al final, en páginas propias). El **QR va dentro del
   recuadro** del título (Franco: «no me gusta que el qr code esté fuera del recuadro»).
+  Pedido el mismo día: un botón de **ortografía** que deja elegir el idioma (Français, English, Español, o no revisar; es el
+  corrector del navegador, con el atributo `lang` de la hoja: subraya solo si ese idioma está en los ajustes del navegador; se
+  guarda en `paper.spell`) e **imágenes** (botón «Imagen», pegar del portapapeles o arrastrar; se achican a 1400 px como
+  máximo y se guardan dentro del texto como PNG o JPEG; al tocar una imagen aparece su barra: izquierda, centrada, derecha,
+  ancho de 10 a 100 % y borrar; tope de unos 3 millones de caracteres de imágenes por esquema, porque el navegador guarda
+  unos 5 en total, y se avisa si no queda lugar).
   El **editor de respuestas** (Franco rechazó la primera idea de campos de texto numerados: «no parece muy cómodo para escribir»)
   es una hoja con la letra del informe: Título, Subtítulo, Texto, negrita, cursiva, listas, **recuadros con color de fondo**
   (seis colores claros; Enter en un renglón vacío sale del recuadro) y **ecuaciones en el texto o centradas**. La ecuación se arma
