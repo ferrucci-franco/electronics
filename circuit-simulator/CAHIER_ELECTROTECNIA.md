@@ -166,6 +166,11 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    Triángulos; varias a la vez donde hay lugar). Una sola lista de magnitudes: cada curva es también un fasor
    de su color. Los triángulos se eligen con fichas: «Todo» (todas las cargas), elementos, o A–B. Detalle en
    el README, sección de electrotecnia. Lo que sigue describe los mismos gestos, que ahora abren esa vista.*
+   *Mismo día (Franco: «¿qué pasa si en un circuito trifásico elijo A y B en dos fases?… que avise o que ni
+   siquiera lo calcule», y «el vatímetro lo puedo conectar como quiera y da lo que daría uno real»): A–B dibuja
+   triángulos solo cuando A y B separan una parte del circuito (un dipolo). Si no, da la lectura del vatímetro
+   y explica por qué no hay triángulos. De una fase al neutro en una hoja equilibrada: «una fase» de la
+   estrella equivalente.*
    Vista **«Triángulos»**, con los mismos gestos que «Thévenin y R_eq»:
    - **Selección de uno o varios componentes** (camino principal, sin concepto nuevo): triángulo de
      potencias de la selección, P = ΣP y Q = ΣQ (Boucherot), dibujado **como cadena**: el aporte de cada

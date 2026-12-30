@@ -213,5 +213,41 @@ ok('junction dot', n2.junctions.some(([x, y]) => x === 4 && y === -2));
   ok('ground on the wire of the source: both sides are one branch, a lead', b.map((p) => p[0]).join('') === '1101' && b[0][1] === b[1][1]);
   ok('two grounds: the branches stay apart', c[0][1] !== c[1][1] && !c[1][0]);
 }
+// the wattmeter A–B of an electrotechnics sheet: are its voltage and its current those of one same part? (N.onePort)
+// A star of three resistors on a three-phase source; the neutral through a switch; the wire of L2 kept or not.
+{
+  const mk = (neutral, l2) => ({ comps: [comp('G1', 'src3', 0, 0, 0), comp('R1', 'resistor', 18, 4, 1, { R: 50 }), comp('R2', 'resistor', 22, 4, 1, { R: 100 }), comp('R3', 'resistor', 26, 4, 1, { R: 200 }),
+    comp('S1', 'switch', 12, 9, 0, { closed: neutral })],
+    wires: [{ id: 'l1', x1: 3, y1: -3, x2: 18, y2: -3 }, { id: 'l1b', x1: 18, y1: -3, x2: 18, y2: 2 }].concat(l2 ? [{ id: 'l2', x1: 3, y1: -1, x2: 22, y2: -1 }, { id: 'l2b', x1: 22, y1: -1, x2: 22, y2: 2 }] : [],
+      [{ id: 'l3', x1: 3, y1: 1, x2: 26, y2: 1 }, { id: 'l3b', x1: 26, y1: 1, x2: 26, y2: 2 }, { id: 's', x1: 18, y1: 6, x2: 26, y2: 6 },
+        { id: 'n', x1: 3, y1: 3, x2: 3, y2: 9 }, { id: 'n2', x1: 3, y1: 9, x2: 10, y2: 9 }, { id: 'n3', x1: 14, y1: 9, x2: 18, y2: 9 }, { id: 'n4', x1: 18, y1: 9, x2: 18, y2: 6 }]) });
+  // A: the wire of L1 as it leaves the source (towards the star); B: a point of L3, or of the neutral
+  const port = (neutral, l2, B) => { const nn = N.build(mk(neutral, l2)); return N.onePort(nn, { x1: 3, y1: -3, x2: 18, y2: -3 }, nn.nodeOf(B[0], B[1])); };
+  const L3 = [10, 1], NN = [3, 6];
+  ok('A–B on two phases, the third connected: no two-terminal part', !port(false, true, L3).one && !port(true, true, L3).one);
+  ok('A–B on two phases, the third taken away, no neutral: a two-terminal part', port(false, false, L3).one && !port(false, false, L3).srcFar);
+  ok('A–B on two phases, the third taken away, the neutral connected: none', !port(true, false, L3).one);
+  // (phase to neutral with the neutral connected: R1 alone past A, the source and the two other branches before it)
+  const pn = port(true, true, NN);
+  ok('A on a phase, B on the neutral that is connected: one resistor past A', pn.one && !pn.srcFar && pn.srcNear);
+  // (the neutral open: the cut leaves the phase of the source alone on one side, the rest with two sources on the other)
+  const po = port(false, true, NN);
+  ok('A on a phase, B on the neutral left open: what lies past A holds sources', po.one && po.srcFar);
+  // a single-phase loop: any wire and the other conductor cut one part off
+  const loop = N.build({ comps: [comp('V1', 'acv', 0, 0, 1), comp('R1', 'resistor', 4, -4, 0, { R: 10 }), comp('L1', 'inductor', 8, 0, 1, { L: 0.03 })],
+    wires: [{ id: 'a', x1: 0, y1: -2, x2: 0, y2: -4 }, { id: 'a2', x1: 0, y1: -4, x2: 2, y2: -4 }, { id: 'b', x1: 6, y1: -4, x2: 8, y2: -4 }, { id: 'b2', x1: 8, y1: -4, x2: 8, y2: -2 }, { id: 'c', x1: 8, y1: 2, x2: 8, y2: 4 }, { id: 'c2', x1: 8, y1: 4, x2: 0, y2: 4 }, { id: 'c3', x1: 0, y1: 4, x2: 0, y2: 2 }] });
+  const sp = N.onePort(loop, { x1: 0, y1: -4, x2: 2, y2: -4 }, loop.nodeOf(4, 4));
+  ok('single phase: the load past A, the source before it', sp.one && !sp.srcFar && sp.srcNear);
+  // a three-phase block: its branches count one by one (a triangle joins the lines two by two; a star, each line
+  // to its point, which is the terminal N)
+  const blk = (conn, l2, nw, B) => {
+    const nn = N.build({ comps: [comp('G1', 'src3', 0, 0, 0), comp('Z1', 'load3', 20, 0, 0, { conn, zt: 'R', R: 90 })],
+      wires: [{ id: 'l1', x1: 3, y1: -3, x2: 17, y2: -3 }].concat(l2 ? [{ id: 'l2', x1: 3, y1: -1, x2: 17, y2: -1 }] : [], [{ id: 'l3', x1: 3, y1: 1, x2: 17, y2: 1 }], nw ? [{ id: 'n', x1: 3, y1: 3, x2: 17, y2: 3 }] : []) });
+    return N.onePort(nn, { x1: 3, y1: -3, x2: 17, y2: -3 }, nn.nodeOf(B[0], B[1]));
+  };
+  ok('a triangle, A–B on two lines: a part only with the third line taken away', !blk('D', true, false, L3).one && blk('D', false, false, L3).one);
+  ok('a star with its neutral, A on a line and B on the neutral: one branch of it', blk('Y', true, true, [10, 3]).one && !blk('Y', true, true, [10, 3]).srcFar);
+  ok('a star, A–B on two lines, the third taken away: a part without the neutral, none with it', blk('Y', false, false, L3).one && !blk('Y', false, true, L3).one);
+}
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

@@ -17,7 +17,7 @@
  *                                        st { topo, ref (index of an entry, or null) } → { items, rot }
  *   DCS.pview.drawPhasors(cv, M, o)     o { phi, spin (rad, or null), tr (texts) }
  *   DCS.pview.drawTriangles(cv, boxes)  boxes [{ title, sum, vecs: [{ x, y, col, lab }], res: { col, lab }, angle, legs, note }]
- *   DCS.pview.message(cv, text) */
+ *   DCS.pview.message(cv, text, strong) */
 (function (root) {
   'use strict';
   const DCS = root.DCS, U = DCS.units, C = DCS.comp, P = DCS.power;
@@ -46,14 +46,26 @@
     return { ctx, W, H, col };
   }
   // a few words in the middle (nothing to draw yet), on as many lines as they need
-  function message(cv, text) {
+  function message(cv, text, strong) {
     const g = begin(cv);
     if (!g) return;
     const { ctx, W, H, col } = g;
-    ctx.fillStyle = col.muted; ctx.font = '13px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const lines = [''];
-    for (const w of String(text).split(' ')) { const k = lines.length - 1, tr = lines[k] ? lines[k] + ' ' + w : w; if (ctx.measureText(tr).width > W - 28 && lines[k]) lines.push(w); else lines[k] = tr; }
-    lines.forEach((ln, k) => ctx.fillText(ln, W / 2, H / 2 + (k - (lines.length - 1) / 2) * 17));
+    ctx.fillStyle = strong ? col.fg : col.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // (« \n »: a new paragraph, with a little room before it; smaller letters when the box is too low for all of it)
+    let lines, px, lh, tot;
+    for (px = 13; px >= 10.5; px -= 0.5) {
+      ctx.font = px + 'px ' + FONT; lh = Math.round(px * 1.3);
+      lines = [];
+      String(text).split('\n').forEach((par, j) => {
+        if (j) lines.push(null);
+        lines.push('');
+        for (const w of par.split(' ')) { const k = lines.length - 1, tr = lines[k] ? lines[k] + ' ' + w : w; if (ctx.measureText(tr).width > W - 28 && lines[k]) lines.push(w); else lines[k] = tr; }
+      });
+      tot = lines.reduce((x, ln) => x + (ln === null ? 7 : lh), 0);
+      if (tot <= H - 8) break;
+    }
+    let y = Math.max(4, (H - tot) / 2) + lh / 2;
+    for (const ln of lines) { if (ln !== null) ctx.fillText(ln, W / 2, y); y += ln === null ? 7 : lh; }
   }
   const line = (ctx, x0, y0, x1, y1) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
   // an arrow from (x0, y0) to (x1, y1): its line (dashed or not) and its head

@@ -799,9 +799,42 @@
       if (dir !== 1 && dir !== -1) { dir = P.meanProd(v, i) >= 0 ? 1 : -1; th.dir = dir; }
       if (dir < 0) i = i.map(x => -x);
       let a = P.analyze(v, i);
+      // what a wattmeter connected so reads (its current coil on the wire of A along the arrow, its voltage coil
+      // from A to B): always that, whatever lies past A
+      const read = a.P;
       // (what lies past A delivers power: shown as what it delivers, generator convention, without impedance)
       if (a.P < -1e-9 * Math.max(a.S, 1e-12)) { a = P.analyze(v, i.map(x => -x)); a.src = true; }
-      return { a, piece: pick.p, dir, nA, nB };
+      // the triangles are those of a part only when A and B cut one off (N.onePort): all the current of A back
+      // through B. Otherwise (A and B on two phases with the third connected...) only the reading is given; but
+      // from a line to the neutral of a balanced three-phase sheet it is one phase of the equivalent star
+      // (what the solver leaves of a reactance that is not there: none)
+      if (Math.abs(a.Q) < 1e-6 * a.S) { a.Q = 0; if (a.Z) { a.Z.X = 0; a.Z.R = a.Z.mag; a.Z.ang = 0; } }
+      const port = N.onePort(net, pick.p, nB);
+      // (a part with sources in it, the two other phases of the source for one: its powers, but no impedance)
+      const active = port.one && (dir > 0 ? port.srcFar : port.srcNear);
+      const phase = !port.loop && (!port.one || active) && perPhase(nA, nB);
+      return { a, piece: pick.p, dir, nA, nB, read, one: port.one, loop: port.loop, phase, active };
+    }
+    // a balanced three-phase sheet (three-phase sources alone, their three currents equal and 120° apart), A on a
+    // line and B at the potential of the neutral: v_AB and i_A are those of one phase of the equivalent star
+    function perPhase(nA, nB) {
+      const pw = app.pw, net = app.net;
+      const srcs = app.circuit.comps.filter(c => pw.el[c.id] && pw.el[c.id].src);
+      if (!srcs.length || srcs.some(c => c.type !== 'src3')) return false;
+      const dist = (x, y) => Math.hypot(x.re - y.re, x.im - y.im);
+      for (const g of srcs) {
+        const n = net.compNodes.get(g.id);
+        const I = [0, 1, 2].map(k => P.harmonic(pw.series((r) => { const q = r.el[g.id]; return q && q.tc ? q.tc[k] : 0; }), 1));
+        const m = Math.max(I[0].X, I[1].X, I[2].X);
+        if (!(m > 1e-9)) continue;
+        if (I.some(x => Math.abs(x.X - m) > 0.01 * m) || Math.hypot(I[0].re + I[1].re + I[2].re, I[0].im + I[1].im + I[2].im) > 0.01 * m) return false;
+        if (dist(I[0], I[1]) < m || dist(I[1], I[2]) < m) return false;   // (three currents in phase: no three-phase system)
+        // the neutral of that source: the mean of its three lines
+        const vn = (r) => (r.v[n[0]] + r.v[n[1]] + r.v[n[2]]) / 3;
+        const Vph = P.rms(pw.series((r) => r.v[n[0]] - vn(r)));
+        if (P.rms(pw.series((r) => r.v[nB] - vn(r))) > 0.01 * Vph || P.rms(pw.series((r) => r.v[nA] - vn(r))) < 0.5 * Vph) return false;
+      }
+      return true;
     }
     pwui.abArrow = function () {
       // for the drawing: where the arrow of A points
@@ -866,10 +899,14 @@
         if (!r) return { err: plain(t('pv_tri_noab')) };
         if (r.err) return { err: plain(t(r.err)) };
         const a = r.a, boxes = [];
-        if (a.S > 0) boxes.push(powBox([{ P: a.P, Q: a.Q }], a, a.src));
+        if (r.loop) return { err: plain(t('pv_tri_loop')), warn: true };
+        // (A and B cut no part off: the reading of the wattmeter, and why there are no triangles)
+        if (!r.one && !r.phase) return { err: plain(tp('pv_tri_noport', { P: fmt(r.read, 'W') })), warn: true, read: r.read };
+        if (a.S > 0) { const b = powBox([{ P: a.P, Q: a.Q }], a, a.src); if (r.phase) b.title += ' · ' + plain(t('pv_tri_phase')); boxes.push(b); }
         // (an impedance only for what absorbs: R ≥ 0)
-        if (a.Z && !a.src) boxes.push(impBox([{ R: a.Z.R, X: a.Z.X }], impT));
-        return boxes.length ? { boxes, ab: true } : { err: plain(t('pv_tri_none')) };
+        if (r.active && !r.phase) { if (!a.src) boxes.push({ title: impT, note: plain(t('pv_tri_active')) }); }
+        else if (a.Z && !a.src) boxes.push(impBox([{ R: a.Z.R, X: a.Z.X }], impT + (r.phase ? ' · ' + plain(t('pv_tri_phase_z')) : '')));
+        return boxes.length ? { boxes, ab: true, phase: r.phase } : { err: plain(t('pv_tri_none')) };
       }
       const parts = pwui.triParts();
       let ids = Array.isArray(of) ? of.filter(id => parts.some(q => q.id === id)) : [];

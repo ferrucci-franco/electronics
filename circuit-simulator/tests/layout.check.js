@@ -1195,6 +1195,32 @@ const SCREENS = [
     });
     if (bad) throw new Error(bad);
   }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.clearThevenin(); }); }],
+  // the wattmeter A–B on two phases of a star of three 100 Ω: with the third phase connected it cuts no part off:
+  // the reading (U·I·cos 30° = 800 W) and why, no triangles (they would show √3·R at −30°, the impedance of nothing).
+  // The third phase taken away: R1 + R3 = 200 Ω. From a phase to the neutral, which is open: one phase of the
+  // balanced star, 100 Ω; unbalanced, no impedance
+  ['power triangles, A–B on two phases', async (pg) => {
+    const star = (R, l2) => ({ c: [['src3', 'G1', 0, 0, 0], ['resistor', 'R1', 18, 4, 1, { R: R[0] }], ['resistor', 'R2', 22, 4, 1, { R: R[1] }], ['resistor', 'R3', 26, 4, 1, { R: R[2] }], ['switch', 'S1', 12, 9, 0, { closed: false }]],
+      w: [[[3, -3], [18, -3], [18, 2]]].concat(l2 ? [[[3, -1], [22, -1], [22, 2]]] : [], [[[3, 1], [26, 1], [26, 2]], [[18, 6], [22, 6], [26, 6]], [[3, 3], [3, 9], [10, 9]], [[14, 9], [18, 9], [18, 6]]]) });
+    const ab = async (spec, B) => {
+      await power(pg, spec); await settle(pg);
+      await pg.evaluate((B) => { const a = DCS.app; a.select([]); a.setTool('port'); a.portPick([10, -3]); a.portPick(B); document.getElementById('side').classList.remove('open'); }, B);
+      await pg.waitForTimeout(300);
+      return pg.evaluate(() => { const r = DCS.app.ui.pw.triBoxes('ab'); return { err: r.err || '', read: r.read, phase: !!r.phase, t: (r.boxes || []).map((b) => (b.sum || b.note || '')) }; });
+    };
+    const num = (x) => parseFloat(String(x).replace(/\s/g, '').replace(',', '.'));
+    const Z = (r) => { const m = /Z = ([\d\s.,]+)Ω/.exec(r.t[1] || ''); return m ? num(m[1]) : NaN; };
+    let r = await ab(star([100, 100, 100], false), [10, 1]);
+    if (r.err || Math.abs(Z(r) - 200) > 1) throw new Error('two phases, the third taken away: ' + JSON.stringify(r).slice(0, 300));
+    r = await ab(star([100, 100, 100], true), [3, 6]);
+    if (r.err || !r.phase || Math.abs(Z(r) - 100) > 0.5) throw new Error('a phase to the neutral, balanced: ' + JSON.stringify(r).slice(0, 300));
+    r = await ab(star([50, 100, 200], true), [3, 6]);
+    if (r.err || r.phase || r.t.length !== 2 || /Z = /.test(r.t[1])) throw new Error('a phase to the neutral, unbalanced: ' + JSON.stringify(r).slice(0, 300));
+    r = await ab(star([100, 100, 100], true), [10, 1]);
+    if (!r.err || r.t.length || Math.abs(r.read - 800) > 2) throw new Error('two phases, the third connected: ' + JSON.stringify(r).slice(0, 300));
+    const shown = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win; return !w.hidden && !w.querySelector('.sw-r').hidden; });
+    if (!shown) throw new Error('the triangles view is not shown');
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.clearThevenin(); }); }],
   ['power network dialog', async (pg) => { await power(pg, RLAC); await click(pg, '#pwNet'); }, '#modal'],
   // three-phase: a Y load R = 40 Ω + X = 30 Ω (P = √3·U·I·cos φ = 2560 W), a motor 4 kW η 85 % cos φ 0.82, a bank
   // of 2 kvar; a network of 220/380 V 60 Hz then: the source follows, the plate of the motor does not

@@ -509,7 +509,79 @@
     return out;
   }
 
-  const api = { build, wireCurrents, clampPiece, key, motorU };
+  /* Is what lies past a piece of wire a two-terminal part between that wire and the node nB? The piece is cut:
+   * its node falls in two, what hangs on its end (x2, y2) and what hangs on its end (x1, y1). It is one when
+   * nothing joins the two sides but through nB: then all the current that goes through the piece comes back
+   * through nB, and the voltage from the wire to nB with that current are the voltage and the current of one
+   * same part (either side). Another way round (a second phase, a neutral) and they are not: their quotient is
+   * no impedance, their product is what a wattmeter reads and not the power of a part.
+   * What carries no current joins nothing: a voltmeter, an open switch, the inputs of the analyser.
+   * → { one, loop, srcFar, srcNear } (loop: the piece belongs to a loop of wires, its current is not defined;
+   * srcFar, srcNear: a source on the side of (x2, y2), of (x1, y1): what holds one is no impedance). */
+  function onePort(net, pc, nB) {
+    const k1 = key(pc.x1, pc.y1), k2 = key(pc.x2, pc.y2), nA = net.pointNode.get(k1);
+    if (nA == null) return { one: false, loop: false };
+    // the wires of the node of A without that piece: what is on the side of its end (x2, y2)
+    const adj = new Map();
+    const link = (a, b) => { if (!adj.has(a)) adj.set(a, []); if (!adj.has(b)) adj.set(b, []); adj.get(a).push(b); adj.get(b).push(a); };
+    const closed = new Set((net.closedSw || []).map(c => c.id));
+    for (const c of net.closedSw || []) {
+      const [a, b] = (net.swPair && net.swPair.get(c.id)) || net.compTerms.get(c.id);
+      if (net.pointNode.get(key(a.x, a.y)) === nA) link(key(a.x, a.y), key(b.x, b.y));
+    }
+    for (const w of net.wires) {
+      if (net.wireNode.get(w.id) !== nA) continue;
+      const pts = [[w.x1, w.y1]].concat(net.inner.get(w.id).map(p => [p.x, p.y]), [[w.x2, w.y2]]);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const a = key(pts[i][0], pts[i][1]), b = key(pts[i + 1][0], pts[i + 1][1]);
+        if ((a === k1 && b === k2) || (a === k2 && b === k1)) continue;   // (the cut)
+        link(a, b);
+      }
+    }
+    const here = (net.nodes[nA] && net.nodes[nA].points) || [];
+    for (const p of here) if (p.terms.some(([c]) => c.type === 'ground')) link(p.k, 'earth');
+    const far = new Set([k2]), q = [k2];
+    while (q.length) { const u = q.pop(); for (const v of adj.get(u) || []) if (!far.has(v)) { far.add(v); q.push(v); } }
+    if (far.has(k1)) return { one: false, loop: true };
+    const farTerm = new Set();   // « component id:terminal » on the far side
+    for (const p of here) if (far.has(p.k)) for (const [c, j] of p.terms) if (!closed.has(c.id) && c.type !== 'ground') farTerm.add(c.id + ':' + j);
+    // the elements between the nodes; the node of A is two: nA (far side) and NEAR
+    const NEAR = -1, g = new Map();
+    const join = (a, b) => { if (a === b) return; if (!g.has(a)) g.set(a, []); if (!g.has(b)) g.set(b, []); g.get(a).push(b); g.get(b).push(a); };
+    // the side an element is on, where it touches the node of A: that of the terminal of its component there
+    const sideNode = (e, k) => {
+      const n = e.n[k];
+      if (n !== nA) return n;
+      const cid = String(e.id).split('#')[0], blk = net.blocks && net.blocks.get(cid), ns = net.compNodes.get(cid) || [];
+      let js = [];
+      if (blk) blk.terms.forEach((l, j) => { if (l.some(([id, kk]) => id === e.id && kk === k)) js.push(j); });
+      else if (e.id === cid && ns.length === e.n.length && ns[k] === nA) js = [k];
+      else ns.forEach((m, j) => { if (m === nA) js.push(j); });
+      const f = js.filter(j => farTerm.has(cid + ':' + j)).length;
+      return js.length && f === js.length ? nA : f ? null : NEAR;
+    };
+    const srcs = [];
+    for (const e of net.ckt.elements) {
+      if (e.type === 'VM' && !e.sw) continue;
+      // (an op-amp: its output, back through the reference; a MOSFET: no current in its gate)
+      const ends = e.type === 'OA' ? [sideNode(e, 2), nA === 0 ? null : 0] : (e.type === 'M' ? [1, 2] : e.n.map((_, k) => k)).map(k => sideNode(e, k));
+      const raw = e.type === 'OA' ? [e.n[2], 0] : e.type === 'M' ? [e.n[1], e.n[2]] : e.n;
+      for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
+        if (raw[i] === raw[j]) continue;   // (both ends on one node: it carries nothing)
+        // (null: the element holds to both sides of the cut at once)
+        const a = ends[i], b = ends[j];
+        if (a === null || b === null) { join(nA, NEAR); join(a === null ? nA : a, b === null ? nA : b); } else join(a, b);
+      }
+      if ('VIEGHF'.includes(e.type) || e.type === 'OA') srcs.push(ends.map(x => (x === null ? nA : x)));
+    }
+    const seen = new Set([nA]), st = [nA];
+    while (st.length) { const u = st.pop(); for (const v of g.get(u) || []) if (v !== nB && !seen.has(v)) { seen.add(v); st.push(v); } }
+    // (a source belongs to the side one of its ends is on; both its ends on nB: to none)
+    const isFar = srcs.map(en => en.some(n => n !== nB && seen.has(n)));
+    return { one: !seen.has(NEAR), loop: false, srcFar: isFar.some(x => x), srcNear: srcs.some((en, k) => !isFar[k] && en.some(n => n !== nB)) };
+  }
+
+  const api = { build, wireCurrents, clampPiece, onePort, key, motorU };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).netlist = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1655,7 +1655,7 @@
       const s = sw(), to = on || rcv;
       if (!s || !ui.pw) return false;
       const r = ui.pw.triBoxes(triOf(s));
-      if (r.err) { DCS.pview.message(to, r.err); return false; }
+      if (r.err) { DCS.pview.message(to, r.err, r.warn); return false; }
       DCS.pview.drawTriangles(to, r.boxes);
       return true;
     }
