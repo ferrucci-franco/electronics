@@ -1,0 +1,61 @@
+/* Window « Physical data » (js/physdata.js); colours and controls of style.css */
+.ptool{flex-wrap:wrap} .tbtn.dbtn{border-color:var(--accent); color:var(--accent); font-weight:700}
+.modal.datos .mbox{width:min(940px,100%); height:min(760px,100%); display:flex; flex-direction:column; overflow:hidden}
+.modal.datos .mhead{flex:none; margin-bottom:8px}
+.dw{flex:1 1 auto; min-height:0; display:grid; grid-template-columns:240px minmax(0,1fr); gap:16px}
+.dside{display:flex; flex-direction:column; min-height:0; gap:4px; padding-right:12px; border-right:1px solid var(--line)}
+.dside .fld{width:100%; flex:none; text-align:left}
+.dlist{flex:1 1 auto; min-height:0; overflow-y:auto; padding-right:4px}
+.dlist h4{text-transform:none; letter-spacing:0; margin:10px 0 2px 9px} .dlist h4:empty{margin:8px 0; border-top:1px solid var(--line)}
+.dlist button{display:flex; align-items:center; gap:8px; width:100%; border:0; background:none; border-radius:9px; padding:6px 10px; min-height:32px; font-size:14px; text-align:left}
+.dlist button span{flex:1; min-width:0} .dlist button b{flex:none; min-width:20px; border-radius:99px; background:var(--accent-soft); color:var(--accent); font-size:12px; text-align:center; padding:1px 6px}
+.dlist button.on{background:var(--accent); color:var(--accent-fg); font-weight:650}
+@media (hover:hover){ .dlist button:not(.on):hover{background:var(--accent-soft)} }
+.dc{min-height:0; overflow-y:auto; padding:2px 6px 4px 0}
+.dch{display:flex; align-items:baseline; gap:10px; margin-bottom:8px} .dch h3{font-size:17px} .dback{display:none}
+.drow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:8px} .drow > span:first-child{color:var(--muted); font-size:13px}
+.dts{display:inline-flex; align-items:center; gap:6px} .dts .fld{width:64px; text-align:right}
+.dplot{touch-action:pan-y; cursor:ew-resize; min-height:158px; margin:2px 0 8px} .dplot svg{display:block; width:100%; height:auto}
+.dfill{fill:var(--accent); opacity:.16} .dguide{fill:none; stroke:var(--muted); stroke-dasharray:3 4} .dmean{fill:none; stroke:var(--sw); stroke-width:2.4; stroke-dasharray:7 4}
+.dpt{fill:var(--sw); stroke:var(--card); stroke-width:2.5} .dlab{font:700 13.5px var(--sans); fill:var(--fg); paint-order:stroke; stroke:var(--card); stroke-width:4px}
+.dplot .mln{stroke-width:2.4} .dhint{margin:0 0 8px}
+.dp{display:flex; align-items:center; gap:4px; border-top:1px solid var(--line)}
+.dp > input{flex:none; width:19px; height:19px; margin:0 6px 0 4px; accent-color:var(--accent)}
+.dp > button,.dp > label{flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:10px; border:0; background:none; text-align:left; padding:7px 8px; min-height:40px; border-radius:8px; cursor:pointer; font-size:14px}
+.dp.on > label{background:var(--accent-soft)}
+.dp i,.drh i{flex:none; width:22px; font:italic 600 15px var(--sans); color:var(--tk-name)} .nm{flex:1 1 auto; min-width:0} .vv{flex:none; white-space:nowrap; color:var(--muted); font-size:13px} .vv b{color:var(--fg); font-size:14.5px; font-variant-numeric:tabular-nums}
+.dsp{flex:none; width:54px; height:20px} .dsp path{fill:none; stroke:var(--accent); stroke-width:1.6}
+.dr{border-top:1px solid var(--line); padding:9px 4px 8px} .drh{display:flex; align-items:center; gap:10px; font-size:14px}
+.dr input[type=range]{width:100%; margin:6px 0 0} .dre{display:flex; justify-content:space-between; font-size:12px; color:var(--muted)}
+.dr.un .vv b{font-weight:500; font-size:13px; color:var(--muted)} .dr.un input::-webkit-slider-thumb{background:var(--muted)} .dr.un input::-moz-range-thumb{background:var(--muted)}
+.dsrc{margin:10px 0 0; padding-top:8px; border-top:1px solid var(--line)}
+.dt{flex:none; margin:10px -16px -16px; padding:9px 16px 12px; border-top:1px solid var(--line); background:var(--soft)}
+.dth{display:flex; align-items:center; gap:8px} .dth b{flex:1; font-size:13.5px} .dth .btn.sm{min-height:32px}
+.dlines{max-height:132px; overflow-y:auto; margin-top:6px} .dlines p{margin:2px 0 0}
+.dl1{display:flex; align-items:center; gap:7px; min-height:32px} .dl1 input{flex:none; width:auto; max-width:40%; border:1px solid var(--line); border-radius:7px; background:var(--card); color:var(--tk-name); font-weight:600; font-size:13px; padding:4px 6px}
+.dl1 code{flex:1 1 auto; min-width:0; font:13px/1.35 var(--mono)} .dx{flex:none; width:30px; height:30px; border:0; background:none; color:var(--muted); border-radius:8px}
+.dnote{font-size:12.5px; color:var(--warn)} .dnote.bad{color:var(--err)} .dnote button{border:0; background:none; padding:3px 4px; color:var(--accent); font-weight:650; text-decoration:underline}
+@media (max-width:640px){
+  .modal.datos{padding:0; align-items:stretch} .modal.datos .mbox{height:100%; border-radius:0; padding:10px 14px 0}
+  .dw{grid-template-columns:minmax(0,1fr)} .dside{border:0; padding:0} .dw[data-view=list] .dc,.dw[data-view=card] .dside{display:none}
+  .dback{display:inline-flex; align-items:center; gap:6px; padding:5px 12px 5px 9px} .dch{align-items:center} .dlist button{min-height:44px; font-size:15.5px; border-bottom:1px solid var(--line); border-radius:0} .dlist button.on{background:none; color:inherit; font-weight:400}
+  .dside .fld,.dts .fld,.dl1 input{font-size:16px} .dt{margin:8px -14px 0; padding:8px 14px max(10px,env(safe-area-inset-bottom))} .dlines{max-height:116px} 
+  .dp > input{width:22px; height:22px} .dp > button,.dp > label{padding:6px 2px; gap:7px; min-height:44px} .dl1{align-items:flex-start} .dl1 code{font-size:12px; padding-top:5px}
+}
+.dr.un input{filter:grayscale(1); opacity:.7}
+.vv{min-width:112px; text-align:right}
+@media (min-width:641px){ .dlist button{min-height:28px; padding:4px 10px} .dlist h4{margin-top:7px} }
+/* the titles of the groups, larger than what they gather */
+.dlist h4{font-size:16px; font-weight:700; color:var(--fg); margin:16px 0 4px 10px; line-height:1.25} .dlist h4:first-child{margin-top:8px}
+@media (max-width:640px){ .dlist h4{font-size:18.5px; margin:22px 0 4px 10px} }
+/* the zones of a range: the bar under the slider, and their texts */
+.dr{padding:12px 4px 12px} .dr .nm{font-weight:650}
+.dseg{display:flex; gap:3px; margin:5px 10px 8px} .dseg span{box-sizing:border-box; height:5px; border-radius:3px; background:var(--line)} .dseg span.on{background:var(--accent)}
+.dzs{display:grid; gap:3px}
+.dzs button{display:flex; align-items:baseline; gap:12px; border:1px solid transparent; background:none; border-radius:8px; padding:4px 9px; min-height:30px; text-align:left; font-size:13.5px; color:var(--muted)}
+.dzs button span{flex:1 1 auto; min-width:0} .dzs button em{flex:none; font-style:normal; font-size:12.5px; font-variant-numeric:tabular-nums; white-space:nowrap}
+.dzs button.on{background:var(--accent-soft); border-color:var(--accent); color:var(--fg); font-weight:600}
+@media (hover:hover){ .dzs button:not(.on):hover{background:var(--soft); color:var(--fg)} }
+@media (max-width:640px){ .dzs button{min-height:40px; align-items:center; font-size:14.5px} }
+
+.dc h4.dlim{font-size:15.5px; font-weight:700; color:var(--fg); text-transform:none; letter-spacing:0; margin:18px 0 6px 4px}

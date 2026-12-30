@@ -1758,6 +1758,16 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   - Las fuentes ya tenían su vista previa y no cambian.
   Probado en `tests/ui.check.js` («the curve of a function of several inputs…»).
 
+- **Datos físicos** (29/12/2026; formato discutido con Franco sobre un mockup): botón «Datos» en Paramètres.
+  Lista con buscador: sólidos, fluidos (agua, agua de mar, agua con glicol, aire), órdenes de magnitud y
+  constantes. «Solo propiedades, no fórmulas»: por eso no está el número de Biot. En un fluido, cada propiedad
+  marcada abre su propia curva; se elige el valor a una temperatura o el valor medio entre dos (promedio de la
+  curva), con las mismas temperaturas para todas. Un rango tiene tramos con texto que dicen qué representa cada
+  valor (los límites entre tramos son un criterio, no un dato de la fuente) y no inserta nada hasta que se toca.
+  Los límites (fusión, ebullición, uso máximo) sirven para el bloque Stop. Un nombre que ya existe recibe un
+  número, o reemplaza la línea si se pide. Cada ficha dice su fuente. En espera, por decisión de Franco: aire
+  húmedo.
+
 ### 16.2 No está en la v1
 
 - La vista Mesures / Balayage del §5.7 (hecha y luego quitada a pedido de Franco: ver 16.1, Tracés).

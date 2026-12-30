@@ -1713,6 +1713,30 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     const exs = await ev(async () => { const bad = []; for (const e of BQ.examples.list()) { BQ.app.openModel(e.build()); await new Promise((r) => setTimeout(r, 40)); if (!BQ.app.run.units || BQ.app.run.units.warns.length || document.querySelector('#cv .blk.uw') || /warn|err/.test(document.querySelector('#stat').className)) bad.push(e.id); } return bad; });
     ok('units: no example has anything in yellow', exs.length === 0, exs);
   }
+  // ---- physical data (js/physdata.js): properties, ranges and constants, put in Paramètres as lines
+  await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd&lang=es'); await wait(700);
+  await ev(() => { BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'texte'; BQ.app.refresh(); });
+  { const lines = () => ev(() => [...document.querySelectorAll('#mbox .dln')].map((l) => l.querySelector('input').value + l.querySelector('code').textContent)), n0 = await ev(() => BQ.app.run.pm.defs.size);
+    await pg.click('[data-datos]');
+    ok('data: the button opens the window, on water, with nothing chosen', await pg.locator('#modal.datos:not([hidden])').count() === 1 && await pg.locator('.dc h3').textContent() === 'Agua' && await pg.locator('[data-dgo]').isDisabled());
+    await pg.click('label[for=dc-cp]'); await pg.click('label[for=dc-dif]');
+    ok('data: each property ticked opens its own curve', (await ev(() => [...document.querySelectorAll('.dplot')].map((e) => e.dataset.pl + ':' + !!e.querySelector('svg .mln')).join())) === 'cp:true,dif:true');
+    await pg.fill('#dTa', '60'); const c1 = await lines(); await pg.click('[data-dm=avg]'); await pg.fill('#dTa', '20'); await pg.fill('#dTb', '80'); const c2 = await lines();
+    ok('data: the value at a temperature, then the mean between two', /^cp_agua= 4185.*60 °C$/.test(c1[0].replace(' =', '=')) && /valor medio de 20 a 80 °C$/.test(c2[0]) && c2.length === 2, [c1, c2]);
+    { const bx = await pg.locator('.dplot[data-pl=cp] .dpt').first().boundingBox(); await drag([bx.x + 8, bx.y + 8], [bx.x + 90, bx.y + 8]); const T = await ev(() => [+document.getElementById('dTa').value, [...document.querySelectorAll('.dplot')].map((e) => e.querySelector('.dpt').getAttribute('cx'))]); ok('data: a point dragged on a curve moves on all of them', T[0] > 25 && T[1][0] === T[1][1], T); }
+    await pg.fill('#dq', 'orificio'); await pg.click('[data-di=cd]'); await pg.click('label[for=dc-v]');
+    await pg.fill('#dq', 'rugosidad'); await pg.click('[data-di=rug]'); await pg.click('[data-dz="rug:e:1"]');
+    const l3 = await lines(); ok('data: typical values: ticked in a list, or by touching a zone of a range', /^Cd_vivo ?= 0.61 % .*borde vivo$/.test(l3[2]) && /^ε_tubo ?= 0.045 \[mm\] % .*acero nuevo$/.test(l3[3]), l3);
+    await pg.fill('#dq', 'μ'); ok('data: the search by symbol', await pg.locator('.dlist [data-di=mu]').count() === 1);
+    await pg.fill('#dq', ''); await pg.click('[data-dgo]'); await wait(150);
+    let r = await ev(() => ({ closed: document.getElementById('modal').hidden, n: BQ.app.run.pm.defs.size, err: BQ.app.run.pm.nErr + BQ.app.run.pm.nWarn, e: BQ.app.run.pm.vals.get('ε_tubo').s, last: BQ.app.S.model.params.split('\n').pop() }));
+    ok('data: the four lines are in Paramètres, without error, in the units of the calculation', r.closed && r.n === n0 + 4 && r.err === 0 && Math.abs(r.e - 4.5e-5) < 1e-12, r);
+    await pg.click('[data-datos]'); await pg.click('[data-di=cd]'); await pg.click('label[for=dc-v]');
+    ok('data: a name already taken gets a number, and its line can be replaced', (await lines())[0].startsWith('Cd_vivo_2') || (await lines())[0].startsWith('Cd_vivo2'), await lines());
+    await pg.click('[data-dr]'); await pg.click('[data-dgo]'); await wait(150);
+    ok('data: replaced, no line more', await ev(() => BQ.app.run.pm.defs.size) === n0 + 4);
+    await ev(() => BQ.app.undo()); await ev(() => BQ.app.undo()); await wait(100); ok('data: undone as one step', await ev(() => BQ.app.run.pm.defs.size) === n0);
+    await pg.click('[data-datos]'); await pg.keyboard.press('Escape'); ok('data: Escape closes', await ev(() => document.getElementById('modal').hidden)); }
   }
   if (part(7)) {   // ======== part 7 of 9
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone

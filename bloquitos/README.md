@@ -49,6 +49,7 @@ los tests.
 | `js/demo.js` | Guía animada: la app real en un marco (`?demo=1`), manejada por un guion, con subtítulos y voz grabada (`audio/demo/`); primera visita, menú, `?tour=1` |
 | `js/textnote.js`, `css/textnote.css` | Bloque Texto: la tarjeta, su Markdown con ecuaciones KaTeX, el formulario y sus textos. **El mismo archivo que en `circuit-simulator/`**: se cambia en una app y se copia a la otra (`tests/textnote.test.js` falla si difieren) |
 | `js/notes.js` | Une el bloque Texto a Bloquitos: `model.notes`, paleta, panel, historia, vista |
+| `js/physdata.js`, `css/physdata.css` | Ventana «Datos físicos» (botón de Paramètres): propiedades de sólidos y fluidos, valores típicos y constantes, con su fuente; los inserta como líneas de Paramètres. Datos y textos están en el mismo archivo |
 | `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia, otros nombres como «1/s» o «if», y las funciones de las expresiones —«log», «atan», «sqrt»…—, que llevan a los bloques donde se escriben), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |
 | `js/keys.js` | Teclado del esquema: espacio (ver todo), una letra por bloque, «?» (la lista); solo cuando se trabaja en el esquema |
 | `js/dims.js` | Unidades de las señales: las deduce de los parámetros y de los bloques, dice lo que no concuerda (amarillo, sin bloquear), propone la unidad donde falta y convierte lo que se muestra (Pa → bar). El cálculo sigue en SI |
@@ -68,6 +69,7 @@ su editor en `EDIT` (`js/bloc.js`), sus textos `bt_…` y `bd_…` en `js/i18n.j
 node tests/engine.test.js       # motor numérico contra soluciones exactas
 node tests/examples.test.js     # ejemplos en los tres idiomas, textos de la interfaz
 node tests/textnote.test.js     # bloque Texto: Markdown, lo que una nota no puede hacer, notas de los ejemplos
+node tests/physdata.test.js     # datos físicos: cada línea que puede escribir se lee sin error en los tres idiomas; valores conocidos
 node tests/keys.test.js         # atajos de teclado: qué bloque pone cada letra y cuándo no hacen nada
 node tests/search.test.js       # buscador de bloques: qué encuentra cada texto y en qué orden
 node tests/dims.test.js         # unidades: lo que se deduce, lo que se avisa, lo que nunca se avisa (números sin unidad), la conversión; los 27 ejemplos sin avisos

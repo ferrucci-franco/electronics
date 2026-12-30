@@ -333,7 +333,7 @@
     const A = app(), s = S(), run = A.run, pm = run.pm, view = panel.paramView(), users = panel.users(pm), edS = s.ed;
     const phone = body.clientWidth < 600;
     const tools = `<div class="ptool"><div class="seg sm"><button data-pview="liste" class="${view === 'liste' ? 'on' : ''}">${esc(t('p_list'))}</button><button data-pview="texte" class="${view === 'texte' ? 'on' : ''}">${esc(t('p_text'))}</button></div><span class="grow"></span>
-      ${view === 'texte' ? `<button class="tbtn${edS.greek ? ' on' : ''}" data-pact="greek" title="${esc(t('p_greek'))}">αβ</button><button class="tbtn${edS.help ? ' on' : ''}" data-pact="help">?</button>` : ''}<button class="tbtn" data-pact="copy">⧉ ${esc(t('copy'))}</button></div>`;
+      ${view === 'texte' ? `<button class="tbtn${edS.greek ? ' on' : ''}" data-pact="greek" title="${esc(t('p_greek'))}">αβ</button><button class="tbtn${edS.help ? ' on' : ''}" data-pact="help">?</button>` : ''}${BQ.physdata.button()}<button class="tbtn" data-pact="copy">⧉ ${esc(t('copy'))}</button></div>`;
     const missing = run.errors.filter((e) => e.code === 'undef' && e.param && !pm.defs.has(e.args[0]));
     const banners = `<div data-live="banners">${[...new Map(missing.map((e) => [e.args[0], e])).values()].map((e) => `<div class="banner"><span>${esc(t('p_missing', panel.blockLabel(A.block(e.block)), e.args[0]))}</span><button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button></div>`).join('')}</div>`;
     const status = pm.nErr ? ['err', '✕ ' + t('st_nerr', pm.nErr)] : pm.nWarn ? ['warn', '⚠ ' + t('st_nwarn', pm.nWarn)] : ['', '✓ ' + t('st_nparams', pm.defs.size)];
