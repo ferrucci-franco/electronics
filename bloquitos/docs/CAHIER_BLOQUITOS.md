@@ -1827,3 +1827,14 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   en la cursiva de la misma sans del resto; ya no hay serif, ni monoespaciada en el esquema ni en las tablas
   (los números se alinean con cifras tabulares). La monoespaciada queda solo donde se escribe código: el
   texto de Paramètres y los campos de expresión.
+
+## Unidad de una señal en las gráficas (30/12/2026)
+
+Pedido de Franco: «en los plots, falta la posibilidad de cambiar el display units. Útil para hacer cambio cómo m3/h a L/min».
+
+- En la barra de las gráficas, la etiqueta de cada señal que tiene unidad (subrayado punteado) abre un menú: campo para escribir la unidad, sugerencias de la misma magnitud tomadas del catálogo (`BQ.units.CAT`), y «Unidad del bloque (…)» para volver.
+- Se guarda por señal en el modelo: `model.plots[0].du = { clave de señal: 'L/min' }` (viaja con el archivo y el enlace; entra en deshacer).
+- Solo cambia lo que se dibuja: curvas, ejes, cursores, plano de fase, barrido e informe PDF. El esquema (valores sobre los bloques), el cálculo y las exportaciones CSV y unditas siguen en la unidad del bloque.
+- Código: `app.unitRatio(base, u)` (null si no es la misma magnitud), `app.plotUnit`, campos `pu`/`pk` en `app.signals()`, `app.view(res, true)` (variante para las gráficas), `plots.inPlot`, `plots.setUnit`.
+- No se convierte entre °C y K (la app no maneja el desfase); una unidad de otra magnitud se rechaza con una frase.
+- Prueba: `tests/ui.check.js` parte 3 («unit in the plots»).

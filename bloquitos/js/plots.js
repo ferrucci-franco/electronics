@@ -19,12 +19,16 @@
   const label = (s) => D.nameHTML(s.name) + (s.unit ? ' [' + esc(s.unit) + ']' : ''), labelText = (s) => D.dispName(s.name) + (s.unit ? ' [' + s.unit + ']' : '');
   const tab = () => { const s = S(); if (!['time', 'phase'].includes(s.plotTab)) s.plotTab = 'time'; return s.plotTab; };
   const P0 = () => S().model.plots[0];
+  /** A signal as the plots show it: in the unit chosen for the plots, when there is one (unit0: its own unit). */
+  const inPlot = (q) => (q && q.pu ? Object.assign({}, q, { unit: q.pu, unit0: q.unit || q.auto, conv: q.conv * q.pk }) : q);
+  plots.inPlot = inPlot;
+  const sigs = () => app().signals().map(inPlot);
 
   // ---------------------------------------------------------------------------------------------------
   // Which signals
   // ---------------------------------------------------------------------------------------------------
   function autoSigs() {
-    const A = app(), all = A.signals().filter((s) => !s.hidden);
+    const A = app(), all = sigs().filter((s) => !s.hidden);
     const st = all.filter((s) => { const b = A.block(s.block); return b && (b.type === 'integ' || b.type === 'ss'); });
     return (st.length ? st : all).slice(0, 6).map((s) => s.key);
   }
@@ -32,7 +36,7 @@
   const chosen = () => { const p = P0(); return !!(p.sigs && (p.sigs.length || p.manual)); };
   /** Signals of the time plot: [{ key, idx, name, unit, color }] */
   plots.sigList = () => {
-    const A = app(), by = new Map(A.signals().map((s) => [s.key, s])), c = colors();
+    const A = app(), by = new Map(sigs().map((s) => [s.key, s])), c = colors();
     const keys = chosen() ? P0().sigs : autoSigs();
     return keys.map((k) => by.get(k)).filter(Boolean).map((s, i) => Object.assign({}, s, { color: c[i % c.length] }));
   };
@@ -51,7 +55,7 @@
     else if (s.tab !== 'plots') { s.tab = 'plots'; A.refresh(); }
   };
   function phaseSigs(run) {
-    const A = app(), all = A.signals(), by = new Map(all.map((s) => [s.key, s]));
+    const A = app(), all = sigs(), by = new Map(all.map((s) => [s.key, s]));
     let x = by.get(P0().px), y = by.get(P0().py);
     if (!x || !y) {
       const st = all.filter((s) => stateOf(run.sys, s) >= 0 && (s.hidden || A.block(s.block).type === 'integ'));
@@ -114,6 +118,7 @@
       let el;
       if ((el = e.target.closest('[data-ptab]'))) { s.plotTab = el.dataset.ptab; plots.render(true); return; }
       if ((el = e.target.closest('[data-rmsig]'))) { plots.addSignal(el.dataset.rmsig); return; }
+      if ((el = e.target.closest('[data-punit]'))) { e.stopPropagation(); unitMenu(el, el.dataset.punit); return; }
       if ((el = e.target.closest('[data-addsig]'))) { e.stopPropagation(); sigMenu(el); return; }
       if ((el = e.target.closest('[data-pact]'))) {
         if (el.dataset.pact === 'clearextra') { extra = []; extraRes = []; plots.render(true); }
@@ -138,7 +143,8 @@
       if (el.id === 'plT') { stop(); setT(+el.value / 1000 * tEnd()); }
       else if (el.dataset.hl) { app().setHighlight(+el.value); }
     });
-    $('#menu').addEventListener('click', (e) => { const el = e.target.closest('[data-sig]'); if (el) { plots.addSignal(el.dataset.sig); sigMenu(null); } });
+    $('#menu').addEventListener('click', (e) => { const el = e.target.closest('[data-sig]'); if (el) { plots.addSignal(el.dataset.sig); sigMenu(null); } const u = e.target.closest('[data-pu]'); if (u) plots.setUnit($('#menu').dataset.pkey, u.dataset.pu); else if (e.target.closest('#puOk')) plots.setUnit($('#menu').dataset.pkey, $('#puIn').value.trim()); });
+    $('#menu').addEventListener('keydown', (e) => { if (e.target.id === 'puIn' && e.key === 'Enter') { e.preventDefault(); plots.setUnit($('#menu').dataset.pkey, e.target.value.trim()); } });
     // a click in the phase plane starts a trajectory from that point
     let down = null, clickT = 0;
     // (Plotly covers the page while a button is down, so the release is listened for on the window)
@@ -155,9 +161,32 @@
       clickT = setTimeout(() => { clickT = 0; extra.push(drawn.ph ? [pt[0] / (drawn.ph.kx || 1), pt[1] / (drawn.ph.ky || 1)] : pt); if (extra.length > 6) extra.shift(); extraRun = null; plots.render(true); }, 320);
     }, true);
   };
+  /** The unit of a signal in the plots: another unit of the same quantity (m³/h → L/min). Only what is drawn changes
+   *  (curves, axes, cursors, phase plane, report); the diagram and the simulation keep the unit of the block. */
+  plots.setUnit = (key, u) => {
+    const A = app(), s = A.signals().find((q) => q.key === key); if (!s) return false;
+    const base = s.unit || s.auto, clear = !u || u === base;
+    if (!clear && !A.unitRatio(base, u)) { const er = $('#puErr'); if (er) { er.textContent = t('pu_bad', u, base); er.hidden = false; } return false; }
+    A.edit(t('act_punit'), () => { const p = P0(); p.du = p.du || {}; if (clear) delete p.du[key]; else p.du[key] = u; if (!Object.keys(p.du).length) delete p.du; });
+    const el = $('#menu'); if (el.dataset.kind === 'punit') el.hidden = true;
+    return true;
+  };
+  function unitMenu(anchor, key) {
+    const el = $('#menu'), A = app(), s = A.signals().find((q) => q.key === key); if (!s) return;
+    if (!el.hidden && el.dataset.kind === 'punit' && el.dataset.pkey === key) { el.hidden = true; return; }
+    const base = s.unit || s.auto, cur = s.pu || base, U = BQ.units, b0 = U.parse(base);
+    const same = b0.err ? [] : U.CAT.map((c) => c.sym).filter((sym, i, a) => a.indexOf(sym) === i && Math.abs((A.unitRatio(base, sym) || { k: 1 }).k - 1) > 1e-9).slice(0, 10);
+    el.innerHTML = `<div class="mh">${esc(t('pu_head'))} · <span style="text-transform:none">${D.nameHTML(s.name)}</span></div><div class="purow"><input id="puIn" type="text" value="${esc(cur)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(t('pu_head'))}"><button class="btn sm pri" id="puOk">OK</button></div><div id="puErr" class="puerr" hidden></div>`
+      + (same.length ? `<div class="pusug">${same.map((u) => `<button data-pu="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('')}</div>` : '')
+      + `<button data-pu="" class="${s.pu ? '' : 'on'}">${esc(t('pu_block', base))}</button><div class="punote">${esc(t('pu_note'))}</div>`;
+    el.classList.remove('msheet'); el.style.transform = ''; el.hidden = false; el.dataset.kind = 'punit'; el.dataset.pkey = key;
+    const r = anchor.getBoundingClientRect();
+    el.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - el.offsetHeight - 8)) + 'px';
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';
+  }
   function sigMenu(anchor) {
     const el = $('#menu'), cur = new Set(plots.sigList().map((s) => s.key)), A = app();
-    const sig = A.signals().filter((s) => s.name);
+    const sig = sigs().filter((s) => s.name);
     el.innerHTML = `<div class="mh">${esc(t('pl_signals'))}</div>` + (sig.length ? sig.map((s) => `<button data-sig="${esc(s.key)}" class="${cur.has(s.key) ? 'on' : ''}">${cur.has(s.key) ? '☑' : '☐'} <span>${label(s)}</span>${s.hidden ? ' <i class="muted">(' + esc(t('pl_state')) + ')</i>' : ''}</button>`).join('') : `<div class="mh">${esc(t('pl_nosignal'))}</div>`);
     if (anchor) {
       el.classList.remove('msheet'); el.style.transform = '';             // (never the sheet of the main menu of a phone)
@@ -173,7 +202,7 @@
     $('#pTabs').innerHTML = [['time', t('pt_time')], ['phase', t('pt_phase')]].map(([k, l]) => `<button data-ptab="${k}" class="${tb === k ? 'on' : ''}">${esc(l)}</button>`).join('');
     let h = '';
     if (run && run.sys) {
-      if (tb === 'time') h = plots.sigList().map((q) => `<span class="chip"><i style="background:${q.color}"></i><span>${label(q)}</span><button data-rmsig="${esc(q.key)}" aria-label="${esc(t('pl_remove'))}">✕</button></span>`).join('') + `<button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button>`;
+      if (tb === 'time') h = plots.sigList().map((q) => `<span class="chip"><i style="background:${q.color}"></i>${q.unit ? `<button class="cunit${q.pu ? ' on' : ''}" data-punit="${esc(q.key)}" title="${esc(t('pu_title'))}">${label(q)}</button>` : `<span>${label(q)}</span>`}<button data-rmsig="${esc(q.key)}" aria-label="${esc(t('pl_remove'))}">✕</button></span>`).join('') + `<button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button>`;
       else if (tb === 'phase') {
         const ph = phaseSigs(run), opt = (sel) => ph.all.filter((q) => q.name).map((q) => `<option value="${esc(q.key)}"${sel && sel.key === q.key ? ' selected' : ''}>${esc(labelText(q))}</option>`).join('');
         h = `<label class="axl">x <select data-axis="x">${opt(ph.x)}</select></label><label class="axl">y <select data-axis="y">${opt(ph.y)}</select></label>`
@@ -329,11 +358,11 @@
         if (runs) {
           runs.forEach((r, k) => {
             if (r === hi) return;
-            const Y = app().view(r.res).Y[q.idx]; ext(Y);
+            const Y = app().view(r.res, true).Y[q.idx]; ext(Y);
             data.push({ x: X(r.res.t), y: Y, type: 'scatter', mode: 'lines', line: { color: one ? swColor(run.runs.indexOf(r), run.runs.length, dark) : q.color, width: 1.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, opacity: one ? 0.85 : 0.3, showlegend: false, hoverinfo: 'skip' });
           });
         }
-        const res = app().view(run.res), Y = res.Y[q.idx]; ext(Y);
+        const res = app().view(run.res, true), Y = res.Y[q.idx]; ext(Y);
         const name = runs && one ? nm + ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : nm;
         data.push({ x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(s.hi || 0, run.runs.length, dark) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
         corner.push(Object.assign(thin(X(res.t), Y, 12), { w: 1 }));
@@ -353,7 +382,7 @@
       else if (!gd._bqIn) { piT.add(gd); gd._bqIn = true; hookClick(gd); }
       piT.setFitView(gd, { x: xr, y: yr });
     });
-    drawn.cur = { res: app().view(run.res), te, kx, km, list, groups: groups.map((g, gi) => ({ gd: gT[gi], cell: $('#cT' + gi), sigs: g.sigs })) };
+    drawn.cur = { res: app().view(run.res, true), te, kx, km, list, groups: groups.map((g, gi) => ({ gd: gT[gi], cell: $('#cT' + gi), sigs: g.sigs })) };
   }
   /** What the cursors need: the result shown, its duration, the curves plotted and the plot each one is on. */
   plots.curCtx = () => drawn.cur || null;
@@ -389,7 +418,7 @@
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     const ext = (X, Y) => { for (let i = 0; i < X.length; i++) { if (X[i] < x0) x0 = X[i]; if (X[i] > x1) x1 = X[i]; if (Y[i] < y0) y0 = Y[i]; if (Y[i] > y1) y1 = Y[i]; } };
     // (what is drawn is in the units shown: V(res); the states and the clicks kept for the other trajectories are in SI)
-    const V = (r) => app().view(r), kx = ph.x.conv || 1, ky = ph.y.conv || 1;
+    const V = (r) => app().view(r, true), kx = ph.x.conv || 1, ky = ph.y.conv || 1;
     if (runs) for (const r of runs) ext(V(r.res).Y[ph.x.idx], V(r.res).Y[ph.y.idx]); else ext(V(run.res).Y[ph.x.idx], V(run.res).Y[ph.y.idx]);
     // extra trajectories (started by a click)
     if (!possible) { extra = []; extraRes = []; }
@@ -447,14 +476,14 @@
   function zoomRange(run) {
     const A = app(), s = S(), p = drawn.ph;
     if (!p) return null;
-    const res = A.view(run.res), x = A.valueAt(res, p.x.idx, s.t), y = A.valueAt(res, p.y.idx, s.t);
+    const res = A.view(run.res, true), x = A.valueAt(res, p.x.idx, s.t), y = A.valueAt(res, p.y.idx, s.t);
     if (!isFinite(x) || !isFinite(y)) return null;
     const hx = Math.max(Math.abs(x - p.ref[0]) * 1.8, p.half[0] * 0.2), hy = Math.max(Math.abs(y - p.ref[1]) * 1.8, p.half[1] * 0.2);
     return { x: [x - hx, x + hx], y: [y - hy, y + hy] };
   }
   /** What moves with the instant shown: the point, the state vector from the origin, the direction it goes. */
   function phaseFrame(run, th, xr, yr, cell) {
-    const A = app(), s = S(), p = drawn.ph, o = s.lay.ph, res = A.view(run.res), te = run.opt.tEnd, tt = Math.min(s.t, te);
+    const A = app(), s = S(), p = drawn.ph, o = s.lay.ph, res = A.view(run.res, true), te = run.opt.tEnd, tt = Math.min(s.t, te);
     const x = A.valueAt(res, p.x.idx, tt), y = A.valueAt(res, p.y.idx, tt), out = { shapes: [], annotations: [] };
     if (!isFinite(x) || !isFinite(y)) return out;
     const hot = th.dark ? '#fbbf24' : '#f59e0b';
@@ -499,7 +528,7 @@
         else if (tb === 'phase' && drawn.ph && gP.layout && s.lay.player) {
           const o = s.lay.ph, z = o.zoom ? zoomRange(run) : null, fl = gP._fullLayout;
           const xr = z ? z.x : fl.xaxis.range, yr = z ? z.y : fl.yaxis.range, fr = phaseFrame(run, th, xr, yr, gP.parentNode);
-          const part = travelled(app().view(run.res), drawn.ph.x.idx, drawn.ph.y.idx, o.trace ? s.t : -1);
+          const part = travelled(app().view(run.res, true), drawn.ph.x.idx, drawn.ph.y.idx, o.trace ? s.t : -1);
           root.Plotly.restyle(gP, { x: [part.x], y: [part.y], text: [part.tx] }, [drawn.phTrace]);
           root.Plotly.relayout(gP, Object.assign({ shapes: fr.shapes, annotations: fr.annotations }, z ? { 'xaxis.range': z.x, 'yaxis.range': z.y } : {}));
         }

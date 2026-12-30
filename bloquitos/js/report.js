@@ -190,13 +190,13 @@
   }
 
   function curves(run, m) {
-    const A = app(), P = BQ.plots, C = P.COL.light, res = A.view(run.res), out = [], all = A.signals(), sg = all.filter((s) => !s.hidden && res.Y[s.idx]);
+    const A = app(), P = BQ.plots, C = P.COL.light, res = A.view(run.res, true), out = [], all = A.signals().map(P.inPlot), sg = all.filter((s) => !s.hidden && res.Y[s.idx]);
     // (a signal without a unit written on it takes the one that was found: by the units of the diagram, or of the state it is)
     for (const s of sg) if (!s.unit) { const u = m.ui.units !== false && A.block(s.block) && A.block(s.block).type !== 'ss' ? A.unitInfo(s.block) : null, h = all.find((q) => q.hidden && q.block === s.block && q.name === s.name); s.unit = (h && h.unit) || (u && u.auto) || ''; }
     const by = new Map(sg.map((s) => [s.key, s])), nm = (s) => '<tspan font-style="italic">' + D.nameSVG(s.name) + '</tspan>' + (s.unit ? unitS(s.unit) : '');
     const km = !!(m.sim.xk && run.sys.sampled), kx = km ? 1 / run.sys.Ts : 1, xr = [0, run.opt.tEnd * kx], xt = km ? '<tspan font-style="italic">k</tspan>' : '<tspan font-style="italic">t</tspan> [s]';
     const disc = new Map(run.sys.signals.map((z) => [z.idx, !!z.disc])), X = (r) => (kx === 1 ? r.t : Float64Array.from(r.t, (v) => v * kx));
-    const runs = run.runs ? run.runs.map((r, k) => ({ res: r.res && A.view(r.res), color: P.swColor(k, run.runs.length, false), v: run.sw.vs[k] })).filter((r) => r.res) : null;
+    const runs = run.runs ? run.runs.map((r, k) => ({ res: r.res && A.view(r.res, true), color: P.swColor(k, run.runs.length, false), v: run.sw.vs[k] })).filter((r) => r.res) : null;
     const list = P.sigList().map((q) => by.get(q.key)).filter(Boolean), chosen = new Set(list.map((q) => q.key));
     const one = (q, w, h, color) => {
       const S = runs || [{ res, color }];

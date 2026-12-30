@@ -1093,6 +1093,26 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       await press(wx); o.push(keys()); A.setDock('off'); await wait2(); await press(wx); o.push(keys(), A.S.lay.dock !== 'off'); await press(wa); o.push(keys()); await press(wa); o.push(keys());
       return o;
     });
+    // Unit of a signal in the plots: x [m] shown in cm (curve, axis, chip, cursors), the diagram keeps metres; a unit of another quantity is refused; undo brings m back
+    const pu = await ev(async () => {
+      const A = BQ.app, wait2 = () => new Promise((r2) => setTimeout(r2, 350)), q = () => BQ.plots.sigList().find((s) => s.name === 'x'), o = {};
+      const top = () => { const res = A.view(A.run.res, true), s = q(); return Math.max(...res.Y[s.idx]); };
+      const raw = () => { const res = A.view(A.run.res), s = q(); return Math.max(...res.Y[s.idx]); };
+      const chip = () => [...document.querySelectorAll('.chip')].map((c) => c.textContent.replace('✕', '').trim()).find((x) => /^x /.test(x));
+      const axis = () => [...document.querySelectorAll('.js-plotly-plot')].map((g) => g.layout && g.layout.yaxis && g.layout.yaxis.title && g.layout.yaxis.title.text).filter(Boolean).join('|');
+      o.m = top(); o.chip0 = chip();
+      document.querySelector('[data-punit="' + q().key + '"]').click(); await wait2();
+      o.menu = !document.querySelector('#menu').hidden && [...document.querySelectorAll('#menu [data-pu]')].map((b) => b.dataset.pu).join();
+      const inp = document.querySelector('#puIn'); inp.value = 'kg'; document.querySelector('#puOk').click(); await wait2();
+      o.bad = document.querySelector('#puErr').textContent; o.badOpen = !document.querySelector('#menu').hidden; o.chipBad = chip();
+      document.querySelector('#menu [data-pu=cm]').click(); await wait2();
+      o.cm = top(); o.raw = raw(); o.chip1 = chip(); o.axis = axis(); o.closed = document.querySelector('#menu').hidden; o.unit = q().unit; o.saved = JSON.stringify(A.S.model.plots[0].du);
+      o.ratio = [A.unitRatio('m3/h', 'L/min').k, A.unitRatio('°C', 'K'), A.unitRatio('m', 's')];
+      BQ.plots.setUnit(q().key, ''); await wait2(); o.back = [chip(), top(), A.S.model.plots[0].du === undefined];
+      return o;
+    });
+    ok('unit in the plots: x [m] drawn in cm (×100), chip and axis say cm, the diagram keeps metres; kg is refused with a sentence; m³/h → L/min is ×16.667; °C ↔ K is not offered',
+      Math.abs(pu.cm / pu.m - 100) < 1e-9 && Math.abs(pu.raw - pu.m) < 1e-12 && pu.chip0 === 'x [m]' && pu.chip1 === 'x [cm]' && /x \[cm\]/.test(pu.axis) && /mm,cm,km/.test(pu.menu) && /kg/.test(pu.bad) && pu.badOpen && pu.chipBad === 'x [m]' && pu.closed && pu.saved === JSON.stringify({ [Object.keys(JSON.parse(pu.saved))[0]]: 'cm' }) && Math.abs(pu.ratio[0] - 1000 / 60) < 1e-9 && pu.ratio[1] === null && pu.ratio[2] === null && pu.back[0] === 'x [m]' && Math.abs(pu.back[1] - pu.m) < 1e-12 && pu.back[2], pu);
     ok('plot on a wire: x, already drawn, stays; with the plots hidden they come back; a is added once and stays', tw.join('|') === 'x,v|x,v|x,v|true|x,v,a|x,v,a', tw);
     ok('stop block: mass-spring stops when x passes 0.2 m (t ≈ 1.348 s); the pill says it and the panel names the signal', Math.abs(stp.t - 1.348) < 0.002 && stp.n.join() === 'true,true,0' && /Detenida en t = 1,348 s/.test(stp.stat) && /Detener si x > límite\|Detener si x < límite/.test(stp.seg) && stp.pal, stp);
     ok('stop block: the one that ended the run is drawn in red, and only while it does', stp.red.join() === 'true,1,0,true', stp.red);

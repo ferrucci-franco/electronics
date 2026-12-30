@@ -200,8 +200,23 @@
     return r.sys.signals.map((s) => {
       const b = app.block(s.block), u = !s.hidden && s.k === 0 ? app.unitInfo(s.block) : null;
       // conv: the number computed (SI) × conv is the number shown, in the unit written on the block. auto: the unit found
-      return { key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), idx: s.idx, block: s.block, hidden: s.hidden, name: s.name || (b ? t('bt_' + (b.type === 'src' || b.type === 'env' ? 'src' : b.type)) : '?'), unit: s.unit || '', conv: u ? u.conv : 1, auto: u ? u.auto : '' };
+      const key = s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), pv = app.plotUnit(key, s.unit || (u ? u.auto : '') || '');
+      // pu, pk: the unit chosen for this signal in the plots, and the factor from the number shown elsewhere to the one plotted
+      return { pu: pv ? pv.unit : '', pk: pv ? pv.k : 1, key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), idx: s.idx, block: s.block, hidden: s.hidden, name: s.name || (b ? t('bt_' + (b.type === 'src' || b.type === 'env' ? 'src' : b.type)) : '?'), unit: s.unit || '', conv: u ? u.conv : 1, auto: u ? u.auto : '' };
     });
+  };
+  /** The unit chosen for a signal in the plots (model.plots[0].du[key]), when it measures the same quantity as the
+   *  signal's own unit `base`: { unit, k } with plotted = shown × k. Null otherwise (no choice, or not the same quantity;
+   *  °C and K are never converted into each other: the app knows no offset). */
+  app.plotUnit = (key, base) => {
+    const du = S.model && S.model.plots && S.model.plots[0] && S.model.plots[0].du, u = du && du[key];
+    return u ? app.unitRatio(base, u) : null;
+  };
+  app.unitRatio = (base, u) => {
+    if (!u || !base || u === base) return null;
+    const a = BQ.units.parse(base), b = BQ.units.parse(u);
+    if (a.err || b.err || a.d.some((x, i) => Math.abs(x - b.d[i]) > 1e-9) || !(b.f > 0) || /°C/.test(base) !== /°C/.test(u)) return null;
+    return { unit: u, k: a.f / b.f };
   };
   /** The units of the diagram as it is now (null when « Check the units » is off): of a block, its findings */
   app.unitInfo = (id) => (app.run && app.run.units ? app.run.units.of(id) : null);
@@ -212,10 +227,11 @@
   /** A result as it is shown: the signals whose block asks for another unit than the SI one (Pa → bar) are
    *  converted, the others are the very arrays of the result. What computes (the engine, the field of the phase
    *  plane, the curve of a block) reads the result itself. */
-  app.view = (res) => {
+  app.view = (res, plot) => {
     if (!res || !res.Y) return res;
-    const sg = app.signals().filter((s) => s.conv !== 1 && isFinite(s.conv) && res.Y[s.idx]), key = sg.map((s) => s.idx + '*' + s.conv).join(' ');
+    const sg = app.signals().map((s) => (plot && s.pu ? Object.assign(s, { conv: s.conv * s.pk }) : s)).filter((s) => s.conv !== 1 && isFinite(s.conv) && res.Y[s.idx]), key = (plot ? 'p ' : '') + sg.map((s) => s.idx + '*' + s.conv).join(' ');
     if (!key) return res;
+    if (plot) { if (res._viewP && res._viewP.key === key) return res._viewP.v; const Yp = res.Y.slice(); for (const s of sg) Yp[s.idx] = Float64Array.from(res.Y[s.idx], (v) => v * s.conv); const vp = Object.assign(Object.create(res), { Y: Yp, _amp: null, _view: null }); Object.defineProperty(res, '_viewP', { value: { key, v: vp }, writable: true, enumerable: false, configurable: true }); return vp; }
     if (res._view && res._view.key === key) return res._view.v;
     const Y = res.Y.slice();
     for (const s of sg) Y[s.idx] = Float64Array.from(res.Y[s.idx], (v) => v * s.conv);

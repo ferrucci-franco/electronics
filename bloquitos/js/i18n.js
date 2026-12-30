@@ -872,6 +872,12 @@
     err_short: ['à corriger', 'to fix', 'a corregir'],
     st_stopped: ['Arrêtée à t = {0} s (bloc Stop)', 'Stopped at t = {0} s (Stop block)', 'Detenida en t = {0} s (bloque Stop)'],
     st_stopped_by: ['La simulation s\'est arrêtée à t = {0} s : la condition de ce bloc Stop est remplie.', 'The simulation stopped at t = {0} s: the condition of this Stop block is met.', 'La simulación se detuvo en t = {0} s: se cumplió la condición de este bloque Stop.'],
+    pu_title: ['Changer l\'unité dans les graphiques', 'Change the unit in the plots', 'Cambiar la unidad en las gráficas'],
+    pu_head: ['Unité dans les graphiques', 'Unit in the plots', 'Unidad en las gráficas'],
+    pu_block: ['Unité du bloc ({0})', 'Unit of the block ({0})', 'Unidad del bloque ({0})'],
+    pu_bad: ['« {0} » ne mesure pas la même grandeur que {1}.', '"{0}" does not measure the same quantity as {1}.', '«{0}» no mide la misma magnitud que {1}.'],
+    pu_note: ['Seuls les graphiques et le rapport changent ; le schéma et le calcul gardent l\'unité du bloc.', 'Only the plots and the report change; the diagram and the computation keep the unit of the block.', 'Solo cambian las gráficas y el informe; el esquema y el cálculo conservan la unidad del bloque.'],
+    act_punit: ['Unité d\'un graphique', 'Unit of a plot', 'Unidad de una gráfica'],
     st_ok: ['Simulation à jour', 'Simulation up to date', 'Simulación al día'],
     // the units of the signals (js/dims.js)
     m_units: ['Vérifier les unités', 'Check the units', 'Verificar las unidades'],
