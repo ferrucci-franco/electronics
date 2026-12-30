@@ -7,6 +7,9 @@
  *
  *   const fs = AppFullscreen.install({button: document.getElementById('fsBtn'), texts: () => TXT[LANG]});
  *   fs.refresh();   // after a language change
+ *   fs.leave().then(() => window.print());   // a print dialog opened in full screen is cut off in Firefox
+ *
+ * Options holdEscape: () => bool and onEscape: () => void — see « Escape » in install().
  *
  * The button's content is replaced by the icon, unless it holds a `.fs-icon` element (the icon goes there)
  * and possibly a `.fs-label` element (the text goes there): for headers whose buttons carry a label shown in
@@ -38,18 +41,25 @@ html.dark .fs-pill, html[data-theme="dark"] .fs-pill{background:rgba(120,92,8,.7
 `;
   const DEFAULT_TEXTS = {fullscreen:'Full screen', exitFullscreen:'Exit full screen', exitPill:'Exit full screen (Esc)'};
 
-  function install({button, texts} = {}){
+  function install({button, texts, holdEscape, onEscape} = {}){
     const d = document, root = d.documentElement;
     const T = () => Object.assign({}, DEFAULT_TEXTS, typeof texts === 'function' ? texts() : (texts || {}));
     if(!d.getElementById('fs-style')){ const st = d.createElement('style'); st.id = 'fs-style'; st.textContent = CSS; d.head.appendChild(st); }
     const enabled = !!(d.fullscreenEnabled || d.webkitFullscreenEnabled);
     if(!enabled || !(root.requestFullscreen || root.webkitRequestFullscreen)){
       if(button) button.hidden = true;
-      return {refresh(){}, isFullscreen:() => false};
+      return {refresh(){}, isFullscreen:() => false, leave:() => Promise.resolve()};
     }
     const isFs = () => !!(d.fullscreenElement || d.webkitFullscreenElement);
     const swallow = r => { if(r && typeof r.catch === 'function') r.catch(() => {}); };
     const enter = () => swallow(root.requestFullscreen ? root.requestFullscreen({navigationUI:'hide'}) : root.webkitRequestFullscreen());
+    /** Leaves full screen and resolves once the page is back in its window (at once when it was not full screen). */
+    const leave = () => new Promise(res => {
+      if(!isFs()){ res(); return; }
+      let done = false; const end = () => { if(done) return; done = true; d.removeEventListener('fullscreenchange', end); d.removeEventListener('webkitfullscreenchange', end); setTimeout(res, 150); };
+      d.addEventListener('fullscreenchange', end); d.addEventListener('webkitfullscreenchange', end); setTimeout(end, 800);
+      exit();
+    });
     const exit = () => swallow(d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen());
     const toggle = () => { try{ isFs() ? exit() : enter(); }catch(_){} };
 
@@ -81,7 +91,27 @@ html.dark .fs-pill, html[data-theme="dark"] .fs-pill{background:rgba(120,92,8,.7
     }
     if(button) button.addEventListener('click', e => { toggle(); if(e.detail) button.blur(); });
     pill.addEventListener('click', () => { hide(); exit(); });
-    const onChange = () => { refresh(); if(isFs()) show(2500); else hide(); };
+    // Escape while the app has something of its own to cancel (holdEscape() true: a wire being drawn…): the key
+    // must cancel that, not leave full screen. Where the browser has the Keyboard Lock API (Chrome, Edge) the key
+    // is kept for the page during that time (a long press still leaves). Elsewhere the browser leaves full
+    // screen whatever the page does: onEscape() is then called, and the next click puts the page back.
+    let held = false, back = false;
+    const kb = global.navigator && global.navigator.keyboard;
+    const sync = () => {
+      const want = isFs() && !!(holdEscape && holdEscape());
+      if(want === held) return;
+      held = want;
+      if(kb && kb.lock){ try{ if(want) swallow(kb.lock(['Escape'])); else kb.unlock(); }catch(_){} }
+    };
+    if(holdEscape){
+      ['pointerdown', 'pointerup', 'keyup'].forEach(ev => d.addEventListener(ev, () => setTimeout(sync, 0), true));
+      ['pointerdown', 'pointerup'].forEach(ev => d.addEventListener(ev, () => { if(!back) return; if(isFs()){ back = false; return; } if(ev === 'pointerup') back = false; enter(); }, true));
+    }
+    const onChange = () => {
+      refresh();
+      if(isFs()){ show(2500); back = false; }
+      else{ hide(); if(held){ held = false; if(kb && kb.unlock){ try{ kb.unlock(); }catch(_){} } back = true; if(onEscape) onEscape(); } }
+    };
     d.addEventListener('fullscreenchange', onChange);
     d.addEventListener('webkitfullscreenchange', onChange);
     // Only the very top edge (EDGE px) brings the pill back, as the browser would bring its bar back in F11
@@ -106,7 +136,7 @@ html.dark .fs-pill, html[data-theme="dark"] .fs-pill{background:rgba(120,92,8,.7
       toggle();
     }, true);
     refresh();
-    return {refresh, isFullscreen:isFs};
+    return {refresh, isFullscreen:isFs, leave};
   }
 
   global.AppFullscreen = {install};

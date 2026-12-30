@@ -307,8 +307,9 @@
     docTitle = document.title;
     document.title = A().fileName('pdf').replace(/\.pdf$/, '');                      // (the name the browser proposes for the file)
     if (A().demo) { $('#report').className = 'rp-show'; return; }   // (the animated guide shows the pages instead of the print dialog)
-    document.body.classList.add('rp-printing');
-    root.print();
+    // (out of full screen first: in Firefox the print dialog of a page in full screen is cut off in a corner)
+    const go = () => { document.body.classList.add('rp-printing'); root.print(); }, fs = A().ui && A().ui.fullscreen;
+    if (fs && fs.isFullscreen()) fs.leave().then(go); else go();
   }
   const FACES = ['12px RpText', 'bold 12px RpText', 'italic 12px RpText', 'italic bold 12px RpText', '12px RpSym', 'italic 12px RpMath', '12px RpKx', 'italic 12px RpKx', '12px KaTeX_Main', 'italic 12px KaTeX_Math', '12px KaTeX_Size1', '12px KaTeX_Size2', '12px KaTeX_Size3', '12px KaTeX_Size4'];
   /** For the file made on a phone, each drawing becomes a picture. A drawing turned into an image has no access to

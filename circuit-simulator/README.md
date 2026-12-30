@@ -255,6 +255,7 @@ Código: `js/ai.js` (botón, ventanas, lo que se copia), `js/reader.js` (leer, c
 - **Teclado** (`js/keys.js`): **«?»** muestra la lista de atajos (también en el menú); **espacio**, apretado y soltado, muestra todo el circuito; mantenido, el botón izquierdo desplaza la vista.
 - **Marco como el de Bloquitos** (pedido de Franco, 29/12/2026): nada de rectángulos redondeados separados. El encabezado, el circuito, las gráficas, el panel y la barra de componentes van de borde a borde, con una línea fina entre ellos. Todo está en el último bloque de `css/style.css`. El tipo de hoja (`#palKind`) queda fijo a la izquierda de la tira y no se desplaza con ella.
 - **Zoom de la página**: dos dedos nunca amplían la página en teléfono o tableta (`js/nozoom.js`, el mismo archivo que en Bloquitos); amplían el circuito.
+- **Pantalla completa** (`js/fullscreen.js`, copia de `.claude/skills/plot-interactions/assets/`): Escape cancela primero lo que está en curso (un cable, un componente por colocar, una ventana) sin salir; donde el navegador sale igual (Firefox, Safari), el clic siguiente la recupera. El informe sale de pantalla completa antes de abrir el diálogo de impresión, que Firefox cortaba.
 - **Archivos exportados**: en un teléfono o tableta van al menú de compartir; en una computadora se descargan (`js/share-export.js`, copia de `.claude/skills/plot-interactions/assets/`). Llevan el nombre de la pestaña.
 
 **Curvas: cursores, CSV y unditas (30/12/2026).**

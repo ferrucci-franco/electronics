@@ -223,7 +223,10 @@
     $('themeBtn').addEventListener('click', ui.toggleTheme);
     // full screen (button, F11) with an exit pill on the top edge instead of the browser's bar (fullscreen.js);
     // hidden where the page cannot go full screen (iPhone, the guide's demo frame)
-    ui.fullscreen = AppFullscreen.install({ button: $('fsBtn'), texts: () => ({ fullscreen: app.tp('fullscreen'), exitFullscreen: app.tp('fs_exit'), exitPill: app.tp('fs_exit_pill') }) });
+    // Escape first cancels what is under way (a wire, a component to place, a window, a plot at full size), and the
+    // page stays full screen
+    const busyEsc = () => app.tool !== 'select' || !!(app.editor && (app.editor.chain || app.editor.g)) || !!app.sweepPicking || app.modalOpen() || !!document.querySelector('.swmon.max:not([hidden])');
+    ui.fullscreen = AppFullscreen.install({ holdEscape: busyEsc, onEscape: () => { if (busyEsc()) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); }, button: $('fsBtn'), texts: () => ({ fullscreen: app.tp('fullscreen'), exitFullscreen: app.tp('fs_exit'), exitPill: app.tp('fs_exit_pill') }) });
     /* The header is a single row: the tabs, what is used all the time (Prettify; Examples on a wide screen), where
      * the plots and the panel stand, the AI button and ☰, the menu of everything else (js/menu.js). */
     const copyLink = async () => {
