@@ -1133,6 +1133,12 @@ puntos para tracés y exportes.
   resultado lleva `res.stopped = { t, block }`. La píldora dice «Detenida en t = … s (bloque Stop)» y la pestaña Simulación
   tiene una fila que lleva al bloque. Si la condición ya se cumple en t = 0, no se simula nada. No es un error: el punto
   queda verde, y el bloque Stop que cortó se dibuja en rojo (pedido de Franco). Los gráficos conservan el eje hasta la duración pedida, así se ve que la simulación se cortó antes.
+- **Pantalla completa (30/12).** Franco: en Firefox el diálogo de impresión sale cortado en una esquina si la app está en
+  pantalla completa; y Escape, al cancelar un cable, salía de la pantalla completa. Ahora el informe sale primero de la
+  pantalla completa y después imprime (`fs.leave()`). Mientras se coloca un bloque o se traza un cable, `fullscreen.js`
+  retiene Escape con la API Keyboard Lock (Chrome, Edge): cancela el trazo y la pantalla sigue completa. Donde esa API no
+  existe, el navegador sale igual: el trazo se cancela y el clic siguiente vuelve a pantalla completa. Otra forma de
+  cancelar un cable, en todos los navegadores: clic derecho.
 - **CSV** (`js/csv.js`): todas las señales, nombre y unidad en el encabezado. Con un barrido **[F]** (25/12/2026):
   todas las curvas de todas las corridas, una sola columna de tiempo, y cada columna con el valor del parámetro en
   su nombre: `k = 10 N/m.x [m]`. unditas lee lo que va antes del punto como un objeto, así que cada valor del

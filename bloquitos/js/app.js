@@ -1036,7 +1036,7 @@
       if (ct && !e.target.closest('input')) { e.preventDefault(); clearTimeout(holdT); if (!held) tabMenu(+ct.dataset.ctab, e.clientX, e.clientY); return; }
       if (!(e.target.closest && e.target.closest('input:not([type=range]):not([type=checkbox]), textarea, [contenteditable], math-field'))) e.preventDefault();
     });
-    if (root.AppFullscreen) app.fs = root.AppFullscreen.install({ button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen'), exitFullscreen: t('exit_fullscreen'), exitPill: t('exit_pill') }) });
+    if (root.AppFullscreen) app.fs = root.AppFullscreen.install({ holdEscape: () => !!(S.place || S.connect), onEscape: () => BQ.editor.cancel(), button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen'), exitFullscreen: t('exit_fullscreen'), exitPill: t('exit_pill') }) });
     // palette: a tap adds the block in the middle of the view; dragging it out of the palette places it
     $('#pal').addEventListener('pointerdown', (e) => {
       const it = e.target.closest('[data-pal]');

@@ -1071,6 +1071,20 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       A.select({ b: s.id }, { open: true }); await new Promise((r2) => setTimeout(r2, 200)); o.seg = [...document.querySelectorAll('#panel [data-bpo]')].map((x) => x.textContent).join('|');
       A.closeTab ? 0 : 0; return o;
     });
+    // full screen: Escape cancels what is being placed and the page stays full screen; where the browser leaves anyway, the next click comes back; a print leaves first
+    {
+      const fst = () => ev(() => [!!document.fullscreenElement, !!(BQ.app.S.place || BQ.app.S.connect)].join());
+      const placing = () => ev(() => { BQ.app.S.place = { type: 'gain', preset: {}, rot: 0, flip: false }; BQ.app.refresh(); document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
+      await pg.click('#fsBtn'); await pg.waitForTimeout(400); const f = [await fst()];
+      if (f[0] === 'true,false') {
+        await placing(); await pg.waitForTimeout(100); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); f.push(await fst());
+        await placing(); await pg.waitForTimeout(100); await ev(() => document.exitFullscreen()); await pg.waitForTimeout(400); f.push(await fst());
+        await pg.mouse.click(700, 420); await pg.waitForTimeout(500); f.push(await fst());
+        f.push(await ev(async () => { const pr = window.print; let at = null; window.print = () => { at = !!document.fullscreenElement; }; BQ.app.action('report'); await new Promise((r2) => setTimeout(r2, 600)); document.querySelector('#ppMake').click(); for (let i = 0; i < 80 && at === null; i++) await new Promise((r2) => setTimeout(r2, 100)); window.print = pr; BQ.report.clear(); return String(at); }));
+        ok('full screen: Escape cancels the block being placed and stays; left by the browser, the next click comes back; the report is printed out of full screen', f.join('|') === 'true,false|true,false|false,false|true,false|false', f);
+        await ev(() => { BQ.app.closeModal(); return document.fullscreenElement ? document.exitFullscreen() : null; });
+      } else ok('full screen: not available in this browser — skipped', true);
+    }
     // « Plot » on a wire: a signal already drawn stays (the button used to take it away), another one is added, hidden plots come back
     const tw = await ev(async () => {
       const A = BQ.app, m = A.S.model, keys = () => BQ.plots.sigList().map((q) => q.name).join(), wait2 = () => new Promise((r2) => setTimeout(r2, 250));
