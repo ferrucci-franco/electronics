@@ -17,7 +17,7 @@
   const li = () => ({ fr: 0, en: 1, es: 2 })[BQ.lang] || 0, tr = (x) => (Array.isArray(x) ? x[li()] : x);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const X = {
-    title: ['Données physiques', 'Physical data', 'Datos físicos'], btn: ['Données', 'Data', 'Datos'],
+    title: ['Données physiques', 'Physical data', 'Datos físicos'], btn: ['Données physiques', 'Physical data', 'Datos físicos'],
     find: ['Chercher : aluminium, ressort, R…', 'Search: aluminium, spring, R…', 'Buscar: telgopor, resorte, R…'],
     none: ['Rien avec ce nom.', 'Nothing by that name.', 'No hay nada con ese nombre.'],
     one: ['À une température', 'At one temperature', 'A una temperatura'], avg: ['Moyenne entre deux', 'Mean between two', 'Valor medio entre dos'],
@@ -333,5 +333,5 @@
     window.addEventListener('resize', () => { if (box && box.querySelector('.dplot')) plot(); });
   }
 
-  BQ.physdata = { IT, D, K, open, lineOf, limits, state: () => st, setRange: (k, v) => { st.r[k] = v; }, button: () => `<button class="tbtn dbtn" data-datos="1">${esc(t('btn'))}</button>` };
+  BQ.physdata = { IT, D, K, open, lineOf, limits, state: () => st, setRange: (k, v) => { st.r[k] = v; }, button: () => `<button class="tbtn dbtn" data-datos="1"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5.500a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2ZM4 20.500a2 2 0 0 0 2 2h13M8.500 8h6.500M8.500 12h4.500"/></svg>${esc(t('btn'))}</button>` };
 })();
