@@ -194,7 +194,13 @@
       d.W.BQ.report.clear();
     } },
     { id: 'c6', setup: async (d) => { msd(d, 1); await phase(d); }, play: async (d) => {
-      await d.step('u1', async () => { await d.click('.menub'); await d.click('#menu [data-act=unditas]'); });
+      await d.step('u1', async () => { await d.click('.menub'); await d.click('#menu [data-act=unditas]'); await d.wait(1300); });
+      // unditas opens in another tab: here, a picture of it with these curves (the guide opens no tab)
+      const u = d.D.createElement('div');
+      u.className = 'dm-und'; u.innerHTML = '<div><i></i><b>unditas.com</b></div><img alt="unditas" src="img/demo-unditas.jpg">';
+      d.D.body.appendChild(u); await d.wait(60); u.classList.add('on');
+      await d.step('u2', async () => { await d.to(() => { const r = u.querySelector('img').getBoundingClientRect(); return { x: r.left + r.width * 0.62, y: r.top + r.height * 0.3 }; }, 900); await d.wait(1600); await d.to(() => { const r = u.querySelector('img').getBoundingClientRect(); return { x: r.left + r.width * 0.62, y: r.top + r.height * 0.75 }; }, 900); await d.wait(1200); });
+      u.classList.remove('on'); await d.wait(350); u.remove();
     } },
     { id: 'c7', setup: async (d) => { msd(d, 1); await phase(d); }, play: async (d) => {
       await d.step('g1', async () => { await d.click('.menub'); await d.to('#menu [data-act=save]'); await d.wait(1500); await d.to('#menu [data-act=share]'); await d.wait(1500); });
@@ -203,7 +209,7 @@
     } }
   ];
   G.chapters = CH.map((c) => c.id);
-  G.STEPS = ['a1', 'a2', 'a3', 'a4', 'a5', 'b1', 'b2', 'b3', 'p1', 'p2', 'p3', 'f1', 'f2', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'u1', 'g1', 'g2'];
+  G.STEPS = ['a1', 'a2', 'a3', 'a4', 'a5', 'b1', 'b2', 'b3', 'p1', 'p2', 'p3', 'f1', 'f2', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'u1', 'u2', 'g1', 'g2'];
 
   // ---------------------------------------------------------------------------------------------------
   // The window

@@ -1133,6 +1133,10 @@ html.dark .dm-cap{background:#f3c13c; box-shadow:0 2px 0 rgba(90,62,0,.5), 0 8px
 html.demo #report.rp-show{display:flex; flex-direction:column; align-items:center; gap:18px; position:fixed; inset:0; z-index:90; overflow:auto; padding:22px 0; background:#5d6472}
 html.demo #report.rp-show .rp-page{flex:none; box-shadow:0 4px 22px rgba(0,0,0,.35)}
 html.demo #toast{font-size:17px}
+.dm-und{position:fixed; inset:26px 40px; z-index:95; display:flex; flex-direction:column; border-radius:12px; overflow:hidden; background:#fff; box-shadow:0 18px 60px rgba(10,20,50,.5), 0 0 0 1px rgba(10,20,50,.2); opacity:0; transform:translateY(18px) scale(.97); transition:opacity .3s, transform .3s}
+.dm-und.on{opacity:1; transform:none}
+.dm-und > div{flex:none; display:flex; align-items:center; gap:9px; padding:7px 14px; background:#e9edf3; color:#27324a; font-size:13.5px} .dm-und > div i{width:10px; height:10px; border-radius:50%; background:#34a853}
+.dm-und img{flex:1; min-height:0; width:100%; object-fit:cover; object-position:top left; background:#fff}
 
 /* ---------------------------------------------------------------------------------------------------
    Special sources (js/envwin.js): the window where the weather and the energy of a site are set, and what

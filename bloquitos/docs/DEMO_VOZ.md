@@ -12,7 +12,7 @@ bloquitos/audio/demo/es/a1.mp3
 
 Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `audio/demo/manifest.json`) y publicar. Una frase sin grabación se muestra como subtítulo durante el tiempo de lectura; con grabación, el paso dura lo que dura la voz. Conviene grabar sin silencio largo al principio ni al final, voz sola, MP3 mono de 64 a 96 kbit/s.
 
-## Français — 0 de 22 grabadas
+## Français — 0 de 23 grabadas
 
 **1. Blocs et fils**
 
@@ -51,13 +51,14 @@ Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `a
 **6. unditas**
 
 - `u1.mp3` — Pour analyser les courbes plus loin, « Ouvrir dans unditas » les envoie à unditas.com, dans un autre onglet, prêtes à être mesurées et comparées.
+- `u2.mp3` — Dans unditas, les courbes arrivent avec leurs noms et leurs unités. On peut y poser des curseurs, comparer des signaux et faire d'autres analyses.
 
 **7. Enregistrer**
 
 - `g1.mp3` — « Enregistrer » télécharge le schéma dans un fichier. « Partager par lien » donne un lien et un code QR pour le passer à quelqu'un.
 - `g2.mp3` — Tout ce que vous faites est gardé tout seul dans ce navigateur. À vous de jouer.
 
-## English — 0 de 22 grabadas
+## English — 0 de 23 grabadas
 
 **1. Blocks and wires**
 
@@ -96,13 +97,14 @@ Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `a
 **6. unditas**
 
 - `u1.mp3` — To analyse the curves further, “Open in unditas” sends them to unditas.com, in another tab, ready to be measured and compared.
+- `u2.mp3` — In unditas the curves arrive with their names and their units. There you can place cursors, compare signals and run other analyses.
 
 **7. Save**
 
 - `g1.mp3` — “Save” downloads the diagram as a file. “Share by link” gives a link and a QR code to pass it on.
 - `g2.mp3` — Everything you do is kept by itself in this browser. Now it is your turn.
 
-## Español — 0 de 22 grabadas
+## Español — 0 de 23 grabadas
 
 **1. Bloques y cables**
 
@@ -141,6 +143,7 @@ Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `a
 **6. unditas**
 
 - `u1.mp3` — Para analizar más las curvas, «Abrir en unditas» las envía a unditas.com, en otra pestaña, listas para medir y comparar.
+- `u2.mp3` — En unditas, las curvas llegan con sus nombres y sus unidades. Allí se pueden poner cursores, comparar señales y hacer otros análisis.
 
 **7. Guardar**
 

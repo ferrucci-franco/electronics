@@ -1454,7 +1454,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   cables, el ejemplo, parámetros y barrido, plano de fase, informe PDF con notas, unditas, guardar y compartir), pausa
   (botón, clic en el marco o barra espaciadora), Esc cierra. Cada frase es un subtítulo y, si existe su grabación
   (`audio/demo/<idioma>/<paso>.mp3`, lista en `audio/demo/manifest.json` hecha por `node tools/demo-voice.js`, que también
-  escribe `docs/DEMO_VOZ.md` con las frases a grabar), se dice en voz alta y el paso dura lo que dura la voz. Una voz sintética (`tools/demo-voice-gen.py`, modelo Kokoro) se publicó el 30/12 y se quitó el mismo día: Franco la
+  escribe `docs/DEMO_VOZ.md` con las frases a grabar), se dice en voz alta y el paso dura lo que dura la voz. El 30/12 Franco pidió además: el subtítulo en ámbar como en unditas y con una entrada difuminada («el usuario no se da
+  cuenta cuando cambia el texto»); dos pestañas para mostrar «Varios esquemas» en el PDF; y una captura real de unditas con
+  las curvas importadas (`img/demo-unditas.jpg`, sacada de su app de escritorio con el CSV de masa-resorte, c = 1), que la guía
+  muestra como si fuera la pestaña nueva. Son 23 frases. Una voz sintética (`tools/demo-voice-gen.py`, modelo Kokoro) se publicó el 30/12 y se quitó el mismo día: Franco la
   encontró «muy robótica» y prefiere generarla él con otra herramienta (las frases y un prompt listo: `docs/DEMO_VOZ.md`).
   Mientras no haya grabaciones, la guía solo muestra los subtítulos. En iPhone los capítulos 3 y 4 fallaban (visto por
   Franco, no reproducido en Chromium): el guion ya no usa `scrollIntoView` ni `focus()` con desplazamiento, que podían
