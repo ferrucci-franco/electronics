@@ -1162,6 +1162,12 @@ puntos para tracés y exportes.
   no abre la pestaña o si unditas no puede abrir el archivo, una ventana lo dice y ofrece el CSV como antes.
   Los mensajes y el lado de unditas: `docs/open-from-another-app.md` en `timeseries-explorer`. Sin probar en un
   iPhone real: Safari puede dormir la pestaña de Bloquitos en cuanto unditas pasa al frente.
+  **Una sola pestaña de unditas para Bloquitos y el simulador de circuitos** (30/12/2026, pedido de Franco: «¿no
+  podemos hacer que verifiquen si no hay una instancia en otra pestaña?»): un navegador solo deja encontrar una
+  pestaña desde la página que la abrió, así que esa página queda anotada (`localStorage`) y la otra le pregunta por
+  `BroadcastChannel`; si responde, hace de intermediaria. Si no responde en 0,4 s (se cerró, o el navegador la
+  durmió), se abre una pestaña nueva. Límites: un unditas abierto a mano no se detecta, y el navegador no permite
+  traer al frente la pestaña desde la otra app (comprobado en Chromium): una ventana dice dónde están las curvas.
 
 ## 13. Validación
 
@@ -1516,7 +1522,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
 - **Tests**: `tests/engine.test.js` (178 verificaciones contra soluciones exactas), `tests/examples.test.js`
   (ejemplos en los tres idiomas y textos de la interfaz), `tests/stamp.test.js` (22: versión escrita en la
   copia publicada y decisión del aviso), `tests/ui.check.js` (425 verificaciones con ratón,
-  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/csv.test.js` (39), `tests/unditas.test.js` (25), `tests/router.test.js` (12), `tests/layout.check.js` (141 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
+  teclado y dedo simulado en un navegador), `tests/cursors.test.js` (19), `tests/ssforms.test.js` (30), `tests/newblocks.test.js` (148), `tests/stiff.test.js` (28), `tests/csv.test.js` (39), `tests/unditas.test.js` (30), `tests/router.test.js` (12), `tests/layout.check.js` (141 pantallas × 5 tamaños × 3 idiomas). Los cuatro corren
   en `deploy-pages.yml` antes de publicar: una falla de los dos primeros **detiene** la publicación; los dos
   de navegador, nuevos, por ahora solo **avisan** (`continue-on-error`), hasta verlos pasar varias veces en la CI.
   Desde el 26/12/2026 corren **en paralelo** (pedido de Franco: «separa los tests como en unditas»): un trabajo

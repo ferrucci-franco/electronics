@@ -293,6 +293,8 @@
     m_unditas: ['Ouvrir dans unditas', 'Open in unditas', 'Abrir en unditas'],
     und_wait: ['Envoi des courbes à unditas…', 'Sending the curves to unditas…', 'Enviando las curvas a unditas…'],
     und_ok: ['Courbes ouvertes dans unditas : {0}', 'Curves opened in unditas: {0}', 'Curvas abiertas en unditas: {0}'],
+    und_there: ['Courbes ouvertes dans l\'onglet d\'unditas déjà ouvert : {0}', 'Curves opened in the unditas tab that was already open: {0}', 'Curvas abiertas en la pestaña de unditas que ya estaba abierta: {0}'],
+    und_goto: ['Le navigateur ne permet pas d\'afficher cet onglet depuis ici : cherchez-le parmi vos onglets.', 'The browser does not allow showing that tab from here: look for it among your tabs.', 'El navegador no permite mostrar esa pestaña desde aquí: búsquela entre sus pestañas.'],
     und_silent: ['unditas n\'a pas répondu.', 'unditas did not answer.', 'unditas no respondió.'],
     und_blocked: ['Le navigateur a refusé d\'ouvrir unditas.', 'The browser refused to open unditas.', 'El navegador se negó a abrir unditas.'],
     und_error: ['unditas n\'a pas pu ouvrir les courbes.', 'unditas could not open the curves.', 'unditas no pudo abrir las curvas.'],

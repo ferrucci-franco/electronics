@@ -948,6 +948,7 @@ const SCREENS = [
     const n = await pg.evaluate(() => { DCS.app.ui.cursors.toggle(false); window.__op = 0; const o = window.open; window.open = () => { window.__op++; return null; }; DCS.app.ui.menuAct.unditas(); const before = window.__op, say = document.querySelector('#mbox').textContent; document.querySelector('#mbox [data-act=undgo]').click(); const after = window.__op; window.open = o; const no = !!document.querySelector('#mbox [data-act=undcsv]'); DCS.app.ui.menuAct.unditas(); return [before, after, /RC/.test(say), no]; });
     if (n.join() !== '0,1,true,true') throw new Error('the window, then the tab: ' + n);
   }, '#mbox'],
+  ['unditas, already open in another tab', async (pg) => { await load(pg, scope([['C1', 'v']])); await pg.waitForTimeout(300); await pg.evaluate(() => BQ.unditas.elsewhere('Filtre_RC_passe-bas_sweep.csv')); }, '#mbox'],
   ['unditas refused by the browser', async (pg) => {
     await load(pg, scope([['C1', 'v']])); await pg.waitForTimeout(400);
     await pg.evaluate(() => { DCS.app.ui.cursors.toggle(false); const o = window.open; window.open = () => null; DCS.app.ui.menuAct.unditas(); window.open = o; });
@@ -1071,13 +1072,13 @@ const SCREENS = [
   // (two outputs drawn onto the wire of a 2-bit input: the fault card offers the splitter; pressed, it is put in)
   ['digital fault with its repair', async (pg) => {
     await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'digital' }), { fit: true }); a.ui.showTab('results', true); }, JOIN);
-    if (!await pg.evaluate(() => { const b = document.querySelector('#side .issue-fix .btn'); return !!b && b.checkVisibility(); })) throw new Error('no repair button on the fault card');
+    if (!await pg.evaluate(() => { return [...document.querySelectorAll('#side .issue-fix .btn')].some((b) => b.checkVisibility()); })) throw new Error('no repair button on the fault card');
   }, '#side'],
   // (the first wire of a bus, one bit drawn to a 2-bit input: the same offer, on the card of the width)
   ['digital fault, first wire of a bus', async (pg) => {
     const spec = { c: JOIN.c, w: JOIN.w.filter((p, i) => i !== 2) };
     await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'digital' }), { fit: true }); a.ui.showTab('results', true); }, spec);
-    if (!await pg.evaluate(() => { const b = document.querySelector('#side .issue-fix .btn'); return !!b && b.checkVisibility(); })) throw new Error('no repair button on the fault card');
+    if (!await pg.evaluate(() => { return [...document.querySelectorAll('#side .issue-fix .btn')].some((b) => b.checkVisibility()); })) throw new Error('no repair button on the fault card');
     const left = await pg.evaluate(() => { const a = DCS.app; a.issues().find(i => i.fix).fix.run(); const c = a.circuit.comps.find(c => c.type === 'dsplit'); return a.issues().map(i => i.text).join(' / ') + (c && c.props.ranges === '0, 1' ? '' : ' (no splitter)'); });
     if (left) throw new Error('splitter not put in: ' + left);
   }, 'body'],

@@ -1317,7 +1317,45 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await un.evaluate(() => { window.mode = 'deaf'; }); await pg.click('.simtab [data-act=unditas]'); await wait(300);
     await ev(() => { const p = BQ.unditas.pending(); window.postMessage({ type: 'unditas:loaded', id: p.id, name: 'x.csv' }, '*'); }); await wait(200);
     ok('an answer that does not come from the tab of unditas is not listened to', await ev(() => BQ.unditas.pending().phase) === 'wait');
-    await un.close();
+    // the circuit simulator, in a tab of its own: its curves go to the tab of unditas that Bloquitos opened
+    {
+      await un.evaluate(() => { window.mode = ''; opener.postMessage({ type: 'unditas:ready', v: 1 }, '*'); }); await wait(300);     // (what was still to be sent goes)
+      await un.evaluate(() => { window.got = []; });
+      const DCS = path.join(ROOT, '..', 'circuit-simulator');
+      await ctx.route(URL + 'circuit-simulator/**', (r) => { const f = path.join(DCS, new globalThis.URL(r.request().url()).pathname.slice(19) || 'index.html'); return fs.existsSync(f) ? r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }) : r.fulfill({ status: 404 }); });
+      const sim = await ctx.newPage(), said = () => sim.evaluate(() => { const m = document.querySelector('#mbox [data-und]'); return m ? m.dataset.und : ''; });
+      sim.on('pageerror', (e) => errors.push('simulator: ' + e.message));
+      await sim.goto(URL + 'circuit-simulator/'); await sim.waitForFunction(() => window.BQ && BQ.unditas && DCS.app && DCS.app.toast);
+      // (a real click: a browser opens a tab only then, and it must still do so once the other page did not answer)
+      const send = async (name, p = sim) => {
+        await p.evaluate((name) => { BQ.app.closeModal(); const b = document.createElement('button'); b.id = 'tsend'; b.style.cssText = 'position:fixed;left:0;top:0;width:60px;height:60px;z-index:99999'; b.onclick = () => { b.remove(); BQ.unditas.send({ name, text: 't\r\n0' }); }; document.body.appendChild(b); }, name);
+        await p.click('#tsend');
+      };
+      const files = () => un.evaluate(() => window.got.filter((g) => g.type === 'unditas:open').map((g) => g.name));
+      const n0 = ctx.pages().length;
+      await send('one.csv'); await sim.waitForSelector('#mbox [data-und=there]', { timeout: 5000 }).catch(() => {});
+      ok('from the circuit simulator: the tab of unditas opened by Bloquitos gets the file, no other tab opens', (await files()).join() === 'one.csv' && ctx.pages().length === n0 && await un.evaluate(() => window.mark) === 1, await files());
+      ok('… and a window says where the curves are', (await said()) === 'there' && /one\.csv/.test(await sim.evaluate(() => document.querySelector('#mbox').textContent)), await said());
+      ok('… Bloquitos says nothing of a file that is not its own', !/one\.csv/.test(await toast()), await toast());
+      await un.evaluate(() => { window.mode = 'refuse'; }); await send('bad.csv'); await wait(500);
+      ok('… unditas cannot open it: said in the simulator', (await said()) === 'error', await said());
+      // Bloquitos loaded again: its tab of unditas is found again by its name
+      await un.evaluate(() => { window.mode = ''; window.got = []; });
+      await pg.reload(); await pg.waitForFunction(() => window.BQ && BQ.unditas && BQ.app && BQ.app.S); await wait(300);
+      await send('two.csv'); await wait(900);
+      ok('Bloquitos loaded again: its tab of unditas still gets the file', (await files()).join() === 'two.csv' && ctx.pages().length === n0, [await files(), ctx.pages().length - n0]);
+      // the tab of unditas is closed: the simulator opens one, and it is then the one that Bloquitos goes through
+      await un.close();
+      const [un2] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), send('three.csv')]); await wait(700);
+      ok('unditas closed: the simulator opens a tab, once', ctx.pages().length === n0 && un2.url() === 'https://www.unditas.com/#receive' && (await un2.evaluate(() => window.got.map((g) => g.name))).join() === 'three.csv');
+      await send('four.csv', pg); await wait(700);
+      ok('… and Bloquitos uses that one', ctx.pages().length === n0 && (await un2.evaluate(() => window.got.map((g) => g.name).filter(Boolean))).join() === 'three.csv,four.csv' && /four\.csv/.test(await box()), await box());
+      // the simulator is closed: nobody answers, and Bloquitos opens its own tab
+      await sim.close(); await ev(() => BQ.app.closeModal());
+      const [un3] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), send('five.csv', pg)]); await wait(700);
+      ok('nobody answers: a tab is opened as usual', (await un3.evaluate(() => window.got.map((g) => g.name))).join() === 'five.csv');
+      await un2.close(); await un3.close();
+    }
     // the browser refuses the tab
     await ev(() => { const o = window.open; window.open = () => null; BQ.app.action('unditas'); window.open = o; }); await wait(150);
     ok('the browser refuses the tab: said, with the CSV', /Le navigateur a refusé d'ouvrir unditas\./.test(await box()) && await ev(() => BQ.unditas.pending()) === null, await box());

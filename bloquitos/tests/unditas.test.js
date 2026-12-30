@@ -43,5 +43,12 @@ for (const type of ['unditas:received', 'unditas:loaded', 'unditas:error']) ok('
 ok('a message of a kind not known: nothing', same(step(wait, { type: 'unditas:later', id: 'a1' }), { p: wait, do: [] }));
 ok('twenty seconds before saying that unditas does not answer', U.SILENT_MS === 20000);
 
+// where a file goes: the tab this page opened, or the page that opened unditas last is asked
+ok('no unditas anywhere: a tab is opened', U.route(false, null, 'me') === 'open');
+ok('this page has its tab: used, whoever else has one', U.route(true, 'other', 'me') === 'open' && U.route(true, 'me', 'me') === 'open');
+ok('another page has it: asked first', U.route(false, 'other', 'me') === 'ask');
+ok('this page had it, and was loaded again: found by its name', U.route(false, 'me', 'me') === 'open');
+ok('asked for less than a second: the click still allows a new tab after that', U.ASK_MS < 1000);
+
 console.log(fails ? fails + ' FAILED of ' + count : 'unditas: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);
