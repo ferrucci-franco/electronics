@@ -881,17 +881,10 @@
       // docked: open at start unless it was hidden
       const syncDock = () => {
         if (ui.isDocked() && app.LS.get('dcs.dockOpen') !== '0') side.classList.add('open');
-        // (the button at the top: a wider panel when docked, the full height of the screen for the sheet)
-        const mb = $('sheetMax'), k = ui.isDocked() ? 'dock_wider' : 'sheet_max';
-        mb.dataset.i18nTitle = k; mb.title = app.tp(k); mb.setAttribute('aria-label', mb.title);
       };
       syncDock();
       ui.syncDock = syncDock;
       (DOCK.addEventListener ? DOCK.addEventListener('change', syncDock) : DOCK.addListener(syncDock));
-      ui.dockToggleMax = function () {
-        const maxed = side.classList.toggle('maxed');
-        setW(maxed ? maxW() : (w ? Math.min(maxW(), w) : 0));
-      };
       let d = null;
       const h = $('dockHandle');
       h.addEventListener('pointerdown', (e) => {
@@ -1068,7 +1061,6 @@
       const keep = (h) => { frac = h / window.innerHeight; app.LS.set('dcs.sheetFrac', String(frac)); };
       $('sheetMax').addEventListener('click', (e) => {
         e.stopPropagation();
-        if (ui.isDocked()) { ui.dockToggleMax(); return; }
         if (side.classList.contains('maxed')) { setH(before > 0 ? before : 0); if (before > 0) keep(before); else { frac = 0; app.LS.set('dcs.sheetFrac', ''); } }
         else { before = frac ? side.offsetHeight : 0; setH(maxH()); keep(maxH()); }
       });

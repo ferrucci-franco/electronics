@@ -908,13 +908,13 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
   html.layout-mobile .dock-handle{display:flex; align-items:center; justify-content:center; position:absolute; left:-11px; top:0; bottom:0; width:20px; cursor:ew-resize; touch-action:none; z-index:3}
   html.layout-mobile .dock-handle span{width:6px; height:52px; border-radius:3px; background:var(--muted); opacity:.45}
   html.layout-mobile .dock-handle:hover span, html.layout-mobile .side.dragging .dock-handle span{opacity:.85; background:var(--accent)}
-  /* one row at the top of the panel: the tab control and the « wider » button. The header has the button that hides it. */
+  /* one row at the top of the panel: the tab control and the cross that closes it, as in Bloquitos (its left edge makes it wider) */
   html.layout-mobile .sheet-grip{position:absolute; top:0; right:0; width:0; height:0; min-height:0; padding:0; cursor:default}
-  html.layout-mobile .sheet-grip > span, html.layout-mobile #sheetClose, html.layout-mobile .sheet-btn{display:none}
-  html.layout-mobile .sheet-max{top:10px; right:10px; width:36px; height:38px; border-radius:10px; color:var(--muted)}
-  html.layout-mobile .sheet-max:hover{color:var(--accent); background:var(--btn-hover)}
-  html.layout-mobile .sheet-max svg{display:none !important}
-  html.layout-mobile .side:not(.maxed) .sheet-max .i-wide, html.layout-mobile .side.maxed .sheet-max .i-narrow{display:block !important}
+  html.layout-mobile .sheet-grip > span, html.layout-mobile .sheet-max, html.layout-mobile .sheet-btn{display:none}
+  html.layout-mobile #sheetClose{top:10px; right:10px; width:36px; height:38px; border-radius:10px; color:var(--muted)}
+  html.layout-mobile #sheetClose:hover{color:var(--accent); background:var(--btn-hover)}
+  html.layout-mobile #sheetClose .i-down{display:none}
+  html.layout-mobile #sheetClose .i-x{display:block}
   html.layout-mobile .side .tabs{margin:10px 54px 8px 10px; touch-action:auto}
   html.layout-mobile .side .copyright{padding:6px 12px}
   html.layout-mobile .app-header > .layctl{display:inline-flex}
@@ -945,7 +945,7 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
 .stage.plots-fixed > .monitor:not(.max) .mon-head{cursor:default; touch-action:auto}
 .plot-dock .mon-head{cursor:default}
 .plot-dock.dragging .dock-handle span{opacity:.85; background:var(--accent)}
-.sheet-max .i-wide, .sheet-max .i-narrow{display:none}
+#sheetClose .i-x{display:none}
 /* wide screen: the examples, the languages, the theme and the full screen in the header itself; the names of the
    buttons and of the tools */
 @media (min-width:1100px) and (min-height:521px){
