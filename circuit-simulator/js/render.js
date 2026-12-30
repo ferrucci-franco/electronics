@@ -321,14 +321,12 @@
     if (st.grid && s >= 7) {
       const x0 = Math.floor(-view.ox / s), x1 = Math.ceil((this.w - view.ox) / s);
       const y0 = Math.floor(-view.oy / s), y1 = Math.ceil((this.h - view.oy) / s);
-      const step = s < 12 ? 2 : 1;
+      const step = s < 14 ? 2 : 1;
       ctx.fillStyle = col.grid;
-      const r = Math.max(0.8, Math.min(1.6, s / 18));
+      const r = Math.max(1.5, Math.min(2.6, s * step * 0.1));      // (all alike, as the dots of Bloquitos)
       for (let x = Math.floor(x0 / step) * step; x <= x1; x += step) {
         for (let y = Math.floor(y0 / step) * step; y <= y1; y += step) {
-          const big = (x % 5 === 0 && y % 5 === 0);
-          const rr = big ? r * 1.5 : r;
-          ctx.fillRect(x * s + view.ox - rr / 2, y * s + view.oy - rr / 2, rr, rr);
+          ctx.fillRect(x * s + view.ox - r / 2, y * s + view.oy - r / 2, r, r);
         }
       }
     }

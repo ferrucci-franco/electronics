@@ -65,12 +65,12 @@
   </header>
 
   <aside class="panel pal-wrap" id="palWrap">
+  <div class="pal-kind" id="palKind" role="group">
+    <button type="button" data-kind="analog"><svg viewBox="0 0 24 24"><path d="M2 12c2.5-9 5-9 7.5 0s5 9 7.5 0 2.5-6 5-6"/></svg><span class="kl" data-i18n="kind_a">Analog</span><span class="ks" data-i18n="kind_a_s">Analog</span></button>
+    <button type="button" data-kind="digital"><svg viewBox="0 0 24 24"><path d="M2 17h5V7h5v10h5V7h5"/></svg><span class="kl" data-i18n="kind_d">Digital</span><span class="ks" data-i18n="kind_d_s">Digital</span></button>
+    <button type="button" data-kind="power"><svg viewBox="0 0 24 24"><path d="M13.5 2 5 13.5h6.5L10 22l9-12h-6.5z"/></svg><span class="kl" data-i18n="kind_p">AC power</span><span class="ks" data-i18n="kind_p_s">AC</span></button>
+  </div>
   <div class="palette" id="palette">
-    <div class="pal-kind" id="palKind" role="group">
-      <button type="button" data-kind="analog"><svg viewBox="0 0 24 24"><path d="M2 12c2.5-9 5-9 7.5 0s5 9 7.5 0 2.5-6 5-6"/></svg><span class="kl" data-i18n="kind_a">Analog</span><span class="ks" data-i18n="kind_a_s">Analog</span></button>
-      <button type="button" data-kind="digital"><svg viewBox="0 0 24 24"><path d="M2 17h5V7h5v10h5V7h5"/></svg><span class="kl" data-i18n="kind_d">Digital</span><span class="ks" data-i18n="kind_d_s">Digital</span></button>
-      <button type="button" data-kind="power"><svg viewBox="0 0 24 24"><path d="M13.5 2 5 13.5h6.5L10 22l9-12h-6.5z"/></svg><span class="kl" data-i18n="kind_p">AC power</span><span class="ks" data-i18n="kind_p_s">AC</span></button>
-    </div>
     <div class="pal-tools" id="palTools">
       <button type="button" class="tool" data-tool="select"><svg viewBox="0 0 24 24"><path d="M5 3l13 7.5-5.8 1.4L9.5 18z"/></svg><span data-i18n="tool_select">Select</span></button>
       <button type="button" class="tool" data-tool="wire"><svg viewBox="0 0 24 24"><path d="M3 18h7V6h11"/><circle cx="3" cy="18" r="1.6" fill="currentColor"/><circle cx="21" cy="6" r="1.6" fill="currentColor"/></svg><span data-i18n="tool_wire">Wire</span></button>

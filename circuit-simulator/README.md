@@ -253,6 +253,7 @@ Código: `js/ai.js` (botón, ventanas, lo que se copia), `js/reader.js` (leer, c
 - **Pestañas**: botón derecho, o medio segundo con el dedo (el iPhone no envía «contextmenu»), abren su menú: Renombrar, Duplicar, Cerrar, Cerrar las otras, Cerrar todas. Con el dedo el nombre no se corta: pasa a otra línea, y en un teléfono vertical las pestañas tienen su propia fila.
 - **Barra de componentes**: la lupa y el botón que la oculta están fijos en su extremo (no se van al desplazar la tira). Oculta, deja una línea fina con el mismo botón; se recuerda (`dcs.palOff`).
 - **Teclado** (`js/keys.js`): **«?»** muestra la lista de atajos (también en el menú); **espacio**, apretado y soltado, muestra todo el circuito; mantenido, el botón izquierdo desplaza la vista.
+- **Marco como el de Bloquitos** (pedido de Franco, 29/12/2026): nada de rectángulos redondeados separados. El encabezado, el circuito, las gráficas, el panel y la barra de componentes van de borde a borde, con una línea fina entre ellos. Todo está en el último bloque de `css/style.css`. El tipo de hoja (`#palKind`) queda fijo a la izquierda de la tira y no se desplaza con ella.
 - **Zoom de la página**: dos dedos nunca amplían la página en teléfono o tableta (`js/nozoom.js`, el mismo archivo que en Bloquitos); amplían el circuito.
 - **Archivos exportados**: en un teléfono o tableta van al menú de compartir; en una computadora se descargan (`js/share-export.js`, copia de `.claude/skills/plot-interactions/assets/`). Llevan el nombre de la pestaña.
 

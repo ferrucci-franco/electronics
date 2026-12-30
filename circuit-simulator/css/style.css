@@ -1,9 +1,10 @@
 :root{
-  --bg:#ffffff; --fg:#0f1222; --muted:#5a6275; --card:#eef4ff; --border:#d7e2f4; --link:#0b6cff; --accent:#2f6fde;
-  --paper:#ffffff; --panel:#f6f8fc; --btn:#ffffff; --btn-hover:#e6eefc;
+  --accent-fg:#ffffff;
+  --bg:#ffffff; --fg:#0f1222; --muted:#5a6275; --card:#eef4ff; --border:#d9e2f1; --link:#0b6cff; --accent:#2f6fde;
+  --paper:#ffffff; --panel:#ffffff; --btn:#ffffff; --btn-hover:#e6eefc;
   --mi-a:#7c3aed; --mi-c:#15934b; --mi-d:#c2680a;      /* the icons of the menus, by family (learning, sharing, tools) */
   --scroll-track:#e4ebf7; --scroll-thumb:#7f96c0;
-  --canvas:#ffffff; --grid-dot:#c3cee3; --sym:#1b2236; --wire:#2b3450; --sel:#0b6cff; --hover:#6d9cff;
+  --canvas:#fbfcff; --grid-dot:#c5cfe2; --sym:#1b2236; --wire:#2b3450; --sel:#0b6cff; --hover:#6d9cff;
   --c-volt:#c92a2a; --c-cur:#1864ab; --c-pabs:#c4540b; --c-pgen:#2b8a3e; --c-port:#9c36b5; --c-dot:#f08c00;
   --c-vpos:#e03131; --c-vneg:#1c7ed6; --c-err:#e03131; --d-hi:#0fcf58; --d-lo:#145f33; --c-don:#1f9d55; --c-dmid:#c98500; --c-doff:#d9480f;
   --tag-bg:#ffffff; --meter-bg:#13212f; --meter-fg:#8ff0a4;
@@ -12,11 +13,12 @@
   --shadow:0 6px 20px rgba(20,30,60,.12);
 }
 html.dark{
+  --accent-fg:#08101f;
   --bg:#0b0e15; --fg:#eaf0ff; --muted:#a9b1c6; --card:#151d30; --border:#27324f; --link:#8ab4ff; --accent:#6d9cff;
-  --paper:#111624; --panel:#0f1524; --btn:#151d30; --btn-hover:#1d2742;
+  --paper:#111624; --panel:#111624; --btn:#151d30; --btn-hover:#1d2742;
   --mi-a:#b79bff; --mi-c:#4ade80; --mi-d:#f6a94a;
   --scroll-track:#131b2e; --scroll-thumb:#5b719c;
-  --canvas:#0f1422; --grid-dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --sel:#6d9cff; --hover:#6d9cff;
+  --canvas:#0e1321; --grid-dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --sel:#6d9cff; --hover:#6d9cff;
   --c-volt:#ff8787; --c-cur:#74c0fc; --c-pabs:#ffa94d; --c-pgen:#69db7c; --c-port:#da77f2; --c-dot:#ffd43b;
   --c-vpos:#ff6b6b; --c-vneg:#4dabf7; --c-err:#ff6b6b; --d-hi:#5cff95; --d-lo:#176337; --c-don:#3bbf74; --c-dmid:#f5b82e; --c-doff:#ff8a5c;
   --tag-bg:#151d30; --meter-bg:#060b12; --meter-fg:#8ff0a4;
@@ -76,7 +78,7 @@ canvas:focus{outline:none}
 #tabMenu button.on{font-weight:700; color:var(--accent)}
 .ctabs::-webkit-scrollbar{display:none}
 .app-header .ctab{flex:none; display:inline-flex; align-items:center; gap:2px; max-width:260px; min-height:34px; padding:4px 6px 4px 14px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--fg); font-size:14px; font-weight:600; cursor:pointer}
-.app-header .ctab.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.app-header .ctab.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
 .ctab-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .app-header .ctab-x{border:0; background:transparent; color:inherit; padding:0; min-height:0; width:20px; height:20px; border-radius:6px; font-size:15px; line-height:1; opacity:.6; display:grid; place-items:center}
 .app-header .ctab-x:hover{opacity:1; background:rgba(127,127,127,.25); filter:none}
@@ -89,7 +91,7 @@ canvas:focus{outline:none}
 .seg{display:flex; border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--card)}
 .app-header .seg button, .seg button{border:0; border-radius:0; background:transparent; color:var(--muted); padding:6px 10px; font-size:13px; font-weight:600; min-height:32px; cursor:pointer}
 .seg button + button{border-left:1px solid var(--border)}
-.seg button.active{background:var(--accent); color:#fff}
+.seg button.active{background:var(--accent); color:var(--accent-fg)}
 #themeBtn{font-size:16px; line-height:1}
 
 /* palette */
@@ -137,7 +139,7 @@ html.dark{--wave-run:#69db7c; --wave-run-bg:#13301d; --wave-stop:#ffb347; --wave
 .sim-reset:hover, .sim-speed:hover{color:var(--fg)}
 .sim-mode{padding:2px; gap:2px; cursor:default}
 .sim-mode button{border:0; background:none; font:inherit; color:inherit; cursor:pointer; padding:4px 10px; border-radius:999px; min-height:26px}
-.sim-mode button.on{background:var(--accent); color:#fff}
+.sim-mode button.on{background:var(--accent); color:var(--accent-fg)}
 .sim-speed{min-width:44px; justify-content:center; font-variant-numeric:tabular-nums}
 .sim-time{cursor:default; font-variant-numeric:tabular-nums; font-weight:500; color:var(--fg); min-width:104px; justify-content:center}
 html.layout-mobile .sim-mode button{padding:5px 9px; min-height:28px}
@@ -207,7 +209,7 @@ select option{color:var(--fg); background:var(--bg)}
 .btnrow{display:flex; gap:6px; flex-wrap:wrap}
 .btn{border:1px solid var(--border); background:var(--card); border-radius:10px; padding:7px 10px; font-size:13.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; min-height:36px}
 .btn:hover{filter:brightness(.96)}
-.btn.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
+.btn.primary{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
 .btn.warn{color:var(--c-err)}
 table.res{width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums}
 table.res th{font-weight:600; color:var(--muted); text-align:right; padding:4px 4px; border-bottom:1px solid var(--border)}
@@ -264,7 +266,7 @@ table.res .v{color:var(--c-volt)} table.res .i{color:var(--c-cur)} table.res .pa
 .mmenu .mpair .mi{width:26px}
 .mmenu .mrow{display:flex; gap:4px; padding:4px}
 .mmenu .mrow button{flex:1 1 0; justify-content:center; padding:8px 4px; border:1px solid var(--border)}
-.mmenu .mrow button.on{background:var(--accent); color:#fff}
+.mmenu .mrow button.on{background:var(--accent); color:var(--accent-fg)}
 @media (min-width:1100px) and (min-height:521px){ .mmenu .onlynarrow{display:none} }
 @media (hover:none){ .mmenu.tabm .mit{min-height:44px} }
 /* a phone held upright: a sheet that comes up from the bottom, large tiles under the thumb; the page behind dimmed */
@@ -281,7 +283,7 @@ html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
 .msheet .mslangs button{min-width:50px; min-height:40px; padding:0 10px; border-radius:0; justify-content:center; font-weight:600}
 .msheet .mslangs button + button{border-left:1px solid var(--border)}
 @media (max-width:359px){ .msheet .mshead{gap:5px; padding-left:8px; padding-right:8px} .msheet .mslangs button{min-width:42px; padding:0 6px} }
-.msheet .mslangs button.on{background:var(--accent); color:#fff}
+.msheet .mslangs button.on{background:var(--accent); color:var(--accent-fg)}
 .msheet .msth, .msheet .msx{min-width:44px; min-height:40px; padding:0; border:1px solid var(--border); border-radius:11px; justify-content:center}
 .msheet .msx{margin-left:auto; font-size:16px; color:var(--muted)}
 .msheet .msbody{flex:1 1 auto; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; display:flex; flex-direction:column; gap:7px; padding:1px 12px 10px}
@@ -305,7 +307,7 @@ html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
 /* the header: where the plots stand, whether the panel shows. Each button is a small picture of the window; the part it
    stands for is a patch of its colour, full when it shows, pale when it is put away. */
 .layctl{flex:none; display:inline-flex; gap:4px}
-.app-header .layctl button{--c:var(--accent); border:1px dashed var(--border); border-radius:9px; background:var(--card); width:50px; min-height:36px; padding:0; justify-content:center}
+.app-header .layctl button{--c:var(--accent); border:1px solid var(--border); border-radius:9px; background:var(--card); width:50px; min-height:36px; padding:0; justify-content:center}
 .app-header .layctl button.lq{--c:var(--pan)}
 .app-header .layctl button.on{border:1px solid var(--c); background:color-mix(in srgb, var(--c) 12%, var(--card))}
 .layctl svg{width:34px; height:24px}
@@ -314,7 +316,7 @@ html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
 .layctl svg .gl{fill:none; stroke:var(--c); stroke-width:1.6}
 .layctl button.on svg .fr{stroke:var(--c)}
 .layctl button.on svg .rg{fill:var(--c)}
-.layctl button.on svg .gl{stroke:#fff}
+.layctl button.on svg .gl{stroke:var(--accent-fg)}
 @media (hover:hover){ .app-header .layctl button:hover{border-color:var(--c); filter:none} }
 /* the list of the keyboard shortcuts (js/keys.js) */
 .keysbox h4{margin:12px 0 6px; font-size:15px}
@@ -347,7 +349,7 @@ kbd{display:inline-block; min-width:24px; padding:2px 7px; border:1px solid var(
 .ex-nav{display:flex; flex-direction:column; gap:3px; overflow:auto; min-height:0; padding-right:12px; border-right:1px solid var(--border)}
 .ex-nav button{display:flex; align-items:center; gap:9px; text-align:left; border:0; background:transparent; color:var(--fg); border-radius:10px; padding:8px 10px; font:inherit; font-size:14px; cursor:pointer; min-height:38px}
 .ex-nav button:hover{background:var(--btn-hover)}
-.ex-nav button.on{background:var(--accent); color:#fff; font-weight:650}
+.ex-nav button.on{background:var(--accent); color:var(--accent-fg); font-weight:650}
 .ex-ico{flex:none; width:22px; text-align:center; font-size:16px; line-height:1}
 .ex-lbl{flex:1; min-width:0}
 .ex-n{flex:none; font-size:12px; color:var(--muted); background:var(--panel); border-radius:999px; padding:1px 7px; font-variant-numeric:tabular-nums}
@@ -400,7 +402,7 @@ html.layout-mobile .app-header{flex-wrap:nowrap; position:relative; z-index:45}
 html.layout-mobile .app-header > button{flex:none}
 html.layout-mobile .app-header > .hset, html.layout-mobile .app-header > #examplesBtn, html.layout-mobile .app-header > #clearBtn, html.layout-mobile .app-header > .layctl{display:none}
 .app-header #menuBtn svg{width:21px; height:21px; stroke-width:2}
-.app-header #menuBtn.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.app-header #menuBtn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
 /* the tabs with a finger: no mouse, no tooltip, so the name is never cut there. It takes the width it needs, and a
    second line past the width of the strip */
 @media (hover:none), (max-width:820px){
@@ -752,7 +754,7 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .sw-lab{color:var(--muted)}
 .sw-ask{color:var(--accent); font-weight:600}
 .sw-x .btn{padding:2px 8px; min-height:26px; cursor:pointer}
-.sw-x .btn.on{background:var(--accent); color:#fff; border-color:var(--accent)}
+.sw-x .btn.on{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
 .sw-comp{font-weight:700}
 .sw-in, .sw-key{padding:3px 6px; font:inherit; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--fg); min-height:26px}
 .sw-in{width:78px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
@@ -831,9 +833,9 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .eq-others{margin-top:6px; font-style:italic}
 .btn.sw-eqb{font-family:Georgia, 'Times New Roman', serif; font-weight:600}
 .btn.sw-eqb i{font-style:italic}
-.btn.sw-eqb.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.btn.sw-eqb.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
 .btn.sw-lvb{font-family:Georgia, 'Times New Roman', serif; font-weight:600; font-style:italic}
-.btn.sw-lvb.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.btn.sw-lvb.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
 .eq-card .eqn + .eqn{margin-top:8px; padding-top:8px; border-top:1px dashed var(--border)}
 .eq-card .eq-f{font-size:14px}
 .eq-card > summary{list-style:none; cursor:pointer; display:flex; align-items:center; gap:6px}
@@ -877,7 +879,7 @@ html.layout-mobile .dlg-in{font-size:16px}
 /* floating plot windows made see-through (◐): the circuit shows behind; full again under the pointer */
 .monitor.ghost{opacity:.42; transition:opacity .15s}
 .monitor.ghost:hover{opacity:.9}
-.mon-head .btn.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.mon-head .btn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
 .ivhead > .hint{flex:1; min-width:0}
 .btn.thev-pin.on{background:var(--accent); border-color:var(--accent); box-shadow:inset 0 1px 3px rgba(0,0,0,.25)}
 
@@ -886,7 +888,7 @@ html.layout-mobile .dlg-in{font-size:16px}
 /* the tabs as a segmented control (not the desktop folder tabs) */
 html.layout-mobile .side .tabs{margin:2px 10px 6px; padding:3px; gap:3px; border:1px solid var(--border); border-radius:12px; background:var(--btn); border-bottom:1px solid var(--border)}
 html.layout-mobile .side .tabs button{border:0; margin:0; border-radius:9px; padding:8px 6px; font-size:13.5px; color:var(--muted); transition:background .15s, color .15s}
-html.layout-mobile .side .tabs button.active{background:var(--accent); color:#fff; margin:0; box-shadow:0 1px 3px rgba(0,0,0,.18)}
+html.layout-mobile .side .tabs button.active{background:var(--accent); color:var(--accent-fg); margin:0; box-shadow:0 1px 3px rgba(0,0,0,.18)}
 html.layout-mobile .side .pane{padding:4px 10px 12px}
 
 /* large screen (tablet, laptop, monitor): the panel is docked on the right of the circuit, full height,
@@ -979,7 +981,7 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
 .tour-group{padding:12px 10px 4px; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
 .tour-item{display:flex; align-items:center; gap:10px; width:100%; padding:7px 10px; border:0; border-radius:9px; background:transparent; color:var(--fg); font-size:14px; line-height:1.25; text-align:left; cursor:pointer}
 .tour-item:hover{background:var(--btn-hover); filter:none}
-.tour-item.on{background:var(--accent); color:#fff}
+.tour-item.on{background:var(--accent); color:var(--accent-fg)}
 .tour-ico{flex:none; width:22px; text-align:center; font-size:15px; line-height:1}
 .tour-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:12px; padding:14px 16px 14px}
 .tour-stagewrap{flex:1 1 0; min-height:0; min-width:0; overflow:hidden; overflow:clip; display:flex; align-items:center; justify-content:center; padding:10px}
@@ -1009,7 +1011,7 @@ html.dark{--tour-bezel:#4a5c86; --tour-ring:rgba(0,0,0,.5); --tour-halo:rgba(109
 .tour-info p b{color:var(--fg)}
 .tour-nav{flex:none; width:44px; height:44px; display:grid; place-items:center; padding:0; border:1px solid var(--border); border-radius:50%; background:var(--btn); color:var(--fg); cursor:pointer}
 .tour-nav svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.3; stroke-linecap:round; stroke-linejoin:round}
-.tour-next{background:var(--accent); border-color:var(--accent); color:#fff}
+.tour-next{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
 .tour-pp .i-play{display:none}
 .tour-pp.paused .i-play{display:block}
 .tour-pp.paused .i-pause{display:none}
@@ -1074,7 +1076,7 @@ html.tour-new .mmenu .mtile[data-act=tour]::after{position:absolute; top:8px; ri
 .kp-k:active{background:var(--btn-hover); transform:scale(.96)}
 .kp-k.fn{background:var(--card); color:var(--muted); font-size:19px}
 .kp-k.wide{grid-column:span 2}
-.kp-k.ok{background:var(--accent); border-color:var(--accent); color:#fff; font-size:17px; font-weight:700}
+.kp-k.ok{background:var(--accent); border-color:var(--accent); color:var(--accent-fg); font-size:17px; font-weight:700}
 .kp-k.unit{font-size:16px; font-weight:600; min-height:46px; color:var(--accent); background:var(--card)}
 .kp-k.unit.on{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
 .kp-gap{display:block}
@@ -1122,7 +1124,7 @@ body.power #viewbar [data-show=showNodes], body.power #simMode, body.power #simR
 .ph-opts{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:6px 0 4px}
 .phcard .seg{display:inline-flex; gap:2px; padding:2px; border:1px solid var(--border); border-radius:14px}
 .phcard .seg button{border:0; background:none; font:inherit; font-size:12.5px; color:var(--muted); cursor:pointer; padding:3px 10px; border-radius:999px; min-height:26px}
-.phcard .seg button.on{background:var(--accent); color:#fff}
+.phcard .seg button.on{background:var(--accent); color:var(--accent-fg)}
 .ph-chk, .ph-ref{font-size:13px; color:var(--muted); display:inline-flex; align-items:center; gap:4px}
 .ph-ref{margin:2px 0}
 .ph-ref select{max-width:190px; border:1px solid var(--border); background-color:var(--bg); color:var(--fg); border-radius:8px; padding:3px 22px 3px 7px; font-size:13px; min-height:28px}
@@ -1173,7 +1175,7 @@ body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [da
 .dtab.romtab th{width:34%}
 .romcard .seg{display:inline-flex; gap:2px; padding:2px; border:1px solid var(--border); border-radius:999px; margin-bottom:8px}
 .romcard .seg button{border:0; background:none; font:inherit; font-size:13px; color:var(--muted); cursor:pointer; padding:3px 12px; border-radius:999px; min-height:26px}
-.romcard .seg button.on{background:var(--accent); color:#fff}
+.romcard .seg button.on{background:var(--accent); color:var(--accent-fg)}
 .bitrow{display:flex; gap:4px; flex-wrap:wrap; margin:2px 0 8px}
 .bitrow .bit{width:30px; height:32px; border:1px solid var(--border); border-radius:7px; background:var(--btn); color:var(--fg); font:600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; cursor:pointer}
 .bitrow .bit.on{background:color-mix(in srgb, var(--d-hi) 30%, var(--btn)); border-color:var(--d-hi)}
@@ -1188,7 +1190,7 @@ body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [da
 .pal-kind button{display:flex; align-items:center; justify-content:flex-start; gap:4px; flex:none; min-width:0; min-height:19px; padding:1px 7px; border:0; border-radius:7px; line-height:1.15; background:transparent; color:var(--muted); font-size:10.5px; font-weight:600; cursor:pointer; white-space:nowrap; touch-action:pan-x}
 .pal-kind button svg{display:none; width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .pal-kind button:hover{background:var(--btn-hover)}
-.pal-kind button.active{background:var(--accent); color:#fff}
+.pal-kind button.active{background:var(--accent); color:var(--accent-fg)}
 .pal-kind .kl{display:none}
 @media (min-width:1100px) and (min-height:521px){
   .pal-kind button{font-size:11.5px}
@@ -1210,7 +1212,7 @@ table.pwph td.v{color:var(--c-volt)} table.pwph td.i{color:var(--c-cur)}
 /* the screen of the analyser: its tabs, its channels */
 .ancard .seg{display:inline-flex; flex-wrap:wrap; gap:2px; padding:2px; border:1px solid var(--border); border-radius:14px; margin:6px 0 4px}
 .ancard .seg button{border:0; background:none; font:inherit; font-size:12.5px; color:var(--muted); cursor:pointer; padding:3px 10px; border-radius:999px; min-height:26px}
-.ancard .seg button.on{background:var(--accent); color:#fff}
+.ancard .seg button.on{background:var(--accent); color:var(--accent-fg)}
 .ancard .issue{margin:4px 0}
 .ancard .tri-box{max-width:320px}
 
@@ -1279,7 +1281,7 @@ html.dark .modal.ai-modal{background:#182036; border-color:#46557f; box-shadow:0
 .ai-stp{display:flex; gap:12px; padding:13px 0 4px; border-top:1px solid var(--border)}
 html.dark .ai-stp{border-top-color:#36436a}
 .ai-stp .ai-n{flex:none; width:28px; height:28px; border-radius:50%; background:color-mix(in srgb, var(--accent) 16%, var(--paper)); color:var(--accent); font-weight:800; display:flex; align-items:center; justify-content:center; font-size:15px}
-.ai-stp.now .ai-n{background:var(--accent); color:#fff}
+.ai-stp.now .ai-n{background:var(--accent); color:var(--accent-fg)}
 .ai-stp.done .ai-n{background:color-mix(in srgb, #1f9d57 18%, var(--paper)); color:#178347}
 html.dark .ai-stp.done .ai-n{color:#5fd393}
 .ai-stp .ai-bd{flex:1 1 auto; min-width:0}
@@ -1350,6 +1352,63 @@ body.cur-dragging, body.cur-dragging *, .sw-pane.cur-near, .sw-pane.cur-near can
 #mbox .mhead{display:flex; align-items:center; gap:10px} #mbox h2{margin:0; font-size:18px; flex:1}
 #mbox .muted{color:var(--muted); font-size:13.5px}
 #mbox .mrow2, #mbox .btnrow{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:14px}
-#mbox .btn.pri{background:var(--accent); border-color:var(--accent); color:#fff}
+#mbox .btn.pri{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
 #mbox .hbtn{border:1px solid var(--border); background:var(--card); color:var(--fg); border-radius:9px; min-height:34px; padding:4px 10px; font:inherit; font-size:14px; cursor:pointer}
 #mbox .hbtn.ico{min-width:34px; padding:4px 7px}
+
+/* ===== the frame, as in Bloquitos (asked by Franco): no rounded boxes with gaps between them. The header, the circuit,
+   the plots, the panel and the bar of components fill the window edge to edge, with one thin line between two of them;
+   the header and the bar are flat bands. Last in the file: it sets the places above, it does not repeat them. ===== */
+html.layout-mobile .app{gap:0; padding:0}
+.app > .panel, html.layout-mobile .pal-wrap, html.layout-mobile .palette{border:0; border-radius:0; box-shadow:none}
+html.layout-mobile .app-header{border-bottom:1px solid var(--border); padding:6px 10px; padding-left:max(10px, env(safe-area-inset-left)); padding-right:max(10px, env(safe-area-inset-right))}
+html.layout-mobile .app-header .ctab{color:var(--muted); font-size:13.5px} html.layout-mobile .app-header .ctab.on{color:var(--accent-fg)}
+.app-header button, .app-header .seg{border-radius:9px} .app-header button:not(.on):not(.active), .app-header .seg, .app-header .layctl button:not(.on){background:var(--btn)} .app-header .ctab-x, .app-header .ctab-add{background:transparent !important}
+/* the tabs of the panel: one box cut in cells */
+html.layout-mobile .side .tabs{padding:0; gap:0; border-radius:10px; overflow:hidden; overflow-x:auto}
+html.layout-mobile .side .tabs button{border-radius:0; min-height:36px} html.layout-mobile .side .tabs button.active{box-shadow:none}
+html.layout-mobile .side .tabs button + button{border-left:1px solid var(--border)}
+html .app-header .seg button{border-radius:0}
+html.layout-mobile .pal-wrap{border-top:1px solid var(--border); padding-bottom:env(safe-area-inset-bottom); padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset-right)}
+/* the kinds of sheet are one block cut in three, flush with the edges of the bar; the magnifier and the chevron are
+   columns of the bar, not buttons laid on it */
+html.layout-mobile .pal-kind{padding:0; gap:0; align-items:stretch}
+.pal-wrap.off .pal-kind{display:none}
+.pal-kind button{flex:1 1 0; border-radius:0; padding:1px 9px}
+.pal-kind button + button{border-top:1px solid var(--border)}
+html.layout-mobile .pal-end{padding:0; gap:0}
+.pal-end button{border:0; border-radius:0}
+.pal-end .pal-find{background:transparent; padding:4px 9px} .pal-end .pal-find.active{box-shadow:inset 0 0 0 2px var(--accent)}
+.pal-end .pal-tog{border-left:1px solid var(--border); min-width:34px} .pal-wrap.off .pal-tog{border-left:0}
+/* the zoom, undo and redo: one box cut in cells */
+.zoombar, html.layout-mobile .histbar{gap:0; border:1px solid var(--border); border-radius:11px; overflow:hidden; background:var(--panel); box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.zoombar button, html.layout-mobile .histbar button{border:0; border-radius:0; background:none; box-shadow:none; color:var(--muted)}
+.zoombar button + button{border-top:1px solid var(--border)} html.layout-mobile .histbar button + button{border-left:1px solid var(--border)}
+@media (hover:hover){ .zoombar button:hover, .histbar button:hover:not(:disabled){background:var(--btn-hover); color:var(--fg)} }
+.chip, .status, html.layout-mobile .sheet-btn{box-shadow:0 1px 4px rgba(0,0,0,.06); background:var(--panel)}
+.wave-chip{background:var(--wave-run-bg)} .wave-chip.paused{background:var(--wave-stop-bg)}
+.app > .plot-dock{border-left:1px solid var(--border)} .app.plot-bottom > .plot-dock{border-left:0; border-top:1px solid var(--border)}
+.plot-dock > .monitor{border-radius:0}
+@media (min-width:900px) and (min-height:521px){
+  html.layout-mobile .app > .side{border:0; border-left:1px solid var(--border); border-radius:0; box-shadow:none}
+  html.layout-mobile .side .copyright{border-radius:0}
+}
+/* the edges that are dragged: the line itself lights up under the pointer; with a finger, a short bar shows where */
+@media (min-width:900px) and (min-height:521px) and (hover:hover){
+  html.layout-mobile .app .dock-handle{left:-7px; width:13px}
+  html.layout-mobile .app .dock-handle span{width:3px; height:100%; border-radius:0; opacity:0}
+  html.layout-mobile .app.plot-bottom .plot-dock > .dock-handle{left:0; width:auto; top:-7px; height:13px}
+  html.layout-mobile .app.plot-bottom .plot-dock > .dock-handle span{width:100%; height:3px}
+  html.layout-mobile .app .dock-handle:hover span, html.layout-mobile .app .dragging .dock-handle span{opacity:1}
+}
+/* the name of the app beside the tabs, as soon as there is room: the picture alone, then the name too */
+@media (min-width:1100px) and (min-height:521px){ html.layout-mobile:not(.demo) .app-header h1{display:flex; font-size:16px; margin-right:2px} html.layout-mobile .app-header h1 span{display:none} }
+@media (min-width:1400px) and (min-height:521px){ html.layout-mobile .app-header h1 span{display:inline} }
+/* a phone lying down: the two columns, their line on the side of the circuit */
+@media (orientation:landscape) and (max-height:520px){
+  html.layout-mobile .app{padding:0}
+  html.layout-mobile .app-header{padding:6px 5px; padding-right:max(5px, env(safe-area-inset-right)); border-bottom:0; border-left:1px solid var(--border)}
+  html.layout-mobile .pal-wrap{border-top:0; border-right:1px solid var(--border); padding-right:0; width:calc(86px + env(safe-area-inset-left))} html.layout-mobile .pal-wrap.off{width:calc(38px + env(safe-area-inset-left))}
+  html.layout-mobile .pal-end .pal-find{padding:4px} html.layout-mobile .pal-end .pal-tog{min-width:0}
+  .pal-kind button{padding:3px 6px; min-height:22px}
+}
