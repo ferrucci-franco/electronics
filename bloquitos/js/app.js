@@ -35,6 +35,7 @@
     m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
     for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }
     if (!m.plots || !m.plots.length) m.plots = [{ id: 'p1', type: 'time', sigs: [] }];
+    if (BQ.eqtool) { const q = BQ.eqtool.clean(m.eq); if (q) m.eq = q; else delete m.eq; }   // the sheet of the equation tool (js/eqtool.js)
     if (BQ.paper) m.paper = BQ.paper.clean(m.paper);           // the report as a piece of work to hand in (js/paper.js)
     m.notes = root.TextNote.cleanList(m.notes);                 // Text blocks: no part in the simulation (js/notes.js)
     return m;
@@ -118,9 +119,10 @@
   /** Change the model: app.edit(label, fn, key). `key` groups successive changes into one undo step. */
   app.edit = (label, fn, key, o) => { app.checkpoint(label, key); fn(S.model); app.changed(o); };
   function restore(snap, label, word) {
-    const paper = S.model.paper;                               // (what is written for the report is not part of the history of the diagram)
+    const paper = S.model.paper, eq = S.model.eq;              // (what is written for the report, or in the equation tool, is not part of the history of the diagram)
     S.model = app.normalize(JSON.parse(snap));
     if (paper) S.model.paper = paper;
+    if (eq) S.model.eq = eq; else delete S.model.eq;
     S.sel = S.sel.filter((s) => (s.n ? S.model.notes.some((n) => n.id === s.n) : s.w ? S.model.wires.some((w) => w.id === s.w) : !!app.block(s.b)));
     S.connect = null; H.last = null;
     app.changed({ hard: true });
@@ -491,7 +493,7 @@
   app.switchTab = (k) => { if (k === app.tabIdx || !app.tabs[k]) return; keepTab(); showTab(k); };
   app.newTab = (m) => { keepTab(); app.tabs.push({ model: app.normalize(m || app.blank()) }); showTab(app.tabs.length - 1); };
   /** A diagram that arrives (example, file, link): in the current tab when it is empty, in a new one otherwise. */
-  app.openModel = (m) => { if (S.model && !S.model.blocks.length && !S.model.notes.length && !S.model.params.trim()) { app.checkpoint(t('act_open')); app.load(m); } else app.newTab(m); };
+  app.openModel = (m) => { if (S.model && !S.model.blocks.length && !S.model.notes.length && !S.model.params.trim() && !S.model.eq) { app.checkpoint(t('act_open')); app.load(m); } else app.newTab(m); };
   app.closeTab = (k) => {
     const tb = app.tabs[k], m = k === app.tabIdx ? S.model : tb.model;
     const go = () => {
@@ -918,7 +920,7 @@
     if (linked) history.replaceState(null, '', location.pathname + location.search);
     const lread = linked && linked.app === 'bloquitos' && Array.isArray(linked.blocks) ? BQ.reader.read(linked) : null;      // (what a link holds is read as a file is)
     const arrive = lread ? lread.model : exq ? exq.build() : null;
-    if (arrive) { const cur = app.tabs[app.tabIdx].model; if (cur.blocks.length || (cur.notes || []).length || cur.params.trim()) { app.tabs.push({ model: app.normalize(arrive) }); app.tabIdx = app.tabs.length - 1; } else app.tabs[app.tabIdx].model = app.normalize(arrive); }
+    if (arrive) { const cur = app.tabs[app.tabIdx].model; if (cur.blocks.length || (cur.notes || []).length || cur.params.trim() || cur.eq) { app.tabs.push({ model: app.normalize(arrive) }); app.tabIdx = app.tabs.length - 1; } else app.tabs[app.tabIdx].model = app.normalize(arrive); }
     S.model = app.tabs[app.tabIdx].model;
     S.plotTab = S.model.ui.plotTab || 'time';
     S.sheet = 'half';

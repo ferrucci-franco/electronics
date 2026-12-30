@@ -1747,6 +1747,35 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('data: replaced, no line more', await ev(() => BQ.app.run.pm.defs.size) === n0 + 4);
     await ev(() => BQ.app.undo()); await ev(() => BQ.app.undo()); await wait(100); ok('data: undone as one step', await ev(() => BQ.app.run.pm.defs.size) === n0);
     await pg.click('[data-datos]'); await pg.keyboard.press('Escape'); ok('data: Escape closes', await ev(() => document.getElementById('modal').hidden)); }
+  // ---- the equation tool (js/eqtool.js): a sheet solved for what has no value, put in Paramètres
+  { const res = () => ev(() => { BQ.eqtool.flush(); return [...document.querySelectorAll('#eqUs output')].map((o) => o.innerText.replace(/\s+/g, ' ').trim()); }), par = () => ev(() => BQ.app.S.model.params), n0 = await ev(() => BQ.app.run.pm.defs.size), P0 = await par();
+    await pg.click('[data-eqtool]');
+    ok('equations: the button opens the window, empty, with examples', await pg.locator('#modal.eqt:not([hidden])').count() === 1 && await pg.inputValue('#eqTx') === '' && await pg.locator('#eqUs [data-eqx]').count() === 6);
+    await pg.fill('#eqTx', 'V = 500 [L]\nq = 12 [L/min]\nV = q*t'); let r = await res();
+    ok('equations: what has no value is worked out, nothing to declare; linear, so no starting value is asked', r.join() === 't = 2500' && await pg.inputValue('#eqU0') === 's' && await pg.locator('#eqS0').isHidden(), r);
+    await pg.fill('#eqU0', 'min'); r = await res(); ok('equations: the unit of the result can be changed', r.join() === 't = 41.667', r);
+    await pg.click('#eqOn'); r = await res(); ok('equations: units switched off, the numbers as written', r.join() === 't = 41.667' && await pg.locator('#eqU0').count() === 0, r); await pg.click('#eqOn');
+    await pg.click('[data-ep="0"]'); await wait(100);
+    ok('equations: t is the time of the model, so it goes in as t1', /\nt1 = 41.6667 \[min\]  % Herramienta de ecuaciones$/.test(await par()) && await ev(() => Math.abs(BQ.app.run.pm.vals.get('t1').s - 2500) < 0.01 && !BQ.app.run.pm.nErr) && /t1/.test(await pg.textContent('#eqBs')), await par());
+    await pg.click('[data-ep="0"]'); await wait(100); ok('equations: put again, the line is replaced', await ev(() => BQ.app.run.pm.defs.size) === n0 + 1);
+    await pg.selectOption('#eqEx', '4'); r = await res(); ok('equations: an example; its names are its own, though the diagram has an m', r.join() === 'θ = 0.53482' && await pg.locator('#eqS0').isVisible(), r);
+    await pg.fill('#eqS0', '2.5'); r = await res(); ok('equations: another starting value, another solution', r.join() === 'θ = 2.6068', r);
+    await pg.fill('#eqS0', '50'); r = await res(); ok('equations: a solution that breaks an inequality is not kept, and it is said', /^θ = (0.53482|2.6068)$/.test(r.join()) && await pg.locator('#eqBs .eqm.w').count() === 1, r);
+    await pg.click('[data-ea]'); ok('equations: the two solutions', await pg.locator('[data-eo]').count() === 2); await pg.click('[data-eo="0,1"]'); r = await res(); ok('equations: one of them chosen', await pg.locator('[data-eo].pri').count() === 1 && r.length === 1, r);
+    await pg.click('[data-eb]').catch(() => {}); await pg.selectOption('#eqEx', '0'); r = await res();
+    ok('equations: pump, tank and orifice: values, and a range', r.join(' | ') === 'H = 5.4431 | q = 6.9902 | 30.5 < D < 36.271 | 0.5 < h < 1', r);
+    const f = await ev(() => document.querySelector('[data-ec]').id); await pg.fill('#' + f, '50'); await pg.keyboard.press('Enter'); ok('equations: a value outside the range is refused', await pg.locator('#' + f + '.bad').count() === 1 && !/D = 50/.test(await pg.inputValue('#eqTx')));
+    await pg.fill('#' + f, '32'); await pg.keyboard.press('Enter'); r = await res(); ok('equations: a value chosen in the range becomes a line of the sheet', /D = 32 \[mm\]  % elegido$/.test(await pg.inputValue('#eqTx')) && r.join(' | ') === 'H = 5.4431 | q = 6.9902 | h = 0.82526 | D = 32 mm', r);
+    await pg.click('[data-ed="0"]'); await wait(100); ok('equations: the value chosen goes in Paramètres', await ev(() => Math.abs(BQ.app.run.pm.vals.get('D').s - 0.032) < 1e-12), await par());
+    await pg.selectOption('#eqEx', '1'); await pg.click('[data-eb]'); ok('equations: an example can be taken back', /D = 32/.test(await pg.inputValue('#eqTx')));
+    await pg.fill('#eqTx', 'y = 2*k + 0*x\nx = <b>'); await res(); ok('equations: a value of Paramètres is known by its name, and can be worked out; nothing written is read as HTML', await pg.locator('[data-ef=k]').count() === 1 && await pg.locator('#eqHl b').count() === 0);
+    await pg.fill('#eqTx', 'k*2 = 10 [N/m]'); await pg.click('[data-ef=k]'); r = await res(); ok('equations: a value of Paramètres worked out here', r.join() === 'k = 5', r);
+    await pg.click('[data-ep="0"]'); await wait(100); ok('equations: its line keeps its place and its comment, and what it was is said', await ev(() => { const l = BQ.app.run.pm.defs.get('k'); return BQ.app.run.pm.vals.get('k').s === 5 && !!l.comment && !/ecuaciones/.test(l.comment); }) && /40/.test(await pg.textContent('#eqBs')), await par());
+    await pg.keyboard.press('Escape'); await ev(() => { BQ.app.undo(); }); await wait(100);
+    ok('equations: undone in Paramètres, the sheet stays', await ev(() => BQ.app.run.pm.vals.get('k').s !== 5 && BQ.app.S.model.eq.text === 'k*2 = 10 [N/m]'));
+    ok('equations: the sheet goes with the link', await ev(async () => { const l = await BQ.app.shareLink(), m = await BQ.app.decode(l.split('#m=')[1]); return m.eq.text === 'k*2 = 10 [N/m]' && m.eq.free.join() === 'k'; }));
+    await pg.goto(URL + '?lang=es'); await wait(700); ok('equations: the sheet is there after the page is loaded again', await ev(() => BQ.app.tabs.some((x) => ((x.model || {}).eq || {}).text === 'k*2 = 10 [N/m]') || (BQ.app.S.model.eq || {}).text === 'k*2 = 10 [N/m]'));
+    ok('equations: a file with a bad sheet opens', await ev(() => { const g = (q) => BQ.app.normalize(Object.assign(BQ.app.blank(), { eq: q })).eq; return g(5) === undefined && g({ text: 3 }) === undefined && g({ text: 'x = 1', start: { '<b>': 1, x: {} }, free: [1, 'x'] }).free.join() === 'x' && Object.keys(g({ text: 'x = 1', start: { '<b>': 1, x: {} } }).start).length === 0; })); }
   }
   if (part(7)) {   // ======== part 7 of 9
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone

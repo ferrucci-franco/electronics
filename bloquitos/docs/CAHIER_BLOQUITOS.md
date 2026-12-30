@@ -1767,6 +1767,17 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   Los límites (fusión, ebullición, uso máximo) sirven para el bloque Stop. Un nombre que ya existe recibe un
   número, o reemplaza la línea si se pide. Cada ficha dice su fuente. En espera, por decisión de Franco: aire
   húmedo.
+- **Herramienta de ecuaciones** (30/12/2026; discutida con Franco sobre un mockup): botón «Outil équations» en
+  Paramètres. Es «una super calculadora» para obtener un valor antes de simular; no busca el equilibrio del modelo.
+  Nunca se la llama «solveur»: se confunde con el del simulador. Se escriben datos, ecuaciones (también
+  implícitas y no lineales) e inecuaciones; lo que no tiene valor se calcula, sin declararlo. Los nombres de
+  Paramètres se pueden usar, y cada uno se puede calcular en vez de tomar su valor. La unidad del resultado se
+  deduce y se puede cambiar; una casilla apaga control y conversión de unidades (los números quedan como están).
+  Si el sistema no es lineal se muestra el valor de partida de la búsqueda, porque puede cambiar la solución, y
+  un botón busca otras. Una solución que no cumple una inecuación se descarta y se dice. Con un solo valor libre
+  el resultado es un rango (`a < x < b`, o varios); con dos o más se pide fijar alguno (decidido: no
+  implementarlo por ahora). La hoja se guarda con cada esquema (`model.eq`), también en el enlace y en el
+  archivo, fuera de «deshacer». `t` es el tiempo: pasa a Paramètres como `t1`.
 
 ### 16.2 No está en la v1
 
