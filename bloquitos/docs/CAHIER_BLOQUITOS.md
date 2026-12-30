@@ -1773,8 +1773,9 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   implícitas y no lineales) e inecuaciones; lo que no tiene valor se calcula, sin declararlo. Los nombres de
   Paramètres se pueden usar, y cada uno se puede calcular en vez de tomar su valor. La unidad del resultado se
   deduce y se puede cambiar; una casilla apaga control y conversión de unidades (los números quedan como están).
-  Si el sistema no es lineal se muestra el valor de partida de la búsqueda, porque puede cambiar la solución, y
-  un botón busca otras. Una solución que no cumple una inecuación se descarta y se dice. Con un solo valor libre
+  Si el sistema no es lineal se muestra la «Estimación inicial» (nombre elegido por Franco:
+  «initial guess») y se da la solución más cercana a ella, sin avisos sobre cómo se la buscó;
+  un botón busca otras. Una solución más cercana que no cumple una inecuación se descarta y se dice. Con un solo valor libre
   el resultado es un rango (`a < x < b`, o varios); con dos o más se pide fijar alguno (decidido: no
   implementarlo por ahora). La hoja se guarda con cada esquema (`model.eq`), también en el enlace y en el
   archivo, fuera de «deshacer». `t` es el tiempo: pasa a Paramètres como `t1`.

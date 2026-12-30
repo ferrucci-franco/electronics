@@ -6,8 +6,8 @@
  *     free     names of Paramètres to work out all the same;   units  false: brackets ignored, numbers as written
  *     start    { name: number, in the unit shown };            unit   { name: unit wanted }
  *     all      look for several solutions
- * As many equations as unknowns: damped Newton from the starting value, then from other points when that fails or
- * when the solution breaks an inequality. One equation short, with inequalities: the ranges of each unknown. */
+ * As many equations as unknowns: damped Newton from the initial guess, then from points around it and
+ * from others; the solution kept is the nearest to the guess that satisfies the inequalities. One equation short, with inequalities: the ranges of each unknown. */
 (function (root) {
   'use strict';
   const BQ = root.BQ = root.BQ || {};
@@ -143,6 +143,7 @@
       if (!M.every(okv)) return null;
       const dx = gauss(M, n); if (!dx || !okv(dx)) return null;
       const full = x.map((v, j) => v + dx[j] * w[j]), rf = R(full);
+      if (okv(rf) && dx.every((d, j) => Math.abs(d) <= 1e-13 && Math.abs(x[j]) > 1e-3 * sc[j])) return full;     // (sin x = 0 at π: nothing to compare the residual with, but x no longer moves)
       if (okv(rf) && done(rf, T(full))) return full;
       const big = Math.max(...dx.map((d, j) => Math.abs(d * w[j]) / (6 * Math.max(Math.abs(x[j]), sc[j]))), 1);
       const N = (v) => Math.hypot(...v.map((q, i) => q / S[i])), n0 = N(r);
@@ -272,7 +273,7 @@
       const d = on ? DS.get(k) : D0, v = { n: k, d, auto: d ? U.dimStr(d) : '', f: 1 };
       v.u = v.auto;
       if (on && uSel[k]) { const u = U.parse(uSel[k]); if (u.err) v.uerr = W('unité inconnue', 'unknown unit', 'unidad desconocida'); else if (d && !E.dimEq(u.d, d)) v.uerr = (v.auto ? W(`il faut une unité comme ${v.auto}`, `it must be a unit like ${v.auto}`, `debe ser una unidad como ${v.auto}`) : W('cette valeur n\'a pas d\'unité', 'this value has no unit', 'este valor no tiene unidad')); else { v.u = uSel[k]; v.f = u.f; if (!d) v.d = u.d; } }
-      const s = start[k]; v.start = s === undefined || s === '' || !isFinite(+s) ? 1 : +s; v.x0 = v.start * v.f; return v;
+      const s = start[k]; v.start = s === undefined || s === '' || !isFinite(+s) ? 1 : +s; v.given = !(s === undefined || s === '' || !isFinite(+s)); v.x0 = v.start * v.f; return v;
     });
     out.unknowns = V;
 
@@ -340,34 +341,40 @@
       if (us.some((i) => V[i].uerr)) { B.state = 'unit'; continue; }
       const put = (y) => { const c = X.slice(); us.forEach((i, j) => { c[i] = y[j]; }); return c; };
       const loc = Q.map((q) => ({ r: (y) => q.r(put(y)), size: (y) => q.size(put(y)) }));
-      const cs = conds.filter((c) => c.us.length && c.us.every((i) => us.includes(i))), fine = (y) => cs.every((c) => c.ok(put(y)));
+      const cs = conds.filter((c) => c.us.length && c.us.every((i) => us.includes(i))), 
+        // a side of another line that these values settle must be a number: z < sqrt(x + y) leaves out x + y < 0
+        sides = conds.filter((c) => !cs.includes(c)).flatMap((c) => c.ps.flatMap((p) => [[p.q.a, p.a], [p.q.b, p.b]])).concat(eqs.filter((q) => !Q.includes(q)).flatMap((q) => [[q.L.a, C(q.L.a)], [q.L.b, C(q.L.b)]]))
+          .filter(([n]) => { const k = [...E.idsOf(n)].filter((m) => idx.has(m)).map((m) => idx.get(m)); return k.some((m) => us.includes(m)) && k.every((m) => us.includes(m) || isFinite(X[m])); }),
+        fine = (y) => { const c = put(y); return cs.every((q) => q.ok(c)) && sides.every((q) => isFinite(q[1](c))); };
       const x0 = us.map((i) => V[i].x0), sc = us.map((i) => Math.abs(V[i].x0) || V[i].f);
       // plain limits (x < number), to choose the starting points in
       const box = us.map((i) => { let lo = -Infinity, hi = Infinity; for (const c of cs) for (const p of c.ps) { const lft = isId(p.q.a) && p.q.a.n === names[i], rgt = isId(p.q.b) && p.q.b.n === names[i]; if (!lft && !rgt) continue; const v = lft ? p.f * p.b(X) : p.a(X); if (!isFinite(v)) continue; if ((p.op[0] === '<') === lft) hi = Math.min(hi, v); else lo = Math.max(lo, v); } return [lo, hi]; });
-      const add = (y) => { if (y && !B.sols.some((z) => z.every((v, j) => Math.abs(v - y[j]) <= 1e-6 * Math.max(Math.abs(v), Math.abs(y[j]), 1e-9 * sc[j])))) B.sols.push(y); return y; };
       // a linear system: one solution, the starting value does not matter
       const rl = rng(3), pt = () => sc.map((s) => s * (0.3 + 3 * rl())), mid = (a, b) => a.map((v, j) => (v + b[j]) / 2);
       B.linear = [0, 1, 2].every(() => { const a = pt(), b = pt(), m = mid(a, b); return loc.every((q) => Math.abs(q.r(a) + q.r(b) - 2 * q.r(m)) <= 1e-9 * (q.size(a) + q.size(b))); });
-      const first = newton(loc, x0, sc);
-      B.fromStart = !!first;
-      if (first && fine(first)) B.x = first;
-      if (!B.x || st.all) {
-        const rnd = rng(7), N = st.all ? 400 : 250;
-        if (first && fine(first)) add(first);
-        B.tried = 0;
-        for (let k = 0; k < N && Date.now() - T0 < LIMIT; k++) {
-          B.tried++;
-          const p = us.map((_, j) => { const [lo, hi] = box[j]; if (isFinite(lo) && isFinite(hi)) return lo + (hi - lo) * rnd(); const mag = sc[j] * Math.pow(10, (rnd() * 2 - 1) * (k % 3 === 0 ? 4 : 1)); return isFinite(lo) ? lo + mag : isFinite(hi) ? hi - mag : rnd() < 0.3 ? -mag : mag; });
-          const y = newton(loc, p, p.map((v, j) => Math.abs(v) || sc[j]));
-          if (y && fine(y)) { if (!B.x) { B.x = y; B.moved = p; } if (!st.all) break; add(y); if (B.sols.length > 11) break; }
-        }
+      // What is wanted is the solution nearest to the initial guess: Newton from there, then from points around it (a
+      // guess can fall where the slope is zero, or be thrown far away), and from others farther away.
+      const own = us.map((i) => V[i].given), some = own.some(Boolean);     // (a guess nobody wrote does not count)
+      const dist = (y) => y.reduce((s, v, j) => s + (some && !own[j] ? 0 : Math.abs(v - x0[j]) / sc[j]), 0);
+      // (at the same distance, the greater one: from 0, x² = 4 gives 2)
+      const order = (a, b) => { const p = dist(a), q = dist(b); return Math.abs(p - q) > 1e-6 * (p + q) ? p - q : b.reduce((s, v, j) => s + v / sc[j], 0) - a.reduce((s, v, j) => s + v / sc[j], 0); };
+      const out1 = [], put1 = (L, y) => { if (!L.some((z) => z.every((v, j) => Math.abs(v - y[j]) <= 1e-6 * Math.max(Math.abs(v), Math.abs(y[j]), 1e-9 * sc[j])))) L.push(y); };
+      const from = (p) => { const y = newton(loc, p, p.map((v, j) => Math.abs(v) || sc[j])); if (y) put1(fine(y) ? B.sols : out1, y); };
+      const rnd = rng(7), time = () => Date.now() - T0 < LIMIT;
+      from(x0); B.tried = 0;
+      if (!B.linear) for (const r of [0.001, 0.01, 0.03, 0.1, 0.3, 1, 3]) for (let k = 0; k < 4 && time(); k++) { B.tried++; from(x0.map((v, j) => v + sc[j] * r * (us.length === 1 ? [1, -1, 0.5, -0.5][k] : 2 * rnd() - 1))); }
+      const near1 = B.sols.length;
+      for (let k = 0, stop = near1 && !st.all ? 30 : Infinity; !(B.linear && (near1 || out1.length)) && k < Math.min(st.all ? 400 : 250, stop) && B.sols.length < 12 && time(); k++) {
+        B.tried++;
+        from(us.map((_, j) => { const [lo, hi] = box[j]; if (isFinite(lo) && isFinite(hi)) return lo + (hi - lo) * rnd(); const mag = sc[j] * Math.pow(10, (rnd() * 2 - 1) * (k % 3 === 0 ? 4 : 1)); return isFinite(lo) ? lo + mag : isFinite(hi) ? hi - mag : rnd() < 0.3 ? -mag : mag; }));
+        if (!st.all && B.sols.length && stop === Infinity) stop = k + 30;     // (a few more: another can be nearer)
       }
-      if (B.x) { B.state = 'ok'; if (B.moved) B.why = first ? 'cond' : 'conv'; }
-      else if (first) { B.state = 'viol'; B.x = first; }
+      B.sols.sort(order); out1.sort(order);
+      if (B.sols.length) { B.state = 'ok'; B.x = B.sols[0]; if (some && out1.length && order(out1[0], B.x) < 0) B.nearer = out1[0]; }
+      else if (out1.length) { B.state = 'viol'; B.x = out1[0]; }
       else B.state = 'none';
       if (B.x) us.forEach((i, j) => { X[i] = B.x[j]; });
-      const dist = (y) => y.reduce((s, v, j) => s + Math.abs(v - x0[j]) / sc[j], 0);
-      B.sols.sort((a, b) => dist(a) - dist(b)); B.us = us;
+      B.us = us;
     }
     V.forEach((v, i) => { v.x = X[i]; v.shown = X[i] / v.f; });
     for (const c of conds) { const has = c.us.every((i) => isFinite(X[i])); c.L.holds = has ? c.ok(X) : null; out.conds.push(c.L); }

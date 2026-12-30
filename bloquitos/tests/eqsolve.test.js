@@ -34,7 +34,15 @@ val('double root', '0 = (x - 2)^2', { x: 2 });
 const PEND = 'm = 1 [kg]\nL = 1 [m]\nC = 5 [N·m]\nC = m*g*L*sin(θ)\n0 < θ < pi', A = Math.asin(5 / 9.81);
 val('pendulum from 0.2', PEND, { θ: A }, { start: { θ: 0.2 } });
 val('pendulum from 2.5', PEND, { θ: Math.PI - A }, { start: { θ: 2.5 } });
-{ const R = val('pendulum from 50: another starting point', PEND, {}, { start: { θ: 50 } }), t = get(R, 'θ').shown; ok('pendulum from 50: inside the limits, and said', (near(t, A) || near(t, Math.PI - A)) && R.blocks[0].why === 'cond', [t, R.blocks[0].why]); }
+{ const R = val('pendulum from 50: another starting point', PEND, {}, { start: { θ: 50 } }), t = get(R, 'θ').shown; ok('pendulum from 50: inside the limits, and said', near(t, Math.PI - A) && !!R.blocks[0].nearer, [t, R.blocks[0]]); }
+// the solution nearest to the guess, without a word when the guess falls where the slope is zero
+for (const [g, w] of [[0, 2], [0.01, 2], [-0.01, -2], [-1, -2], [100, 2], [-500, -2]]) { const R = val('x² = 4 from ' + g, 'x^2 = 4', { x: w }, { start: { x: g } }); ok('x² = 4 from ' + g + ': nothing to say', !R.blocks[0].nearer); }
+for (const g of [-20, -7.8, -1.5, 0, 1.6, 4.7, 12, 30]) val('sin x = 0, the nearest to ' + g, 'sin(x) = 0', Math.round(g / Math.PI) ? { x: Math.round(g / Math.PI) * Math.PI } : {}, { start: { x: g } });
+{ const T = 'x^2 = 4\ny - x = 3\nz < sqrt(x+y)'; let R = val('a line below that needs a number', T, { x: 2, y: 5 }, { start: { x: 0, y: -10 } });
+  ok('... z < √7, and the other solution is said', RG(R, 'z') === ']-inf 2.6458[' && R.blocks[0].nearer[0] === -2, [RG(R, 'z'), R.blocks[0]]);
+  val('only the guess that is written counts', 'x^2 = 4\ny - x = 3', { x: -2, y: 1 }, { start: { x: -1 } }); val('... the other one', 'x^2 = 4\ny - x = 3', { x: -2, y: 1 }, { start: { y: 0.5 } });
+  R = val('no guess written: nothing to say', 'x^2 = 4\nx < 0', { x: -2 }); ok('no guess written', !R.blocks[0].nearer);
+  val('an equation below that needs a number', 'x^2 = 4\nw = sqrt(x - 1) + 0*w', { x: 2, w: 1 }, { start: { x: -3 } }); }
 { const R = run(PEND, { all: true, start: { θ: 0.2 } }); ok('pendulum: both solutions', R.blocks[0].sols.length === 2, R.blocks[0].sols); }
 { const R = run('x^2 + y^2 = 25\nx*y = 12', { all: true }); ok('circle and hyperbola: four solutions', R.blocks[0].sols.length === 4, R.blocks[0].sols); }
 ok('a solution that breaks an inequality is said to', run('x = 2*y\nx + y = 6\ny < 1').blocks[0].state === 'viol');

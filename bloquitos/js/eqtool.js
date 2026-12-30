@@ -20,7 +20,8 @@
     units: ['Unités', 'Units', 'Unidades'],
     units_tip: ['Convertir et vérifier les unités entre crochets', 'Convert and check the units in brackets', 'Convertir y comprobar las unidades entre corchetes'],
     put: ['Mettre dans Paramètres', 'Put in Parameters', 'Llevar a Parámetros'],
-    from: ['Chercher à partir de', 'Search from', 'Buscar a partir de'],
+    from: ['Estimation initiale', 'Initial guess', 'Estimación inicial'],
+    from_tip: ['Le calcul donne la solution la plus proche de cette valeur.', 'The solution nearest to this value is given.', 'Se da la solución más cercana a este valor.'],
     unitof: ['Unité de {0}', 'Unit of {0}', 'Unidad de {0}'],
     choose: ['Choisir une valeur', 'Choose a value', 'Elegir un valor'],
     use: ['Utiliser', 'Use', 'Usar'],
@@ -37,10 +38,9 @@
     few: ['Il manque des équations pour trouver {0} (inconnues : {1}, équations : {2}).', 'Equations are missing to find {0} (unknowns: {1}, equations: {2}).', 'Faltan ecuaciones para hallar {0} (incógnitas: {1}, ecuaciones: {2}).'],
     free: ['{1} valeurs restent libres parmi {0}. Un intervalle est donné quand il n\'en reste qu\'une : il faut en fixer.', '{1} values are left free among {0}. A range is given when only one is left: some must be set.', 'Quedan {1} valores libres entre {0}. Se da un rango cuando queda uno solo: hay que fijar alguno.'],
     many: ['Il y a trop d\'équations pour {0} (inconnues : {1}, équations : {2}).', 'There are too many equations for {0} (unknowns: {1}, equations: {2}).', 'Sobran ecuaciones para {0} (incógnitas: {1}, ecuaciones: {2}).'],
-    nosol: ['Aucune solution trouvée pour {0}, à partir de cette valeur et de {1} autres points. Cela ne prouve pas qu\'il n\'y en a pas.', 'No solution found for {0}, from this value and from {1} other points. This does not prove that there is none.', 'No se encontró solución para {0}, a partir de ese valor y de otros {1} puntos. Eso no demuestra que no exista.'],
-    viol: ['La solution trouvée ne respecte pas toutes les inéquations. Aucune autre trouvée à partir de {0} autres points.', 'The solution found breaks an inequality. No other was found from {0} other points.', 'La solución encontrada no cumple todas las inecuaciones. No se encontró otra a partir de otros {0} puntos.'],
-    cond: ['À partir de cette valeur, on arrive à une solution qui ne respecte pas les inéquations. Celle-ci a été trouvée à partir de {0}.', 'From this value one reaches a solution that breaks the inequalities. This one was found from {0}.', 'A partir de ese valor se llega a una solución que no cumple las inecuaciones. Esta se encontró a partir de {0}.'],
-    conv: ['À partir de cette valeur, on n\'arrive à aucune solution. Celle-ci a été trouvée à partir de {0}.', 'From this value no solution is reached. This one was found from {0}.', 'A partir de ese valor no se llega a ninguna solución. Esta se encontró a partir de {0}.'],
+    nosol: ['Aucune solution trouvée pour {0} ({1} points essayés). Cela ne prouve pas qu\'il n\'y en a pas.', 'No solution found for {0} ({1} points tried). This does not prove that there is none.', 'No se encontró solución para {0} ({1} puntos probados). Eso no demuestra que no exista.'],
+    viol: ['La solution trouvée ne respecte pas toutes les inéquations, et aucune autre n\'a été trouvée.', 'The solution found breaks an inequality, and no other was found.', 'La solución encontrada no cumple todas las inecuaciones, y no se encontró otra.'],
+    nearer: ['{0} est plus proche de l\'estimation, mais ne convient pas à toutes les lignes.', '{0} is nearer to the guess, but does not suit every line.', '{0} está más cerca de la estimación, pero no sirve para todas las líneas.'],
     void: ['Aucune valeur trouvée de {0} qui respecte toutes les inéquations.', 'No value of {0} was found that satisfies all the inequalities.', 'No se encontró ningún valor de {0} que cumpla todas las inecuaciones.'],
     late: ['Le calcul de l\'intervalle de {0} est trop long.', 'Working out the range of {0} takes too long.', 'El cálculo del rango de {0} es demasiado largo.'],
     sols: ['{0} solutions trouvées. En toucher une pour la choisir.', '{0} solutions found. Touch one to choose it.', '{0} soluciones encontradas. Tocar una para elegirla.'],
@@ -122,7 +122,7 @@
         : R.unknowns.map((v, i) => `<div class="eqr"><div class="eqo"><output id="eqO${i}"></output>${S.units ? `<input class="fld" id="eqU${i}" data-eu="${esc(v.n)}" aria-label="${esc(t('unitof', v.n))}" title="${esc(t('unitof', v.n))}" autocomplete="off" autocapitalize="off" spellcheck="false">` : ''}</div>
           ${v.ranges ? '' : `<button class="btn" data-ep="${i}">${esc(t('put'))}</button>`}
           ${v.ranges && v.ranges.length && !v.echo ? `<div class="eqf"><label for="eqP${i}">${esc(t('choose'))}</label><input class="fld" id="eqP${i}" data-ec="${i}" autocomplete="off" inputmode="decimal"><button class="btn" data-eg="${i}">${esc(t('use'))}</button></div>` : ''}
-          <div class="eqf" id="eqF${i}"><label for="eqS${i}">${esc(t('from'))}</label><input class="fld" id="eqS${i}" data-es="${esc(v.n)}" autocomplete="off"></div></div>`).join('')
+          <div class="eqf" id="eqF${i}"><label for="eqS${i}" title="${esc(t('from_tip'))}">${esc(t('from'))}</label><input class="fld" id="eqS${i}" data-es="${esc(v.n)}" autocomplete="off"></div></div>`).join('')
         + D.map((d, i) => `<div class="eqr"><div class="eqo"><output id="eqC${i}"></output></div><button class="btn" data-ed="${i}">${esc(t('put'))}</button></div>`).join('')
         || (R.problems.some((q) => !q.warn) ? '' : `<p class="muted">${esc(t('nothing'))}</p>`);
     }
@@ -144,10 +144,10 @@
       if (b.state === 'few') h += msg(conds && k - b.eq > 1 ? t('free', n, k - b.eq) : t('few', n, k, b.eq), 'w');
       else if (b.state === 'many') h += msg(t('many', n, k, b.eq), 'w');
       else if (b.state === 'none') h += msg(t('nosol', n, b.tried), 'e');
-      else if (b.state === 'viol') h += msg(t('viol', b.tried), 'e');
+      else if (b.state === 'viol') h += msg(t('viol'), 'e');
       else if (b.state === 'empty') h += msg(t('void', n), 'e');
       else if (b.state === 'late') h += msg(t('late', n), 'w');
-      if (b.why) h += msg(t(b.why, esc(V.map((v, j) => `${v.n} = ${F(b.moved[j] / v.f, 3)}${us(S.units ? v.u : '')}`).join(', '))), 'w');
+      if (b.nearer) h += msg(t('nearer', esc(V.map((v, j) => `${v.n} = ${F(b.nearer[j] / v.f)}${us(S.units ? v.u : '')}`).join(', '))));
       if (all && b.state === 'ok' && !b.linear) h += b.sols.length > 1 ? msg(t('sols', b.sols.length)) + `<div class="eqx">${b.sols.map((y, q) => `<button class="btn${y.every((w, j) => Math.abs(w - b.x[j]) <= 1e-6 * Math.max(Math.abs(w), 1e-12)) ? ' pri' : ''}" data-eo="${bi},${q}">${V.map((v, j) => esc(v.n) + ' = ' + F(y[j] / v.f) + esc(us(S.units ? v.u : ''))).join('<br>')}</button>`).join('')}</div>` : msg(t('allno'));
     });
     if (!all && R.blocks.some((b) => b.linear === false && b.state === 'ok')) h += `<button class="btn" data-ea="1">${esc(t('all'))}</button>`;

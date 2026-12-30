@@ -1760,7 +1760,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click('[data-ep="0"]'); await wait(100); ok('equations: put again, the line is replaced', await ev(() => BQ.app.run.pm.defs.size) === n0 + 1);
     await pg.selectOption('#eqEx', '4'); r = await res(); ok('equations: an example; its names are its own, though the diagram has an m', r.join() === 'θ = 0.53482' && await pg.locator('#eqS0').isVisible(), r);
     await pg.fill('#eqS0', '2.5'); r = await res(); ok('equations: another starting value, another solution', r.join() === 'θ = 2.6068', r);
-    await pg.fill('#eqS0', '50'); r = await res(); ok('equations: a solution that breaks an inequality is not kept, and it is said', /^θ = (0.53482|2.6068)$/.test(r.join()) && await pg.locator('#eqBs .eqm.w').count() === 1, r);
+    await pg.fill('#eqS0', '50'); r = await res(); ok('equations: a nearer solution that breaks an inequality is not kept, and it is said', r.join() === 'θ = 2.6068' && await pg.locator('#eqBs .eqm:not(.g)').count() === 1 && await pg.locator('#eqBs .eqm.w').count() === 0, r);
+    await pg.fill('#eqS0', '0'); await res(); ok('equations: a guess where the solver has to look around: no notice', await pg.locator('#eqBs .eqm:not(.g)').count() === 0 && /Estimación inicial/.test(await pg.textContent('#eqF0'))); await pg.fill('#eqS0', '50'); await res();
     await pg.click('[data-ea]'); ok('equations: the two solutions', await pg.locator('[data-eo]').count() === 2); await pg.click('[data-eo="0,1"]'); r = await res(); ok('equations: one of them chosen', await pg.locator('[data-eo].pri').count() === 1 && r.length === 1, r);
     await pg.click('[data-eb]').catch(() => {}); await pg.selectOption('#eqEx', '0'); r = await res();
     ok('equations: pump, tank and orifice: values, and a range', r.join(' | ') === 'H = 5.4431 | q = 6.9902 | 30.5 < D < 36.271 | 0.5 < h < 1', r);
