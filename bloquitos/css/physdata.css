@@ -14,7 +14,9 @@
 .dc{min-height:0; overflow-y:auto; padding:2px 6px 4px 0}
 .dch{display:flex; align-items:baseline; gap:10px; margin-bottom:8px} .dch h3{font-size:17px} .dback{display:none}
 .drow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:8px} .drow > span:first-child{color:var(--muted); font-size:13px}
-.dts{display:inline-flex; align-items:center; gap:6px} .dts .fld{width:64px; text-align:right}
+.dts{display:inline-flex; align-items:center; gap:6px} .dts .fld{width:64px; text-align:center; -moz-appearance:textfield; appearance:textfield}
+/* (no arrows in the field, as in the other fields of the app: the point is dragged, and the up and down keys work) */
+.dts .fld::-webkit-inner-spin-button,.dts .fld::-webkit-outer-spin-button{-webkit-appearance:none; margin:0}
 .dplot{touch-action:pan-y; cursor:ew-resize; min-height:158px; margin:2px 0 8px} .dplot svg{display:block; width:100%; height:auto}
 .dfill{fill:var(--accent); opacity:.16} .dguide{fill:none; stroke:var(--muted); stroke-dasharray:3 4} .dmean{fill:none; stroke:var(--sw); stroke-width:2.4; stroke-dasharray:7 4}
 .dpt{fill:var(--sw); stroke:var(--card); stroke-width:2.5} .dlab{font:700 13.5px var(--sans); fill:var(--fg); paint-order:stroke; stroke:var(--card); stroke-width:4px}

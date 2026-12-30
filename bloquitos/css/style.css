@@ -13,6 +13,7 @@
   --sheet-h:46vh;
 }
 html.dark{
+  color-scheme:dark;   /* what the browser draws itself: arrows, calendar, open lists, scroll bars */
   --bg:#0b0e15; --panel:#111624; --card:#131a2b; --soft:#18203a; --line:#27324f; --grid:#222c45; --fg:#eaf0ff; --muted:#a3adc4;
   --mi-e:#3fcfd6; --accent:#6d9cff; --accent-fg:#08101f; --accent-soft:#1c2a4d; --sel:#7fb0ff;
   --canvas:#0e1321; --dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --blk:#161e33;
@@ -1082,6 +1083,7 @@ svg.diag.rp-svg{position:static; inset:auto; cursor:auto; touch-action:auto; fle
 .rp-spin{width:18px; height:18px; border-radius:50%; border:2.5px solid var(--line); border-top-color:var(--accent); animation:rpspin .8s linear infinite}
 @keyframes rpspin{to{transform:rotate(360deg)}}
 @media print{
+  html.dark{color-scheme:light}   /* (paper is white) */
   body.rp-printing{overflow:visible; height:auto; background:#fff}
   html:has(body.rp-printing){height:auto; background:#fff}
   body.rp-printing > *:not(#report){display:none !important}
