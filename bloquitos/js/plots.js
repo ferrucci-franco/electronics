@@ -36,15 +36,18 @@
     const keys = chosen() ? P0().sigs : autoSigs();
     return keys.map((k) => by.get(k)).filter(Boolean).map((s, i) => Object.assign({}, s, { color: c[i % c.length] }));
   };
-  plots.addSignal = (key) => {
+  /** Adds a signal to the time plot, or takes it away when it is there. With `keep` (« Plot » on a wire) a
+   *  signal already drawn stays: the button must never make its curve vanish; the plots are only shown. */
+  plots.addSignal = (key, keep) => {
     const A = app(), s = S();
-    A.edit(t('act_plot'), () => {
-      const cur = chosen() ? P0().sigs.slice() : autoSigs(), i = cur.indexOf(key);
+    const cur0 = chosen() ? P0().sigs.slice() : autoSigs();
+    if (!(keep && cur0.includes(key))) A.edit(t('act_plot'), () => {
+      const cur = cur0, i = cur.indexOf(key);
       if (i >= 0) cur.splice(i, 1); else cur.push(key);
       P0().sigs = cur; P0().manual = true;
     });
-    s.plotTab = 'time';
-    if (A.wide()) { if (s.lay.dock === 'off') A.setDock('show'); }
+    const tab0 = s.plotTab; s.plotTab = 'time';
+    if (A.wide()) { if (s.lay.dock === 'off') A.setDock('show'); else if (tab0 !== 'time') A.refresh(); }
     else if (s.tab !== 'plots') { s.tab = 'plots'; A.refresh(); }
   };
   function phaseSigs(run) {

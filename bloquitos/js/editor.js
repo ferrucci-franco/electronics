@@ -536,7 +536,7 @@
     else if (act === 'rot') turnSel(false);
     else if (act === 'auto') A.edit(t('ctx_reroute'), () => { delete A.selWire().via; });
     else if (act === 'simp') A.edit(t('ctx_simplify'), () => { const w = A.selWire(); w.via = simplerVia(w); });
-    else if (act === 'plot') BQ.plots.addSignal(A.selWire().from.join(':'));
+    else if (act === 'plot') BQ.plots.addSignal(A.selWire().from.join(':'), true);
   }
 
   // ---------------------------------------------------------------------------------------------------

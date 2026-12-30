@@ -1070,6 +1070,15 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       A.select({ b: s.id }, { open: true }); await new Promise((r2) => setTimeout(r2, 200)); o.seg = [...document.querySelectorAll('#panel [data-bpo]')].map((x) => x.textContent).join('|');
       A.closeTab ? 0 : 0; return o;
     });
+    // « Plot » on a wire: a signal already drawn stays (the button used to take it away), another one is added, hidden plots come back
+    const tw = await ev(async () => {
+      const A = BQ.app, m = A.S.model, keys = () => BQ.plots.sigList().map((q) => q.name).join(), wait2 = () => new Promise((r2) => setTimeout(r2, 250));
+      const xb = m.blocks.find((b) => b.name === 'x'), ab = m.blocks.find((b) => b.name === 'a'), wx = m.wires.find((w) => w.from[0] === xb.id), wa = m.wires.find((w) => w.from[0] === ab.id), o = [keys()];
+      const press = async (w) => { A.select({ w: w.id }, { open: false, keepTab: true }); await wait2(); document.querySelector('#ctxbar [data-ctx=plot], [data-ctx=plot]').click(); await wait2(); };
+      await press(wx); o.push(keys()); A.setDock('off'); await wait2(); await press(wx); o.push(keys(), A.S.lay.dock !== 'off'); await press(wa); o.push(keys()); await press(wa); o.push(keys());
+      return o;
+    });
+    ok('plot on a wire: x, already drawn, stays; with the plots hidden they come back; a is added once and stays', tw.join('|') === 'x,v|x,v|x,v|true|x,v,a|x,v,a', tw);
     ok('stop block: mass-spring stops when x passes 0.2 m (t ≈ 1.348 s); the pill says it and the panel names the signal', Math.abs(stp.t - 1.348) < 0.002 && stp.n.join() === 'true,true,0' && /Detenida en t = 1,348 s/.test(stp.stat) && /Detener si x > límite\|Detener si x < límite/.test(stp.seg) && stp.pal, stp);
     ok('stop block: the one that ended the run is drawn in red, and only while it does', stp.red.join() === 'true,1,0,true', stp.red);
   }
