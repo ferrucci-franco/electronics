@@ -257,9 +257,9 @@ Código: `js/ai.js` (botón, ventanas, lo que se copia), `js/reader.js` (leer, c
 - **Archivos exportados**: en un teléfono o tableta van al menú de compartir; en una computadora se descargan (`js/share-export.js`, copia de `.claude/skills/plot-interactions/assets/`). Llevan el nombre de la pestaña.
 
 **Curvas: cursores, CSV y unditas (30/12/2026).**
-- **Cursores `A|B`** (botón en la cabecera de las gráficas; `js/cursors.js`, probado por `tests/cursors.test.js`): dos líneas de tiempo que se arrastran con el mouse o el dedo, comunes a todas las curvas (tensiones, corrientes, potencias). La tabla da el valor en A y en B, la diferencia, Δt y 1/Δt; los botones llevan el cursor activo al máximo, al mínimo o al cruce por cero siguiente. En un teléfono el botón se esconde cuando la ventana muestra también la característica de transferencia (no hay lugar).
+- **Cursores `A|B`** (botón en la cabecera de las gráficas; `js/cursors.js`, probado por `tests/cursors.test.js`): dos líneas de tiempo que se arrastran con el mouse o el dedo, comunes a todas las curvas (tensiones, corrientes, potencias). La tabla da el valor en A y en B, la diferencia, Δt y 1/Δt; los botones llevan el cursor activo al máximo, al mínimo o al cruce por cero siguiente. En un teléfono el botón se esconde cuando la ventana muestra también la característica de transferencia (no hay lugar). En una gráfica en función de un valor (barrido DC) se mueven sobre el valor barrido: Δx, Δy y la pendiente Δy/Δx, también con una familia de curvas, con la vuelta de una histéresis y con eje logarítmico. Con entrada y salida juntas (`∿ t`) miden sobre las curvas en el tiempo; en una pantalla chica no hay lugar para esa lectura y el botón no aparece.
 - **CSV** (☰ Menú): una columna por curva, a **paso constante** (`js/csv.js`), listo para Fourier. Un barrido DC da la columna del valor barrido.
-- **Abrir en unditas** (☰ Menú; `js/unditas.js`): las mismas columnas se abren en unditas.com con un clic; si el navegador impide abrir la ventana, se ofrece el archivo.
+- **Abrir en unditas** (☰ Menú; `js/unditas.js`): las mismas columnas se abren en unditas.com con un clic; si el navegador impide abrir la ventana, se ofrece el archivo. Un barrido DC también se abre: una ventana dice antes qué gráfico elegir (gráfico de fase 2D, con el valor barrido en el eje horizontal).
 
 ## Informe (PDF)
 

@@ -1,8 +1,8 @@
-/* Cursors A and B on the curves against time (the oscilloscope).
+/* Cursors A and B on the curves: against time (the oscilloscope), or against a value that varies (the DC sweep).
  *
  * As in Bloquitos and unditas: each cursor is a vertical line at an instant, attached to one curve, with a dot
  * where it meets that curve and a tab at its foot, the size of a finger. A box gives the reading: t and the value
- * at each, Δt, Δy, the slope Δy/Δt and 1/Δt. No line joins the two points (asked by Franco).
+ * at each, Δt, Δy, the slope Δy/Δt and 1/Δt (on a sweep: x and the value, Δx, Δy, Δy/Δx). No line joins the two points (asked by Franco).
  *
  *  - Mouse: a line is taken to within a few pixels, or by its tab; Ctrl + drag moves the two together.
  *  - Finger: the tab, or the line. Held still for a moment, then dragged, it moves the two together. A cursor out
@@ -12,7 +12,8 @@
  * Elsewhere on the plot nothing changes: the pointer moves the present instant.
  *
  * DCS.cursors.make(o): o.panes() → [{ el, cv, unit, spec }], the plots against time and what was drawn in each;
- * o.data() → { span, list: [{ key, name, u, color, ts, ys }] }, whole curves (js/sweep.js). The reading of a curve
+ * o.data() → { span, list: [{ key, name, u, color, ts, ys }] }, whole curves (js/sweep.js); on a sweep also
+ * axis: { name, unit, x0, x1, log } and ts holds the values of x, increasing. The reading of a curve
  * is worked out here without a page: node tests/cursors.test.js. */
 (function (root) {
   'use strict';
@@ -87,6 +88,10 @@
     }
     return { t, Y };
   };
+  /** The value of x at a part (0 to 1) of the axis, and back: seconds from the start of the page, or the value that
+   *  varies on a sweep, on a linear or a logarithmic axis. */
+  cur.xOf = (d, k) => { const q = d.axis; return !q ? k * d.span : q.log ? q.x0 * Math.pow(q.x1 / q.x0, k) : q.x0 + k * (q.x1 - q.x0); };
+  cur.partOf = (d, x) => { const q = d.axis; return !q ? x / d.span : q.log ? Math.log(x / q.x0) / Math.log(q.x1 / q.x0) : (x - q.x0) / (q.x1 - q.x0); };
   /** Where the tabs stand (pixels of the plot): at the foot of their line, inside the plot; over the dot of the
    *  curve when they would cover it; one above the other when they are too close. */
   cur.tabs = ({ left, right, top, bottom, a, b, dotA, dotB, size }) => {
@@ -122,7 +127,8 @@
       if (!sig(d, 'b')) C.kb = C.ka;
       return d;
     }
-    const at = (d, w) => { const s = sig(d, w); return s ? cur.valueAt(s.ts, s.ys, C[w] * d.span) : NaN; };
+    const taken = [];                                          // (the plots that have had cursors)
+    const at = (d, w) => { const s = sig(d, w); return s ? cur.valueAt(s.ts, s.ys, cur.xOf(d, C[w])) : NaN; };
     function frame(p) {
       if (!p.spec || p.el.hidden) return null;
       const P = DCS.iv.PAD, W = p.cv.clientWidth, H = p.cv.clientHeight, w = p.spec.win;
@@ -138,7 +144,7 @@
       const f = d && frame(p);
       p.el._tabs = null;
       if (!f) { if (ov) ov.hidden = true; return; }
-      if (!ov) { ov = document.createElement('div'); ov.className = 'curov'; p.el.appendChild(ov); take(p.el); }
+      if (!ov) { ov = document.createElement('div'); ov.className = 'curov'; p.el.appendChild(ov); taken.push(p.el); take(p.el); }
       const size = coarse() ? 28 : 20, same = C.ka === C.kb, dot = {}, h = [];
       for (const w of ['a', 'b']) {
         const s = sig(d, w), x = f.x(C[w]);
@@ -157,26 +163,31 @@
     /* ---- the reading ---- */
     const nm = (s) => DCS.iv.subHtml(s.name);
     function read(d) {
-      const sa = sig(d, 'a'), sb = sig(d, 'b'), ta = C.a * d.span, tb = C.b * d.span, ya = at(d, 'a'), yb = at(d, 'b');
-      return { sa, sb, ta, tb, ya, yb, dt: tb - ta, dy: yb - ya, same: sa.u === sb.u };
+      const sa = sig(d, 'a'), sb = sig(d, 'b'), ta = cur.xOf(d, C.a), tb = cur.xOf(d, C.b), ya = at(d, 'a'), yb = at(d, 'b');
+      return { sa, sb, ta, tb, ya, yb, dt: tb - ta, dy: yb - ya, same: sa.u === sb.u, axis: d.axis, xu: d.axis ? d.axis.unit : 's' };
     }
     const PER = { V: 'V/s', A: 'A/s', W: 'W/s' };
     function lines(r) {
+      if (r.axis) {
+        const L = [['Δx', F(r.dt, r.xu)]];
+        if (r.same) L.push(['Δy', F(r.dy, r.sa.u)], ['Δy/Δx', F(r.dt ? r.dy / r.dt : NaN, r.sa.u + (r.xu ? '/' + r.xu : ''))]);
+        return L;
+      }
       const L = [['Δt', F(r.dt, 's')]];
       if (r.same) L.push(['Δy', F(r.dy, r.sa.u)], ['Δy/Δt', F(r.dt ? r.dy / r.dt : NaN, PER[r.sa.u] || '')]);
       L.push(['1/Δt', F(r.dt ? 1 / Math.abs(r.dt) : NaN, 'Hz')]);
       return L;
     }
     function values(d) {
-      const r = read(d), put = (c, h) => { const e = box.querySelector(c); if (e.innerHTML !== h) e.innerHTML = h; };
-      put('.curva', `<span><i>t</i> = ${F(r.ta, 's')}</span><span>${nm(r.sa)} = ${F(r.ya, r.sa.u)}</span>`);
-      put('.curvb', `<span><i>t</i> = ${F(r.tb, 's')}</span><span>${nm(r.sb)} = ${F(r.yb, r.sb.u)}</span>`);
+      const r = read(d), xn = d.axis ? nm(d.axis) : '<i>t</i>', put = (c, h) => { const e = box.querySelector(c); if (e.innerHTML !== h) e.innerHTML = h; };
+      put('.curva', `<span>${xn} = ${F(r.ta, r.xu)}</span><span>${nm(r.sa)} = ${F(r.ya, r.sa.u)}</span>`);
+      put('.curvb', `<span>${xn} = ${F(r.tb, r.xu)}</span><span>${nm(r.sb)} = ${F(r.yb, r.sb.u)}</span>`);
       put('.curd', lines(r).map(([k, v]) => `<span><b>${k}</b> = ${v}</span>`).join(''));
     }
     api.text = () => {
       const d = settle(); if (!d) return '';
-      const r = read(d), T = (h) => { const e = document.createElement('i'); e.innerHTML = h; return e.textContent; };
-      return [`A\tt = ${T(F(r.ta, 's'))}\t${r.sa.name} = ${T(F(r.ya, r.sa.u))}`, `B\tt = ${T(F(r.tb, 's'))}\t${r.sb.name} = ${T(F(r.yb, r.sb.u))}`].concat(lines(r).map(([k, v]) => k + ' = ' + T(v))).join('\n');
+      const r = read(d), xn = d.axis ? d.axis.name.replace(/_/g, '') : 't', T = (h) => { const e = document.createElement('i'); e.innerHTML = h; return e.textContent; };
+      return [`A\t${xn} = ${T(F(r.ta, r.xu))}\t${r.sa.name} = ${T(F(r.ya, r.sa.u))}`, `B\t${xn} = ${T(F(r.tb, r.xu))}\t${r.sb.name} = ${T(F(r.yb, r.sb.u))}`].concat(lines(r).map(([k, v]) => k + ' = ' + T(v))).join('\n');
     };
     function fill(d) {
       const key = [DCS.i18n.getLang(), C.ka, C.kb, C.step, coarse(), d.list.map((q) => q.key + q.color + q.name + q.u).join('|')].join('\u0001');
@@ -196,7 +207,9 @@
     /** After each drawing of the plots. Returns whether the box has just come or gone (the room of the plots changes). */
     api.sync = () => {
       const d = settle(), was = box.hidden;
-      for (const p of o.panes()) over(p, d);
+      const ps = o.panes();
+      for (const e of taken) if (!ps.some((p) => p.el === e)) { e._tabs = null; e.querySelector('.curov').hidden = true; }
+      for (const p of ps) over(p, d);
       box.hidden = !d;
       if (d) fill(d);
       return was !== box.hidden;
@@ -254,9 +267,9 @@
     /* ---- the buttons of the box ---- */
     api.step = (w, dir) => {
       const d = settle(), s = d && sig(d, w); if (!s) return false;
-      const x = cur.find(s.ts, s.ys, C[w] * d.span, C.step, dir);
+      const x = cur.find(s.ts, s.ys, cur.xOf(d, C[w]), C.step, dir);
       if (x == null) return false;
-      C[w] = Math.max(0, Math.min(1, x / d.span)); again();
+      C[w] = Math.max(0, Math.min(1, cur.partOf(d, x))); again();
       return true;
     };
     let wait = 0, rep = 0, held = false;

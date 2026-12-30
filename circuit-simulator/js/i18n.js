@@ -1412,7 +1412,7 @@
     cur_close: ['Remove the cursors', 'Enlever les curseurs', 'Quitar los cursores'],
     cur_hint_mouse: ['Drag a line or its tab. Ctrl + drag: both together.', 'Faites glisser une ligne ou son onglet. Ctrl + glisser : les deux ensemble.', 'Arrastre una línea o su pestaña. Ctrl + arrastrar: las dos juntas.'],
     cur_hint_touch: ['Drag tab A or B. Held for a moment, then dragged: both together.', 'Faites glisser l’onglet A ou B. Maintenu un instant, puis glissé : les deux ensemble.', 'Arrastre la pestaña A o B. Mantenida un instante y luego arrastrada: las dos juntas.'],
-    und_time: ['unditas opens curves against time: press the oscilloscope button first.', 'unditas ouvre des courbes en fonction du temps : appuyez d’abord sur le bouton oscilloscope.', 'unditas abre curvas en función del tiempo: presione primero el botón osciloscopio.'],
+    und_sweep: ['In unditas, choose “2D phase plot” and put {x} on the horizontal axis.', 'Dans unditas, choisissez « Portrait de phase 2D » et mettez {x} sur l’axe horizontal.', 'En unditas, elija «Gráfico de fase 2D» y ponga {x} en el eje horizontal.'],
     cur_tip: ['Cursors A and B: values, differences, slope, period', 'Curseurs A et B : valeurs, écarts, pente, période', 'Cursores A y B: valores, diferencias, pendiente, período'],
     cur_sig: ['Curve of cursor {c}', 'Courbe du curseur {c}', 'Curva del cursor {c}'],
     cur_prev: ['{c}: previous', '{c} : précédent', '{c}: anterior'],

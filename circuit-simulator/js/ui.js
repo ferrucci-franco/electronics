@@ -239,13 +239,22 @@
     };
     act.report = () => root.BQ.paper.open();
     act.csv = () => ui.exportCSV();
-    // « Open in unditas »: the same curves, sent to a tab of unditas (js/unditas.js); only those against time
+    // « Open in unditas »: the same curves, sent to a tab of unditas (js/unditas.js); those of a sweep are one signal
+    // each, the value that varies among them: unditas draws one against the other,
+    // and a small window says how BEFORE its tab opens (what this page says after that is not seen)
     act.unditas = () => {
       const f = ui.curvesFile(true); if (!f) return;
-      if (!f.time) return void app.toast(app.tp('und_time'), 4200);
       if (app.demo) return void app.toast(app.tp('und_wait'));
-      root.BQ.unditas.send({ name: f.name, text: f.text });
+      const send = () => root.BQ.unditas.send({ name: f.name, text: f.text });
+      if (f.time) return void send();
+      const B = root.BQ, esc = B.draw.esc;
+      undGo = send;
+      B.app.modal(`<div class="mhead"><h2>${esc(B.t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+        <p>${esc(app.tp('und_sweep', { x: f.x }))}</p>
+        <div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(B.t('und_close'))}</button><button class="btn pri" data-act="undgo">${esc(B.t('m_unditas'))}</button></div>`);
     };
+    let undGo = null;
+    root.BQ.app.on('undgo', () => { root.BQ.app.closeModal(); if (undGo) undGo(); });
     root.BQ.app.on('undcsv', () => { root.BQ.app.closeModal(); ui.exportCSV(); });
     ui.menuAct = act;
     ui.settingChanged = () => changed();

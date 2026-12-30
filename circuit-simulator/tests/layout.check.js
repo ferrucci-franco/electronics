@@ -157,6 +157,12 @@ function audit(rootSel) {
 const W = [[[0, 3], [0, 2], [2, 2]], [[14, 2], [16, 2], [16, 3]], [[0, 7], [0, 9], [16, 9], [16, 7]], [[6, 2], [10, 2]]];
 const RLC = { c: [['vsource', 'V1', 0, 5, 1, { V: 5, wave: 'square', lo: 0, duty: 50, f: 6.56 }], ['resistor', 'R1', 4, 2, 0, { R: 204 }],
   ['inductor', 'L1', 12, 2, 0, { L: 1.52 }], ['capacitor', 'C1', 16, 5, 1, { C: 8.11e-6 }], ['ground', '', 8, 9, 0]], w: W };
+/** A curve against a value (DC sweep): RC on a logarithmic axis with a family (alone), or the input and the output together. */
+const sweepOf = async (pg, alone) => {
+  await example(pg, 'bjtclip');
+  if (alone) await pg.evaluate(() => { const a = DCS.app, c = a.circuit, id = (n) => c.comps.find((q) => q.name === n).id, w = c.sweep; delete w.t; w.x = { id: id('RC'), key: 'R', from: 100, to: 10000, log: true }; w.f = { id: id('VBB'), key: 'V', vals: [2, 3.5, 5] }; a.circuitChanged(); });
+  await pg.waitForTimeout(500);
+};
 const scope = (ys) => Object.assign({}, RLC, { sw: { y: ys, t: 1 } });
 const load = (pg, c) => pg.evaluate((c) => { const a = DCS.app; a.loadCircuit(DCS.examples.make(c), { fit: true }); a.ui.syncControls(); }, c);
 const example = (pg, k) => pg.evaluate((k) => { const a = DCS.app; a.loadCircuit(DCS.examples.get(k), { fit: true }); a.ui.syncControls(); }, k);
@@ -915,7 +921,35 @@ const SCREENS = [
     if (bad) throw new Error(bad);
   }, 'body'],
   ['cursors, one curve', async (pg) => { await load(pg, scope([['C1', 'v']])); await pg.waitForTimeout(400); await pg.evaluate(() => DCS.app.ui.cursors.sync()); }, 'body'],
+  // the same on a curve against a value (DC sweep): a family on a logarithmic axis; then its input and its output
+  // together, where a phone has no room for the reading; and unditas, which is told how to draw it
+  ['cursors on a sweep', async (pg) => {
+    await sweepOf(pg, true); await pg.evaluate(() => DCS.app.ui.cursors.toggle(true)); await pg.waitForTimeout(500);
+    const at = await pg.evaluate(() => { const e = [...document.querySelectorAll('.swmon .curtab[data-cursor=a]')].find((x) => x.offsetParent); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, a: DCS.app.ui.cursors.state.a }; });
+    if (!at) throw new Error('no tab A on the sweep');
+    await pg.mouse.move(at.x, at.y); await pg.mouse.down(); await pg.mouse.move(at.x + 30, at.y, { steps: 3 }); await pg.mouse.up();
+    const bad = await pg.evaluate((at) => {
+      const cu = DCS.app.ui.cursors, b = cu.box, out = [], x = cu.text();
+      if (!(cu.state.a > at.a + 0.02)) out.push('the tab does not follow the pointer');
+      if (b.scrollWidth > b.clientWidth + 1) out.push('the box of the cursors is too wide');
+      for (const e of b.querySelectorAll('.curv, .curd')) if (e.scrollWidth > e.clientWidth + 1) out.push('a reading is cut: ' + e.textContent);
+      if (!/^A\tRC = /.test(x) || !/Δy\/Δx = /.test(x) || /1\/Δ/.test(x)) out.push('wrong reading: ' + x);
+      return out;
+    }, at);
+    if (bad.length) throw new Error(bad.join(' · '));
+  }, 'body'],
+  ['cursors, input and output together', async (pg) => {
+    await sweepOf(pg, false); await pg.evaluate(() => DCS.app.ui.cursors.toggle(true)); await pg.waitForTimeout(500);
+    const r = await pg.evaluate(() => [document.querySelector('.sw-cur').offsetParent !== null, /^A\tt = /.test(DCS.app.ui.cursors.text()), DCS.app.ui.isDocked()]);
+    if (r[0] !== r[2] || r[1] !== r[2]) throw new Error('button, reading, room for them: ' + r);
+  }, 'body'],
+  ['unditas, a sweep', async (pg) => {
+    await sweepOf(pg, true);
+    const n = await pg.evaluate(() => { DCS.app.ui.cursors.toggle(false); window.__op = 0; const o = window.open; window.open = () => { window.__op++; return null; }; DCS.app.ui.menuAct.unditas(); const before = window.__op, say = document.querySelector('#mbox').textContent; document.querySelector('#mbox [data-act=undgo]').click(); const after = window.__op; window.open = o; const no = !!document.querySelector('#mbox [data-act=undcsv]'); DCS.app.ui.menuAct.unditas(); return [before, after, /RC/.test(say), no]; });
+    if (n.join() !== '0,1,true,true') throw new Error('the window, then the tab: ' + n);
+  }, '#mbox'],
   ['unditas refused by the browser', async (pg) => {
+    await load(pg, scope([['C1', 'v']])); await pg.waitForTimeout(400);
     await pg.evaluate(() => { DCS.app.ui.cursors.toggle(false); const o = window.open; window.open = () => null; DCS.app.ui.menuAct.unditas(); window.open = o; });
     const ok = await pg.evaluate(() => { const b = document.querySelector('#mbox [data-act=undcsv]'); return !!b && DCS.app.modalOpen(); });
     if (!ok) throw new Error('nothing said, and no file offered');

@@ -390,7 +390,7 @@
     const levelT = () => (app.sim.active && app.sim.mode() === 'ss' && app.sim.ss && app.sim.ss.T > 0 ? app.sim.ss.T : 0);
     const levelsOn = (s) => (s && s.lv != null ? !!s.lv : app.power());
     const lvB = btn('<span class="sw-lv">x̄</span>', () => { const s = sw(); if (!s) return; s.lv = !levelsOn(s); lvB.classList.toggle('on', s.lv); draw(); }, 'sw-lvb');
-    // the cursors A and B on the curves against time (js/cursors.js)
+    // the cursors A and B on the curves (js/cursors.js): against time when there is a plot against time, else on the sweep
     const curB = btn('<b class="ab">A|B</b>', () => cursors.toggle(), 'sw-cur');
     head.appendChild(title); head.appendChild(curB); head.appendChild(lvB); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
     const xrow = el('div', 'sw-x');
@@ -410,15 +410,34 @@
     const eqrow = el('div', 'sw-eq');
     const grip = el('div', 'mon-grip');
     const cursors = DCS.cursors.make({
-      panes: () => (tpane.hidden ? [] : tps.filter((q) => !q.pane.hidden).map((q) => ({ el: q.pane, cv: q.cv, unit: q.unit, spec: q.spec }))),
+      panes: () => (tpane.hidden ? (cpane.hidden || !data ? [] : [{ el: cpane, cv, unit: axisU, spec }]) : tps.filter((q) => !q.pane.hidden).map((q) => ({ el: q.pane, cv: q.cv, unit: q.unit, spec: q.spec }))),
       data: () => {
-        const s = sw(); if (!s || !tdata || tpane.hidden) return null;
+        const s = sw(); if (s && tpane.hidden) return sweepCurves(s);
+        if (!s || !tdata || noRoom(s)) return null;
         const D = tdata.full || tdata, cvs = s.ys.map((y) => curve(y, app.circuit, app.net)), us = stack || [axisU];
         return { span: tdata.span, list: s.ys.map((y, j) => (cvs[j] && us.includes(cvs[j].u) && D.ys[j] ? { key: [y.n, y.id, y.q, y.wi].join('/'), name: cvs[j].name, u: cvs[j].u, color: DCS.iv.slot(y.c), ts: D.ts, ys: D.ys[j] } : null)).filter(Boolean) };
       },
       moved: () => rearrange()
     });
     ui.cursors = cursors;
+    const noRoom = (s) => !!s.t && !!xcomp() && !tpane.hidden && !cpane.hidden && !ui.isDocked();
+    /** The curves of the sweep for the cursors: one per quantity, and per value of the family; the way back too, when it
+     *  is another curve (hysteresis). */
+    function sweepCurves(s) {
+      const c = xcomp(), p = xparam();
+      if (!c || !p || !data || !spec) return null;
+      const cvs = s.ys.map((y) => curve(y, app.circuit, app.net)), fam = !!fcomp(), fp = fam ? fparam() : null, list = [];
+      data.runs.forEach((r, fi) => {
+        const turn = r.xs.length > 1 && r.xs[0] > r.xs[r.xs.length - 1], up = (a) => (turn ? Array.from(a).reverse() : a), xs = up(r.xs);   // (from a high value to a low one)
+        s.ys.forEach((y, j) => {
+          if (!cvs[j] || cvs[j].u !== axisU || !r.ys[j]) return;
+          const key = [y.n, y.id, y.q, y.wi, fi].join('/'), name = cvs[j].name + (fam && r.fv !== null ? ' (' + fmt(r.fv, fp.unit) + ')' : ''), color = DCS.iv.slot(fam ? fi : y.c);
+          list.push({ key, name, u: cvs[j].u, color, ts: xs, ys: up(r.ys[j]) });
+          if (r.back && r.back[j]) list.push({ key: key + '/b', name: name + ' ←', u: cvs[j].u, color, ts: xs, ys: up(r.back[j]) });
+        });
+      });
+      return { span: 1, axis: { name: paramName(c, s.x.key), unit: p.unit, x0: spec.win.v0, x1: spec.win.v1, log: !!spec.xlog }, list };
+    }
     for (const e of [head, xrow, orow, legend, cursors.box, plots, read, eqrow, grip]) win.appendChild(e);
     stage.appendChild(win);
     ui.dragByHead(win, head);
@@ -973,7 +992,7 @@
       timeB.hidden = !(s.x && inputComp(s));
       timeB.classList.toggle('on', !!s.t); timeB.title = tp('sw_time_tip');
       tzIn.hidden = tzOut.hidden = !s.t || !span();
-      curB.hidden = !s.t || (!!s.x && (!inputComp(s) || document.documentElement.classList.contains('layout-mobile')));   // (with the transfer plot, a phone has no room for it)
+      curB.hidden = noRoom(s);   // (the sweep, its input and its output together: a phone has no room for the reading)
       curB.title = tp('cur_tip');
       lvB.hidden = !s.t || !levelT();
       lvB.classList.toggle('on', levelsOn(s)); lvB.title = tp('sw_lv_tip');
@@ -1299,7 +1318,7 @@
     function draw() {
       if (win.hidden) return;
       yWin = null;
-      if (!cpane.hidden) drawX();
+      if (!cpane.hidden) { drawX(); if (tpane.hidden) { curB.classList.toggle('on', cursors.state.on); if (cursors.sync()) rearrange(); } }
       if (!tpane.hidden) drawTime();
       if (!ipane.hidden) drawInput();
     }
@@ -1663,12 +1682,14 @@
     /** The curves of the sweep: the value that varies, then one column per curve; with a family, per curve and value. */
     function sweepCSV() {
       const s = sw(), c = xcomp(), p = xparam(), fc = fcomp(), fp = fparam();
-      if (!data || !dataFull) return null;
+      // while a source varies the plot has fewer points: the file is worked out with all of them, at this instant
+      const full = !data || dataFull ? data : safeRun(s, s.f ? NFAM : NPTS);
+      if (!full) return null;
       const cvs = s.ys.map(y => curve(y, app.circuit, app.net));
       const plain = (n, u) => n.replace(/_/g, '') + (u ? ' [' + u + ']' : '');
       const row = (vs) => vs.map(v => (isFinite(v) ? Number(v.toPrecision(8)) : '')).join(',');
-      const cols = [plain(paramName(c, s.x.key), p.unit)], xs = data.runs[0].xs, colsData = [];
-      for (const r of data.runs) {
+      const cols = [plain(paramName(c, s.x.key), p.unit)], xs = full.runs[0].xs, colsData = [];
+      for (const r of full.runs) {
         const tag = r.fv !== null && fc ? ' (' + plain(paramName(fc, s.f.key), '') + ' = ' + fmt(r.fv, fp.unit) + ')' : '';
         cvs.forEach((q, j) => {
           if (!q) return;
@@ -1684,7 +1705,7 @@
     ui.curvesFile = (say) => {
       const s = sw(), time = !!s && !xcomp() && !!s.t, text = !s || win.hidden ? null : time ? timeCSV() : xcomp() ? sweepCSV() : null;
       if (!text) { if (say) app.toast(tp('lay_noplot'), 4200); return null; }
-      return { name: app.fileName('csv', time ? '' : 'sweep'), text, time };
+      return { name: app.fileName('csv', time ? '' : 'sweep'), text, time, x: xcomp() ? paramName(xcomp(), s.x.key).replace(/_/g, '') : 't' };
     };
     // (« both »: the transfer plot and the curves against time; the file is the one of the sweep, as before)
     function exportCSV() {

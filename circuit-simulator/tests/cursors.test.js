@@ -26,6 +26,13 @@ near(C.valueAt(q.t, q.y, 1), 5, 1e-6, 'at a jump, the value after it');
 ok(C.zeros([0, 1, 2, 3], [1, 0, 0, -1]).length === 1, 'a curve resting at zero crosses once');
 ok(C.extrema([3, 3, 3, 3], 1).length === 0, 'a constant has no maximum');
 
+// on a sweep the axis is a value, linear or logarithmic: place on the axis → value, and back
+const lin = { span: 1, axis: { x0: -3, x1: 3 } }, lg = { span: 1, axis: { x0: 100, x1: 10000, log: true } };
+near(C.xOf(lin, 0.25), -1.5, 1e-12, 'a quarter of a linear axis');
+near(C.xOf(lg, 0.5), 1000, 1e-9, 'the middle of a logarithmic axis');
+near(C.xOf({ span: 0.04 }, 0.5), 0.02, 1e-15, 'against time, a part of the page');
+for (const d of [lin, lg, { span: 0.04 }]) for (const k of [0, 0.3, 1]) near(C.partOf(d, C.xOf(d, k)), k, 1e-12, 'there and back');
+
 // constant step
 const e = C.even(T, [Y], span);
 ok(e.t.length === 2001 && e.t[0] === 0 && Math.abs(e.t[2000] - span) < 1e-15, 'the whole page in 2000 steps');
