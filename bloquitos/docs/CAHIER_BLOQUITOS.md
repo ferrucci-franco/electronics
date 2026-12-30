@@ -1454,7 +1454,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   cables, el ejemplo, parámetros y barrido, plano de fase, informe PDF con notas, unditas, guardar y compartir), pausa
   (botón, clic en el marco o barra espaciadora), Esc cierra. Cada frase es un subtítulo y, si existe su grabación
   (`audio/demo/<idioma>/<paso>.mp3`, lista en `audio/demo/manifest.json` hecha por `node tools/demo-voice.js`, que también
-  escribe `docs/DEMO_VOZ.md` con las frases a grabar), se dice en voz alta y el paso dura lo que dura la voz. Se ofrece en
+  escribe `docs/DEMO_VOZ.md` con las frases a grabar), se dice en voz alta y el paso dura lo que dura la voz. La voz publicada el 30/12 es sintética
+  (Franco: «Sí. Implementar la voz»; `tools/demo-voice-gen.py`, modelo Kokoro, 21 frases por idioma, unos 2 minutos): una
+  grabación de una persona puede reemplazar cualquier archivo. Si el navegador no deja sonar nada sin un toque (llegada por
+  `?tour=1`), la frase solo se muestra y el botón del altavoz ofrece la voz. Se ofrece en
   la primera visita, está en el menú y en `…/bloquitos/?tour=1`. `tests/ui.check.js` la reproduce entera: si un control
   que usa cambia de lugar, la prueba falla. En un teléfono vertical el marco queda chico (se sugiere girarlo).
 - **Nombre de la señal junto a la salida cuando el tope está ocupado** (pedido, 23/12: «¿qué es ese e = 0 en

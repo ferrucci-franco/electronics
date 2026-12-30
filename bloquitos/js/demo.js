@@ -81,7 +81,8 @@
       const w = setInterval(() => { if (my !== st.run) { a.pause(); end(); } }, 100);
       a.onended = end; a.onerror = end;
       a.src = `audio/demo/${BQ.lang}/${key}.mp3`;
-      a.play().catch(end);
+      // (a browser that lets no sound start without a touch: the sentence is only shown, and the button offers the voice)
+      a.play().catch(() => { if (my === st.run) { st.spoken = false; st.voice = false; if (st.el) mark(); } end(); });
     });
   }
   const caption = (text) => { const c = $('.dm-cap', st.el); if (c) c.textContent = text || ''; };
@@ -245,7 +246,8 @@
 <div class="dm-ctl"><button class="hbtn ico" data-dm="play"></button><button class="hbtn ico" data-dm="voice" hidden>🔊</button><div class="dm-chs">${CH.map((c, i) => `<button class="hbtn" data-dmch="${i}"><i>${i + 1}</i>${esc(t('dm_ch_' + c.id))}</button>`).join('')}</div></div></div>`;
     document.body.appendChild(el);
     st.frame = $('.dm-frame', el);
-    try { st.audio = new Audio(); st.audio.preload = 'auto'; } catch (e) { st.audio = null; }
+    // (started here, in the click that opens the guide: a phone then lets the sentences be spoken later)
+    try { st.audio = new Audio(); st.audio.preload = 'auto'; if (st.speed === 1) { st.audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; st.audio.play().catch(() => {}); } } catch (e) { st.audio = null; }
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-dm], [data-dmch]');
       if (!b) { if (e.target === el) G.close(); return; }
@@ -253,7 +255,7 @@
       const k = b.dataset.dm;
       if (k === 'close') G.close();
       else if (k === 'play' || k === 'toggle') { if (st.done) play(0); else G.pause(!st.paused); }
-      else if (k === 'voice') { st.voice = !st.voice; if (!st.voice && st.audio) st.audio.pause(); mark(); }
+      else if (k === 'voice') { st.voice = !st.voice; if (!st.voice && st.audio) { st.audio.pause(); if (st.audio.onended) st.audio.onended(); } mark(); }
       else if (k === 'again') play(0);
       else if (k === 'examples') { G.close(); BQ.app.action('examples'); }
     });

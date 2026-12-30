@@ -1296,6 +1296,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pt.goto(URL + '?ex=rc'); await pt.waitForTimeout(700); ok('a page opened on an example does not offer the guide', await pt.evaluate(() => !document.getElementById('tourInvite') && !BQ.demo.isOpen()) === true);
     await pt.goto(URL + '?tour=1&lang=en'); for (let i = 0; i < 80 && !(await pt.evaluate(() => BQ.demo.state().cap)); i++) await pt.waitForTimeout(100);
     ok('the address …?tour=1 starts it, in the language and the theme of the app', await pt.evaluate(() => { const W = BQ.demo.frame().contentWindow; return /^Bloquitos simulates/.test(BQ.demo.state().cap) && location.search === '' && W.BQ.lang === 'en' && W.BQ.app.demo === true && W.document.documentElement.classList.contains('light') && !W.document.getElementById('tourInvite'); }) === true);
+    const voice = await pt.evaluate(async () => { const m = await (await fetch('audio/demo/manifest.json')).json(), o = []; for (const l of ['fr', 'en', 'es']) { const r = await fetch(`audio/demo/${l}/g2.mp3`); o.push(l, BQ.demo.STEPS.every((k) => m[l].includes(k)), r.ok && (await r.blob()).size > 5000); } return o.join(); });
+    ok('animated guide, voice: every sentence has its recording in the three languages', voice === 'fr,true,true,en,true,true,es,true,true', voice);
     await ct.close(); }
   // ---- the special sources (weather and energy of a site, js/weather.js and js/envwin.js): six cells of the
   // palette, a window that opens when one is put down, and what it sets
