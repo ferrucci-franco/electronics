@@ -1271,29 +1271,29 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     if (!touch) {
       await pt.evaluate(() => BQ.demo.open({ speed: 8 }));
       const end = await done(90000), s = await state();
-      const got = await pt.evaluate(() => { const W = BQ.demo.frame().contentWindow, m = W.BQ.app.S.model, p = m.paper; return [m.blocks.length >= 5, /^c\s*=\s*1\b/m.test(m.params), W.BQ.app.S.plotTab, p.head, p.title, /<h2>Posición final<\/h2>/.test(p.html), /class="pp-bx" data-c="az"/.test(p.html), /\\frac\{F\}\{k\}/.test(p.html), W.BQ.app.tabs.length, p.multi]; });
+      const got = await pt.evaluate(() => { const W = BQ.demo.frame().contentWindow, m = W.BQ.app.S.model, p = m.paper; return [m.blocks.length >= 5, /^c\s*=\s*1\b/m.test(m.params), W.BQ.app.S.plotTab, p.head, p.title, /<h2>Posición final<\/h2>/.test(p.html), /class="pp-bx" data-c="az"/.test(p.html), /\\frac\{F\}\{k\}/.test(p.html), W.BQ.app.tabs.length, p.multi, W.BQ.app.S.lay.dock, W.BQ.app.S.lay.panel, !W.BQ.app.S.lay.palOff]; });
       ok('animated guide: played from the first chapter to the last without a fault', end && s.err === null && s.chapter === 'c7' && errs.length === 0, [s, errs]);
-      ok('animated guide: it really did the work in the app of the frame: example opened, c set to 1, phase plane, title, notes with a title, an equation built with the buttons and a blue box, the other tab in the same PDF', got.join('|') === 'true|true|phase|true|Trabajo 1: masa y resorte|true|true|true|2|true', got);
+      ok('animated guide: it really did the work in the app of the frame: example opened, c set to 1, phase plane, title, notes with a title, an equation built with the buttons and a blue box, the other tab in the same PDF', got.join('|') === 'true|true|phase|true|Trabajo 1: masa y resorte|true|true|true|2|true|bottom|true|true', got);
       ok('animated guide: the end offers to watch again, the examples, or to start', await pt.evaluate(() => !document.querySelector('.dm-end').hidden && [...document.querySelectorAll('.dm-end [data-dm]')].map((b) => b.dataset.dm).join()) === 'again,examples,close');
       // a chapter is jumped to; a pause holds everything
-      await pt.click('[data-dmch="3"]'); for (let i = 0; i < 60 && !(await state()).cap; i++) await pt.waitForTimeout(100);
+      await pt.click('[data-dmch="4"]'); for (let i = 0; i < 60 && !(await state()).cap; i++) await pt.waitForTimeout(100);
       const j = await state(), fr = await pt.evaluate(() => { const A = BQ.demo.frame().contentWindow.BQ.app; return [/^c\s*=\s*1\b/m.test(A.S.model.params), A.S.model.blocks.length >= 5]; });
       ok('animated guide: a chapter is jumped to, the app of the frame set as that chapter needs it', j.chapter === 'c4' && !j.done && /plano de fase/i.test(j.cap) && fr.join() === 'true,true', [j, fr]);
       // a slow line (a phone): the page of the frame arrives a second and a half after it is asked for; the guide waits for it
       await pt.route(/index\.html\?demo=1/, async (r) => { await new Promise((q) => setTimeout(q, 1500)); r.continue(); });
-      for (const k of [2, 4]) {
+      for (const k of [3, 5]) {
         await pt.click(`[data-dmch="${k}"]`); await pt.waitForTimeout(300); for (let i = 0; i < 100 && !(await state()).cap && !(await state()).err; i++) await pt.waitForTimeout(100);
         await pt.waitForTimeout(1500);
         const sl = await state(), fs = await pt.evaluate(() => BQ.demo.frame().contentWindow.BQ.app.S.model.blocks.length);
-        ok('animated guide, slow line: chapter ' + (k + 1) + ' jumped to starts once the frame has loaded anew, on the example', sl.err === null && !sl.done && sl.chapter === 'c' + (k + 1) && fs >= 5, [sl, fs]);
+        ok('animated guide, slow line: chapter ' + k + ' jumped to starts once the frame has loaded anew, on the example', sl.err === null && !sl.done && sl.chapter === 'c' + k && fs >= 5, [sl, fs]);
       }
       await pt.unroute(/index\.html\?demo=1/);
-      await pt.click('[data-dmch="3"]'); for (let i = 0; i < 60 && !(await state()).cap; i++) await pt.waitForTimeout(100);
+      await pt.click('[data-dmch="4"]'); for (let i = 0; i < 60 && !(await state()).cap; i++) await pt.waitForTimeout(100);
       await pt.evaluate(() => BQ.demo.pause(true)); const c0 = (await state()).cap; await pt.waitForTimeout(2500); const c1 = await state();
       ok('animated guide: paused, it stays on its sentence', c1.paused && c1.cap === c0 && c1.chapter === 'c4', c1);
       await pt.evaluate(() => BQ.demo.pause(false)); await pt.click('#demo [data-dm=close]');
     } else {
-      await pt.evaluate(() => BQ.demo.open({ speed: 8, from: 5 }));
+      await pt.evaluate(() => BQ.demo.open({ speed: 8, from: 6 }));
       const end = await done(40000), s = await state();
       ok('phone: the last chapters play to the end, the window within the screen', end && s.err === null && errs.length === 0 && await inside() === true, [s, errs]);
       await pt.click('.dm-end [data-dm=close]');

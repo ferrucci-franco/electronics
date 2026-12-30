@@ -15,7 +15,7 @@ const root = path.join(__dirname, '..'), LANGS = ['fr', 'en', 'es'], NAMES = { f
 const i18n = fs.readFileSync(path.join(root, 'js/i18n.js'), 'utf8'), demo = fs.readFileSync(path.join(root, 'js/demo.js'), 'utf8');
 const text = (key) => { const m = i18n.match(new RegExp('^\\s*' + key + ': (\\[.*\\]),\\s*$', 'm')); if (!m) throw new Error('no text for ' + key); return new Function('return ' + m[1])(); };
 const STEPS = new Function('return ' + demo.match(/G\.STEPS = (\[[^\]]*\]);/)[1])();
-const CH = { a: 'c1', b: 'c2', p: 'c3', f: 'c4', r: 'c5', u: 'c6', g: 'c7' };
+const CH = { a: 'c1', b: 'c2', s: 'cs', p: 'c3', f: 'c4', r: 'c5', u: 'c6', g: 'c7' };
 
 const manifest = {}, missing = {};
 for (const l of LANGS) {
@@ -36,7 +36,7 @@ for (const l of LANGS) {
   let ch = '';
   for (const s of STEPS) {
     const c = CH[s[0]];
-    if (c !== ch) { ch = c; md += `\n**${c.slice(1)}. ${text('dm_ch_' + c)[LANGS.indexOf(l)]}**\n\n`; }
+    if (c !== ch) { ch = c; md += `\n**${text('dm_ch_' + c)[LANGS.indexOf(l)]}**\n\n`; }
     md += `- \`${s}.mp3\`${manifest[l].includes(s) ? ' ✓' : ''} — ${text('dm_' + s)[LANGS.indexOf(l)]}\n`;
   }
 }

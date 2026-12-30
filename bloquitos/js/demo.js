@@ -146,6 +146,12 @@
       });
       await d.step('b3', async () => { await d.to('#cT0', 800); await d.wait(900); await d.to('#cT1'); });
     } },
+    { id: 'cs', setup: (d) => msd(d), play: async (d) => {
+      const lay = (k) => '#layCtl [data-lay=' + k + ']';
+      await d.step('s1', async () => { await d.to(lay('bottom')); await d.wait(700); await d.click(lay('bottom'), { after: 1500 }); await d.click(lay('bottom'), { after: 900 }); });
+      await d.step('s2', async () => { await d.click(lay('side'), { after: 2600 }); await d.click(lay('bottom'), { after: 800 }); });
+      await d.step('s3', async () => { await d.click(lay('panel'), { after: 1500 }); await d.click(lay('panel'), { after: 900 }); await d.click('#palTog', { after: 1500 }); await d.click('#palTog', { after: 700 }); });
+    } },
     { id: 'c3', setup: (d) => msd(d), play: async (d) => {
       await d.step('p1', async () => { await d.click('#tabs [data-tab=params]'); await d.click('[data-pview=liste]'); await d.to(() => rowOf(d, 'c').querySelector('.lnameb')); });
       await d.step('p2', async () => { const i = rowOf(d, 'c').querySelector('input.num'); await d.click(i, { fake: true }); await d.type(i, '1', { clear: true, done: true }); await d.wait(500); await d.to('#pvTime', 800); });
@@ -209,7 +215,7 @@
     } }
   ];
   G.chapters = CH.map((c) => c.id);
-  G.STEPS = ['a1', 'a2', 'a3', 'a4', 'a5', 'b1', 'b2', 'b3', 'p1', 'p2', 'p3', 'f1', 'f2', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'u1', 'u2', 'g1', 'g2'];
+  G.STEPS = ['a1', 'a2', 'a3', 'a4', 'a5', 'b1', 'b2', 'b3', 's1', 's2', 's3', 'p1', 'p2', 'p3', 'f1', 'f2', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'u1', 'u2', 'g1', 'g2'];
 
   // ---------------------------------------------------------------------------------------------------
   // The window

@@ -260,7 +260,7 @@ const SCREENS = [
   ['simulation, a stiff system', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(BQ.examples.list().find((q) => q.id === 'moteur').build()); }); await tab(pg, 'sim'); }, panelRoot],
   ['example: DC motor', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(BQ.examples.list().find((q) => q.id === 'moteur').build()); }); await pg.waitForTimeout(200); }, 'body'],
   ['animated guide, first chapter', (pg) => guideAt(pg, 0), '#demo', async (pg) => pg.evaluate(() => { BQ.demo.close(); BQ.demo.invite(false); })],
-  ['animated guide, report chapter', (pg) => guideAt(pg, 4), '#demo', async (pg) => pg.evaluate(() => { BQ.demo.close(); BQ.demo.invite(false); })],
+  ['animated guide, report chapter', (pg) => guideAt(pg, 5), '#demo', async (pg) => pg.evaluate(() => { BQ.demo.close(); BQ.demo.invite(false); })],
   ['window: how the simulation is computed', async (pg) => { await tab(pg, 'sim', {}); await pg.evaluate(() => document.querySelector('[data-simhelp]').click()); }, '#mbox'],
   ['cursors on the time plots', async (pg) => { await ex(pg, 0); await tab(pg, 'plots', { plotTab: 'time' }); await pg.evaluate(() => { BQ.cursors.toggle(true); BQ.plots.resize(); }); }, 'body', async (pg) => pg.evaluate(() => BQ.cursors.toggle(false))],
   ['cursors, plots beside the diagram', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { BQ.app.setDock('side'); BQ.cursors.toggle(true); BQ.plots.resize(); }); await tab(pg, 'plots', { plotTab: 'time' }); }, 'body', async (pg) => pg.evaluate(() => { BQ.cursors.toggle(false); BQ.app.setDock('bottom'); BQ.plots.resize(); })],

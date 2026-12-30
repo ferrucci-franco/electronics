@@ -1450,14 +1450,15 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   PDF). No es un video: la app real corre en un marco (`index.html?demo=1`) y un guion la maneja con un puntero dibujado,
   así que siempre está al día, en el idioma y el tema de la app. En modo demostración la app no lee ni escribe nada de lo
   que guarda el navegador, no cuenta visitas, no instala el service worker, no abre pestañas (unditas) y muestra las
-  páginas del informe en pantalla en vez del diálogo de impresión. Siete capítulos a los que se puede saltar (bloques y
-  cables, el ejemplo, parámetros y barrido, plano de fase, informe PDF con notas, unditas, guardar y compartir), pausa
+  páginas del informe en pantalla en vez del diálogo de impresión. Capítulos a los que se puede saltar (bloques y
+  cables, el ejemplo, la pantalla, parámetros y barrido, plano de fase, informe PDF con notas, unditas, guardar y compartir), pausa
   (botón, clic en el marco o barra espaciadora), Esc cierra. Cada frase es un subtítulo y, si existe su grabación
   (`audio/demo/<idioma>/<paso>.mp3`, lista en `audio/demo/manifest.json` hecha por `node tools/demo-voice.js`, que también
   escribe `docs/DEMO_VOZ.md` con las frases a grabar), se dice en voz alta y el paso dura lo que dura la voz. El 30/12 Franco pidió además: el subtítulo en ámbar como en unditas y con una entrada difuminada («el usuario no se da
   cuenta cuando cambia el texto»); dos pestañas para mostrar «Varios esquemas» en el PDF; y una captura real de unditas con
   las curvas importadas (`img/demo-unditas.jpg`, sacada de su app de escritorio con el CSV de masa-resorte, c = 1), que la guía
-  muestra como si fuera la pestaña nueva. Son 23 frases. Una voz sintética (`tools/demo-voice-gen.py`, modelo Kokoro) se publicó el 30/12 y se quitó el mismo día: Franco la
+  muestra como si fuera la pestaña nueva. También un capítulo «La pantalla» («no me gusta que no muestras cómo hacer aparecer y ocultar el menú lateral…»): curvas
+  abajo, al costado u ocultas, panel de la derecha, barra de bloques. Son ocho capítulos y 26 frases. Una voz sintética (`tools/demo-voice-gen.py`, modelo Kokoro) se publicó el 30/12 y se quitó el mismo día: Franco la
   encontró «muy robótica» y prefiere generarla él con otra herramienta (las frases y un prompt listo: `docs/DEMO_VOZ.md`).
   Mientras no haya grabaciones, la guía solo muestra los subtítulos. En iPhone los capítulos 3 y 4 fallaban (visto por
   Franco, no reproducido en Chromium): el guion ya no usa `scrollIntoView` ni `focus()` con desplazamiento, que podían
