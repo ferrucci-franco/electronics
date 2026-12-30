@@ -1596,6 +1596,16 @@
     app.tabs = kept ? [kept] : [{ name: app.tp('tab_name', { n: 1 }), circuit: EMPTY }];
     showTab(0);
   };
+  /** « Clear »: every tab closed, one empty sheet left. (The app opens as it was left: this starts anew.) */
+  app.clearAll = async function () {
+    keepCurrent();
+    const n = app.tabs.length;
+    if (n === 1 && !app.circuit.comps.length && !(app.circuit.notes || []).length && !app.tabs[0].paper) { app.toast(app.tp('clear_none')); return; }
+    if (!(await app.ui.confirm(app.tp(n > 1 ? 'clear_n' : 'clear_1', { n }), { ok: app.tp('clear'), danger: true }))) return;
+    app.tabs = [{ name: app.tp('tab_name', { n: 1 }), circuit: EMPTY }];
+    showTab(0);
+    storeTabs();
+  };
   /** The circuit of a tab, again in a tab of its own */
   app.dupTab = function (k) {
     keepCurrent();

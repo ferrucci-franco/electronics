@@ -172,6 +172,8 @@ const aiClip = (pg, no) => pg.evaluate((no) => {
 }, no);
 // (the tabs an answer opened are closed again: the screens that follow start from one tab)
 const aiTabs = (pg) => pg.evaluate(async () => { const a = DCS.app; if (a.modalOpen()) a.closeModal(); while (a.tabs.length > 1) { a.switchTab(a.tabs.length - 1); a.loadCircuit({ comps: [], wires: [] }); await a.closeTab(a.tabIdx); } });
+// (what is written for the report of the circuit shown; each screen starts by itself: --split cuts the list anywhere)
+const notes = (pg) => pg.evaluate(() => { const m = BQ.app.S.model; m.paper = Object.assign(BQ.paper.blank(), { head: true, title: 'Work 1', names: 'A, B', ans: true, html: '<h2>Part one</h2><p>Text <span class="pp-eq" data-tex="V_{C}=\\frac{Q}{C}"></span></p><div class="pp-bx" data-c="ve"><p>In a box</p></div><p><br></p>' }); DCS.app.saveTabs(); });
 /* two answers of an assistant, written by nodes as the guide says: one with nothing wrong, one with four things
  * to say (a value that is no number, a type that does not exist, a value it has not, two terminals alone on a
  * node whose name is misspelt) */
@@ -354,6 +356,24 @@ const SCREENS = [
     a = await press('side'); want(a, { shown: false }, 'put away');
     a = await press('bottom'); want(a, { shown: true, under: true }, 'brought back');
   }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.LS.set('dcs.plotPos', '')); }],
+  // (detached with the button of their title bar: a window over the circuit; attached again where they were)
+  ['plots detached', async (pg) => {
+    await load(pg, scope([['C1', 'v']])); await pg.waitForTimeout(300);
+    const look = () => pg.evaluate(() => { const w = DCS.app.ui.sweep.win, b = document.querySelector('.swmon .sw-pop'); return [w.parentNode.id, w.classList.contains('pinned'), !!b && b.checkVisibility()].join(); });
+    if (!await pg.evaluate(() => DCS.app.ui.isDocked())) { const a = await look(); if (a !== 'stage,false,false') throw new Error('on a small screen: ' + a); return; }
+    const out = [await look()];
+    await click(pg, '.swmon .sw-pop'); await pg.waitForTimeout(300); out.push(await look());
+    await click(pg, '.swmon .sw-pop'); await pg.waitForTimeout(300); out.push(await look());
+    await click(pg, '#layCtl [data-lay=float]'); await pg.waitForTimeout(300); out.push(await look());
+    if (out.join(' ') !== 'plotDock,true,true stage,false,true plotDock,true,true stage,false,true') throw new Error('detached and attached: ' + out.join(' '));
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.LS.set('dcs.plotPos', ''); DCS.app.ui.placePlots(); }); }],
+  ['clear', async (pg) => {
+    await load(pg, scope([['C1', 'v']])); await pg.evaluate(() => { DCS.app.newTab(); DCS.app.clearAll(); }); await pg.waitForTimeout(200);
+  }, '.dlg-backdrop', async (pg) => {
+    await pg.evaluate(() => [...document.querySelectorAll('.dlg-backdrop button')].pop().click()); await pg.waitForTimeout(200);
+    const n = await pg.evaluate(() => [DCS.app.tabs.length, DCS.app.circuit.comps.length, JSON.parse(localStorage.getItem('dcs.tabs')).tabs.length].join());
+    if (n !== '1,0,1') console.log('CLEAR leaves ' + n);
+  }],
   /* The AI button (js/ai.js): always in view in the header, never in the sheet of the menu; its window in two steps
    * (copy the instructions; bring back the answer), which must not look like an AI built into the app. */
   ['AI button and its window', async (pg) => {
@@ -902,9 +922,9 @@ const SCREENS = [
   }, '#mbox'],
   // the report (PDF): its window, the editor of the notes, the pages of three kinds of sheet
   ['report window', async (pg) => { await example(pg, 'rlc'); await pg.evaluate(() => { DCS.app.openInTab(DCS.examples.get('divider'), 'two'); DCS.app.ui.menuAct.report(); }); await pg.waitForTimeout(200); if (!await pg.evaluate(() => [...document.querySelectorAll('#mbox .pp-in')].length === 3 && [...document.querySelectorAll('#mbox .pp-in')].every((e) => e.offsetHeight === 0))) throw new Error('the three parts are not folded'); }, '#mbox'],
-  ['report window, everything ticked', async (pg) => { await pg.evaluate(() => { DCS.app.ui.menuAct.report(); for (const k of ['ppHead', 'ppAns', 'ppMulti']) document.getElementById(k).click(); }); await pg.waitForTimeout(200); if (!await pg.evaluate(() => [...document.querySelectorAll('#mbox .pp-in')].every((e) => e.offsetHeight > 0))) throw new Error('a ticked part stays folded'); }, '#mbox'],
+  ['report window, everything ticked', async (pg) => { await aiTabs(pg); await example(pg, 'rlc'); await pg.evaluate(() => DCS.app.newTab()); await example(pg, 'divider'); await pg.evaluate(() => { DCS.app.ui.menuAct.report(); for (const k of ['ppHead', 'ppAns', 'ppMulti']) document.getElementById(k).click(); }); await pg.waitForTimeout(200); if (!await pg.evaluate(() => [...document.querySelectorAll('#mbox .pp-in')].every((e) => e.offsetHeight > 0))) throw new Error('a ticked part stays folded'); }, '#mbox'],
   ['notes of the report', async (pg) => {
-    await pg.evaluate(() => { const m = BQ.app.S.model; m.paper = Object.assign(BQ.paper.blank(), { head: true, title: 'Work 1', names: 'A, B', ans: true, html: '<h2>Part one</h2><p>Text <span class="pp-eq" data-tex="V_{C}=\\frac{Q}{C}"></span></p><div class="pp-bx" data-c="ve"><p>In a box</p></div><p><br></p>' }); BQ.paper.edit(); });
+    await notes(pg); await pg.evaluate(() => BQ.paper.edit());
     await pg.waitForTimeout(500);
     const n = await pg.evaluate(() => DCS.app.circuit.comps.length);
     await pg.click('#ppDoc p:last-child'); await pg.keyboard.type('rv dc'); await pg.keyboard.press('Backspace'); await pg.waitForTimeout(500);
@@ -913,6 +933,7 @@ const SCREENS = [
   }, '#mbox'],
   ['notes of the report, an equation', async (pg) => { await pg.evaluate(() => BQ.paper.edit()); await pg.waitForTimeout(200); await pg.click('#ppEq'); await pg.waitForFunction(() => !document.querySelector('#ppEqp').hidden && document.querySelector('#ppPal .katex'), null, { timeout: 8000 }); await pg.waitForTimeout(700); }, '#ppEqp'],
   ['report, its pages', async (pg) => {
+    await aiTabs(pg); await example(pg, 'rlc'); await notes(pg);
     const r = await pg.evaluate(async () => {
       const A = DCS.app, out = [], html = BQ.app.S.model.paper.html, url = await A.shareLink(), H = document.getElementById('report'), pr = window.print, sh = BQ.report.shares;
       const saved = JSON.parse(localStorage.getItem('dcs.tabs'));

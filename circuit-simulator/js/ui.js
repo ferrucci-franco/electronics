@@ -181,6 +181,7 @@
       const r = DCS.tidy.prettify(app);
       app.toast(t(!r.ok ? 'tidy_fail' : r.changed ? 'tidy_done' : 'tidy_none', { a: r.before, b: r.after }));
     });
+    $('clearBtn').addEventListener('click', () => app.clearAll());
     ui.updateHistory = function () {
       $('undoBtn2').disabled = !app.undoStack.length;
       $('redoBtn2').disabled = !app.redoStack.length;
@@ -232,7 +233,7 @@
     };
     const act = {
       examples: () => ui.examples(), quiz: () => ui.quiz.chooser(), tour: () => ui.help(), keys: () => DCS.keys.help(),
-      new: () => app.newTab(), open: () => $('fileInput').click(), save: () => app.saveFile(), rename: () => ui.renameTab(app.tabIdx),
+      new: () => app.newTab(), clear: () => app.clearAll(), open: () => $('fileInput').click(), save: () => app.saveFile(), rename: () => ui.renameTab(app.tabIdx),
       qr: () => DCS.share.showQR(app, ui), scan: () => DCS.share.scan(app, ui), link: copyLink, png: () => app.exportPNG(),
       settings: () => openModal(t('set_title'), settingsForm())
     };
@@ -904,9 +905,9 @@
       h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
     }
     /* The plots on a large screen (oscilloscope, DC sweep, chronogram of a digital sheet) are attached to the window,
-     * under the circuit or beside it, never floating over it (asked by Franco, 30/12/2026, as in Bloquitos). Three
-     * buttons of the header, always in the same place, say where they stand and whether the panel shows: the plots
-     * under the circuit, the plots beside it, the panel; one that is on puts its part away, and brings it back.
+     * under the circuit or beside it, as in Bloquitos; or detached, windows over the circuit (both asked by Franco,
+     * 30/12/2026). Four buttons of the header, always in the same place, say where they stand and whether the panel shows: the plots
+     * under the circuit, beside it, detached, and the panel; one that is on puts its part away, and brings it back.
      * Kept: the place (dcs.plotPos), the width and the height. Not kept: plots put away — a new curve shows them.
      * On a smaller screen the plots have their fixed place over the circuit (ui.arrange). */
     {
@@ -919,19 +920,27 @@
       ui.plotPos = () => app.LS.get('dcs.plotPos') || (app.demo || window.innerWidth >= 1200 ? 'side' : 'bottom');   // (until one is chosen: where the circuit keeps most room)
       const pins = [];
       /** A window that is attached there. redraw: the window drawn again once it has its place. */
-      ui.pinnable = function (win, redraw) { pins.push({ win, redraw }); };
+      ui.pinnable = function (win, redraw) {
+        pins.push({ win, redraw });
+        // (in its title bar: detach it from there, attach it again)
+        const b = win._pop = document.createElement('button');
+        b.type = 'button'; b.className = 'btn sw-pop'; b.hidden = true;
+        b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 4.500H6A1.500 1.500 0 0 0 4.500 6v12A1.500 1.500 0 0 0 6 19.500h12a1.500 1.500 0 0 0 1.500-1.500v-4"/><path d="M14 4.500h5.500V10M19.500 4.500 11.500 12.500"/></svg>';
+        b.addEventListener('click', () => ui.setLayout('float'));
+        const hd = win.querySelector('.mon-head'); hd.insertBefore(b, hd.lastElementChild);
+      };
       const live = () => pins.filter((p) => !p.win.hidden);
       ui.hasPlots = () => live().length > 0;
       let was = '', wasLive = 0;
       ui.placePlots = function () {
-        const open = side.classList.contains('open'), dock = ui.isDocked(), pos = ui.plotPos();
+        const open = side.classList.contains('open'), dock = ui.isDocked(), pos = ui.plotPos(), loose = pos === 'float';
         // (a curve where there was none: the plots show)
         const n = live().length;
         if (n && !wasLive) off = false;
         wasLive = n;
         let any = false;
         for (const p of pins) {
-          const q = p.win, want = dock && !q.hidden && !q.classList.contains('max');
+          const q = p.win, want = dock && !loose && !q.hidden && !q.classList.contains('max');
           if (want && q.parentNode !== pdock) { pdock.appendChild(q); }
           if (!want && q.parentNode !== $('stage')) {
             $('stage').appendChild(q);
@@ -939,6 +948,7 @@
             for (const k of ['left', 'top', 'right', 'bottom', 'width']) q.style[k] = '';
           }
           q.classList.toggle('pinned', want);
+          if (q._pop) { q._pop.hidden = !dock || q.classList.contains('max'); q._pop.classList.toggle('on', loose); q._pop.title = app.tp(loose ? 'pop_in' : 'pop_out'); q._pop.setAttribute('aria-label', q._pop.title); }
           any = any || want;
         }
         const shown = any && !off;
@@ -961,16 +971,19 @@
       ui.syncLayout = function () {
         const shown = appEl.classList.contains('plot-pinned'), pos = ui.plotPos();
         document.querySelectorAll('#layCtl [data-lay]').forEach((b) => {
-          const k = b.dataset.lay, on = k === 'panel' ? side.classList.contains('open') : shown && pos === k;
+          const k = b.dataset.lay, on = k === 'panel' ? side.classList.contains('open') : k === 'float' ? pos === k && ui.hasPlots() : shown && pos === k;
           b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-          const name = app.tp('lay_' + k), tip = on ? app.tp('lay_hide', { what: name }) : name;
+          const name = app.tp('lay_' + k), tip = on ? k === 'float' ? app.tp('pop_in') : app.tp('lay_hide', { what: name }) : name;
           b.title = tip; b.setAttribute('aria-label', tip);
         });
         const hd = $('plotHandle'); hd.title = app.tp(pos === 'bottom' ? 'dock_resize_h' : 'dock_resize');
       };
       ui.setLayout = function (k) {
         if (k === 'panel') { if (side.classList.contains('open')) ui.closeSheet(); else { side.classList.add('open'); app.LS.set('dcs.dockOpen', '1'); } return; }
-        const shown = appEl.classList.contains('plot-pinned');
+        const shown = appEl.classList.contains('plot-pinned'), was0 = ui.plotPos();
+        if (was0 !== 'float') app.LS.set('dcs.plotBack', was0);
+        // (detached already: attached again, where the plots were)
+        if (k === 'float' && was0 === 'float') k = app.LS.get('dcs.plotBack') || 'side';
         if (!ui.hasPlots()) {
           app.LS.set('dcs.plotPos', k);
           ui.syncLayout();

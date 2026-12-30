@@ -22,6 +22,7 @@
     tour: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
     keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8"/>',
     new: DOC + '<path d="M13.5 3.5v5h5M12 12v5M9.5 14.5h5"/>',
+    clear: '<path d="M14.500 9.500 20 4"/><path d="M10 8.500 15.500 14c-.6 3.200-2.700 5.400-6.500 6.500L3.500 15C4.600 11.200 6.800 9.100 10 8.500z"/><path d="M6.500 18l2-2.500M8.300 11.500l4.200 4.200"/>',
     open: '<path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h7A1.5 1.5 0 0 1 19.5 9v1.5"/><path d="M3.5 18l2.3-6.5a1.5 1.5 0 0 1 1.4-1h12.3a1 1 0 0 1 .95 1.3L18.5 18a1.5 1.5 0 0 1-1.4 1H4.5a1 1 0 0 1-1-1z"/>',
     save: '<path d="M12 4v10.5M7.5 10.5l4.5 4.5 4.5-4.5M4.5 17v1.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V17"/>',
     rename: PEN,
@@ -45,7 +46,7 @@
   };
   // the colour of a family (a: learning, b: the file, c: what is sent out, d: the look and the settings, e: what is shown, f: closing)
   const HUE = { examples: 'a', quiz: 'a', tour: 'a', keys: 'a', report: 'c', qr: 'c', scan: 'c', link: 'c', png: 'c', csv: 'c', 'sym:us': 'd', 'sym:iec': 'd', settings: 'd',
-    'tg:showNames': 'e', 'tg:showValues': 'e', 'tg:grid': 'e', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
+    'tg:showNames': 'e', 'tg:showValues': 'e', 'tg:grid': 'e', tab_close: 'f', tab_others: 'f', tab_all: 'f', clear: 'f' };
   // (« Open in unditas » carries the logo of unditas)
   const ico = (k) => (k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">' : `<svg class="mi mi-${HUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</svg>`);
 
@@ -68,18 +69,19 @@
     const has = (k) => !!act[k];
     const lines = () => {
       const sep = '<hr>', L = (ks) => ks.filter(has).map((k) => item(k, t(LABEL[k]) + (k === 'unditas' ? NBSP + '↗' : ''))).join('');
-      return L(['examples', 'quiz', 'tour', 'keys']) + sep + L(['new', 'open', 'save', 'rename']) + sep + L(['report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas']) + sep
+      return L(['examples', 'quiz', 'tour', 'keys']) + sep + L(['new', 'open', 'save', 'rename', 'clear']) + sep + L(['report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas']) + sep
         + `<div class="mh">${esc(t('m_sym'))}</div><div class="mpair" role="group">${syms()}</div>` + ticks() + sep + L(['settings'])
         + `<div class="mrow onlynarrow">${langs()}<button type="button" data-act="theme" aria-label="${esc(t('theme'))}">🌗</button>${document.fullscreenEnabled ? `<button type="button" data-act="full" aria-label="${esc(t('fullscreen'))}">⛶</button>` : ''}</div>`;
     };
-    const LABEL = { examples: 'examples', quiz: 'quiz', tour: 'm_tour', keys: 'm_keys', new: 'm_new', open: 'm_open', save: 'm_save', rename: 'm_rename', report: 'm_report', qr: 'm_qr', scan: 'm_scan', link: 'm_link', png: 'm_png', csv: 'm_csv', unditas: 'm_unditas', settings: 'settings' };
+    const LABEL = { examples: 'examples', quiz: 'quiz', tour: 'm_tour', keys: 'm_keys', new: 'm_new', open: 'm_open', save: 'm_save', clear: 'clear', rename: 'm_rename', report: 'm_report', qr: 'm_qr', scan: 'm_scan', link: 'm_link', png: 'm_png', csv: 'm_csv', unditas: 'm_unditas', settings: 'settings' };
+    // (the list of the keys is not among the tiles either: a phone has no keyboard, and « ? » opens it on one that has)
     // (« New circuit » is not among the tiles: the + beside the tabs, always in view, does it)
     const sheet = () => {
       const tile = (h) => h.replace(/class="mit/g, 'class="mit mtile');
       return `<span class="msgrab" aria-hidden="true"></span>
       <div class="mshead"><div class="mslangs">${langs()}</div><button type="button" class="msth" data-act="theme" aria-label="${esc(t('theme'))}">🌗</button>${document.fullscreenEnabled ? `<button type="button" class="msth" data-act="full" aria-label="${esc(t('fullscreen'))}">⛶</button>` : ''}<button type="button" class="msx" data-act="closemenu" aria-label="${esc(t('close'))}">✕</button></div>
       <div class="msbody">
-        <div class="mtiles">${['examples', 'quiz', 'tour', 'open', 'save', 'rename', 'report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas', 'keys', 'settings'].filter(has).map((k) => tile(item(k, t(LABEL[k]) + (k === 'unditas' ? NBSP + '↗' : '')))).join('')}</div>
+        <div class="mtiles">${['examples', 'quiz', 'tour', 'open', 'save', 'rename', 'report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas', 'clear', 'settings'].filter(has).map((k) => tile(item(k, t(LABEL[k]) + (k === 'unditas' ? NBSP + '↗' : '')))).join('')}</div>
         <div class="mh">${esc(t('m_sym'))}</div>
         <div class="mtiles two" role="group" aria-label="${esc(t('m_sym'))}">${tile(syms())}</div>
         <div class="mgroup">${ticks()}</div>
