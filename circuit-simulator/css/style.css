@@ -64,7 +64,9 @@ canvas:focus{outline:none}
 /* circuit tabs: pills next to the title, the active one filled, on one line that scrolls (faded edges when
    there is more); a dashed + adds one, ▾ lists them all */
 .app-header h1{flex:none; white-space:nowrap}
-.app-header h1{display:flex; align-items:center; gap:9px}
+.app-header h1{display:flex; align-items:center}
+/* the logo and the name open ferrucci-lab.com in another tab, as in Bloquitos */
+.app-header h1 .brand{display:flex; align-items:center; gap:9px; min-width:0; color:inherit; text-decoration:none}
 .app-header h1 .logo{width:28px; height:28px; flex:none; border-radius:8px; box-shadow:0 1px 3px rgba(20,40,80,.25)}
 .ctabs-wrap{flex:1 1 0; min-width:150px; display:flex; align-items:center; gap:6px}
 .ctabs{display:flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; padding:2px}
