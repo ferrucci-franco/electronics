@@ -170,8 +170,15 @@
       });
       await d.step('r5', async () => {
         await d.click('#ppDone'); await d.wait(500); await d.click('#ppMake');
-        await d.until(() => d.q('#report.rp-show .rp-page')); await d.wait(2400);
-        const R = d.q('#report'); R.scrollTo({ top: R.scrollHeight, behavior: st.speed === 1 ? 'smooth' : 'auto' }); await d.wait(3200);
+        await d.until(() => d.q('#report.rp-show .rp-page')); await d.wait(2200);
+        // every page is gone through slowly, top then bottom, with a stop on each (a smooth scrollTo is a jump on some phones)
+        const R = d.q('#report'), glide = async (to, ms) => { const from = R.scrollTop, n = Math.max(1, Math.round(ms / 30)); for (let k = 1; k <= n; k++) { const u = k / n; R.scrollTop = from + (to - from) * (u * u * (3 - 2 * u)); await d.wait(30); } };
+        const P = [...R.querySelectorAll('.rp-page')], max = () => R.scrollHeight - R.clientHeight;
+        for (let k = 0; k < P.length; k++) {
+          const top = Math.min(max(), P[k].offsetTop - 14), bot = Math.min(max(), P[k].offsetTop + P[k].offsetHeight - R.clientHeight + 14);
+          if (k) { await glide(top, 1100); await d.wait(1500); }
+          if (bot > R.scrollTop + 20) { await glide(bot, 1700); await d.wait(k === P.length - 1 ? 2600 : 1500); }
+        }
       });
       d.W.BQ.report.clear();
     } },
