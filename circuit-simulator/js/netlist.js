@@ -449,17 +449,27 @@
       const atV = new Map();
       pe.forEach((e, i) => { for (const v of [e.a, e.b]) { if (!atV.has(v)) atV.set(v, []); atV.get(v).push(i); } });
       for (const [v, list] of atV) if (list.length === 2 && deg[v] === 2 && !hasTerm[v]) { const a = find(list[0]), b = find(list[1]); if (a !== b) par[a] = b; }
+      // what never carries a current: a wire with a free end, or that only goes to the one ground symbol there is.
+      // The current on both sides of its junction is the same: one branch
+      const keyOf = [];
+      for (const [k, v] of idx) keyOf[v] = k;
+      const oneEarth = edges.filter(e => !e.piece).length === 1;
+      const termsAt = (v) => { const p = net.points.get(keyOf[v]); return p ? p.terms.filter(([c]) => !closed.has(c.id) && !(oneEarth && c.type === 'ground')) : []; };
+      const dead = new Set(), live = (v) => (atV.get(v) || []).filter(i => !dead.has(i));
+      const ends = [...atV.keys()].filter(v => atV.get(v).length === 1);
+      while (ends.length) {
+        const v = ends.pop(), l = live(v);
+        if (l.length !== 1 || termsAt(v).length) continue;
+        dead.add(l[0]); ends.push(pe[l[0]].a === v ? pe[l[0]].b : pe[l[0]].a);
+      }
+      if (dead.size || oneEarth) for (const v of atV.keys()) { const l = live(v); if (l.length === 2 && !termsAt(v).length) { const a = find(l[0]), b = find(l[1]); if (a !== b) par[a] = b; } }
       pe.forEach((e, i) => { e.piece.chain = nd + ':' + find(i); });
       // a branch that ends on the lead of a single component (nothing else there) carries that component's
       // current: it is a "lead"; a branch between two junctions carries a current that is read nowhere else
-      const keyOf = [];
-      for (const [k, v] of idx) keyOf[v] = k;
       const leadChains = new Set();
-      for (const [v, list] of atV) {
-        if (list.length !== 1) continue;
-        const p = net.points.get(keyOf[v]);
-        const terms = p ? p.terms.filter(([c]) => !closed.has(c.id)) : [];
-        if (terms.length === 1 && terms[0][0].type !== 'ground') leadChains.add(find(list[0]));
+      for (const v of atV.keys()) {
+        const l = live(v), terms = termsAt(v);
+        if (l.length === 1 && terms.length === 1 && terms[0][0].type !== 'ground') leadChains.add(find(l[0]));
       }
       pe.forEach((e, i) => { e.piece.lead = leadChains.has(find(i)); });
       // pieces in a cycle (not a bridge of the node graph) carry an indeterminate current

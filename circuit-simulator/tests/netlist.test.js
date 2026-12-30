@@ -201,5 +201,17 @@ ok('junction dot', n2.junctions.some(([x, y]) => x === 4 && y === -2));
   const n1 = N.build(one), r1 = S.solve(n1.ckt);
   ok('spdt worked by a voltage: on A above the threshold', r1.ok && r1.el['S#a'].state === 'on' && r1.el['S#b'].state === 'off');
 }
+// the ground symbol on the wire of a source takes no current: that wire is the lead of the source (its current is read
+// there, not repeated); between two junctions with a current of their own it is not; two grounds may carry a current
+{
+  const mk = (gs) => ({ comps: [comp('V1', 'vsource', 0, 0, 1, { V: 10 }), comp('R1', 'resistor', 10, 0, 1, { R: 1000 }), comp('R2', 'resistor', 14, 0, 1, { R: 1000 }), comp('R3', 'resistor', 20, 0, 1, { R: 500 })]
+      .concat(gs.map((x, k) => comp('G' + k, 'ground', x, 4, 0))),
+    wires: [{ id: 'top', x1: 0, y1: -2, x2: 20, y2: -2 }, { id: 'bot', x1: 0, y1: 2, x2: 20, y2: 2 }].concat(gs.map((x, k) => ({ id: 'g' + k, x1: x, y1: 2, x2: x, y2: 4 }))) });
+  const leads = (gs) => { const nn = N.build(mk(gs)); return N.wireCurrents(nn, S.solve(nn.ckt), S).get('bot').map((p) => [p.lead ? 1 : 0, p.chain]); };
+  const a = leads([0]), b = leads([4]), c = leads([4, 12]);
+  ok('ground at the source: its wire is a lead', a.map((p) => p[0]).join('') === '101');
+  ok('ground on the wire of the source: both sides are one branch, a lead', b.map((p) => p[0]).join('') === '1101' && b[0][1] === b[1][1]);
+  ok('two grounds: the branches stay apart', c[0][1] !== c[1][1] && !c[1][0]);
+}
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

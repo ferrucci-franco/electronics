@@ -300,7 +300,7 @@ html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
 .msheet .mtile .milogo{width:26px; height:26px; margin:-1px 0}
 .msheet .mtile .ml{flex:none; max-width:100%; overflow-wrap:anywhere}
 .msheet .mtile.on{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--card))}
-.msheet .mh{flex:none; padding:2px 4px 0; margin-bottom:-4px}
+.msheet .mh{flex:none; padding:2px 4px 0; margin-bottom:-1px}
 .msheet .mgroup{flex:none; display:flex; flex-direction:column; border:1px solid var(--border); border-radius:13px; background:var(--card); overflow:hidden}
 .msheet .mgroup .mit{min-height:44px; padding:6px 14px; border-radius:0; font-size:15px; gap:13px}
 .msheet .mgroup .mit + .mit{border-top:1px solid var(--border)}
@@ -342,6 +342,7 @@ kbd{display:inline-block; min-width:24px; padding:2px 7px; border:1px solid var(
 .modal-header h3{margin:0; font-size:19px}
 .icon-btn{min-width:40px; min-height:40px; font-size:22px; line-height:1; border:1px solid var(--border); background:var(--paper); border-radius:10px; cursor:pointer}
 .modal-body{display:flex; flex-direction:column; gap:10px; font-size:14px; line-height:1.5}
+.modal-body .netdlg{display:flex; flex-direction:column; gap:12px}
 .modal-body h4{margin:8px 0 2px; font-size:15px}
 .modal-body ul{margin:0; padding-left:20px}
 .modal-body li{margin:3px 0}
@@ -1158,7 +1159,6 @@ table.pwres td.pa{color:var(--c-pabs)} table.pwres td.pg{color:var(--c-pgen)}
 .tmon .tri-row{margin-top:0}
 .tmon .tri-box{flex:0 0 200px; max-width:200px; padding:2px 4px 0; border:0; background:transparent}
 .tmon .tri-title{display:none}
-.netdlg .field{margin-top:8px}
 .netdlg .btnrow{flex-wrap:wrap}
 body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [data-tab=thev], body.digital #palTools [data-tool=port]{display:none}
 .palette button.comp[hidden]{display:none}

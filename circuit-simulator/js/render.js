@@ -736,6 +736,11 @@
           blocks.push(rb);
         }
         opts.push({ blocks, marks, extra: marks.length ? extra : [], penalty: gap ? 3 : 0 });
+        // (little room: the active and the reactive power each on its line)
+        if (!gap && rb && pr && rb.lines.some(l => / · /.test(l.text))) {
+          const two = Object.assign({}, rb, { lines: rb.lines.flatMap(l => (/ · /.test(l.text) ? l.text.split(' · ').map(x => Object.assign({}, l, { text: x })) : [l])) });
+          opts.push({ blocks: blocks.map(b => (b === rb ? two : b)), marks, extra: marks.length ? extra : [], penalty: 1 });
+        }
         // everything on one side (name and value above the readings): for components side by side with
         // little room between them, each one keeps its labels on its outer side
         if (!gap && rb && nameLines.length && rb.lines.length) {
@@ -1282,22 +1287,24 @@
       const ux = (p.x2 - p.x1) / L, uy = (p.y2 - p.y1) / L, d = p.i >= 0 ? 1 : -1;
       const mx = (p.x1 + p.x2) / 2, my = (p.y1 + p.y2) / 2;
       const horiz = uy === 0, h = Math.min(0.5, L / 3), off = 0.42;
+      // (an RMS value has no arrow between the wire and the text: the text goes right beside the wire)
+      const gap = p.rms || p.loop ? 0.22 : off + 0.45;
       const txt = p.loop ? 'I ?' : fmt(Math.abs(p.i), 'A');
       const tw = ctx.measureText(txt).width + 4, th = fontPx + 2;
       // try both sides of the wire, keep the free one
       let pick = null;
       for (const sgn of [1, -1]) {
         const sx = horiz ? 0 : sgn, sy = horiz ? -sgn : 0;
-        const tx = (mx + sx * (off + 0.45)) * s + view.ox, ty = (my + sy * (off + 0.45)) * s + view.oy;
+        const tx = (mx + sx * gap) * s + view.ox, ty = (my + sy * gap) * s + view.oy;
         const r = horiz ? [tx - tw / 2, sy < 0 ? ty - th : ty, tx + tw / 2, sy < 0 ? ty : ty + th] : (sx > 0 ? [tx, ty - th / 2, tx + tw, ty + th / 2] : [tx - tw, ty - th / 2, tx, ty + th / 2]);
         const ar = [(mx + sx * off - Math.abs(ux) * h) * s + view.ox - 5, (my + sy * off - Math.abs(uy) * h) * s + view.oy - 5, (mx + sx * off + Math.abs(ux) * h) * s + view.ox + 5, (my + sy * off + Math.abs(uy) * h) * s + view.oy + 5];
-        const hitT = taken.some(q => overlap(r, q) > 4), hitA = taken.some(q => overlap(ar, q) > 4);
+        const hitT = taken.some(q => overlap(r, q) > 4), hitA = !p.rms && taken.some(q => overlap(ar, q) > 4);
         if (!hitA) { pick = { sx, sy, tx, ty, r, ar, text: !hitT }; if (!hitT) break; }
       }
       if (!pick) continue;
       const { sx, sy, tx, ty } = pick;
       if (!p.loop && !p.rms) arrowScreen(this, view, mx - ux * h * d + sx * off, my - uy * h * d + sy * off, mx + ux * h * d + sx * off, my + uy * h * d + sy * off, col.cur, 1.6);
-      taken.push(pick.ar);
+      if (!p.rms) taken.push(pick.ar);
       if (!pick.text && !p.loop) continue;
       taken.push(pick.r);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -4,6 +4,7 @@
  *   squeezed   a text with one word on each line (its box has no width left: a column that collapsed)
  *   overlap    a control (button, checkbox, select…) drawn over a text, or over another control
  *   offscreen  a text or a control that sticks out of the screen sideways and cannot be scrolled to
+ *   tight      a button or a field stuck to the text above or below it (less than 5 px)
  *   clipped    a text cut by its box (no ellipsis, no scrolling)
  *   hscroll    the page itself scrolls sideways
  *   error      an exception in the page
@@ -145,6 +146,18 @@ function audit(rootSel) {
       if (ctrls.indexOf(o) < ctrls.indexOf(k)) continue;
       if (loose(widget(k.e, o.e)) || !onTop(k.e, o.e, k.r, o.r)) continue;
       add('overlap', k.e, (k.e.textContent || k.e.type || '').trim().slice(0, 20) + ' over ' + (o.e.textContent || o.e.type || '').trim().slice(0, 20));
+    }
+  }
+  // in a window, a menu or the panel: a button or a field stuck to the text above or below it (not its own label)
+  for (const k of ctrls) {
+    const s = css(k.e), boxed = /^(BUTTON|SELECT|TEXTAREA|INPUT)$/.test(k.e.tagName) && !/^(checkbox|radio|range)$/.test(k.e.type || '') && (parseFloat(s.borderTopWidth) > 0 && !/, 0\)|transparent/.test(s.borderTopColor));
+    if (!boxed || !k.e.closest('.modal, #mbox, .menu, #side')) continue;
+    for (const tx of texts) {
+      if (k.e.contains(tx.e) || tx.e.closest('button, select, a') || (tx.e.closest('label') && tx.e.closest('label').contains(k.e)) || Math.min(k.r.right, tx.r.right) - Math.max(k.r.left, tx.r.left) < 8) continue;
+      const gap = Math.max(k.r.top - tx.r.bottom, tx.r.top - k.r.bottom);
+      if (gap < 0 || gap >= 5 || loose(widget(k.e, tx.e))) continue;
+      { let x = tx.e; while (x && !x.contains(k.e) && x.scrollHeight <= x.clientHeight + 1) x = x.parentElement; if (x && !x.contains(k.e)) continue; }   // (what scrolls beside it)
+      add('tight', k.e, gap.toFixed(1) + ' px between «' + tx.str.slice(0, 34) + '» and ' + (k.e.textContent || k.e.type || '').trim().slice(0, 16));
     }
   }
   // (a screen with nothing to read was not opened: the check must not pass for having looked at nothing)
