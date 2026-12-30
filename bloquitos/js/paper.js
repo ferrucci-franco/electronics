@@ -258,7 +258,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
     const w = $('#ppSpw'); if (!w) return;
     if (!m) { w.hidden = true; w._m = null; return; }
     const sg = BQ.spell.suggest(spOn, m.w);
-    w.innerHTML = (sg.length ? sg.map((x) => `<button class="hbtn" data-ppfix="${esc(x)}">${esc(x)}</button>`).join('') : `<i>${esc(t('pp_spnone'))}</i>`) + `<button class="hbtn ghost" data-ppfix="">${esc(t('pp_spok'))}</button>`;
+    w.innerHTML = (sg.length ? sg.map((x) => `<button class="hbtn" data-ppfix="${esc(x)}">${esc(x)}</button>`).join('') : `<i>${esc(t('pp_spnone'))}</i>`) + `<div><button class="hbtn ghost" data-ppw="ign">${esc(t('pp_spig'))}</button><button class="hbtn ghost" data-ppw="add">${esc(t('pp_spok'))}</button></div>`;
     w._m = m; w.hidden = false;
     const q = m.r.getBoundingClientRect(), W = w.offsetWidth, Hh = w.offsetHeight;
     w.style.left = Math.max(6, Math.min(q.left, innerWidth - W - 6)) + 'px';
@@ -267,7 +267,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
   const markAt = (x, y) => marks.find((m) => [...m.r.getClientRects()].some((q) => x >= q.left - 2 && x <= q.right + 2 && y >= q.top - 2 && y <= q.bottom + 3));
   function fix(m, by) {
     spw(null);
-    if (!by) { BQ.spell.learn(m.w); mark(); return; }
+    if (by === true || by === false) { if (by) BQ.spell.learn(m.w); else BQ.spell.skip(m.w); mark(); return; }
     doc.focus({ preventScroll: true }); const s = getSelection(); s.removeAllRanges(); s.addRange(m.r.cloneRange());
     if (!document.execCommand('insertText', false, by)) { m.r.deleteContents(); m.r.insertNode(document.createTextNode(by)); doc.dispatchEvent(new Event('input', { bubbles: true })); }
     clearTimeout(spT); mark();
@@ -493,7 +493,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
       if (!inWin('rpe') || !doc) return;
       const b = e.target.closest('button'), menu = $('#ppBxm'), spm = $('#ppSpm');
       const under = (m, at) => { m.hidden = !m.hidden; m.style.left = Math.max(8, Math.min(at.offsetLeft, at.parentNode.clientWidth - m.offsetWidth - 8)) + 'px'; };
-      if (e.target.closest('#ppSpw')) { const w = $('#ppSpw'); if (b && w._m) fix(w._m, b.dataset.ppfix); return; }
+      if (e.target.closest('#ppSpw')) { const w = $('#ppSpw'); if (b && w._m) fix(w._m, b.dataset.ppw ? b.dataset.ppw === 'add' : b.dataset.ppfix); return; }
       if (!b) {
         spw(spOn && doc.contains(e.target) ? markAt(e.clientX, e.clientY) || null : null);
         const q = e.target.closest('.pp-eq'), g = e.target.closest('img.pp-img');

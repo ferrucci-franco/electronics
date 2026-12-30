@@ -7,6 +7,7 @@
   const DIR = 'js/vendor/hunspell/', LANGS = ['fr', 'en', 'es'], KEY = 'bq.spell.ok';
   const dic = {}, known = {}, asked = {};
   let factory = null, own = null;
+  const skipped = new Set();   // words ignored until the page is closed
 
   const script = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.appendChild(s); });
   const bytes = (f) => fetch(DIR + f).then((r) => { if (!r.ok) throw new Error(f); return r.arrayBuffer(); }).then((b) => new Uint8Array(b));
@@ -34,12 +35,14 @@
       const h = dic[l]; if (!h) return true;
       const w = norm(word), k = known[l];
       if (k.has(w)) return k.get(w);
-      let r = mine().has(w.toLowerCase()) || h.spell(w);
+      let r = mine().has(w.toLowerCase()) || skipped.has(w.toLowerCase()) || h.spell(w);
       if (!r && /['-]/.test(w)) r = w.split(/['-]/).every((p) => p.length < 2 || mine().has(p.toLowerCase()) || h.spell(p));   // « l'amortisseur », « masa-resorte »
       k.set(w, r); return r;
     },
     suggest(l, word) { const h = dic[l]; if (!h) return []; return h.suggest(norm(word)).filter((s) => !/\s/.test(s)).slice(0, 5); },
-    /** The user says this word is right. */
+    /** Not marked again during this visit; nothing is kept. */
+    skip(word) { skipped.add(norm(word).toLowerCase()); LANGS.forEach((l) => known[l] && known[l].clear()); },
+    /** The user says this word is right: kept in the browser. */
     learn(word) {
       const w = norm(word).toLowerCase(); mine().add(w); LANGS.forEach((l) => known[l] && known[l].clear());
       try { localStorage.setItem(KEY, JSON.stringify([...own].slice(-2000))); } catch (e) { /* kept for this visit only */ }

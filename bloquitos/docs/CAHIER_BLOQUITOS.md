@@ -1114,7 +1114,7 @@ puntos para tracés y exportes.
   sigue los idiomas del navegador, no el elegido en la app. Ahora la app trae el suyo (`js/spell.js`): Hunspell en WebAssembly
   (0,7 MB) y un diccionario por idioma (es 0,9 MB, en 0,6 MB, fr 1,4 MB), que se bajan al abrir las notas y quedan guardados
   para usar sin conexión. Las palabras desconocidas se subrayan con la API de resaltado de CSS (el texto no se toca; el PDF
-  no lleva marcas). Un toque sobre una palabra subrayada lista hasta cinco correcciones y «Esta palabra está bien» (se
+  no lleva marcas). Un toque sobre una palabra subrayada lista hasta cinco correcciones y «Ignorar» (solo durante la visita) y «Agregar al diccionario» (se
   recuerda en el navegador, clave `bq.spell.ok`). No se marcan nombres pegados a cifras (x2), siglas cortas ni ecuaciones.
   En un navegador sin esa API (Firefox anterior a 140, Safari anterior a 17.2) queda el corrector del navegador.
 - **Deshacer y rehacer en las Notas (30/12).** Franco: «falta un botón de control Z y control Y para rehacer en el editor

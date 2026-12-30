@@ -1031,8 +1031,11 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click('#ppSpw [data-ppfix="error"]'); await pg.waitForTimeout(500);
     sp.fixed = [await marked(), await ev(() => /un error y/.test(BQ.app.S.model.paper.html) && !/herror/.test(BQ.app.S.model.paper.html))];
     const at2 = await ev(() => { const q = [...CSS.highlights.get('bq-spell')][0].getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
-    await pg.mouse.click(at2[0], at2[1]); await pg.waitForTimeout(150); await pg.click('#ppSpw [data-ppfix=""]'); await pg.waitForTimeout(150);
+    await pg.mouse.click(at2[0], at2[1]); await pg.waitForTimeout(150); await pg.click('#ppSpw [data-ppw=add]'); await pg.waitForTimeout(150);
     sp.learnt = [await marked(), await ev(() => localStorage.getItem('bq.spell.ok'))];
+    const at3 = await ev(() => { const q = [...CSS.highlights.get('bq-spell')][0].getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
+    await pg.mouse.click(at3[0], at3[1]); await pg.waitForTimeout(150); await pg.click('#ppSpw [data-ppw=ign]'); await pg.waitForTimeout(150);
+    sp.ign = [await marked(), await ev(() => localStorage.getItem('bq.spell.ok'))];
     await pg.click('#ppSp'); await pg.click('[data-ppsp=en]'); await pg.waitForFunction(() => BQ.spell.ready('en'), null, { timeout: 20000 }); await pg.waitForTimeout(200);
     sp.en = await marked();
     await pg.click('#ppSp'); await pg.click('[data-ppsp=off]'); await pg.waitForTimeout(100); sp.off = await marked();
@@ -1055,7 +1058,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('work, notes on a phone: no button of the bar is covered by another one', un.free === '', un.free);
     ok('work, spelling: the words unknown in the language chosen are underlined (not names like x2, PID, nor equations)', sp.es === 'herror,palabrra,The,spring,stops', sp.es);
     ok('work, spelling: a tap on an underlined word lists corrections within the screen; the one chosen replaces the word and is kept', sp.list.join() === 'true,true,true' && sp.fixed.join() === 'palabrra,The,spring,stops,true', [sp.list, sp.fixed]);
-    ok('work, spelling: « this word is right » is remembered; another language marks other words; « do not check » marks none', sp.learnt.join() === 'The,spring,stops,["palabrra"]' && /^masa,se,detiene/.test(sp.en) && !/spring/.test(sp.en) && sp.off === '', [sp.learnt, sp.en, sp.off]);
+    ok('work, spelling: « add to dictionary » is remembered, « ignore » is not kept; another language marks other words; « do not check » marks none', sp.learnt.join() === 'The,spring,stops,["palabrra"]' && sp.ign.join() === 'spring,stops,["palabrra"]' && /^masa,se,detiene/.test(sp.en) && !/spring/.test(sp.en) && sp.off === '', [sp.learnt, sp.ign, sp.en, sp.off]);
     await ev(() => BQ.app.closeModal()); await pg.setViewportSize({ width: 1280, height: 800 });
   }
   }
