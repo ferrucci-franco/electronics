@@ -1122,6 +1122,10 @@ puntos para tracés y exportes.
   general de la app se quedaba con la tecla), y en pantalla angosta el botón ↶ quedaba tapado por el ícono √x de «Ecuación».
   Ahora el editor tiene su propio historial (hasta 200 pasos: texto, ecuaciones, recuadros, imágenes), con Ctrl+Z, Ctrl+Y o
   Ctrl+Mayús+Z y los dos botones, grises cuando no hay nada que hacer. Con una ventana abierta, el atajo general no actúa.
+- **Voz de la guía (30/12).** Franco eligió las voces en el hilo de las voces: «francés: voz 2, inglés: voz 2, español: voz 1,
+  las tres, voz femenina». Hechas con Supertonic 3 (sherpa-onnx), 26 MP3 por idioma en `audio/demo/<idioma>/<paso>.mp3`
+  (mono, 64 kbit/s; fr 157 s, en 143 s, es 173 s). Si cambia una frase, se rehace solo ese paso con la misma voz, y luego
+  `node tools/demo-voice.js`. `tools/demo-voice-gen.py` (Kokoro) queda como referencia vieja.
 - **CSV** (`js/csv.js`): todas las señales, nombre y unidad en el encabezado. Con un barrido **[F]** (25/12/2026):
   todas las curvas de todas las corridas, una sola columna de tiempo, y cada columna con el valor del parámetro en
   su nombre: `k = 10 N/m.x [m]`. unditas lee lo que va antes del punto como un objeto, así que cada valor del
