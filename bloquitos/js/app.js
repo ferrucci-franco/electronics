@@ -983,7 +983,7 @@
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], math-field, .spring');
-      if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) app.redo(); else app.undo(); return; }
+      if (mod && (k === 'z' || k === 'y') && $('#modal').hidden) { e.preventDefault(); if (k === 'y' || e.shiftKey) app.redo(); else app.undo(); return; }
       if (e.key === 'Escape') { if (BQ.search.isOpen()) BQ.search.close(); else if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (e.target.id === 'palQ') app.find(false); else if (inField) e.target.blur(); else if (S.family === 'find') app.find(false); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); return; }
       // (a box or a slider clicked in the panel keeps the keyboard; back over the diagram, the keys are for the diagram)
       const quiet = inField && e.target.matches('input[type=checkbox], input[type=range]') && !/^(Arrow|Home|End|Page|Tab)/.test(e.key) && BQ.keys.onDiagram();

@@ -1117,6 +1117,11 @@ puntos para tracés y exportes.
   no lleva marcas). Un toque sobre una palabra subrayada lista hasta cinco correcciones y «Esta palabra está bien» (se
   recuerda en el navegador, clave `bq.spell.ok`). No se marcan nombres pegados a cifras (x2), siglas cortas ni ecuaciones.
   En un navegador sin esa API (Firefox anterior a 140, Safari anterior a 17.2) queda el corrector del navegador.
+- **Deshacer y rehacer en las Notas (30/12).** Franco: «falta un botón de control Z y control Y para rehacer en el editor
+  (botones y atajos)». Los botones ↶ ↷ existían, pero Ctrl+Z dentro de las Notas deshacía el esquema de atrás (el atajo
+  general de la app se quedaba con la tecla), y en pantalla angosta el botón ↶ quedaba tapado por el ícono √x de «Ecuación».
+  Ahora el editor tiene su propio historial (hasta 200 pasos: texto, ecuaciones, recuadros, imágenes), con Ctrl+Z, Ctrl+Y o
+  Ctrl+Mayús+Z y los dos botones, grises cuando no hay nada que hacer. Con una ventana abierta, el atajo general no actúa.
 - **CSV** (`js/csv.js`): todas las señales, nombre y unidad en el encabezado. Con un barrido **[F]** (25/12/2026):
   todas las curvas de todas las corridas, una sola columna de tiempo, y cada columna con el valor del parámetro en
   su nombre: `k = 10 N/m.x [m]`. unditas lee lo que va antes del punto como un objeto, así que cada valor del

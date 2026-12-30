@@ -181,7 +181,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
     doc = $('#ppDoc'); rng = null; cur = null; im = null;
     spell();
     doc.innerHTML = model.paper.html || '<p><br></p>';
-    P.paint(doc, true);
+    P.paint(doc, true); hStart();
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* the browser keeps its own */ }
     if (root.katex) $('#ppEq span').innerHTML = root.katex.renderToString('\\sqrt{x}');
     new MutationObserver(keepSoon).observe(doc, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-tex', 'data-c', 'data-w', 'data-a', 'class'] });
@@ -196,6 +196,37 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
   const newP = () => { const p = document.createElement('p'); p.innerHTML = '<br>'; return p; };
   const back = () => { doc.focus({ preventScroll: !!app().demo }); if (rng) { const s = getSelection(); s.removeAllRanges(); s.addRange(rng); } };
   const bare = (n) => n.nodeName === 'P' && !n.textContent.trim() && !n.querySelector('.pp-eq');
+
+  /* ---- undo and redo of the sheet: our own history of its text (the browser's one forgets equations, boxes and pictures) ---- */
+  let hist = [], hi = -1, hT = 0, hObs = null;
+  const hBtn = () => { const u = $('[data-ppc=undo]'), r = $('[data-ppc=redo]'); if (u) u.disabled = hi <= 0; if (r) r.disabled = hi >= hist.length - 1; };
+  function hPush() {
+    clearTimeout(hT); hT = 0; if (!doc) return;
+    const h = P.sane(doc.innerHTML); if (h === hist[hi]) return;
+    hist.length = hi + 1; hist.push(h);
+    while (hist.length > 200 || (hist.length > 2 && hist.reduce((n, x) => n + x.length, 0) > 2e7)) hist.shift();
+    hi = hist.length - 1; hBtn();
+  }
+  function hStart() {
+    hist = [P.sane(doc.innerHTML)]; hi = 0; hBtn(); if (hObs) hObs.disconnect();
+    hObs = new MutationObserver(() => { clearTimeout(hT); hT = setTimeout(hPush, 450); });
+    hObs.observe(doc, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'data-w', 'data-a', 'data-tex'] });
+  }
+  /** One step back (-1) or forward (+1); the caret goes where the text changed. */
+  function hGo(d) {
+    if (!doc) return; if (hT) hPush();
+    const n = hi + d; if (n < 0 || n >= hist.length) return;
+    const was = doc.textContent; hi = n; closeEq(); pick(null);
+    doc.innerHTML = hist[hi] || '<p><br></p>'; P.paint(doc, true);
+    const now = doc.textContent; let k = 0; while (k < was.length && k < now.length && was[k] === now[k]) k++;
+    k += Math.max(0, now.length - was.length);
+    const tw = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT); let node = null, left = k;
+    for (let x; (x = tw.nextNode());) { if (left <= x.length) { node = x; break; } left -= x.length; }
+    doc.focus({ preventScroll: true }); const s = getSelection(), r = document.createRange(), eq = node && node.parentNode.closest('.pp-eq');
+    if (eq) r.setStartAfter(eq); else if (node) r.setStart(node, left); else { r.selectNodeContents(doc); r.collapse(false); }
+    r.collapse(true); s.removeAllRanges(); s.addRange(r); rng = r.cloneRange();
+    keep(); hBtn(); if (spOn) mark();
+  }
 
   /* ---- the spelling: our own checker (js/spell.js); the marks are CSS highlights, so the text itself is not touched ---- */
   const WORD = /[\p{L}\p{M}]+(?:['\u2019-][\p{L}\p{M}]+)*/gu, HL = () => (window.CSS && CSS.highlights && window.Highlight ? CSS.highlights : null);
@@ -445,6 +476,8 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
     box.addEventListener('paste', (e) => { if (!inWin('rpe') || e.target !== doc && !doc.contains(e.target)) return; e.preventDefault(); const cd = e.clipboardData || root.clipboardData, fs = [...(cd.files || [])].filter((f) => /^image\//.test(f.type)); if (fs.length) { addPics(fs); return; } const tx = cd.getData('text/plain'); if (tx) document.execCommand('insertText', false, tx); });
     box.addEventListener('keydown', (e) => {
       if (!inWin('rpe') || !doc) return;
+      const zk = (e.ctrlKey || e.metaKey) && !e.altKey ? e.key.toLowerCase() : '';
+      if ((zk === 'z' || zk === 'y') && !e.target.closest('#ppEqp, input, textarea, math-field')) { e.preventDefault(); hGo(zk === 'y' || e.shiftKey ? 1 : -1); return; }
       if (e.key === 'Enter' && !e.shiftKey && (e.target.id === 'ppMf')) { e.preventDefault(); okEq(); return; }
       if (im && (e.key === 'Delete' || e.key === 'Backspace') && e.target.id !== 'ppImw' && !e.target.closest('#ppEqp')) { e.preventDefault(); const n = im; pick(null); n.remove(); back(); return; }
       if (im && e.target.id !== 'ppImw' && !/^(Shift|Control|Alt|Meta)$/.test(e.key)) pick(null);
@@ -480,6 +513,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
       if (b.id === 'ppImg') { $('#ppFile').click(); return; }
       if (b.id === 'ppEq') openEq(null);
       else if (b.dataset.ppb) { back(); document.execCommand('formatBlock', false, b.dataset.ppb); }
+      else if (b.dataset.ppc === 'undo' || b.dataset.ppc === 'redo') hGo(b.dataset.ppc === 'undo' ? -1 : 1);
       else if (b.dataset.ppc) { back(); document.execCommand(b.dataset.ppc); }
       else if (b.dataset.ppq) { tab = b.dataset.ppq; palette(); }
       else if (b.dataset.ppi) {

@@ -1221,7 +1221,7 @@ html.demo #toast{font-size:17px}
 .pp-seg .hbtn.on, #ppBox.on, .pp-tabs .hbtn.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent); position:relative}
 .pp-bar .hbtn.ico{width:38px} .pp-s1{font-weight:700; font-size:16px !important} .pp-s2{font-weight:700}
 #ppBox{display:flex; gap:8px; align-items:center} #ppBox i{width:20px; height:14px; border:1.6px solid currentColor; background:var(--accent-soft); border-radius:3px}
-#ppEq{margin-left:auto; display:flex; gap:8px; align-items:center}
+#ppEq{margin-left:auto; display:flex; gap:8px; align-items:center} #ppEq > span{pointer-events:none}   /* (the tall invisible struts of its √x would cover the buttons of the row above, on a narrow screen) */
 #ppBxm, #ppSpm{position:absolute; top:calc(100% - 4px); z-index:5; display:grid; gap:9px; padding:10px 12px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow)}
 #ppBxm b{font-size:13px; color:var(--muted)} #ppBxm > div{display:flex; gap:8px}
 [data-c=az]{--bb:#e9f0f8; --bc:#004987} [data-c=ve]{--bb:#e7f4ea; --bc:#2e7d32} [data-c=am]{--bb:#fff5d1; --bc:#b08600} [data-c=ro]{--bb:#fdeaea; --bc:#c0271b} [data-c=gr]{--bb:#f1f2f4; --bc:#6b7280} [data-c=bl]{--bb:#fff; --bc:#004987}
@@ -1246,6 +1246,7 @@ html.demo #toast{font-size:17px}
 #ppImg, #ppSp{display:flex; gap:7px; align-items:center}
 ::highlight(bq-spell){text-decoration:underline wavy #d6453d; text-decoration-thickness:1.5px; text-underline-offset:3px; background-color:rgba(214,69,61,.1)}
 #ppSp.busy #ppSpl{opacity:.45}
+.pp-bar .hbtn:disabled{opacity:.35; cursor:default}
 #ppSpw{position:fixed; z-index:60; display:grid; gap:4px; min-width:150px; max-width:min(260px, calc(100vw - 12px)); padding:7px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.22)}
 #ppSpw[hidden]{display:none} #ppSpw .hbtn{justify-content:flex-start; text-align:left; font-weight:600} #ppSpw .hbtn.ghost{font-weight:400; opacity:.8; border-top:1px solid var(--line); border-radius:0 0 8px 8px} #ppSpw i{padding:4px 8px; font-size:13px; opacity:.7}
 #ppImg i{width:20px; height:15px; border:1.6px solid currentColor; border-radius:3px; background:radial-gradient(circle at 30% 35%, currentColor 0 2px, transparent 2.6px), linear-gradient(135deg, transparent 55%, currentColor 56%)}

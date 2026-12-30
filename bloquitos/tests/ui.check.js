@@ -1037,6 +1037,22 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     sp.en = await marked();
     await pg.click('#ppSp'); await pg.click('[data-ppsp=off]'); await pg.waitForTimeout(100); sp.off = await marked();
     await ev(() => { localStorage.removeItem('bq.spell.ok'); document.querySelector('#ppDone').click(); BQ.app.S.model.paper.html = ''; BQ.app.S.model.paper.spell = ''; BQ.app.store(); });
+    // undo and redo in the notes: buttons and shortcuts, with equations and boxes; the diagram behind is not touched
+    const nb0 = await ev(() => { const A = BQ.app; A.S.model.paper.spell = 'off'; A.S.model.paper.html = '<p>Hola</p>'; BQ.paper.edit(); return JSON.stringify(A.S.model.blocks).length; });
+    const dh = () => ev(() => BQ.paper.sane(document.querySelector('#ppDoc').innerHTML)), un = { b: await ev(() => [document.querySelector('[data-ppc=undo]').disabled, document.querySelector('[data-ppc=redo]').disabled].join()) };
+    await pg.click('#ppDoc p'); await pg.keyboard.press('End'); await pg.keyboard.type(' mundo'); await pg.waitForTimeout(600); await pg.keyboard.type(' $x^2$ '); await pg.waitForTimeout(700);
+    un.free = await ev(() => [...document.querySelectorAll('.pp-bar > button, .pp-bar > .pp-seg > button')].filter((x) => { const q = x.getBoundingClientRect(); return !x.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); }).map((x) => x.id || x.dataset.ppc || x.textContent).join());
+    un.typed = await dh(); await pg.keyboard.press('Control+z'); un.z1 = await dh(); await pg.keyboard.press('Control+z'); un.z2 = await dh();
+    await pg.keyboard.press('Control+y'); un.y1 = await dh(); await pg.keyboard.press('Control+Shift+z'); un.y2 = await dh();
+    await pg.click('[data-ppc=undo]'); await pg.click('[data-ppc=undo]'); un.b2 = await dh(); await pg.click('[data-ppc=redo]'); un.b3 = await dh();
+    await pg.keyboard.type('!'); await pg.waitForTimeout(600); un.after = [await dh(), await ev(() => document.querySelector('[data-ppc=redo]').disabled)];
+    un.kept = await ev(async () => { await new Promise((r2) => setTimeout(r2, 450)); return BQ.app.S.model.paper.html; });
+    un.blocks = (await ev(() => JSON.stringify(BQ.app.S.model.blocks).length)) === nb0;
+    await ev(() => { document.querySelector('#ppDone').click(); BQ.app.S.model.paper.html = ''; BQ.app.S.model.paper.spell = ''; BQ.app.store(); });
+    ok('work, undo: Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) go back and forth over the text typed and an equation', /mundo/.test(un.typed) && /data-tex="x\^2"/.test(un.typed) && /mundo/.test(un.z1) && !/data-tex/.test(un.z1) && un.z2 === '<p>Hola</p>' && un.y1 === un.z1 && un.y2 === un.typed, un);
+    ok('work, undo: the two buttons do the same, are greyed when there is nothing to do, and typing after an undo drops the redo', un.b === 'true,true' && un.b2 === '<p>Hola</p>' && un.b3 === un.z1 && /mundo!/.test(un.after[0]) && un.after[1] === true && un.kept === un.after[0], un);
+    ok('work, undo: the diagram behind the notes is not touched', un.blocks, un.blocks);
+    ok('work, notes on a phone: no button of the bar is covered by another one', un.free === '', un.free);
     ok('work, spelling: the words unknown in the language chosen are underlined (not names like x2, PID, nor equations)', sp.es === 'herror,palabrra,The,spring,stops', sp.es);
     ok('work, spelling: a tap on an underlined word lists corrections within the screen; the one chosen replaces the word and is kept', sp.list.join() === 'true,true,true' && sp.fixed.join() === 'palabrra,The,spring,stops,true', [sp.list, sp.fixed]);
     ok('work, spelling: « this word is right » is remembered; another language marks other words; « do not check » marks none', sp.learnt.join() === 'The,spring,stops,["palabrra"]' && /^masa,se,detiene/.test(sp.en) && !/spring/.test(sp.en) && sp.off === '', [sp.learnt, sp.en, sp.off]);
