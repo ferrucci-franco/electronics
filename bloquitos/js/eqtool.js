@@ -108,6 +108,17 @@
   const rg = (r, n) => { const m = (q) => (q ? ' ≤ ' : ' < '), g = (q) => (q ? ' ≥ ' : ' > '), a = isFinite(r.lo), b = isFinite(r.hi); return r.lo === r.hi ? `${n} = ${F(r.lo)}` : a && b ? F(r.lo) + m(r.il) + n + m(r.ih) + F(r.hi) : b ? n + m(r.ih) + F(r.hi) : a ? n + g(r.il) + F(r.lo) : `${n} : ${t('any')}`; };
   const msg = (s, c) => `<div class="eqm${c ? ' ' + c : ''}">${s}</div>`;
 
+  /** The solutions of a group, for the buttons: in the order of their values and kept while the sheet is the same, so
+   *  that choosing one (which changes the initial guess) neither moves nor loses another. */
+  let seen = { k: '', m: new Map() };
+  function solsOf(b) {
+    const k = JSON.stringify([S.text, S.units, S.free, M.params]), n = b.names.join(); if (seen.k !== k) seen = { k, m: new Map() };
+    const L = (seen.m.get(n) || []).slice(), same = (y, z) => y.every((v, j) => Math.abs(v - z[j]) <= 1e-6 * Math.max(Math.abs(v), Math.abs(z[j]), 1e-12));
+    for (const y of b.sols) if (!L.some((z) => same(y, z))) L.push(y);
+    L.sort((y, z) => { const j = y.findIndex((v, i) => Math.abs(v - z[i]) > 1e-6 * Math.max(Math.abs(v), Math.abs(z[i]))); return j < 0 ? 0 : y[j] - z[j]; });
+    seen.m.set(n, L); return L;
+  }
+
   /** Everything but the field being written in. */
   function show() {
     timer = 0; if (!box) return; if (!el('eqTx')) { keep(); return; }   // (closed just after a key: what was written is kept)
@@ -148,7 +159,7 @@
       else if (b.state === 'empty') h += msg(t('void', n), 'e');
       else if (b.state === 'late') h += msg(t('late', n), 'w');
       if (b.nearer) h += msg(t('nearer', esc(V.map((v, j) => `${v.n} = ${F(b.nearer[j] / v.f)}${us(S.units ? v.u : '')}`).join(', '))));
-      if (all && b.state === 'ok' && !b.linear) h += b.sols.length > 1 ? msg(t('sols', b.sols.length)) + `<div class="eqx">${b.sols.map((y, q) => `<button class="btn${y.every((w, j) => Math.abs(w - b.x[j]) <= 1e-6 * Math.max(Math.abs(w), 1e-12)) ? ' pri' : ''}" data-eo="${bi},${q}">${V.map((v, j) => esc(v.n) + ' = ' + F(y[j] / v.f) + esc(us(S.units ? v.u : ''))).join('<br>')}</button>`).join('')}</div>` : msg(t('allno'));
+      if (all && b.state === 'ok' && !b.linear) { const L = solsOf(b); h += L.length > 1 ? msg(t('sols', L.length)) + `<div class="eqx">${L.map((y, q) => `<button class="btn${y.every((w, j) => Math.abs(w - b.x[j]) <= 1e-6 * Math.max(Math.abs(w), 1e-12)) ? ' pri' : ''}" data-eo="${bi},${q}">${V.map((v, j) => esc(v.n) + ' = ' + F(y[j] / v.f) + esc(us(S.units ? v.u : ''))).join('<br>')}</button>`).join('')}</div>` : msg(t('allno')); }
     });
     if (!all && R.blocks.some((b) => b.linear === false && b.state === 'ok')) h += `<button class="btn" data-ea="1">${esc(t('all'))}</button>`;
     if (note) h += msg(note, 'g');
@@ -207,7 +218,9 @@
       else if (d.ed) put(D[+d.ed], false);
       else if (d.eg) choose(+d.eg);
       else if (d.ea) { all = true; note = null; show(); }
-      else if (d.eo) { const [i, k] = d.eo.split(',').map(Number), B = R.blocks[i]; B.names.forEach((n, j) => { S.start[n] = String(+(B.sols[k][j] / R.unknowns.find((v) => v.n === n).f).toPrecision(8)); }); show(); }
+      else if (d.eo) { const [i, k] = d.eo.split(',').map(Number), B = R.blocks[i], L = solsOf(B);
+        const at = (y, p) => B.names.map((n, j) => String(+(y[j] / R.unknowns.find((v) => v.n === n).f).toPrecision(p))), p = [5, 8, 12].find((q) => !L.some((y, m) => m !== k && at(y, q).join() === at(L[k], q).join())) || 15;   // (short, unless two solutions then read the same)
+        at(L[k], p).forEach((s, j) => { S.start[B.names[j]] = s; }); show(); }
       else if (d.ef) { S.free = S.free.includes(d.ef) ? S.free.filter((k) => k !== d.ef) : S.free.concat(d.ef); note = null; show(); }
       else if (d.eb && before) { S = JSON.parse(before); before = null; note = null; el('eqOn').checked = S.units; setText(S.text); show(); }
     });

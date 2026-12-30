@@ -23,6 +23,8 @@
 .eqd{margin-top:12px; font-size:13.5px; color:var(--muted)} .eqd summary{cursor:pointer; min-height:28px; font-weight:600} .eqd ul{margin:4px 0; padding-left:20px} .eqd li{margin:4px 0} .eqd code{font-family:var(--mono); color:var(--fg)}
 @media (max-width:760px){
   .modal.eqt{padding:0; align-items:stretch} .modal.eqt .mbox{height:100%; border-radius:0; padding:10px 14px max(14px,env(safe-area-inset-bottom)); overflow-y:auto; display:block}
+  .modal.eqt .mhead{position:sticky; top:-10px; z-index:2; margin:-10px -14px 2px; padding:10px 14px 4px; background:var(--panel)}   /* (always there to close; the top of the box is its padding) */
+  .eqf .fld{width:140px}
   .eqw{grid-template-columns:minmax(0,1fr); gap:14px} .eql,.eqs{overflow:visible; padding:0} .eqs{border-left:0; border-top:1px solid var(--line); padding-top:8px}
   .eqi pre,.eqi textarea,.eqt .fld{font-size:16px} .eqi pre{min-height:140px} .eqv{max-width:112px; padding-inline:7px; font-size:12px}
 }
