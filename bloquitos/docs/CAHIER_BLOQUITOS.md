@@ -1126,6 +1126,13 @@ puntos para tracés y exportes.
   las tres, voz femenina». Hechas con Supertonic 3 (sherpa-onnx), 26 MP3 por idioma en `audio/demo/<idioma>/<paso>.mp3`
   (mono, 64 kbit/s; fr 157 s, en 143 s, es 173 s). Si cambia una frase, se rehace solo ese paso con la misma voz, y luego
   `node tools/demo-voice.js`. `tools/demo-voice-gen.py` (Kokoro) queda como referencia vieja.
+- **Bloque Stop (30/12).** Franco: «los límites sirven, por ejemplo, para parar una simulación, no? ahora me doy cuenta que
+  falta un bloque stop». Familia Operaciones, una entrada y ninguna salida (el primer bloque sin salida): detiene la
+  simulación en el instante exacto en que la entrada supera el límite (o baja de él, a elección); el límite es un número, un
+  parámetro o una expresión. Es un evento de estado como los demás (`cx.zc` con dirección; el manejador pone `c.halt`), y el
+  resultado lleva `res.stopped = { t, block }`. La píldora dice «Detenida en t = … s (bloque Stop)» y la pestaña Simulación
+  tiene una fila que lleva al bloque. Si la condición ya se cumple en t = 0, no se simula nada. No es un error: el punto
+  queda verde. Los gráficos conservan el eje hasta la duración pedida, así se ve que la simulación se cortó antes.
 - **CSV** (`js/csv.js`): todas las señales, nombre y unidad en el encabezado. Con un barrido **[F]** (25/12/2026):
   todas las curvas de todas las corridas, una sola columna de tiempo, y cada columna con el valor del parámetro en
   su nombre: `k = 10 N/m.x [m]`. unditas lee lo que va antes del punto como un objeto, así que cada valor del

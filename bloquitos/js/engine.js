@@ -629,6 +629,7 @@
     // start
     sys.algStats.solves = 0; sys.algStats.iters = 0;
     for (const L of sys.loops) { L.state.fail = null; L.state.failed = false; }
+    c.halt = null;
     sys.evalOut(0, x); sys.init(); sys.evalOut(0, x);
     if (sys.sampled) { sys.sample(0, x, true); sys.evalOut(0, x); }
     if (badValue(0)) return finish();
@@ -650,6 +651,7 @@
     };
 
     while (t < tEnd * (1 - 1e-14)) {
+      if (c.halt != null) { res.stopped = { t, block: c.halt }; break; }       // a « Stop » block has seen its condition: the run ends here
       if (res.stats.steps > 4e6) { fail('toomany', t); break; }
       const tstop = Math.min(tEnd, c.thi);
       let hs = vari ? Math.min(h, hmax) : hFix;
@@ -883,6 +885,7 @@
       if (sys.loops.length) { res.stats.loopSolves = sys.algStats.solves; res.stats.loopIters = sys.algStats.iters; }
       return res;
     }
+    if (c.halt != null && !res.stopped && !res.error) res.stopped = { t, block: c.halt };
     return finish();
   }
 

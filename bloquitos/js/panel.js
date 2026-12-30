@@ -596,7 +596,8 @@
         ${md.some((q) => q.re > 1e-9) ? `<p class="warnp">${esc(t('dyn_unstable_long'))}</p>` : ''}</div>`}`;
     }
     const errs = run.errors.map((e) => `<button class="errrow" data-selblock="${e.block || ''}">✕ ${e.block && A.block(e.block) ? '<b>' + esc(panel.blockLabel(A.block(e.block))) + '</b> : ' : ''}${esc(A.errText(e))}</button>`).join('')
-      + (res && res.error ? `<button class="errrow" data-selblock="${res.error.block || ''}">✕ ${esc(t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4)))}</button>` : '');
+      + (res && res.error ? `<button class="errrow" data-selblock="${res.error.block || ''}">✕ ${esc(t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4)))}</button>` : '')
+      + (res && res.stopped ? `<button class="errrow info" data-selblock="${res.stopped.block}">■ ${esc(t('st_stopped_by', BQ.fmt(res.stopped.t, 4)))}</button>` : '');
     return `<div class="simtab">
       <div data-live="simerr">${errs}</div>
       <div class="row3"><label>${esc(t('sim_tend'))}</label><input class="fld" data-k="sim-tEnd" data-sim="tEnd" value="${esc(m.sim.tEnd)}"><span class="un">s</span></div>

@@ -234,6 +234,7 @@
     else if (run.pm.nErr) { cls = 'warn'; txt = t('st_perr', run.pm.nErr); }
     else if (res && unstable(res)) { cls = 'warn'; txt = t('st_unstable'); }
     else if (run.sw) txt = t('st_sweep', run.sw.vs.length);
+    else if (res && res.stopped) txt = t('st_stopped', BQ.fmt(res.stopped.t, 4));
     // units that do not agree: said, in yellow — the simulation runs all the same
     const uw = run.units ? run.units.warns : [];
     if (!cls && uw.length) { cls = 'warn'; txt = (uw.length > 1 ? t('st_unitsn', uw.length) : t('st_units1')) + ' · ' + A.unitText(uw[0]); }

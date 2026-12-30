@@ -157,6 +157,7 @@
           + Array.from({ length: m + 1 }, (_, k) => `<text class="btxt ifw${act === k ? ' on ' + ifCls(k, m) : ''}" x="${x + 12}" y="${my - 10 * m + 20 * k}">${esc(BQ.t(ifWord(k, m)))}</text>`).join('');
         return g.rot % 2 ? `<g transform="${g.rot === 1 ? 'matrix(0 1 -1 0 ' + H0 + ' 0)' : 'matrix(0 -1 1 0 0 ' + W0 + ')'}">${s}</g>` : g.rot === 2 && g.ins.length > 1 ? `<g transform="translate(${b.flip ? 20 : -20} 0)">${s}</g>` : s;
       }
+      case 'stop': return txt('STOP', 'btxt', -7) + txt((b.p.op === '<' ? '< ' : '> ') + exprLabel(b.p.s), 'btxt mono', 9);
       case 'seuil': return txt((b.p.op === '<' ? '< ' : '> ') + exprLabel(b.p.s), 'btxt mono');
       // (the contacts stand to the right of the names of the inputs — « 1 », « c », « 0 », written at the ports — and
       // the dashed link from the command stops under the blade: nothing is drawn over a name)

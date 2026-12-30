@@ -1035,6 +1035,15 @@
       fam: 'ops', p: { s: '0', op: '>' }, nin: one, nout: one,
       sim: (b, cx) => { const s = cx.P('s'), i = cx.inp(0), o = cx.outp(0), y = cx.y, gt = b.p.op !== '<'; cx.zc(() => y[i] - s); return { direct: true, alg: true, nodif: 'derjump', out: () => { y[o] = (gt ? y[i] > s : y[i] < s) ? 1 : 0; } }; },
     },
+    // ends the run at the instant its input goes beyond (or below) the limit; it has no output
+    stop: {
+      fam: 'ops', p: { s: '0', op: '>' }, nin: one, nout: zero,
+      sim: (b, cx) => {
+        const s = cx.P('s'), i = cx.inp(0), y = cx.y, gt = b.p.op !== '<', g = () => (gt ? y[i] - s : s - y[i]);
+        cx.zc(g, 1, (c) => { c.halt = b.id; });
+        return { direct: true, out: () => {}, init: (c) => { if (g() > 0) c.halt = b.id; } };     // (already true at t = 0: nothing is simulated)
+      },
+    },
     commut: {
       fam: 'ops', p: { s: '0.5' }, nin: () => 3, nout: one, ins: () => ['1', 'c', '0'],
       sim: (b, cx) => { const s = cx.P('s'), a = cx.inp(0), cc = cx.inp(1), d = cx.inp(2), o = cx.outp(0), y = cx.y; cx.zc(() => y[cc] - s); return { direct: true, alg: true, nodif: 'derjump', out: () => { y[o] = y[cc] > s ? y[a] : y[d]; } }; },
@@ -1171,7 +1180,7 @@
   // what the palette offers: [type, preset of p]
   const PALETTE = {
     src: SRC_KINDS.map((k) => ['src', { kind: k }]).concat(ENV_Q.map((q) => ['env', { q }])),
-    ops: [['sum', {}], ['gain', {}], ['prod', {}], ['div', {}], ['fn', {}], ['ifelse', {}], ['seuil', {}], ['commut', {}]],
+    ops: [['sum', {}], ['gain', {}], ['prod', {}], ['div', {}], ['fn', {}], ['ifelse', {}], ['seuil', {}], ['commut', {}], ['stop', {}]],
     cont: [['integ', {}], ['deriv', {}], ['tf', {}], ['tdelay', {}], ['ss', {}]],
     disc: [['delay', {}], ['delayn', {}], ['zoh', {}]],
     nl: [['sat', {}], ['dz', {}], ['relay', {}], ['fric', {}], ['table', {}], ['sign', {}], ['abs', {}], ['minmax', {}]],

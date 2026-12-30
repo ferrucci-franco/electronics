@@ -371,5 +371,20 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   for (let i = 0; i < 20; i++) EN.simulate(c.sys, { tEnd: 10 });
   const ms = (Date.now() - t0) / 20; truthy('a run of the course model takes < 20 ms (' + ms.toFixed(1) + ' ms)', ms < 20);
 }
+// ---- the Stop block: the run ends at the exact instant of its condition
+{
+  const mk = (rate, x0, sp) => { const u = B('src', { kind: 'constante', C: String(rate) }), ix = B('integ', { x0: String(x0) }, { name: 'x' }), st = B('stop', sp); return { m: { blocks: [u, ix, st], wires: [W(u, 0, ix, 0), W(ix, 0, st, 0)], params: '', sim: { tEnd: 10 } }, ix, st }; };
+  let q = mk(1, 0, { s: '2.5', op: '>' }), r = run(q.m);
+  near('stop: x = t stops when x > 2.5, at t = 2.5', r.res.stopped ? r.res.stopped.t : NaN, 2.5, 1e-6);
+  truthy('stop: the block is named, no error, nothing recorded after the stop, sampled at a constant step', r.res.stopped.block === q.st.id && !r.res.error && r.res.t[r.res.t.length - 1] <= 2.5 + 1e-9 && r.res.t.length > 100 && Math.abs((r.res.t[5] - r.res.t[4]) - (r.res.t[1] - r.res.t[0])) < 1e-12);
+  q = mk(-1, 1, { s: '0.25', op: '<' }); r = run(q.m);
+  near('stop: x = 1 − t stops when x < 0.25, at t = 0.75', r.res.stopped ? r.res.stopped.t : NaN, 0.75, 1e-6);
+  q = mk(1, 5, { s: '2.5', op: '>' }); r = run(q.m);
+  truthy('stop: a condition already met at t = 0 stops at once', r.res.stopped && r.res.stopped.t === 0 && r.res.t.length === 1);
+  q = mk(1, 0, { s: '50', op: '>' }); r = run(q.m);
+  truthy('stop: a condition never met lets the run reach its end', !r.res.stopped && Math.abs(r.res.t[r.res.t.length - 1] - 10) < 1e-9);
+  q = mk(1, 0, { s: '2.5', op: '>' }); r = run(q.m, { method: 'rk4', h: 0.01 });
+  near('stop: with a fixed step too, at t = 2.5', r.res.stopped ? r.res.stopped.t : NaN, 2.5, 1e-4);
+}
 console.log(fails ? fails + ' FAILED of ' + count : 'engine: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

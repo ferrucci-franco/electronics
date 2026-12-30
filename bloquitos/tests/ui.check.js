@@ -1060,6 +1060,16 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('work, spelling: a tap on an underlined word lists corrections within the screen; the one chosen replaces the word and is kept', sp.list.join() === 'true,true,true' && sp.fixed.join() === 'palabrra,The,spring,stops,true', [sp.list, sp.fixed]);
     ok('work, spelling: « add to dictionary » is remembered, « ignore » is not kept; another language marks other words; « do not check » marks none', sp.learnt.join() === 'The,spring,stops,["palabrra"]' && sp.ign.join() === 'spring,stops,["palabrra"]' && /^masa,se,detiene/.test(sp.en) && !/spring/.test(sp.en) && sp.off === '', [sp.learnt, sp.ign, sp.en, sp.off]);
     await ev(() => BQ.app.closeModal()); await pg.setViewportSize({ width: 1280, height: 800 });
+    // the Stop block: the run ends when its input passes the limit, and the app says so
+    const stp = await ev(async () => {
+      const A = BQ.app; A.newTab(BQ.examples.list().find((e) => e.id === 'msd').build()); await new Promise((r2) => setTimeout(r2, 500));
+      const m = A.S.model, xb = m.blocks.find((b) => b.name === 'x'), full = A.run.res.t.length, s = A.addBlock('stop', { s: '0.2' }, xb.x + 60, xb.y + 250);
+      A.edit('t', () => { m.wires.push({ from: [xb.id, 0], to: [s.id, 0], pts: [] }); }); await new Promise((r2) => setTimeout(r2, 700));
+      const R = A.run.res, o = { pal: !!document.querySelector('[data-pal="stop"], [data-type="stop"]') || BQ.blocks.PALETTE.ops.some((q) => q[0] === 'stop'), t: R.stopped && R.stopped.t, n: [R.t.length < full / 3, !R.error, A.run.errors.length], stat: document.querySelector('#stat').textContent };
+      A.select({ b: s.id }, { open: true }); await new Promise((r2) => setTimeout(r2, 200)); o.seg = [...document.querySelectorAll('#panel [data-bpo]')].map((x) => x.textContent).join('|');
+      A.closeTab ? 0 : 0; return o;
+    });
+    ok('stop block: mass-spring stops when x passes 0.2 m (t ≈ 1.348 s); the pill says it and the panel names the signal', Math.abs(stp.t - 1.348) < 0.002 && stp.n.join() === 'true,true,0' && /Detenida en t = 1,348 s/.test(stp.stat) && /Detener si x > límite\|Detener si x < límite/.test(stp.seg) && stp.pal, stp);
   }
   }
   if (part(4)) {   // ======== part 4 of 9

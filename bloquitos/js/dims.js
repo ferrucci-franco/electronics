@@ -159,6 +159,7 @@
         I.cases.forEach((x, k) => { evs(x.c, vars); v = uni(v, evs(x.y, vars), 'if_elif'); });
         return uni(v, evs(I.els, vars), 'if_else');
       },
+      stop: (b, cx) => { uni(cx.in(0), cx.P('s'), 's'); return W(); },
       seuil: (b, cx) => { uni(cx.in(0), cx.P('s'), 's'); return W(); },
       commut: (b, cx) => { uni(cx.in(1), cx.P('s'), 's'); return uni(cx.in(0), cx.in(2)); },
       integ: (b, cx) => {

@@ -43,6 +43,7 @@
     prod: 'product multiplication multiplicar multiplier multiply x * times',
     div: 'divide dividir diviser / quotient cociente ratio',
     fn: 'function f(u) expression expresion formula formule math racine raiz carre cuadrado',
+    stop: 'stop arret arreter parar detener terminar terminate halt',
     seuil: 'threshold umbral comparator comparador comparateur > < detector detecteur zero',
     ifelse: 'if else elseif si sinon sino condition condicion case cases cas casos piecewise tramos morceaux seuil threshold umbral',
     commut: 'switch if si selector selecteur selection multiplexer mux llave interrupteur interruptor conmutar',
