@@ -28,6 +28,13 @@
       + `<h4>${esc(t('k_work'))}</h4><ul class="keys">${work.map(row).join('')}</ul>`
       + (app.digital() ? '' : `<h4>${esc(t('k_take'))}</h4><ul class="keys kcomp">${comps}</ul>`);
     app.ui.openModal(esc(t('m_keys')), box);
+    // (in each list the texts start one under the other: the keys take the room of the longest of them, which
+    //  depends on the letters of the machine)
+    for (const u of box.querySelectorAll('ul.keys')) {
+      const ks = [...u.querySelectorAll('.kk')]; ks.forEach((k) => { k.style.minWidth = '0'; });
+      const w = Math.ceil(Math.max(...ks.map((k) => k.getBoundingClientRect().width)));
+      ks.forEach((k) => { k.style.minWidth = w + 'px'; });
+    }
     const col = DCS.render.colors().fg;
     box.querySelectorAll('canvas.kic').forEach((cv, i) => DCS.render.drawIcon(cv, icons[i][0], Object.assign(C.defaults(icons[i][0]), icons[i][1] ? { pol: icons[i][1] } : null), app.settings.style, col));
   };

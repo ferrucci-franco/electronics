@@ -322,11 +322,11 @@ html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
 .keysbox ul.keys{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap:4px 18px}
 .keysbox ul.kcomp{grid-template-columns:repeat(auto-fill, minmax(min(270px, 100%), 1fr))}
 .keysbox li{display:flex; align-items:center; gap:10px; margin:0; min-height:30px; border-bottom:1px solid color-mix(in srgb, var(--border) 60%, transparent)}
-.keysbox .kk{flex:none; min-width:150px; display:inline-flex; align-items:center; gap:3px; flex-wrap:wrap}
-.keysbox .kcomp .kk{min-width:62px}
+.keysbox .kk{flex:none; display:inline-flex; align-items:center; gap:3px}
 .keysbox .kic{flex:none; width:44px; height:24px}
 .keysbox i{color:var(--muted)}
 kbd{display:inline-block; min-width:24px; padding:2px 7px; border:1px solid var(--border); border-bottom-width:2px; border-radius:6px; background:var(--paper); font:600 12.5px/1.3 ui-sans-serif, system-ui, sans-serif; text-align:center; white-space:nowrap}
+@media (max-width:400px){ .keysbox kbd{padding:2px 4px; min-width:20px} .keysbox li{gap:7px} .keysbox .kk{gap:2px} }
 
 .modal-backdrop{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(15,18,34,.35); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:20px; z-index:50}
 .modal-backdrop.open{display:flex}
