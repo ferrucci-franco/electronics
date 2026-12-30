@@ -159,8 +159,14 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    D y THD si no son nulos. Dos dibujos a escala, que se actualizan en vivo:
    - **triángulo de potencias** (P, Q, S, ángulo φ; con D ≠ 0 se indica aparte, no se fuerza en el plano);
    - **triángulo de impedancias** (R, X, |Z|, φ), solo para elementos y bloques lineales.
-   **[F] De qué se piden los triángulos** (el estudiante debe poder elegir «de qué parte»). Pestaña
-   **«Triángulos»**, que en esta hoja ocupa el lugar de «Thévenin y R_eq», con los mismos gestos:
+   **[F] De qué se piden los triángulos** (el estudiante debe poder elegir «de qué parte»).
+   *Cambio del 30/12/2026 (pedido de Franco: «el fasor y el triángulo aparecen en la barra lateral, en vez de
+   aparecer en la barra de plot»): las pestañas «Triángulos» y «Fasores» del panel ya no existen. Son dos
+   **vistas de la ventana de gráficos**, junto a la temporal (fila de tres botones: Temporal, Fasores,
+   Triángulos; varias a la vez donde hay lugar). Una sola lista de magnitudes: cada curva es también un fasor
+   de su color. Los triángulos se eligen con fichas: «Todo» (todas las cargas), elementos, o A–B. Detalle en
+   el README, sección de electrotecnia. Lo que sigue describe los mismos gestos, que ahora abren esa vista.*
+   Vista **«Triángulos»**, con los mismos gestos que «Thévenin y R_eq»:
    - **Selección de uno o varios componentes** (camino principal, sin concepto nuevo): triángulo de
      potencias de la selección, P = ΣP y Q = ΣQ (Boucherot), dibujado **como cadena**: el aporte de cada
      elemento puesto a continuación del anterior (R horizontal, L hacia arriba, C hacia abajo) y la

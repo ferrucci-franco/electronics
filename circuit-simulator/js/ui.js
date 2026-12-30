@@ -108,9 +108,10 @@
         // (the order of the palette of the electrotechnics sheets: the source, then the loads)
         p.b.style.order = kind === 'power' && PW_ORDER.indexOf(p.it.key) >= 0 ? String(PW_ORDER.indexOf(p.it.key)) : '';
       }
-      // the third tab: Thévenin and R_eq, or the triangles of the powers
-      const tb = document.querySelector('.tabs [data-tab=thev]'), tk = kind === 'power' ? 'tab_tri' : 'tab_thev';
-      if (tb.dataset.i18n !== tk) { tb.dataset.i18n = tk; tb.innerHTML = t(tk); }
+      // the third tab, Thévenin and R_eq: not on an electrotechnics sheet (its triangles and its phasors are views of
+      // the window of the plots, js/sweep.js)
+      const tb = document.querySelector('.tabs [data-tab=thev]');
+      if (tb.hidden !== (kind === 'power')) tb.hidden = kind === 'power';
       const pt = document.querySelector('#palTools [data-tool=port] span'), pk = kind === 'power' ? 'tool_port_p' : 'tool_port';
       if (pt && pt.dataset.i18n !== pk) { pt.dataset.i18n = pk; pt.innerHTML = t(pk); }
       const ptb = document.querySelector('#palTools [data-tool=port]');
@@ -120,11 +121,7 @@
       $('palette').scrollLeft = 0; $('palette').scrollTop = 0;
       drawPalette();
       syncPalFade();
-      if (dig && tab === 'thev') ui.showTab('props', false);
-      // the tab of the phasors: on the electrotechnics sheets only
-      const phb = document.querySelector('.tabs [data-tab=phasor]');
-      if (phb.hidden !== (kind !== 'power')) phb.hidden = kind !== 'power';
-      if (kind !== 'power' && tab === 'phasor') ui.showTab('props', false);
+      if ((dig || kind === 'power') && tab === 'thev') ui.showTab('props', false);
     };
     function drawPalette() {
       const col = R.colors().fg;
@@ -668,7 +665,7 @@
         case 'del': app.deleteSel(); break;
         case 'thev': {
           // (an electrotechnics sheet: the triangles of the selection)
-          if (app.power()) { app.thev = null; app.port = null; ui.showTab('thev', true); app.requestRender(); break; }
+          if (app.power()) { app.thev = null; app.port = null; ui.sweep.openView('r', { tr: app.selectedComps().map(q => q.id) }); app.requestRender(); break; }
           const c = app.selectedComps()[0]; if (c) app.portFromComp(c); break;
         }
         case 'sweep': ui.sweep.fromSelection(b); break;
@@ -850,12 +847,13 @@
     document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => ui.showTab(b.dataset.tab, false)));
     ui.currentTab = () => tab;
     ui.showTab = function (name, open) {
+      // (an electrotechnics sheet has no third tab: its triangles and its phasors are views of the plots; a name
+      // kept from an older version is not a tab any more)
+      if (!['props', 'results', 'thev', 'quiz'].includes(name) || (name === 'thev' && app.power())) name = 'props';
       tab = name;
       if (name !== 'thev' && app.overlay.hl) { app.overlay.hl = null; app.requestRender(); }
       document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
-      for (const n of ['props', 'results', 'thev', 'phasor', 'quiz']) $('pane-' + n).hidden = n !== name;
-      // (the marks + − and the arrows of the phasor tab: on the circuit while it is open)
-      if (name !== 'phasor' && ui.ph) ui.ph.reset();
+      for (const n of ['props', 'results', 'thev', 'quiz']) $('pane-' + n).hidden = n !== name;
       if (open && !$('side').classList.contains('open')) { $('side').classList.add('open'); if (ui.isDocked && ui.isDocked()) app.LS.set('dcs.dockOpen', '1'); }
       ui.update();
     };
@@ -995,8 +993,10 @@
           // (a plot that was closed comes back, there)
           if (app.digital()) { if (!app.circuit.chrono) { app.digSet('chrono', 1); return; } }
           else if (ui.plotBack && ui.plotBack()) return;
+          // (an electrotechnics sheet: its curves, its phasors and its triangles, of the source to begin with)
+          else if (app.power() && app.circuit.comps.length && ui.sweep.openView()) return;
           ui.syncLayout();
-          app.toast(app.tp(app.digital() ? 'lay_noplot_d' : app.power() ? 'lay_noplot_p' : 'lay_noplot'));
+          app.toast(app.tp(app.digital() ? 'lay_noplot_d' : 'lay_noplot'));
           return;
         }
         if (shown && ui.plotPos() === k) off = true; else { off = false; app.LS.set('dcs.plotPos', k); if (k === 'side') was = ''; }
@@ -1167,6 +1167,8 @@
       const ws = app.circuit.wires.filter(w => app.sel.has(w.id));
       const res = app.result && app.result.ok ? app.result : null;
       if (app.sel.size === 0) {
+        // (an electrotechnics sheet: where its curves, its phasors and its triangles are)
+        if (app.power()) pane.appendChild(el('div', { class: 'card' }, `<div class="hint">${t('pv_quick')}</div>`));
         pane.appendChild(el('div', { class: 'card' }, `<div class="hint">${t('quick_help')}</div>`));
         issuesInto(pane);
         return;
@@ -1179,7 +1181,7 @@
         row.appendChild(button(t('del'), () => app.deleteSel(), 'warn'));
         card.appendChild(row);
         pane.appendChild(card);
-        if (app.power() && ui.pw) { card.appendChild(el('div', { class: 'btnrow' })).appendChild(button(t('tri_show'), () => ui.showTab('thev', false), 'primary')); return; }
+        if (app.power() && ui.pw) { card.appendChild(el('div', { class: 'btnrow' })).appendChild(button(t('tri_show'), () => ui.sweep.openView('r', { tr: app.selectedComps().map(q => q.id) }), 'primary')); return; }
         ivCard(pane);
         return;
       }
@@ -1901,17 +1903,6 @@
     ui.propLabel = propLabel;
 
     /* ---------- Thévenin pane ---------- */
-    // the Triangles tab of an electrotechnics sheet (drawn again only when what it shows changes)
-    function renderTri() {
-      if (quizHidden()) { hiddenNote($('pane-thev')); return; }
-      if (app.overlay.hl) { app.overlay.hl = null; app.requestRender(); }
-      ui.pw.triangles($('pane-thev'));
-    }
-    // the Phasors tab of an electrotechnics sheet
-    function renderPh() {
-      if (quizHidden()) { hiddenNote($('pane-phasor')); return; }
-      if (ui.ph) ui.ph.render($('pane-phasor'));
-    }
     function renderThev(into) {
       if (quizHidden()) { hiddenNote(into || $('pane-thev')); return; }
       const pane = into || $('pane-thev');
@@ -2147,8 +2138,7 @@
       const dig = app.digital() && ui.digi;
       if (tab === 'props') { if (DCS.notes && DCS.notes.props($('pane-props'))) { /* the form of a Text block */ } else if (dig) ui.digi.props(); else renderProps(); }
       else if (tab === 'results') { if (dig) ui.digi.results(); else renderResults(); }
-      else if (tab === 'thev') { if (app.power() && ui.pw) renderTri(); else renderThev(); }
-      else if (tab === 'phasor') renderPh();
+      else if (tab === 'thev') renderThev();
       if (ui.digi) ui.digi.update();
       // (the quiz pane draws itself, so that an answer being typed is not lost)
       ui.updateMonitor();
@@ -2166,18 +2156,11 @@
       // the Thévenin / R_eq tab follows a value being dragged (slider, wheel), once per frame
       // (not under the finger: while something in the panel is held, focused or a varying source runs, a few
       // times a second at most)
-      if (tab === 'thev' && (app.thev || app.power()) && !thevRaf && !paneBusy()) {
+      if (tab === 'thev' && app.thev && !thevRaf && !paneBusy()) {
         const now = performance.now();
         if (app.timed() && !C.wave.paused && now - thevLast < 250) return;
         thevLast = now;
-        thevRaf = requestAnimationFrame(() => { thevRaf = 0; if (!paneBusy()) { const pane = $('pane-thev'), y = pane.scrollTop; if (app.power() && ui.pw) renderTri(); else renderThev(); pane.scrollTop = y; } });
-      }
-      // (the phasors follow a value being dragged too)
-      if (tab === 'phasor' && app.power() && !thevRaf && !paneBusy()) {
-        const now = performance.now();
-        if (app.timed() && !C.wave.paused && now - thevLast < 250) return;
-        thevLast = now;
-        thevRaf = requestAnimationFrame(() => { thevRaf = 0; if (!paneBusy()) { const pane = $('pane-phasor'), y = pane.scrollTop; renderPh(); pane.scrollTop = y; } });
+        thevRaf = requestAnimationFrame(() => { thevRaf = 0; if (!paneBusy()) { const pane = $('pane-thev'), y = pane.scrollTop; renderThev(); pane.scrollTop = y; } });
       }
     };
 
@@ -2638,20 +2621,12 @@
     dragByHead(tmon, tmon);
     ui.updateThevMon = function () {
       requestAnimationFrame(() => document.querySelectorAll('.thev-pin').forEach((b) => {
-        const on = !!(app.thevPinned && (app.thev || app.power()));
+        const on = !!(app.thevPinned && app.thev);
         b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.title = plainText(t((on ? 'thev_unpin' : 'thev_pin').replace('thev', app.power() ? 'tri' : 'thev')));
+        b.title = plainText(t(on ? 'thev_unpin' : 'thev_pin'));
       }));
-      if (quizHidden()) { tmon.hidden = true; return; }
-      if (app.power() && ui.pw) {
-        // the triangles of what the Triangles tab shows (the selection, a source, A–B)
-        tflip.hidden = true;
-        if (!app.thevPinned || !ui.pw.has()) { tmon.hidden = true; return; }
-        tmon.hidden = false;
-        tclose.title = t('close');
-        ui.pw.monitor(ttitle, tbody);
-        return;
-      }
+      // (an electrotechnics sheet: its triangles are a view of the window of the plots)
+      if (quizHidden() || app.power()) { tmon.hidden = true; return; }
       if (!app.thevPinned || !app.thev) { tmon.hidden = true; if (!app.thev) app.thevPinned = false; return; }
       if (tbody.className !== 'kv') { tbody.className = 'kv'; tbody.dataset.h = ''; }
       const r = app.thev.res;
@@ -2762,9 +2737,9 @@
     // the part of the interface of the digital sheets (dui.js)
     if (DCS.digiUI) ui.digi = DCS.digiUI(app, ui, { button, issuesInto });
     if (DCS.powerUI) ui.pw = DCS.powerUI(app, ui, { button, issuesInto, plainText });
-    if (DCS.phasorUI) ui.ph = DCS.phasorUI(app, ui, { button, plainText });
-    // the elements whose reference marks are drawn on an electrotechnics sheet (those of the phasor tab)
-    ui.phRefs = () => (tab === 'phasor' && app.power() && ui.ph ? ui.ph.refIds() : null);
+    // the elements whose reference marks (+ − and the arrow) are drawn on an electrotechnics sheet: those whose
+    // voltage or current is plotted (the sign of the curve and the angle of the phasor depend on them)
+    ui.phRefs = () => (app.power() && ui.sweep ? ui.sweep.refIds() : null);
     return ui;
   }
 

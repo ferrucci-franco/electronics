@@ -830,6 +830,59 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .sw-legend .sw-fv{cursor:pointer; border-radius:6px; padding:0 4px}
 .sw-legend .sw-fv:hover{background:var(--hover, rgba(127,127,127,.12))}
 .sw-legend .sw-fv.on{font-weight:700; text-decoration:underline; text-underline-offset:3px}
+/* An electrotechnics sheet: the views of the window of the plots (the curves against time, the phasors, the triangles
+   of the powers and of the impedances), chosen in a row of three buttons; several at once where there is room */
+.sw-views{display:flex; gap:0; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:var(--card); flex:0 0 auto}
+.sw-views[hidden]{display:none}
+.sw-views button{flex:1 1 0; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:0; background:transparent; color:var(--muted);
+  font:inherit; font-size:12.5px; font-weight:600; padding:4px 6px; min-height:30px; cursor:pointer; white-space:nowrap}
+.sw-views button + button{border-left:1px solid var(--border)}
+.sw-views button svg{flex:0 0 auto; width:18px; height:18px}
+.sw-views button span{overflow:hidden; text-overflow:ellipsis}
+.sw-views button:hover{color:var(--fg)}
+.sw-views button.on{background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--fg); box-shadow:inset 0 -2.5px 0 var(--accent)}
+@media (pointer:coarse){ .sw-views button{min-height:36px} }
+.sw-plots .sw-p{order:3; flex-grow:max(1.2, var(--pv-nt, 1))}
+.sw-plots .sw-r{order:4; flex-grow:max(1.2, var(--pv-nt, 1))}
+.sw-plots .sw-p, .sw-plots .sw-r{display:flex; flex-direction:column; background:var(--bg)}
+.sw-plots .sw-p[hidden], .sw-plots .sw-r[hidden]{display:none}
+.sw-vbox{position:relative; flex:1 1 0; min-height:0}
+/* (one under the other, not on a phone: each view keeps a height at which it can be read, js/sweep.js VMIN) */
+@media (min-width:700px) and (min-height:560px){
+  .swmon.pviews .sw-plots:not(.pv-row) > .sw-p, .swmon.pviews .sw-plots:not(.pv-row) > .sw-r{min-height:250px}
+  .swmon.pviews .sw-plots:not(.pv-row) > .sw-t{min-height:110px}
+  .plot-bottom .plot-dock .swmon.pviews .sw-plots > .sw-pane{min-height:0}
+}
+.plot-bottom .plot-dock .sw-plots .sw-p, .plot-bottom .plot-dock .sw-plots .sw-r{flex-grow:1.2}
+.sw-vcv{cursor:default; touch-action:auto}
+/* (side by side: the curves against time in a column on the left, each other view its own column) */
+.sw-plots.pv-row{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); grid-template-rows:repeat(var(--pv-nt, 1), minmax(0, 1fr)); gap:6px}
+.sw-plots.pv-row .sw-p, .sw-plots.pv-row .sw-r{grid-row:1 / -1}
+.swmon.pviews .mon-cv.sw-plots{min-height:150px}
+.sw-popt, .sw-tri{display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:12.5px; padding:5px 6px 2px; flex:0 0 auto}
+.sw-popt[hidden], .sw-tri[hidden]{display:none}
+.sw-popt .seg, .sw-tri .seg{border-radius:8px}
+.sw-popt .seg button{padding:1px 9px; min-height:24px; font-size:12px}
+.sw-chk{display:inline-flex; align-items:center; gap:4px; color:var(--muted); cursor:pointer; white-space:nowrap}
+.sw-chk input{margin:0; accent-color:var(--accent)}
+.sw-popt select{max-width:150px; border:1px solid var(--border); background-color:var(--bg); color:var(--fg); border-radius:6px; padding:2px 20px 2px 6px; font:inherit; font-size:12px; min-height:24px}
+.sw-popt .sw-spin{display:inline-flex; align-items:center; gap:4px; padding:1px 9px; min-height:24px; font-size:12px; cursor:pointer}
+.sw-popt .sw-spin.on{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
+.sw-tri .sw-lab{white-space:nowrap}
+.sw-chip{border:1px solid var(--border); background:var(--card); color:var(--muted); border-radius:6px; font:inherit; font-size:12px; font-weight:600; padding:1px 8px; min-height:24px; cursor:pointer; white-space:nowrap}
+.sw-chip:hover{color:var(--fg)}
+.sw-chip.on{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
+.sw-chip.src{border-style:dashed}
+.sw-tri .sw-sep{flex:0 0 1px; align-self:stretch; background:var(--border); margin:2px 2px}
+.sw-tri .sw-hint{flex:1 1 100%; color:var(--muted); font-size:12px}
+.sw-legend .sw-pz{margin-left:5px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap}
+@media (pointer:coarse){ .sw-chip, .sw-popt .seg button, .sw-popt .sw-spin, .sw-popt select{min-height:30px} }
+/* (a phone: the chips of the triangles in one row that scrolls, not three rows over the drawing) */
+@media (max-width:699px), (max-height:559px){
+  .sw-tri, .sw-popt{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; flex:0 0 auto}
+  .sw-tri::-webkit-scrollbar, .sw-popt::-webkit-scrollbar{display:none}
+  .sw-tri > *, .sw-popt > *{flex:0 0 auto}
+}
 .sw-slope{color:var(--muted)}
 /* the equation of each curve in terms of the inputs (superposition, in the present region) */
 .sw-eq{font-size:12.5px; line-height:1.45; border-top:1px dashed var(--border); padding-top:5px; margin-top:2px; display:flex; flex-direction:column; gap:5px}
@@ -928,6 +981,8 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
 }
 .plot-dock{grid-area:plot; display:none; position:relative; flex-direction:column; width:var(--plot-w, min(440px, 34vw)); min-height:0; border-radius:14px; box-shadow:var(--shadow); overflow:visible}
 .plot-bottom .plot-dock{width:auto; height:var(--plot-h, clamp(200px, 36vh, 380px))}
+/* (the phasors or the triangles under the circuit: a taller strip, until a height is chosen) */
+.plot-bottom .plot-dock:has(.swmon.pviews .sw-p:not([hidden]), .swmon.pviews .sw-r:not([hidden])){height:var(--plot-h, clamp(240px, 46vh, 480px))}
 .plot-bottom .plot-dock > .dock-handle{left:0; right:0; top:-11px; bottom:auto; width:auto; height:20px; cursor:ns-resize}
 .plot-bottom .plot-dock > .dock-handle span{width:52px; height:6px}
 /* under the circuit the room is wide and low: the plots of the different units side by side, and the equations and the
@@ -1129,26 +1184,6 @@ body.power #viewbar [data-show=showNodes], body.power #simMode, body.power #simR
 .tri-svg{display:block; width:100%; height:auto; color:var(--fg); overflow:visible}
 .tri-svg text{font-family:ui-sans-serif, system-ui, sans-serif; font-variant-numeric:tabular-nums; stroke:none}
 .ph-box{border:1px solid var(--border); border-radius:10px; background:var(--bg); padding:2px; margin:8px 0 6px; max-width:400px}
-.ph-svg{max-height:380px}
-.ph-opts{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:6px 0 4px}
-.phcard .seg{display:inline-flex; gap:2px; padding:2px; border:1px solid var(--border); border-radius:14px}
-.phcard .seg button{border:0; background:none; font:inherit; font-size:12.5px; color:var(--muted); cursor:pointer; padding:3px 10px; border-radius:999px; min-height:26px}
-.phcard .seg button.on{background:var(--accent); color:var(--accent-fg)}
-.ph-chk, .ph-ref{font-size:13px; color:var(--muted); display:inline-flex; align-items:center; gap:4px}
-.ph-ref{margin:2px 0}
-.ph-ref select{max-width:190px; border:1px solid var(--border); background-color:var(--bg); color:var(--fg); border-radius:8px; padding:3px 22px 3px 7px; font-size:13px; min-height:28px}
-table.ph-tab{max-width:400px}
-table.ph-tab th sub, .ph-chip sub{font-size:0.72em}
-table.ph-tab td:first-child{width:26px}
-.ph-ent{padding:4px 0; border-bottom:1px solid var(--border)}
-.ph-ent:last-of-type{border-bottom:0}
-.ph-head{display:flex; align-items:center; justify-content:space-between; gap:6px}
-.ph-name{border:0; background:none; font:inherit; font-weight:600; color:var(--fg); padding:2px 0; cursor:pointer; text-align:left}
-.ph-pin{min-height:26px; padding:2px 8px; font-size:12px}
-.ph-chips{display:flex; flex-wrap:wrap; gap:4px; margin-top:3px}
-.ph-chip{--ph-c:var(--accent); border:1.5px solid var(--ph-c); background:none; color:var(--muted); border-radius:999px; font:inherit; font-size:12.5px; padding:2px 9px; min-height:26px; cursor:pointer; opacity:0.55}
-.ph-chip.cur{border-style:dashed}
-.ph-chip.on{opacity:1; color:var(--fg); background:color-mix(in srgb, var(--ph-c) 16%, transparent)}
 table.pwres{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:12.5px}
 table.pwres th, table.pwres td{padding:3px 4px; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap}
 table.pwres th:first-child{text-align:left; font-weight:500; white-space:normal}

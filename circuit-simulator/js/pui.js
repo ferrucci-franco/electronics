@@ -6,9 +6,9 @@
  *    steady state (they do not change while the time runs: they are shown with the time running too);
  *  - the palette of the sheet, the network of the sheet (frequency and voltage: a short label over the circuit
  *    that opens a dialog), the cards of the panel (Element: V, I, φ, Z, P, Q, S, PF, cos φ and the two
- *    triangles; Results: the balance of the powers) and the Triangles tab, which takes the place of Thévenin:
- *    the triangles of the selection, of what a source feeds, or of what lies past A on the side of the arrow
- *    (a virtual wattmeter between a conductor A and a reference conductor B).
+ *    triangles; Results: the balance of the powers) and what the Triangles view of the plot window draws
+ *    (js/sweep.js, js/pview.js): the triangles of every load, of the elements chosen, or of what lies past A on the
+ *    side of the arrow (a virtual wattmeter between a conductor A and a reference conductor B).
  * Built by ui.js: ui.pw = DCS.powerUI(app, ui, helpers). */
 (function (root) {
   'use strict';
@@ -732,7 +732,7 @@
       return chainSVG(vecs, { col: zc, lab: '|Z| ' + fmt(Math.hypot(R, X), 'Ω') }, 'φ ' + deg(Math.atan2(X, R) * 180 / Math.PI));
     }
 
-    /* ---------- the Triangles tab ----------
+    /* ---------- the triangles (a view of the window of the plots, js/sweep.js and js/pview.js) ----------
      * Of what: the selection (P = ΣP, Q = ΣQ, Boucherot; drawn as a chain), a source (what it feeds), or what
      * lies past A on the side of the arrow, A on a conductor and B on the reference conductor (a virtual
      * wattmeter: P = mean of v_AB · i_A). */
@@ -753,7 +753,7 @@
       const pw = app.pw, out = { parts: [], P: 0, Q: 0, S: null, Z: null, series: false };
       for (const c of cs) {
         const a = pw.el[c.id];
-        if (!a || C.meterKind(c)) continue;
+        if (!a || C.meterKind(c) || C.isSwitch(c)) continue;
         const sg = a.src ? -1 : 1;   // (the powers absorbed: a source in the selection counts with its sign)
         out.parts.push({ name: name(c), P: sg * a.P, Q: sg * a.Q, a, c });
         out.P += sg * a.P; out.Q += sg * a.Q;
@@ -812,118 +812,95 @@
     };
     pwui.flipAB = function () { if (app.thev) { app.thev.dir = -(app.thev.dir || 1); app.powerPort(); app.ui.update(); app.requestRender(); } };
 
-    function triCard(title, tri, extra) {
-      const card = el('div', 'card');
-      const top = el('div', 'ivhead');
-      top.appendChild(el('div', 'hint', title));
-      const pin = el('button', 'btn thev-pin', '📌');
-      pin.type = 'button'; pin.title = H.plainText(t('thev_pin'));
-      pin.addEventListener('click', () => { app.thevPinned = !app.thevPinned; ui.updateThevMon(); });
-      top.appendChild(pin);
-      card.appendChild(top);
-      if (extra) card.appendChild(extra);
-      card.appendChild(tri.kv);
-      const row = el('div', 'tri-row');
-      for (const b of tri.boxes) row.appendChild(b);
-      if (row.childNodes.length) card.appendChild(row);
-      return card;
-    }
-    // a three-phase block: the power triangle of each branch, after the total
-    function phaseBoxes(a, boxes) {
-      if (!a.three) return;
-      for (const b of a.br) if (b.S > 0) boxes.push(triBox(t('pw_tri_pow') + ' · ' + esc(b.name.length === 3 ? b.name.slice(0, 2) + '–L' + b.name[2] : b.name), powerTriangle([{ P: b.P, Q: b.Q }], b)));
-    }
-    // what is shown: { title, kv, boxes } for the selection, a source, or A–B
-    function current() {
-      const pw = app.pw;
-      if (!pw) return null;
-      const th = app.thev;
-      if (th && th.a && th.b && !th.loadId) {
-        const r = ofAB();
-        if (!r) return null;
-        if (r.err) return { title: t('tri_AB'), err: t(r.err) };
-        const a = r.a;
-        const boxes = [];
-        if (a.S > 0) boxes.push(triBox(t('pw_tri_pow'), powerTriangle([{ P: a.P, Q: a.Q }], a)));
-        // (an impedance only for what absorbs: R ≥ 0)
-        if (a.Z && !a.src) boxes.push(triBox(t('pw_tri_imp'), impedanceTriangle([{ R: a.Z.R, X: a.Z.X }])));
-        return { title: t('tri_AB') + (a.src ? ' · ' + t('tri_ab_src') : ''), kv: quantities(a, a.src ? { Z: false } : {}), boxes, ab: true, a };
+    /* ---------- the Triangles view of the plot window (put there by js/sweep.js, drawn by js/pview.js) ----------
+     * Of what: every load of the sheet (nothing chosen: what the sources feed), the elements chosen (the powers add
+     * up, Boucherot: a chain, the part of each element after the one before; sources alone: what they deliver), or
+     * what lies past A (« ab »). The impedances when what is chosen is a two-terminal part; in series, a chain too. */
+    const plain = (x) => H.plainText(x);
+    // the elements that have powers: the loads, then the sources
+    pwui.triParts = function () {
+      const pw = app.pw, out = [];
+      if (!pw) return out;
+      for (const c of app.circuit.comps) {
+        const a = pw.el[c.id];
+        if (!a || C.meterKind(c) || C.isSwitch(c) || c.type === 'ground') continue;
+        out.push({ id: c.id, name: name(c), src: !!a.src });
       }
-      const cs = app.selectedComps().filter(c => c.type !== 'ground');
-      if (!cs.length) return null;
-      if (cs.length === 1 && pw.el[cs[0].id] && pw.el[cs[0].id].src) {
-        const a = pw.el[cs[0].id];
-        const boxes = [];
-        if (a.S > 0) boxes.push(triBox(t('pw_tri_pow'), powerTriangle([{ P: a.P, Q: a.Q }], a)));
-        phaseBoxes(a, boxes);
-        return { title: t('tri_src', { name: esc(name(cs[0])) }), kv: quantities(a, { Z: false, phi: true }), boxes, a };
-      }
-      const sel = ofSelection(cs);
-      if (!sel.parts.length) return null;
-      const tot = { P: sel.P, Q: sel.Q, S: sel.S };
-      const boxes = [];
-      if (Math.hypot(sel.P, sel.Q) > 0) boxes.push(triBox(t('pw_tri_pow'), powerTriangle(sel.parts.length === 1 ? [{ P: sel.P, Q: sel.Q }] : sel.parts, sel.parts.length === 1 ? sel.parts[0].a : tot)));
-      if (sel.Z) {
-        const parts = sel.series ? sel.parts.filter(p => p.a.Z).map(p => ({ name: p.name, R: p.a.Z.R, X: p.a.Z.X })) : [{ R: sel.Z.Z.R, X: sel.Z.Z.X }];
-        boxes.push(triBox(t('pw_tri_imp'), impedanceTriangle(parts)));
-      }
-      let kv;
-      let a1 = null;
-      if (sel.parts.length === 1) { a1 = sel.parts[0].a; kv = quantities(a1, a1.three ? { phi: false, Z: false } : {}); phaseBoxes(a1, boxes); }
-      else {
-        let h = kvRow(t('pw_P') + ' = ΣP', fmt(sel.P, 'W'), 'pa') + kvRow(t('pw_Q') + ' = ΣQ', fmt(sel.Q, 'var')) + kvRow('√(P² + Q²)', fmt(Math.hypot(sel.P, sel.Q), 'VA'));
-        if (sel.Z) h += kvRow(t('pw_S') + ' = V·I', fmt(sel.Z.S, 'VA')) + kvRow('Z', fmt(sel.Z.Z.mag, 'Ω') + ' ∠' + deg(sel.Z.Z.ang)) + kvRow('cos φ', num(sel.Z.cosphi) + kindText(sel.Z));
-        kv = el('dl', 'kv', h);
-      }
-      const names = sel.parts.map(p => esc(p.name));
-      const title = t(sel.parts.length === 1 ? 'tri_one' : 'tri_sel', { names: names.slice(0, 5).join(', ') + (names.length > 5 ? '…' : '') }) + (sel.parts.length > 1 && !sel.Z ? ' · ' + t('tri_notdipole') : '');
-      return { title, kv, boxes, a: a1 || { P: sel.P, Q: sel.Q, S: sel.Z ? sel.Z.S : Math.hypot(sel.P, sel.Q), cosphi: sel.Z ? sel.Z.cosphi : null, kind: sel.Z ? sel.Z.kind : '' } };
-    }
-    // (what the tab and the pinned window show depends on these only: drawn again when one of them changes)
-    const showKey = () => [app.pw ? app.pw.ver : 0, [...app.sel].sort().join(','), app.thev ? JSON.stringify([app.thev.a, app.thev.b, app.thev.dir]) : '',
-      DCS.i18n ? DCS.i18n.getLang() : '', app.settings.digits, U.isComma(), document.documentElement.className].join('|');
-    pwui.has = () => !!(app.thev || app.selectedComps().some(c => c.type !== 'ground'));
-    let triKey = null;
-    pwui.triangles = function (pane, force) {
-      const key = showKey();
-      if (!force && key === triKey && pane.childNodes.length) return;
-      triKey = key;
-      pane.innerHTML = '';
-      const intro = el('div', 'card');
-      intro.appendChild(el('div', 'hint', t('tri_intro')));
-      const row = el('div', 'btnrow');
-      row.appendChild(H.button(t('tri_pickAB'), () => app.setTool('port'), 'primary'));
-      if (app.thev) row.appendChild(H.button(t('thev_clear'), () => app.clearThevenin()));
-      intro.appendChild(row);
-      pane.appendChild(intro);
-      if (!app.pw) { pane.appendChild(el('div', 'issue info', t('pw_none'))); return; }
-      const cur = current();
-      if (!cur) return;
-      if (cur.err) { pane.appendChild(el('div', 'issue error', cur.err)); return; }
-      let extra = null;
-      if (cur.ab) {
-        extra = el('div', 'btnrow');
-        extra.appendChild(H.button('⇄ ' + t('tri_flip'), () => pwui.flipAB()));
-        extra.appendChild(el('span', 'hint', t('tri_ab_hint')));
-      }
-      pane.appendChild(triCard(cur.title, cur, extra));
+      return out.sort((x, y) => x.src - y.src);
     };
-    // the pinned window: the same triangles, small, over the circuit
-    let monKey = null;
-    pwui.monitor = function (title, body) {
-      const key = showKey();
-      if (key === monKey && body.childNodes.length) return;
-      monKey = key;
-      title.dataset.h = ''; body.dataset.h = ''; body.className = 'pwmon';
-      const cur = app.pw ? current() : null;
-      if (!cur) { title.innerHTML = t('tab_tri'); body.innerHTML = '—'; return; }
-      title.innerHTML = cur.title;
-      body.innerHTML = '';
-      if (cur.err) { body.textContent = cur.err; return; }
-      // (small: P, Q, S, cos φ and the power triangle)
-      const a = cur.a;
-      if (a) body.appendChild(el('dl', 'kv', kvRow('P', fmt(a.P, 'W'), a.src ? 'pg' : 'pa') + kvRow('Q', fmt(a.Q, 'var')) + kvRow('S', fmt(a.S, 'VA')) + (a.cosphi != null ? kvRow('cos φ', num(a.cosphi) + kindText(a)) : '')));
-      if (cur.boxes[0]) { const row = el('div', 'tri-row'); row.appendChild(cur.boxes[0]); body.appendChild(row); }
+    function powBox(parts, tot, src) {
+      const pc = css('--c-pabs'), qc = css('--c-cur'), sc = css('--c-port'), one = parts.length === 1, vecs = [];
+      // (several elements: the name of each on the longer of its two steps)
+      for (const q of parts) {
+        const big = Math.abs(q.P) >= Math.abs(q.Q);
+        if (one || Math.abs(q.P) > 1e-12) vecs.push({ x: q.P, y: 0, col: pc, lab: one ? 'P ' + fmt(q.P, 'W') : big ? q.name : '' });
+        if (one || Math.abs(q.Q) > 1e-12) vecs.push({ x: 0, y: q.Q, col: qc, lab: one ? 'Q ' + fmt(q.Q, 'var') : big ? '' : q.name });
+      }
+      const S1 = Math.hypot(tot.P, tot.Q), D = tot.D > 0, S = one && tot.S != null ? tot.S : S1;
+      let sum = 'P = ' + fmt(tot.P, 'W') + ' · Q = ' + fmt(tot.Q, 'var') + ' · S = ' + fmt(S, 'VA');
+      if (tot.cosphi != null && S1 > 0) sum += ' · cos φ = ' + num(tot.cosphi) + (tot.kind ? ' ' + plain(t('pw_' + tot.kind)) : '');
+      if (D) sum += ' · D = ' + fmt(tot.D, 'VA');
+      // (with distortion the hypotenuse is not S: S² = P² + Q² + D²)
+      return { title: plain(t('pw_tri_pow')) + (src ? ' · ' + plain(t('pv_tri_src')) : ''), sum, vecs, res: { col: sc, lab: (D ? '√(P²+Q²) ' : 'S ') + fmt(D ? S1 : S, 'VA') }, angle: 'φ ' + deg(Math.atan2(tot.Q, tot.P) * 180 / Math.PI), legs: !one };
+    }
+    function impBox(parts, title) {
+      const rc = css('--c-volt'), xc = css('--c-cur'), zc = css('--c-port'), one = parts.length === 1, vecs = [];
+      let R = 0, X = 0;
+      for (const q of parts) {
+        const big = Math.abs(q.R) >= Math.abs(q.X);
+        if (one || Math.abs(q.R) > 1e-12) vecs.push({ x: q.R, y: 0, col: rc, lab: one ? 'R ' + fmt(q.R, 'Ω') : big ? q.name : '' });
+        if (one || Math.abs(q.X) > 1e-12) vecs.push({ x: 0, y: q.X, col: xc, lab: one ? 'X ' + fmt(q.X, 'Ω') : big ? '' : q.name });
+        R += q.R; X += q.X;
+      }
+      const Z = Math.hypot(R, X), a = Math.atan2(X, R) * 180 / Math.PI;
+      return { title, sum: 'Z = ' + fmt(Z, 'Ω') + ' ∠' + deg(a) + ' · R = ' + fmt(R, 'Ω') + ' · X = ' + fmt(X, 'Ω'), vecs, res: { col: zc, lab: '|Z| ' + fmt(Z, 'Ω') }, angle: 'φ ' + deg(a), legs: !one };
+    }
+    const kindOfQ = (Pq, Qq) => (Math.abs(Qq) <= 2e-3 * Math.hypot(Pq, Qq) ? '' : Qq > 0 ? 'ind' : 'cap');
+    /** of: null (every load), an array of ids, or 'ab'. → { boxes, all } or { err }. */
+    pwui.triBoxes = function (of) {
+      const pw = app.pw;
+      if (!pw) return { err: plain(t('pw_none')) };
+      const impT = plain(t('pw_tri_imp'));
+      if (of === 'ab') {
+        const r = ofAB();
+        if (!r) return { err: plain(t('pv_tri_noab')) };
+        if (r.err) return { err: plain(t(r.err)) };
+        const a = r.a, boxes = [];
+        if (a.S > 0) boxes.push(powBox([{ P: a.P, Q: a.Q }], a, a.src));
+        // (an impedance only for what absorbs: R ≥ 0)
+        if (a.Z && !a.src) boxes.push(impBox([{ R: a.Z.R, X: a.Z.X }], impT));
+        return boxes.length ? { boxes, ab: true } : { err: plain(t('pv_tri_none')) };
+      }
+      const parts = pwui.triParts();
+      let ids = Array.isArray(of) ? of.filter(id => parts.some(q => q.id === id)) : [];
+      const all = !ids.length;
+      if (all) ids = parts.filter(q => !q.src).map(q => q.id);
+      if (!ids.length) return { err: plain(t('pv_tri_none')) };
+      const byId = (id) => app.circuit.comps.find(c => c.id === id);
+      const cs = ids.map(byId);
+      // sources alone: what they deliver
+      if (cs.every(c => pw.el[c.id].src)) {
+        const ps = cs.map(c => ({ name: name(c), P: pw.el[c.id].P, Q: pw.el[c.id].Q }));
+        const Pt = ps.reduce((x, q) => x + q.P, 0), Qt = ps.reduce((x, q) => x + q.Q, 0);
+        const tot = ps.length === 1 ? pw.el[cs[0].id] : { P: Pt, Q: Qt, cosphi: Pt / (Math.hypot(Pt, Qt) || 1), kind: kindOfQ(Pt, Qt) };
+        return { boxes: [powBox(ps, tot, true)], all };
+      }
+      // (every load: with the switches and the meters between them, so that what the source sees is a two-terminal part)
+      const set = all ? app.circuit.comps.filter(c => c.type !== 'ground' && c.type !== 'analyzer' && c.type !== 'clamp' && !(pw.el[c.id] && pw.el[c.id].src)) : cs;
+      const sel = ofSelection(set);
+      if (!sel.parts.length) return { err: plain(t('pv_tri_none')) };
+      const one = sel.parts.length === 1, a1 = one ? sel.parts[0].a : null, c1 = one ? sel.parts[0].c : null;
+      const S1 = Math.hypot(sel.P, sel.Q);
+      const tot = a1 && !a1.src ? a1 : { P: sel.P, Q: sel.Q, cosphi: S1 > 0 ? sel.P / S1 : null, kind: kindOfQ(sel.P, sel.Q) };
+      const boxes = [];
+      if (S1 > 0 || one) boxes.push(powBox(sel.parts.map(q => ({ name: q.name, P: q.P, Q: q.Q })), tot, false));
+      // (a load that deforms the current: no impedance, V/I of the fundamentals would mislead)
+      const nl = c1 && ((c1.type === 'nlload' && a1.thdI > 0.05) || c1.type === 'diode');
+      if (one && a1.Z && !a1.src && !nl && isFinite(a1.Z.mag) && a1.Z.mag < 1e9) boxes.push(impBox([{ R: a1.Z.R, X: a1.Z.X }], impT));
+      else if (one && a1.Zb && !a1.src) boxes.push(impBox([{ R: a1.Zb.R, X: a1.Zb.X }], impT + ' · ' + plain(t('pw_branch'))));
+      else if (!one && sel.Z) boxes.push(impBox(sel.series ? sel.parts.filter(q => q.a.Z).map(q => ({ name: q.name, R: q.a.Z.R, X: q.a.Z.X })) : [{ R: sel.Z.Z.R, X: sel.Z.Z.X }], impT));
+      else if (!nl) boxes.push({ title: impT, note: plain(t('pv_tri_nodipole')) });
+      return { boxes, all };
     };
 
     // the tip under the mouse: RMS values (the instantaneous ones change all the time)

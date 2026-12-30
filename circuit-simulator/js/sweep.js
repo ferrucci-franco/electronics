@@ -86,9 +86,72 @@
     return Array.from(new Set(vals.map(x => clampP(p, Number(x.toPrecision(3))))));
   }
 
-  // what can be measured on a component
-  function quantities(c) {
+  /* A block of an electrotechnics sheet (a three-phase source or load, a capacitor bank, a motor, a load given by
+   * its plate…): the netlist makes it of elements, and what is read is what it shows at its terminals. Three
+   * branches: the simple voltages V1 V2 V3 of a star (each line to its star point), the compound ones U12 U23 U31,
+   * the line currents I1 I2 I3 (a source: those it delivers), the currents J12 J23 J31 of the branches of a Δ, the
+   * current of the neutral; one branch: v and i, in the reference directions of the element. */
+  const blockOf = (c, net) => (net && net.blocks && net.blocks.get(c.id)) || null;
+  const starOf = (blk) => blk.br[0].name.length === 2;
+  function blockQs(c, net) {
+    const blk = blockOf(c, net), n = c.name;
+    if (!blk || blk.br.length !== 3) return null;
+    const cn = net.compNodes.get(c.id) || [], out = [], q = (k, lab, u, g) => out.push({ q: k, name: lab + ' (' + n + ')', u, g });
+    if (cn.length < 3) return null;
+    const pair = (k) => String(k + 1) + ((k + 1) % 3 + 1);
+    if (starOf(blk)) for (let k = 0; k < 3; k++) q('V' + (k + 1), 'V_' + (k + 1), 'V', 'V');
+    for (let k = 0; k < 3; k++) q('U' + pair(k), 'U_' + pair(k), 'V', 'U');
+    for (let k = 0; k < 3; k++) q('I' + (k + 1), 'I_' + (k + 1), 'A', 'I');
+    if (!starOf(blk)) blk.br.forEach((b) => q('J' + b.name.slice(1), 'J_' + b.name.slice(1), 'A', 'J'));
+    if (cn.length > 3) q('IN', 'I_N', 'A', 'IN');
+    out.push({ q: 'p', name: 'P_' + n, u: 'W' });
+    return out;
+  }
+  // how such a quantity is read in a solution (res.el[id].tc: the currents of the terminals of the block)
+  function blockGet(c, q, net) {
+    const blk = blockOf(c, net);
+    if (!blk || q === 'p') return null;
+    const cn = net.compNodes.get(c.id) || [], sg = blk.src ? -1 : 1;
+    const v = (res, n) => (n ? res.v[n] || 0 : 0);
+    const tc = (res, k) => { const r = res.el[c.id]; return r && r.tc ? (r.tc[k] || 0) : NaN; };
+    if (blk.br.length === 3) {
+      const k = +q[1] - 1;
+      if (/^V[123]$/.test(q)) { const b = blk.br[k]; return (res) => v(res, b.n[0]) - v(res, b.n[1]); }
+      if (/^U[123][123]$/.test(q)) return (res) => v(res, cn[k]) - v(res, cn[(k + 1) % 3]);
+      if (/^I[123]$/.test(q)) return (res) => tc(res, k) * sg;
+      if (q === 'IN') return (res) => tc(res, 3) * -sg;
+      if (/^J[123][123]$/.test(q)) { const b = blk.br.find((x) => x.name.slice(1) === q.slice(1)); return b ? (res) => (res.el[b.cur] ? res.el[b.cur].i * sg : NaN) : null; }
+      return null;
+    }
+    if (cn.length !== 2) return null;
+    const f = C.refs(c);
+    if (q === 'v') return (res) => (v(res, cn[0]) - v(res, cn[1])) * (f.refV ? -1 : 1);
+    if (q === 'i') return (res) => tc(res, 0) * (f.refI ? -1 : 1);
+    return null;
+  }
+  // the two nodes such a voltage is read between, + first (the phasors chained: js/pview.js)
+  function blockNodes(c, q, net) {
+    const blk = blockOf(c, net), cn = net.compNodes.get(c.id) || [];
+    if (!blk) return null;
+    if (blk.br.length === 3) {
+      const k = +q[1] - 1;
+      if (/^V[123]$/.test(q)) return blk.br[k].n.slice();
+      if (/^U[123][123]$/.test(q)) return [cn[k], cn[(k + 1) % 3]];
+      return null;
+    }
+    if (q !== 'v' || cn.length !== 2) return null;
+    return C.refs(c).refV ? [cn[1], cn[0]] : [cn[0], cn[1]];
+  }
+  // the phase of a quantity of a three-phase block (0, 1, 2, 'N'), which gives it its colour; null: none
+  const phaseOf = (y) => { const m = y && typeof y.q === 'string' ? /^(?:[VIUJ]([123])[123]?|I(N))$/.exec(y.q) : null; return m ? (m[2] ? 'N' : +m[1] - 1) : null; };
+  // (the compound voltages and the currents of the branches of a Δ: a thinner line)
+  const thinOf = (y) => !!(y && typeof y.q === 'string' && /^[UJ][123][123]$/.test(y.q));
+
+  // what can be measured on a component (net: the netlist, for the blocks of an electrotechnics sheet)
+  function quantities(c, net) {
     const n = c.name, q = (k, lab, u) => ({ q: k, name: lab, u });
+    const bq = blockQs(c, net);
+    if (bq) return bq;
     switch (c.type) {
       // (the analyser and its clamps: instruments, nothing of their own to plot)
       case 'ground': case 'analyzer': case 'clamp': return [];
@@ -159,6 +222,7 @@
   // the value of a curve in a solution
   function cval(cv, res) {
     if (!cv) return NaN;
+    if (cv.get) { if (!res.dressed && DCS.app && DCS.app.dress) DCS.app.dress(res, cv.net); return cv.get(res); }
     if (cv.wid) return cv.q === 'p' ? (cv.nd ? res.v[cv.nd] : 0) * wireI(cv, res) : wireI(cv, res);
     if (cv.node != null) return cv.node ? res.v[cv.node] : 0;
     return qval(res, cv.c, cv.q);
@@ -175,8 +239,10 @@
       return { node: nd, name: 'V_' + net.nodes[nd].name, u: 'V' };
     }
     const c = circuit.comps.find(k => k.id === y.id);
-    const qq = c && quantities(c).find(k => k.q === y.q);
-    return qq ? { c, q: y.q, name: qq.name, u: qq.u } : null;
+    const qq = c && quantities(c, net).find(k => k.q === y.q);
+    if (!qq) return null;
+    const get = net ? blockGet(c, y.q, net) : null;
+    return get ? { c, q: y.q, name: qq.name, u: qq.u, get, net, nodes: blockNodes(c, y.q, net) } : { c, q: y.q, name: qq.name, u: qq.u };
   }
 
   // what a curve measures, as a function of a solution (for the equation of the curve, DCS.equation)
@@ -352,6 +418,10 @@
     // a value in a text field: the number with its prefix, the unit is written after the field ("4.7k", "−2")
     const fmtNum = (v) => U.format(v, '', { digits: 4, trim: true }).replace(/\s+/g, '');
     const colOf = (k) => { const col = DCS.render.colors(); return k === 'muted' ? col.muted : k === 'err' ? col.err : DCS.iv.slot(k); };
+    // the colour of a curve: its slot; a quantity of a three-phase block: the colour of its phase (L1 L2 L3, N)
+    const PHC = ['--c-L1', '--c-L2', '--c-L3'];
+    const cssVar = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#888';
+    const yCol = (y) => { const ph = phaseOf(y); return ph == null ? DCS.iv.slot(y.c) : ph === 'N' ? DCS.render.colors().muted : cssVar(PHC[ph]); };
     const stage = document.getElementById('stage');
 
     const win = el('div', 'monitor swmon');
@@ -409,6 +479,32 @@
     cpane.appendChild(cv); tpane.appendChild(tcv); ipane.appendChild(icv);
     plots.appendChild(cpane); plots.appendChild(tpane); plots.appendChild(ipane);
     tpane.hidden = true; ipane.hidden = true;
+    /* An electrotechnics sheet: three views of the same list of quantities, chosen in a row of the window (asked by
+     * Franco, 30/12/2026: the phasors and the triangles were tabs of the panel, away from the curves). Against time
+     * (the curves), the phasors (each voltage and each current of the list, in the colour of its curve) and the
+     * triangles of the powers and of the impedances (js/pview.js draws both). Where there is room they show side by
+     * side, each button puts its view in or away; on a small screen, one at a time. Kept with the plot:
+     * sweep.pv (the views: letters of « tpr »), pm ('t': the voltages chained), pn (1: no arc φ), y.r (1: the phasor
+     * the angles are counted from), tr (the triangles of what: ids, 'ab', or nothing for every load). */
+    const VIEWS = ['t', 'p', 'r'], VNAME = { t: 'pv_time', p: 'pv_ph', r: 'pv_tri' };
+    const VICON = {
+      t: '<svg viewBox="0 0 24 24"><path d="M2 12c2.500-9 5-9 7.500 0s5 9 7.500 0 2.500-6 5-6"/></svg>',
+      p: '<svg viewBox="0 0 24 24"><path d="M5 19 19 8"/><path d="m13.500 7.500 5.500.500-1 5.500"/><path d="M5 19 9 5"/><path d="M6.200 8.300 9 5l1.800 4"/></svg>',
+      r: '<svg viewBox="0 0 24 24"><path d="M3 19h17V6z"/><path d="M16 19v-3h4"/></svg>'
+    };
+    const vrow = el('div', 'sw-views');
+    vrow.hidden = true;
+    const vbtn = {};
+    for (const v of VIEWS) { const b = btn(VICON[v] + '<span></span>', () => toggleView(v)); b.dataset.pv = v; vbtn[v] = b; vrow.appendChild(b); }
+    const ppane = el('div', 'sw-pane sw-p'), rpane = el('div', 'sw-pane sw-r');
+    const pcv = el('canvas', 'sw-cv sw-vcv'), rcv = el('canvas', 'sw-cv sw-vcv');
+    // (each of these two views has its settings over its drawing: how the phasors are drawn, the triangles of what)
+    const prow = el('div', 'sw-popt'), trow = el('div', 'sw-tri');
+    const pbox = el('div', 'sw-vbox'), rbox = el('div', 'sw-vbox');
+    pbox.appendChild(pcv); rbox.appendChild(rcv);
+    ppane.appendChild(prow); ppane.appendChild(pbox); rpane.appendChild(trow); rpane.appendChild(rbox);
+    ppane.hidden = true; rpane.hidden = true;
+    plots.appendChild(ppane); plots.appendChild(rpane);
     const read = el('div', 'sw-read');
     const eqrow = el('div', 'sw-eq');
     const grip = el('div', 'mon-grip');
@@ -418,7 +514,7 @@
         const s = sw(); if (s && tpane.hidden) return sweepCurves(s);
         if (!s || !tdata || noRoom(s)) return null;
         const D = tdata.full || tdata, cvs = s.ys.map((y) => curve(y, app.circuit, app.net)), us = stack || [axisU];
-        return { span: tdata.span, list: s.ys.map((y, j) => (cvs[j] && us.includes(cvs[j].u) && D.ys[j] ? { key: [y.n, y.id, y.q, y.wi].join('/'), name: cvs[j].name, u: cvs[j].u, color: DCS.iv.slot(y.c), ts: D.ts, ys: D.ys[j] } : null)).filter(Boolean) };
+        return { span: tdata.span, list: s.ys.map((y, j) => (cvs[j] && us.includes(cvs[j].u) && D.ys[j] ? { key: [y.n, y.id, y.q, y.wi].join('/'), name: cvs[j].name, u: cvs[j].u, color: yCol(y), ts: D.ts, ys: D.ys[j] } : null)).filter(Boolean) };
       },
       moved: () => rearrange()
     });
@@ -441,7 +537,7 @@
       });
       return { span: 1, axis: { name: paramName(c, s.x.key), unit: p.unit, x0: spec.win.v0, x1: spec.win.v1, log: !!spec.xlog }, list };
     }
-    for (const e of [head, xrow, orow, legend, cursors.box, plots, read, eqrow, grip]) win.appendChild(e);
+    for (const e of [head, vrow, xrow, orow, legend, cursors.box, plots, read, eqrow, grip]) win.appendChild(e);
     stage.appendChild(win);
     ui.dragByHead(win, head);
     ui.pinnable(win, () => update(false));   // (on a large screen: attached under the circuit, or beside it)
@@ -452,17 +548,26 @@
     const GAP = 6;
     let rows = 1, both = false;
     const small = () => stage.clientWidth < 640 || stage.clientHeight < 440;
-    const sizeKey = () => (both ? 'dcs.swSize2' : 'dcs.swSize');
+    const sizeKey = () => { const ex = extraOn(sw()); return both ? 'dcs.swSize2' : ex ? 'dcs.swSizeV' + (ex + (pvOf(sw()).includes('t') ? 1 : 0)) : 'dcs.swSize'; };
     const saved = () => { try { const z = JSON.parse(app.LS.get(sizeKey()) || 'null'); return z && z.w > 0 && z.h > 0 ? z : null; } catch (e) { return null; } };
     // what the window would like to be (the arrangement of the windows gives it that, or what there is room for)
     // (given: the width it is given, which decides whether the two plots are side by side)
     win._pref = (given) => {
+      // (the phasors, the triangles: a taller plot than a curve needs; beside the curves in a wide window)
+      const ex = extraOn(sw());
+      if (ex) {
+        const tv = pvOf(sw()).includes('t'), zv = saved() || { w: tv + ex === 3 ? 940 : tv + ex === 2 ? 700 : 440, h: phone() ? (window.innerHeight >= 700 ? 240 : 190) : 300 };
+        const r = tv + ex > 1 && (given || zv.w) >= WIDE ? 1 : tv + ex;
+        // (one under the other: each view keeps a height at which it can be read; the column scrolls if it must)
+        const minH = r === 1 ? (phone() ? 150 : tv + ex > 1 ? 230 : 190) : (tv ? VMIN.t : 0) + ex * VMIN.p + (r - 1) * GAP;
+        return { w: zv.w, h: Math.max(minH, r * zv.h + (r - 1) * GAP), minH };
+      }
       const z = saved() || { w: both ? 720 : 440, h: small() ? 120 : both ? 170 : 200 };
       const wide = both && (given || z.w) >= WIDE;
       const r = !both ? 1 : wide ? 2 : 3;
       return { w: z.w, h: r * z.h + (r - 1) * GAP, minH: r > 1 ? r * 80 + (r - 1) * GAP : 96 };
     };
-    const WIDE = 520;
+    const WIDE = 520, VMIN = { t: 110, p: 250 };   // (VMIN: the least heights of the views in a column, as in css/style.css)
     win._nplots = () => (both ? 3 : 1);
     // resized from any edge or corner (kept)
     ui.resizable(win, plots, grip, { minW: 260, minH: 110, onResize: () => { layoutPlots(); draw(); },
@@ -480,7 +585,7 @@
       return unitsOf(s.ys.map(y => curve(y, app.circuit, app.net)));
     };
     // (how many plots the docked column is to make room for)
-    win._nstack = () => Math.max(1, timeUnits().length);
+    win._nstack = () => Math.max(1, timeUnits().length) + extraOn(sw());
     const tps = [{ pane: tpane, cv: tcv }];
     let stack = null;
     function timePanes(n) {
@@ -499,19 +604,34 @@
       const tOn = !!(s && s.t) && (!hasX || !!inputComp(s));
       both = tOn && hasX;
       cpane.hidden = tOn && !hasX;
-      tpane.hidden = !tOn;
+      // (an electrotechnics sheet: the views chosen)
+      const von = viewsOn(), pv = von ? pvOf(s) : 't', showT = tOn && pv.includes('t'), ex = von ? extraOn(s) : 0;
+      vrow.hidden = !von;
+      for (const v of VIEWS) { vbtn[v].classList.toggle('on', pv.includes(v)); vbtn[v].setAttribute('aria-pressed', String(pv.includes(v))); const lab = t(VNAME[v]); if (vbtn[v].lastChild.innerHTML !== lab) vbtn[v].lastChild.innerHTML = lab; }
+      ppane.hidden = !(von && pv.includes('p')); rpane.hidden = !(von && pv.includes('r'));
+      tpane.hidden = !showT;
       ipane.hidden = !both;
-      let us = tOn && !hasX ? timeUnits() : [];
-      if (us.length > 1 && !win.classList.contains('max') && !win.classList.contains('pinned') && plots.clientHeight < us.length * STACK_H + (us.length - 1) * GAP) us = [];
+      const loose = !win.classList.contains('max') && !win.classList.contains('pinned');
+      // (side by side: in a window that is wide enough; attached under the circuit the style sheet does it)
+      const docked = win.classList.contains('pinned') && !win.classList.contains('max');
+      const sideBy = ex > 0 && showT + ex > 1 && (docked ? !!ui.plotPos && ui.plotPos() === 'bottom' : win.offsetWidth >= WIDE);
+      let us = showT && !hasX ? timeUnits() : [];
+      if (us.length > 1 && loose && plots.clientHeight < (us.length + (sideBy ? 0 : ex)) * STACK_H + (us.length - 1) * GAP) us = [];
+      // (in its column beside the circuit, with the phasors or the triangles under them: one plot against time,
+      // the unit chosen, when a plot for each unit would leave them a strip)
+      if (us.length > 1 && ex && !loose && !win.classList.contains('max') && ui.plotPos && ui.plotPos() !== 'bottom' && plots.clientHeight / (us.length + ex * Math.max(1.2, us.length)) < 116) us = [];
       stack = us.length > 1 ? us : null;
       timePanes(stack ? stack.length : 1);
-      tps.forEach((q, k) => { if (k) q.pane.hidden = !stack || k >= stack.length; });
+      tps.forEach((q, k) => { if (k) q.pane.hidden = !showT || !stack || k >= stack.length; });
+      plots.classList.toggle('pv-row', sideBy);
+      plots.style.setProperty('--pv-nt', String(stack ? stack.length : 1));
       // (the construction: two columns, transfer and output above, input under the transfer plot, as soon as
       // the window is wide enough; three rows otherwise)
       const wide = both && win.offsetWidth >= WIDE;
       plots.classList.toggle('g3', wide);
-      rows = !both ? 1 : wide ? 2 : 3;
+      rows = ex ? (sideBy ? 1 : showT + ex) : !both ? 1 : wide ? 2 : 3;
       win.classList.toggle('compact', compactOn());
+      win.classList.toggle('pviews', von);
       // (compact, a single curve: the title names it; the legend leaves its room to the plots)
       win.classList.toggle('one', !!(s && s.ys.length === 1 && !s.f));
       setB.classList.toggle('on', !compactOn());
@@ -523,6 +643,62 @@
     const span = () => app.sim.viewSpan();
     // (sweep.off: a plot that was closed, kept with the circuit; a new curve takes its place)
     const sw = () => (app.circuit.sweep && !app.circuit.sweep.off ? app.circuit.sweep : null);
+    // the views of an electrotechnics sheet: only without a transfer plot
+    const viewsOn = () => { const s = sw(); return !!(s && app.power() && !(s.x && compById(s.x.id))); };
+    // (on a phone one view at a time: of several kept with the circuit, the phasors, or else the triangles)
+    const pvOf = (s) => { const pv = s && viewsOn() && typeof s.pv === 'string' && /^[tpr]+$/.test(s.pv) ? s.pv : 't'; return pv.length === 1 || multi() ? pv : pv.includes('p') ? 'p' : 'r'; };
+    const extraOn = (s) => { if (!s || !viewsOn()) return 0; const pv = pvOf(s); return (pv.includes('p') ? 1 : 0) + (pv.includes('r') ? 1 : 0); };
+    // (room for several views at once: not on a small screen, where the window has its fixed place)
+    // (a phone, upright or on its side: one view at a time)
+    const phone = () => window.innerWidth < 700 || window.innerHeight < 560;
+    const multi = () => win.classList.contains('max') || !phone();
+    // a setting of the views: kept with the circuit, not a step of the history
+    function setView(fn) {
+      const s = sw();
+      if (!s) return;
+      fn(s);
+      if (app.saveTabs) app.saveTabs();
+      update(false); rearrange();
+    }
+    function toggleView(v) {
+      const s = sw();
+      if (!s || !viewsOn()) return;
+      let pv = pvOf(s);
+      if (!multi()) pv = v;
+      else if (pv.includes(v)) { if (pv.length > 1) pv = pv.replace(v, ''); }
+      else pv = VIEWS.filter(k => pv.includes(k) || k === v).join('');
+      if (pv !== pvOf(s)) setView((q) => { q.pv = pv; q.t = 1; });
+    }
+    /** The window of the plots of an electrotechnics sheet opened on a view (o.tr: the triangles of what), with or
+     *  without curves; with nothing to show yet, the voltage and the current of the first source. */
+    function openView(v, o) {
+      if (!app.power()) return false;
+      o = o || {};
+      app.checkpoint();
+      let s = app.circuit.sweep;
+      if (!s || !Array.isArray(s.ys)) s = app.circuit.sweep = { x: null, ys: [] };
+      delete s.off; s.x = null; delete s.f; s.t = 1;
+      const had = typeof s.pv === 'string' && /^[tpr]+$/.test(s.pv) ? s.pv : '';
+      s.pv = !v ? (had || (multi() ? 'tp' : 'p')) : multi() && had ? VIEWS.filter(k => had.includes(k) || k === v).join('') : v;
+      if (o.tr !== undefined) { if (o.tr && o.tr.length) s.tr = o.tr; else delete s.tr; }
+      if (!v && !s.ys.length && app.net) {
+        const src = app.circuit.comps.find(c => c.type === 'acv' || c.type === 'src3');
+        const qs = src ? quantities(src, app.net) : [], want = (q) => (qs.some(k => k.q === 'V1') ? /^[VI][123]$/ : /^(v|i|U[123][123]|I[123])$/).test(q.q);
+        qs.filter(want).forEach((q, k) => s.ys.push({ id: src.id, q: q.q, c: k % 8 }));
+        if (!s.ys.length) s.pv = 'r';
+      }
+      stopPick();
+      app.commit();
+      return true;
+    }
+    // the elements whose reference directions (+ − and the arrow) are drawn on the circuit: those of the curves
+    function refIds() {
+      const s = sw();
+      if (!s || win.hidden || !app.power()) return null;
+      const ids = new Set();
+      for (const y of s.ys) if (y.id && (y.q === 'v' || y.q === 'i')) ids.add(y.id);
+      return ids;
+    }
     let kept = null;
     ui.plotKept = () => { const s = app.circuit.sweep; return !!(s && s.off && s.ys.some(y => !y.id || app.circuit.comps.some(c => c.id === y.id))); };
     // on a smaller screen, without the buttons for the place of the plots: a button over the circuit shows it again
@@ -563,7 +739,7 @@
       return 'P' + Date.now() % 100;
     };
     // time: against time directly (the oscilloscope button), no value to choose
-    function addY(y, time) {
+    function addY(y, time, many) {
       const s = sw() || { x: null, ys: [] };
       const piece = (o) => { const f = app.net && wirePiece(app.net, o.wi); return f ? f.wid + ':' + f.k : null; };
       const same = s.ys.find(o => (y.n && o.n && app.nodeAt(o.n) === app.nodeAt(y.n)) || (y.id && o.id === y.id && o.q === y.q) || (y.wi && o.wi && piece(o) === piece(y) && o.q === y.q));
@@ -571,15 +747,16 @@
       // the plot against time takes its place)
       const timeFirst = () => { if (time && app.sim.active && s.x && !inputComp(s)) { s.x = null; delete s.f; } };
       if (same) {
+        if (many) return;
         if (time && !s.t) { app.checkpoint(); timeFirst(); s.t = 1; stopPick(); app.commit(); return; }
         if (!time && !s.x) { startPick('x'); return; }
         app.toast(t('sw_already')); return;
       }
-      app.checkpoint();
+      if (!many) app.checkpoint();
       if (y.n) {
         // the node gets a letter, so that it can be found on the circuit and in the tables
         const nd = app.nodeAt(y.n);
-        if (nd == null || nd === 0) { app.dropCheckpoint(); app.toast(t('sw_ground')); return; }
+        if (nd == null || nd === 0) { if (!many) app.dropCheckpoint(); app.toast(t('sw_ground')); return; }
         if (/^N\d+$/.test(app.net.nodes[nd].name)) (app.circuit.nodeNames = app.circuit.nodeNames || []).push({ x: y.n[0], y: y.n[1], name: letters() });
       }
       // a wire: its current gets a name, W1, W2… (drawn on the circuit, by the wire)
@@ -597,13 +774,46 @@
       timeFirst();
       const fresh = !sw();
       if (fresh) kept = app.circuit.sweep || null;   // (a closed plot, back if this one is given up)
+      // (an electrotechnics sheet, with room for it: the phasors beside the curves from the start)
+      if (fresh && time && app.power()) s.pv = roomy() ? 'tp' : 't';
       app.circuit.sweep = s;
       // the axis takes the unit of the curve just added, so that it is seen (the others wait in the legend)
       const cv = curve(y, app.circuit, app.net);
       if (cv) axisU = cv.u;
       if (time) { s.t = 1; stopPick(); app.sel.clear(); }
+      if (many) return;
       if (!s.x && (!s.t || !time)) startPick('x'); else if (!fresh) app.toast(t('sw_added'));
       app.commit();
+    }
+    // several quantities at once (V and I of an element, the three voltages of a three-phase block): one step
+    function addMany(ys, time) {
+      if (ys.length === 1) { addY(ys[0], time); return; }
+      const had = sw() ? sw().ys.length : 0;
+      app.checkpoint();
+      for (const y of ys) addY(Object.assign({}, y), time, true);
+      const s = sw();
+      if (!s || s.ys.length === had) { app.dropCheckpoint(); app.toast(t('sw_already')); return; }
+      if (!s.x && !s.t) startPick('x'); else if (had) app.toast(t('sw_added'));
+      app.commit();
+    }
+    // (room for two plots side by side or one over the other: the plots attached to the window of a large screen)
+    const roomy = () => !phone();
+    /* What a component offers. On an electrotechnics sheet the quantities that go together come first, in one
+     * tap: the voltage and the current of an element (the angle φ between them), the three of a three-phase block. */
+    function compChoices(c) {
+      const all = quantities(c, app.net), one = (q) => ({ html: sub(q.name), ys: [{ id: c.id, q: q.q }] });
+      if (!app.power()) return all.map(one);
+      const out = [], groups = new Map();
+      for (const q of all) {
+        if (!q.g || q.g === 'IN') { out.push(one(q)); continue; }
+        let g = groups.get(q.g);
+        if (!g) { g = { names: [], ys: [] }; groups.set(q.g, g); out.push(g); }
+        g.names.push(q.name.replace(' (' + c.name + ')', '')); g.ys.push({ id: c.id, q: q.q });
+      }
+      for (const g of groups.values()) g.html = g.names.map(sub).join(' ') + ' (' + esc(c.name) + ')';
+      const v = all.find(q => q.q === 'v'), i = all.find(q => q.q === 'i');
+      if (v && i) out.unshift({ html: sub(v.name) + ' ' + esc(t('pv_and')) + ' ' + sub(i.name), ys: [{ id: c.id, q: 'v' }, { id: c.id, q: 'i' }] });
+      return out;
     }
     // the selection toolbar: a wire gives its node voltage; a component, the quantity chosen in a small menu
     const menu = el('div', 'swmenu');
@@ -632,13 +842,13 @@
       const id = Array.from(app.sel)[0];
       const w = app.circuit.wires.find(q => q.id === id);
       const c = !w && app.circuit.comps.find(q => q.id === id);
-      const qs = w ? wireChoices(w) : c ? quantities(c).map(q => ({ html: sub(q.name), y: { id: c.id, q: q.q } })) : [];
+      const qs = w ? wireChoices(w).map(q => ({ html: q.html, ys: [q.y] })) : c ? compChoices(c) : [];
       if (!qs.length) return;
-      if (qs.length === 1) { addY(qs[0].y, time); return; }
+      if (qs.length === 1) { addMany(qs[0].ys, time); return; }
       if (!menu.hidden) { closeMenu(); return; }
       menu.innerHTML = '';
       menu.appendChild(el('div', 'swmenu-t', esc(tp('sw_measure'))));
-      for (const q of qs) menu.appendChild(btn('<span>' + q.html + '</span>', () => { closeMenu(); addY(q.y, time); }));
+      for (const q of qs) menu.appendChild(btn('<span>' + q.html + '</span>', () => { closeMenu(); addMany(q.ys, time); }));
       menu.hidden = false;
       const st = stage.getBoundingClientRect(), b = anchor.getBoundingClientRect();
       const mw = menu.offsetWidth, mh = menu.offsetHeight;
@@ -652,7 +862,7 @@
       const id = Array.from(app.sel)[0];
       if (app.circuit.wires.some(w => w.id === id)) return true;
       const c = app.circuit.comps.find(q => q.id === id);
-      return !!(c && quantities(c).length);
+      return !!(c && quantities(c, app.net).length);
     };
 
     /* ---------- what varies (x), the family (f): a tap on a component ---------- */
@@ -778,8 +988,9 @@
     const K = (e, k) => { e.dataset.k = k; return e; };
     function render0() {
       const s = sw(), c = xcomp();
-      xrow.innerHTML = ''; orow.innerHTML = '';
+      xrow.innerHTML = ''; orow.innerHTML = ''; prow.innerHTML = ''; trow.innerHTML = '';
       if (!s) return;
+      if (viewsOn()) viewRows(s);
       if (!c || picking === 'x') {
         if (s.t) {
           // (the oscilloscope shows time only: a transfer plot is opened from its own button, «Plot against a value»)
@@ -863,6 +1074,71 @@
       // regions
       if (!(fc && fp) && picking !== 'f') zonesSel(orow);
     }
+    /* the settings of the phasors (how they are drawn, the reference of the angles, « Turn ») and what the triangles
+     * are those of: a chip for each element that has powers, the loads then the sources */
+    function viewRows(s) {
+      const pv = pvOf(s);
+      if (pv.includes('p')) {
+        const seg = el('span', 'seg sw-units');
+        for (const [m, lab] of [['', 'pv_origin'], ['t', 'pv_chain']]) {
+          const b = btn(esc(t(lab)), () => { if ((sw().pm || '') !== m) setView((q) => { if (m) q.pm = m; else delete q.pm; }); }, (s.pm || '') === m ? 'active' : '');
+          b.dataset.phm = m || 'o'; b.title = tp(m ? 'pv_chain_tip' : 'pv_origin_tip');
+          seg.appendChild(K(b, 'pm' + m));
+        }
+        prow.appendChild(seg);
+        const phi = el('label', 'sw-chk');
+        const cb = K(el('input'), 'pn'); cb.type = 'checkbox'; cb.checked = !s.pn; cb.disabled = s.pm === 't';
+        cb.addEventListener('change', () => setView((q) => { if (cb.checked) delete q.pn; else q.pn = 1; }));
+        phi.appendChild(cb); phi.appendChild(document.createTextNode(' ' + tp('ph_phi')));
+        prow.appendChild(phi);
+        const M = app.pw ? phModel(s) : null;
+        if (M && M.items.length) {
+          const rf = el('label', 'sw-chk');
+          rf.appendChild(document.createTextNode(tp('pv_ref') + ' '));
+          const sel = K(el('select', 'sw-key'), 'pr');
+          sel.appendChild(Object.assign(el('option', null, esc(tp('pv_ref_src'))), { value: '' }));
+          for (const it of M.items) if (it.rms > 1e-12) sel.appendChild(Object.assign(el('option', null, esc(String(it.name).replace(/_/g, ''))), { value: String(it.idx) }));
+          sel.value = M.ref == null ? '' : String(M.ref);
+          sel.title = tp('pv_ref_tip');
+          sel.addEventListener('change', () => setView((q) => { q.ys.forEach((y, k) => { if (sel.value !== '' && k === +sel.value) y.r = 1; else delete y.r; }); }));
+          rf.appendChild(sel);
+          prow.appendChild(rf);
+          const sb = K(btn((spin.on ? '❚❚ ' : '▶ ') + esc(t('pv_spin')), () => spinSet(!spin.on), 'sw-log sw-spin' + (spin.on ? ' on' : '')), 'spin');
+          sb.title = tp('pv_spin_tip'); sb.hidden = s.pm === 't';
+          prow.appendChild(sb);
+        }
+      }
+      if (pv.includes('r') && ui.pw) {
+        const parts = ui.pw.triParts(), ab = !!(app.thev && app.thev.a && app.thev.b && !app.thev.loadId);
+        const cur = triOf(s), isSrc = (id) => parts.some(q => q.id === id && q.src);
+        const chip = (html, on, fn, key) => { const b = K(btn(html, fn, 'sw-chip' + (on ? ' on' : '')), key); b.setAttribute('aria-pressed', String(!!on)); trow.appendChild(b); return b; };
+        trow.appendChild(el('span', 'sw-lab', esc(t('pv_tri_of'))));
+        chip(esc(t('pv_tri_all')), cur === null, () => setView((q) => { delete q.tr; }), 'tr*').title = tp('pv_tri_all_tip');
+        parts.forEach((p, k) => {
+          if (p.src && (!k || !parts[k - 1].src)) trow.appendChild(el('i', 'sw-sep'));
+          chip(esc(p.name), Array.isArray(cur) && cur.includes(p.id), () => setView((q) => {
+            let a = Array.isArray(triOf(q)) ? triOf(q).slice() : [];
+            // (the loads together, or the sources together: what is absorbed, or what is delivered)
+            if (a.length && a.every(isSrc) !== p.src) a = [];
+            a = a.includes(p.id) ? a.filter(id => id !== p.id) : a.concat([p.id]);
+            if (a.length) q.tr = a; else delete q.tr;
+          }), 'tr' + p.id).dataset.tri = p.id;
+        });
+        trow.appendChild(el('i', 'sw-sep'));
+        if (ab) chip('A–B', cur === 'ab', () => setView((q) => { q.tr = 'ab'; }), 'trab').title = tp('tri_AB');
+        const pk = K(btn(esc(t('tri_pickAB')), () => app.setTool('port'), 'sw-chip sw-ab'), 'trpick');
+        pk.title = tp('tool_port_p_tip');
+        trow.appendChild(pk);
+        if (cur === 'ab') { const fb = K(btn('⇄ ' + esc(t('tri_flip')), () => ui.pw.flipAB(), 'sw-chip sw-ab'), 'trflip'); fb.title = tp('tri_ab_hint'); trow.appendChild(fb); }
+      }
+    }
+    // the triangles of what: null (every load), ids of elements that are still there, or 'ab'
+    function triOf(s) {
+      if (s.tr === 'ab') return app.thev && app.thev.a && app.thev.b && !app.thev.loadId ? 'ab' : null;
+      if (!Array.isArray(s.tr)) return null;
+      const a = s.tr.filter(id => app.circuit.comps.some(c => c.id === id));
+      return a.length ? a : null;
+    }
     // the component whose regions are shaded, chosen in a list
     function zonesSel(row) {
       const s = sw(), nl = app.circuit.comps.filter(zoneable);
@@ -889,11 +1165,15 @@
     }
     function fillLegend(legend, cvs) {
       const s = sw(), fam = data && data.runs.length > 1 ? data.runs : null;
+      // (the triangles alone: they are not those of the curves, no list over them)
+      if (viewsOn() && pvOf(s) === 'r') return;
       // voltages and currents (and powers) are not on the same axis: with several units, a selector says which
       // the plot shows, and the legend lists only those curves
       // (one plot for each unit: every curve is shown, nothing to choose)
       const units = unitsOf(cvs);
-      if (units.length > 1 && !stack) {
+      const von = viewsOn(), pv = pvOf(s), every = von && (pv.includes('p') || !pv.includes('t'));
+      const M = von && pv.includes('p') && app.pw ? phModel(s) : null;
+      if (units.length > 1 && !stack && pv.includes('t')) {
         const seg = el('span', 'seg sw-units');
         for (const u of units) {
           const n = cvs.filter(q => q && q.u === u).length;
@@ -905,13 +1185,16 @@
       }
       s.ys.forEach((y, j) => {
         const cvv = cvs[j];
-        if (!cvv || (!stack && cvv.u !== axisU)) return;
+        if (!cvv || (!stack && !every && cvv.u !== axisU)) return;
         const it = el('span', 'sw-item');
         // with a family the colours are the values of the family, the curves differ by their line
-        const swatch = fam ? `<i class="sw ln${dashIdx(s, y)}" style="border-color:var(--fg)"></i>` : `<i class="sw" style="background:${DCS.iv.slot(y.c)}"></i>`;
-        const nm = el('span', 'sw-name', swatch + sub(cvv.name));
+        // (the phasors: the RMS value and the angle of each, beside its name; a current is drawn dashed there)
+        const pz = M ? M.items.find((q) => q.idx === j) : null;
+        const swatch = fam ? `<i class="sw ln${dashIdx(s, y)}" style="border-color:var(--fg)"></i>` : pz && pz.kind === 'I' ? `<i class="sw ln1" style="border-color:${yCol(y)}"></i>` : `<i class="sw" style="background:${yCol(y)}"></i>`;
+        const nm = el('span', 'sw-name', swatch + sub(cvv.name) + (pz ? ' <span class="sw-pz">' + esc(fmt(pz.rms, cvv.u)) + (pz.deg == null ? '' : ' ∠' + esc(C.fmtDeg(pz.deg))) + '</span>' : ''));
+        if (M && cvv.u === 'A') nm.classList.add('cur');
         it.appendChild(nm);
-        const x = btn('✕', () => { const s2 = sw(); if (!s2 || !s2.ys[j]) return; app.checkpoint(); if (s2.ys.length > 1) s2.ys.splice(j, 1); else if (s2.x || s2.t) s2.off = 1; else delete app.circuit.sweep; app.commit(); }, 'sw-del');
+        const x = btn('✕', () => { const s2 = sw(); if (!s2 || !s2.ys[j]) return; app.checkpoint(); if (s2.ys.length > 1 || (app.power() && s2.pv)) s2.ys.splice(j, 1); else if (s2.x || s2.t) s2.off = 1; else delete app.circuit.sweep; app.commit(); }, 'sw-del');
         x.title = tp('sw_remove');
         it.appendChild(x);
         legend.appendChild(it);
@@ -967,7 +1250,10 @@
     function titleOf(s, cvs) {
       const c = xcomp();
       const names = cvs.filter(q => q && (stack || q.u === axisU)).map(q => sub(q.name));
-      const th = (names.length ? names.join(', ') : esc(t('sw_title'))) + ' <span class="sw-vs">' + esc(t('sw_vs')) + '</span> ' + (c ? sub(paramName(c, s.x.key)) : '<i>t</i>');
+      // (an electrotechnics sheet: the views that are not against time name the window)
+      const pv = pvOf(s), von = viewsOn();
+      const th = von && (!pv.includes('t') || !names.length) ? VIEWS.filter(v => pv.includes(v)).map(v => t(v === 't' ? 'pv_time' : v === 'p' ? 'pv_ph_title' : 'pv_tri_title')).join(' · ')
+        : (names.length ? names.join(', ') : esc(t('sw_title'))) + ' <span class="sw-vs">' + esc(t('sw_vs')) + '</span> ' + (c ? sub(paramName(c, s.x.key)) : '<i>t</i>');
       if (title.dataset.h !== th) { title.dataset.h = th; title.innerHTML = th; }
       headRows();
     }
@@ -992,7 +1278,8 @@
       // curves of components that are gone are dropped; a swept component that is gone: pick another one
       const net = app.net;
       s.ys = s.ys.filter(y => y.n || (y.wi ? !net || wirePiece(net, y.wi) : app.circuit.comps.some(c => c.id === y.id)));
-      if (!s.ys.length) { delete app.circuit.sweep; win.hidden = true; stopPick(); return; }
+      if (!s.ys.length && !(app.power() && s.pv)) { delete app.circuit.sweep; win.hidden = true; stopPick(); return; }
+      if (!s.ys.length) { s.x = null; s.t = 1; }
       if (s.x && !xcomp()) s.x = null;
       // (a range with equal limits shows nothing: the default one instead)
       if (s.x && s.x.from === s.x.to && xparam()) { const [a, b] = defRange(xcomp(), xparam()); if (a !== b) Object.assign(s.x, { from: a, to: b, log: false }); }
@@ -1016,10 +1303,11 @@
       // (∿ t: only when the value that varies on the plot is a source that varies in time)
       timeB.hidden = !(s.x && inputComp(s));
       timeB.classList.toggle('on', !!s.t); timeB.title = tp('sw_time_tip');
-      tzIn.hidden = tzOut.hidden = !s.t || !span();
-      curB.hidden = noRoom(s);   // (the sweep, its input and its output together: a phone has no room for the reading)
+      const noT = viewsOn() && !pvOf(s).includes('t');
+      tzIn.hidden = tzOut.hidden = !s.t || !span() || noT;
+      curB.hidden = noRoom(s) || noT;   // (the sweep, its input and its output together: a phone has no room for the reading)
       curB.title = tp('cur_tip');
-      lvB.hidden = !s.t || !levelT();
+      lvB.hidden = !s.t || !levelT() || noT;
       lvB.classList.toggle('on', levelsOn(s)); lvB.title = tp('sw_lv_tip');
       if (!tzIn.hidden) { const sp = U.format(span(), 's', { trim: true }); tzIn.title = tp('sw_tz_in', { t: sp }); tzOut.title = tp('sw_tz_out', { t: sp }); }
       // (the equations are those of the DC circuit: not for a circuit with capacitors or inductors)
@@ -1093,7 +1381,7 @@
         try { r = DCS.equation.compute(app.circuit, measureOf(y), { unit: cv.u, tempC: app.settings.tempC, prevStates: res && res.states, prevV: res && res.v, self }); }
         catch (e) { console.error(e); r = { error: 'nosol' }; }
         rs.push(r);
-        return '<div class="eqn">' + DCS.equation.html(r, `<span style="color:${DCS.iv.slot(y.c)}">${sub(cv.name)}</span>`, t, (id, st) => stateName(app.circuit, id, st)) + '</div>';
+        return '<div class="eqn">' + DCS.equation.html(r, `<span style="color:${yCol(y)}">${sub(cv.name)}</span>`, t, (id, st) => stateName(app.circuit, id, st)) + '</div>';
       }).join('') + DCS.equation.othersNote(rs, t);
       // (taller or shorter: the windows are arranged again)
       if (Math.abs(eqrow.offsetHeight - h0) > 2) rearrange();
@@ -1329,7 +1617,7 @@
         if (!cvs[j]) return;
         const k = sl ? sl[j] : NaN;
         const slope = isFinite(k) && !win.classList.contains('compact') ? ` <span class="sw-slope">(${esc(t('sw_slope'))} ${esc(U.format(k, slopeUnit(cvs[j].u, p.unit), { digits: 3, zero: 1e-300 }))})</span>` : '';
-        const color = fam ? (act >= 0 ? DCS.iv.slot(act) : 'var(--fg)') : DCS.iv.slot(y.c);
+        const color = fam ? (act >= 0 ? DCS.iv.slot(act) : 'var(--fg)') : yCol(y);
         parts.push(`<span class="sw-it" style="color:${color}">${sub(cvs[j].name)} = ${slot(fmt(vals[j], cvs[j].u))}</span>${slope}`);
       });
       const zc = zcomp(), res = app.result && app.result.ok ? app.result : null;
@@ -1346,6 +1634,52 @@
       if (!cpane.hidden) { drawX(); if (tpane.hidden) { curB.classList.toggle('on', cursors.state.on); if (cursors.sync()) rearrange(); } }
       if (!tpane.hidden) drawTime();
       if (!ipane.hidden) drawInput();
+      if (!ppane.hidden) drawPh();
+      if (!rpane.hidden) drawTri();
+    }
+    /* ---------- the phasors and the triangles of an electrotechnics sheet (js/pview.js) ---------- */
+    const phEntries = (s) => s.ys.map((y) => ({ cv: curve(y, app.circuit, app.net), color: yCol(y), thin: thinOf(y), id: [y.n, y.id, y.q, y.wi].join('/') }));
+    const phModel = (s) => { const k = s.ys.findIndex(y => y.r); return DCS.pview.model(app, phEntries(s), { ref: k < 0 ? null : k }); };
+    let phDrawn = null;
+    function drawPh(on) {
+      const s = sw(), to = on || pcv;
+      if (!s) return null;
+      if (!app.pw) { DCS.pview.message(to, tp('pw_none')); return null; }
+      const M = phModel(s);
+      if (!M || !M.items.some(it => it.rms > 1e-12)) { DCS.pview.message(to, tp(s.ys.length ? 'pv_ph_none' : 'pv_empty')); return null; }
+      const d = DCS.pview.drawPhasors(to, M, { topo: s.pm === 't', phi: !s.pn, spin: spin.on && !on && s.pm !== 't' ? spin.a : null, tr: { circle: tp('pv_circle') } });
+      if (!on) phDrawn = d;
+      return M;
+    }
+    function drawTri(on) {
+      const s = sw(), to = on || rcv;
+      if (!s || !ui.pw) return false;
+      const r = ui.pw.triBoxes(triOf(s));
+      if (r.err) { DCS.pview.message(to, r.err); return false; }
+      DCS.pview.drawTriangles(to, r.boxes);
+      return true;
+    }
+    /* « Turn »: the phasors turn at ω, slowed down (a turn in six seconds), and a line on the curves marks the
+     * instant: the height of a phasor is the value of its curve there. */
+    const spin = { on: false, x: 0, a: 0, raf: 0, last: 0 };
+    function spinStep(ts) {
+      spin.raf = 0;
+      const s = sw(), T = app.pw ? app.pw.T : 0;
+      if (!spin.on || !s || win.hidden || ppane.hidden || !(T > 0) || s.pm === 't') { spinSet(false); return; }
+      const sp = tdata && tdata.span > 0 ? tdata.span : 2 * T, t0 = tdata ? tdata.t0 : 0;
+      const dt = spin.last ? Math.min(0.1, (ts - spin.last) / 1000) : 0;
+      spin.last = ts;
+      spin.x = (spin.x + dt * T / 6) % sp;
+      spin.a = 2 * Math.PI * (t0 + spin.x - app.pw.tab[0].t) / T;
+      drawPh();
+      if (!tpane.hidden) drawTime();
+      spin.raf = requestAnimationFrame(spinStep);
+    }
+    function spinSet(on) {
+      spin.on = !!on; spin.last = 0;
+      const b = prow.querySelector('.sw-spin');
+      if (b) { b.classList.toggle('on', spin.on); b.innerHTML = (spin.on ? '❚❚ ' : '▶ ') + esc(t('pv_spin')); }
+      if (spin.on) { if (!spin.raf) spin.raf = requestAnimationFrame(spinStep); } else { if (spin.raf) cancelAnimationFrame(spin.raf); spin.raf = 0; draw(); }
     }
     // nothing to plot: a few words in the middle
     function message(cv, text) {
@@ -1403,7 +1737,7 @@
         s.ys.forEach((y, j) => {
           const cvv = cvs[j];
           if (!cvv || cvv.u !== axisU || !r.ys[j]) return;
-          const color = fam ? DCS.iv.slot(fi) : DCS.iv.slot(y.c);
+          const color = fam ? DCS.iv.slot(fi) : yCol(y);
           const dash = fam ? DASHES[dashIdx(s, y)] : null;
           // a family: the value of each curve written at its end (on the first quantity only)
           const nm = fam ? fmt(r.fv, fp.unit) : cvv.name;
@@ -1492,6 +1826,7 @@
     // (main: the plot the cursor is read on; the others have the same time axis)
     function drawTimeOn(tcv, axisU, main) {
       const s = sw(), sp = span(), col = DCS.render.colors();
+      if (s && !s.ys.length && viewsOn()) { message(tcv, tp('pv_empty')); if (main) tspec = null; return; }
       if (!s || !sp || !tdata) { message(tcv, tp(sp ? 'sw_none' : 'sw_t_none')); if (main) tspec = null; return; }
       const cvs = s.ys.map(y => curve(y, app.circuit, app.net));
       const vals = now(cvs);
@@ -1515,11 +1850,11 @@
       const xc = xcomp();
       // (the page before this one, faint: what the curves were doing)
       const gh = tdata.ghost;
-      if (gh) s.ys.forEach((y, j) => { if (cvs[j] && cvs[j].u === axisU && gh.ys[j]) add(gh.ys[j], { color: DCS.iv.slot(y.c), width: 1.2, alpha: 0.3 }, gh.ts); });
+      if (gh) s.ys.forEach((y, j) => { if (cvs[j] && cvs[j].u === axisU && gh.ys[j]) add(gh.ys[j], { color: yCol(y), width: 1.2, alpha: 0.3 }, gh.ts); });
       s.ys.forEach((y, j) => {
         if (!cvs[j] || cvs[j].u !== axisU || !tdata.ys[j]) return;
-        const color = fam ? (act >= 0 ? DCS.iv.slot(act) : col.fg) : DCS.iv.slot(y.c);
-        add(tdata.ys[j], { name: cvs[j].name, color, dash: fam ? DASHES[dashIdx(s, y)] : null, width: 2 });
+        const color = fam ? (act >= 0 ? DCS.iv.slot(act) : col.fg) : yCol(y);
+        add(tdata.ys[j], { name: cvs[j].name, color, dash: fam ? DASHES[dashIdx(s, y)] : null, width: thinOf(y) ? 1.3 : 2 });
         if (isFinite(vals[j]) && app.instants()) points.push({ v: tnow, i: vals[j], small: true, color });
       });
       // (steady state, and every curve of this plot is in a part of the circuit that has none: said here, rather
@@ -1554,7 +1889,7 @@
             const a = im.a[j];
             if (!cvs[j] || cvs[j].u !== axisU || !a || !isFinite(im.base[j]) || Math.abs(a) < 1e-3 * amax) return;
             impulses.push({ v: Math.max(0, Math.min(tdata.span, im.t)), i: im.base[j], up: a > 0, rel: Math.abs(a) / amax, label: U.format(a, AU[axisU], { digits: 3, trim: true }),
-              color: fam ? (act >= 0 ? DCS.iv.slot(act) : col.fg) : DCS.iv.slot(y.c) });
+              color: fam ? (act >= 0 ? DCS.iv.slot(act) : col.fg) : yCol(y) });
           });
         }
         if (!yWin) for (let pass = 0; pass < 3; pass++) for (const im of impulses) {
@@ -1585,13 +1920,13 @@
           if (!cvs[j] || cvs[j].u !== axisU || !D.ys[j]) return;
           const u = cvs[j].u, v = levelOf(D.ts, D.ys[j], Tl, u !== 'W');
           if (v == null) return;
-          lv.push({ hz: v, level: true, color: DCS.iv.slot(y.c), label: (u === 'W' ? 'P' : tp(u === 'V' ? 'sw_vrms' : 'sw_irms')) + ' ' + U.format(v, u, { digits: 3, trim: true }) });
+          lv.push({ hz: v, level: true, color: yCol(y), label: (u === 'W' ? 'P' : tp(u === 'V' ? 'sw_vrms' : 'sw_irms')) + ' ' + U.format(v, u, { digits: 3, trim: true }) });
         });
       }
       const sp1 = {
         win: { v0: 0, v1: tdata.span, i0: yw.i0, i1: yw.i1 }, xlab: 't', ylab: yn.length === 1 ? yn[0].name : axisU, xu: 's', yu: axisU,
         // (the instant: not on an electrotechnics sheet with no diode, where only the RMS values count)
-        series, points, lines: (app.instants() ? [{ vt: tnow, thin: 1 }] : []).concat(gv == null ? [] : [{ hz: gv, thin: 1 }], lv), regions, tight: tight(), offMarks: true, impulses
+        series, points, lines: (app.instants() ? [{ vt: tnow, thin: 1 }] : []).concat(gv == null ? [] : [{ hz: gv, thin: 1 }], lv, spin.on && !ppane.hidden ? [{ vt: Math.min(spin.x, tdata.span), thin: 1 }] : []), regions, tight: tight(), offMarks: true, impulses
       };
       if (main) tspec = sp1;
       DCS.iv.draw(tcv, sp1, null);
@@ -1703,7 +2038,7 @@
     const objectName = (n) => { const q = plainName(n).trim() || '?'; return /[\p{L}\p{N}_\])]$/u.test(q) ? q : q + '_'; };   // (a dot separates only after a letter, a digit or a bracket)
     function allCurves() {
       const list = [];
-      for (const c of app.circuit.comps) for (const q of quantities(c)) list.push({ y: { id: c.id, q: q.q }, u: q.u, name: objectName(c.name || c.type) + '.' + plainName(q.name.replace(' (' + c.name + ')', '').replace('_' + c.name, '')) });
+      for (const c of app.circuit.comps) for (const q of quantities(c, app.net)) list.push({ y: { id: c.id, q: q.q }, u: q.u, name: objectName(c.name || c.type) + '.' + plainName(q.name.replace(' (' + c.name + ')', '').replace('_' + c.name, '')) });
       if (app.net) app.net.nodes.forEach((nd, k) => { const p = k && nd.points[0]; if (p) list.push({ y: { n: [p.x, p.y] }, u: 'V', name: objectName(tp('exp_nodes')) + '.' + plainName('V' + nd.name) }); });
       // (the current of a wire has no component: only those plotted)
       const s = sw();
@@ -1761,12 +2096,20 @@
     ui.plotSpecs = () => {
       const s = sw(); if (!s || win.hidden || (app.quizHidden && app.quizHidden())) return [];
       const cvs = s.ys.map((y) => curve(y, app.circuit, app.net)), out = [], c = xcomp(), u0 = axisU;
-      const legendOf = (u) => s.ys.map((y, j) => (cvs[j] && cvs[j].u === u ? { name: cvs[j].name, color: DCS.iv.slot(y.c) } : null)).filter(Boolean);
-      for (const u of unitsOf(cvs)) {
+      const von = viewsOn(), pv = pvOf(s);
+      const legendOf = (u) => s.ys.map((y, j) => (cvs[j] && cvs[j].u === u ? { name: cvs[j].name, color: yCol(y) } : null)).filter(Boolean);
+      for (const u of von && !pv.includes('t') ? [] : unitsOf(cvs)) {
         axisU = u; yWin = null;
         if (c && data) { drawX(); if (spec && spec.series.length) out.push({ spec, names: legendOf(u), vs: paramName(c, s.x.key), fam: !!fcomp() }); }
         if (s.t && tdata && (!c || inputComp(s))) { yWin = null; const q = drawTimeOn(tpane.hidden ? paperless : tps[0].cv, u, true); if (q && q.series.length) out.push({ spec: q, names: legendOf(u), vs: 't', time: true, fam: !!fcomp() }); }
       }
+      // (the phasors and the triangles: drawn by their own function, on the page it is given)
+      if (von && pv.includes('p') && app.pw) {
+        const M = phModel(s);
+        if (M && M.items.some(it => it.rms > 1e-12)) out.push({ draw: (to) => drawPh(to), h: 400, kind: 'ph',
+          names: M.items.map((it) => ({ name: it.name + ' = ' + fmt(it.rms, it.kind === 'V' ? 'V' : 'A') + (it.deg == null ? '' : ' ∠' + C.fmtDeg(it.deg)), color: it.color })) });
+      }
+      if (von && pv.includes('r') && ui.pw && !ui.pw.triBoxes(triOf(s)).err) out.push({ draw: (to) => drawTri(to), h: 330, kind: 'tri', names: [] });
       axisU = u0; draw();
       return out;
     };
@@ -1785,13 +2128,13 @@
           // (the current and the power of the same wire: one flag above the other)
           const pt = [(y.wi[0] + y.wi[2]) / 2, (y.wi[1] + y.wi[3]) / 2];
           const k = out.filter(o => o.dir && o.pt[0] === pt[0] && o.pt[1] === pt[1]).length;
-          out.push({ pt, k, yi: s.ys.indexOf(y), dir: [y.wi[2] - y.wi[0], y.wi[3] - y.wi[1]], name: y.q === 'p' ? 'P' : 'I', sub: y.nm || 'W', color: fam ? DCS.render.colors().fg : DCS.iv.slot(y.c) });
+          out.push({ pt, k, yi: s.ys.indexOf(y), dir: [y.wi[2] - y.wi[0], y.wi[3] - y.wi[1]], name: y.q === 'p' ? 'P' : 'I', sub: y.nm || 'W', color: fam ? DCS.render.colors().fg : yCol(y) });
           continue;
         }
         if (!y.n) continue;
         const nd = app.net.nodeOf(y.n[0], y.n[1]);
         if (nd == null) continue;
-        out.push({ pt: y.n, name: app.net.nodes[nd].name, color: fam ? DCS.render.colors().fg : DCS.iv.slot(y.c) });
+        out.push({ pt: y.n, name: app.net.nodes[nd].name, color: fam ? DCS.render.colors().fg : yCol(y) });
       }
       return out;
     }
@@ -1810,8 +2153,8 @@
       app.commit();
     }
 
-    return { update, fromSelection, canMeasure, pick, probes, stopPick, flipWire, win, get spec() { return spec; } };   // (spec: the transfer plot drawn, for the tests)
+    return { update, fromSelection, canMeasure, pick, probes, stopPick, flipWire, win, openView, refIds, get spec() { return spec; }, get phasors() { const s = sw(); return s && app.pw ? phModel(s) : null; }, get views() { return pvOf(sw()); } };   // (spec: the transfer plot drawn, for the tests)
   }
 
-  DCS.sweep = { init, params, quantities, run, runAll, runTime, timeSpan, defRange, defFamily, paramName, measureOf, stateName };
+  DCS.sweep = { init, params, quantities, cval, curve, phaseOf, run, runAll, runTime, timeSpan, defRange, defFamily, paramName, measureOf, stateName };
 })(window);

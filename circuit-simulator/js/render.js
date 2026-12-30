@@ -689,7 +689,7 @@
             const open = S.net && S.net.openTerms.some(t => t[2] === c.id);
             if (meter) lines.push({ text: open ? '—' : meter === 'A' ? fmt(pr.I, 'A') : fmt(pr.V, 'V'), mono: true, box: true, color: meter === 'A' ? col.cur : col.volt });
             else {
-              // (the phasor tab open: the reference directions of the elements it draws, + − and the arrow)
+              // (an element whose voltage or current is plotted: its reference directions, + − and the arrow)
               if (S.phRefs && S.phRefs.has(c.id) && C.flippable(c)) this.refMarks(S, c, null, rd, hwR, cx, cy, ax, ay, marks, lines, fmt);
               if (st.showV) lines.push({ text: fmt(pr.V, 'V'), color: col.volt, mono: true });
               if (st.showI) lines.push({ text: fmt(pr.I, 'A'), color: col.cur, mono: true });

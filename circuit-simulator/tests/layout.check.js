@@ -915,6 +915,9 @@ const SCREENS = [
     await pg.waitForTimeout(300);
     await pg.evaluate(() => { DCS.app.sim.setMode && DCS.app.sim.setMode('ss'); DCS.app.ui.cursors.toggle(true); });
     await pg.waitForTimeout(500);
+    // (the simulation runs with the clock: on a slow or busy machine it has fewer instants after the same wait, and
+    // the file checked below was a few lines short of its hundred; so wait for them before the time is stopped)
+    await pg.waitForFunction(() => { const f = DCS.app.ui.curvesFile(); return !!f && f.text.split('\r\n').length >= 120; }, null, { timeout: 10000 }).catch(() => {});
     const at = await pg.evaluate(() => { const e = [...document.querySelectorAll('.swmon .curtab[data-cursor=a]')].find((x) => x.offsetParent); if (!e) return null; const r = e.getBoundingClientRect(); DCS.comp.wave.paused = true; return { x: r.x + r.width / 2, y: r.y + r.height / 2, a: DCS.app.ui.cursors.state.a, t: DCS.comp.wave.t }; });
     if (!at) throw new Error('no tab A on the plot');
     await pg.mouse.move(at.x, at.y); await pg.mouse.down(); await pg.mouse.move(at.x + 30, at.y, { steps: 3 }); await pg.mouse.up();
@@ -1150,19 +1153,48 @@ const SCREENS = [
   ['power element panel, inductor', async (pg) => { await power(pg, RLAC); await settle(pg); await select(pg, 'L1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
   ['power element panel, source', async (pg) => { await power(pg, RLAC); await settle(pg); await select(pg, 'V1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
   ['power results, balance', async (pg) => { await power(pg, RLAC); await settle(pg); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
-  ['power triangles, selection', async (pg) => { await power(pg, RLAC); await settle(pg); await pg.evaluate(() => { const a = DCS.app; a.select(a.circuit.comps.filter(c => c.type !== 'acv').map(c => c.id)); a.ui.showTab('thev', true); }); }, '#side'],
-  ['power triangles, wattmeter A–B pinned', async (pg) => {
+  // the triangles of the powers and of the impedances: a view of the window of the plots; those of the selection,
+  // from the bar of the selection (the tab of the panel that held them is gone)
+  ['power triangles, selection', async (pg) => {
+    await power(pg, RLAC); await settle(pg);
+    await pg.evaluate(() => { const a = DCS.app; a.select(a.circuit.comps.filter(c => c.type !== 'acv').map(c => c.id)); a.ui.update(); });
+    await click(pg, '#selbar [data-act=thev]'); await pg.waitForTimeout(400);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, s = a.circuit.sweep, w = a.ui.sweep.win;
+      if (!s || !/r/.test(s.pv || '') || !Array.isArray(s.tr) || s.tr.length !== 2) return 'the view did not open: ' + JSON.stringify(s);
+      if (w.hidden || w.querySelector('.sw-r').hidden) return 'the triangles are not shown';
+      const r = a.ui.pw.triBoxes(s.tr);
+      if (r.err || r.boxes.length !== 2) return 'boxes: ' + JSON.stringify(r).slice(0, 200);
+      if (!/2[.,]6[45] kW/.test(r.boxes[0].sum) || !/14[.,]1 Ω/.test(r.boxes[1].sum)) return 'values: ' + r.boxes.map(b => b.sum).join(' | ');
+      if (!document.querySelector('.tabs [data-tab=thev]').hidden || document.querySelector('.tabs [data-tab=phasor]')) return 'the tab of the panel is still there';
+      return w.querySelectorAll('.sw-tri .sw-chip.on').length === 2 ? '' : 'the chips of the two elements are not on';
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  ['power triangles, wattmeter A–B', async (pg) => {
     await power(pg, RLAC); await settle(pg);
     // (as the person does it: the tool, A, a redraw, then B — A must survive the redraw)
     await pg.evaluate(() => { const a = DCS.app; a.select([]); a.setTool('port'); a.portPick([1, -4]); });
     await pg.waitForTimeout(200);
     const lostA = await pg.evaluate(() => { const a = DCS.app; a.circuitChanged(); return !(a.thev && a.thev.a && a.tool === 'port'); });
     if (lostA) throw new Error('A lost before B was picked');
-    await pg.evaluate(() => { const a = DCS.app; a.portPick([4, 4]); a.thevPinned = true; a.ui.updateThevMon(); document.getElementById('side').classList.remove('open'); });
-    await pg.waitForTimeout(250);
-    const bad = await pg.evaluate(() => { const m = document.querySelector('.tmon'); return !m || m.hidden ? 'the pinned triangles are not shown' : !DCS.app.port || !DCS.app.port.look ? 'no arrow at A' : ''; });
+    await pg.evaluate(() => { const a = DCS.app; a.portPick([4, 4]); document.getElementById('side').classList.remove('open'); });
+    await pg.waitForTimeout(400);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, s = a.circuit.sweep, w = a.ui.sweep.win;
+      if (!s || s.tr !== 'ab' || !/r/.test(s.pv || '')) return 'the view did not open: ' + JSON.stringify(s);
+      if (w.hidden || w.querySelector('.sw-r').hidden) return 'the triangles are not shown';
+      if (!a.port || !a.port.look) return 'no arrow at A';
+      const r = a.ui.pw.triBoxes('ab');
+      if (r.err || !r.boxes.length) return 'A–B: ' + JSON.stringify(r).slice(0, 200);
+      const fb = w.querySelector('.sw-tri [data-k=trflip]');
+      if (!fb) return 'no button for the other side';
+      fb.click();
+      const r2 = a.ui.pw.triBoxes('ab');
+      return r2.err || !r2.boxes.length ? 'the other side: ' + JSON.stringify(r2).slice(0, 200) : '';
+    });
     if (bad) throw new Error(bad);
-  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.thevPinned = false; DCS.app.clearThevenin(); }); }],
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.clearThevenin(); }); }],
   ['power network dialog', async (pg) => { await power(pg, RLAC); await click(pg, '#pwNet'); }, '#modal'],
   // three-phase: a Y load R = 40 Ω + X = 30 Ω (P = √3·U·I·cos φ = 2560 W), a motor 4 kW η 85 % cos φ 0.82, a bank
   // of 2 kvar; a network of 220/380 V 60 Hz then: the source follows, the plate of the motor does not
@@ -1198,7 +1230,17 @@ const SCREENS = [
   ['power element panel, three-phase load', async (pg) => { await power(pg, THREE); await settle(pg); await select(pg, 'Z1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
   ['power element panel, motor', async (pg) => { await power(pg, THREE); await settle(pg); await select(pg, 'M1'); await pg.evaluate(() => DCS.app.ui.showTab('props', true)); }, '#side'],
   ['power results, three-phase balance', async (pg) => { await power(pg, THREE); await settle(pg); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
-  ['power triangles, three-phase load', async (pg) => { await power(pg, THREE); await settle(pg); await select(pg, 'Z1'); await pg.evaluate(() => DCS.app.ui.showTab('thev', true)); }, '#side'],
+  ['power triangles, three-phase load', async (pg) => {
+    await power(pg, THREE); await settle(pg); await select(pg, 'Z1');
+    await pg.evaluate(() => { const a = DCS.app; a.ui.sweep.openView('r', { tr: a.selectedComps().map(c => c.id) }); });
+    await pg.waitForTimeout(400);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, s = a.circuit.sweep, r = a.ui.pw.triBoxes(s && s.tr);
+      if (!s || r.err || r.boxes.length !== 2) return 'boxes: ' + JSON.stringify(r).slice(0, 200);
+      return /2[.,]56 kW/.test(r.boxes[0].sum) && /50[.,]0 Ω/.test(r.boxes[1].sum) ? '' : 'values: ' + r.boxes.map(b => b.sum).join(' | ');
+    });
+    if (bad) throw new Error(bad);
+  }, 'body'],
   // the phasor diagram: a three-phase load (its simple voltages at 0°, −120°, 120°, its currents φ behind them)
   // (the flow of an electrotechnics sheet: the active power, P of each resistor along its line, none in the neutral)
   ['power flow, unbalanced star', async (pg) => {
@@ -1240,57 +1282,107 @@ const SCREENS = [
     r = await flow({ c: base.concat([['ground', '', 20, 5, 0]]), w: [[[0, -1], [0, -4], [10, -4]], [[14, -4], [20, -4]], [[0, 3], [0, 5]]] });
     if (!r || r.moving) throw new Error('open circuit: ' + (r ? r.moving + ' moving segments' : 'no flow'));
   }, '#stage'],
+  // the phasors: a view of the window of the plots, one for each curve. As the person does it: the load, the
+  // oscilloscope button, its three voltages; again, its three currents
   ['power phasors, three-phase load', async (pg) => {
-    await power(pg, THREE); await settle(pg); await select(pg, 'Z1');
-    await pg.evaluate(() => DCS.app.ui.showTab('phasor', true));
+    await power(pg, THREE); await settle(pg);
+    for (const g of ['V1 V2 V3', 'I1 I2 I3']) {
+      await select(pg, 'Z1'); await pg.evaluate(() => DCS.app.ui.update());
+      await click(pg, '#selbar [data-act=tplot]'); await pg.waitForTimeout(200);
+      const ok = await pg.evaluate((g) => { const b = [...document.querySelectorAll('.swmenu button')].find(x => x.textContent.replace(/\s+/g, ' ').trim().startsWith(g)); if (b) b.click(); return !!b; }, g);
+      if (!ok) throw new Error('no « ' + g + ' » in the menu of the oscilloscope');
+      await pg.waitForTimeout(300);
+    }
+    await pg.evaluate(() => { const b = DCS.app.ui.sweep.win.querySelector('[data-pv=p]'); if (!b.classList.contains('on')) b.click(); });
+    await pg.waitForTimeout(400);
     const bad = await pg.evaluate(() => {
-      const L = DCS.phasor.list(DCS.app), e = L.ents.find(x => x.name === 'Z1'), out = [];
-      if (!e) return 'Z1 not drawn (' + L.from + ')';
-      const deg = (z) => Math.atan2(z.im, z.re) * 180 / Math.PI, q = (k) => e.qs.find(x => x.q === k);
-      const want = { V1: 0, V2: -120, V3: 120, I1: -36.87, I2: -156.87, I3: 83.13 };
-      for (const k in want) { const x = q(k); if (!x || !x.on || Math.abs(((deg(x.z) - want[k] + 540) % 360) - 180) > 0.15) out.push(k + ' ∠' + (x && deg(x.z))); }
-      if (!document.querySelector('#pane-phasor svg.ph-svg line[marker-end]')) out.push('no diagram');
+      const a = DCS.app, w = a.ui.sweep.win, M = a.ui.sweep.phasors, out = [];
+      if (!M || M.items.length !== 6) return 'phasors: ' + (M && M.items.length) + ' ' + JSON.stringify(a.circuit.sweep);
+      const want = { V_1: 0, V_2: -120, V_3: 120, I_1: -36.87, I_2: -156.87, I_3: 83.13 };
+      for (const k in want) { const x = M.items.find(it => it.short === k); if (!x || Math.abs(((x.deg - want[k] + 540) % 360) - 180) > 0.15) out.push(k + ' ∠' + (x && x.deg)); }
+      const cv = w.querySelector('.sw-p canvas');
+      if (w.querySelector('.sw-p').hidden || !(cv.width > 0)) out.push('no diagram');
+      if (!/∠/.test(w.querySelector('.sw-legend').textContent)) out.push('no angle in the legend');
       return out.join('; ');
     });
     if (bad) throw new Error(bad);
-  }, '#side'],
-  // topographic: three loose resistors in star, the neutral open: their star point leaves the neutral (0)
-  ['power phasors, unbalanced star topographic', async (pg) => {
+  }, 'body'],
+  // chained: three loose resistors in star, the neutral open: their star point leaves the neutral (0)
+  ['power phasors, unbalanced star chained', async (pg) => {
     await pg.evaluate(() => DCS.app.loadCircuit(DCS.examples.get('pwunbal'), { fit: true })); await settle(pg);
     await pg.evaluate(() => { const a = DCS.app, s = a.circuit.comps.find(c => c.type === 'switch'); a.checkpoint(); s.props.closed = false; a.commit(); });
     for (let k = 0; k < 40 && !(await pg.evaluate(() => !!DCS.app.pw && DCS.app.pw.ver > 0 && !DCS.app.circuit.comps.find(c => c.type === 'switch').props.closed)); k++) await pg.waitForTimeout(100);
     await pg.waitForTimeout(300);
-    await pg.evaluate(() => { const a = DCS.app; a.select(a.circuit.comps.filter(c => c.type === 'resistor').map(c => c.id)); a.ui.showTab('phasor', true); });
-    await pg.evaluate(() => document.querySelector('#pane-phasor [data-phm=t]').click());
+    await pg.evaluate(() => { const a = DCS.app; a.circuit.sweep = { x: null, t: 1, pv: 'p', ys: a.circuit.comps.filter(c => c.type === 'resistor').map((c, k) => ({ id: c.id, q: 'v', c: k })) }; a.circuitChanged(); });
+    await pg.waitForTimeout(400);
+    await click(pg, '.swmon [data-phm=t]'); await pg.waitForTimeout(300);
     const bad = await pg.evaluate(() => {
-      const a = DCS.app, L = DCS.phasor.list(a);
-      if (a.circuit.phasor && a.circuit.phasor.m !== 't') return 'not topographic';
-      const rs = L.ents.filter(e => e.c && e.c.type === 'resistor');
-      if (rs.length !== 3) return rs.length + ' resistors drawn';
+      const a = DCS.app, M = a.ui.sweep.phasors;
+      if (a.circuit.sweep.pm !== 't') return 'not chained';
+      if (!M || M.items.length !== 3) return (M && M.items.length) + ' voltages drawn';
       // (each voltage from the star point to its line, or the other way: one end common to the three, not 0)
-      const ends = rs.map(e => { const q = e.qs.find(x => x.q === 'V'); return [q.a, q.b]; });
+      const ends = M.items.map(it => [it.a, it.b]);
+      if (ends.some(e => !e[0] || !e[1])) return 'a voltage without its two ends';
       const same = (p, r) => Math.hypot(p.re - r.re, p.im - r.im) < 1e-6 * 230;
       const star = [0, 1].map(j => ends[0][j]).find(p => ends.every(e => same(e[0], p) || same(e[1], p)));
       if (!star) return 'no common star point';
       return Math.hypot(star.re, star.im) > 10 ? '' : 'star point on the neutral: ' + Math.hypot(star.re, star.im);
     });
     if (bad) throw new Error(bad);
-  }, '#side'],
-  // what the diagram shows is kept with the circuit (a share link too)
+  }, 'body'],
+  // the views are kept with the circuit (a share link too); an older file, with the list of the tab there was
+  // (circuit.phasor), opens with those phasors in the window of the plots
   ['power phasors, kept in a link', async (pg) => {
-    await power(pg, THREE); await settle(pg); await select(pg, 'Z1');
-    await pg.evaluate(() => DCS.app.ui.showTab('phasor', true));
-    await pg.evaluate(() => [...document.querySelectorAll('#pane-phasor .btnrow button')].find(b => b.classList.contains('primary')).click());
-    await pg.evaluate(() => { const b = [...document.querySelectorAll('#pane-phasor [data-phq]')].find(x => x.dataset.phq.endsWith('|U12')); b.click(); });
+    await power(pg, THREE); await settle(pg);
     const bad = await pg.evaluate(async () => {
-      const a = DCS.app, ph = a.circuit.phasor;
-      if (!ph || !ph.it || ph.it.length !== 1 || !ph.it[0].q.includes('U12')) return 'not kept: ' + JSON.stringify(ph);
+      const a = DCS.app, id = (n) => a.circuit.comps.find(c => c.name === n).id;
+      a.circuit.sweep = { x: null, t: 1, pv: 'pr', pm: 't', pn: 1, tr: [id('Z1')], ys: [{ id: id('Z1'), q: 'U12', c: 0, r: 1 }, { id: id('Z1'), q: 'I1', c: 1 }] };
+      a.circuitChanged();
       const ok = await a.openShared(await a.shareLink());
-      const p2 = a.circuit.phasor, z = a.circuit.comps.find(c => c.name === 'Z1');
-      return ok && p2 && p2.it && p2.it[0].id === z.id && p2.it[0].q.includes('U12') ? '' : 'link: ' + JSON.stringify(p2);
+      const s = a.circuit.sweep, z = a.circuit.comps.find(c => c.name === 'Z1');
+      if (!ok || !s || s.pv !== 'pr' || s.pm !== 't' || !s.pn || !s.ys[0].r || s.ys[0].q !== 'U12' || s.ys[0].id !== z.id || !s.tr || s.tr[0] !== z.id) return 'link: ' + JSON.stringify(s);
+      const c = JSON.parse(JSON.stringify(a.circuit)); delete c.sweep;
+      c.phasor = { it: [{ id: z.id, q: ['V1', 'U12'] }, { id: id('G1') }], m: 't', ref: [z.id, 'U12'] };
+      a.loadCircuit(c, { fit: true });
+      const s2 = a.circuit.sweep;
+      return s2 && s2.pv === 'p' && s2.pm === 't' && s2.ys.length === 8 && s2.ys[1].q === 'U12' && s2.ys[1].r && !a.circuit.phasor ? '' : 'older file: ' + JSON.stringify(s2);
     });
     if (bad) throw new Error(bad);
-  }, '#side'],
+  }, 'body'],
+  // the three views of the window of the plots: together where there is room, one at a time on a phone
+  ['power views, curves and phasors', async (pg) => { await power(pg, RLAC); await settle(pg); await views(pg, 'tp'); }, 'body'],
+  ['power views, phasors chained', async (pg) => { await power(pg, RLAC); await settle(pg); await views(pg, 'p', { pm: 't' }); }, 'body'],
+  ['power views, triangles', async (pg) => { await power(pg, RLAC); await settle(pg); await views(pg, 'r'); }, 'body'],
+  ['power views, all three', async (pg) => { await power(pg, RLAC); await settle(pg); await views(pg, 'tpr'); }, 'body'],
+  ['power views, three-phase', async (pg) => { await power(pg, THREE); await settle(pg); await views(pg, 'tp'); }, 'body'],
+  ['power views, under the circuit', async (pg) => {
+    await pg.evaluate(() => DCS.app.LS.set('dcs.plotPos', 'bottom'));
+    await power(pg, THREE); await settle(pg); await views(pg, 'tpr');
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.LS.set('dcs.plotPos', ''); localStorage.removeItem('dcs.plotPos'); }); }],
+  // (no plot yet: a button of the layout opens the views, with the voltage and the current of the source)
+  ['power views, opened by a layout button', async (pg) => {
+    await power(pg, RLAC); await settle(pg);
+    await pg.evaluate(() => DCS.app.ui.setLayout(DCS.app.ui.plotPos() === 'float' ? 'side' : DCS.app.ui.plotPos()));
+    await pg.waitForTimeout(400);
+    const bad = await pg.evaluate(() => { const a = DCS.app, s = a.circuit.sweep, v = a.circuit.comps.find(c => c.name === 'V1'); return s && s.ys.length === 2 && s.ys.every(y => y.id === v.id) && !a.ui.sweep.win.hidden ? '' : 'not opened: ' + JSON.stringify(s); });
+    if (bad) throw new Error(bad);
+  }, 'body'],
+  ['power views, the phasors rotate', async (pg) => {
+    await power(pg, RLAC); await settle(pg); await views(pg, 'p');
+    await click(pg, '.swmon .sw-spin'); await pg.waitForTimeout(500);
+    const on = await pg.evaluate(() => document.querySelector('.swmon .sw-spin').classList.contains('on'));
+    await click(pg, '.swmon .sw-spin'); await pg.waitForTimeout(200);
+    const off = await pg.evaluate(() => !document.querySelector('.swmon .sw-spin').classList.contains('on'));
+    if (!on || !off) throw new Error('rotating: ' + on + ', stopped: ' + off);
+  }, 'body'],
+  // (the pictures of the plots hold the phasors and the triangles shown)
+  ['power views, in the pictures', async (pg) => {
+    await power(pg, RLAC); await settle(pg);
+    const pic = () => pg.evaluate(() => { const u = DCS.app.ui, p = u.plotPicture('svg'), s = p.text || p; return [u.plotSpecs().map(q => q.kind || 't').join(), /^<svg/.test(s), /∠/.test(s), /cos φ/.test(s)]; });
+    await views(pg, 'p'); const a = await pic();
+    await views(pg, 'r'); const b = await pic();
+    if (!/ph/.test(a[0]) || !a[1] || !a[2] || !/tri/.test(b[0]) || !b[1] || !b[3]) throw new Error('phasors: ' + JSON.stringify(a) + ', triangles: ' + JSON.stringify(b));
+  }, 'body'],
   // the motor behind a line R–L: the same power, more current (the app solves again with the voltage it has)
   ['power motor behind a line', async (pg) => {
     await power(pg, MOTLINE); await settle(pg);
@@ -1525,6 +1617,14 @@ const LEDS = { c: [['src3', 'G1', 0, 0, 0], ['nlload', 'Z1', 18, 4, 1, { preset:
     [[14, -15], [16, -15], [16, -4]], [[14, -14], [20, -14], [20, -2]], [[14, -13], [24, -13], [24, 0]]] };
 const power = (pg, spec, ac) => pg.evaluate(([spec, ac]) => { const a = DCS.app; a.loadCircuit(Object.assign(DCS.examples.make(spec), { kind: 'power', ac: ac || { f: 50, V: 230, U: 400 } }), { fit: true }); a.ui.syncControls(); }, [spec, ac]);
 const settle = async (pg) => { for (let k = 0; k < 40 && !(await pg.evaluate(() => !!DCS.app.pw)); k++) await pg.waitForTimeout(100); };
+// the window of the plots of an electrotechnics sheet on these views (pv: letters of « tpr »), with the voltages and
+// the current of the circuit R–L, or the voltages and the currents of the three-phase load
+const views = async (pg, pv, more) => {
+  await pg.evaluate(([pv, more]) => { const a = DCS.app, three = a.circuit.comps.find(c => c.type === 'load3'), id = (n) => a.circuit.comps.find(c => c.name === n).id;
+    const ys = three ? ['V1', 'V2', 'V3', 'I1', 'I2', 'I3'].map((q, k) => ({ id: three.id, q, c: k })) : [{ id: id('V1'), q: 'v', c: 0 }, { id: id('R1'), q: 'v', c: 1 }, { id: id('L1'), q: 'v', c: 2 }, { id: id('V1'), q: 'i', c: 3 }];
+    a.circuit.sweep = Object.assign({ x: null, t: 1, pv, ys }, more || {}); a.circuitChanged(); }, [pv, more || null]);
+  await pg.waitForTimeout(500);
+};
 
 const IMPULSE = { c: [['isource', 'I1', 0, 5, 3, { I: 1e-3, wave: 'square', lo: -1e-3, duty: 50, f: 50 }], ['inductor', 'L1', 8, 5, 1, { L: 0.82 }], ['ground', '', 4, 9, 0]],
   w: [[[0, 3], [0, 2], [8, 2], [8, 3]], [[0, 7], [0, 9], [8, 9], [8, 7]]], sw: { y: [['L1', 'v'], ['L1', 'i']], t: 1 }, sim: { ss: 1 } };

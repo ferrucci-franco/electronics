@@ -906,7 +906,7 @@
   };
   app.portFromComp = function (c) {
     // (an electrotechnics sheet: the triangles of that element)
-    if (app.power()) { app.thev = null; app.port = null; app.select([c.id]); app.setTool('select'); app.ui.showTab('thev', true); app.requestRender(); return; }
+    if (app.power()) { app.thev = null; app.port = null; app.select([c.id]); app.setTool('select'); app.ui.sweep.openView('r', { tr: [c.id] }); app.requestRender(); return; }
     app.thev = { loadId: c.id };
     app.circuitChanged();
     app.setTool('select');
@@ -919,7 +919,8 @@
     if (app.thev.b) {
       app.circuitChanged();
       app.setTool('select');
-      app.ui.showTab('thev', true);
+      // (an electrotechnics sheet: the wattmeter A–B, in the Triangles view of the plots)
+      if (app.power()) app.ui.sweep.openView('r', { tr: 'ab' }); else app.ui.showTab('thev', true);
     } else {
       app.hint(app.t(app.power() ? 'tri_pickB' : 'thev_pickB'));
       app.ui.update();
@@ -1637,6 +1638,43 @@
   /** A Text block changed: nothing to solve again; it is kept, and the history buttons follow. */
   app.notesChanged = function () { save(); if (app.ui) app.ui.updateHistory(); app.requestRender(); };
   app.saveSettings = function () { LS.set('dcs.settings', JSON.stringify(app.settings)); };
+  /* An older file, or an older link, of an electrotechnics sheet: its phasor diagram had a tab of its own, with its
+   * own list (circuit.phasor = { it: [{ id, q: ['V', 'I', 'V1', 'U12'…] } | { n: [x, y] }], m: 't', nophi, ref }).
+   * Now a view of the window of the plots: its quantities join the list of the curves. */
+  function phasorToSweep(sw, ph, comps) {
+    const s = sw && Array.isArray(sw.ys) ? Object.assign({}, sw, { ys: sw.ys.filter(y => y).map(y => Object.assign({}, y)) }) : { x: null, ys: [], t: 1, fresh: 1 };
+    if (s.x || s.pv) return sw;
+    const by = new Map(comps.map(c => [c.id, c])), start = s.ys.length;
+    const used = new Set(s.ys.map(y => y.c));
+    const add = (y) => {
+      let o = s.ys.find(q => (y.n && Array.isArray(q.n) && q.n[0] === y.n[0] && q.n[1] === y.n[1]) || (y.id && q.id === y.id && q.q === y.q));
+      if (!o) { let c = 0; while (used.has(c)) c++; used.add(c); y.c = c % 8; s.ys.push(o = y); }
+      return o;
+    };
+    const qOf = (q) => (q === 'V' ? 'v' : q === 'I' ? 'i' : q);
+    const three = (c) => c.type === 'src3' || c.type === 'load3' || c.type === 'bank3' || c.type === 'motor';
+    for (const it of Array.isArray(ph.it) ? ph.it : []) {
+      if (!it) continue;
+      if (Array.isArray(it.n)) { if (isFinite(it.n[0]) && isFinite(it.n[1])) add({ n: [Math.round(it.n[0]), Math.round(it.n[1])] }); continue; }
+      const c = by.get(String(it.id));
+      if (!c) continue;
+      const qs = Array.isArray(it.q) ? it.q.filter(q => typeof q === 'string')
+        : three(c) ? (c.props && c.props.conn === 'D' ? ['U12', 'U23', 'U31'] : ['V1', 'V2', 'V3']).concat(['I1', 'I2', 'I3'])
+        : c.type === 'voltmeter' ? ['V'] : c.type === 'ammeter' ? ['I'] : ['V', 'I'];
+      for (const q of qs) add({ id: c.id, q: qOf(q) });
+    }
+    if (s.ys.length === start && s.fresh) return sw;   // (nothing was pinned: no window to open)
+    delete s.fresh;
+    s.t = 1; s.pv = start ? 'tp' : 'p';
+    if (ph.m === 't') s.pm = 't';
+    if (ph.nophi) s.pn = 1;
+    if (Array.isArray(ph.ref) && typeof ph.ref[0] === 'string') {
+      const m = /^n:(-?\d+),(-?\d+)$/.exec(ph.ref[0]);
+      const r = s.ys.find(y => (m ? Array.isArray(y.n) && y.n[0] === +m[1] && y.n[1] === +m[2] : y.id === ph.ref[0] && y.q === qOf(String(ph.ref[1]))));
+      if (r) r.r = 1;
+    }
+    return s;
+  }
   app.loadCircuit = function (circuit, opts) {
     opts = opts || {};
     if (!circuit || !Array.isArray(circuit.comps) || !Array.isArray(circuit.wires)) throw new Error('bad');
@@ -1672,15 +1710,29 @@
     // Text blocks (js/notes.js): notes that explain the circuit; the solver never sees them. On half a grid step.
     { const ns = root.TextNote ? root.TextNote.cleanList(circuit.notes, (v) => Math.round(v * 2) / 2) : []; if (ns.length) clean.notes = ns; }
     // the DC sweep (what is plotted against what)
-    const sw = circuit.sweep;
+    // (older files of an electrotechnics sheet: the phasors had a tab and a list of their own, circuit.phasor)
+    const pow = clean.kind === 'power';
+    const sw = pow && circuit.phasor && typeof circuit.phasor === 'object' ? phasorToSweep(circuit.sweep, circuit.phasor, clean.comps) : circuit.sweep;
     if (sw && Array.isArray(sw.ys)) {
       const ids = new Set(clean.comps.map(c => c.id));
       // (a node: a point of it; a component: one of its quantities; a wire: its current, wi = the piece read)
       const isWi = (y) => Array.isArray(y.wi) && y.wi.length === 4 && y.wi.every(v => isFinite(v));
-      const ys = sw.ys.filter(y => y && ((Array.isArray(y.n) && isFinite(y.n[0]) && isFinite(y.n[1])) || isWi(y) || (ids.has(String(y.id)) && typeof y.q === 'string'))).slice(0, 8)
-        .map((y, k) => Object.assign(y.n ? { n: [Math.round(y.n[0]), Math.round(y.n[1])] } : isWi(y) ? Object.assign({ wi: y.wi.map(v => Math.round(v)), nm: /^W\d{1,2}$/.test(y.nm) ? y.nm : 'W' + (k + 1) }, y.q === 'p' ? { q: 'p' } : {}) : { id: String(y.id), q: y.q }, { c: isFinite(y.c) ? Math.abs(Math.round(y.c)) % 8 : k }));
+      const ys = sw.ys.filter(y => y && ((Array.isArray(y.n) && isFinite(y.n[0]) && isFinite(y.n[1])) || isWi(y) || (ids.has(String(y.id)) && typeof y.q === 'string'))).slice(0, pow ? 18 : 8)
+        .map((y, k) => Object.assign(y.n ? { n: [Math.round(y.n[0]), Math.round(y.n[1])] } : isWi(y) ? Object.assign({ wi: y.wi.map(v => Math.round(v)), nm: /^W\d{1,2}$/.test(y.nm) ? y.nm : 'W' + (k + 1) }, y.q === 'p' ? { q: 'p' } : {}) : { id: String(y.id), q: y.q }, { c: isFinite(y.c) ? Math.abs(Math.round(y.c)) % 8 : k % 8 }));
+      // the views of an electrotechnics sheet (js/sweep.js): which of them (t, p, r), the phasors chained or not, with
+      // their arcs φ or not, the one that gives the reference of the angles, the triangles of what
+      const pv = pow && typeof sw.pv === 'string' && /^[tpr]{1,3}$/.test(sw.pv) ? sw.pv : '';
+      if (pv) { const k = sw.ys.findIndex(y => y && y.r); const y = k >= 0 && ys.find(o => (o.id && o.id === String(sw.ys[k].id) && o.q === sw.ys[k].q) || (o.n && Array.isArray(sw.ys[k].n) && o.n[0] === Math.round(sw.ys[k].n[0]) && o.n[1] === Math.round(sw.ys[k].n[1]))); if (y) y.r = 1; }
       const x = sw.x && ids.has(String(sw.x.id)) && typeof sw.x.key === 'string' && isFinite(sw.x.from) && isFinite(sw.x.to) ? { id: String(sw.x.id), key: sw.x.key, from: +sw.x.from, to: +sw.x.to, log: !!sw.x.log } : null;
-      if (ys.length) clean.sweep = { x, ys };
+      if (ys.length || pv) clean.sweep = { x: ys.length ? x : null, ys };
+      if (pv) {
+        clean.sweep.pv = pv; clean.sweep.t = 1;
+        if (sw.pm === 't') clean.sweep.pm = 't';
+        if (sw.pn) clean.sweep.pn = 1;
+        if (sw.tr === 'ab') clean.sweep.tr = 'ab';
+        else if (Array.isArray(sw.tr)) { const a = sw.tr.map(String).filter(id => ids.has(id)).slice(0, 24); if (a.length) clean.sweep.tr = a; }
+        if (sw.off) clean.sweep.off = 1;
+      }
       if (ys.length && sw.off) clean.sweep.off = 1;   // (closed: kept, not shown)
       if (ys.length && sw.t) clean.sweep.t = 1;   // the plot against time
       if (ys.length && (sw.lv === true || sw.lv === false)) clean.sweep.lv = sw.lv;   // (its levels shown or not)
@@ -1690,20 +1742,6 @@
         if (vals.length) clean.sweep.f = { id: String(f.id), key: f.key, vals };
       }
       if (ys.length && (sw.z === '' || ids.has(String(sw.z)))) clean.sweep.z = String(sw.z);
-    }
-    // the phasor diagram of an electrotechnics sheet: what it draws, and how
-    const ph = circuit.phasor;
-    if (ph && typeof ph === 'object' && clean.kind === 'power') {
-      const ids = new Set(clean.comps.map(c => c.id));
-      const qs = (q) => (Array.isArray(q) ? q.filter(x => typeof x === 'string' && /^[A-Z][A-Z0-9]{0,2}$/.test(x)).slice(0, 12) : undefined);
-      const it = (Array.isArray(ph.it) ? ph.it : []).filter(x => x && (ids.has(String(x.id)) || (Array.isArray(x.n) && isFinite(x.n[0]) && isFinite(x.n[1])))).slice(0, 24)
-        .map(x => Object.assign(Array.isArray(x.n) ? { n: [Math.round(x.n[0]), Math.round(x.n[1])] } : { id: String(x.id) }, qs(x.q) ? { q: qs(x.q) } : {}));
-      const o = {};
-      if (it.length) o.it = it;
-      if (ph.m === 't') o.m = 't';
-      if (ph.nophi) o.nophi = 1;
-      if (Array.isArray(ph.ref) && typeof ph.ref[0] === 'string' && typeof ph.ref[1] === 'string' && ph.ref[0].length < 40) o.ref = [ph.ref[0], ph.ref[1].slice(0, 3)];
-      if (Object.keys(o).length) clean.phasor = o;
     }
     // the simulation in time: steady state instead of the transient, the length of time of a page
     if (circuit.sim && typeof circuit.sim === 'object') {
@@ -1743,6 +1781,8 @@
     if (sw && !sw.off) {   // (a plot that is closed stays out of the link)
       const ix = (id) => app.circuit.comps.findIndex(c => c.id === id);
       o.s = { x: sw.x ? [ix(sw.x.id), sw.x.key, sw.x.from, sw.x.to, sw.x.log ? 1 : 0] : null, y: sw.ys.map(y => (y.n ? [y.n[0], y.n[1], y.c] : y.wi ? ['w'].concat(y.wi, [y.nm, y.c], y.q === 'p' ? [1] : []) : [ix(y.id), y.q, y.c])) };
+      // the views of an electrotechnics sheet: [which, 1 = chained, 1 = no arc φ, the curve of the reference, the triangles of what]
+      if (sw.pv) { const r = sw.ys.findIndex(y => y.r); o.s.v = [sw.pv, sw.pm === 't' ? 1 : 0, sw.pn ? 1 : 0, r, sw.tr === 'ab' ? 'ab' : Array.isArray(sw.tr) ? sw.tr.map(ix).filter(k => k >= 0) : 0]; }
       if (sw.f) o.s.f = [ix(sw.f.id), sw.f.key, sw.f.vals];
       if (sw.z !== undefined) o.s.z = sw.z === '' ? -1 : ix(sw.z);
       if (sw.t) o.s.t = 1;
@@ -1751,13 +1791,6 @@
     if (app.circuit.sim) o.m = app.circuit.sim;
     // the Text blocks: [x, y, width, title, text, 0 when the circuit opens with the block folded]
     if (app.circuit.notes && app.circuit.notes.length) o.t = app.circuit.notes.map(n => [n.x, n.y, n.w, n.title, n.text].concat(n.open === false ? [0] : []));
-    // the phasor diagram, with the components by their place in the list
-    const ph = app.circuit.phasor;
-    if (ph) {
-      const ix = (id) => app.circuit.comps.findIndex(c => c.id === id);
-      const rk = (k) => (k.startsWith('n:') ? k : ix(k));
-      o.p = [(ph.it || []).map(x => (x.n ? ['n', x.n[0], x.n[1], x.q || null] : [ix(x.id), x.q || null])), ph.m === 't' ? 1 : 0, ph.nophi ? 1 : 0, ph.ref ? [rk(ph.ref[0]), ph.ref[1]] : null];
-    }
     if (app.circuit.kind) { o.k = app.circuit.kind; if (app.circuit.radix) o.x = app.circuit.radix; if (app.circuit.chrono) o.h = 1; }
     if (app.circuit.ac) o.a = [app.circuit.ac.f, app.circuit.ac.V, app.circuit.ac.U];
     return JSON.stringify(o);
@@ -1775,9 +1808,18 @@
       if (o.s.z !== undefined) out.sweep.z = o.s.z < 0 ? '' : id(o.s.z);
       if (o.s.t) out.sweep.t = 1;
       if (o.s.l === 0 || o.s.l === 1) out.sweep.lv = !!o.s.l;
+      if (Array.isArray(o.s.v) && typeof o.s.v[0] === 'string') {
+        const v = o.s.v;
+        out.sweep.pv = v[0];
+        if (v[1]) out.sweep.pm = 't';
+        if (v[2]) out.sweep.pn = 1;
+        if (v[3] >= 0 && out.sweep.ys[v[3]]) out.sweep.ys[v[3]].r = 1;
+        if (v[4] === 'ab') out.sweep.tr = 'ab'; else if (Array.isArray(v[4])) out.sweep.tr = v[4].map(id).filter(x => x);
+      }
     }
     if (o.m) out.sim = o.m;
     if (Array.isArray(o.t)) out.notes = o.t.filter(a => Array.isArray(a)).map((a, i) => Object.assign({ id: 'n' + (k + 1 + i), x: a[0], y: a[1], w: a[2], title: a[3], text: a[4] }, a[5] === 0 ? { open: false } : {}));
+    // (an older link: the phasor diagram of the tab there was; loadCircuit makes a view of the plots of it)
     if (Array.isArray(o.p)) {
       const id = (i) => (out.comps[i] ? out.comps[i].id : null);
       const q = (a) => (Array.isArray(a) ? { q: a } : {});

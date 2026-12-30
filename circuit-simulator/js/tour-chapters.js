@@ -459,47 +459,57 @@
       }
     },
     {
-      id: 'phasors', g: 'power', icon: '🧭', est: 30000,
-      t: say('Phasor diagram', 'Diagramme de Fresnel', 'Diagrama fasorial'),
-      d: say('The <b>Phasors</b> tab draws the fundamentals of what is selected: V and I of an element, the voltages and currents of a three-phase source or load, the voltage of a node. ＋ keeps them in the diagram; each quantity is a chip that shows or hides it. <b>Topographic</b>: each voltage between the potentials of its two points, so the voltages of a loop close up and the star point of an unbalanced load leaves the neutral.', 'L’onglet <b>Phaseurs</b> trace les fondamentaux de ce qui est sélectionné : V et I d’un élément, les tensions et courants d’une source ou d’une charge triphasée, la tension d’un nœud. ＋ les garde dans le diagramme ; chaque grandeur est une pastille qui l’affiche ou la cache. <b>Topographique</b> : chaque tension entre les potentiels de ses deux points ; les tensions d’une maille se referment et le point neutre d’une charge déséquilibrée quitte le neutre.', 'La pestaña <b>Fasores</b> dibuja las fundamentales de lo seleccionado: V e I de un elemento, las tensiones y corrientes de una fuente o carga trifásica, la tensión de un nodo. ＋ las conserva en el diagrama; cada magnitud es una ficha que la muestra u oculta. <b>Topográfico</b>: cada tensión entre los potenciales de sus dos puntos; las tensiones de una malla se cierran y el centro de estrella de una carga desequilibrada se aleja del neutro.'),
+      id: 'phasors', g: 'power', icon: '🧭', est: 32000,
+      t: say('Curves, phasors and triangles', 'Courbes, phaseurs et triangles', 'Curvas, fasores y triángulos'),
+      d: say('On an <b>AC power</b> sheet the window of the plots has three views: <b>Time</b>, <b>Phasors</b> and <b>Triangles</b>. Each curve is also a phasor, in the same colour, with its RMS value and its angle. <b>Rotate</b> shows where a sine comes from; <b>Chained</b> draws each voltage between the potentials of its two ends; the triangles are those of the powers and of the impedances.',
+        'Sur une feuille <b>Électrotechnique</b> la fenêtre des tracés a trois vues : <b>Temporel</b>, <b>Phaseurs</b> et <b>Triangles</b>. Chaque courbe est aussi un phaseur, de la même couleur, avec sa valeur efficace et son angle. <b>Tourner</b> montre d’où vient une sinusoïde ; <b>Enchaînés</b> trace chaque tension entre les potentiels de ses deux extrémités ; les triangles sont ceux des puissances et des impédances.',
+        'En una hoja de <b>Electrotecnia</b> la ventana de gráficos tiene tres vistas: <b>Temporal</b>, <b>Fasores</b> y <b>Triángulos</b>. Cada curva es también un fasor, del mismo color, con su valor eficaz y su ángulo. <b>Girar</b> muestra de dónde sale una senoide; <b>Encadenados</b> dibuja cada tensión entre los potenciales de sus dos extremos; los triángulos son los de potencias y de impedancias.'),
       setup(d) { d.load('pwunbal'); },
       async run(d) {
-        const diagram = async (scale, ms) => {
-          const sv = d.$('#pane-phasor svg.ph-svg');
-          if (sv) { await d.scrollTo(sv); await d.cam(sv, scale); }
-          await d.wait(ms);
-          await d.cam(null);
-        };
+        const look = async (sel, scale, ms) => { const e = d.$(sel); if (e && !e.hidden) { await d.scrollTo(e); await d.cam(e, scale); } await d.wait(ms); await d.cam(null); };
+        // (a phone shows one view at a time)
+        const view = async (v) => { const b = d.$('.swmon [data-pv="' + v + '"]'); if (b && !b.classList.contains('on')) { await d.tap(b); await d.wait(500); } };
         await d.camCircuit(d.mt(1.2, 1), 1.5);
-        d.say(say('Phasors tab: with nothing selected, the sources', 'Onglet Phaseurs : sans sélection, les sources', 'Pestaña Fasores: sin selección, las fuentes'));
-        await d.panel('phasor'); await d.wait(300);
-        await diagram(1.25, 2600);
-        // three resistors, kept one after the other
+        // three resistors, the voltage and the current of each
         let first = true;
         for (const r of ['R1', 'R2', 'R3']) {
-          await d.closePanel();
-          if (first) await d.camCircuit(d.mt(1.2, 1), 1.5);
-          d.say(first ? say('Select R1: its V and its I', 'Sélectionnez R1 : sa V et son I', 'Seleccione R1: su V y su I') : say('＋ keeps each one: ' + r, '＋ garde chacune : ' + r, '＋ conserva cada una: ' + r));
+          d.say(first ? say('Select R1, oscilloscope button: V and I', 'Sélectionnez R1, bouton oscilloscope : V et I', 'Seleccione R1, botón osciloscopio: V e I') : say('The same for ' + r, 'De même pour ' + r, 'Lo mismo con ' + r));
           await d.tap({ c: r }); await d.wait(350);
-          await d.panel('phasor'); await d.wait(300);
-          if (first) { await diagram(1.25, 1800); d.say(say('＋ keeps it in the diagram', '＋ la garde dans le diagramme', '＋ la conserva en el diagrama')); }
-          await d.scrollUp('#pane-phasor .phcard', 300);
-          await d.tap('#pane-phasor .btnrow .primary'); await d.wait(first ? 900 : 500);
+          await d.tap('#selbar [data-act="tplot"]'); await d.wait(450);
+          const m = d.$('.swmenu button');
+          if (m) await d.tap(m);
+          await d.wait(first ? 1100 : 600);
+          if (first) { await d.cam(null); await view('p'); d.say(say('Each curve is also a phasor, in its colour', 'Chaque courbe est aussi un phaseur, de sa couleur', 'Cada curva es también un fasor, de su color')); await look('.swmon', 1.05, 2400); await d.camCircuit(d.mt(1.2, 1), 1.5); }
           first = false;
         }
-        d.say(say('With the neutral: three voltages of 230 V', 'Avec le neutre : trois tensions de 230 V', 'Con el neutro: tres tensiones de 230 V'));
-        await diagram(1.25, 2400);
+        await d.cam(null);
+        // (the window is small here: the curves are put away, the phasors take their room)
+        const tb = d.$('.swmon [data-pv="t"]'), pb = d.$('.swmon [data-pv="p"]');
+        if (tb && pb && tb.classList.contains('on') && pb.classList.contains('on')) {
+          d.say(say('Each view is shown or hidden with its button', 'Chaque vue s’affiche ou se masque avec son bouton', 'Cada vista se muestra u oculta con su botón'));
+          await d.tap(tb); await d.wait(900);
+        }
+        d.say(say('With the neutral: three voltages of 230 V, 120° apart', 'Avec le neutre : trois tensions de 230 V, à 120°', 'Con el neutro: tres tensiones de 230 V, a 120°'));
+        await look('.swmon .sw-p', 1.15, 2400);
+        const sp = d.$('.swmon .sw-spin');
+        if (sp && !sp.hidden) {
+          d.say(say('Rotate: the height of each tip follows its curve', 'Tourner : la hauteur de chaque pointe suit sa courbe', 'Girar: la altura de cada punta sigue su curva'));
+          await d.tap(sp); await d.wait(3600);
+          await d.tap(sp); await d.wait(300);
+        }
         // the neutral cut: the star point moves
-        await d.closePanel();
         await d.camCircuit(d.mt(1.2, 1), 1.5);
         d.say(say('Open S1: the neutral is cut', 'Ouvrez S1 : le neutre est coupé', 'Abra S1: se corta el neutro'));
         await d.tap({ c: 'S1' }); await d.wait(450);
         await d.tap({ c: 'S1' }); await d.wait(1500);
-        await d.panel('phasor'); await d.wait(300);
-        d.say(say('Topographic: the star point leaves the neutral (0); V of S1 is that shift', 'Topographique : le point étoile quitte le neutre (0) ; la V de S1 est ce décalage', 'Topográfico: el centro de estrella se aleja del neutro (0); la V de S1 es ese corrimiento'));
-        await d.scrollUp('#pane-phasor .phcard', 300);
-        await d.tap('#pane-phasor [data-phm="t"]'); await d.wait(500);
-        await diagram(1.3, 3200);
+        await d.cam(null);
+        d.say(say('Chained: the star point leaves the neutral (0)', 'Enchaînés : le point étoile quitte le neutre (0)', 'Encadenados: el centro de estrella se aleja del neutro (0)'));
+        const ch = d.$('.swmon [data-phm="t"]');
+        if (ch) { await d.tap(ch); await d.wait(500); }
+        await look('.swmon .sw-p', 1.15, 3000);
+        d.say(say('Triangles: P, Q and S of what the sources feed', 'Triangles : P, Q et S de ce qu’alimentent les sources', 'Triángulos: P, Q y S de lo que alimentan las fuentes'));
+        await view('r');
+        await look('.swmon .sw-r', 1.15, 2800);
       }
     },
     {

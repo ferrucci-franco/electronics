@@ -5,7 +5,7 @@
  *   analog            the circuit, its components, the values at the instant shown (nodes, V, I, P, the balance, the
  *                     time constants, the Thévenin equivalent when one is asked for), every plot that is open;
  *   digital           the circuit, its parts, the truth table, the signals, the chronogram;
- *   electrotechnics   the circuit, its parts, P Q S per element and per phase, the phasors, the oscilloscope.
+ *   electrotechnics   the circuit, its parts, P Q S per element and per phase, the plots shown (curves, phasors, triangles).
  *
  * The drawings are those of the app, on a canvas of their own at four pixels per point: what is on the screen is
  * what is printed. The tables are those of the panel (ui.panes), rewritten as the tables of a handout.
@@ -132,22 +132,17 @@
     if (!app.digital() && !app.power() && timed()) L.unshift({ html: `<p class="rp-sm">${esc(t('rp_at', instant()))}</p>`, keep: true });
     return [H2(t('rp_res'))].concat(L);
   }
-  /** The phasors of an electrotechnics sheet: the diagram and the values, as in their tab of the panel. */
-  function phasors() {
-    const app = A();
-    if (!app.power() || !app.pw || !ui().ph || (app.quizHidden && app.quizHidden())) return [];
-    const d = document.createElement('div');
-    try { ui().ph.render(d, true); } catch (e) { console.error('report', e); return []; }
-    const svg = d.querySelector('.ph-box svg'), out = fromPanel((b) => b.append(...d.childNodes), true).slice(0, 1);
-    if (!svg) return [];
-    svg.setAttribute('class', 'tri-svg');
-    out.unshift({ html: `<div class="rp-diag">${svg.outerHTML}</div>`, fig: esc(t('rp_figph')) });
-    return out;
-  }
-
   function curves() {
     const app = A(), out = [];
     for (const q of ui().plotSpecs ? ui().plotSpecs() : []) {
+      // (the phasors and the triangles of an electrotechnics sheet: they draw themselves, js/pview.js)
+      if (q.draw) {
+        const ph = q.kind === 'ph', w = ph ? 430 : W, h = ph ? 330 : 250, cv = sheet();
+        q.draw({ paper: PX, clientWidth: w, clientHeight: h, getContext: (k) => cv.getContext(k), get width() { return cv.width; }, set width(v) { cv.width = v; }, get height() { return cv.height; }, set height(v) { cv.height = v; } });
+        const leg = q.names.length ? `<div class="rp-leg">${q.names.map((n) => `<span><i style="background:${n.color}"></i>${sub(n.name)}</span>`).join('')}</div>` : '';
+        out.push({ html: `<div class="rp-pl">${leg}<div class="rp-diag">${img(cv, w, h)}</div></div>`, fig: esc(t(ph ? 'rp_figph' : 'rp_figtri')) });
+        continue;
+      }
       const nm = q.names.map((n) => sub(n.name)).join(', '), vs = q.vs === 't' ? '<i>t</i>' : sub(q.vs);
       const leg = q.names.length > 1 && !q.fam ? `<div class="rp-leg">${q.names.map((n) => `<span><i style="background:${n.color}"></i>${sub(n.name)}</span>`).join('')}</div>` : '';
       out.push({ html: `<div class="rp-pl">${leg}${plot(q.spec, W, 215)}</div>`, fig: t('rp_figvs', nm, vs) });
@@ -282,7 +277,7 @@
     if (head && head.title) put(el(`<h2 class="rp-name">${esc(title0)}</h2>`), true);
     const pic = circuit();
     if (pic) { add(H2(t('rp_circ'))); add({ html: `<div class="rp-diag">${pic}</div>`, fig: esc(timed() && !app.power() ? t('rp_figct', title0, instant()) : t('rp_figc', title0)) }); }
-    [components, results, phasors, curves, texts].forEach((f) => { let L = []; try { L = f(); } catch (e) { console.error('report', e); } L.forEach(add); });
+    [components, results, curves, texts].forEach((f) => { let L = []; try { L = f(); } catch (e) { console.error('report', e); } L.forEach(add); });
     if (o.ans) {
       // the answers: a section of this diagram, or pages of their own when several diagrams come before them
       const A2 = answers(o.ans);

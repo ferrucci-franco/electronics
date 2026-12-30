@@ -44,7 +44,7 @@
 
   /** The names over a plot: its curves when there are several (one alone is named by its axis), its shaded regions. */
   function legend(g, p) {
-    const col = DCS.render.colors(), L = (p.names.length > 1 ? p.names.map((q) => [q.name, q.color, 3]) : []).concat((p.spec.regions || []).filter((r, k, a) => r.label && a.findIndex((q) => q.label === r.label) === k).map((r) => [r.label, DCS.iv.regionColor(r, col), 10]));
+    const col = DCS.render.colors(), L = (p.names.length > 1 ? p.names.map((q) => [q.name, q.color, 3]) : []).concat(((p.spec && p.spec.regions) || []).filter((r, k, a) => r.label && a.findIndex((q) => q.label === r.label) === k).map((r) => [r.label, DCS.iv.regionColor(r, col), 10]));
     let x = DCS.iv.PAD.L;
     for (const [s, color, h] of L) {
       const wd = DCS.iv.subText(g, s, 0, 0, 'left', 12.5, 600, false);
@@ -54,20 +54,22 @@
     }
     return L.length > 0;
   }
-  const page = (g, P) => ({ clientWidth: W, clientHeight: H, paper: P, width: W * P, height: H * P, getContext: () => g });
+  const page = (g, P, h) => ({ clientWidth: W, clientHeight: h || H, paper: P, width: W * P, height: (h || H) * P, getContext: () => g });
+  // (a plot that draws itself, p.draw, with its own height p.h: the phasors and the triangles of js/pview.js)
+  const paint = (p, to) => { if (p.draw) p.draw(to); else DCS.iv.draw(to, p.spec, null); };
   /** All of them, one under the other: what `one` makes of each, and the height of the page. */
   function each(plots, one) {
     let y = PAD;
-    plots.forEach((p, k) => { p.spec = Object.assign({}, p.spec, { tight: false }); y += one(p, k, y) + PAD; });
+    plots.forEach((p, k) => { if (p.spec) p.spec = Object.assign({}, p.spec, { tight: false }); y += one(p, k, y) + PAD; });
     return y;
   }
   function svg(plots) {
     const parts = [];
     const h = each(plots, (p, k, y) => {
       const a = Svg('a' + k + '-'), b = Svg('b' + k + '-'), l = legend(a, p) ? LEG : 0;
-      DCS.iv.draw(page(b, 1), p.spec, null);
+      paint(p, page(b, 1, p.h));
       parts.push(`<g transform="translate(0 ${y})">\n${a.done()}\n<g transform="translate(0 ${l})">\n${b.done()}\n</g>\n</g>`);
-      return l + H;
+      return l + (p.h || H);
     });
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" font-family="${FONT}">\n<rect width="${W}" height="${h}" fill="#ffffff"/>\n${parts.join('\n')}\n</svg>\n`;
   }
@@ -78,10 +80,10 @@
       a.width = W * P; a.height = LEG * P;
       const g = a.getContext('2d'); g.scale(P, P);
       const l = legend(g, p) ? LEG : 0;
-      DCS.iv.draw({ clientWidth: W, clientHeight: H, paper: P, getContext: (q) => b.getContext(q), get width() { return b.width; }, set width(v) { b.width = v; }, get height() { return b.height; }, set height(v) { b.height = v; } }, p.spec, null);
+      paint(p, { clientWidth: W, clientHeight: p.h || H, paper: P, getContext: (q) => b.getContext(q), get width() { return b.width; }, set width(v) { b.width = v; }, get height() { return b.height; }, set height(v) { b.height = v; } });
       if (l) pics.push([a, y]);
       pics.push([b, y + l]);
-      return l + H;
+      return l + (p.h || H);
     });
     big.width = W * P; big.height = h * P;
     const g = big.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, big.width, big.height);
