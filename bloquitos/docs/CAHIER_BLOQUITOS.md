@@ -1132,7 +1132,7 @@ puntos para tracés y exportes.
   parámetro o una expresión. Es un evento de estado como los demás (`cx.zc` con dirección; el manejador pone `c.halt`), y el
   resultado lleva `res.stopped = { t, block }`. La píldora dice «Detenida en t = … s (bloque Stop)» y la pestaña Simulación
   tiene una fila que lleva al bloque. Si la condición ya se cumple en t = 0, no se simula nada. No es un error: el punto
-  queda verde. Los gráficos conservan el eje hasta la duración pedida, así se ve que la simulación se cortó antes.
+  queda verde, y el bloque Stop que cortó se dibuja en rojo (pedido de Franco). Los gráficos conservan el eje hasta la duración pedida, así se ve que la simulación se cortó antes.
 - **CSV** (`js/csv.js`): todas las señales, nombre y unidad en el encabezado. Con un barrido **[F]** (25/12/2026):
   todas las curvas de todas las corridas, una sola columna de tiempo, y cada columna con el valor del parámetro en
   su nombre: `k = 10 N/m.x [m]`. unditas lee lo que va antes del punto como un objeto, así que cada valor del

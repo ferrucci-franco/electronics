@@ -1066,10 +1066,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       const m = A.S.model, xb = m.blocks.find((b) => b.name === 'x'), full = A.run.res.t.length, s = A.addBlock('stop', { s: '0.2' }, xb.x + 60, xb.y + 250);
       A.edit('t', () => { m.wires.push({ from: [xb.id, 0], to: [s.id, 0], pts: [] }); }); await new Promise((r2) => setTimeout(r2, 700));
       const R = A.run.res, o = { pal: !!document.querySelector('[data-pal="stop"], [data-type="stop"]') || BQ.blocks.PALETTE.ops.some((q) => q[0] === 'stop'), t: R.stopped && R.stopped.t, n: [R.t.length < full / 3, !R.error, A.run.errors.length], stat: document.querySelector('#stat').textContent };
+      o.red = [document.querySelector(`.blk[data-b="${s.id}"]`).classList.contains('halt'), document.querySelectorAll('.blk.halt').length]; s.p.s = '5'; A.edit('t', () => {}); await new Promise((r2) => setTimeout(r2, 700)); o.red.push(document.querySelectorAll('.blk.halt').length, !A.run.res.stopped); s.p.s = '0.2'; A.edit('t', () => {}); await new Promise((r2) => setTimeout(r2, 700));
       A.select({ b: s.id }, { open: true }); await new Promise((r2) => setTimeout(r2, 200)); o.seg = [...document.querySelectorAll('#panel [data-bpo]')].map((x) => x.textContent).join('|');
       A.closeTab ? 0 : 0; return o;
     });
     ok('stop block: mass-spring stops when x passes 0.2 m (t ≈ 1.348 s); the pill says it and the panel names the signal', Math.abs(stp.t - 1.348) < 0.002 && stp.n.join() === 'true,true,0' && /Detenida en t = 1,348 s/.test(stp.stat) && /Detener si x > límite\|Detener si x < límite/.test(stp.seg) && stp.pal, stp);
+    ok('stop block: the one that ended the run is drawn in red, and only while it does', stp.red.join() === 'true,1,0,true', stp.red);
   }
   }
   if (part(4)) {   // ======== part 4 of 9

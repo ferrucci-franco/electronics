@@ -169,7 +169,7 @@
     let hb = '', ho = '';
     for (const b of m.blocks) {
       const g = G.get(b.id), err = run && run.blockErr.get(b.id), uw = run && run.unitWarn && run.unitWarn.has(b.id);
-      const cls = 'blk' + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : uw ? ' uw' : '') + (swBlocks.has(b.id) ? ' sw' : '') + ' t-' + b.type;
+      const cls = 'blk' + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : uw ? ' uw' : '') + (swBlocks.has(b.id) ? ' sw' : '') + (run && run.res && run.res.stopped && run.res.stopped.block === b.id ? ' halt' : '') + ' t-' + b.type;   // (halt: the Stop block that ended the run)
       hb += `<g class="${cls}" data-b="${b.id}" transform="translate(${b.x} ${b.y})"><rect class="bhit" x="-6" y="-6" width="${g.w + 12}" height="${g.h + 12}" rx="8"/>${D.shapeSVG(b, g, style)}${D.symbol(b, g, style, b.type === 'ifelse' && BQ.panel.ifNow ? BQ.panel.ifNow(b) : null)}</g>`;
       hb += D.portLabels(b, g);
       // name of the signal (and its value at the instant shown), above the block

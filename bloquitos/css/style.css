@@ -159,6 +159,7 @@ svg.diag{position:absolute; inset:0; width:100%; height:100%; display:block; tou
 rect.shape{stroke-linejoin:miter}   /* square corners (asked by Franco: no rounded blocks) */
 .blk.sw .shape{stroke:var(--sw)}
 .blk.err .shape{stroke:var(--err); stroke-width:2.4; fill:var(--err-bg)}
+.blk.halt .shape{stroke:var(--err); stroke-width:2.6; fill:var(--err-bg)} .blk.halt .btxt{fill:var(--err)}
 /* units that do not agree: yellow, and the simulation goes on (js/dims.js) */
 .blk.uw .shape{stroke:var(--warn); stroke-width:2.2; fill:var(--warn-bg)}
 .wauto{opacity:.62; font-style:italic}
