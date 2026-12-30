@@ -1326,6 +1326,73 @@
     }
   };
 
+  /* The frame of the app (the ☰ menu, the tabs, the bar of components, the plots, the keyboard, the exports): each
+   * text once, in the three languages, in the order en, fr, es. */
+  const FRAME = {
+    lay_bottom: ['Plots under the circuit', 'Tracés sous le circuit', 'Gráficos debajo del circuito'],
+    lay_side: ['Plots beside the circuit', 'Tracés à côté du circuit', 'Gráficos al lado del circuito'],
+    lay_panel: ['Panel of values and settings', 'Panneau des valeurs et des réglages', 'Panel de valores y ajustes'],
+    lay_hide: ['{what}: shown. Click to put it away', '{what} : affiché. Cliquer pour masquer', '{what}: a la vista. Clic para ocultar'],
+    lay_noplot: ['There is no plot yet: select a component and press the oscilloscope button.', 'Il n’y a pas encore de tracé : sélectionnez un composant et appuyez sur le bouton oscilloscope.', 'Todavía no hay ningún gráfico: seleccione un componente y toque el botón del osciloscopio.'],
+    lay_noplot_d: ['There is no plot yet: press « Chronogram », above the sheet.', 'Il n’y a pas encore de tracé : appuyez sur « Chronogramme », au-dessus de la feuille.', 'Todavía no hay ningún gráfico: toque «Cronograma», arriba de la hoja.'],
+    lay_noplot_p: ['This kind of sheet has no time plot: its triangles and phasors are in the panel.', 'Cette feuille n’a pas de tracé temporel : ses triangles et ses phaseurs sont dans le panneau.', 'Esta hoja no tiene gráficos en el tiempo: sus triángulos y fasores están en el panel.'],
+    dock_resize_h: ['Drag to change the height of the plots', 'Glisser pour changer la hauteur des tracés', 'Arrastrar para cambiar la altura de los gráficos'],
+    pal_name: ['Components', 'Composants', 'Componentes'],
+    pal_hide: ['Hide the bar of components', 'Masquer la barre des composants', 'Ocultar la barra de componentes'],
+    pal_show: ['Show the bar of components', 'Afficher la barre des composants', 'Mostrar la barra de componentes'],
+    m_tour: ['Guide', 'Guide', 'Guía'],
+    m_keys: ['Keyboard shortcuts', 'Raccourcis clavier', 'Atajos de teclado'],
+    m_new: ['New circuit', 'Nouveau circuit', 'Circuito nuevo'],
+    m_open: ['Open a file', 'Ouvrir un fichier', 'Abrir un archivo'],
+    m_save: ['Save the file', 'Enregistrer le fichier', 'Guardar el archivo'],
+    m_rename: ['Rename the circuit', 'Renommer le circuit', 'Renombrar el circuito'],
+    m_png: ['Image (PNG)', 'Image (PNG)', 'Imagen (PNG)'],
+    m_csv: ['Curves (CSV)', 'Courbes (CSV)', 'Curvas (CSV)'],
+    m_unditas: ['Open in unditas', 'Ouvrir dans unditas', 'Abrir en unditas'],
+    m_qr: ['Share (QR code)', 'Partager (code QR)', 'Compartir (código QR)'],
+    m_scan: ['Scan a QR code', 'Scanner un code QR', 'Escanear un código QR'],
+    m_link: ['Copy the link', 'Copier le lien', 'Copiar el enlace'],
+    m_report: ['Report (PDF)', 'Rapport (PDF)', 'Informe (PDF)'],
+    m_sym: ['Symbols', 'Symboles', 'Símbolos'],
+    m_names: ['Names of the components', 'Noms des composants', 'Nombres de los componentes'],
+    m_values: ['Values of the components', 'Valeurs des composants', 'Valores de los componentes'],
+    m_grid: ['Grid', 'Grille', 'Grilla'],
+    tab_m_rename: ['Rename', 'Renommer', 'Renombrar'],
+    tab_m_dup: ['Duplicate', 'Dupliquer', 'Duplicar'],
+    tab_m_close: ['Close', 'Fermer', 'Cerrar'],
+    tab_m_others: ['Close the others', 'Fermer les autres', 'Cerrar las otras'],
+    tab_m_all: ['Close all', 'Tout fermer', 'Cerrar todas'],
+    tab_copy: ['{name} (copy)', '{name} (copie)', '{name} (copia)'],
+    tab_tip: ['Double click: rename · right click: menu', 'Double-clic : renommer · clic droit : menu', 'Doble clic: cambiar el nombre · botón derecho: menú'],
+    tab_close_n: ['Close {n} circuit(s) that are not empty? They will no longer be in the browser. Save first (Menu) those you want to keep.', 'Fermer {n} circuit(s) non vide(s) ? Ils ne seront plus dans le navigateur. Enregistrez d’abord (Menu) ceux que vous voulez garder.', '¿Cerrar {n} circuito(s) no vacío(s)? Ya no estarán en el navegador. Guarde primero (Menú) los que quiera conservar.'],
+    k_note: ['These keys work on the circuit. They do nothing while you type in a field.', 'Ces touches agissent sur le circuit. Elles ne font rien pendant que vous écrivez dans un champ.', 'Estas teclas actúan sobre el circuito. No hacen nada mientras escribe en un campo.'],
+    k_take: ['Take a component (then click where it goes)', 'Prendre un composant (puis cliquer où il va)', 'Tomar un componente (y luego clic donde va)'],
+    k_work: ['Work on the circuit', 'Travailler sur le circuit', 'Trabajar en el circuito'],
+    k_view: ['See the circuit', 'Voir le circuit', 'Ver el circuito'],
+    key_space: ['Space', 'Espace', 'Espacio'], key_del: ['Del', 'Suppr', 'Supr'], key_esc: ['Esc', 'Échap', 'Esc'], key_shift: ['Shift', 'Maj', 'Mayús'], key_drag: ['drag', 'glisser', 'arrastrar'],
+    k_fit: ['see the whole circuit', 'voir tout le circuit', 'ver todo el circuito'],
+    k_pan: ['move the view', 'déplacer la vue', 'desplazar la vista'],
+    k_zoom: ['zoom in, zoom out', 'zoom avant, zoom arrière', 'acercar, alejar'],
+    k_find: ['look for a component by its name', 'chercher un composant par son nom', 'buscar un componente por su nombre'],
+    k_wire: ['draw a wire (again: back to selection)', 'tracer un fil (encore : revenir à la sélection)', 'dibujar un cable (otra vez: volver a la selección)'],
+    k_rot: ['rotate; while a wire is drawn, change its corner', 'tourner ; pendant le tracé d’un fil, changer son coude', 'girar; mientras se dibuja un cable, cambiar su esquina'],
+    k_flip: ['mirror left / right; with Shift, up / down', 'miroir gauche / droite ; avec Maj, haut / bas', 'espejar izquierda / derecha; con Mayús, arriba / abajo'],
+    k_del: ['delete the selection', 'supprimer la sélection', 'borrar la selección'],
+    k_move: ['move the selection by one step', 'déplacer la sélection d’un pas', 'mover la selección un paso'],
+    k_edit: ['edit the values of the selected component', 'modifier les valeurs du composant sélectionné', 'editar los valores del componente seleccionado'],
+    k_pot: ['turn the selected potentiometer', 'tourner le potentiomètre sélectionné', 'girar el potenciómetro seleccionado'],
+    k_dup: ['duplicate', 'dupliquer', 'duplicar'],
+    k_copy: ['copy, cut, paste', 'copier, couper, coller', 'copiar, cortar, pegar'],
+    k_all: ['select everything', 'tout sélectionner', 'seleccionar todo'],
+    k_undo: ['undo, redo', 'annuler, rétablir', 'deshacer, rehacer'],
+    k_esc: ['put down what is in the hand, select nothing', 'poser ce qu’on tient, ne rien sélectionner', 'soltar lo que se tiene, no seleccionar nada'],
+    k_help: ['this list', 'cette liste', 'esta lista'],
+    share_ready: ['« {name} » is ready.', '« {name} » est prêt.', '«{name}» está listo.'],
+    share_go: ['Share', 'Partager', 'Compartir'],
+    fs_exit_m: ['Exit full screen', 'Quitter le plein écran', 'Salir de la pantalla completa']
+  };
+  for (const k in FRAME) ['en', 'fr', 'es'].forEach((l, i) => { T[l][k] = FRAME[k][i]; });
+
   let lang = 'en';
   function setLang(l) { lang = T[l] ? l : 'en'; }
   function getLang() { return lang; }

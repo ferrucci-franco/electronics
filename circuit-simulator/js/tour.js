@@ -393,15 +393,18 @@ html.demo .tip{transition:none}`;
     app.ui.update();
     app.requestRender();
   };
-  // the header actions are in the ⋯ menu (not on a wide screen, where they are in the header itself)
-  D.menu = function () { return !!(this.app.ui.hdrMenu && this.app.ui.hdrMenu()); };
-  // … and on a phone held upright that menu is a sheet, with the lines of the File menu in it
-  D.sheet = function () { return !!(this.app.ui.hdrSheet && this.app.ui.hdrSheet()); };
+  // a command of the ☰ menu (on a phone held upright, a tile of its sheet)
+  D.menu = async function (act) {
+    await this.tap('#menuBtn'); await this.wait(450);
+    const b = this.$(`#mainMenu [data-act="${act}"]`);
+    if (b.scrollIntoView) { b.scrollIntoView({ block: 'nearest' }); this.unscroll(); }
+    await this.tap(b);
+  };
   D.docked = function () { return !!(this.app.ui.isDocked && this.app.ui.isDocked()); };
   // a tab of the side panel (the phone's sheet opens first)
   D.panel = async function (name) {
     const side = this.$('#side');
-    if (!side.classList.contains('open')) { await this.tap(this.docked() ? '#dockShow' : '#sheetBtn'); await this.wait(350); }
+    if (!side.classList.contains('open')) { await this.tap(this.docked() ? '#layCtl [data-lay=panel]' : '#sheetBtn'); await this.wait(350); }
     const b = this.$(`.side .tabs button[data-tab="${name}"]`);
     if (b && !b.classList.contains('active')) await this.tap(b);
   };

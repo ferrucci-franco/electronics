@@ -161,7 +161,7 @@ const load = (pg, c) => pg.evaluate((c) => { const a = DCS.app; a.loadCircuit(DC
 const example = (pg, k) => pg.evaluate((k) => { const a = DCS.app; a.loadCircuit(DCS.examples.get(k), { fit: true }); a.ui.syncControls(); }, k);
 const select = (pg, name) => pg.evaluate((name) => { const a = DCS.app, c = a.circuit.comps.find(x => x.name === name); if (!c) throw new Error('no component ' + name); a.select([c.id]); }, name);
 const click = (pg, sel) => pg.evaluate((sel) => document.querySelector(sel).click(), sel);
-const closeAll = (pg) => pg.evaluate(() => { const a = DCS.app; if (a.modalOpen()) a.closeModal(); document.querySelectorAll('.dlg-backdrop').forEach(d => d.remove()); document.querySelectorAll('.menu').forEach(m => { m.hidden = true; }); a.ui.closeHdrMenu && a.ui.closeHdrMenu(); a.ui.hideQuick && a.ui.hideQuick(); const w = document.querySelector('.swmon.max'); if (w) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+const closeAll = (pg) => pg.evaluate(() => { const a = DCS.app; if (a.modalOpen()) a.closeModal(); document.querySelectorAll('.dlg-backdrop').forEach(d => d.remove()); document.querySelectorAll('.menu').forEach(m => { m.hidden = true; }); a.ui.menu.close(); a.ui.hideQuick && a.ui.hideQuick(); const w = document.querySelector('.swmon.max'); if (w) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
 
 /* The AI window (js/ai.js) copies and reads the clipboard: a clipboard of the test's own (window._clip; no: one that
  * refuses to be read, as a browser that was not given the permission). */
@@ -185,88 +185,160 @@ const AI_BAD = { app: 'circuit-simulator', version: 1, parts: [
 /* ---- the screens: [name, how to open it, what to look at] ---- */
 const SCREENS = [
   ['main, empty circuit', async () => {}, 'body'],
+  // (one tab with a short name: on one line, whole)
+  ['one tab, a short name', async (pg) => {
+    await pg.evaluate(() => DCS.app.renameTab(DCS.app.tabIdx, 'Circuit 1'));
+    const bad = await pg.evaluate(() => { const e = document.querySelector('#tabbar .ctab.on .ctab-name'), r = e.getBoundingClientRect(); return e.checkVisibility() && (r.height > 26 || e.scrollWidth > e.clientWidth + 1) ? Math.round(r.width) + ' × ' + Math.round(r.height) : ''; });
+    if (bad) throw new Error('the name of the only tab is squeezed: ' + bad);
+  }, 'body'],
   ['main, RLC running', async (pg) => { await load(pg, RLC); }, 'body'],
-  // (on a phone held upright the menu is a sheet from the bottom, with the lines of the File menu in it; elsewhere
-  // the list under the ⋯ button, or the header itself on a wide screen)
-  ['header menu', async (pg) => {
-    if (await pg.evaluate(() => getComputedStyle(document.getElementById('moreBtn')).display !== 'none')) await click(pg, '#moreBtn');
+  /* The ☰ menu (js/menu.js), the one of Bloquitos: everything in it, the quiz, the guide, the shortcuts and the settings
+   * included; on a phone held upright a sheet from the bottom, with tiles; elsewhere a list under its button. */
+  ['menu', async (pg) => {
+    await click(pg, '#menuBtn');
     await pg.waitForTimeout(300);
     const bad = await pg.evaluate(() => {
-      const ui = DCS.app.ui, hdr = document.querySelector('.hdr'), r = hdr.getBoundingClientRect(), shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
-      const want = window.matchMedia('(max-width:899px) and (orientation:portrait), (max-width:560px)').matches && ui.hdrMenu();
-      if (ui.hdrSheet() !== want) return 'the sheet is for a phone held upright: ' + ui.hdrSheet() + ' where ' + want + ' is expected';
-      const back = shown(document.getElementById('hdrBack')), tiles = [...hdr.querySelectorAll('.hdr-group:not(.hset) > button')].filter(shown);
-      if (!want) {
-        if (back || shown(document.getElementById('hdrClose')) || [...document.querySelectorAll('#hdrFile button')].some(shown)) return 'not a phone held upright: no dimmed page, no cross, the lines of the File menu stay in the File menu';
-        if (!shown(document.getElementById('fileBtn'))) return 'the File button is missing';
-        return '';
+      const ui = DCS.app.ui, m = document.getElementById('mainMenu'), r = m.getBoundingClientRect(), shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+      const want = window.matchMedia('(max-width:899px) and (orientation:portrait), (max-width:560px)').matches;
+      if (m.hidden) return 'the menu does not open';
+      if (m.classList.contains('msheet') !== want) return 'the sheet is for a phone held upright';
+      const lines = [...m.querySelectorAll('[data-act]')].filter(shown), acts = lines.map((b) => b.dataset.act);
+      for (const k of ['examples', 'quiz', 'tour', 'open', 'save', 'rename', 'qr', 'scan', 'link', 'png', 'sym:us', 'sym:iec', 'tg:showNames', 'settings']) if (!acts.includes(k)) return 'no line « ' + k + ' »';
+      if (document.querySelector('.app-header [data-act=quiz], #quizBtn, #settingsBtn, #helpBtn')) return 'the quiz, the settings and the help are in the menu, not in the header';
+      for (const b of lines.filter((b) => b.classList.contains('mit'))) {
+        const sv = b.querySelector('.mi'), sp = b.querySelector('.ml');
+        if (!sv || !sp || !sp.textContent.trim()) return 'a line without icon or without words: ' + b.dataset.act;
+        if (sp.scrollWidth > sp.clientWidth + 1) return 'words cut: ' + b.dataset.act;
       }
+      if (new Set(lines.map((b) => b.querySelector('.mi') && getComputedStyle(b.querySelector('.mi')).color)).size < 4) return 'the icons are not coloured by family';
+      const back = shown(document.getElementById('menuBack'));
+      if (!want) return back ? 'the page is dimmed behind a list' : r.left < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 ? 'the list is out of the screen' : '';
       if (!back) return 'the page behind the sheet is not dimmed';
       if (Math.abs(r.left) > 0.5 || Math.abs(r.right - innerWidth) > 0.5 || Math.abs(r.bottom - innerHeight) > 1 || r.top < 20) return 'the sheet is not set on the bottom edge, over the whole width: ' + JSON.stringify([r.left, r.right, r.top, r.bottom]);
-      if (hdr.scrollHeight > hdr.clientHeight + 1) return 'the sheet does not hold in the screen: ' + hdr.scrollHeight + ' > ' + hdr.clientHeight;
-      const ids = tiles.map((b) => b.id || b.dataset.file).sort((a, b) => a.localeCompare(b)).join(' ');
-      if (ids !== 'examplesBtn helpBtn link new open png qr quizBtn save scan settingsBtn tidyBtn') return 'the tiles of the sheet: ' + ids;
-      if (shown(document.getElementById('fileBtn'))) return 'the File button is in the sheet, beside its own lines';
-      if (new Set(tiles.map((b) => Math.round(b.getBoundingClientRect().left))).size !== 3) return 'the tiles are not three to a row';
-      for (const b of tiles) {
-        const q = b.getBoundingClientRect(), sv = b.querySelector('svg'), sp = b.querySelector('span');
-        if (!sv || !sp || !sp.textContent.trim()) return 'a tile without icon or without words: ' + (b.id || b.dataset.file);
-        if (sv.getBoundingClientRect().bottom > sp.getBoundingClientRect().top + 1) return 'a tile whose icon is not over its words: ' + (b.id || b.dataset.file);
-        if (sp.getBoundingClientRect().bottom > q.bottom + 0.5 || sp.scrollWidth > sp.clientWidth + 1) return 'a tile whose words are cut: ' + (b.id || b.dataset.file);
-      }
-      const press = [...hdr.querySelectorAll('button')].filter(shown).filter((b) => { const q = b.getBoundingClientRect(); return q.width < 40 || q.height < 40; });
-      if (press.length) return 'too small for a finger: ' + press.map((b) => (b.id || b.dataset.file || b.dataset.lang) + ' ' + Math.round(b.getBoundingClientRect().width) + '×' + Math.round(b.getBoundingClientRect().height)).join(', ');
-      const hues = new Set(tiles.map((b) => getComputedStyle(b.querySelector('svg')).color));
-      if (hues.size < 4) return 'the icons of the tiles are of ' + hues.size + ' colours';
-      const head = hdr.querySelector('.hset'), hr = head.getBoundingClientRect();
-      if (hdr.querySelectorAll('.hset [data-lang]').length !== 3 || !shown(document.getElementById('themeBtn')) || !shown(document.getElementById('hdrClose'))) return 'the head of the sheet: language, theme, cross';
-      if (tiles.some((b) => b.getBoundingClientRect().top < hr.bottom - 1)) return 'the head of the sheet is not above the tiles';
+      const tiles = [...m.querySelectorAll('.mtiles:not(.two) .mtile')];
+      if (new Set(tiles.map((b) => Math.round(b.getBoundingClientRect().left))).size !== 3 || tiles.length % 3) return 'the tiles are not three to a row: ' + tiles.length;
+      const press = [...m.querySelectorAll('button')].filter(shown).filter((b) => { const q = b.getBoundingClientRect(); return q.width < 40 || q.height < 40; });
+      if (press.length) return 'too small for a finger: ' + press.map((b) => b.dataset.act || b.dataset.lang).join(', ');
       return '';
     });
     if (bad) throw new Error(bad);
-  }, 'body'],
-  // the sheet of a phone: what leaves it open, what closes it, and its tiles doing what the lines did
-  ['header menu, the sheet in use', async (pg) => {
-    if (!await pg.evaluate(() => DCS.app.ui.hdrSheet())) return;
-    const open = () => pg.evaluate(() => document.querySelector('.app-header').classList.contains('menu-open'));
-    const tap = async (sel) => { await click(pg, sel); await pg.waitForTimeout(200); };
+  }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.menu.close()); }],
+  ['menu in use', async (pg) => {
+    const open = () => pg.evaluate(() => DCS.app.ui.menu.isOpen()), sheet = await pg.evaluate(() => DCS.app.ui.menu.isSheet());
+    const tap = async (sel) => { await click(pg, sel); await pg.waitForTimeout(150); };
     const state = () => pg.evaluate(() => JSON.stringify([DCS.app.circuit.comps.length, DCS.app.circuit.wires.length, [...DCS.app.sel], DCS.app.tabs.length]));
     const before = await state();
-    await tap('#moreBtn');
-    if (!await open()) throw new Error('the ⋯ button does not open the sheet');
-    const lang = await pg.evaluate(() => document.documentElement.lang);
-    await tap('.hdr [data-lang=' + (lang === 'fr' ? 'es' : 'fr') + ']');
-    if (!await open() || await pg.evaluate(() => document.documentElement.lang) === lang) throw new Error('the language changes with the sheet left open');
-    if (!await pg.evaluate(() => /^(Exemples|Ejemplos)$/.test(document.querySelector('#examplesBtn span').textContent.trim()))) throw new Error('the tiles are not rewritten in the language chosen');
-    await tap('.hdr [data-lang=' + lang + ']');
-    const dark = await pg.evaluate(() => document.documentElement.classList.contains('dark'));
-    await tap('#themeBtn');
-    if (!await open() || await pg.evaluate(() => document.documentElement.classList.contains('dark')) === dark) throw new Error('the theme changes with the sheet left open');
-    await tap('#themeBtn');
-    await tap('#hdrClose');
-    if (await open()) throw new Error('the cross does not close the sheet');
-    await tap('#moreBtn');
-    // (a tap beside the sheet: press, release and click on the dimmed page, as a finger does)
-    await pg.evaluate(() => { const b = document.getElementById('hdrBack'), o = { bubbles: true, cancelable: true, clientX: 60, clientY: 40, pointerId: 7, pointerType: 'touch', isPrimary: true }; b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); b.dispatchEvent(new MouseEvent('click', o)); });
-    await pg.waitForTimeout(200);
-    if (await open()) throw new Error('a tap beside the sheet does not close it');
-    if (await state() !== before) throw new Error('a tap beside the sheet changed the circuit: ' + before + ' → ' + await state());
-    await tap('#moreBtn');
-    // (pulled down by its head)
-    const moved = await pg.evaluate(() => { const h = document.querySelector('.hdr'), r = h.getBoundingClientRect(), o = (y) => ({ bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true });
-      h.dispatchEvent(new PointerEvent('pointerdown', o(r.top + 6))); for (let k = 1; k <= 6; k++) h.dispatchEvent(new PointerEvent('pointermove', o(r.top + 6 + 20 * k)));
-      const top = h.getBoundingClientRect().top - r.top; h.dispatchEvent(new PointerEvent('pointerup', o(r.top + 126))); return top; });
-    await pg.waitForTimeout(200);
-    if (moved < 100 || await open()) throw new Error('pulled down by its head, the sheet does not follow the finger and close: ' + moved);
-    await tap('#moreBtn');
-    await tap('#hdrFile [data-file=qr]'); await pg.waitForTimeout(300);
-    if (await open() || !await pg.evaluate(() => DCS.app.modalOpen())) throw new Error('« Share (QR code) » in the sheet does not open the code and close the sheet');
-    await pg.evaluate(() => DCS.app.closeModal());
-    await tap('#moreBtn'); await tap('#examplesBtn'); await pg.waitForTimeout(200);
-    if (await open() || !await pg.evaluate(() => DCS.app.modalOpen())) throw new Error('« Examples » in the sheet does not open the examples and close the sheet');
-    await pg.evaluate(() => DCS.app.closeModal());
-    await tap('#moreBtn'); await pg.waitForTimeout(300);
+    await tap('#menuBtn');
+    // (what only changes a setting leaves the menu open)
+    const names = () => pg.evaluate(() => DCS.app.settings.showNames), n0 = await names();
+    await tap('#mainMenu [data-act="tg:showNames"]');
+    if (!await open() || await names() === n0 || await pg.evaluate(() => document.querySelector('#mainMenu [data-act="tg:showNames"]').classList.contains('tgon')) === !!n0) throw new Error('the switch of the names does not follow');
+    await tap('#mainMenu [data-act="tg:showNames"]');
+    if (sheet) {
+      const lang = await pg.evaluate(() => document.documentElement.lang);
+      await tap('#mainMenu [data-lang=' + (lang === 'fr' ? 'es' : 'fr') + ']');
+      if (!await open() || await pg.evaluate(() => document.documentElement.lang) === lang) throw new Error('the language changes with the sheet left open');
+      if (!await pg.evaluate(() => /^(Exemples|Ejemplos)$/.test(document.querySelector('#mainMenu [data-act=examples] .ml').textContent.trim()))) throw new Error('the tiles are not rewritten in the language chosen');
+      await tap('#mainMenu [data-lang=' + lang + ']');
+      const dark = await pg.evaluate(() => document.documentElement.classList.contains('dark'));
+      await tap('#mainMenu [data-act=theme]');
+      if (!await open() || await pg.evaluate(() => document.documentElement.classList.contains('dark')) === dark) throw new Error('the theme changes with the sheet left open');
+      await tap('#mainMenu [data-act=theme]');
+      await tap('#mainMenu [data-act=closemenu]');
+      if (await open()) throw new Error('the cross does not close the sheet');
+      await tap('#menuBtn');
+      // (a tap beside the sheet: press, release and click on the dimmed page, as a finger does)
+      await pg.evaluate(() => { const b = document.getElementById('menuBack'), o = { bubbles: true, cancelable: true, clientX: 60, clientY: 40, pointerId: 7, pointerType: 'touch', isPrimary: true }; b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); b.dispatchEvent(new MouseEvent('click', o)); });
+      await pg.waitForTimeout(150);
+      if (await open()) throw new Error('a tap beside the sheet does not close it');
+      if (await state() !== before) throw new Error('a tap beside the sheet changed the circuit: ' + before + ' → ' + await state());
+      await tap('#menuBtn');
+      // (pulled down by its head)
+      const moved = await pg.evaluate(() => { const h = document.querySelector('#mainMenu .mshead'), m = document.getElementById('mainMenu'), r = m.getBoundingClientRect(), o = (y) => ({ bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true });
+        h.dispatchEvent(new PointerEvent('pointerdown', o(r.top + 16))); for (let k = 1; k <= 6; k++) h.dispatchEvent(new PointerEvent('pointermove', o(r.top + 16 + 20 * k)));
+        const top = m.getBoundingClientRect().top - r.top; h.dispatchEvent(new PointerEvent('pointerup', o(r.top + 136))); return top; });
+      await pg.waitForTimeout(150);
+      if (moved < 100 || await open()) throw new Error('pulled down by its head, the sheet does not follow the finger and close: ' + moved);
+    } else {
+      await pg.keyboard.press('Escape');
+      if (await open()) throw new Error('Esc does not close the menu');
+    }
+    for (const k of ['qr', 'examples', 'quiz', 'keys', 'settings']) {
+      if (k === 'keys' && !await pg.evaluate(() => { DCS.app.ui.menu.open(); const q = !!document.querySelector('#mainMenu [data-act=keys]'); DCS.app.ui.menu.close(); return q; })) continue;
+      await tap('#menuBtn'); await tap('#mainMenu [data-act=' + k + ']'); await pg.waitForTimeout(200);
+      if (await open() || !await pg.evaluate(() => DCS.app.modalOpen())) throw new Error('« ' + k + ' » in the menu does not open its window and close the menu');
+      await pg.evaluate(() => DCS.app.closeModal());
+    }
   }, 'body'],
+  ['keyboard shortcuts', async (pg) => {
+    await pg.evaluate(() => document.activeElement && document.activeElement.blur());
+    await pg.keyboard.press('?'); await pg.waitForTimeout(150);
+    const bad = await pg.evaluate(() => { const b = document.querySelector('#modal.open .keysbox'); if (!b) return '« ? » does not open the list of the shortcuts';
+      const n = b.querySelectorAll('.kcomp li').length, w = Object.keys(DCS.Editor.SHORTCUTS).length; return DCS.app.digital() || n === w ? '' : n + ' letters listed, ' + w + ' in the editor'; });
+    if (bad) throw new Error(bad);
+  }, '#modal'],
+  // (the space bar: a press shows the whole circuit)
+  ['space bar', async (pg) => {
+    await example(pg, 'divider'); await pg.waitForTimeout(150);
+    await pg.evaluate(() => { document.activeElement && document.activeElement.blur(); DCS.app.zoomAt(2.5, 40, 40); }); 
+    if (await pg.evaluate(() => DCS.app.isFitted())) throw new Error('zoomed, the circuit is still said to be fitted');
+    await pg.keyboard.press(' '); await pg.waitForTimeout(150);
+    if (!await pg.evaluate(() => DCS.app.isFitted())) throw new Error('the space bar does not show the whole circuit');
+  }, 'body'],
+  /* The menu of a tab: right click, or half a second with the finger (no « contextmenu » on an iPhone) */
+  ['menu of a tab', async (pg) => {
+    await example(pg, 'divider');
+    await pg.evaluate(() => { DCS.app.dupTab(0); DCS.app.dupTab(0); });
+    const n = () => pg.evaluate(() => DCS.app.tabs.length);
+    if (await n() !== 3) throw new Error('duplicated twice: ' + await n() + ' tabs');
+    const list = await pg.evaluate(() => !document.querySelector('#tabbar').checkVisibility());
+    if (list) await click(pg, '#tabList');
+    const box = list ? '#tabMenu [data-ctab="2"]' : '#tabbar [data-ctab="2"]';
+    // (a finger: held; then the click that comes when it is lifted)
+    await pg.evaluate((sel) => { const e = document.querySelector(sel), r = e.getBoundingClientRect(); window._o = { bubbles: true, cancelable: true, clientX: r.left + 14, clientY: r.top + 14, pointerId: 9, pointerType: 'touch', isPrimary: true }; e.dispatchEvent(new PointerEvent('pointerdown', window._o)); }, box);
+    await pg.waitForTimeout(620);
+    await pg.evaluate((sel) => { const e = document.querySelector(sel); e.dispatchEvent(new PointerEvent('pointerup', window._o)); e.dispatchEvent(new MouseEvent('click', window._o)); }, box);
+    const lines = await pg.evaluate(() => { const m = document.getElementById('mainMenu'); return m.hidden ? '' : [...m.querySelectorAll('[data-tabact]')].map((b) => b.dataset.tabact).join(' '); });
+    if (lines !== 'rename:2 dup:2 close:2 others:2 all:2') throw new Error('the menu of a tab held with the finger: « ' + lines + ' »');
+    await click(pg, '#mainMenu [data-tabact="rename:2"]'); await pg.waitForTimeout(150);
+    if (!await pg.evaluate(() => !!document.querySelector('.dlg-backdrop input'))) throw new Error('« Rename » does not ask for the name');
+    await pg.evaluate(() => { const i = document.querySelector('.dlg-backdrop input'); i.value = 'A circuit with a really long name'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await pg.waitForTimeout(150);
+    // (with a finger there is no tooltip: the name is never cut)
+    const cut = await pg.evaluate(() => { const e = document.querySelector('#tabbar .ctab.on .ctab-name'); return innerHeight >= 640 && matchMedia('(hover:none), (max-width:820px)').matches && e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2); });
+    if (cut) throw new Error('the name of a tab is cut');
+    if (!list) await pg.evaluate(() => { const e = document.querySelector('#tabbar .ctab.on'), r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 })); });
+    else await pg.evaluate(() => DCS.app.ui.menu.tab(2, 300, 60));
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.ui.menu.close(); const a = DCS.app; a.tabs.forEach((t, k) => { if (k !== a.tabIdx) t.circuit = '{"comps":[],"wires":[]}'; }); return a.closeTabs(a.tabIdx); }); }],
+  ['bar of components put away', async (pg) => {
+    await pg.evaluate(() => { DCS.app.LS.set('dcs.palOff', '0'); DCS.app.ui.syncPal(); });
+    const h0 = await pg.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return r.width * r.height; });
+    await click(pg, '#palTog'); await pg.waitForTimeout(200);
+    const bad = await pg.evaluate((h0) => { const r = document.getElementById('stage').getBoundingClientRect(), b = document.getElementById('palTog');
+      if (document.getElementById('palComps').checkVisibility()) return 'the components still show';
+      if (!b.checkVisibility() || !b.textContent.trim()) return 'nothing to bring the bar back';
+      return r.width * r.height > h0 * 1.03 ? '' : 'the circuit gets no more room'; }, h0);
+    if (bad) throw new Error(bad);
+  }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.setPalette(true)); }],
+  /* The plots on a large screen: attached under the circuit or beside it, put away and brought back by the buttons of the
+   * header; the panel with them */
+  ['plots under the circuit, beside it, put away', async (pg) => {
+    await load(pg, scope([['C1', 'v'], ['C1', 'i']])); await pg.waitForTimeout(300);
+    if (!await pg.evaluate(() => DCS.app.ui.isDocked())) return;
+    const look = () => pg.evaluate(() => { const R = (id) => document.getElementById(id).getBoundingClientRect(), s = R('stage'), p = R('plotDock'), on = [...document.querySelectorAll('#layCtl .on')].map((b) => b.dataset.lay).join(' '), w = DCS.app.ui.sweep.win;
+      return { on, shown: p.width > 0, under: p.top >= s.bottom - 1, beside: p.left >= s.right - 1, side: document.getElementById('side').classList.contains('open'), stage: Math.round(s.width), clear: w.parentNode.id === 'plotDock', panes: [...w.querySelectorAll('.sw-pane')].filter((q) => q.checkVisibility()).map((q) => [q.clientWidth, q.clientHeight]) }; });
+    const press = async (k) => { await click(pg, '#layCtl [data-lay=' + k + ']'); await pg.waitForTimeout(250); return look(); };
+    const want = (a, o, what) => { for (const k in o) if (a[k] !== o[k]) throw new Error(what + ': ' + k + ' = ' + a[k] + ' ' + JSON.stringify(a)); };
+    let a = await look();
+    if (!a.on.split(' ').includes('bottom')) a = await press('bottom');
+    want(a, { shown: true, under: true, clear: true }, 'under the circuit');
+    if (a.panes.length !== 2 || a.panes.some((q) => q[0] < 200 || q[1] < 80)) throw new Error('under the circuit, a plot for each unit, side by side: ' + JSON.stringify(a.panes));
+    if (!a.side) { a = await press('panel'); want(a, { shown: true, under: true, side: true }, 'with the panel'); }
+    a = await press('side'); want(a, { shown: true, beside: true, clear: true }, 'beside the circuit');
+    if (a.stage < 360) throw new Error('beside the circuit, ' + a.stage + ' px are left for it');
+    a = await press('side'); want(a, { shown: false }, 'put away');
+    a = await press('bottom'); want(a, { shown: true, under: true }, 'brought back');
+  }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.LS.set('dcs.plotPos', '')); }],
   /* The AI button (js/ai.js): always in view in the header, never in the sheet of the menu; its window in two steps
    * (copy the instructions; bring back the answer), which must not look like an AI built into the app. */
   ['AI button and its window', async (pg) => {
@@ -275,12 +347,11 @@ const SCREENS = [
       const b = document.getElementById('aiBtn'), r = b.getBoundingClientRect(), t = DCS.app.t('ai_title');
       if (!b.checkVisibility() || r.width < 30 || r.height < 30) return 'the AI button is not shown: ' + Math.round(r.width) + '×' + Math.round(r.height);
       if (r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight) return 'the AI button is out of the screen: ' + JSON.stringify([r.left, r.right, r.top, r.bottom]);
-      if (b.closest('.hdr')) return 'the AI button is inside the menu';
       if (b.title !== t || !b.querySelector('svg')) return 'the AI button has no sign or no name: « ' + b.title + ' »';
       const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!b.contains(top)) return 'the AI button is under something: ' + (top && (top.id || top.className));
-      const m = document.getElementById('moreBtn');
-      if (m.checkVisibility()) { const q = m.getBoundingClientRect(); if (r.right > q.left + 0.5 && q.right > r.left + 0.5 && r.bottom > q.top + 0.5 && q.bottom > r.top + 0.5) return 'the AI button is over the ⋯ button'; }
+      const m = document.getElementById('menuBtn');
+      if (m.checkVisibility()) { const q = m.getBoundingClientRect(); if (r.right > q.left + 0.5 && q.right > r.left + 0.5 && r.bottom > q.top + 0.5 && q.bottom > r.top + 0.5) return 'the AI button is over the ☰ button'; }
       return '';
     });
     if (bad) throw new Error(bad);
@@ -289,7 +360,7 @@ const SCREENS = [
     await pg.waitForSelector('#modal [data-ai="copy:new"]:not([disabled])');
     const bad2 = await pg.evaluate(() => {
       const m = document.querySelector('#modal .modal'), r = m.getBoundingClientRect(), a = DCS.app;
-      if (a.ui.hdrSheet && document.querySelector('.app-header').classList.contains('menu-open')) return 'the menu stayed open under the window';
+      if (a.ui.menu.isOpen()) return 'the menu stayed open under the window';
       if (m.querySelectorAll('.ai-stp').length !== 2) return 'the window has ' + m.querySelectorAll('.ai-stp').length + ' steps';
       for (const k of ['copy:new', 'copy:mine', 'paste', 'file']) if (!m.querySelector('[data-ai="' + k + '"]') || !m.querySelector('[data-ai="' + k + '"]').checkVisibility()) return 'no button « ' + k + ' »';
       if (m.querySelector('textarea, input:not([type=file])')) return 'a text box: it looks like an AI built into the app';
@@ -392,11 +463,11 @@ const SCREENS = [
     // (what is copied for the assistant is in English, whatever the language of the page)
     if (!/^The circuit simulator read the circuit and reports this:\n- R1: the value of R \("abc"\) is not understood/.test(list) || !/has a type that does not exist \("capacitator"\)/.test(list) || list.split('\n- ').length !== 5) throw new Error('« Copy the list for the AI » copies: ' + list);
   }, '#modal', async (pg) => { await aiTabs(pg); }],
-  ['settings', async (pg) => { await click(pg, '#settingsBtn'); }, '#modal'],
-  ['examples', async (pg) => { await click(pg, '#examplesBtn'); }, '#modal'],
+  ['settings', async (pg) => { await pg.evaluate(() => DCS.app.ui.menuAct.settings()); }, '#modal'],
+  ['examples', async (pg) => { await pg.evaluate(() => DCS.app.ui.examples()); }, '#modal'],
   // (the examples by topic: every topic has its cards, every example is in a topic; one of them chosen)
   ['examples, a topic', async (pg) => {
-    await click(pg, '#examplesBtn');
+    await pg.evaluate(() => DCS.app.ui.examples());
     const bad = await pg.evaluate(() => {
       const tops = [...document.querySelectorAll('#modalBody [data-exg]')];
       if (tops.length < 6) return 'topics: ' + tops.length;
@@ -408,7 +479,7 @@ const SCREENS = [
     });
     if (bad) throw new Error(bad);
   }, '#modal'],
-  ['quiz chooser', async (pg) => { await click(pg, '#quizBtn'); }, '#modal'],
+  ['quiz chooser', async (pg) => { await pg.evaluate(() => DCS.app.ui.quiz.chooser()); }, '#modal'],
   // (Text blocks: notes with formatting and equations that explain a circuit — js/textnote.js, js/notes.js. A new
   // one: written, shown, folded, undone, carried by the share link; the solver never sees it)
   ['text block, a new one and its form', async (pg) => {
@@ -474,6 +545,7 @@ const SCREENS = [
   // (an example explained by its notes: the explanation unfolded on a wide screen, icons on a phone; everything in
   // view, the note clear of the circuit)
   ['example with its text blocks', async (pg) => {
+    await pg.evaluate(() => { if (!DCS.app.ui.isDocked()) DCS.app.ui.closeSheet(); });
     const scale0 = await pg.evaluate(() => { const a = DCS.app, c = DCS.examples.get('divider'); delete c.notes; a.loadCircuit(c, { fit: true }); return null; }).then(() => pg.waitForTimeout(200)).then(() => pg.evaluate(() => DCS.app.view.scale));
     await example(pg, 'divider'); await pg.waitForTimeout(250);
     const bad = await pg.evaluate((scale0) => {
@@ -550,24 +622,13 @@ const SCREENS = [
     await example(pg, 'divider'); await pg.waitForTimeout(200);
     if (bad.length) throw new Error(bad.slice(0, 10).join(' | '));
   }, 'body'],
-  // (every line with its icon; on a phone held upright these lines are tiles of the sheet, looked at above)
-  ['file menu', async (pg) => {
-    if (await pg.evaluate(() => DCS.app.ui.hdrSheet())) { await click(pg, '#moreBtn'); return; }
-    await click(pg, '#fileBtn'); await pg.waitForTimeout(150);
-    const bad = await pg.evaluate(() => { const L = [...document.querySelectorAll('#fileMenu button')], noicon = L.filter((b) => !b.querySelector('svg') || !b.querySelector('span').textContent.trim()).map((b) => b.dataset.file);
-      if (L.length !== 7 || noicon.length) return 'a line of the File menu without icon or without words: ' + noicon.join(', ');
-      if (new Set(L.map((b) => b.querySelector('svg').innerHTML)).size !== 7) return 'two lines of the File menu have the same icon';
-      if (new Set(L.map((b) => getComputedStyle(b.querySelector('svg')).color)).size < 2) return 'the icons of the File menu are of one colour';
-      return ''; });
-    if (bad) throw new Error(bad);
-  }, 'body'],
   // (looking for a component by its name — js/search.js: the magnifier of the palette opens a box, « / » opens the
   // same under the pointer. What is found is taken as from the palette; what lives on another kind of sheet is
   // said, never put on this one)
   ['search, the magnifier and its box', async (pg) => {
     await load(pg, RLC);
     let bad = await pg.evaluate(() => {
-      const f = document.getElementById('palFind'), p = document.getElementById('palette');
+      const f = document.getElementById('palFind'), p = document.getElementById('palWrap');
       if (!f || getComputedStyle(f).display === 'none') return 'no magnifier in the palette';
       const r = f.getBoundingClientRect(), q = p.getBoundingClientRect();
       if (r.width < 30 || r.height < 30) return 'the magnifier is too small for a finger: ' + r.width + ' × ' + r.height;
@@ -742,7 +803,7 @@ const SCREENS = [
     if (await pg.evaluate(() => document.querySelectorAll('#quick [data-q]').length) < 2) throw new Error('« amp » finds less than two things');
   }, 'body', async (pg) => { await pg.evaluate(() => { DCS.search.close(); DCS.app.setTool('select'); }); }],
   ['help reference', async (pg) => { await pg.evaluate(() => DCS.app.ui.openModal(DCS.app.t('help_title'), DCS.app.t('help_html'))); }, '#modal'],
-  ['help tour', async (pg) => { await click(pg, '#helpBtn'); }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.tour && DCS.app.ui.tour.close && DCS.app.ui.tour.close()); }],
+  ['help tour', async (pg) => { await pg.evaluate(() => DCS.app.ui.help()); }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.tour && DCS.app.ui.tour.close && DCS.app.ui.tour.close()); }],
   ['confirm dialog', async (pg) => { await pg.evaluate(() => { DCS.app.ui.confirm(DCS.app.t('ex_replace') || 'Replace the circuit of this tab with the example?'); }); }, '.dlg-backdrop'],
   ['prompt dialog', async (pg) => { await pg.evaluate(() => { DCS.app.ui.prompt(DCS.app.t('tab_rename'), 'Circuit 1'); }); }, '.dlg-backdrop'],
   ['results panel, paused', async (pg) => { await example(pg, 'divider'); await pg.evaluate(() => DCS.app.ui.showTab('results', true)); }, '#side'],
@@ -816,7 +877,7 @@ const SCREENS = [
   // (docked on the right edge of a large screen, in a column of its own; a phone gives it a fixed place anyway)
   ['digital timing diagram, docked', async (pg) => {
     await example(pg, 'dcounter');
-    await pg.evaluate(() => { const a = DCS.app; if (!a.circuit.chrono) a.digSet('chrono', 1); a.ui.digi.win._pin.set(true); for (let k = 0; k < 5; k++) a.digStep(); });
+    await pg.evaluate(() => { const a = DCS.app; if (!a.circuit.chrono) a.digSet('chrono', 1); for (let k = 0; k < 5; k++) a.digStep(); });
     await pg.waitForTimeout(250);
     const bad = await pg.evaluate(() => {
       const a = DCS.app, w = a.ui.digi.win, large = a.ui.isDocked();
@@ -824,10 +885,10 @@ const SCREENS = [
       if (large !== w.classList.contains('pinned')) return large ? 'not docked on a large screen' : 'docked on a small screen';
       if (!large) return '';
       const r = w.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect();
-      return r.width < 200 || r.left < s.right - 1 ? 'the docked diagram is over the circuit area' : '';
+      return r.width < 200 || (r.left < s.right - 1 && r.top < s.bottom - 1) ? 'the docked diagram is over the circuit area' : '';
     });
     if (bad) throw new Error(bad);
-  }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.digi.win._pin.set(false)); }],
+  }, 'body', async () => {}],
   // (no floating value slider on a digital sheet, whichever way it is asked for: a long press, the tab coming back)
   ['digital sheet, no value slider', async (pg) => {
     await example(pg, 'dfulladd');
@@ -863,7 +924,7 @@ const SCREENS = [
   // (the oscilloscope docked in its column: voltages and currents each their plot, one under the other; the
   // square current through the inductor gives impulses of voltage, kept with every solution of their instant)
   ['oscilloscope docked, a plot per unit, impulses', async (pg) => {
-    await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(DCS.examples.make(spec), { fit: true }); a.commit(); a.ui.setSweepPin(true); }, IMPULSE);
+    await pg.evaluate((spec) => { const a = DCS.app; a.loadCircuit(DCS.examples.make(spec), { fit: true }); a.commit(); }, IMPULSE);
     await pg.waitForTimeout(400);
     const bad = await pg.evaluate(() => {
       const a = DCS.app, w = a.ui.sweep.win, large = a.ui.isDocked();
@@ -877,7 +938,7 @@ const SCREENS = [
       return '';
     });
     if (bad) throw new Error(bad);
-  }, 'body', async (pg) => { await pg.evaluate(() => DCS.app.ui.setSweepPin(false)); }],
+  }, 'body', async () => {}],
   // electrotechnics sheets: the values worked out by hand for R–L in series at 230 V, then at 60 Hz
   ['power sheet, RL series at 230 V', async (pg) => {
     await power(pg, RLAC); await settle(pg);

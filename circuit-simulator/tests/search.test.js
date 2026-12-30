@@ -121,7 +121,7 @@ ok('a search never changes what the next one finds (the entries are not touched)
 {
   const html = src('index.html'), at = (s) => html.indexOf(s);
   ok('index.html: the search is loaded after the app and its palettes', at('js/search.js') > at('js/app.js') && at('js/app.js') > at('js/pui.js') && at('js/pui.js') > 0);
-  ok('index.html: the magnifier is in the palette, after the tools and before the components', at('id="palFind"') > at('data-tool="text"') && at('id="palFind"') < at('id="palComps"') && /id="palFind"[^>]*data-i18n-title="find_tip"/.test(html));
+  ok('index.html: the magnifier is in the bar of components, at its end (it does not scroll away)', at('id="palFind"') > at('id="palComps"') && at('id="palFind"') < at('<main') && /id="palFind"[^>]*data-i18n-title="find_tip"/.test(html));
   ok('the magnifier is no tool of the editor', !/id="palFind"[^>]*data-tool/.test(html) && src('js/ui.js').includes("'#palTools .tool[data-tool]'") && !/querySelectorAll\('#palTools \.tool'\)/.test(src('js/ui.js')));
   ok('the help says how to look for a component, in the three languages', LANGS.every((l) => /<b>\/<\/b>/.test(T[l].help_html) && /Ctrl\+F/.test(T[l].help_html)));
 }

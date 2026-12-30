@@ -371,13 +371,11 @@
       win.classList.toggle('max', on);
       maxB.textContent = on ? '⤡' : '⤢';
       maxB.title = tp(on ? 'sw_restore' : 'iv_expand');
-      ui.placeSweep();
+      ui.placePlots();
       requestAnimationFrame(() => { layoutPlots(); heading(); draw(); if (!on) rearrange(); });
     }
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && win.classList.contains('max') && !win.hidden) { e.stopPropagation(); setMax(false); } }, true);
-    // dock the window on the right edge, in a column of its own (large screens; the button is hidden on a phone)
-    const pinB = btn('<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M14 4.5v15"/><path class="fill" d="M14 5.5h4.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H14z"/><path d="M6 15.5c1-2.6 2-2.6 3-.5s2 1.6 3-2"/></svg>', () => ui.setSweepPin(!ui.sweepPinned()), 'sw-pin');
-    const ghostB = btn('◐', () => { const on = win.classList.toggle('ghost'); ghostB.classList.toggle('on', on); });
+    const ghostB = btn('◐', () => { const on = win.classList.toggle('ghost'); ghostB.classList.toggle('on', on); }, 'sw-ghost');
     // the equation of each curve in terms of the inputs (shown / hidden, kept; by default shown, not in a
     // compact window)
     const eqOn = () => { const v = app.LS.get('dcs.swEq'); return v === '1' || v === '0' ? v === '1' : !compactOn(); };
@@ -392,7 +390,7 @@
     const levelT = () => (app.sim.active && app.sim.mode() === 'ss' && app.sim.ss && app.sim.ss.T > 0 ? app.sim.ss.T : 0);
     const levelsOn = (s) => (s && s.lv != null ? !!s.lv : app.power());
     const lvB = btn('<span class="sw-lv">x̄</span>', () => { const s = sw(); if (!s) return; s.lv = !levelsOn(s); lvB.classList.toggle('on', s.lv); draw(); }, 'sw-lvb');
-    head.appendChild(title); head.appendChild(lvB); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(pinB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
+    head.appendChild(title); head.appendChild(lvB); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
     const xrow = el('div', 'sw-x');
     const orow = el('div', 'sw-x sw-opt');
     const legend = el('div', 'sw-legend');
@@ -412,6 +410,7 @@
     for (const e of [head, xrow, orow, legend, plots, read, eqrow, grip]) win.appendChild(e);
     stage.appendChild(win);
     ui.dragByHead(win, head);
+    ui.pinnable(win, () => update(false));   // (on a large screen: attached under the circuit, or beside it)
     ui.floats.push(win);
 
     /* size: the width of the window and the height of one plot; kept, one size with a single plot and another
@@ -908,12 +907,8 @@
       const shown = !win.hidden;
       update0(live);
       equations(live);
-      // on a large screen the window takes the place of the side panel while it is shown (not while a value to
-      // vary is being picked on the circuit: the panel does not come and go meanwhile)
-      if (!win.hidden) ui.sweepDock(true);
-      else if (!(picking && sw())) ui.sweepDock(false);
-      ui.placeSweep();
-      pinB.classList.toggle('on', ui.sweepPinned()); pinB.title = tp('sw_pin');
+      // (on a large screen the window has its place under the circuit, or beside it)
+      ui.placePlots();
       if (shown && win.hidden) rearrange();   // (gone: the other windows and the circuit take the room)
     }
     function titleOf(s, cvs) {

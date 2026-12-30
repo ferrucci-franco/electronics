@@ -221,6 +221,7 @@
     this.g = g;
     // panning with the right or middle mouse button, or with space held
     if (e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || this.space)) {
+      if (this.space) this.spacePan = true;
       g.mode = 'pan'; g.view0 = Object.assign({}, app.view);
       // a right click without dragging does nothing (rotation: R key or the ⟳ button)
       if (e.button === 2) g.rclick = true;
@@ -1233,7 +1234,21 @@
     if (app.quizHidden && app.quizHidden()) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key;
-    if (k === ' ' && !mod) { this.space = true; window.addEventListener('keyup', (ev) => { if (ev.key === ' ') this.space = false; }, { once: true }); }
+    if (k === '?' && !mod) { e.preventDefault(); DCS.keys.help(); return; }
+    // the space bar: held, the left button moves the view; pressed and released at once, the whole circuit is shown
+    // (a button reached with Tab keeps it for itself; one that was only clicked does not)
+    if (k === ' ' && !mod) {
+      const act = document.activeElement;
+      if (act && act.tagName === 'BUTTON' && act.matches(':focus-visible')) return;
+      if (act && act !== document.body && act.blur) act.blur();
+      e.preventDefault();
+      if (e.repeat || this.space) return;
+      this.space = true; this.spacePan = false;
+      const t0 = performance.now();
+      const up = (ev) => { if (ev.type === 'keyup' && ev.key !== ' ') return; window.removeEventListener('keyup', up); window.removeEventListener('blur', up); this.space = false; if (ev.type === 'keyup' && !this.spacePan && performance.now() - t0 < 400) app.fit(); };
+      window.addEventListener('keyup', up); window.addEventListener('blur', up);
+      return;
+    }
     if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) app.redo(); else app.undo(); return; }
     if (mod && (k === 'y' || k === 'Y')) { e.preventDefault(); app.redo(); return; }
     if (mod && (k === 'c' || k === 'C')) { e.preventDefault(); app.copySel(); return; }
@@ -1349,5 +1364,6 @@
     btn.addEventListener('pointercancel', (e) => end(e, true));
   };
 
+  Editor.SHORTCUTS = SHORTCUTS;
   DCS.Editor = Editor;
 })(window);

@@ -30,15 +30,9 @@
     const HOVER = window.matchMedia('(hover: hover) and (pointer: fine)');
     // a touch screen without a mouse: values are typed on the keypad of the app, not the system keyboard
     const TOUCH = window.matchMedia('(hover: none) and (pointer: coarse)');
-    const hdrMenu = () => getComputedStyle($('moreBtn')).display !== 'none';
-    // on a phone held upright that menu is a sheet from the bottom of the screen (the same condition as in
-    // css/style.css), with the lines of the File menu in it: nothing is one menu further
-    const SHEET = window.matchMedia('(max-width:899px) and (orientation:portrait), (max-width:560px)');
-    const hdrSheet = () => hdrMenu() && SHEET.matches;
     const fmt = (v, u, d) => U.format(v, u, { digits: d || app.settings.digits });
     let tab = 'props';
     const ui = {};
-    ui.hdrMenu = hdrMenu; ui.hdrSheet = hdrSheet;
 
     /* ---------- palette ---------- */
     const palComps = $('palComps');
@@ -131,6 +125,24 @@
     });
     // the magnifier: a component looked for by its name (js/search.js; « / » does the same from the keyboard)
     $('palFind').addEventListener('click', () => DCS.search.toggle($('palFind')));
+    /* The bar of components put away, or back (asked by Franco, 30/12/2026, as in Bloquitos): it leaves a thin line
+     * where it stands, with the same button at the same end. Remembered. The circuit is fitted again only if it was. */
+    const palOff = () => app.LS.get('dcs.palOff') === '1';
+    ui.syncPal = function () {
+      const off = palOff(), tip = app.tp(off ? 'pal_show' : 'pal_hide');
+      $('palWrap').classList.toggle('off', off);
+      const b = $('palTog');
+      b.title = tip; b.setAttribute('aria-label', tip); b.setAttribute('aria-expanded', String(!off));
+    };
+    ui.setPalette = function (on) {
+      if (on === !palOff()) return;
+      const fit = app.isFitted();
+      if (!on) { DCS.search.close(); if (app.tool !== 'select') app.setTool('select'); }
+      app.LS.set('dcs.palOff', on ? '0' : '1');
+      ui.syncPal();
+      requestAnimationFrame(() => { app.renderer.resize(); if (fit) app.fit(); else app.requestRender(); syncPalFade(); });
+    };
+    $('palTog').addEventListener('click', () => ui.setPalette(palOff()));
     function syncTools() {
       document.querySelectorAll('#palTools .tool[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === app.tool));
       for (const p of palButtons) {
@@ -173,72 +185,36 @@
       if (ui.syncWaveChip) ui.syncWaveChip();
       if (ui.quiz) ui.quiz.render();   // the quiz pane is drawn by the quiz itself
       if (ui.fullscreen) ui.fullscreen.refresh();
+      ui.syncPal();
+      if (ui.syncLayout) ui.syncLayout();
+      if (ui.menu) ui.menu.refresh();
     }
-    $('themeBtn').addEventListener('click', () => {
+    ui.setLang = setLang;
+    ui.toggleTheme = function () {
       const h = document.documentElement;
       const dark = h.classList.contains('dark');
       h.classList.toggle('dark', !dark); h.classList.toggle('light', dark);
       R.readColors(); drawPalette(); app.requestRender(); ui.update();
-    });
+    };
+    $('themeBtn').addEventListener('click', ui.toggleTheme);
     // full screen (button, F11) with an exit pill on the top edge instead of the browser's bar (fullscreen.js);
     // hidden where the page cannot go full screen (iPhone, the guide's demo frame)
     ui.fullscreen = AppFullscreen.install({ button: $('fsBtn'), texts: () => ({ fullscreen: app.tp('fullscreen'), exitFullscreen: app.tp('fs_exit'), exitPill: app.tp('fs_exit_pill') }) });
-    /* phone, tablet: the header is a single row (circuit tabs + ☰); the actions open in a menu under it — or, on
-     * a phone held upright, in a sheet that comes up from the bottom (asked by Franco, 27/12/2026, after the same
-     * change in Bloquitos): large tiles under the thumb, the lines of the File menu among them, the language, the
-     * theme and the full screen in its head. The buttons are the ones of the header: only their place changes. */
-    const hdrEl = document.querySelector('.app-header'), hdrBox = hdrEl.querySelector('.hdr');
-    $('hdrFile').innerHTML = $('fileMenu').innerHTML;                    // (before the first translation of the page)
-    const closeHdr = () => { hdrEl.classList.remove('menu-open'); hdrBox.style.transform = ''; hdrBox.style.transition = ''; };
-    ui.closeHdrMenu = closeHdr;
-    $('moreBtn').addEventListener('click', () => { if (hdrEl.classList.contains('menu-open')) closeHdr(); else { hdrBox.style.transform = ''; hdrBox.scrollTop = 0; hdrEl.classList.add('menu-open'); } });
-    // a button of the menu closes it — but in the sheet the language and the theme are seen changing behind it
-    hdrBox.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !(hdrSheet() && b.closest('.seg, #themeBtn'))) closeHdr(); });
-    // a press beside the menu closes it; beside the sheet that is the dimmed page, which takes the whole tap (closed
-    // at the press, the menu would let the end of the tap through to the circuit under it)
-    document.addEventListener('pointerdown', (e) => { if (hdrEl.classList.contains('menu-open') && !e.target.closest('.hdr') && !e.target.closest('#moreBtn') && e.target.id !== 'hdrBack') closeHdr(); });
-    $('hdrBack').addEventListener('click', closeHdr);
-    SHEET.addEventListener('change', closeHdr);                          // (the phone turned: the other menu is the right one)
-    // the sheet is also sent away as it came: pulled down by its head
-    { let drag = null;
-      const end = (e) => { if (!drag) return; const dy = e.type === 'pointerup' ? e.clientY - drag.y : 0; drag = null; hdrBox.style.transition = ''; if (dy > 70) closeHdr(); else hdrBox.style.transform = ''; };
-      hdrBox.addEventListener('pointerdown', (e) => { if (hdrSheet() && !e.target.closest('button') && e.clientY - hdrBox.getBoundingClientRect().top < 64) { drag = { y: e.clientY }; hdrBox.style.transition = 'none'; try { hdrBox.setPointerCapture(e.pointerId); } catch (err) { /* no capture */ } } });
-      hdrBox.addEventListener('pointermove', (e) => { if (drag) hdrBox.style.transform = `translateY(${Math.max(0, e.clientY - drag.y)}px)`; });
-      hdrBox.addEventListener('pointerup', end); hdrBox.addEventListener('pointercancel', end); }
-    // file menu
-    const menu = $('fileMenu');
-    $('fileBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!menu.hidden) { menu.hidden = true; return; }
-      menu.hidden = false;
-      const r = $('fileBtn').getBoundingClientRect();
-      const mw = menu.offsetWidth;
-      menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.left)) + 'px';
-      menu.style.top = (r.bottom + 6) + 'px';
-    });
-    document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== $('fileBtn')) menu.hidden = true; });
-    // (the same lines in the File menu and in the sheet of a phone)
-    const fileAct = async (e) => {
-      const b = e.target.closest('[data-file]');
-      if (!b) return;
-      menu.hidden = true;
-      switch (b.dataset.file) {
-        case 'new': app.newTab(); break;
-        case 'open': $('fileInput').click(); break;
-        case 'save': app.saveFile(); break;
-        case 'png': app.exportPNG(); break;
-        case 'qr': DCS.share.showQR(app, ui); break;
-        case 'scan': DCS.share.scan(app, ui); break;
-        case 'link': {
-          const url = await app.shareLink();
-          try { await navigator.clipboard.writeText(url); app.toast(t('link_copied')); }
-          catch (err) { openModal(t('file_link'), `<p>${t('link_failed')}</p><textarea style="width:100%;height:120px" readonly>${esc(url)}</textarea>`); }
-          break;
-        }
-      }
+    /* The header is a single row: the tabs, what is used all the time (Prettify; Examples on a wide screen), where
+     * the plots and the panel stand, the AI button and ☰, the menu of everything else (js/menu.js). */
+    const copyLink = async () => {
+      const url = await app.shareLink();
+      try { await navigator.clipboard.writeText(url); app.toast(t('link_copied')); }
+      catch (err) { openModal(t('file_link'), `<p>${t('link_failed')}</p><textarea style="width:100%;height:120px" readonly>${esc(url)}</textarea>`); }
     };
-    menu.addEventListener('click', fileAct);
-    $('hdrFile').addEventListener('click', fileAct);
+    const act = {
+      examples: () => ui.examples(), quiz: () => ui.quiz.chooser(), tour: () => ui.help(), keys: () => DCS.keys.help(),
+      new: () => app.newTab(), open: () => $('fileInput').click(), save: () => app.saveFile(), rename: () => ui.renameTab(app.tabIdx),
+      qr: () => DCS.share.showQR(app, ui), scan: () => DCS.share.scan(app, ui), link: copyLink, png: () => app.exportPNG(),
+      settings: () => openModal(t('set_title'), settingsForm())
+    };
+    ui.menuAct = act;
+    ui.settingChanged = () => changed();
     $('fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) app.openFile(f); e.target.value = ''; });
 
     /* ---------- modal ---------- */
@@ -304,26 +280,24 @@
     ui.prompt = (title, value, opts) => dialog(Object.assign({ title, input: value || '' }, opts || {}));
 
     /* ---------- circuit tabs ---------- */
+    ui.renameTab = (k) => ui.prompt(esc(app.tp('tab_rename')), app.tabs[k].name).then((n) => { if (n && n.trim()) app.renameTab(k, n.trim().slice(0, 40)); });
     ui.updateTabs = function () {
       const bar = $('tabbar');
       bar.innerHTML = '';
       app.tabs.forEach((tb, k) => {
-        const b = el('div', { class: 'ctab' + (k === app.tabIdx ? ' on' : ''), role: 'tab', title: app.tp('tab_tip') });
+        const b = el('div', { class: 'ctab' + (k === app.tabIdx ? ' on' : ''), role: 'tab', 'data-ctab': k, title: tb.name + '\n' + app.tp('tab_tip') });
         const nm = el('span', { class: 'ctab-name' });
         nm.textContent = tb.name;
         const x = el('button', { type: 'button', class: 'ctab-x', title: app.tp('tab_close'), 'aria-label': app.tp('tab_close') }, '×');
         b.appendChild(nm); b.appendChild(x);
         b.addEventListener('click', (e) => { if (!x.contains(e.target)) app.switchTab(k); });
-        b.addEventListener('dblclick', (e) => {
-          if (x.contains(e.target)) return;
-          ui.prompt(esc(app.tp('tab_rename')), tb.name).then((n) => { if (n && n.trim()) app.renameTab(k, n.trim().slice(0, 40)); });
-        });
+        b.addEventListener('dblclick', (e) => { if (!x.contains(e.target)) ui.renameTab(k); });
         x.addEventListener('click', (e) => { e.stopPropagation(); app.closeTab(k); });
         bar.appendChild(b);
       });
       $('tabAdd').title = app.tp('tab_new'); $('tabAdd').setAttribute('aria-label', app.tp('tab_new'));
       $('tabList').title = app.tp('tab_list'); $('tabList').setAttribute('aria-label', app.tp('tab_list'));
-      syncTabFade();
+      syncTabList();
       showActiveTab();
     };
     // the active tab in full view, clear of the faded edges
@@ -335,16 +309,22 @@
       if (x0 < bar.scrollLeft + pad) bar.scrollLeft = Math.max(0, x0 - pad);
       syncTabFade();
     }
-    // faded edges where the strip has more tabs to scroll; the list button only when they do not all fit
+    // the list button ▾ only when the tabs do not all fit (looked at without it: it takes room itself)
+    function syncTabList() {
+      const bar = $('tabbar'), b = $('tabList'), x = bar.scrollLeft;
+      b.hidden = true;
+      if (bar.scrollWidth > bar.clientWidth + 2 || !bar.clientWidth) b.hidden = false;
+      bar.scrollLeft = x;
+      syncTabFade();
+    }
+    // faded edges where the strip has more tabs to scroll
     function syncTabFade() {
       const bar = $('tabbar');
       bar.classList.toggle('more-l', bar.scrollLeft > 2);
       bar.classList.toggle('more-r', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2);
-      const hide = bar.scrollWidth <= bar.clientWidth + 2;
-      if ($('tabList').hidden !== hide) { $('tabList').hidden = hide; showActiveTab(); }   // the strip changed width
     }
     $('tabbar').addEventListener('scroll', syncTabFade, { passive: true });
-    window.addEventListener('resize', syncTabFade);
+    window.addEventListener('resize', () => { syncTabList(); showActiveTab(); });
     // the mouse wheel scrolls the strip sideways
     $('tabbar').addEventListener('wheel', (e) => { const b = $('tabbar'); if (b.scrollWidth > b.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { b.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
     $('tabAdd').addEventListener('click', () => (ui.digi ? ui.digi.addMenu() : app.newTab()));
@@ -353,7 +333,7 @@
       if (!tabMenu.hidden) { tabMenu.hidden = true; return; }
       tabMenu.innerHTML = '';
       app.tabs.forEach((tb, k) => {
-        const b = el('button', { type: 'button', class: k === app.tabIdx ? 'on' : '' });
+        const b = el('button', { type: 'button', 'data-ctab': k, class: k === app.tabIdx ? 'on' : '' });
         b.textContent = tb.name;
         b.addEventListener('click', () => { tabMenu.hidden = true; app.switchTab(k); });
         tabMenu.appendChild(b);
@@ -369,17 +349,18 @@
 
     // Help: the guide with animated demos (the text reference is a button in it)
     ui.tour = DCS.tour ? DCS.tour.create(app) : null;
-    $('helpBtn').addEventListener('click', () => {
+    ui.help = () => {
       document.documentElement.classList.remove('tour-new');
       app.LS.set('dcs.tourSeen', '1');
       if (ui.tour && DCS.tourChapters) ui.tour.open(); else openModal(t('help_title'), t('help_html'));
-    });
-    // until the guide has been opened once, a small dot on the Help button (and on ⋯ in the touch layout)
+    };
+    // until the guide has been opened once, a small dot on ☰ and on its line
     if (!app.demo && !app.LS.get('dcs.tourSeen')) document.documentElement.classList.add('tour-new');
     /* Examples: by topic. A menu of the topics on the left (on a narrow screen, a row of pills that scrolls
      * sideways, above), the cards of the topic chosen beside it. It opens on the topic of the sheet in use
      * (digital, electrotechnics), or on the last analog topic chosen. */
-    $('examplesBtn').addEventListener('click', () => {
+    $('examplesBtn').addEventListener('click', () => ui.examples());
+    ui.examples = () => {
       const all = DCS.examples.list(I.getLang()), topics = DCS.examples.topics.filter(q => all.some(e => e.topic === q.id));
       const kind = app.kind(), last = app.LS.get('dcs.exTopic');
       let cur = kind === 'digital' ? 'digital' : kind === 'power' ? 'power' : topics.some(q => q.id === last && q.id !== 'digital' && q.id !== 'power') ? last : topics[0].id;
@@ -420,11 +401,10 @@
       openModal(t('ex_title'), wrap, () => box.classList.remove('ex-modal'));
       box.classList.add('ex-modal');
       show(cur);
-    });
+    };
     // quiz: the decks, and the quiz itself (a tab of the panel)
     ui.quiz = DCS.quiz.create(app);
-    $('quizBtn').addEventListener('click', () => ui.quiz.chooser());
-    $('settingsBtn').addEventListener('click', () => openModal(t('set_title'), settingsForm()));
+    ui.menu = DCS.menu(app, ui, act);
 
     function settingsForm() {
       const s = app.settings;
@@ -829,40 +809,18 @@
       for (const n of ['props', 'results', 'thev', 'phasor', 'quiz']) $('pane-' + n).hidden = n !== name;
       // (the marks + − and the arrows of the phasor tab: on the circuit while it is open)
       if (name !== 'phasor' && ui.ph) ui.ph.reset();
-      if (open && !$('side').classList.contains('open')) { $('side').classList.add('open'); sideAuto = false; if (ui.isDocked && ui.isDocked()) app.LS.set('dcs.dockOpen', '1'); }
+      if (open && !$('side').classList.contains('open')) { $('side').classList.add('open'); if (ui.isDocked && ui.isDocked()) app.LS.set('dcs.dockOpen', '1'); }
       ui.update();
     };
     /* touch layout on a large screen (tablet, touch monitor): the panel is docked on the right of the circuit
      * instead of a sheet from the bottom; its width is dragged on its left edge (kept), ⌃ widens it, ⌄ hides it */
     const DOCK = window.matchMedia('(min-width: 900px) and (min-height: 521px)');
     ui.isDocked = () => DOCK.matches;
-    // (true while the docked panel is hidden because the plot window of the DC sweep took its place: it comes
-    // back when that window goes, unless it was shown or hidden by hand in between)
-    let sideAuto = false;
-    $('sheetBtn').addEventListener('click', () => { sideAuto = false; $('side').classList.toggle('open'); if (ui.isDocked()) app.LS.set('dcs.dockOpen', $('side').classList.contains('open') ? '1' : '0'); });
-    // docked panel: the tab at the top right hides it; the same tab, in the same place over the circuit, shows it
-    $('dockShow').addEventListener('click', () => { sideAuto = false; $('side').classList.add('open'); app.LS.set('dcs.dockOpen', '1'); });
-    $('dockHide').addEventListener('click', () => ui.closeSheet());
-    // the plot window of the DC sweep appears (on): on a large screen the docked panel is hidden and the window
-    // takes its place, in a column on the right (ui.arrange), the circuit being fitted in the room left; it goes
-    // (off): the panel comes back
-    // (who: the window that asks, the sweep or the chronogram of a digital sheet)
-    let sweepUp = false;
-    const askers = new Set();
-    ui.sweepDock = function (on, who) {
-      if (on) askers.add(who || 'sw'); else askers.delete(who || 'sw');
-      on = askers.size > 0;
-      if (on === sweepUp) return;
-      sweepUp = on;
-      const side = $('side');
-      if (on) { if (ui.isDocked() && side.classList.contains('open')) { side.classList.remove('open'); sideAuto = true; } }
-      else { if (sideAuto && ui.isDocked() && !side.classList.contains('open')) side.classList.add('open'); sideAuto = false; }
-    };
+    $('sheetBtn').addEventListener('click', () => { $('side').classList.toggle('open'); if (ui.isDocked()) app.LS.set('dcs.dockOpen', $('side').classList.contains('open') ? '1' : '0'); });
     // phone: close the bottom sheet (button, tap on the grip, drag it down, tap on the empty circuit);
     // auto (a tap on the circuit, a tool chosen): not the docked panel, which covers nothing
     ui.closeSheet = function (auto) {
       if (auto && ui.isDocked()) return;
-      sideAuto = false;
       const s = $('side');
       s.classList.remove('open', 'dragging'); s.style.transform = '';
       if (ui.isDocked()) app.LS.set('dcs.dockOpen', '0');
@@ -875,7 +833,7 @@
       setW(w ? Math.min(maxW(), w) : 0);
       // docked: open at start unless it was hidden
       const syncDock = () => {
-        if (ui.isDocked() && app.LS.get('dcs.dockOpen') !== '0' && !(sweepUp && ((ui.sweep && !ui.sweep.win.hidden) || (ui.digi && ui.digi.win && !ui.digi.win.hidden)))) side.classList.add('open');
+        if (ui.isDocked() && app.LS.get('dcs.dockOpen') !== '0') side.classList.add('open');
         // (the button at the top: a wider panel when docked, the full height of the screen for the sheet)
         const mb = $('sheetMax'), k = ui.isDocked() ? 'dock_wider' : 'sheet_max';
         mb.dataset.i18nTitle = k; mb.title = app.tp(k); mb.setAttribute('aria-label', mb.title);
@@ -912,104 +870,129 @@
       };
       h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
     }
-    /* the plot window of the DC sweep docked on the right edge (large screens, the button of its title bar, or
-     * dragged to that edge): a column of its own, the circuit area narrower, so the circuit is never under it.
-     * It takes turns with the panel: the panel open, the plot is behind a tab in the same place (the tab that
-     * shows the panel when the plot is there). The choice and the width are kept. */
+    /* The plots on a large screen (oscilloscope, DC sweep, chronogram of a digital sheet) are attached to the window,
+     * under the circuit or beside it, never floating over it (asked by Franco, 30/12/2026, as in Bloquitos). Three
+     * buttons of the header, always in the same place, say where they stand and whether the panel shows: the plots
+     * under the circuit, the plots beside it, the panel; one that is on puts its part away, and brings it back.
+     * Kept: the place (dcs.plotPos), the width and the height. Not kept: plots put away — a new curve shows them.
+     * On a smaller screen the plots have their fixed place over the circuit (ui.arrange). */
     {
-      const pdock = $('plotDock'), side = $('side'), appEl = $('app'), MINW = 300;
-      const maxW = () => Math.round(window.innerWidth * 0.62);
-      let w = parseFloat(app.LS.get('dcs.plotW')) || 0;
-      const setW = (x) => { if (x) pdock.style.setProperty('--plot-w', Math.round(x) + 'px'); else pdock.style.removeProperty('--plot-w'); };
-      setW(w ? Math.min(maxW(), w) : 0);
-      /* The windows that can be docked there: the plot of the DC sweep, the chronogram of a digital sheet (never
-       * both shown: one belongs to an analog circuit, the other to a digital sheet). key: where the choice is
-       * kept; redraw: the window drawn again once it has its new place. */
+      const pdock = $('plotDock'), side = $('side'), appEl = $('app'), MINW = 300, MINH = 170, STAGE = 380;
+      const maxW = () => Math.round(window.innerWidth * 0.62), maxH = () => Math.round(window.innerHeight * 0.68);
+      let w = parseFloat(app.LS.get('dcs.plotW')) || 0, h = parseFloat(app.LS.get('dcs.plotH')) || 0, off = false;
+      const setVar = (k, x) => { if (x) pdock.style.setProperty(k, Math.round(x) + 'px'); else pdock.style.removeProperty(k); };
+      const apply = () => { setVar('--plot-w', w ? Math.max(MINW, Math.min(maxW(), w)) : 0); setVar('--plot-h', h ? Math.max(MINH, Math.min(maxH(), h)) : 0); };
+      apply();
+      ui.plotPos = () => app.LS.get('dcs.plotPos') || (app.demo || window.innerWidth >= 1200 ? 'side' : 'bottom');   // (until one is chosen: where the circuit keeps most room)
       const pins = [];
-      ui.pinnable = function (win, key, redraw) {
-        const p = {
-          win, key, redraw,
-          on: () => app.LS.get(key) === '1',
-          set(on) {
-            app.LS.set(key, on ? '1' : '0');
-            // (docked: the panel gives it the place)
-            if (on && side.classList.contains('open')) ui.closeSheet();
-            ui.placeSweep();
-            redraw();
-          }
-        };
-        pins.push(p); win._pin = p;
-        return p;
-      };
-      const sweepPin = () => { const w = ui.sweep && ui.sweep.win; return w ? w._pin || ui.pinnable(w, 'dcs.swPin', () => ui.sweep.update(false)) : null; };
-      ui.sweepPinned = () => app.LS.get('dcs.swPin') === '1';
-      let shownBefore = false;
-      ui.placeSweep = function () {
-        sweepPin();
-        const open = side.classList.contains('open');
+      /** A window that is attached there. redraw: the window drawn again once it has its place. */
+      ui.pinnable = function (win, redraw) { pins.push({ win, redraw }); };
+      const live = () => pins.filter((p) => !p.win.hidden);
+      ui.hasPlots = () => live().length > 0;
+      let was = '', wasLive = 0;
+      ui.placePlots = function () {
+        const open = side.classList.contains('open'), dock = ui.isDocked(), pos = ui.plotPos();
+        // (a curve where there was none: the plots show)
+        const n = live().length;
+        if (n && !wasLive) off = false;
+        wasLive = n;
         let any = false;
         for (const p of pins) {
-          const w = p.win, want = ui.isDocked() && p.on() && !w.hidden && !w.classList.contains('max');
-          if (want && w.parentNode !== pdock) pdock.appendChild(w);
-          if (!want && w.parentNode !== $('stage')) {
-            $('stage').appendChild(w);
-            delete w.dataset.placed;
-            for (const k of ['left', 'top', 'right', 'bottom', 'width']) w.style[k] = '';
+          const q = p.win, want = dock && !q.hidden && !q.classList.contains('max');
+          if (want && q.parentNode !== pdock) { pdock.appendChild(q); }
+          if (!want && q.parentNode !== $('stage')) {
+            $('stage').appendChild(q);
+            delete q.dataset.placed;
+            for (const k of ['left', 'top', 'right', 'bottom', 'width']) q.style[k] = '';
           }
-          w.classList.toggle('pinned', want);
+          q.classList.toggle('pinned', want);
           any = any || want;
         }
-        const shown = any && !open;
+        const shown = any && !off;
+        // beside the circuit, with the panel: only where all three hold; else the last one shown keeps the place
+        if (shown && pos === 'side' && open && window.innerWidth - side.offsetWidth - (w ? Math.min(maxW(), w) : Math.min(440, 0.34 * window.innerWidth)) < STAGE + 24) {
+          if (was.startsWith('side')) { off = true; return ui.placePlots(); }      // (the panel has just been opened)
+          side.classList.remove('open');                                            // (the plots have; the panel comes back with its button)
+          return ui.placePlots();
+        }
         appEl.classList.toggle('plot-pinned', shown);
-        $('plotShow').hidden = !(any && open);
-        // (the column comes or goes: the circuit is fitted in the room it has now)
-        if (shown !== shownBefore) {
-          shownBefore = shown;
+        appEl.classList.toggle('plot-bottom', shown && pos === 'bottom');
+        const now = shown ? pos : '';
+        if (now !== was) {
+          was = now;
           requestAnimationFrame(() => { app.renderer.resize(); app.fit(); ui.clampFloats(); for (const p of pins) if (!p.win.hidden) p.redraw(); });
         }
+        ui.syncLayout();
       };
-      ui.setSweepPin = function (on) { const p = sweepPin(); if (p) p.set(on); };
-      // the panel shown or hidden, the screen turned: the plot goes into its column, or behind its tab
-      new MutationObserver(() => ui.placeSweep()).observe(side, { attributes: true, attributeFilter: ['class'] });
-      (DOCK.addEventListener ? DOCK.addEventListener('change', () => ui.placeSweep()) : DOCK.addListener(() => ui.placeSweep()));
-      $('plotShow').addEventListener('click', () => ui.closeSheet());
-      // the height of the plots in the column: as tall as a plot needs (about square), the equations under them
+      /** The three buttons: what each stands for, whether it shows */
+      ui.syncLayout = function () {
+        const shown = appEl.classList.contains('plot-pinned'), pos = ui.plotPos();
+        document.querySelectorAll('#layCtl [data-lay]').forEach((b) => {
+          const k = b.dataset.lay, on = k === 'panel' ? side.classList.contains('open') : shown && pos === k;
+          b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+          const name = app.tp('lay_' + k), tip = on ? app.tp('lay_hide', { what: name }) : name;
+          b.title = tip; b.setAttribute('aria-label', tip);
+        });
+        const hd = $('plotHandle'); hd.title = app.tp(pos === 'bottom' ? 'dock_resize_h' : 'dock_resize');
+      };
+      ui.setLayout = function (k) {
+        if (k === 'panel') { if (side.classList.contains('open')) ui.closeSheet(); else { side.classList.add('open'); app.LS.set('dcs.dockOpen', '1'); } return; }
+        const shown = appEl.classList.contains('plot-pinned');
+        if (!ui.hasPlots()) {
+          app.LS.set('dcs.plotPos', k);
+          ui.syncLayout();
+          app.toast(app.tp(app.digital() ? 'lay_noplot_d' : app.power() ? 'lay_noplot_p' : 'lay_noplot'));
+          return;
+        }
+        if (shown && ui.plotPos() === k) off = true; else { off = false; app.LS.set('dcs.plotPos', k); if (k === 'side') was = ''; }
+        ui.placePlots();
+      };
+      $('layCtl').addEventListener('click', (e) => { const b = e.target.closest('[data-lay]'); if (b) ui.setLayout(b.dataset.lay); });
+      // the panel shown or hidden, the screen turned
+      new MutationObserver(() => ui.placePlots()).observe(side, { attributes: true, attributeFilter: ['class'] });
+      (DOCK.addEventListener ? DOCK.addEventListener('change', () => ui.placePlots()) : DOCK.addListener(() => ui.placePlots()));
+      window.addEventListener('resize', apply);
+      // the height of the plots in their place: beside the circuit, as tall as a plot needs (about square), the
+      // equations under them
       ui.sizePinned = function () {
         const swin = ui.sweep && ui.sweep.win;
         if (!swin || !swin.classList.contains('pinned') || !appEl.classList.contains('plot-pinned')) return false;
-        const pc = swin.querySelector('.mon-cv'), eq = swin.querySelector('.sw-eq');
-        const ww = pdock.clientWidth, p = swin._pref(ww), before = pc.style.height;
-        pc.style.height = p.minH + 'px';
-        const chrome = swin.scrollHeight - p.minH - (eq && !eq.hidden ? eq.offsetHeight : 0);
+        if (ui.plotPos() === 'bottom') return false;      // (all the height there is: the style sheet does it)
+        const pc = swin.querySelector('.mon-cv'), eq = swin.querySelector('.sw-eq'), before = pc.style.height;
+        const ww = pdock.clientWidth, minH = swin._pref(ww).minH;
+        pc.style.height = minH + 'px';
+        const chrome = swin.scrollHeight - minH - (eq && !eq.hidden ? eq.offsetHeight : 0);
         const rowsN = swin._nplots() === 3 ? (ww >= 520 ? 2 : 3) : 1;
         // (voltages, currents and powers one under the other: each its plot)
         const nst = swin._nplots() === 3 ? 1 : swin._nstack();
         const want = nst > 1 ? nst * 0.62 * ww + (nst - 1) * 6 : (rowsN === 2 ? 0.75 : rowsN === 3 ? 2.4 : 0.95) * ww;
-        pc.style.height = Math.round(Math.max(p.minH, Math.min(pdock.clientHeight - chrome - 8, want))) + 'px';
+        pc.style.height = Math.round(Math.max(minH, Math.min(pdock.clientHeight - chrome - 8, want))) + 'px';
         return pc.style.height !== before;
       };
-      // its left edge changes its width (kept)
+      // the edge on the side of the circuit changes the width, or the height (kept)
       let d = null;
-      const h = $('plotHandle');
-      h.addEventListener('pointerdown', (e) => {
+      const hd = $('plotHandle');
+      const size = (e) => (d.bottom ? Math.max(MINH, Math.min(maxH(), d.s0 - (e.clientY - d.p0))) : Math.max(MINW, Math.min(maxW(), d.s0 - (e.clientX - d.p0))));
+      hd.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        d = { id: e.pointerId, x0: e.clientX, w0: pdock.offsetWidth };
+        const bottom = ui.plotPos() === 'bottom';
+        d = { id: e.pointerId, bottom, p0: bottom ? e.clientY : e.clientX, s0: bottom ? pdock.offsetHeight : pdock.offsetWidth };
         pdock.classList.add('dragging');
-        try { h.setPointerCapture(e.pointerId); } catch (_) {}
+        try { hd.setPointerCapture(e.pointerId); } catch (_) {}
       });
-      h.addEventListener('pointermove', (e) => {
-        if (!d || d.id !== e.pointerId) return;
-        setW(Math.max(MINW, Math.min(maxW(), d.w0 - (e.clientX - d.x0))));
-      });
+      hd.addEventListener('pointermove', (e) => { if (d && d.id === e.pointerId) setVar(d.bottom ? '--plot-h' : '--plot-w', size(e)); });
       const end = (e) => {
         if (!d || d.id !== e.pointerId) return;
-        w = Math.max(MINW, Math.min(maxW(), d.w0 - (e.clientX - d.x0)));
+        const x = size(e), b = d.bottom;
         d = null;
         pdock.classList.remove('dragging');
-        app.LS.set('dcs.plotW', String(w));
+        if (b) { h = x; app.LS.set('dcs.plotH', String(h)); } else { w = x; app.LS.set('dcs.plotW', String(w)); }
+        apply();
         requestAnimationFrame(() => { app.renderer.resize(); app.fit(); });
       };
-      h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+      hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end);
+      // (its size changes: the plots follow)
+      if (typeof ResizeObserver !== 'undefined') { let raf = 0; new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (!appEl.classList.contains('plot-pinned')) return; ui.sizePinned(); for (const p of live()) p.redraw(); }); }).observe(pdock); }
     }
     $('sheetClose').addEventListener('click', (e) => { e.stopPropagation(); ui.closeSheet(); });
     {
@@ -2388,7 +2371,7 @@
         if (e.target.closest('button') || win.classList.contains('max') || win.classList.contains('pinned')) return;
         if (win.querySelector('.mon-cv') && ui.plotsFixed && ui.plotsFixed()) return;   // (a plot docked on a small screen)
         const r = win.getBoundingClientRect(), s = $('stage').getBoundingClientRect();
-        d = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, s, snap: false };
+        d = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, s };
         try { head.setPointerCapture(e.pointerId); } catch (_) { /* (a pointer of the guide's demo) */ }
       });
       head.addEventListener('pointermove', (e) => {
@@ -2397,20 +2380,10 @@
         const y = Math.max(0, Math.min(d.s.height - win.offsetHeight, e.clientY - d.s.top - d.dy));
         Object.assign(win.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
         win.dataset.placed = '1';   // (put somewhere by hand: the arrangement leaves it alone)
-        // (the sweep, the chronogram, on a large screen: the pointer at the right edge docks it there when released)
-        if (win._pin && ui.isDocked()) {
-          d.snap = e.clientX > d.s.right - 36;
-          const hint = $('dockHint');
-          if (d.snap) hint.style.width = Math.min(d.s.width - 60, parseFloat($('plotDock').style.getPropertyValue('--plot-w')) || Math.min(440, 0.34 * window.innerWidth)) + 'px';
-          hint.hidden = !d.snap;
-        }
       });
       const up = () => {
         if (!d) return;
-        const snap = d.snap;
         d = null;
-        $('dockHint').hidden = true;
-        if (snap && win._pin) win._pin.set(true);
         ui.placeSelbar();
       };
       head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
@@ -2429,7 +2402,7 @@
      * the circuit is fitted in the room that is left. A window moved or resized by hand is left where it is
      * (until it is closed); a maximized one covers everything anyway. */
     let arrSig = '', arrFitted = false;
-    ui.plotsFixed = function () { const st = $('stage'), W = st.clientWidth, H = st.clientHeight; return !!W && !!H && ((H < 560 && W > H * 1.25) || W < 640); };
+    ui.plotsFixed = function () { const st = $('stage'), W = st.clientWidth, H = st.clientHeight; return !!W && !!H && (!ui.isDocked() || (H < 560 && W > H * 1.25) || W < 640); };
     ui.arrange = function () {
       const st = $('stage'), W = st.clientWidth, H = st.clientHeight;
       let all;
@@ -2448,11 +2421,6 @@
       // (the chips at the top: two rows of them on a narrow screen when the simulation has its own)
       const vbar = $('viewbar'), TOP = Math.max(46, fixed && vbar ? vbar.offsetTop + vbar.offsetHeight + 4 : 0);
       let mode = H < 560 && W > H * 1.25 ? 'side' : W < 640 ? 'stack' : 'row';
-      // a large screen with the panel hidden (by the sweep itself, or by hand): the sweep takes the place of the
-      // panel, a column on the right of the whole height, with the pinned plots under it
-      const swin = ui.sweep.win;
-      if (ui.isDocked() && !$('side').classList.contains('open') && wins[0] === swin) mode = 'dock';
-      swin.classList.toggle('docked', mode === 'dock');
       let prefs = wins.map(w => w._pref());
       const pcs = wins.map(w => w.querySelector('.mon-cv'));
       const setW = (w, px) => Object.assign(w.style, { width: px + 'px', right: 'auto' });
@@ -2511,26 +2479,6 @@
         let bottom = BOT;
         wins.forEach((w) => { Object.assign(w.style, { left: Math.round((W - ww) / 2) + 'px', top: 'auto', bottom: bottom + 'px' }); bottom += w.offsetHeight + GAP; });
       }
-      if (mode === 'dock') {
-        // as wide as the panel was (between 360 px and half the circuit area)
-        const pw = parseFloat($('side').style.getPropertyValue('--dock-w')) || Math.min(400, 0.38 * window.innerWidth);
-        // (the graphical construction of the sweep, three plots: wider, up to half the circuit area, so that they
-        // go in two columns)
-        const three = wins[0] === swin && swin._nplots && swin._nplots() === 3;
-        const ww = Math.round(Math.max(Math.min(360, W - 12), Math.min(three ? Math.max(pw, 760) : pw, 0.5 * W)));
-        const TOPD = 56;
-        wins.forEach(w => setW(w, ww));
-        prefs = wins.map(w => w._pref(ww));
-        let others = 0;
-        wins.forEach((w, k) => { if (k) { pcs[k].style.height = prefs[k].h + 'px'; others += w.offsetHeight + GAP; } });
-        // the sweep: the rest of the column (a single plot not much taller than wide, two plots one over the other)
-        const rowsN = three ? (ww >= 520 ? 2 : 3) : 1, minH = rowsN > 1 ? rowsN * 80 + (rowsN - 1) * 6 : 96;
-        const ph = H - BOT - TOPD - others - (swin.offsetHeight - pcs[0].offsetHeight);
-        if (ph < minH && dropOne()) return ui.arrange();
-        pcs[0].style.height = Math.round(Math.max(minH, Math.min(ph, (rowsN === 2 ? 0.62 : rowsN === 3 ? 2.2 : 0.85) * ww))) + 'px';
-        let top = TOPD;
-        wins.forEach((w) => { Object.assign(w.style, { left: (W - ww - 8) + 'px', top: top + 'px', bottom: 'auto' }); top += w.offsetHeight + GAP; });
-      }
       if (mode === 'side' && wins.length) {
         const ww = Math.round(Math.max(Math.min(280, W - 12), Math.min(0.5 * W, 420)));
         wins.forEach(w => setW(w, ww));
@@ -2542,7 +2490,6 @@
       // the chips at the top keep clear of a column of windows on the right
       st.style.setProperty('--plots-w', mode === 'side' && wins.length ? (wins[0].offsetWidth + 12) + 'px' : '0px');
       st.classList.toggle('plots-side', mode === 'side' && wins.length > 0);
-      st.classList.toggle('plots-dock', mode === 'dock');
       // the circuit: fitted in the room left when the set of windows has changed and it is covered
       const sig = wins.length ? mode + '|' + wins.map(w => all.indexOf(w) + ':' + w.offsetWidth + 'x' + w.offsetHeight).join(',') : '';
       if (sig === arrSig) return;
@@ -2553,12 +2500,11 @@
       const x0 = b[0] * v.scale + v.ox, x1 = b[2] * v.scale + v.ox, y0 = b[1] * v.scale + v.oy, y1 = b[3] * v.scale + v.oy;
       const rects = wins.map(w => [w.offsetLeft, w.offsetTop, w.offsetLeft + w.offsetWidth, w.offsetTop + w.offsetHeight]);
       const covered = rects.some(r => x1 > r[0] && x0 < r[2] && y1 > r[1] && y0 < r[3]);
-      // (also when it was fitted before: the room may have grown; the column of the sweep in the place of the
-      // panel: always, the circuit takes the room left)
-      if (!covered && !arrFitted && mode !== 'dock') return;
+      // (also when it was fitted before: the room may have grown)
+      if (!covered && !arrFitted) return;
       arrFitted = true;
       app.renderer.resize();
-      if (mode === 'side' || mode === 'dock') app.fit({ right: W - Math.min(...rects.map(r => r[0])) + 6 });
+      if (mode === 'side') app.fit({ right: W - Math.min(...rects.map(r => r[0])) + 6 });
       else app.fit({ bottom: Math.max(0, H - Math.min(...rects.map(r => r[1])) - 20) });
     };
     // the room the plot windows placed by the app take, when they cover the circuit as it is shown (else null)
@@ -2577,7 +2523,7 @@
       for (const rs of (LR ? LR.values() : [])) for (const r of rs) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); }
       const rects = wins.map(w => [w.offsetLeft, w.offsetTop, w.offsetLeft + w.offsetWidth, w.offsetTop + w.offsetHeight]);
       if (!any && !rects.some(r => x1 > r[0] && x0 < r[2] && y1 > r[1] && y0 < r[3])) return null;
-      const side = st.classList.contains('plots-side') || st.classList.contains('plots-dock');
+      const side = st.classList.contains('plots-side');
       const right = W - Math.min(...rects.map(r => r[0])) + 6, bottom = Math.max(0, H - Math.min(...rects.map(r => r[1])) - 20);
       // (a column on the right: the circuit beside it; else under or beside, whichever leaves more room)
       if (side || (W - right) * H >= W * (H - bottom)) return W - right > 160 ? { right } : null;
@@ -2611,12 +2557,14 @@
     window.addEventListener('resize', () => requestAnimationFrame(ui.clampFloats));
     // (the circuit area also changes with the side panel: shown, hidden, made wider)
     if (typeof ResizeObserver !== 'undefined') {
-      let roRaf = 0, lw = 0, lh = 0;
+      let roRaf = 0, lw = 0, lh = 0, refit = false;
       new ResizeObserver(() => {
         const st = $('stage');
         if (st.clientWidth === lw && st.clientHeight === lh) return;
         lw = st.clientWidth; lh = st.clientHeight;
-        if (!roRaf) roRaf = requestAnimationFrame(() => { roRaf = 0; ui.clampFloats(); });
+        // (the whole circuit was in view: it is again, in the room there is now)
+        if (ui.isDocked() && app.isFitted()) refit = true;
+        if (!roRaf) roRaf = requestAnimationFrame(() => { roRaf = 0; if (refit) { refit = false; app.renderer.resize(); app.fit(); } ui.clampFloats(); });
       }).observe($('stage'));
     }
     /* pinned Thévenin values: a small window over the circuit with V_Th, R_Th = R_eq and I_N (or V_oc and I_sc

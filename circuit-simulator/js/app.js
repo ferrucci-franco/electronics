@@ -1389,6 +1389,8 @@
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(again));
   };
+  /** Is the view the one « see the whole circuit » gives? (the circuit area may change size: it is then fitted again) */
+  app.isFitted = () => !!app.fitted && app.fitted[0] === app.view.scale && app.fitted[1] === app.view.ox && app.fitted[2] === app.view.oy;
   function fitIn(opts) {
     const R = app.renderer;
     // inset: pixels hidden at the bottom of the circuit area (phone: the panel sheet over it, in a quiz)
@@ -1425,6 +1427,7 @@
       v.scale = s2; v.ox = ox; v.oy = oy;
       if (same) break;
     }
+    app.fitted = [v.scale, v.ox, v.oy];
     app.viewChanged();
   }
 
@@ -1576,6 +1579,24 @@
     let i = app.tabIdx;
     if (k < i) i--; else if (k === i) i = Math.min(k, app.tabs.length - 1);
     showTab(i);
+  };
+  /** Several tabs closed at once (all but `keep`, or all of them: null); asked first when circuits would be lost. */
+  app.closeTabs = async function (keep) {
+    keepCurrent();
+    const full = (t) => { try { const c = JSON.parse(t.circuit || EMPTY); return !!(c.comps && (c.comps.length || (c.notes || []).length)); } catch (e) { return false; } };
+    const kept = keep == null ? null : app.tabs[keep], n = app.tabs.filter((t) => t !== kept && full(t)).length;
+    if (app.tabs.length === (kept ? 1 : 0)) return;
+    if (n && !(await app.ui.confirm(app.tp('tab_close_n', { n }), { ok: app.tp('dlg_close'), danger: true }))) return;
+    keepCurrent();
+    if (kept && !app.tabs.includes(kept)) return;
+    app.tabs = kept ? [kept] : [{ name: app.tp('tab_name', { n: 1 }), circuit: EMPTY }];
+    showTab(0);
+  };
+  /** The circuit of a tab, again in a tab of its own */
+  app.dupTab = function (k) {
+    keepCurrent();
+    const t = app.tabs[k];
+    if (t) app.newTab(JSON.parse(t.circuit || EMPTY), app.tp('tab_copy', { name: t.name }).slice(0, 40));
   };
   app.renameTab = function (k, name) {
     if (!app.tabs[k] || !name) return;
@@ -1797,18 +1818,21 @@
     st.sel = new Set(); st.hover = null; st.overlay = {}; st.hiNode = null;
     st.settings = Object.assign({}, app.settings, { grid: false, animate: false });
     R.draw(st);
-    cv.toBlob((blob) => download(blob, 'circuit.png'));
+    cv.toBlob((blob) => app.deliver(new File([blob], app.fileName('png'), { type: 'image/png' })));
   };
-  function download(blob, name) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  }
+  /** The name of a file of this circuit: the one of its tab (« RC low-pass.csv ») */
+  app.fileName = function (ext, what) {
+    const t = app.tabs[app.tabIdx], n = String((t && t.name) || 'circuit').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim() || 'circuit';
+    return n + (what ? ' - ' + what : '') + '.' + ext;
+  };
+  /** A file made by the app: the share menu on a phone or a tablet, a download on a computer (js/share-export.js).
+   *  When the file took so long to make that the tap is spent, a small window asks for another one. */
+  app.deliver = function (file) {
+    return root.ShareExport.deliver(file, { title: file.name, askTap: (share) => app.ui.confirm(app.tp('share_ready', { name: file.name }), { ok: app.tp('share_go') }).then((ok) => { if (ok) share(); }) });
+  };
   app.saveFile = function () {
     const data = JSON.stringify({ app: 'circuit-simulator', version: 1, circuit: app.circuit }, null, 1);
-    download(new Blob([data], { type: 'application/json' }), 'circuit.json');
+    app.deliver(new File([data], app.fileName('json'), { type: 'application/json' }));
   };
   app.openFile = function (file) {
     const rd = new FileReader();

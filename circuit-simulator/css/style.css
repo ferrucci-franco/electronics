@@ -8,6 +8,7 @@
   --c-vpos:#e03131; --c-vneg:#1c7ed6; --c-err:#e03131; --d-hi:#0fcf58; --d-lo:#145f33; --c-don:#1f9d55; --c-dmid:#c98500; --c-doff:#d9480f;
   --tag-bg:#ffffff; --meter-bg:#13212f; --meter-fg:#8ff0a4;
   --c-L1:#a0521c; --c-L2:#2b2f3a; --c-L3:#7a8291;
+  --mi-e:#0e7490; --mi-f:#d6336c; --pan:#7c3aed;             /* (what is shown, closing; the button of the panel) */
   --shadow:0 6px 20px rgba(20,30,60,.12);
 }
 html.dark{
@@ -20,11 +21,13 @@ html.dark{
   --c-vpos:#ff6b6b; --c-vneg:#4dabf7; --c-err:#ff6b6b; --d-hi:#5cff95; --d-lo:#176337; --c-don:#3bbf74; --c-dmid:#f5b82e; --c-doff:#ff8a5c;
   --tag-bg:#151d30; --meter-bg:#060b12; --meter-fg:#8ff0a4;
   --c-L1:#e0955a; --c-L2:#e6ebf5; --c-L3:#8e98ab;
+  --mi-e:#5cc8de; --mi-f:#ff8fab; --pan:#b79bff;
   --shadow:0 10px 30px rgba(0,0,0,.45);
 }
 
 *{box-sizing:border-box}
 html, body{height:100%}
+html{touch-action:pan-x pan-y}      /* (the page is never zoomed with two fingers: js/nozoom.js) */
 body{
   margin:0; background:var(--bg); color:var(--fg);
   font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
@@ -72,14 +75,13 @@ canvas:focus{outline:none}
 #tabMenu{max-height:60vh; overflow:auto}
 #tabMenu button.on{font-weight:700; color:var(--accent)}
 .ctabs::-webkit-scrollbar{display:none}
-.app-header .ctab{flex:none; display:inline-flex; align-items:center; gap:2px; max-width:190px; min-height:34px; padding:4px 6px 4px 14px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--fg); font-size:14px; font-weight:600; cursor:pointer}
+.app-header .ctab{flex:none; display:inline-flex; align-items:center; gap:2px; max-width:260px; min-height:34px; padding:4px 6px 4px 14px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--fg); font-size:14px; font-weight:600; cursor:pointer}
 .app-header .ctab.on{background:var(--accent); border-color:var(--accent); color:#fff}
 .ctab-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .app-header .ctab-x{border:0; background:transparent; color:inherit; padding:0; min-height:0; width:20px; height:20px; border-radius:6px; font-size:15px; line-height:1; opacity:.6; display:grid; place-items:center}
 .app-header .ctab-x:hover{opacity:1; background:rgba(127,127,127,.25); filter:none}
 .app-header .ctab-add{flex:none; min-height:34px; width:36px; justify-content:center; padding:0; border:1.5px dashed var(--border); background:transparent; color:var(--muted); font-size:20px; font-weight:400}
-.hdr{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
-.hdr-group{display:flex; gap:6px; align-items:center}
+.hset{display:flex; gap:6px; align-items:center}
 .app-header button{display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:var(--card); border-radius:10px; padding:6px 10px; font-size:14px; cursor:pointer; min-height:34px}
 .app-header button.icon{padding:6px 8px}
 .app-header button:hover{filter:brightness(.96)}
@@ -91,7 +93,7 @@ canvas:focus{outline:none}
 #themeBtn{font-size:16px; line-height:1}
 
 /* palette */
-.palette{grid-area:pal; display:flex; flex-direction:column; gap:6px; padding:10px; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--scroll-thumb) var(--scroll-track)}
+.palette{display:flex; flex-direction:column; gap:6px; padding:10px; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--scroll-thumb) var(--scroll-track)}
 .pal-tools, .pal-comps{display:grid; grid-template-columns:1fr; gap:4px}
 .palette button.tool, .palette button.comp{
   display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:4px 8px; min-height:34px;
@@ -240,12 +242,91 @@ table.res .v{color:var(--c-volt)} table.res .i{color:var(--c-cur)} table.res .pa
 .menu{position:fixed; z-index:60; display:flex; flex-direction:column; min-width:220px; padding:6px; background:var(--paper); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow)}
 .menu[hidden]{display:none}
 .menu button{display:flex; align-items:center; gap:11px; border:0; background:transparent; text-align:left; padding:9px 12px; border-radius:8px; cursor:pointer; font-size:14px}
-/* every line of the File menu has its icon, coloured by what it does: the file (blue), what is sent or exported (green) */
-.menu button > svg, .hfile button > svg{flex:none; width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
-[data-file=new] > svg, [data-file=open] > svg, [data-file=save] > svg{color:var(--accent)}
-[data-file=qr] > svg, [data-file=scan] > svg, [data-file=link] > svg, [data-file=png] > svg{color:var(--mi-c)}
+.menu button > svg{flex:none; width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
 #tabMenu [data-newkind=analog] > svg{color:var(--accent)} #tabMenu [data-newkind=digital] > svg{color:var(--mi-a)} #tabMenu [data-newkind=power] > svg{color:var(--mi-d)}
 .menu button:hover{background:var(--btn-hover)}
+/* ===== the ☰ menu and the menu of a tab (js/menu.js), the same as in Bloquitos ===== */
+.mmenu{gap:0; min-width:250px; max-width:calc(100vw - 16px); max-height:calc(100vh - 62px); max-height:calc(100dvh - 62px); overflow:auto; padding:5px; overscroll-behavior:contain}
+.mmenu .mit{padding:7px 12px; min-height:35px; -webkit-touch-callout:none}
+.mmenu .mit.on{font-weight:700; color:var(--accent)}
+.mmenu .mit:disabled{opacity:.45; cursor:default}
+.mmenu .mi{flex:none; width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--muted)}
+.mmenu .mi-a{color:var(--mi-a)} .mmenu .mi-b{color:var(--accent)} .mmenu .mi-c{color:var(--mi-c)} .mmenu .mi-d{color:var(--mi-d)} .mmenu .mi-e{color:var(--mi-e)} .mmenu .mi-f{color:var(--mi-f)}
+.mmenu .mit[role=menuitemcheckbox]:not(.tgon) .mi{color:var(--muted)}      /* what is switched off: its icon without colour */
+.mmenu .milogo{width:21px; height:21px; margin:0 -1px; border-radius:5px; box-shadow:0 0 0 1px var(--border)}
+.mmenu .ml{flex:1 1 auto; min-width:0}
+.mmenu .msw{flex:none; width:28px; height:16px; border-radius:9px; background:var(--border); position:relative; margin-left:6px; transition:background .12s}
+.mmenu .msw::after{content:''; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:var(--paper); box-shadow:0 0 0 1px rgba(0,0,0,.12); transition:left .12s}
+.mmenu .mit.tgon .msw{background:var(--accent)} .mmenu .mit.tgon .msw::after{left:14px}
+.mmenu hr{border:0; border-top:1px solid var(--border); margin:4px 0; width:100%}
+.mmenu .mh{padding:5px 12px 2px; font-size:11.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em}
+.mmenu .mpair{display:grid; grid-template-columns:1fr 1fr}
+.mmenu .mpair .mi{width:26px}
+.mmenu .mrow{display:flex; gap:4px; padding:4px}
+.mmenu .mrow button{flex:1 1 0; justify-content:center; padding:8px 4px; border:1px solid var(--border)}
+.mmenu .mrow button.on{background:var(--accent); color:#fff}
+@media (min-width:1100px) and (min-height:521px){ .mmenu .onlynarrow{display:none} }
+@media (hover:none){ .mmenu.tabm .mit{min-height:44px} }
+/* a phone held upright: a sheet that comes up from the bottom, large tiles under the thumb; the page behind dimmed */
+.menuback{display:none; position:fixed; inset:0; z-index:59; background:rgba(15,23,42,.36); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px)}
+html.dark .menuback{background:rgba(2,4,10,.55)}
+#mainMenu.msheet:not([hidden]) + .menuback{display:block}
+.mmenu.msheet{left:0; right:0; top:auto; bottom:0; width:100%; min-width:0; max-width:none; max-height:94vh; max-height:min(94dvh, calc(100dvh - 24px)); overflow:hidden; padding:0 0 env(safe-area-inset-bottom); border-width:1px 0 0; border-radius:22px 22px 0 0; box-shadow:0 -12px 40px rgba(0,0,0,.3); animation:msup .2s ease-out; transition:transform .16s ease-out}
+html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
+@keyframes msup{from{transform:translateY(40%); opacity:.3} to{transform:none; opacity:1}}
+@media (prefers-reduced-motion:reduce){ .mmenu.msheet{animation:none; transition:none} }
+.msheet .msgrab{flex:none; align-self:center; width:40px; height:4px; border-radius:2px; background:var(--border); margin:7px 0 0; touch-action:none}
+.msheet .mshead{flex:none; display:flex; align-items:center; gap:8px; padding:7px 12px 8px; touch-action:none}
+.msheet .mslangs{display:flex; border:1px solid var(--border); border-radius:11px; overflow:hidden}
+.msheet .mslangs button{min-width:50px; min-height:40px; padding:0 10px; border-radius:0; justify-content:center; font-weight:600}
+.msheet .mslangs button + button{border-left:1px solid var(--border)}
+@media (max-width:359px){ .msheet .mshead{gap:5px; padding-left:8px; padding-right:8px} .msheet .mslangs button{min-width:42px; padding:0 6px} }
+.msheet .mslangs button.on{background:var(--accent); color:#fff}
+.msheet .msth, .msheet .msx{min-width:44px; min-height:40px; padding:0; border:1px solid var(--border); border-radius:11px; justify-content:center}
+.msheet .msx{margin-left:auto; font-size:16px; color:var(--muted)}
+.msheet .msbody{flex:1 1 auto; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; display:flex; flex-direction:column; gap:7px; padding:1px 12px 10px}
+.msheet .mtiles{flex:none; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px}
+.msheet .mtiles.two{grid-template-columns:repeat(2, minmax(0, 1fr))}
+.msheet .mtile{flex-direction:column; justify-content:flex-start; gap:5px; min-height:62px; padding:7px 5px 6px; text-align:center; font-size:12.5px; line-height:1.18; border:1px solid var(--border); border-radius:13px; background:var(--card)}
+.msheet .two .mtile{flex-direction:row; justify-content:center; align-items:center; gap:10px; min-height:44px}
+.msheet .mtile .mi{width:24px; height:24px}
+.msheet .mtile .milogo{width:26px; height:26px; margin:-1px 0}
+.msheet .mtile .ml{flex:none; max-width:100%; overflow-wrap:anywhere}
+.msheet .mtile.on{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--card))}
+.msheet .mh{flex:none; padding:2px 4px 0; margin-bottom:-4px}
+.msheet .mgroup{flex:none; display:flex; flex-direction:column; border:1px solid var(--border); border-radius:13px; background:var(--card); overflow:hidden}
+.msheet .mgroup .mit{min-height:44px; padding:6px 14px; border-radius:0; font-size:15px; gap:13px}
+.msheet .mgroup .mit + .mit{border-top:1px solid var(--border)}
+.msheet .mgroup .mi{width:22px; height:22px}
+.msheet .msw{width:44px; height:26px; border-radius:13px}
+.msheet .msw::after{top:3px; left:3px; width:20px; height:20px}
+.msheet .mit.tgon .msw::after{left:21px}
+@media (hover:none){ .mmenu .mit:hover{background:transparent} .msheet .mtile:hover, .msheet .mgroup .mit:hover{background:var(--card)} .msheet .mtile.on:hover{background:color-mix(in srgb, var(--accent) 14%, var(--card))} .msheet .mslangs button.on:hover{background:var(--accent)} }
+/* the header: where the plots stand, whether the panel shows. Each button is a small picture of the window; the part it
+   stands for is a patch of its colour, full when it shows, pale when it is put away. */
+.layctl{flex:none; display:inline-flex; gap:4px}
+.app-header .layctl button{--c:var(--accent); border:1px dashed var(--border); border-radius:9px; background:var(--card); width:50px; min-height:36px; padding:0; justify-content:center}
+.app-header .layctl button.lq{--c:var(--pan)}
+.app-header .layctl button.on{border:1px solid var(--c); background:color-mix(in srgb, var(--c) 12%, var(--card))}
+.layctl svg{width:34px; height:24px}
+.layctl svg .fr{fill:none; stroke:var(--muted); stroke-width:1.4}
+.layctl svg .rg{fill:color-mix(in srgb, var(--c) 24%, transparent); stroke:none}
+.layctl svg .gl{fill:none; stroke:var(--c); stroke-width:1.6}
+.layctl button.on svg .fr{stroke:var(--c)}
+.layctl button.on svg .rg{fill:var(--c)}
+.layctl button.on svg .gl{stroke:#fff}
+@media (hover:hover){ .app-header .layctl button:hover{border-color:var(--c); filter:none} }
+/* the list of the keyboard shortcuts (js/keys.js) */
+.keysbox h4{margin:12px 0 6px; font-size:15px}
+.keysbox p{margin:0}
+.keysbox ul.keys{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap:4px 18px}
+.keysbox ul.kcomp{grid-template-columns:repeat(auto-fill, minmax(min(220px, 100%), 1fr))}
+.keysbox li{display:flex; align-items:center; gap:10px; margin:0; min-height:30px; border-bottom:1px solid color-mix(in srgb, var(--border) 60%, transparent)}
+.keysbox .kk{flex:none; min-width:112px; display:inline-flex; align-items:center; gap:3px; flex-wrap:wrap}
+.keysbox .kic{flex:none; width:44px; height:24px}
+.keysbox i{color:var(--muted)}
+kbd{display:inline-block; min-width:24px; padding:2px 7px; border:1px solid var(--border); border-bottom-width:2px; border-radius:6px; background:var(--paper); font:600 12.5px/1.3 ui-sans-serif, system-ui, sans-serif; text-align:center; white-space:nowrap}
+
 .modal-backdrop{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(15,18,34,.35); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:20px; z-index:50}
 .modal-backdrop.open{display:flex}
 .modal{width:min(760px, 100%); max-height:100%; overflow:auto; overscroll-behavior:contain; border:1px solid var(--border); border-radius:18px; background:var(--card); box-shadow:0 24px 80px rgba(0,0,0,.24); padding:16px; display:flex; flex-direction:column; gap:12px; -webkit-user-select:text; user-select:text}
@@ -306,31 +387,61 @@ html.layout-mobile .app{
 html.layout-mobile .app-header{padding:6px 8px; gap:6px}
 html.layout-mobile .app-header h1{display:none}
 html.layout-mobile .app-header .ctab{min-height:34px; font-size:13px; padding-left:10px}
-html.layout-mobile .hdr{gap:5px}
-html.layout-mobile .hdr-group{gap:4px}
-html.layout-mobile .app-header button span{display:none}
+html.layout-mobile .app-header button span:not(.fs-icon){display:none}
 html.layout-mobile .app-header button{padding:6px 8px; min-height:38px}
 html.layout-mobile .app-header > button{min-height:36px}
 html.layout-mobile .app-header .ctab-add, html.layout-mobile .app-header .ctab-list{min-height:34px; padding-top:0; padding-bottom:0}
 html.layout-mobile .app-header .ctab-x{min-height:0; padding:0}   /* (the × inside a tab must not make it taller) */
 html.layout-mobile .seg button{padding:6px 8px; min-height:36px}
-/* phone: one header row (tabs + ☰); Prettify, Examples, File, Settings, Help, language, layout and theme in the menu */
-#moreBtn, .mlabel{display:none}
-html.layout-mobile .hdr .hfile, #hdrClose, .hdr-back{display:none}     /* (only in the sheet of a phone, further down) */
-html.layout-mobile .app-header{flex-wrap:nowrap; position:relative; z-index:45}   /* (its ⋯ menu above the panel: sheet or docked, z-index 40) */
-html.layout-mobile #moreBtn{display:inline-flex; flex:none}
-html.layout-mobile #moreBtn svg{width:22px; height:22px; fill:currentColor; stroke:none}
-html.layout-mobile .app-header.menu-open #moreBtn{background:var(--accent); border-color:var(--accent); color:#fff}
-html.layout-mobile .hdr{display:none; position:absolute; top:calc(100% + 6px); right:0; width:min(260px, calc(100vw - 12px)); flex-direction:column; align-items:stretch; gap:6px;
-  padding:8px; background:var(--panel); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow)}
-html.layout-mobile .app-header.menu-open .hdr{display:flex}
-html.layout-mobile .hdr-group{display:flex; flex-direction:column; align-items:stretch; gap:4px}
-html.layout-mobile .hdr-group + .hdr-group{border-top:1px solid var(--border); padding-top:6px}
-html.layout-mobile .app-header .hdr button span, html.layout-mobile .app-header .hdr .mlabel{display:inline}
-html.layout-mobile .app-header .hdr button{justify-content:flex-start; gap:10px; padding:8px 12px; min-height:42px; font-size:15px}
-html.layout-mobile .app-header .hdr button svg{width:20px; height:20px}
-html.layout-mobile .hdr .seg{display:flex}
-html.layout-mobile .hdr .seg button{flex:1; justify-content:center}
+/* one header row: the tabs, Prettify, where the plots and the panel stand, the AI button, ☰; the examples, the
+   languages, the theme and the full screen are in the header too on a wide screen, in the menu elsewhere */
+html.layout-mobile .app-header{flex-wrap:nowrap; position:relative; z-index:45}
+html.layout-mobile .app-header > button{flex:none}
+html.layout-mobile .app-header > .hset, html.layout-mobile .app-header > #examplesBtn, html.layout-mobile .app-header > .layctl{display:none}
+.app-header #menuBtn svg{width:21px; height:21px; stroke-width:2}
+.app-header #menuBtn.on{background:var(--accent); border-color:var(--accent); color:#fff}
+/* the tabs with a finger: no mouse, no tooltip, so the name is never cut there. It takes the width it needs, and a
+   second line past the width of the strip */
+@media (hover:none), (max-width:820px){
+  .app-header .ctab{max-width:min(100%, 100vw - 130px); -webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
+  .ctab-name{white-space:normal; overflow-wrap:anywhere; line-height:1.2}
+}
+/* a phone held upright: the tabs have a row of their own (not on the smallest screens, where the circuit needs it:
+   there the list ▾ has the names whole) */
+@media (max-width:640px) and (max-height:639px) and (orientation:portrait){
+  html.layout-mobile .app-header h1{display:none}
+  .app-header .ctab{padding-right:2px}
+  .ctab-name{white-space:nowrap}
+}
+@media (max-width:640px) and (min-height:640px) and (orientation:portrait){
+  html.layout-mobile .app-header{flex-wrap:wrap; row-gap:4px}
+  html.layout-mobile .app-header h1{display:flex; margin-right:auto; font-size:16px; min-width:0}
+  html.layout-mobile .app-header h1 span{overflow:hidden; text-overflow:ellipsis}
+  html.layout-mobile .app-header .ctabs-wrap{order:9; flex:1 1 100%}
+}
+/* the bar of components: a strip that scrolls, and at its end what must not scroll away: the magnifier, and the
+   button that puts the bar away (a thin line is left, with the same button) */
+.pal-wrap{grid-area:pal; display:flex; align-items:stretch; overflow:hidden}
+html.layout-mobile .pal-wrap{border-radius:14px}
+.pal-wrap > .palette{flex:1 1 auto; min-width:0; min-height:0}
+.pal-end{flex:none; display:flex; align-items:stretch; gap:4px; padding:6px 6px 6px 5px; border-left:1px solid var(--border)}
+.pal-end button{border:1px solid transparent; background:transparent; border-radius:10px; color:var(--fg); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:3px; padding:4px 6px; font-size:11px}
+.pal-find{flex-direction:column; min-width:52px}
+.pal-end .pal-find{color:var(--accent); border-color:var(--border); background:var(--btn); font-weight:600}
+.pal-end .pal-find svg{width:23px; height:23px; stroke-width:2.1}
+.pal-end .pal-find.active{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+.pal-end .pal-tog{color:var(--muted)}
+.pal-tog span{display:none}
+.pal-tog svg{transition:transform .15s}
+.pal-wrap.off{justify-content:flex-end}
+.pal-wrap.off .palette, .pal-wrap.off .pal-find{display:none}
+.pal-wrap.off .pal-end{padding:2px 6px; border-left:0}
+.pal-wrap.off .pal-tog{padding:3px 8px; min-height:28px; font-size:13px; font-weight:600; gap:5px}
+.pal-wrap.off .pal-tog span{display:inline}
+.pal-wrap.off .pal-tog svg{transform:rotate(180deg)}
+@media (hover:hover){ .pal-end button:hover{background:var(--btn-hover); color:var(--accent)} }
+@media (pointer:coarse){ .pal-end .pal-tog{min-width:36px} .pal-wrap.off .pal-tog{min-height:36px} }
+@media (max-width:560px) and (orientation:portrait){ .pal-end{gap:0; padding:6px 3px} .pal-end .pal-find{min-width:40px; padding:4px 3px} .pal-end .pal-find span{display:none} .pal-wrap:not(.off) .pal-tog{min-width:28px; padding:0} html.layout-mobile .palette{gap:4px} }
 html.layout-mobile .palette{flex-direction:row; align-items:stretch; overflow-x:auto; overflow-y:hidden; padding:6px; gap:6px; border-radius:14px}
 html.layout-mobile .pal-tools, html.layout-mobile .pal-comps{display:flex; gap:4px}
 html.layout-mobile .pal-tools{padding-right:6px; border-right:1px solid var(--border)}
@@ -388,7 +499,6 @@ html.layout-mobile .field input[type=text], html.layout-mobile .field select{fon
 .field:has(> select), html.layout-mobile .field:has(> select){grid-template-columns:minmax(0,1fr) fit-content(62%)}
 .field > select{width:100%; min-width:150px; max-width:100%}
 @media (max-width:420px){
-  html.layout-mobile .app-header h1{display:none}
   html.layout-mobile .status{max-width:calc(100% - 250px)}
   html.layout-mobile .sheet-btn span{display:none}
 }
@@ -534,11 +644,21 @@ html.layout-mobile .mon2{left:6px; top:auto; bottom:6px}
   html.layout-mobile .ctabs{display:none}
   html.layout-mobile .app-header .ctab-list, html.layout-mobile .app-header .ctab-list[hidden]{display:inline-flex; min-height:42px; width:42px; order:1}
   html.layout-mobile .app-header .ctab-add{min-height:42px; width:42px; order:2}
-  html.layout-mobile #moreBtn{order:-1; width:42px; min-height:42px; justify-content:center; padding:0}
-  html.layout-mobile .app-header > #moreBtn{order:-1}
+  html.layout-mobile .app-header > #menuBtn, html.layout-mobile .app-header > #tidyBtn{width:42px; min-height:42px; justify-content:center; padding:0}
+  html.layout-mobile .app-header > #menuBtn{order:-2}
+  html.layout-mobile .app-header > #tidyBtn{order:3}
   html.layout-mobile .app-header{display:flex}
-  html.layout-mobile .hdr{top:0; right:calc(100% + 6px); flex-wrap:nowrap; max-height:calc(100dvh - 24px); overflow-y:auto}
-  html.layout-mobile .palette{flex-direction:column; overflow-x:hidden; overflow-y:auto; width:84px; padding:5px; gap:5px; -webkit-mask-image:none; mask-image:none}
+  html.layout-mobile .pal-wrap{flex-direction:column; width:86px}
+  html.layout-mobile .pal-end{flex-direction:row; padding:4px; border-left:0; border-top:1px solid var(--border)}
+  html.layout-mobile .pal-end button{flex:1 1 0; min-width:0; min-height:36px}
+  html.layout-mobile .pal-end .pal-find span{display:none}
+  html.layout-mobile .pal-tog svg{transform:rotate(90deg)}
+  html.layout-mobile .pal-wrap.off{width:38px; justify-content:flex-start}
+  html.layout-mobile .pal-wrap.off .pal-end{padding:4px 1px; border-top:0}
+  html.layout-mobile .pal-wrap.off .pal-tog{flex-direction:column-reverse}
+  html.layout-mobile .pal-wrap.off .pal-tog span{writing-mode:vertical-rl; transform:rotate(180deg)}
+  html.layout-mobile .pal-wrap.off .pal-tog svg{transform:rotate(-90deg)}
+  html.layout-mobile .palette{flex-direction:column; overflow-x:hidden; overflow-y:auto; width:100%; padding:5px; gap:5px; -webkit-mask-image:none; mask-image:none}
   html.layout-mobile .pal-tools, html.layout-mobile .pal-comps{flex-direction:column}
   html.layout-mobile .pal-tools{display:grid; grid-template-columns:1fr 1fr; padding:0 0 5px; border-right:0; border-bottom:1px solid var(--border)}
   html.layout-mobile .palette button.tool{min-width:0; min-height:38px; width:auto; touch-action:pan-y}
@@ -646,7 +766,7 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .sw-pane[hidden]{display:none}
 .sw-cv{position:absolute; left:0; top:0; width:100%; height:100%; display:block; cursor:ew-resize; touch-action:none}
 /* a column of plot windows on the right (a phone held sideways): no zoom buttons peeping out under it (two fingers zoom) */
-.stage.plots-side .zoombar button:not(#zoomFit), .stage.plots-dock .zoombar button:not(#zoomFit){display:none}
+.stage.plots-side .zoombar button:not(#zoomFit){display:none}
 .sw-ti{font-size:15px; line-height:1}
 .mon-head .sw-time{white-space:nowrap; font-weight:700}
 .mon-head .sw-set svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; display:block}
@@ -769,28 +889,34 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
   html.layout-mobile .dock-handle{display:flex; align-items:center; justify-content:center; position:absolute; left:-11px; top:0; bottom:0; width:20px; cursor:ew-resize; touch-action:none; z-index:3}
   html.layout-mobile .dock-handle span{width:6px; height:52px; border-radius:3px; background:var(--muted); opacity:.45}
   html.layout-mobile .dock-handle:hover span, html.layout-mobile .side.dragging .dock-handle span{opacity:.85; background:var(--accent)}
-  /* one row at the top of the panel: the tab control, the "wider" button and the tab that hides the panel.
-     While the panel is hidden the same tab, in the same place (top right, against the edge of the circuit
-     area), shows it again; no "Panel" button at the bottom */
+  /* one row at the top of the panel: the tab control and the « wider » button. The header has the button that hides it. */
   html.layout-mobile .sheet-grip{position:absolute; top:0; right:0; width:0; height:0; min-height:0; padding:0; cursor:default}
   html.layout-mobile .sheet-grip > span, html.layout-mobile #sheetClose, html.layout-mobile .sheet-btn{display:none}
-  html.layout-mobile .sheet-max{top:10px; right:48px; width:36px; height:38px; border-radius:10px; color:var(--muted)}
+  html.layout-mobile .sheet-max{top:10px; right:10px; width:36px; height:38px; border-radius:10px; color:var(--muted)}
   html.layout-mobile .sheet-max:hover{color:var(--accent); background:var(--btn-hover)}
   html.layout-mobile .sheet-max svg{display:none !important}
   html.layout-mobile .side:not(.maxed) .sheet-max .i-wide, html.layout-mobile .side.maxed .sheet-max .i-narrow{display:block !important}
-  html.layout-mobile .side .tabs{margin:10px 92px 8px 10px; touch-action:auto}
+  html.layout-mobile .side .tabs{margin:10px 54px 8px 10px; touch-action:auto}
   html.layout-mobile .side .copyright{padding:6px 12px}
-  html.layout-mobile .dock-tab{display:grid}
-  html.layout-mobile .app:has(.side.open) #dockShow{display:none}
-  /* (the chips at the top keep clear of that tab: they go to a second row before running under it) */
-  html.layout-mobile .app:not(:has(.side.open)) .viewbar{max-width:calc(100% - 60px)}
-  /* the plot window of the DC sweep docked on the right edge: a column of its own (the circuit area is narrower,
-     the circuit never under the plot), taking turns with the panel (the panel open: the plot behind a tab) */
-  html.layout-mobile .app.plot-pinned{grid-template-areas:"head head" "stage plot" "pal pal"}
+  html.layout-mobile .app-header > .layctl{display:inline-flex}
+  /* the plots attached to the window: under the circuit, or beside it; the panel keeps the whole height */
+  html.layout-mobile .app.plot-pinned{grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"head head head" "stage plot side" "pal pal pal"}
+  html.layout-mobile .app.plot-pinned.plot-bottom{grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr) auto auto; grid-template-areas:"head head" "stage side" "plot side" "pal pal"}
   html.layout-mobile .app.plot-pinned .plot-dock{display:flex}
-  html.layout-mobile .sw-pin{display:inline-flex}
 }
 .plot-dock{grid-area:plot; display:none; position:relative; flex-direction:column; width:var(--plot-w, min(440px, 34vw)); min-height:0; border-radius:14px; box-shadow:var(--shadow); overflow:visible}
+.plot-bottom .plot-dock{width:auto; height:var(--plot-h, clamp(200px, 36vh, 380px))}
+.plot-bottom .plot-dock > .dock-handle{left:0; right:0; top:-11px; bottom:auto; width:auto; height:20px; cursor:ns-resize}
+.plot-bottom .plot-dock > .dock-handle span{width:52px; height:6px}
+/* under the circuit the room is wide and low: the plots of the different units side by side, and the equations and the
+   values read in a column on their right */
+.plot-bottom .plot-dock > .monitor{flex:1 1 auto; height:100%}
+.plot-bottom .plot-dock .mon-cv{flex:1 1 auto; height:auto !important; min-height:90px}
+.plot-bottom .plot-dock .sw-eq{flex:0 1 auto; min-height:26px; overflow-y:auto}
+.plot-bottom .plot-dock .sw-plots:not(.g3){flex-direction:row}
+.plot-bottom .plot-dock .sw-plots.g3{grid-template-columns:repeat(3, minmax(0, 1fr)); grid-template-rows:minmax(0, 1fr); grid-template-areas:"i c t"}
+.plot-dock > .monitor[hidden]{display:none}
+.plot-dock > .monitor .sw-ghost{display:none}
 .plot-dock > .monitor{position:relative; left:auto !important; right:auto !important; top:auto !important; bottom:auto !important; width:auto !important;
   flex:0 1 auto; max-height:100%; overflow-y:auto; border:0; box-shadow:none; background:transparent; border-radius:14px; z-index:auto}
 .plot-dock > .monitor > .rs-h, .plot-dock > .monitor > .mon-grip{display:none}
@@ -799,55 +925,18 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
 .stage.plots-fixed > .monitor:not(.max) .mon-head{cursor:default; touch-action:auto}
 .plot-dock .mon-head{cursor:default}
 .plot-dock.dragging .dock-handle span{opacity:.85; background:var(--accent)}
-.dock-tab[hidden]{display:none !important}
-/* the tab that shows the docked plot again (the panel in its place): blue, the colour of the plot buttons */
-#plotShow{background:var(--accent); border-color:var(--accent); color:#fff; width:44px}
-#plotShow svg .fill{opacity:.4}
-/* the button that docks the plot window: large screens only (a phone already gives it a fixed place) */
-.sw-pin{display:none}
-.sw-pin svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
-.sw-pin svg .fill{fill:currentColor; stroke:none; opacity:.3}
-/* dragging the plot window to the right edge: where it will dock */
-.dock-hint{position:absolute; top:6px; right:6px; bottom:6px; width:min(440px, 34vw); border-radius:12px; border:2px dashed var(--accent);
-  background:color-mix(in srgb, var(--accent) 12%, transparent); pointer-events:none; z-index:5}
-/* the tab that shows / hides the docked panel: a tab against the right edge, the same in both places */
-.dock-tab{display:none; place-items:center; position:absolute; top:10px; right:0; z-index:6; width:40px; height:38px; padding:0 0 0 2px;
-  border:1px solid var(--border); border-right:0; border-radius:10px 0 0 10px; background:var(--btn); color:var(--fg); box-shadow:var(--shadow); cursor:pointer}
-.dock-tab svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
-.dock-tab svg .fill{fill:currentColor; stroke:none; opacity:.3}
-.dock-tab:hover{color:var(--accent); background:var(--btn-hover)}
-/* the tab that shows the hidden panel: solid green, white icon (it must be seen); it slides in when it appears */
-#dockShow{--dock-g:#1f9d55; --dock-gh:#178347; background:var(--dock-g); border-color:var(--dock-gh); color:#fff; width:44px;
-  box-shadow:0 2px 8px rgba(23,131,71,.35); animation:dockIn .45s cubic-bezier(.2,.9,.3,1.2)}
-html.dark #dockShow{--dock-g:#22a35a; --dock-gh:#3bbf74; box-shadow:0 2px 10px rgba(0,0,0,.5)}
-#dockShow:hover{background:var(--dock-gh); color:#fff; width:48px}
-#dockShow svg .fill{opacity:.35}
-#dockShow{transition:width .15s, background .15s}
-@keyframes dockIn{from{transform:translateX(100%)} to{transform:none}}
-@media (prefers-reduced-motion:reduce){ #dockShow{animation:none} }
-/* the tab that hides it, inside the panel: the same green, lighter */
-#dockHide{color:#1f9d55}
-html.dark #dockHide{color:#3bbf74}
-#dockHide:hover{color:#178347}
-html.dark #dockHide:hover{color:#5fd393}
 .sheet-max .i-wide, .sheet-max .i-narrow{display:none}
-/* wide screen: the header actions are in the header itself (no ⋯ menu), with their names; the tools of the
-   strip get their names too */
+/* wide screen: the examples, the languages, the theme and the full screen in the header itself; the names of the
+   buttons and of the tools */
 @media (min-width:1100px) and (min-height:521px){
-  html.layout-mobile #moreBtn{display:none}
-  html.layout-mobile .hdr{display:flex; position:static; flex-direction:row; flex-wrap:nowrap; align-items:center; width:auto; gap:8px; padding:0; background:none; border:0; border-radius:0; box-shadow:none}
-  html.layout-mobile .hdr-group{flex-direction:row; align-items:center; gap:6px}
-  html.layout-mobile .hdr-group + .hdr-group{border-top:0; padding-top:0; border-left:1px solid var(--border); padding-left:8px}
-  html.layout-mobile .app-header .hdr button{justify-content:center; gap:6px; padding:6px 10px; min-height:36px; font-size:14px}
-  html.layout-mobile .app-header .hdr button.icon{padding:6px 8px}
-  html.layout-mobile .app-header .hdr button svg{width:18px; height:18px}
-  html.layout-mobile .app-header .hdr .mlabel{display:none}
-  html.layout-mobile .hdr .seg button{flex:none; padding:6px 9px; min-height:34px}
-  html.tour-new.layout-mobile .hdr #helpBtn::after{top:3px; right:3px; margin-top:0}
+  html.layout-mobile .app-header > .hset, html.layout-mobile .app-header > #examplesBtn{display:flex}
+  html.layout-mobile .app-header #examplesBtn, html.layout-mobile .app-header #tidyBtn, html.layout-mobile .app-header #menuBtn{padding:6px 10px}
+  html.layout-mobile .app-header #menuBtn span{display:inline}
   html.layout-mobile .palette button.tool{min-width:62px; padding:4px 6px}
   html.layout-mobile .palette button.tool span{display:inline}
 }
-@media (min-width:1400px) and (min-height:521px){
+@media (min-width:1240px) and (min-height:521px){ html.layout-mobile .app-header #examplesBtn span, html.layout-mobile .app-header #tidyBtn span{display:inline} }
+@media (min-width:1560px) and (min-height:521px){
   html.layout-mobile .app-header h1{display:flex; font-size:17px; margin-right:4px}
 }
 
@@ -935,11 +1024,13 @@ html.dark{--tour-bezel:#4a5c86; --tour-ring:rgba(0,0,0,.5); --tour-halo:rgba(109
 }
 html.demo .app-header h1{display:none}   /* (the simulator inside the guide: one row of header) */
 html.demo .toast{bottom:auto; top:18%}   /* (the captions of the guide go at the bottom) */
-html.demo .app-header .hdr-group:last-child{display:none}
-/* the guide not opened yet: a small pulsing dot on Help (and on ⋯, where Help is in the touch layout) */
-html.tour-new #helpBtn, html.tour-new.layout-mobile #moreBtn{position:relative}
-html.tour-new #helpBtn::after, html.tour-new.layout-mobile #moreBtn::after{content:""; position:absolute; top:3px; right:3px; width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--paper); animation:tnew 1.8s ease-in-out infinite}
-html.tour-new.layout-mobile .hdr #helpBtn::after{top:50%; right:12px; margin-top:-4.5px}
+html.demo .app-header > .hset{display:none !important}
+/* the guide not opened yet: a small pulsing dot on ☰, and on its line in the menu */
+html.tour-new #menuBtn{position:relative}
+html.tour-new #menuBtn::after, html.tour-new .mmenu [data-act=tour]::after{content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--paper); animation:tnew 1.8s ease-in-out infinite; flex:none}
+html.tour-new #menuBtn::after{position:absolute; top:3px; right:3px}
+html.tour-new .mmenu .mtile{position:relative}
+html.tour-new .mmenu .mtile[data-act=tour]::after{position:absolute; top:8px; right:10px}
 @keyframes tnew{50%{transform:scale(1.35); opacity:.65}}
 
 /* ---------- keypad of the app (touch screens): typing a value without the system keyboard ---------- */
@@ -1111,49 +1202,6 @@ table.pwph td.v{color:var(--c-volt)} table.pwph td.i{color:var(--c-cur)}
 .ancard .issue{margin:4px 0}
 .ancard .tri-box{max-width:320px}
 
-/* ===== The header menu (⋯): its icons in colour; on a phone held upright, a sheet from the bottom =====
-   Where the header is a menu and not a row of buttons (everything but a wide screen), its icons take the colour of
-   what they do, as in the File menu: learning (violet), tools (orange). */
-@media (max-width:1099.98px), (max-height:520.98px){
-  html.layout-mobile .app-header .hdr #examplesBtn svg, html.layout-mobile .app-header .hdr #quizBtn svg, html.layout-mobile .app-header .hdr #helpBtn svg{color:var(--mi-a)}
-  html.layout-mobile .app-header .hdr #fileBtn svg{color:var(--accent)}
-  html.layout-mobile .app-header .hdr #tidyBtn svg, html.layout-mobile .app-header .hdr #settingsBtn svg{color:var(--mi-d)}
-}
-/* The sheet (the same condition as SHEET in js/ui.js): not the list of the desktop in a corner, but large tiles
-   under the thumb — the lines of the File menu among them, so that nothing is one menu further —, the language,
-   the theme and the full screen in its head, beside the cross. The page behind is dimmed. */
-@media (max-width:899px) and (orientation:portrait), (max-width:560px){
-  html.layout-mobile .app-header.menu-open .hdr-back{display:block; position:fixed; inset:0; z-index:1; background:rgba(15,23,42,.36); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px)}
-  html.dark.layout-mobile .app-header.menu-open .hdr-back{background:rgba(2,4,10,.55)}
-  html.layout-mobile .app-header .hdr{position:fixed; z-index:2; left:0; right:0; top:auto; bottom:0; width:auto; max-height:94vh; max-height:min(94dvh, calc(100dvh - 24px)); overflow-y:auto; overscroll-behavior:contain;
-    grid-template-columns:repeat(3, minmax(0, 1fr)); align-items:stretch; gap:8px; padding:20px 12px calc(12px + env(safe-area-inset-bottom)); border-width:1px 0 0; border-radius:22px 22px 0 0;
-    background:var(--paper); box-shadow:0 -12px 40px rgba(0,0,0,.3); animation:hdrup .2s ease-out; transition:transform .16s ease-out}
-  html.dark.layout-mobile .app-header .hdr{background:#182036; border-color:#46557f}
-  html.layout-mobile .app-header.menu-open .hdr{display:grid}
-  html.layout-mobile .app-header .hdr::before{content:""; position:absolute; top:8px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:2px; background:var(--border)}
-  html.layout-mobile .app-header .hdr .hdr-group{display:contents}
-  html.layout-mobile .app-header .hdr .hdr-group.hset{display:flex; flex-direction:row; align-items:center; gap:8px; grid-column:1 / -1; order:-1; border:0; padding:0 0 2px; touch-action:none}
-  /* the tiles: what is done once — three to a row, the icon over the words */
-  html.layout-mobile .app-header .hdr .hdr-group:not(.hset) > button{flex-direction:column; justify-content:flex-start; align-items:center; gap:5px; min-height:62px; padding:8px 5px 7px; text-align:center;
-    font-size:12.5px; line-height:1.18; border-radius:13px; background:var(--btn)}
-  html.layout-mobile .app-header .hdr .hdr-group:not(.hset) > button svg{width:24px; height:24px}
-  html.layout-mobile .app-header .hdr .hdr-group:not(.hset) > button span{display:block; max-width:100%; overflow-wrap:anywhere}
-  html.layout-mobile .app-header .hdr #fileBtn{display:none}             /* (its lines are in the sheet) */
-  html.layout-mobile .app-header .hdr #examplesBtn{order:1} html.layout-mobile .app-header .hdr #quizBtn{order:2} html.layout-mobile .app-header .hdr #helpBtn{order:3}
-  html.layout-mobile .app-header .hdr [data-file=new]{order:4} html.layout-mobile .app-header .hdr [data-file=open]{order:5} html.layout-mobile .app-header .hdr [data-file=save]{order:6}
-  html.layout-mobile .app-header .hdr [data-file=qr]{order:7} html.layout-mobile .app-header .hdr [data-file=scan]{order:8} html.layout-mobile .app-header .hdr [data-file=link]{order:9}
-  html.layout-mobile .app-header .hdr [data-file=png]{order:10} html.layout-mobile .app-header .hdr #tidyBtn{order:11} html.layout-mobile .app-header .hdr #settingsBtn{order:12}
-  html.tour-new.layout-mobile .app-header .hdr #helpBtn::after{top:8px; right:10px; margin-top:0}
-  /* the head: language, theme, full screen, and the cross */
-  html.layout-mobile .app-header .hdr .hset .seg{flex:none; border-radius:11px}
-  html.layout-mobile .app-header .hdr .hset .seg button{flex:none; min-width:50px; min-height:40px; padding:0 10px; font-size:14px}
-  html.layout-mobile .app-header .hdr .hset > button{flex:none; justify-content:center; min-width:44px; min-height:40px; padding:0; border-radius:11px; font-size:15px}
-  html.layout-mobile .app-header .hdr .hset .mlabel{display:none}
-  html.layout-mobile .app-header .hdr #hdrClose{display:inline-flex; margin-left:auto; color:var(--muted); font-size:16px}
-}
-@keyframes hdrup{from{transform:translateY(40%); opacity:.3} to{transform:none; opacity:1}}
-@media (prefers-reduced-motion:reduce){ html.layout-mobile .app-header .hdr{animation:none; transition:none} }
-
 /* Looking for a component (js/search.js): the magnifier of the palette, after its tools, and the box it opens —
    the same that « / » opens under the pointer. On a phone the tools are a little narrower, so that the magnifier
    does not push the first component out of sight. */
@@ -1190,7 +1238,7 @@ button.q-it:hover{background:var(--btn-hover)}
 .q-go{flex:none; border:1px solid var(--border); border-radius:8px; background:var(--btn); color:var(--link); font:inherit; font-size:12.5px; font-weight:600; padding:4px 10px; min-height:30px; cursor:pointer}
 .q-go:hover{background:var(--btn-hover)}
 .q-far{opacity:.62; cursor:default; min-height:32px}
-@media (max-width:560px) and (orientation:portrait){ html.layout-mobile .pal-tools{gap:3px} html.layout-mobile .palette button.tool{min-width:40px; padding:4px 2px} }
+@media (max-width:560px) and (orientation:portrait){ html.layout-mobile .pal-tools{gap:3px} html.layout-mobile .palette button.tool{min-width:36px; padding:4px 1px} html.layout-mobile .pal-tools{padding-right:4px; gap:1px} }
 /* (the narrowest phones: the magnifier, last of the tools, is in sight without scrolling the strip) */
 @media (max-width:380px) and (orientation:portrait){ html.layout-mobile .pal-tools{gap:2px} html.layout-mobile .palette button.tool{min-width:36px; padding:4px 1px} }
 /* ===== the AI button and its windows (js/ai.js) =====
@@ -1201,12 +1249,11 @@ button.q-it:hover{background:var(--btn-hover)}
 #aiBtn .aiico, .modal-header .aiico{flex:none}
 #aiBtn .aiico{width:22px; height:22px}
 html.demo #aiBtn{display:none}
-@media (min-width:1280px) and (min-height:521px){
+@media (min-width:1400px) and (min-height:521px){
   html.layout-mobile .app-header > #aiBtn{padding:6px 10px}
   html.layout-mobile .app-header > #aiBtn span{display:inline; font-weight:600}
 }
 @media (orientation:landscape) and (max-height:520px){
-  html.layout-mobile .app-header > #moreBtn{order:-2}
   html.layout-mobile .app-header > #aiBtn{order:-1; width:42px; min-height:42px; justify-content:center; padding:0}
 }
 .modal-backdrop.ai-back{background:rgba(20,26,48,.28); -webkit-backdrop-filter:blur(7px) saturate(1.1); backdrop-filter:blur(7px) saturate(1.1)}

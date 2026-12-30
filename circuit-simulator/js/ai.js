@@ -182,7 +182,7 @@
     }
   });
   const btn = $('aiBtn');
-  if (btn) btn.addEventListener('click', () => { if (app.ui && app.ui.closeHdrMenu) app.ui.closeHdrMenu(); aiWindow(); });
+  if (btn) btn.addEventListener('click', () => aiWindow());
   // (the guide is asked for once the page is at rest: the offline copy of the app keeps it — sw.js keeps what is read)
   if (!root.DCS_DEMO) setTimeout(() => { app.guide().then((g) => { if (guide === null) guide = g || ''; }); }, 4000);
   DCS.ai = { open: aiWindow, paste: pasteWindow, icon: aiIcon, finds: findsWindow };

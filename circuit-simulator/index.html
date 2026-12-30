@@ -46,35 +46,24 @@
       <button type="button" class="ctab-add" id="tabAdd">+</button>
       <button type="button" class="ctab-list" id="tabList"><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" fill="currentColor"/></svg></button>
     </div>
-    <button type="button" class="icon" id="aiBtn" aria-haspopup="dialog" data-i18n-title="ai_title"><svg class="aiico" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="aiGradH" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d7bff"/><stop offset=".5" stop-color="#8a5cff"/><stop offset="1" stop-color="#e2589f"/></linearGradient></defs><path fill="url(#aiGradH)" d="M10 4.5C12.7 10.8 12.7 10.8 19 13.5C12.7 16.2 12.7 16.2 10 22.5C7.3 16.2 7.3 16.2 1 13.5C7.3 10.8 7.3 10.8 10 4.5Z"/><path fill="url(#aiGradH)" d="M19.2 0.6C20.49 3.61 20.49 3.61 23.5 4.9C20.49 6.19 20.49 6.19 19.2 9.2C17.91 6.19 17.91 6.19 14.9 4.9C17.91 3.61 17.91 3.61 19.2 0.6Z"/></svg><span data-i18n="ai_btn">AI</span></button>
-    <button type="button" class="icon" id="moreBtn" aria-haspopup="true" data-i18n-title="menu"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
-    <div class="hdr">
-      <div class="hdr-group">
-        <button id="tidyBtn" type="button" data-i18n-title="tidy_tip"><svg viewBox="0 0 24 24"><path d="M4 20 15 9"/><path d="m14 4 1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/><path d="m19 11 .7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/><path d="m7 3 .5 1L8.5 4.5l-1 .5L7 6l-.5-1-1-.5 1-.5z"/></svg><span data-i18n="tidy">Prettify</span></button>
+    <button id="tidyBtn" type="button" data-i18n-title="tidy_tip"><svg viewBox="0 0 24 24"><path d="M4 20 15 9"/><path d="m14 4 1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/><path d="m19 11 .7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/><path d="m7 3 .5 1L8.5 4.5l-1 .5L7 6l-.5-1-1-.5 1-.5z"/></svg><span data-i18n="tidy">Prettify</span></button>
+    <button id="examplesBtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h8"/></svg><span data-i18n="examples">Examples</span></button>
+    <div class="hset">
+      <div class="seg" role="group" aria-label="Language">
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="fr">FR</button>
+        <button type="button" data-lang="es">ES</button>
       </div>
-      <div class="hdr-group">
-        <button id="examplesBtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h8"/></svg><span data-i18n="examples">Examples</span></button>
-        <button id="quizBtn" type="button"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/><path d="M22 9v6"/></svg><span data-i18n="quiz">Quiz</span></button>
-        <button id="fileBtn" type="button"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg><span data-i18n="file">File</span></button>
-        <button id="settingsBtn" class="icon" type="button" data-i18n-title="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="mlabel" data-i18n="settings">Settings</span></button>
-        <button id="helpBtn" class="icon" type="button" data-i18n-title="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a3 3 0 0 1 5.6 1c0 2-3 2.6-3 4.2"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg><span class="mlabel" data-i18n="help">Help</span></button>
-      </div>
-      <div class="hdr-group hfile" id="hdrFile"></div>
-      <div class="hdr-group hset">
-        <div class="seg" role="group" aria-label="Language">
-          <button type="button" data-lang="en">EN</button>
-          <button type="button" data-lang="fr">FR</button>
-          <button type="button" data-lang="es">ES</button>
-        </div>
-        <button id="themeBtn" class="icon" type="button" data-i18n-title="theme">🌗<span class="mlabel" data-i18n="theme">Theme</span></button>
-        <button id="fsBtn" class="icon" type="button"><span class="fs-icon"></span><span class="mlabel fs-label">Full screen</span></button>
-        <button id="hdrClose" class="icon" type="button" data-i18n-title="close">✕</button>
-      </div>
+      <button id="themeBtn" class="icon" type="button" data-i18n-title="theme">🌗</button>
+      <button id="fsBtn" class="icon" type="button"><span class="fs-icon"></span></button>
     </div>
-    <div class="hdr-back" id="hdrBack"></div>
+    <div class="layctl" id="layCtl" role="group"><button type="button" data-lay="bottom" class="lp" data-i18n-title="lay_bottom"><svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true"><rect class="fr" x="1" y="1" width="32" height="22" rx="4"/><rect class="rg" x="3.200" y="12.500" width="27.600" height="8.300" rx="2"/><path class="gl" d="M6 16.650c2.330-3.330 3.170-3.330 5.500 0s3.170 3.330 5.500 0 3.170-3.330 5.500 0 3.170 3.330 5.500 0"/></svg></button><button type="button" data-lay="side" class="lp" data-i18n-title="lay_side"><svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true"><rect class="fr" x="1" y="1" width="32" height="22" rx="4"/><rect class="rg" x="17.500" y="3.200" width="13.300" height="17.600" rx="2"/><path class="gl" d="M19.600 12c1.930-6.670 2.620-6.670 4.550 0s2.620 6.670 4.550 0"/></svg></button><button type="button" data-lay="panel" class="lq" data-i18n-title="lay_panel"><svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true"><rect class="fr" x="1" y="1" width="32" height="22" rx="4"/><rect class="rg" x="20.500" y="3.200" width="10.300" height="17.600" rx="2"/><path class="gl" d="M23.200 8h4.900M23.200 12h4.900M23.200 16h4.900"/></svg></button></div>
+    <button type="button" class="icon" id="aiBtn" aria-haspopup="dialog" data-i18n-title="ai_title"><svg class="aiico" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="aiGradH" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d7bff"/><stop offset=".5" stop-color="#8a5cff"/><stop offset="1" stop-color="#e2589f"/></linearGradient></defs><path fill="url(#aiGradH)" d="M10 4.5C12.7 10.8 12.7 10.8 19 13.5C12.7 16.2 12.7 16.2 10 22.5C7.3 16.2 7.3 16.2 1 13.5C7.3 10.8 7.3 10.8 10 4.5Z"/><path fill="url(#aiGradH)" d="M19.2 0.6C20.49 3.61 20.49 3.61 23.5 4.9C20.49 6.19 20.49 6.19 19.2 9.2C17.91 6.19 17.91 6.19 14.9 4.9C17.91 3.61 17.91 3.61 19.2 0.6Z"/></svg><span data-i18n="ai_btn">AI</span></button>
+    <button type="button" id="menuBtn" aria-haspopup="true" data-i18n-title="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.500h16"/></svg><span data-i18n="menu">Menu</span></button>
   </header>
 
-  <aside class="panel palette" id="palette">
+  <aside class="panel pal-wrap" id="palWrap">
+  <div class="palette" id="palette">
     <div class="pal-kind" id="palKind" role="group">
       <button type="button" data-kind="analog"><svg viewBox="0 0 24 24"><path d="M2 12c2.5-9 5-9 7.5 0s5 9 7.5 0 2.5-6 5-6"/></svg><span class="kl" data-i18n="kind_a">Analog</span><span class="ks" data-i18n="kind_a_s">Analog</span></button>
       <button type="button" data-kind="digital"><svg viewBox="0 0 24 24"><path d="M2 17h5V7h5v10h5V7h5"/></svg><span class="kl" data-i18n="kind_d">Digital</span><span class="ks" data-i18n="kind_d_s">Digital</span></button>
@@ -86,9 +75,13 @@
       <button type="button" class="tool" data-tool="erase"><svg viewBox="0 0 24 24"><path d="M20 20H9L4 15a2 2 0 0 1 0-2.8L13.2 3a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L11 19"/><path d="m7.5 9.5 7 7"/></svg><span data-i18n="tool_erase">Erase</span></button>
       <button type="button" class="tool" data-tool="port"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.6"/><circle cx="5" cy="18" r="2.6"/><path d="M7.6 6H14v12H7.6"/><rect x="11.5" y="9" width="5" height="6" rx="1"/><path d="M16.5 12H21"/></svg><span data-i18n="tool_port">Thévenin A–B</span></button>
       <button type="button" class="tool" data-tool="text"><svg viewBox="0 0 24 24"><path d="M6 3.500h8.500L19 8v11a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19V5a1.500 1.500 0 0 1 1-1.500Z"/><path d="M14.500 3.500V8H19"/><path d="M8.500 12.500h7M8.500 16h5"/></svg><span data-i18n="tool_text">Text</span></button>
-      <button type="button" class="tool find" id="palFind" data-i18n-title="find_tip"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span data-i18n="find_btn">Search</span></button>
     </div>
     <div class="pal-comps" id="palComps"></div>
+  </div>
+  <div class="pal-end">
+    <button type="button" class="pal-find" id="palFind" data-i18n-title="find_tip"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span data-i18n="find_btn">Search</span></button>
+    <button type="button" class="pal-tog" id="palTog"><span data-i18n="pal_name">Components</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  </div>
   </aside>
 
   <main class="panel stage" id="stage">
@@ -144,17 +137,13 @@
       <button type="button" id="redoBtn2" data-i18n-title="redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
     </div>
     <button type="button" class="sheet-btn" id="sheetBtn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i18n="panel">Panel</span></button>
-    <button type="button" class="dock-tab" id="dockShow" data-i18n-title="panel_show" aria-controls="side"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M15 4.5v15"/><path class="fill" d="M15 5.5h3.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H15z"/><path d="m10.5 9-3 3 3 3"/></svg></button>
-    <button type="button" class="dock-tab" id="plotShow" data-i18n-title="plot_show" hidden><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M7 16c3 0 3.5-9 6.5-9S16 12 20 12"/></svg></button>
-    <div class="dock-hint" id="dockHint" hidden></div>
   </main>
 
-  <!-- the plot window of the DC sweep, docked on the right edge (large screens): a column of its own -->
+  <!-- the plots (oscilloscope, DC sweep, chronogram) on a large screen: under the circuit, or beside it -->
   <aside class="panel plot-dock" id="plotDock"><div class="dock-handle" id="plotHandle" data-i18n-title="dock_resize"><span></span></div></aside>
 
   <aside class="panel side" id="side">
     <div class="dock-handle" id="dockHandle" data-i18n-title="dock_resize"><span></span></div>
-    <button type="button" class="dock-tab" id="dockHide" data-i18n-title="panel_hide" aria-controls="side"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M15 4.5v15"/><path class="fill" d="M15 5.5h3.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H15z"/><path d="m7.5 9 3 3-3 3"/></svg></button>
     <div class="sheet-grip" id="sheetGrip"><span></span><button type="button" class="sheet-close sheet-max" id="sheetMax" data-i18n-title="sheet_max"><svg class="i-up" viewBox="0 0 24 24"><path d="M5 5h14"/><path d="m6 16 6-6 6 6"/></svg><svg class="i-restore" viewBox="0 0 24 24"><path d="m7 4 5 5 5-5"/><path d="m7 20 5-5 5 5"/></svg><svg class="i-wide" viewBox="0 0 24 24"><path d="M19 5v14"/><path d="M15.5 12H4.5"/><path d="m8.5 8-4 4 4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24"><path d="M5 5v14"/><path d="M8.5 12h11"/><path d="m15.5 8 4 4-4 4"/></svg></button><button type="button" class="sheet-close" id="sheetClose" data-i18n-title="close"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></div>
     <div class="tabs" role="tablist">
       <button type="button" data-tab="props" data-i18n="tab_props">Element</button>
@@ -176,16 +165,9 @@
 </div>
 
 <div class="menu" id="tabMenu" hidden></div>
-<div class="menu" id="fileMenu" hidden>
-  <!-- (every line has its icon; js/ui.js copies these lines into the sheet of the header menu of a phone) -->
-  <button type="button" data-file="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M13.5 3.5v5h5M12 12v5M9.5 14.5h5"/></svg><span data-i18n="file_new">New circuit</span></button>
-  <button type="button" data-file="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h7A1.5 1.5 0 0 1 19.5 9v1.5"/><path d="M3.5 18l2.3-6.5a1.5 1.5 0 0 1 1.4-1h12.3a1 1 0 0 1 .95 1.3L18.5 18a1.5 1.5 0 0 1-1.4 1H4.5a1 1 0 0 1-1-1z"/></svg><span data-i18n="file_open">Open file…</span></button>
-  <button type="button" data-file="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10.5M7.5 10.5l4.5 4.5 4.5-4.5M4.5 17v1.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V17"/></svg><span data-i18n="file_save">Save file</span></button>
-  <button type="button" data-file="qr"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><path d="M6.5 6.5h1v1h-1zM16.5 6.5h1v1h-1zM6.5 16.5h1v1h-1zM14 14h2.5v2.5M20 14v2M14 20h2.5M19.5 19.5h.5v.5"/></svg><span data-i18n="file_qr">Share (QR code)…</span></button>
-  <button type="button" data-file="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M3 12h18"/></svg><span data-i18n="file_scan">Scan a QR code…</span></button>
-  <button type="button" data-file="link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span data-i18n="file_link">Copy share link</span></button>
-  <button type="button" data-file="png"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5L20 19"/></svg><span data-i18n="file_png">Export image (PNG)</span></button>
-</div>
+<!-- the ☰ menu (a list; a sheet from the bottom on a phone held upright) and the menu of a circuit tab: js/menu.js -->
+<div class="menu mmenu" id="mainMenu" hidden></div>
+<div class="menuback" id="menuBack"></div>
 <input type="file" id="fileInput" accept=".json,.txt,.md,application/json,text/plain" hidden>
 
 <div class="modal-backdrop" id="modal">
@@ -196,6 +178,7 @@
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="js/nozoom.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/units.js"></script>
 <script src="js/components.js"></script>
@@ -227,6 +210,8 @@
 <script src="js/fullscreen.js"></script>
 <script src="js/vendor/katex/katex.min.js"></script>
 <script src="js/textnote.js"></script>
+<script src="js/share-export.js"></script>
+<script src="js/menu.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/dui.js"></script>
 <script src="js/pui.js"></script>
@@ -235,6 +220,7 @@
 <script src="js/app.js"></script>
 <script src="js/notes.js"></script>
 <script src="js/search.js"></script>
+<script src="js/keys.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/update.js"></script>
 </body>

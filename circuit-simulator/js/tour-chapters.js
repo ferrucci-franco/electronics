@@ -111,13 +111,12 @@
       id: 'tidy', g: 'build', icon: '✦', est: 13000,
       t: say('Tidy, undo, zoom', 'Ranger, annuler, zoomer', 'Ordenar, deshacer, zoom'),
       d: (touch) => touch
-        ? say('<b>Prettify</b> (in the ⋯ menu) straightens the wires without changing any connection. Pinch or ± to zoom, one finger to pan.', '<b>Ranger</b> (menu ⋯) redresse les fils sans changer aucune connexion. Pincez ou ± pour zoomer, un doigt pour déplacer.', '<b>Ordenar</b> (menú ⋯) endereza los cables sin cambiar ninguna conexión. Pellizco o ± para el zoom, un dedo para mover.')
+        ? say('<b>Prettify</b> (magic wand, at the top) straightens the wires without changing any connection. Pinch or ± to zoom, one finger to pan.', '<b>Ranger</b> (baguette magique, en haut) redresse les fils sans changer aucune connexion. Pincez ou ± pour zoomer, un doigt pour déplacer.', '<b>Ordenar</b> (varita mágica, arriba) endereza los cables sin cambiar ninguna conexión. Pellizco o ± para el zoom, un dedo para mover.')
         : say('<b>Prettify</b> straightens the wires without changing any connection. Wheel to zoom, right button to pan, Ctrl+Z to undo.', '<b>Ranger</b> redresse les fils sans changer aucune connexion. Molette pour zoomer, bouton droit pour déplacer, Ctrl+Z pour annuler.', '<b>Ordenar</b> endereza los cables sin cambiar ninguna conexión. Rueda para el zoom, botón derecho para mover, Ctrl+Z para deshacer.'),
       setup(d) { d.load(MESSY); },
       async run(d) {
         d.say(say('Slanted wires? One click…', 'Des fils en biais ? Un clic…', '¿Cables torcidos? Un clic…'));
         await d.wait(700);
-        if (d.menu()) { await d.tap('#moreBtn'); await d.wait(300); }
         await d.tap('#tidyBtn');
         d.say(say('…same connections, tidy drawing', '…mêmes connexions, dessin propre', '…mismas conexiones, dibujo prolijo'));
         await d.wait(1500);
@@ -541,9 +540,8 @@
       d: say('Question decks on circuits drawn in the simulator: answer, check, and see the solution on the circuit. Each deck has a QR code for the students.', 'Des séries de questions sur des circuits dessinés dans le simulateur : répondez, vérifiez, et voyez la solution sur le circuit. Chaque série a un code QR pour les élèves.', 'Mazos de preguntas sobre circuitos dibujados en el simulador: responda, verifique y vea la solución en el circuito. Cada mazo tiene un código QR para los estudiantes.'),
       setup(d) { d.load(null); },
       async run(d) {
-        d.say(say('Button Quiz', 'Bouton Quiz', 'Botón Quiz'));
-        if (d.menu()) { await d.tap('#moreBtn'); await d.wait(300); }
-        await d.tap('#quizBtn');
+        d.say(say('☰ Menu → Quiz', '☰ Menu → Quiz', '☰ Menú → Quiz'));
+        await d.menu('quiz');
         await d.wait(600);
         d.say(say('Choose a deck', 'Choisissez une série', 'Elija un mazo'));
         const start = d.$('#modalBody .quiz-card .btn.primary');
@@ -580,14 +578,11 @@
     {
       id: 'share', g: 'class', icon: '⇪', est: 11000,
       t: say('Share with a QR code', 'Partager par code QR', 'Compartir con código QR'),
-      d: say('<b>File → Share</b> shows the circuit as a QR code to project in class: the students open it with the phone camera. Files, links and PNG images too.', '<b>Fichier → Partager</b> affiche le circuit en code QR à projeter en classe : les élèves l’ouvrent avec l’appareil photo du téléphone. Aussi fichiers, liens et images PNG.', '<b>Archivo → Compartir</b> muestra el circuito como código QR para proyectar en clase: los estudiantes lo abren con la cámara del celular. También archivos, enlaces e imágenes PNG.'),
+      d: say('<b>☰ Menu → Share</b> shows the circuit as a QR code to project in class: the students open it with the phone camera. Files, links and PNG images too.', '<b>☰ Menu → Partager</b> affiche le circuit en code QR à projeter en classe : les élèves l’ouvrent avec l’appareil photo du téléphone. Aussi fichiers, liens et images PNG.', '<b>☰ Menú → Compartir</b> muestra el circuito como código QR para proyectar en clase: los estudiantes lo abren con la cámara del celular. También archivos, enlaces e imágenes PNG.'),
       setup(d) { d.load(DIV); },
       async run(d) {
-        d.say(say('File → Share', 'Fichier → Partager', 'Archivo → Compartir'));
-        if (d.menu()) { await d.tap('#moreBtn'); await d.wait(300); }
-        // (in the sheet of a phone the lines of the File menu are tiles of the sheet itself)
-        if (d.sheet()) await d.tap('#hdrFile [data-file="qr"]');
-        else { await d.tap('#fileBtn'); await d.wait(400); await d.tap('#fileMenu [data-file="qr"]'); }
+        d.say(say('☰ Menu → Share', '☰ Menu → Partager', '☰ Menú → Compartir'));
+        await d.menu('qr');
         await d.wait(700);
         d.say(say('The students scan it: the circuit opens on their phone', 'Les élèves le scannent : le circuit s’ouvre sur leur téléphone', 'Los estudiantes lo escanean: el circuito se abre en su celular'));
         await d.cam('#modal .modal', 1.1);
@@ -609,8 +604,7 @@
         await d.tap('#tabMenu button');
         await d.wait(700);
         d.say(say('<b>Examples</b>: ready-made circuits', '<b>Exemples</b> : circuits prêts à l’emploi', '<b>Ejemplos</b>: circuitos listos'));
-        if (d.menu()) { await d.tap('#moreBtn'); await d.wait(300); }
-        await d.tap('#examplesBtn');
+        await d.menu('examples');
         await d.wait(600);
         // (by topic: one chosen in the menu)
         const topic = d.$$('#modalBody [data-exg=time]')[0];
