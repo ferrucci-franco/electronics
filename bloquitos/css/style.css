@@ -1108,7 +1108,13 @@ svg.diag.rp-svg{position:static; inset:auto; cursor:auto; touch-action:auto; fle
 @keyframes dmspin{to{transform:rotate(360deg)}}
 .dm-end{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:16px; text-align:center; background:color-mix(in srgb, var(--card) 90%, transparent)}
 .dm-end[hidden]{display:none} .dm-end b{font-size:24px} .dm-end div{display:flex; flex-wrap:wrap; justify-content:center; gap:10px}
-.dm-cap{flex:none; display:flex; align-items:center; justify-content:center; min-height:66px; margin:0; padding:8px 22px; font-size:17.5px; line-height:1.4; text-align:center; text-wrap:balance; border-top:1px solid var(--line)}
+.dm-capl{flex:none; display:flex; align-items:center; justify-content:center; min-height:76px; padding:8px 14px; border-top:1px solid var(--line)}
+/* the sentence of the step: the one thing read while the guide plays, so the brightest thing of the window (the amber of the guide of unditas, asked by Franco) */
+.dm-cap{margin:0; max-width:min(100%, 900px); padding:9px 20px; border-radius:12px; background:#ffd24a; color:#1d1503; font-size:17.5px; font-weight:600; line-height:1.35; text-align:center; text-wrap:balance; transition:opacity .28s, filter .28s, transform .28s; box-shadow:0 2px 0 rgba(120,84,0,.35), 0 8px 22px rgba(0,0,0,.2)}
+.dm-cap:empty{visibility:hidden}
+.dm-cap.out{opacity:0; filter:blur(7px); transform:translateY(5px) scale(.985); transition-duration:.2s}
+@media (prefers-reduced-motion:reduce){ .dm-cap{transition:none} }
+html.dark .dm-cap{background:#f3c13c; box-shadow:0 2px 0 rgba(90,62,0,.5), 0 8px 22px rgba(0,0,0,.45)}
 .dm-ctl{flex:none; display:flex; align-items:center; gap:8px; padding:0 12px 12px}
 .dm-ctl .hbtn{min-height:38px} .dm-ctl .hbtn.ico{flex:none; width:42px; font-size:15px} .dm-ctl .hbtn.off{opacity:.45; text-decoration:line-through}
 .dm-chs{flex:1; min-width:0; display:flex; gap:6px; overflow-x:auto; padding:2px; scrollbar-width:thin}
@@ -1116,9 +1122,9 @@ svg.diag.rp-svg{position:static; inset:auto; cursor:auto; touch-action:auto; fle
 .dm-chs .hbtn i{display:grid; place-items:center; width:20px; height:20px; border-radius:50%; font-style:normal; font-size:11.5px; font-weight:700; background:var(--line); color:var(--fg)}
 .dm-chs .hbtn.past i{background:color-mix(in srgb, var(--accent) 35%, var(--card))}
 .dm-chs .hbtn.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent)} .dm-chs .hbtn.on i{background:var(--accent); color:var(--accent-fg)}
-@media (max-width:700px){ .dm{padding:0} .dm-win{border-radius:0; height:100%} .dm-cap{font-size:15px; min-height:84px; padding:6px 12px} .dm-hd{padding:6px 8px 6px 12px} .dm-ctl{padding:0 8px 8px} }
+@media (max-width:700px){ .dm{padding:0} .dm-win{border-radius:0; height:100%} .dm-capl{min-height:92px; padding:6px 8px} .dm-cap{font-size:15.5px; padding:7px 12px} .dm-hd{padding:6px 8px 6px 12px} .dm-ctl{padding:0 8px 8px} }
 @media (max-width:700px) and (orientation:portrait){ .dm-turn{display:block} }
-@media (max-height:520px){ .dm{padding:0} .dm-win{border-radius:0; height:100%} .dm-hd{display:none} .dm-cap{font-size:14px; min-height:40px; padding:3px 10px} .dm-ctl{padding:0 6px 5px} .dm-ctl .hbtn{min-height:32px} }
+@media (max-height:520px){ .dm{padding:0} .dm-win{border-radius:0; height:100%} .dm-hd{display:none} .dm-capl{min-height:40px; padding:3px 8px; border-top:0} .dm-cap{font-size:14px; padding:4px 12px} .dm-ctl{padding:0 6px 5px} .dm-ctl .hbtn{min-height:32px} }
 /* inside the frame (html.demo): the drawn pointer, and the pages of the report shown instead of the print dialog */
 .dm-ptr{position:fixed; left:0; top:0; z-index:9999; pointer-events:none; transition:transform .6s cubic-bezier(.45,.05,.3,1); will-change:transform}
 .dm-ptr svg{display:block; margin:-2px 0 0 -4px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))} .dm-ptr path{fill:#111; stroke:#fff; stroke-width:1.6; stroke-linejoin:round}

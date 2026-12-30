@@ -12,7 +12,7 @@ bloquitos/audio/demo/es/a1.mp3
 
 Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `audio/demo/manifest.json`) y publicar. Una frase sin grabación se muestra como subtítulo durante el tiempo de lectura; con grabación, el paso dura lo que dura la voz. Conviene grabar sin silencio largo al principio ni al final, voz sola, MP3 mono de 64 a 96 kbit/s.
 
-## Français — 0 de 21 grabadas
+## Français — 0 de 22 grabadas
 
 **1. Blocs et fils**
 
@@ -43,9 +43,10 @@ Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `a
 
 - `r1.mp3` — Pour rendre un travail, le menu propose « Rapport (PDF) ».
 - `r2.mp3` — On peut y mettre un titre et les noms du groupe.
-- `r3.mp3` — Dans « Notes », on écrit comme sur une feuille : des titres, du texte, des listes, des images.
-- `r4.mp3` — Les équations se construisent avec des boutons, sans connaître LaTeX. Un encadré de couleur met un résultat en valeur.
-- `r5.mp3` — Le PDF réunit le schéma, les paramètres, les courbes et les notes.
+- `r3.mp3` — Si d'autres schémas sont ouverts dans d'autres onglets, on peut les réunir dans le même PDF.
+- `r4.mp3` — Dans « Notes », on écrit comme sur une feuille : des titres, du texte, des listes, des images.
+- `r5.mp3` — Les équations se construisent avec des boutons, sans connaître LaTeX. Un encadré de couleur met un résultat en valeur.
+- `r6.mp3` — Le PDF réunit le schéma, les paramètres, les courbes et les notes.
 
 **6. unditas**
 
@@ -56,7 +57,7 @@ Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `a
 - `g1.mp3` — « Enregistrer » télécharge le schéma dans un fichier. « Partager par lien » donne un lien et un code QR pour le passer à quelqu'un.
 - `g2.mp3` — Tout ce que vous faites est gardé tout seul dans ce navigateur. À vous de jouer.
 
-## English — 0 de 21 grabadas
+## English — 0 de 22 grabadas
 
 **1. Blocks and wires**
 
@@ -87,9 +88,10 @@ Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `a
 
 - `r1.mp3` — To hand in a piece of work, the menu has “Report (PDF)”.
 - `r2.mp3` — You can give it a title and the names of the group.
-- `r3.mp3` — In “Notes” you write as on a sheet: titles, text, lists, pictures.
-- `r4.mp3` — Equations are built with buttons, without knowing LaTeX. A coloured box makes a result stand out.
-- `r5.mp3` — The PDF gathers the diagram, the parameters, the curves and the notes.
+- `r3.mp3` — If other diagrams are open in other tabs, they can be gathered in the same PDF.
+- `r4.mp3` — In “Notes” you write as on a sheet: titles, text, lists, pictures.
+- `r5.mp3` — Equations are built with buttons, without knowing LaTeX. A coloured box makes a result stand out.
+- `r6.mp3` — The PDF gathers the diagram, the parameters, the curves and the notes.
 
 **6. unditas**
 
@@ -100,7 +102,7 @@ Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `a
 - `g1.mp3` — “Save” downloads the diagram as a file. “Share by link” gives a link and a QR code to pass it on.
 - `g2.mp3` — Everything you do is kept by itself in this browser. Now it is your turn.
 
-## Español — 0 de 21 grabadas
+## Español — 0 de 22 grabadas
 
 **1. Bloques y cables**
 
@@ -131,9 +133,10 @@ Después de agregar o cambiar grabaciones: `node tools/demo-voice.js` (rehace `a
 
 - `r1.mp3` — Para entregar un trabajo, en el menú está «Informe (PDF)».
 - `r2.mp3` — Se le puede poner un título y los nombres del grupo.
-- `r3.mp3` — En «Notas» se escribe como en una hoja: títulos, texto, listas, imágenes.
-- `r4.mp3` — Las ecuaciones se arman con botones, sin saber LaTeX. Un recuadro de color resalta un resultado.
-- `r5.mp3` — El PDF reúne el esquema, los parámetros, las curvas y las notas.
+- `r3.mp3` — Si hay otros esquemas abiertos en otras pestañas, se pueden reunir en el mismo PDF.
+- `r4.mp3` — En «Notas» se escribe como en una hoja: títulos, texto, listas, imágenes.
+- `r5.mp3` — Las ecuaciones se arman con botones, sin saber LaTeX. Un recuadro de color resalta un resultado.
+- `r6.mp3` — El PDF reúne el esquema, los parámetros, las curvas y las notas.
 
 **6. unditas**
 

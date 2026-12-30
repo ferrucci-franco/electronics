@@ -1271,9 +1271,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     if (!touch) {
       await pt.evaluate(() => BQ.demo.open({ speed: 8 }));
       const end = await done(90000), s = await state();
-      const got = await pt.evaluate(() => { const W = BQ.demo.frame().contentWindow, m = W.BQ.app.S.model, p = m.paper; return [m.blocks.length >= 5, /^c\s*=\s*1\b/m.test(m.params), W.BQ.app.S.plotTab, p.head, p.title, /<h2>Posición final<\/h2>/.test(p.html), /class="pp-bx" data-c="az"/.test(p.html), /\\frac\{F\}\{k\}/.test(p.html), W.BQ.app.tabs.length]; });
+      const got = await pt.evaluate(() => { const W = BQ.demo.frame().contentWindow, m = W.BQ.app.S.model, p = m.paper; return [m.blocks.length >= 5, /^c\s*=\s*1\b/m.test(m.params), W.BQ.app.S.plotTab, p.head, p.title, /<h2>Posición final<\/h2>/.test(p.html), /class="pp-bx" data-c="az"/.test(p.html), /\\frac\{F\}\{k\}/.test(p.html), W.BQ.app.tabs.length, p.multi]; });
       ok('animated guide: played from the first chapter to the last without a fault', end && s.err === null && s.chapter === 'c7' && errs.length === 0, [s, errs]);
-      ok('animated guide: it really did the work in the app of the frame: example opened, c set to 1, phase plane, title, notes with a title, an equation built with the buttons and a blue box', got.join('|') === 'true|true|phase|true|Trabajo 1: masa y resorte|true|true|true|2', got);
+      ok('animated guide: it really did the work in the app of the frame: example opened, c set to 1, phase plane, title, notes with a title, an equation built with the buttons and a blue box, the other tab in the same PDF', got.join('|') === 'true|true|phase|true|Trabajo 1: masa y resorte|true|true|true|2|true', got);
       ok('animated guide: the end offers to watch again, the examples, or to start', await pt.evaluate(() => !document.querySelector('.dm-end').hidden && [...document.querySelectorAll('.dm-end [data-dm]')].map((b) => b.dataset.dm).join()) === 'again,examples,close');
       // a chapter is jumped to; a pause holds everything
       await pt.click('[data-dmch="3"]'); for (let i = 0; i < 60 && !(await state()).cap; i++) await pt.waitForTimeout(100);

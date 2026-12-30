@@ -96,7 +96,16 @@
       a.play().catch(() => { if (my === st.run) { st.spoken = false; st.voice = false; if (st.el) mark(); } end(); });
     });
   }
-  const caption = (text) => { const c = $('.dm-cap', st.el); if (c) c.textContent = text || ''; };
+  /** The sentence under the frame. A new one fades in, blurred at first: the eye sees that the text has changed. */
+  let capT = 0;
+  const caption = (text) => {
+    const c = $('.dm-cap', st.el);
+    if (!c) return;
+    clearTimeout(capT);
+    if (st.speed !== 1 || !text || !c.textContent) { c.classList.remove('out'); c.textContent = text || ''; if (text && st.speed === 1) { c.classList.add('out'); void c.offsetWidth; c.classList.remove('out'); } return; }
+    c.classList.add('out');
+    capT = setTimeout(() => { if (c.isConnected) { c.textContent = text; void c.offsetWidth; c.classList.remove('out'); } }, 230);
+  };
 
   // ---------------------------------------------------------------------------------------------------
   // The script
@@ -108,7 +117,8 @@
   const addSrc = (d) => d.A.edit(d.tt('act_add'), () => { const b = d.A.addBlock('src', { kind: 'echelon', t0: '1', before: '0', after: '1' }, 80, 100); b.name = 'u'; d.A.S.place = null; }, null, { hard: true });
   const addInt = (d) => d.A.edit(d.tt('act_add'), () => { d.A.addBlock('integ', null, 260, 100); d.A.S.place = null; }, null, { hard: true });
   const wire = (d) => d.A.edit(d.tt('act_connect'), () => { const a = blockOf(d, (b) => b.type === 'src'), b = blockOf(d, (q) => q.type === 'integ'); d.A.S.connect = null; d.A.connect([a.id, 0], [b.id, 0]); });
-  const msd = (d, c) => { const m = ex(d, 'msd'); if (c) m.params = m.params.replace(/^(c\s*=\s*)4/m, '$1' + c); d.A.load(m); };
+  /** As after the first two chapters: the first diagram in its tab, the example in a second one. */
+  const msd = (d, c) => { const m = ex(d, 'msd'); if (c) m.params = m.params.replace(/^(c\s*=\s*)4/m, '$1' + c); first(d); addSrc(d); addInt(d); wire(d); d.A.newTab(m); };
   const listTab = async (d) => { await d.hit('#tabs [data-tab=params]'); await d.hit('[data-pview=liste]'); };
   const phase = (d) => d.hit('#pTabs [data-ptab=phase]');
   const rowOf = (d, name) => [...d.D.querySelectorAll('#pbody .lrow')].find((r) => { const b = r.querySelector('.lnameb b'); return b && b.textContent === name; });
@@ -152,12 +162,13 @@
     { id: 'c5', setup: async (d) => { msd(d, 1); await listTab(d); await phase(d); }, play: async (d) => {
       await d.step('r1', async () => { await d.click('.menub'); await d.click('#menu [data-act=report]'); });
       await d.step('r2', async () => { await d.click('#ppHead'); await d.click('#ppTitle', { fake: true }); await d.type('#ppTitle', t(ANSWER.title)); await d.click('#ppNames', { fake: true }); await d.type('#ppNames', t(ANSWER.names)); });
-      await d.step('r3', async () => {
+      await d.step('r3', async () => { await d.click('#ppMulti'); await d.wait(300); await d.click('#mbox [data-pptab="0"]'); await d.wait(500); });
+      await d.step('r4', async () => {
         await d.click('#ppAns'); await d.click('#ppWrite'); await d.until(() => d.q('#ppDoc')); await d.caretEnd();
         await d.click('[data-ppb=h2]'); await d.write(t(ANSWER.h)); d.D.execCommand('insertParagraph'); await d.wait(200);
         await d.write(t(ANSWER.p) + ' ');
       });
-      await d.step('r4', async () => {
+      await d.step('r5', async () => {
         await d.click('#ppEq'); await d.until(() => !d.q('#ppEqp').hidden && !!d.W.MathfieldElement && d.q('#ppPal .hbtn')); await d.wait(500);
         const mf = d.q('#ppMf'), put = async (f) => { f(); mf.dispatchEvent(new d.W.Event('input', { bubbles: true })); await d.wait(420); };
         await put(() => mf.insert('x_{\\infty}=', { focus: false, feedback: false }));
@@ -168,7 +179,7 @@
         await d.wait(500); await d.click('#ppOk');
         await d.click('#ppBox'); await d.click('.pp-sw[data-ppx=az]');
       });
-      await d.step('r5', async () => {
+      await d.step('r6', async () => {
         await d.click('#ppDone'); await d.wait(500); await d.click('#ppMake');
         await d.until(() => d.q('#report.rp-show .rp-page')); await d.wait(2200);
         // every page is gone through slowly, top then bottom, with a stop on each (a smooth scrollTo is a jump on some phones)
@@ -176,8 +187,8 @@
         const P = [...R.querySelectorAll('.rp-page')], max = () => R.scrollHeight - R.clientHeight;
         for (let k = 0; k < P.length; k++) {
           const top = Math.min(max(), P[k].offsetTop - 14), bot = Math.min(max(), P[k].offsetTop + P[k].offsetHeight - R.clientHeight + 14);
-          if (k) { await glide(top, 1100); await d.wait(1500); }
-          if (bot > R.scrollTop + 20) { await glide(bot, 1700); await d.wait(k === P.length - 1 ? 2600 : 1500); }
+          if (k) { await glide(top, 1000); await d.wait(1100); }
+          if (bot > R.scrollTop + 20) { await glide(bot, 1500); await d.wait(k === P.length - 1 ? 2600 : 1100); }
         }
       });
       d.W.BQ.report.clear();
@@ -192,7 +203,7 @@
     } }
   ];
   G.chapters = CH.map((c) => c.id);
-  G.STEPS = ['a1', 'a2', 'a3', 'a4', 'a5', 'b1', 'b2', 'b3', 'p1', 'p2', 'p3', 'f1', 'f2', 'r1', 'r2', 'r3', 'r4', 'r5', 'u1', 'g1', 'g2'];
+  G.STEPS = ['a1', 'a2', 'a3', 'a4', 'a5', 'b1', 'b2', 'b3', 'p1', 'p2', 'p3', 'f1', 'f2', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'u1', 'g1', 'g2'];
 
   // ---------------------------------------------------------------------------------------------------
   // The window
@@ -263,7 +274,7 @@
     el.innerHTML = `<div class="dm-win"><div class="dm-hd"><b>${esc(t('dm_title'))}</b><span class="dm-turn">${esc(t('dm_turn'))}</span><button class="hbtn ico" data-dm="close" title="${esc(t('pp_close'))}" aria-label="${esc(t('pp_close'))}">✕</button></div>
 <div class="dm-stage"><div class="dm-fit"><iframe class="dm-frame" title="${esc(t('dm_title'))}" tabindex="-1" style="width:${FW}px; height:${FH}px"></iframe><div class="dm-shield" data-dm="toggle"></div>
 <div class="dm-end" hidden><b>${esc(t('dm_end'))}</b><div><button class="btn" data-dm="again">${esc(t('dm_again'))}</button><button class="btn" data-dm="examples">${esc(t('tour_examples'))}</button><button class="btn pri" data-dm="close">${esc(t('dm_start'))}</button></div></div><i class="dm-wait"></i></div></div>
-<p class="dm-cap" aria-live="polite"></p>
+<div class="dm-capl"><p class="dm-cap" aria-live="polite"></p></div>
 <div class="dm-ctl"><button class="hbtn ico" data-dm="play"></button><button class="hbtn ico" data-dm="voice" hidden>🔊</button><div class="dm-chs">${CH.map((c, i) => `<button class="hbtn" data-dmch="${i}"><i>${i + 1}</i>${esc(t('dm_ch_' + c.id))}</button>`).join('')}</div></div></div>`;
     document.body.appendChild(el);
     st.frame = $('.dm-frame', el);
