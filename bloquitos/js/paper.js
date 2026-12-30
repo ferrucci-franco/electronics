@@ -201,7 +201,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
   function spell(k) {
     const p = model.paper;
     if (k !== undefined) { p.spell = k === BQ.lang ? '' : k; save(); }
-    const l = p.spell || BQ.lang, on = l !== 'off';
+    const l = p.spell || BQ.lang, on = l !== 'off' && !app().demo;   // (never in the animated guide: its text is typed by a script)
     doc.spellcheck = on; if (on) doc.lang = l; else doc.removeAttribute('lang');
     $('#ppSpl').textContent = on ? l.toUpperCase() : '—'; $('#ppSp').classList.toggle('off', !on);
     $$('[data-ppsp]').forEach((b) => b.classList.toggle('on', b.dataset.ppsp === l));
