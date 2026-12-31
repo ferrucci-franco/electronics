@@ -1792,6 +1792,16 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   implementarlo por ahora). La hoja se guarda con cada esquema (`model.eq`), también en el enlace y en el
   archivo, fuera de «deshacer». `t` es el tiempo: pasa a Paramètres como `t1`.
 
+- **Lista de los parámetros donde se escribe un valor** (30/12/2026; Franco: «ahora hay que recordar el nombre del
+  parámetro»; eligió sobre un mockup el botón en el campo, entre tres opciones). Cada campo que acepta un parámetro
+  lleva una flecha que abre la lista: nombre, descripción y valor, primero los de la unidad del campo. También se
+  abre sola al escribir una letra y filtra por nombre, por letra griega («omeg» → ω0) o por descripción (desde tres
+  letras). Un clic pone el nombre en lugar de la palabra del cursor o de un número solo; si no, en el cursor. Enter
+  acepta la fila marcada, salvo que lo escrito ya signifique algo ahí (`u`, `t`, un estado, una función); Tab solo
+  acepta si se eligió con las flechas. En el teléfono la flecha no abre el teclado. Está en los valores de los bloques,
+  Si / Sinon, ecuaciones de estado, bloque Meteo y Simulación; en los textos (f(t), ecuaciones de estado, herramienta
+  de ecuaciones) es un botón «Paramètres»; en la vista Liste de Paramètres, solo la lista al escribir.
+
 ### 16.2 No está en la v1
 
 - La vista Mesures / Balayage del §5.7 (hecha y luego quitada a pedido de Franco: ver 16.1, Tracés).

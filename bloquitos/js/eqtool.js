@@ -171,7 +171,7 @@
     const c = (x) => `<code>${esc(x)}</code>`;
     app().modal(`<div class="mhead"><h2>${esc(t('title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('close'))}">✕</button></div>
       <p class="muted eqsub">${esc(t('sub'))}</p>
-      <div class="eqw"><div class="eql"><div class="eqh"><h3>${esc(t('sheet'))}</h3><label class="chk" title="${esc(t('units_tip'))}"><input type="checkbox" id="eqOn"${S.units ? ' checked' : ''}><span>${esc(t('units'))}</span></label><select class="fld" id="eqEx" aria-label="${esc(t('exs'))}"><option value="">${esc(t('exs'))}</option>${EX.map((x, i) => `<option value="${i}">${esc(tr(x.n))}</option>`).join('')}</select></div>
+      <div class="eqw"><div class="eql"><div class="eqh"><h3>${esc(t('sheet'))}</h3>${BQ.parampick.button('#eqTx')}<label class="chk" title="${esc(t('units_tip'))}"><input type="checkbox" id="eqOn"${S.units ? ' checked' : ''}><span>${esc(t('units'))}</span></label><select class="fld" id="eqEx" aria-label="${esc(t('exs'))}"><option value="">${esc(t('exs'))}</option>${EX.map((x, i) => `<option value="${i}">${esc(tr(x.n))}</option>`).join('')}</select></div>
         <div class="eqe"><div class="eqp"><div class="eqi"><pre id="eqHl" aria-hidden="true"></pre><textarea id="eqTx" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="${esc(t('sheet'))}"></textarea></div></div><div class="eqv" id="eqVa"></div></div>
         <div id="eqMs" aria-live="polite"></div>
         <details class="eqd"><summary>${esc(t('how'))}</summary><ul><li>${t('how1', c('q = 12 [L/min]'))}</li><li>${t('how2', c('V = q*t'))}</li><li>${t('how3', c('T > 0'), c('0.5 < v < 2 [m/s]'))}</li><li>${t('how4', c('%'))}</li></ul></details></div>

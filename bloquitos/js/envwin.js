@@ -131,7 +131,7 @@
     else if (src.trim() !== '' && !BL.isNum(src)) { const v = numP(b, key); if (isFinite(v)) hint = `<span>= ${esc(fmt(v))}${un ? ' ' + esc(un) : ''}</span>`; }
     else if (o.note) hint = `<span class="muted">${esc(o.note)}</span>`;
     const slider = o.range && (src.trim() === '' || BL.isNum(src)) ? `<input type="range" class="ewsl" data-efr="${key}" min="${o.range[0]}" max="${o.range[1]}" step="${o.range[2]}" value="${esc(src.trim() === '' ? String(o.auto == null ? o.range[0] : o.auto) : src)}" aria-label="${esc(t('ew_f_' + key))}">` : '';
-    return `<div class="ewf${err ? ' err' : ''}"><label for="ew-${key}">${esc(t('ew_f_' + key))}</label><div class="rf"><input class="fld mono" id="ew-${key}" data-ef="${key}" value="${esc(src)}" ${o.auto != null ? `placeholder="${esc(fmt(o.auto))}"` : ''} inputmode="${o.text ? 'text' : 'decimal'}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"><span class="un">${esc(un)}</span></div>${slider}<div class="rhint" data-el="h-${key}">${hint}</div></div>`;
+    return `<div class="ewf${err ? ' err' : ''}"><label for="ew-${key}">${esc(t('ew_f_' + key))}</label><div class="rf">${BQ.parampick.wrap(`<input class="fld mono" id="ew-${key}" data-ef="${key}" value="${esc(src)}" ${o.auto != null ? `placeholder="${esc(fmt(o.auto))}"` : ''} inputmode="${o.text ? 'text' : 'decimal'}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">`, un)}<span class="un">${esc(un)}</span></div>${slider}<div class="rhint" data-el="h-${key}">${hint}</div></div>`;
   }
   const sec = (title, body, note) => `<section class="ewsec"><h3>${esc(title)}</h3>${note ? `<p class="muted small">${esc(note)}</p>` : ''}<div class="ewgrid">${body}</div></section>`;
   function html(b) {

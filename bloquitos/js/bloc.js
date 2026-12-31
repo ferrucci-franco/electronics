@@ -6,7 +6,7 @@
  * Équations d'état: a text, in two flavours (equations / matrices). */
 (function (root) {
   'use strict';
-  const BQ = root.BQ, panel = BQ.panel, TE = BQ.textedit, P = BQ.params, D = BQ.draw, BL = BQ.blocks, esc = D.esc, t = (...a) => BQ.t(...a);
+  const BQ = root.BQ, panel = BQ.panel, TE = BQ.textedit, P = BQ.params, D = BQ.draw, BL = BQ.blocks, esc = D.esc, t = (...a) => BQ.t(...a), PP = BQ.parampick;
   const app = () => BQ.app, S = () => BQ.app.S;
   const vals = () => { const r = app().run; return r.runs && r.runs[S().hi || 0] ? r.runs[S().hi || 0].vals : r.pm.vals; };
   const errsOf = (b) => app().run.errors.filter((e) => e.block === b.id || (e.blocks && e.blocks.includes(b.id)));
@@ -33,7 +33,7 @@
       }
     }
     if (err) hint = `<span class="e">✕ ${esc(A.errText(err))}</span>` + (err.code === 'undef' && err.args[0] && !run.pm.defs.has(err.args[0]) ? `<button class="fix" data-addparam="${esc(err.args[0])}">${esc(t('fix_add', err.args[0] + ' = 1'))}</button>` : '');
-    return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf"><input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"><span class="un">${esc(o.unit || '')}</span></div>${slider}<div class="rhint" data-live="rh-${key}">${hint}</div></div>`;
+    return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf">${PP.wrap(`<input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">`, o.unit)}<span class="un">${esc(o.unit || '')}</span></div>${slider}<div class="rhint" data-live="rh-${key}">${hint}</div></div>`;
   }
   const check = (b, key, label, note) => `<label class="chk row"><input type="checkbox" data-k="bc-${key}" data-bpc="${key}" ${b.p[key] ? 'checked' : ''}><span>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span></label>`;
   let naming = null;                                       // the integrator whose name is being typed, and its formula before that
@@ -362,14 +362,14 @@
     const errOf = (key) => errs.find((e) => e.param === key);
     const errHTML = (e) => `<span class="e">✕ ${esc(e.code === 'char' && e.args[0] === '=' ? t('err_ifeq') : A.errText(e))}</span>` + (e.code === 'undef' && e.args[0] && !A.run.pm.defs.has(e.args[0]) ? `<button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : '');
     const att = 'spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"';
-    const inp = (key, ph, label) => `<input class="fld mono${errOf(key) ? ' bad' : ''}" data-k="bp-${key}" data-bp="${key}" value="${esc(fldGet(b, key))}" placeholder="${esc(ph)}" aria-label="${esc(label)}" ${att}>`;
+    const inp = (key, ph, label, unit) => PP.wrap(`<input class="fld mono${errOf(key) ? ' bad' : ''}" data-k="bp-${key}" data-bp="${key}" value="${esc(fldGet(b, key))}" placeholder="${esc(ph)}" aria-label="${esc(label)}" ${att}>`, unit);
     const out = `<span class="ifeq">${D.nameHTML(b.name || 'y')} =</span>`;
     const card = (k) => {
       const els = k === I.m, name = ifName(k, I.m), ck = 'c' + (k + 1), yk = els ? 'els' : 'y' + (k + 1), es = (els ? [yk] : [ck, yk]).map(errOf).filter(Boolean);
       const st = es.length ? es.map((e) => `<div>${errHTML(e)}</div>`).join('') : k === act ? `<b class="ifon">${esc(t('if_on'))}</b>` : ever && !ever.has(k) ? `<span class="muted">${esc(t('if_never'))}</span>` : '';
       return `<div class="ifcase ${D.ifCls(k, I.m)}${k === act ? ' on' : ''}" data-k="ifcase-${k}">`
         + `<div class="ifl"><b class="ifkw">${esc(name)}</b>${els ? '' : inp(ck, t('if_ph_c'), name)}${!els && k > 0 ? `<button class="ssx" data-ifdel="${k}" title="${esc(t('if_del'))}" aria-label="${esc(t('if_del'))}">✕</button>` : ''}</div>`
-        + `<div class="ifl">${out}${inp(yk, t('if_ph_y'), name + ' : ' + (b.name || 'y'))}${un ? `<span class="un">${esc(un)}</span>` : ''}</div><div class="rhint" data-live="ifs-${k}">${st}</div></div>`;
+        + `<div class="ifl">${out}${inp(yk, t('if_ph_y'), name + ' : ' + (b.name || 'y'), un)}${un ? `<span class="un">${esc(un)}</span>` : ''}</div><div class="rhint" data-live="ifs-${k}">${st}</div></div>`;
     };
     const line = (q, i) => {
       const key = 'pre:' + i, es = [errOf(key + ':n'), errOf(key)].filter(Boolean);
@@ -559,7 +559,7 @@
   function tsRow() {
     const m = S().model, src = m.sim.Ts == null ? '' : String(m.sim.Ts), v = tsNum(), e = app().run.errors.find((x) => x.sim === 'Ts');
     const hint = e || !isFinite(v) ? `<span class="e">✕ ${esc(t(e ? 'err_' + e.code : 'err_tsbad'))}</span>` : !BL.isNum(src || '0.1') ? `<span>= ${esc(BQ.fmt(v))} s</span>` : '';
-    return `<div class="row${e || !isFinite(v) ? ' err' : ''}"><label>${esc(t('ts_lab'))}</label><div class="rf"><input class="fld mono" data-k="sim-Ts" data-sim="Ts" value="${esc(src)}" placeholder="0.1" spellcheck="false" autocapitalize="off" autocomplete="off"><span class="un">s</span></div><div class="rhint" data-live="rh-Ts">${hint}</div></div><p class="muted small">${esc(t('ts_note'))}</p>`;
+    return `<div class="row${e || !isFinite(v) ? ' err' : ''}"><label>${esc(t('ts_lab'))}</label><div class="rf">${PP.wrap(`<input class="fld mono" data-k="sim-Ts" data-sim="Ts" value="${esc(src)}" placeholder="0.1" spellcheck="false" autocapitalize="off" autocomplete="off">`, 's')}<span class="un">s</span></div><div class="rhint" data-live="rh-Ts">${hint}</div></div><p class="muted small">${esc(t('ts_note'))}</p>`;
   }
   function srcEditor(b) {
     const kind = b.p.kind, U = pUnit(b);
@@ -571,7 +571,7 @@
       const lines = String(b.p.fx).split('\n');
       rows = `<div class="row"><label>${D.nameHTML(b.name || 'u')}(t) =</label></div>` + TE.html({ id: 'fx', cls: 'small nogut', text: b.p.fx, noGut: true, label: t('src_formule'), rows: lines.map((raw, i) => ({ html: TE.exprLineHTML(raw, err && err.pos && lines.length === 1 ? err.pos : null, names), err: !!err && i === 0 })) })
         + `<div class="rhint" data-live="rh-fx">${err ? `<span class="e">✕ ${esc(app().errText(err))}</span>` : ''}</div>`
-        + `<p class="muted small">${esc(t('fx_help'))}</p><button class="btn sm fxbtn" data-fxhelp="fx">ƒ ${esc(t('fx_open'))}</button>`
+        + `<p class="muted small">${esc(t('fx_help'))}</p><div class="fxbtns">${PP.button('[data-edta="fx"]')}<button class="btn sm fxbtn" data-fxhelp="fx">ƒ ${esc(t('fx_open'))}</button></div>`
         + `<div class="pop${S().ed.comp && S().ed.compFor === 'fx' ? ' on' : ''}" data-live="pop">${S().ed.comp && S().ed.compFor === 'fx' ? TE.popupHTML(S().ed.comp, S().ed.compSel || 0, t) : ''}</div>`;
     } else if (kind === 'bruit') {
       const un = b.p.law === 'unif';
@@ -669,7 +669,7 @@
     const guide = (G, title) => `<div class="hguide"><h4>${esc(t(title))}</h4>${G.map(([c, k]) => `<div class="gi"><code>${esc(c)}</code><span>${esc(t(k))}</span></div>`).join('')}<p>${esc(t('ss_g_params'))}</p></div>`;
     const pop = `<div class="pop${comp ? ' on' : ''}" data-live="pop">${comp ? TE.popupHTML(comp, edS.compSel || 0, t) : ''}</div>`;
     if (lin) return `${head}
-      ${TE.html({ id: 'ss', cls: 'ssed', text, rows, noGut: false, label: t('bt_ss') })}
+      <div class="fxbtns">${PP.button('[data-edta="ss"]')}</div>${TE.html({ id: 'ss', cls: 'ssed', text, rows, noGut: false, label: t('bt_ss') })}
       <div data-live="ssinfo">${info}</div>${guide([['A = [0 1; -20 -2]', 'ss_g_A'], ['B = [0; 0.5]', 'ss_g_B'], ['C = [1 0]', 'ss_g_C'], ['D = 0', 'ss_g_D'], ['x0 = [0; 0]', 'ss_g_x0']], 'ss_g_title_lin')}${pop}`;
     // Text: the inputs and the outputs have their own field, above and below; the text holds the equations only
     // (no word such as « entrées: » to remember, which also changed with the language).
@@ -677,7 +677,7 @@
     return `${head}${ssViews(false)}<div class="ssf sst">
       <section>${ssSec('ss_inputs', 'ss_f_in')}${ssFld('in', b.p.in, 'u', fe('in') ? 'bad' : '')}${fe('in')}</section>
       <section>${ssSec('ss_t_eq', 'ss_t_eqh')}
-        ${TE.html({ id: 'ss', cls: 'ssed nogut', text, rows, noGut: true, label: t('bt_ss') })}
+        <div class="fxbtns">${PP.button('[data-edta="ss"]')}</div>${TE.html({ id: 'ss', cls: 'ssed nogut', text, rows, noGut: true, label: t('bt_ss') })}
         <div data-live="ssinfo">${info}</div></section>
       <section>${ssSec('ss_outputs', 'ss_f_out')}${ssFld('out', b.p.out, BL.ssOf(b).states.map((q) => q.name).join(', '), fe('out') ? 'bad' : '')}${fe('out')}</section>
     </div>${guide([["x' = v", 'ss_g_der'], ['x(0) = 0.1', 'ss_g_ic'], ['F = k*x', 'ss_g_aux']], 'ss_g_title')}${pop}`;
@@ -702,14 +702,14 @@
     // the message sits under the field it is about; one that belongs to no field goes on top
     const msg = e ? `<div class="berr">✕ ${at[0] ? '' : esc(at[1]) + ' : '}${esc(A.errText(e))}${e.code === 'undef' && !pm.defs.has(e.args[0]) ? ` <button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button>` : ''}</div>` : '';
     const err = (...ks) => (at && ks.includes(at[0]) ? msg : '');
-    const f = (k, v, ph, cls) => ssFld(k, v, ph, (cls || '') + bad(k));
+    const f = (k, v, ph, cls) => ssFld(k, v, ph, (cls || '') + bad(k)), fp = (k, v, ph, cls) => PP.wrap(f(k, v, ph), '', cls);
     const nm = (k, v, lab) => `<input class="fld mono ssn" data-k="ssn-${k}" data-ssn="${k}" value="${esc(v)}" aria-label="${esc(lab)}" title="${esc(lab)}" spellcheck="false" autocomplete="off" autocapitalize="off">`;
     const x = (k, lab) => `<button class="ssx" data-ssact="${k}" aria-label="${esc(lab)}" title="${esc(lab)}">✕</button>`;
     const st = R.states.map((q, i) => `<div class="ssst">
         <div class="ssh"><span>${esc(t('ss_f_state'))}</span>${nm('s:' + i, q.name, t('ss_f_name'))}${x('dels:' + i, t('ss_f_dels', dn(q.name)))}</div>
-        <div class="ssg"><label>d${D.nameHTML(q.name)}/dt =</label>${f('sd:' + i, q.src.trim(), '', 'ssd')}<label>${D.nameHTML(q.name)}(0) =</label>${f('s0:' + i, q.x0, '0')}${f('su:' + i, R.unit[q.name], t('ss_f_unit'), 'ssu')}</div>${err('sd:' + i, 's0:' + i)}
+        <div class="ssg"><label>d${D.nameHTML(q.name)}/dt =</label>${fp('sd:' + i, q.src.trim(), '', 'ssd')}<label>${D.nameHTML(q.name)}(0) =</label>${fp('s0:' + i, q.x0, '0')}${f('su:' + i, R.unit[q.name], t('ss_f_unit'), 'ssu')}</div>${err('sd:' + i, 's0:' + i)}
       </div>`).join('');
-    const ax = R.aux.map((q, i) => `<div class="ssr ssa">${nm('a:' + i, q.name, t('ss_f_name'))}<label>=</label>${f('ae:' + i, q.src.trim(), '')}${x('dela:' + i, t('ss_f_dela', dn(q.name)))}</div>${err('ae:' + i)}`).join('');
+    const ax = R.aux.map((q, i) => `<div class="ssr ssa">${nm('a:' + i, q.name, t('ss_f_name'))}<label>=</label>${fp('ae:' + i, q.src.trim(), '')}${x('dela:' + i, t('ss_f_dela', dn(q.name)))}</div>${err('ae:' + i)}`).join('');
     const sec = ssSec, text = (k) => b.p[k];
     return `${ssViews(true)}<div data-live="ssinfo">${start}${at && !at[0] ? msg : ''}</div><div class="ssf">
       <section>${sec('ss_inputs', 'ss_f_in')}${f('in', text('in'), 'u')}${err('in')}</section>

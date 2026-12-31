@@ -1,0 +1,22 @@
+/* The list of the parameters where a value is typed (js/parampick.js); colours and controls of style.css */
+.ppf{flex:1 1 0; min-width:0; width:100%; display:flex; align-items:stretch}
+.ppf > .fld{flex:1 1 0; min-width:0; width:auto; border-radius:8px 0 0 8px}
+.ppb{flex:none; width:30px; padding:0; border:1px solid var(--line); border-left:0; border-radius:0 8px 8px 0; background:var(--accent-soft); color:var(--accent); display:inline-flex; align-items:center; justify-content:center}
+.ppb svg path, .ppt svg path{fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round}
+.ppt{display:inline-flex; align-items:center; gap:4px}
+.ppb[aria-expanded=true], .btn.ppt[aria-expanded=true], .btn.ppt[aria-expanded=true]:hover{background:var(--accent); color:var(--accent-fg)}
+@media (hover:hover){ .ppb:hover{background:var(--accent); color:var(--accent-fg)} }
+@media (pointer:coarse){ .ppb{width:36px} }
+.ssg .ppf.ssd{grid-column:2 / 4}
+.fxbtns{display:flex; flex-wrap:wrap; gap:8px}
+.pppop{position:fixed; z-index:70; display:flex; background:var(--panel); color:var(--fg); border:1px solid var(--accent); box-shadow:var(--shadow); font-size:13.5px}
+.ppl{flex:1; min-width:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none} .ppl::-webkit-scrollbar{display:none}
+.ppsb{flex:none; width:14px; position:relative; background:var(--scroll-track); touch-action:none; cursor:pointer}
+.ppsb i{position:absolute; left:2px; right:2px; border-radius:5px; background:var(--muted)}
+.pph{padding:6px 12px 4px; background:var(--soft); color:var(--muted); font-size:13.5px; font-weight:700}
+.ppi{display:grid; grid-template-columns:minmax(40px,auto) minmax(0,1fr) auto; gap:0 12px; align-items:baseline; width:100%; min-height:36px; padding:7px 12px; border:0; border-bottom:1px solid var(--line); background:none; text-align:left}
+.ppi b{color:var(--accent); font-size:14px} .ppi span{color:var(--muted); font-size:12.5px; line-height:1.3; overflow-wrap:anywhere} .ppi em{font-style:normal; font-variant-numeric:tabular-nums; white-space:nowrap}
+.ppi.on{background:var(--accent-soft); box-shadow:inset 3px 0 0 var(--accent)}
+@media (hover:hover){ .ppi:hover{background:var(--accent-soft)} }
+@media (pointer:coarse){ .ppi{min-height:44px; padding-top:11px} }
+.ppno{margin:0; padding:10px 12px; color:var(--muted); line-height:1.4}

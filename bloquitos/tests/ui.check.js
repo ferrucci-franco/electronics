@@ -2603,6 +2603,44 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('… v1 in the label, the note and the examples; « x » from older diagrams gives the same', /^v1/.test(nm.label) && /-0\.8\*v1/.test(nm.help) && !/x/.test(nm.help.replace(/[a-z]x|x[a-z]/gi, '')) && nm.errs === 0 && Math.abs(nm.min + 0.8) < 1e-6 && Math.abs(nm.old + 0.8) < 1e-6 && nm.ex === 'v1 + 1', nm);
     ok('… going back to the formula, then to no reset, takes away the wires that have no input left', r.w2 === 'wa,wb' && r.w1 === 'wa', r);
   }
+  // --- the list of the parameters, where a value is typed (js/parampick.js): with a real keyboard and a real mouse
+  { const F = (k) => '#pbody [data-k="' + k + '"]', B = (k) => F(k) + ' + .ppb', val = (k) => pg.inputValue(F(k)), open = () => ev(() => BQ.parampick.isOpen());
+    const names = () => ev(() => [...document.querySelectorAll('#paramPop .ppi')].map((e) => e.dataset.name).join()), row = (n) => pg.click('#paramPop [data-name="' + n + '"]');
+    const put = (type, p) => ev(([type, p]) => { const A = BQ.app; document.activeElement.blur(); A.S.model.blocks = []; A.S.model.wires = []; const b = A.addBlock(type, p, 100, 100); if (p.kind) b.unit = 'V'; A.changed({ hard: true }); A.select({ b: b.id }, { open: true }); }, [type, p]);
+    await ev(() => { BQ.app.S.model.params = 'm = 2 [kg]  % masa\nVm = 5 [V]  % amplitud\nω0 = sqrt(1/m)\numax = 30 [mV]  % límite\ntau = 0.5 [s]'; });
+    await put('src', { kind: 'sinus', A: '1', f: '50', mode: 'f', phi: '0', off: '0', t0: '0' }); await wait(250);
+    await pg.click(B('bp-A')); await wait(60);
+    ok('parameters list: the button opens it, those of the unit of the field first', await names() === 'Vm,umax,m,ω0,tau' && await pg.locator('#paramPop .pph').count() === 2, await names());
+    ok('… with the value and the description', /amplitud/.test(await pg.innerText('#paramPop [data-name=Vm]')) && /5 V/.test(await pg.innerText('#paramPop [data-name=Vm]')));
+    await row('Vm'); await wait(120);
+    ok('… a click takes the place of the number; the field keeps the caret', await val('bp-A') === 'Vm' && !(await open()) && await ev(() => document.activeElement.dataset.bp) === 'A' && await ev(() => BQ.app.selBlock().p.A) === 'Vm');
+    await pg.keyboard.type('*2/'); await wait(120); ok('… no name typed, no list', !(await open()));
+    await pg.keyboard.type('ta'); await wait(120); ok('… a letter opens it, on what begins like it', await names() === 'tau', await names());
+    await pg.keyboard.press('Enter'); await wait(120); ok('… Enter writes the name in the expression', await val('bp-A') === 'Vm*2/tau', await val('bp-A'));
+    await pg.fill(F('bp-A'), ''); await pg.keyboard.type('ampl'); await wait(120); ok('… found by its description too', await names() === 'Vm', await names());
+    await pg.keyboard.press('Escape'); await wait(120); ok('… Escape closes the list only', !(await open()) && await val('bp-A') === 'ampl' && await ev(() => !!BQ.app.selBlock()));
+    await pg.fill(F('bp-A'), ''); await pg.keyboard.type('omeg'); await wait(120); ok('… a Greek letter by its name', await names() === 'ω0', await names());
+    await pg.keyboard.press('Escape'); await pg.fill(F('bp-A'), ''); await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Tab'); await wait(120);
+    ok('… with the arrows alone', await val('bp-A') === 'umax', await val('bp-A'));
+    await pg.click(B('bp-A')); await wait(60); await pg.mouse.click(300, 200); await wait(60); ok('… a click elsewhere closes it', !(await open()));
+    await put('fn', { f: '1', n: '1' }); await wait(250); await pg.fill(F('bp-f'), ''); await pg.keyboard.type('u'); await wait(120); const sug = await names(); await pg.keyboard.press('Enter'); await wait(120);
+    ok('… « u », the input of a function, stays « u » after Enter', sug === 'umax' && await val('bp-f') === 'u', [sug, await val('bp-f')]);
+    await put('src', { kind: 'formule', fx: 't' }); await wait(250); await pg.click('#pbody .edwrap .ta'); await pg.keyboard.press('End'); await pg.keyboard.type('*'); await pg.keyboard.press('Escape'); await pg.click('#pbody .ppt'); await wait(60); await row('tau'); await wait(120);
+    ok('… in a formula, at the caret', await ev(() => BQ.app.selBlock().p.fx) === 't*tau', await ev(() => BQ.app.selBlock().p.fx));
+    await ev(() => { document.activeElement.blur(); BQ.app.S.tab = 'sim'; BQ.app.refresh(); }); await wait(120); await pg.click(B('sim-tEnd')); await wait(60); await row('tau'); await wait(120);
+    ok('… in Simulation', await ev(() => BQ.app.S.model.sim.tEnd) === 'tau' && await ev(() => BQ.app.run.opt.tEnd) === 0.5);
+    await ev(() => { document.activeElement.blur(); BQ.app.S.model.sim.tEnd = '10'; BQ.app.S.paramView = 'liste'; BQ.app.S.tab = 'params'; BQ.app.changed({ hard: true }); }); await wait(120);
+    await pg.click('#pbody [data-lf="expr:2"]'); await pg.keyboard.press('End'); await pg.keyboard.type('*ta'); await wait(120); const own = await names(); await pg.keyboard.press('Enter'); await wait(120); await pg.keyboard.press('Enter'); await wait(200);
+    ok('… in an expression of the list of Paramètres, read when it is left', own === 'tau' && await ev(() => BQ.app.S.model.params.split('\n')[2]) === 'ω0 = sqrt(1/m)*tau', await ev(() => BQ.app.S.model.params));
+    await ev(() => BQ.eqtool.open()); await wait(200); await pg.click('.eqt .ppt'); await wait(60); await row('m'); await wait(200);
+    ok('… in the equation tool', await pg.inputValue('#eqTx') === 'm'); await ev(() => { BQ.eqtool.flush(); BQ.app.closeModal(); delete BQ.app.S.model.eq; });
+    await put('env', {}); await ev(() => BQ.envwin.open(BQ.app.selBlock().id)); await wait(200); await pg.click('#ew-hour + .ppb'); await wait(60); await row('tau'); await wait(120);
+    ok('… in the window of the weather block', await ev(() => BQ.app.selBlock().p.hour) === 'tau'); await ev(() => BQ.app.closeModal());
+    await ev(() => { BQ.app.S.model.params = Array.from({ length: 30 }, (_, i) => 'p' + i + ' = ' + i).join('\n'); }); await put('gain', { k: '1' }); await wait(250); await pg.click(B('bp-k')); await wait(60);
+    const lg = await ev(() => { const l = document.querySelector('.ppl'), b = document.querySelector('.ppsb'), r = document.getElementById('paramPop').getBoundingClientRect(); return { bar: !b.hidden && b.offsetWidth, thumb: b.firstChild.offsetHeight, over: l.scrollHeight > l.clientHeight, inside: r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth }; });
+    ok('… a long list scrolls, its scrollbar in sight, inside the window', lg.bar >= 12 && lg.thumb >= 28 && lg.over && lg.inside, lg);
+    await ev(() => { BQ.parampick.close(); document.activeElement.blur(); });
+  }
   // --- « Si / Sinon »
   { const r = await ev(async () => {
       const A = BQ.app, nap = (ms) => new Promise((q) => setTimeout(q, ms || 160)), lang0 = BQ.lang, out = {};

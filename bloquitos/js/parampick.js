@@ -1,0 +1,201 @@
+/* The list of the parameters, where a value is typed (asked by Franco, 30/12/2026: « ahora hay que recordar el
+ * nombre del parámetro »). A field that accepts a parameter has a button that opens the list: name, description,
+ * value, those of the unit of the field first; a click writes the name. The list also opens by itself when a letter
+ * is typed, and keeps the names, or the descriptions, that begin like it.
+ *
+ *   wrap(input, unit, cls)  the HTML of a field with its button (the input has a data-k or an id)
+ *   button(selector)        a button with its text, for the formulas and equations written in a text box
+ *   fields of Paramètres itself (an expression, a number) only get the list while a name is typed */
+(function (root) {
+  'use strict';
+  const BQ = root.BQ, E = BQ.expr, P = BQ.params, U = BQ.units, D = BQ.draw, TE = BQ.textedit, esc = D.esc, t = (...a) => BQ.t(...a);
+  const app = () => BQ.app, ID = E.IDC;
+  const CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>';
+  const RE_PRE = new RegExp('[' + ID + '][' + ID + '0-9]*$'), RE_POST = new RegExp('^[' + ID + '0-9]*');
+  const RE_NUM = /^\s*[-+−]?[\d.,]*(e[-+]?\d*)?\s*$/i;
+  const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const coarse = () => !!(root.matchMedia && root.matchMedia('(pointer:coarse)').matches);
+  // the list on show: key and unit of its field, what is typed, the row chosen (moved: with the arrows)
+  let on = null, pop = null, items = [];
+
+  const keyOf = (f) => (f.dataset.k ? '[data-k="' + root.CSS.escape(f.dataset.k) + '"]' : f.dataset.edta ? '[data-edta="' + f.dataset.edta + '"]' : '#' + root.CSS.escape(f.id));
+  const exp = (key) => `aria-haspopup="listbox" aria-expanded="${!!on && on.key === key}"`;
+  function wrap(input, unit, cls) {
+    const m = /\sdata-k="([^"]+)"/.exec(input), i = m ? null : /\sid="([^"]+)"/.exec(input), key = m ? '[data-k="' + root.CSS.escape(m[1]) + '"]' : i ? '#' + root.CSS.escape(i[1]) : '';
+    return `<span class="ppf${cls ? ' ' + cls : ''}">${input}<button type="button" class="ppb" data-ppb="1" data-ppu="${esc(unit || '')}" title="${esc(t('pp_show'))}" aria-label="${esc(t('pp_show'))}" ${exp(key)}>${CHEV}</button></span>`;
+  }
+  const button = (sel) => `<button type="button" class="btn sm ppt" data-ppt="${esc(sel)}" title="${esc(t('pp_show'))}" ${exp(sel)}>${esc(t('tab_params'))}${CHEV}</button>`;
+
+  /** The field an element is, when names are looked for while it is typed in. */
+  const fieldOf = (e) => (e && e.matches && (e.matches('.ppf > input') || e.matches('#pbody input[data-lf^="expr:"], #pbody input[data-litn]')) ? e : null);
+  const unitOf = (f) => { const b = f.parentElement.querySelector(':scope > .ppb'); return b ? b.dataset.ppu : ''; };
+
+  function params(f) {
+    const pm = app().run.pm, own = f && (f.dataset.litn != null ? +f.dataset.litn : /^expr:/.test(f.dataset.lf || '') ? +f.dataset.lf.slice(5) : -1), out = [];
+    for (const L of pm.defs.values()) {
+      if (L.i === own) continue;
+      const v = pm.vals.get(L.name);
+      let val = '', d = null;
+      if (v && v.m) val = t('pp_matrix', v.r, v.c);
+      else if (v) { const q = P.dispVal(L, v); d = v.d; val = BQ.fmt(q.x) + (q.u ? ' ' + q.u.replace(/\*/g, '·').replace(/\^2(?!\d)/g, '²').replace(/\^3(?!\d)/g, '³') : ''); }
+      else val = '✕';
+      out.push({ name: L.name, desc: L.comment || '', val, d });
+    }
+    return out;
+  }
+  /** The name at the caret: { s, e, t }, where t is what is written of it before the caret. */
+  function word(f) {
+    const v = f.value, p = f.selectionStart == null ? v.length : f.selectionStart, a = RE_PRE.exec(v.slice(0, p)), z = RE_POST.exec(v.slice(p))[0];
+    return a ? { s: a.index, e: p + z.length, t: a[0] } : { s: p, e: /^\d/.test(z) ? p : p + z.length, t: '' };
+  }
+  /** Names that mean something in the field without being parameters: Enter leaves them as they are typed. */
+  function local(f, w) {
+    if (/^(u[1-4]?|t|pi|π|e)$/.test(w) || E.FN[w]) return true;
+    const b = app().selBlock(), BL = BQ.blocks;
+    if (!b || !f.closest('#pbody')) return false;
+    if (b.type === 'integ') return w === BL.ownName(b);
+    if (b.type === 'ifelse') return BL.ifOf(b).pre.some((q) => q.name === w);
+    if (b.type === 'ss' && b.p.mode !== 'lin') { const R = BL.ssOf(b); return R.inputs.includes(w) || R.states.some((q) => q.name === w) || R.aux.some((q) => q.name === w); }
+    return false;
+  }
+  /** What the list holds: [{ h: title, L: parameters }]. q: what is typed; without it, everything. */
+  function groups(f, q) {
+    const L = params(f), un = unitOf(f), u = un ? U.parse(un) : null;
+    if (q) {
+      const n = norm(q.replace(/µ/g, 'μ'));
+      const rank = (x) => (x.name === q ? 0 : norm(x.name).startsWith(n) || (TE.hasGreek(x.name) && norm(TE.spell(x.name)).startsWith(n)) ? 1 : n.length > 2 && norm(x.desc).split(/[^a-z0-9]+/).some((w) => w.startsWith(n)) ? 2 : 3);
+      for (const x of L) x.r = rank(x);
+      return [{ h: '', L: L.filter((x) => x.r < 3).sort((a, b) => a.r - b.r) }];
+    }
+    const same = u && !u.err ? L.filter((x) => x.d && E.dimEq(x.d, u.d)) : [], rest = L.filter((x) => !same.includes(x));
+    return !same.length ? [{ h: '', L }] : [{ h: t('pp_same', un), L: same }].concat(rest.length ? [{ h: t('pp_rest'), L: rest }] : []);
+  }
+
+  function make() {
+    pop = document.createElement('div');
+    pop.id = 'paramPop'; pop.className = 'pppop'; pop.hidden = true;
+    document.body.appendChild(pop);
+    pop.addEventListener('mousedown', (e) => e.preventDefault());                       // (the field keeps its caret)
+    pop.addEventListener('click', (e) => { const i = e.target.closest('[data-ppi]'), f = field(); if (i && f) choose(items[+i.dataset.ppi].name, f); });
+    // the scrollbar is drawn by the app: wide, and there as long as something is out of sight
+    pop.addEventListener('scroll', bar, true);
+    const go = (e) => { const l = pop.querySelector('.ppl'), b = pop.querySelector('.ppsb'), r = b.getBoundingClientRect(), h = b.firstChild.offsetHeight; l.scrollTop = (e.clientY - r.top - h / 2) / Math.max(1, r.height - h) * (l.scrollHeight - l.clientHeight); };
+    let drag = false;
+    pop.addEventListener('pointerdown', (e) => { const b = e.target.closest('.ppsb'); if (!b) return; drag = true; b.setPointerCapture(e.pointerId); go(e); });
+    pop.addEventListener('pointermove', (e) => { if (drag) go(e); });
+    for (const k of ['pointerup', 'pointercancel']) pop.addEventListener(k, () => { drag = false; });
+  }
+  function bar() {
+    const l = pop.querySelector('.ppl'), b = pop.querySelector('.ppsb');
+    if (!l) return;
+    const H = l.clientHeight, over = l.scrollHeight - H;
+    b.hidden = over <= 1;
+    if (over <= 1) return;
+    const h = Math.max(28, H * H / l.scrollHeight);
+    b.firstChild.style.height = h + 'px'; b.firstChild.style.top = (H - h) * l.scrollTop / over + 'px';
+  }
+  const field = () => { if (!on) return null; if (!on.f.isConnected) on.f = document.querySelector(on.key); return on.f; };
+  const expanded = () => document.querySelectorAll('.ppb, .ppt').forEach((b) => b.setAttribute('aria-expanded', String(!!on && (b.dataset.ppt ? b.dataset.ppt === on.key : keyOf(b.previousElementSibling) === on.key))));
+  function close() { if (!on) return; on = null; items = []; pop.hidden = true; expanded(); }
+  function mark(scroll) {
+    pop.querySelectorAll('.ppi').forEach((e, k) => { const yes = k === on.sel; e.classList.toggle('on', yes); e.setAttribute('aria-selected', String(yes)); if (yes && scroll) e.scrollIntoView({ block: 'nearest' }); });
+  }
+  /** from: the button, when the list is not for a field with its own. */
+  function show(f, q, from) {
+    if (!pop) make();
+    const G = groups(f, q), L = G.flatMap((g) => g.L);
+    if (q && (!L.length || (L.length === 1 && L[0].name === q))) { close(); return; }
+    on = { f, key: from ? from.dataset.ppt : keyOf(f), at: from || null, sel: q && L[0].r < 2 && !local(f, q) ? 0 : -1, moved: false };
+    items = L;
+    let k = 0;
+    pop.innerHTML = '<div class="ppl" role="listbox" aria-label="' + esc(t('tab_params')) + '">' + G.map((g) => (g.h ? `<div class="pph">${esc(g.h)}</div>` : '')
+      + g.L.map((x) => `<button type="button" tabindex="-1" class="ppi" role="option" data-ppi="${k++}" data-name="${esc(x.name)}"><b>${D.nameHTML(x.name)}</b><span>${esc(x.desc)}</span><em>${esc(x.val)}</em></button>`).join('')).join('')
+      + (L.length ? '' : `<p class="ppno">${esc(t('pp_none'))}</p>`) + '</div><div class="ppsb" aria-hidden="true"><i></i></div>';
+    pop.hidden = false;
+    place();
+    if (on) { mark(); expanded(); }
+  }
+  /** Under the field, or above it where there is more room (a phone with its keyboard out). */
+  function place() {
+    const f = field();
+    if (!f) { close(); return; }
+    const a = on.at ? (on.at.isConnected ? on.at : document.querySelector(`[data-ppt="${root.CSS.escape(on.key)}"]`) || f) : f.closest('.ppf') || f, vv = root.visualViewport;
+    let r = a.getBoundingClientRect();
+    // (scrolled out of the box that holds it: nothing to hang from any more)
+    const host = a.closest('.pbody, .mbox'), hr = host && host.getBoundingClientRect();
+    if (hr && (r.bottom < hr.top || r.top > hr.bottom)) { close(); return; }
+    // (the button of a short formula: the list leaves the formula itself in sight)
+    const ed = on.at && f.closest('.edwrap'), er = ed && ed.getBoundingClientRect();
+    if (er && er.height < 140) r = { left: r.left, right: r.right, top: Math.min(r.top, er.top), bottom: Math.max(r.bottom, er.bottom) };
+    const top = vv ? vv.offsetTop : 0, H = top + (vv ? vv.height : root.innerHeight), W = root.innerWidth;
+    const row = a.closest('.row, .ifl, .ssst, .ssr, .row3, .ewf, .bloc, .eql'), rr = row ? row.getBoundingClientRect() : r;
+    const w = Math.min(W - 16, Math.max(300, Math.min(460, rr.right - r.left)));
+    const below = H - r.bottom - 12, above = r.top - top - 12, up = below < 200 && above > below, l = pop.querySelector('.ppl');
+    pop.style.width = w + 'px'; pop.style.left = Math.max(8, Math.min(r.left, W - w - 8)) + 'px';
+    l.style.maxHeight = Math.max(80, Math.min(340, up ? above : below)) + 'px';
+    pop.style.top = (up ? r.top - 4 - pop.offsetHeight : r.bottom + 4) + 'px';
+    bar();
+  }
+  /** The name goes in the field: in place of the one at the caret, or of a number alone, else at the caret. A field
+   *  that has no caret (the button pressed on a phone, whose keyboard stays away): in place of its last name, after an
+   *  operator, else in place of everything. */
+  function choose(name, f) {
+    const v = f.value, area = f.tagName === 'TEXTAREA', focused = document.activeElement === f;
+    if (!focused && !area) f.setSelectionRange(v.length, v.length);
+    const w = word(f);
+    let s = w.s, e = w.e;
+    if (f.selectionEnd > f.selectionStart) { s = f.selectionStart; e = f.selectionEnd; }
+    else if (!v.includes('\n') && RE_NUM.test(v)) { s = 0; e = v.length; }
+    else if (!focused && !area && !w.t && !/[-+*/^(,;[<>&|=]\s*$/.test(v)) { s = 0; e = v.length; }
+    close();
+    f.value = v.slice(0, s) + name + v.slice(e);
+    f.setSelectionRange(s + name.length, s + name.length);
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+    if (f.dataset.lf || f.dataset.litn != null) f._ppk = true;                          // (these are read when they are left)
+    if (f.dataset.edta) { app().S.ed.comp = null; BQ.panel.render({ soft: true }); }     // (the completion of the text has nothing to add)
+    const g = f.isConnected ? f : null;
+    if (g && focused) g.setSelectionRange(s + name.length, s + name.length);
+  }
+
+  function press(b) {
+    const txt = b.dataset.ppt, f = txt ? document.querySelector(txt) : b.previousElementSibling, key = txt || keyOf(f);
+    if (on && on.key === key) { close(); return; }
+    if (!coarse() && document.activeElement !== f) {
+      const never = !f._ppseen;                                                          // (a text never clicked in: at its end, not at its start)
+      f.focus({ preventScroll: true });
+      if (f.tagName !== 'TEXTAREA' || never) f.setSelectionRange(f.value.length, f.value.length);
+    }
+    show(f, '', txt ? b : null);
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.ppb, .ppt')) e.preventDefault();                           // the field keeps its caret
+      else if (on && !e.target.closest('#paramPop')) close();
+    }, true);
+    document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.ppb, .ppt'); if (b) { e.preventDefault(); press(b); } });
+    // (only what a person types: the animated guide and the app itself write in the fields too)
+    document.addEventListener('input', (e) => { const f = fieldOf(e.target); if (!f || !e.isTrusted) return; const q = word(f).t; if (q) show(f, q); else close(); });
+    document.addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') e.target._ppseen = true; if (on && e.target !== field() && !e.target.closest('#paramPop')) close(); });
+    document.addEventListener('focusout', (e) => {
+      const f = e.target;
+      if (f._ppk) { f._ppk = false; f.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (on && f === on.f) setTimeout(() => { if (on && document.activeElement !== field()) close(); }, 0);
+    }, true);
+    document.addEventListener('change', (e) => { if (e.isTrusted) e.target._ppk = false; }, true);
+    document.addEventListener('keydown', (e) => {
+      const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+      if (on && e.key === 'Escape') { stop(); close(); return; }
+      const f = on ? (e.target === field() ? on.f : null) : fieldOf(e.target);
+      if (!f || e.ctrlKey || e.metaKey) return;
+      if (!on) { if (e.key === 'ArrowDown' && f.tagName === 'INPUT') { stop(); show(f, ''); on.sel = items.length ? 0 : -1; on.moved = true; mark(true); } return; }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) { stop(); const n = items.length; on.sel = e.key === 'ArrowDown' ? (on.sel + 1) % n : (on.sel <= 0 ? n : on.sel) - 1; on.moved = true; mark(true); }
+      else if (e.key === 'Enter' && on.sel >= 0 || e.key === 'Tab' && on.moved) { stop(); choose(items[on.sel].name, f); }
+      else if (e.key === 'Enter' && f.tagName === 'INPUT') close();
+      else if (on.at) close();                                                          // (a text box: it is typed in again)
+    }, true);
+    document.addEventListener('scroll', (e) => { if (on && !pop.contains(e.target)) place(); }, true);
+    root.addEventListener('resize', () => { if (on) place(); });
+    if (root.visualViewport) root.visualViewport.addEventListener('resize', () => { if (on) place(); });
+  }
+  BQ.parampick = { wrap, button, close, isOpen: () => !!on };
+})(window);

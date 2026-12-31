@@ -50,6 +50,7 @@ los tests.
 | `js/textnote.js`, `css/textnote.css` | Bloque Texto: la tarjeta, su Markdown con ecuaciones KaTeX, el formulario y sus textos. **El mismo archivo que en `circuit-simulator/`**: se cambia en una app y se copia a la otra (`tests/textnote.test.js` falla si difieren) |
 | `js/notes.js` | Une el bloque Texto a Bloquitos: `model.notes`, paleta, panel, historia, vista |
 | `js/physdata.js`, `css/physdata.css` | Ventana «Datos físicos» (botón de Paramètres): propiedades de sólidos y fluidos, valores típicos y constantes, con su fuente; los inserta como líneas de Paramètres. Datos y textos están en el mismo archivo |
+| `js/parampick.js`, `css/parampick.css` | Lista de los parámetros en los campos que los aceptan: botón con flecha, o al escribir una letra. Un campo nuevo que acepte un parámetro se arma con `BQ.parampick.wrap(input, unidad)` |
 | `js/eqsolve.js`, `js/eqtool.js`, `css/eqtool.css` | «Herramienta de ecuaciones» (botón de Paramètres): el cálculo (sin pantalla) y la ventana. Resuelve ecuaciones e inecuaciones antes de simular; no tiene relación con los métodos del motor |
 | `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia, otros nombres como «1/s» o «if», y las funciones de las expresiones —«log», «atan», «sqrt»…—, que llevan a los bloques donde se escriben), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |
 | `js/keys.js` | Teclado del esquema: espacio (ver todo), una letra por bloque, «?» (la lista); solo cuando se trabaja en el esquema |

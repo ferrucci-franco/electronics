@@ -213,6 +213,9 @@ const SCREENS = [
   ['simulation', async (pg) => { await ex(pg, 0); await tab(pg, 'sim'); }, panelRoot],
   ['simulation, fixed step', async (pg) => { await pg.evaluate(() => BQ.app.edit('test', (m) => { m.sim.method = 'rk4'; })); await tab(pg, 'sim'); }, panelRoot],
   ['simulation, error at run time', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(A.blank()); const u = A.addBlock('src', { kind: 'constante' }, 40, 40), g = A.addBlock('fn', { f: '1/(u - 1)' }, 200, 40); A.connect([u.id, 0], [g.id, 0]); A.changed({ hard: true }); }); await tab(pg, 'sim'); }, 'body'],
+  // (js/parampick.js: the list of the parameters under the first value of a block, and in the equation tool)
+  ['the list of the parameters, in a block', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const A = BQ.app; A.openBlock(A.S.model.blocks.find((b) => b.type === 'gain').id); }); await pg.waitForTimeout(150); await pg.evaluate(() => { const b = document.querySelector('#pbody .ppb'); b.scrollIntoView({ block: 'center' }); b.click(); if (!document.querySelector('#paramPop .ppi')) throw new Error('no list'); }); }, '#paramPop', async (pg) => pg.evaluate(() => BQ.parampick.close())],
+  ['the list of the parameters, in the equation tool', async (pg) => { await pg.evaluate(() => BQ.eqtool.open()); await pg.waitForTimeout(150); await pg.evaluate(() => { document.querySelector('.eqt .ppt').click(); if (!document.querySelector('#paramPop .ppi')) throw new Error('no list'); }); }, '#paramPop', async (pg) => pg.evaluate(() => { BQ.parampick.close(); BQ.app.closeModal(); })],
   ['nothing selected', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.app.select(null)); await tab(pg, 'bloc'); }, panelRoot],
   // (Text blocks — js/textnote.js: the form of a note in the panel; the notes of an example all unfolded, on the
   // diagram or, on a phone, the one that is read under the row of chips)
