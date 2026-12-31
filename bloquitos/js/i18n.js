@@ -407,6 +407,8 @@
     tr_main: ['schéma principal', 'main diagram', 'esquema principal'],
     tr_props: ['Aller aux propriétés', 'Go to the properties', 'Ir a las propiedades'],
     tr_props_s: ['Propriétés', 'Properties', 'Propiedades'],
+    tr_rensig: ['Renommer le signal', 'Rename the signal', 'Renombrar la señal'],
+    tr_rensig_s: ['Renommer signal', 'Rename signal', 'Renombrar señal'],
     tr_open: ['Déplier {0}', 'Open {0}', 'Desplegar {0}'],
     tr_close: ['Replier {0}', 'Close {0}', 'Plegar {0}'],
     tr_empty: ['Il n\'y a pas encore de blocs.', 'There are no blocks yet.', 'Todavía no hay bloques.'],

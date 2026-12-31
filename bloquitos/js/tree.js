@@ -34,14 +34,14 @@
     const s = S(), open = st().open, here = s.path.join('/'), on = new Set(s.sel.map((q) => s.path.concat(q.b || q.n || '?').join('/'))), out = [];
     const row = (p, d, o) => out.push(`<div class="trr${on.has(p) ? ' on' : ''}${o.off ? ' off' : ''}${o.box && p === here || !p && !here ? ' here' : ''}" role="treeitem" aria-level="${d + 1}" aria-selected="${on.has(p)}"${o.box ? ` aria-expanded="${open.has(p)}"` : ''} data-tr="${esc(p)}" style="--d:${d}"><i class="trg"></i>`
       + (o.box ? `<button type="button" class="trc${open.has(p) ? ' op' : ''}" data-trt="${esc(p)}" tabindex="-1" aria-label="${esc(t(open.has(p) ? 'tr_close' : 'tr_open', o.plain))}" title="${esc(t(open.has(p) ? 'tr_close' : 'tr_open', o.plain))}">${CHEV}</button>` : '<i class="trc"></i>')
-      + (ren && ren.p === p ? `<span class="trb"><i class="tri">${o.icon}</i><input class="fld" data-k="tr-name" data-trname="1" value="${esc(ren.v)}" placeholder="${esc(t('sb_name'))}" aria-label="${esc(t('sb_name'))}" maxlength="60" spellcheck="false" autocapitalize="off" autocomplete="off" enterkeyhint="done"></span>`
+      + (ren && ren.p === p ? `<span class="trb"><i class="tri">${o.icon}</i><input class="fld" data-k="tr-name" data-trname="1" value="${esc(ren.v)}" placeholder="${esc(o.ask || t('sb_name'))}" aria-label="${esc(t('sb_name'))}" maxlength="60" spellcheck="false" autocapitalize="off" autocomplete="off" enterkeyhint="done"></span>`
         : `<button type="button" class="trb" data-trp="${esc(p)}" title="${esc(o.plain + (o.kind ? ' · ' + o.kind : ''))}">${o.icon ? `<i class="tri">${o.icon}</i>` : ''}<b>${o.html}</b>${o.kind ? `<span>${esc(o.kind)}</span>` : ''}</button>`) + '</div>');
     const part = (c, pre, d, off) => {
       const L = c.blocks, order = [...L.filter((b) => b.type === 'inp'), ...L.filter((b) => !X.isPort(b)), ...L.filter((b) => b.type === 'outp')], notes = c.notes || [];
       if (!order.length && !notes.length) out.push(`<p class="trno" style="--d:${d}">${esc(t(d > 1 ? 'tr_emptybox' : 'tr_empty'))}</p>`);
       for (const b of order) {
         const p = pre + b.id, nm = named(b) && b.name, box = b.type === 'sub', gone = off || !!b.off, plain = nm ? (box ? b.name : D.dispName(b.name)) : kind(b);
-        row(p, d, { box, off: gone, icon: icon(b), plain, html: nm ? (box ? esc(b.name) : D.nameHTML(b.name)) : esc(plain), kind: nm ? kind(b) : '' });
+        row(p, d, { box, ask: box || X.isPort(b) ? '' : t('b_name'), off: gone, icon: icon(b), plain, html: nm ? (box ? esc(b.name) : D.nameHTML(b.name)) : esc(plain), kind: nm ? kind(b) : '' });
         if (box && open.has(p)) part(X.defOf(b), p + '/', d + 1, gone);
       }
       for (const n of notes) row(pre + n.id, d, { icon: `<span class="trn">${TN.ICON.doc}</span>`, plain: noteName(n), html: esc(noteName(n)), kind: TN.tr('block', BQ.lang) });
@@ -54,10 +54,12 @@
   function bar() {
     const A = app(), s = S(), b = A.selBlock(), n = A.selNote(), w = A.selWire(), can = !!n || (!!b && named(b)), src = w && A.block(w.from[0]);
     const what = b ? panel.blockLabelHTML(named(b) ? b : Object.assign({}, b, { name: '' })) : n ? esc(noteName(n)) : w ? esc(t('wire_title')) + ' ' + D.nameHTML((src && src.name) || '') : s.sel.length ? esc(t('ctx_multi', s.sel.length)) : '';
+    // (the name of a common block is the one of its output signal: the button says so — asked by Franco, 31/12/2026)
+    const sig = !!b && can && b.type !== 'sub' && !X.isPort(b), rn = t(sig ? 'tr_rensig' : 'tab_rename');
     const o = ren && s.path.length ? BQ.subui.others(X.boxAt(s.root, s.path)) : [];
     return `<div class="trbar${what ? '' : ' none'}"><p class="${what ? 'sel' : ''}">${what || esc(t('none_title'))}</p>
-      <button type="button" class="btn sm" data-tract="props"${b || n || w ? '' : ' disabled'} title="${esc(t('tr_props'))}">⚙ <span class="lg">${esc(t('tr_props'))}</span><span class="sh">${esc(t('tr_props_s'))}</span></button>
-      <button type="button" class="btn sm" data-tract="rename"${can ? '' : ' disabled'} title="${esc(t('tab_rename') + ' (F2)')}">✎ ${esc(t('tab_rename'))}</button>
+      <button type="button" class="btn sm" data-tract="props"${b || n || w ? '' : ' disabled'} title="${esc(t('tr_props'))}" aria-label="${esc(t('tr_props'))}">⚙ <span class="lg">${esc(t('tr_props'))}</span><span class="sh">${esc(t('tr_props_s'))}</span></button>
+      <button type="button" class="btn sm" data-tract="rename"${can ? '' : ' disabled'} title="${esc(rn + ' (F2)')}">✎ ${sig ? `<span class="lg">${esc(rn)}</span><span class="sh">${esc(t('tr_rensig_s'))}</span>` : esc(rn)}</button>
       ${b && !can ? `<small>${esc(t('tr_noname'))}</small>` : o.length ? `<small>${esc(t('tr_linked', o.join(', ')))}</small>` : ''}</div>`;
   }
   /** Opens the branches above a place (and the place itself: the box one has just entered) */

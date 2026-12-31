@@ -5,6 +5,7 @@
 .trbar .btn{flex:none; white-space:nowrap} .trbar small{flex:1 0 100%; font-size:12.5px; line-height:1.35; color:var(--muted)}
 .trbar .sh{display:none}
 @container tree (max-width:440px){ .trbar.none .btn{display:none} .trbar .lg{display:none} .trbar .sh{display:inline} }
+@container tree (max-width:340px){ .trbar [data-tract=props] .sh{display:none} }
 .trw{flex:1 1 0; min-height:0; display:flex}
 .trl{flex:1 1 0; min-width:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; padding:4px 0} .trl::-webkit-scrollbar{display:none}
 .trsb{flex:none; width:16px; position:relative; background:var(--scroll-track); touch-action:none; cursor:pointer}
