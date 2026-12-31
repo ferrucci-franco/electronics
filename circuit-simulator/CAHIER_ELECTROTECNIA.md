@@ -171,13 +171,28 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    triángulos solo cuando A y B separan una parte del circuito (un dipolo). Si no, da la lectura del vatímetro
    y explica por qué no hay triángulos. De una fase al neutro en una hoja equilibrada: «una fase» de la
    estrella equivalente.*
+   *Cambio del 31/12/2026 (Franco, sobre la primera versión: «eso no es un triángulo», «no se entiende qué
+   pestaña está activada», «la forma de los botones cambia según qué está activado», «es un kilombo»). Reglas
+   que quedan: (1) el triángulo es **siempre un triángulo rectángulo de los totales** (P horizontal, Q vertical,
+   S hipotenusa, φ en el origen; igual R, X, Z), nunca una cadena; el aporte de cada elemento es una opción
+   («Parte de cada elemento», flechas finas junto a los catetos) que no deforma el triángulo; con P = 0 o
+   Q = 0 no hay triángulo y se dice con palabras. (2) **Un solo aspecto para «activado»** en toda la ventana:
+   azul lleno; los tres botones de vista llevan una casilla tildada porque se combinan. (3) **El encabezado no
+   cambia** con las vistas: título fijo «Gráficos» y los botones de la ventana; cada vista lleva su nombre y
+   sus herramientas sobre su dibujo (las de las curvas, cursores, valores eficaces, escala de tiempo y
+   Tensiones / Corrientes / Potencias, en la franja «Temporal»). (4) La lista de magnitudes se llama
+   **«Señales»** y va en **columnas alineadas** (nombre a la izquierda, valor y ángulo a la derecha; el ancho
+   de columna se mide sobre el texto, así entran dos en un teléfono de 390 px y una sola si no caben; pedido
+   del mismo día desde el teléfono: «¿No se puede alinear en dos columnas bien alineadas?»); el botón
+   **«＋ Señal»** está en el encabezado, siempre en el mismo lugar (apagado con los triángulos solos, que no
+   usan la lista); vacía, una sola indicación.*
    Vista **«Triángulos»**, con los mismos gestos que «Thévenin y R_eq»:
    - **Selección de uno o varios componentes** (camino principal, sin concepto nuevo): triángulo de
-     potencias de la selección, P = ΣP y Q = ΣQ (Boucherot), dibujado **como cadena**: el aporte de cada
-     elemento puesto a continuación del anterior (R horizontal, L hacia arriba, C hacia abajo) y la
-     resultante S; así la compensación se ve como un tramo que baja. Triángulo de impedancias si la
-     selección es un **dipolo** (se une al resto en dos puntos): Z = V₁/I₁ entre ellos; para elementos en
-     serie, también como cadena (R, X_L, −X_C). Si no es un dipolo, solo el de potencias.
+     potencias de la selección, P = ΣP y Q = ΣQ (Boucherot): el triángulo rectángulo del total; con
+     «Parte de cada elemento», el aporte de cada uno en flechas finas junto a los catetos (las Q de L hacia
+     arriba, las de C hacia abajo: la compensación se ve como un tramo que vuelve). Triángulo de impedancias
+     si la selección es un **dipolo** (se une al resto en dos puntos): Z = V₁/I₁ entre ellos; para elementos
+     en serie, con la misma opción (R, X_L, −X_C). Si no es un dipolo, solo el de potencias.
    - **«Visto desde aquí»: dos puntos A y B**, con las banderitas y el flujo de Thévenin. Dos nodos solos
      definen una tensión pero no una potencia, así que **A se pone sobre un conductor** (ahí se mide la
      corriente, con una flecha de sentido que se puede invertir) y B es el conductor de referencia (neutro

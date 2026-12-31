@@ -1729,6 +1729,7 @@
         clean.sweep.pv = pv; clean.sweep.t = 1;
         if (sw.pm === 't') clean.sweep.pm = 't';
         if (sw.pn) clean.sweep.pn = 1;
+        if (sw.tb) clean.sweep.tb = 1;
         if (sw.tr === 'ab') clean.sweep.tr = 'ab';
         else if (Array.isArray(sw.tr)) { const a = sw.tr.map(String).filter(id => ids.has(id)).slice(0, 24); if (a.length) clean.sweep.tr = a; }
         if (sw.off) clean.sweep.off = 1;
@@ -1781,8 +1782,8 @@
     if (sw && !sw.off) {   // (a plot that is closed stays out of the link)
       const ix = (id) => app.circuit.comps.findIndex(c => c.id === id);
       o.s = { x: sw.x ? [ix(sw.x.id), sw.x.key, sw.x.from, sw.x.to, sw.x.log ? 1 : 0] : null, y: sw.ys.map(y => (y.n ? [y.n[0], y.n[1], y.c] : y.wi ? ['w'].concat(y.wi, [y.nm, y.c], y.q === 'p' ? [1] : []) : [ix(y.id), y.q, y.c])) };
-      // the views of an electrotechnics sheet: [which, 1 = chained, 1 = no arc φ, the curve of the reference, the triangles of what]
-      if (sw.pv) { const r = sw.ys.findIndex(y => y.r); o.s.v = [sw.pv, sw.pm === 't' ? 1 : 0, sw.pn ? 1 : 0, r, sw.tr === 'ab' ? 'ab' : Array.isArray(sw.tr) ? sw.tr.map(ix).filter(k => k >= 0) : 0]; }
+      // the views of an electrotechnics sheet: [which, 1 = chained, 1 = no arc φ, the curve of the reference, the triangles of what, 1 = the part of each element]
+      if (sw.pv) { const r = sw.ys.findIndex(y => y.r); o.s.v = [sw.pv, sw.pm === 't' ? 1 : 0, sw.pn ? 1 : 0, r, sw.tr === 'ab' ? 'ab' : Array.isArray(sw.tr) ? sw.tr.map(ix).filter(k => k >= 0) : 0, sw.tb ? 1 : 0]; }
       if (sw.f) o.s.f = [ix(sw.f.id), sw.f.key, sw.f.vals];
       if (sw.z !== undefined) o.s.z = sw.z === '' ? -1 : ix(sw.z);
       if (sw.t) o.s.t = 1;
@@ -1815,6 +1816,7 @@
         if (v[2]) out.sweep.pn = 1;
         if (v[3] >= 0 && out.sweep.ys[v[3]]) out.sweep.ys[v[3]].r = 1;
         if (v[4] === 'ab') out.sweep.tr = 'ab'; else if (Array.isArray(v[4])) out.sweep.tr = v[4].map(id).filter(x => x);
+        if (v[5]) out.sweep.tb = 1;
       }
     }
     if (o.m) out.sim = o.m;

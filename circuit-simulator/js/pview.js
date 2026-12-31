@@ -16,7 +16,7 @@
  *   DCS.pview.model(app, entries, st)   the phasors: entries [{ cv (a curve of sweep.js), color, thin, id }],
  *                                        st { topo, ref (index of an entry, or null) } → { items, rot }
  *   DCS.pview.drawPhasors(cv, M, o)     o { phi, spin (rad, or null), tr (texts) }
- *   DCS.pview.drawTriangles(cv, boxes)  boxes [{ title, sum, vecs: [{ x, y, col, lab }], res: { col, lab }, angle, legs, note }]
+ *   DCS.pview.drawTriangles(cv, boxes)  boxes [{ title, sum, note, strong, tri: { x, y, xl, yl, hl, xc, yc, hc, angle, cx, cy } }]
  *   DCS.pview.message(cv, text, strong) */
 (function (root) {
   'use strict';
@@ -279,103 +279,122 @@
     return { hits, arcs, Rv, Ri, k, ox, oy };
   }
 
-  /* ---------- the triangles: chains of vectors drawn to scale ---------- */
-  /* One box: its title, a line of values under it, then the chain: each vector after the one before, from the
-   * origin, and the resultant from the origin to the end (legs: the two sides of the triangle of the totals,
-   * dashed, under a chain of several elements). y up. */
-  function chain(ctx, col, b, bx, by, bw, bh) {
-    const vecs = b.vecs || [], pts = [[0, 0]];
-    for (const v of vecs) { const p = pts[pts.length - 1]; pts.push([p[0] + v.x, p[1] + v.y]); }
-    const e = pts[pts.length - 1];
-    let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
-    for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const span = Math.max(x1 - x0, y1 - y0, 1e-30);
-    const px = Math.min(74, bw * 0.24), py = 20;
-    const k = Math.min((bw - 2 * px) / Math.max(x1 - x0, span * 0.3), (bh - 2 * py) / Math.max(y1 - y0, span * 0.3));
-    const X = (x) => bx + px + (x - x0) * k + ((bw - 2 * px) - (x1 - x0) * k) / 2, Y = (y) => by + bh - py - (y - y0) * k - ((bh - 2 * py) - (y1 - y0) * k) / 2;
-    let cx = 0, cy = 0;
-    for (const [x, y] of pts) { cx += X(x) / pts.length; cy += Y(y) / pts.length; }
-    const labels = [], segs = [];
-    // every stroke of the figure, in pixels: a name is put where none of them runs through it
-    const seg = (a, c) => { const g = [X(a[0]), Y(a[1]), X(c[0]), Y(c[1])]; segs.push(g); return g; };
-    // the name of a segment: beside it, on its outer side (away from the middle of the figure) when that is free
-    const segLab = (g, s, color, weight) => {
-      if (!s) return;
-      const dx = g[2] - g[0], dy = g[3] - g[1], L = Math.hypot(dx, dy) || 1;
-      let nx = -dy / L, ny = dx / L;
-      if (nx * ((g[0] + g[2]) / 2 - cx) + ny * ((g[1] + g[3]) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
-      labels.push({ s, color, g, nx, ny, weight: weight || 600 });
+  /* ---------- the triangles: right triangles drawn to scale ---------- */
+  /* One box: its title, a line of values under it, then its triangle (b.tri): the leg x from the origin (P, R), the
+   * leg y at its end, up or down (Q, X), the hypotenuse from the origin (S, Z), the right angle marked and φ at the
+   * origin. Beside each leg, thin, what every element brings to it when several do (cx, cy: the chain of their
+   * parts, a turn back on the next line). A leg that is zero: the other one alone (the words are in b.note).
+   * Every name is placed first, then the scale is the largest that keeps them all inside the box. y up. */
+  function triangle(ctx, col, b, bx, by, bw, bh) {
+    const T = b.tri, x = T.x, y = T.y, sx = x < 0 ? -1 : 1, sy = y < 0 ? -1 : 1, PX = 11.5, HH = 7, STEP = 11;
+    const tw = (s, w) => { ctx.font = (w || 600) + ' ' + PX + 'px ' + FONT; return ctx.measureText(s).width; };
+    // the parts of a leg one after the other, those of the sign of the total first; a turn back: the next line
+    const chainOf = (cs, tot) => {
+      const sg = tot < 0 ? -1 : 1, list = cs.filter((q) => q.v * sg > 0).concat(cs.filter((q) => q.v * sg <= 0)), out = [];
+      let at = 0, row = 0, prev = 0;
+      for (const q of list) { const d = q.v < 0 ? -1 : 1; if (prev && d !== prev) row++; prev = d; out.push({ a: at, b: at + q.v, row, q }); at += q.v; }
+      return out;
     };
-    // (the triangle of the totals under a chain: its two sides, dashed)
-    if (b.legs && Math.hypot(e[0], e[1]) * k >= 1) {
-      ctx.strokeStyle = col.muted; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
-      const g1 = seg([0, 0], [e[0], 0]), g2 = seg([e[0], 0], e);
-      line(ctx, g1[0], g1[1], g1[2], g1[3]); line(ctx, g2[0], g2[1], g2[2], g2[3]);
-      ctx.setLineDash([]);
-    }
-    vecs.forEach((v, j) => {
-      const a = pts[j], c = pts[j + 1];
-      if (Math.hypot(c[0] - a[0], c[1] - a[1]) * k < 1) return;
-      const g = seg(a, c);
-      arrow(ctx, g[0], g[1], g[2], g[3], v.col, 2.3);
-      segLab(g, v.lab, v.col);
-    });
-    if (Math.hypot(e[0], e[1]) * k >= 1) {
-      const g = seg([0, 0], e);
-      arrow(ctx, g[0], g[1], g[2], g[3], b.res.col, 2.6);
-      segLab(g, b.res.lab, b.res.col, 700);
-      // the angle at the origin
-      if (b.angle && Math.abs(e[1]) > 1e-9 * span && e[0] > 0) {
-        const a1 = Math.atan2(e[1], e[0]), r = Math.min(26, Math.hypot(e[0], e[1]) * k * 0.4);
-        ctx.strokeStyle = col.fg; ctx.lineWidth = 1;
-        arcLine(ctx, X(0), Y(0), r, 0, a1);
-        labels.push({ s: b.angle, color: col.fg, x: X(0) + r + 5, y: Y(0) - (a1 > 0 ? 1 : -1) * Math.min(9, r * 0.45), weight: 500 });
+    const hx = chainOf(T.cx || [], x), vy = chainOf(T.cy || [], y);
+    const nrow = hx.length ? hx[hx.length - 1].row + 1 : 0, ncol = vy.length ? vy[vy.length - 1].row + 1 : 0;
+    let x0 = Math.min(0, x), x1 = Math.max(0, x), y0 = Math.min(0, y), y1 = Math.max(0, y);
+    for (const q of hx) { x0 = Math.min(x0, q.a, q.b); x1 = Math.max(x1, q.a, q.b); }
+    for (const q of vy) { y0 = Math.min(y0, q.a, q.b); y1 = Math.max(y1, q.a, q.b); }
+    const span = Math.max(x1 - x0, y1 - y0, 1e-30), hyp = Math.hypot(x, y), full = x !== 0 && y !== 0;
+    let m = { l: 10, r: 10, t: 10, b: 10 }, noOut = false;
+    let G = null;
+    // the figure for these margins: the scale, and every name with its place
+    const lay = () => {
+      // (one leg alone, with nothing beside it: an arrow, no larger than it needs to be read)
+      const k = Math.min((bw - m.l - m.r) / Math.max(x1 - x0, span * 0.25), (bh - m.t - m.b) / Math.max(y1 - y0, span * 0.25), full || hx.length || vy.length ? Infinity : 110 / span);
+      const fw = (x1 - x0) * k, fh = (y1 - y0) * k;
+      const X = (v) => bx + m.l + (bw - m.l - m.r - fw) / 2 + (v - x0) * k, Y = (v) => by + bh - m.b - (bh - m.t - m.b - fh) / 2 - (v - y0) * k;
+      const L = [], put = (s, cx, cy, color, weight) => { if (s) L.push({ s, x: cx, y: cy, w: tw(s, weight), color, weight: weight || 600 }); };
+      const ox = X(0), oy = Y(0), ax = X(x), ty = Y(y);
+      // the leg x: its name on the side away from the triangle, the parts of the elements further on that side
+      if (x !== 0) put(T.xl, (ox + ax) / 2, oy + sy * (HH + 5), T.xc);
+      const rowY = (r) => oy + sy * ((x !== 0 ? 2 * HH + 8 : 6) + 5 + r * STEP);
+      let prevEnd = -1e9, low = 0;
+      hx.slice().sort((p, q) => Math.min(p.a, p.b) - Math.min(q.a, q.b)).forEach((q) => {
+        const c = (X(q.a) + X(q.b)) / 2, len = Math.abs(q.b - q.a) * k, long = q.q.lab + ' ' + q.q.val, s = tw(long, 500) <= len - 4 ? long : q.q.lab, w = tw(s, 500);
+        // (a name over the one before it: a line further)
+        low = c - w / 2 < prevEnd + 4 ? (low ? 0 : 1) : 0;
+        put(s, c, rowY(nrow - 1) + sy * (HH + 5 + low * 13), T.xc, 500);
+        prevEnd = c + w / 2;
+      });
+      // the leg y: its name beside it; with the parts of the elements beside it, the first of their names
+      const colX = (c) => ax + sx * (STEP + c * STEP);
+      const side = vy.map((q) => ({ s: q.q.lab + ' ' + q.q.val, y: (Y(q.a) + Y(q.b)) / 2, w: 500 }));
+      if (!vy.length) { if (y !== 0) put(T.yl, ax + sx * (7 + tw(T.yl) / 2), (oy + ty) / 2, T.yc); }
+      else side.push({ s: T.yl, y: ty - 0.01 * sy, w: 700 });
+      side.sort((p, q) => p.y - q.y);
+      for (let j = 1; j < side.length; j++) if (side[j].y < side[j - 1].y + 14) side[j].y = side[j - 1].y + 14;
+      for (const e of side) { const w = tw(e.s, e.w); put(e.s, colX(ncol - 1) + sx * (8 + w / 2), e.y, T.yc, e.w); }
+      // the hypotenuse: its name on its outer side
+      if (full) {
+        const mx = (ox + ax) / 2, my = (oy + ty) / 2, dx = ax - ox, dy = ty - oy, len = Math.hypot(dx, dy) || 1;
+        let nx = -dy / len, ny = dx / len;
+        if (nx * (ax - mx) + ny * (oy - my) > 0) { nx = -nx; ny = -ny; }
+        const w = tw(T.hl, 700), off = 6 + Math.abs(nx) * w / 2 + Math.abs(ny) * HH;
+        put(T.hl, mx + nx * off, my + ny * off, T.hc, 700);
       }
-    }
-    // does a stroke run through a box (Liang–Barsky)?
-    const crosses = (g, x0, y0, x1, y1) => {
-      let t0 = 0, t1 = 1;
-      const dx = g[2] - g[0], dy = g[3] - g[1];
-      for (const [pp, q] of [[-dx, g[0] - x0], [dx, x1 - g[0]], [-dy, g[1] - y0], [dy, y1 - g[1]]]) {
-        if (Math.abs(pp) < 1e-9) { if (q < 0) return false; continue; }
-        const t = q / pp;
-        if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+      // the angle: between the leg and the hypotenuse where the name fits there, else before the origin
+      let arc = 0;
+      if (full && T.angle && x > 0) {
+        const a = Math.abs(Math.atan2(y, x)), w = tw(T.angle, 500);
+        arc = Math.min(28, hyp * k * 0.3);
+        const d = Math.max(arc + 5, (2 * HH + 4) / Math.tan(a));
+        if (d + w <= x * k - 8) put(T.angle, ox + d + w / 2, oy - sy * (HH + 3), col.fg, 500);
+        else if (!noOut) put(T.angle, ox - 7 - w / 2, oy - sy * 3, col.fg, 500);
       }
-      return t0 <= t1;
+      return { k, X, Y, L, ox, oy, ax, ty, rowY, colX, arc };
     };
-    // (the angle first, held by its arc; then the resultant; the names of the steps of the chain go where room is left)
-    const rank = (l) => (l.g ? (l.weight === 700 ? 1 : 2) : 0);
-    labels.sort((p, q) => rank(p) - rank(q));
-    const placed = [], HH = 7;
-    for (const l of labels) {
-      ctx.font = l.weight + ' 11.5px ' + FONT;
-      const w = ctx.measureText(l.s).width;
-      // what a place costs: a name over another name is worse than a stroke through a name
-      const cost = (x, y) => {
-        let n = 0;
-        for (const p of placed) if (Math.abs(p[0] - x) < (p[2] + w) / 2 + 3 && Math.abs(p[1] - y) < 2 * HH - 1) n += 10;
-        for (const g of segs) if (crosses(g, x - w / 2 - 1, y - HH + 1, x + w / 2 + 1, y + HH - 1)) n += 1;
-        return n;
-      };
-      const inBox = (x, y) => [Math.max(bx + w / 2 + 3, Math.min(bx + bw - w / 2 - 3, x)), Math.max(by + 8, Math.min(by + bh - 7, y))];
-      let best = null;
-      const tryAt = (x, y) => { const [u, v] = inBox(x, y), c = cost(u, v); if (!best || c < best[2]) best = [u, v, c]; return c === 0; };
-      if (!l.g) {
-        // (the angle: further along its side when a name is already there)
-        for (let d = 0; d < 4 && !tryAt(l.x + w / 2 + d * 22, l.y); d++);
-      } else {
-        // (the middle of the name stands off its segment by what the name takes across it)
-        const off = 5 + Math.abs(l.nx) * w / 2 + Math.abs(l.ny) * HH, g = l.g;
-        const at = (t, side, more) => tryAt(g[0] + (g[2] - g[0]) * t + l.nx * side * (off + more), g[1] + (g[3] - g[1]) * t + l.ny * side * (off + more));
-        search: {
-          for (const side of [1, -1]) for (const t of [0.5, 0.36, 0.64]) if (at(t, side, 0)) break search;
-          for (const side of [1, -1]) for (const t of [0.24, 0.76]) if (at(t, side, 0)) break search;
-          for (const t of [0.5, 0.36, 0.64]) if (at(t, 1, 11)) break search;
+    // (the margins grow by what sticks out of the box, the figure gets smaller, or moves over: a few turns settle it)
+    const settle = () => {
+      m = { l: 10, r: 10, t: 10, b: 10 };
+      for (let pass = 0; pass < 14; pass++) {
+        G = lay();
+        // (on each side, by what the name that sticks out the most needs)
+        const o = { l: 0, r: 0, t: 0, b: 0 };
+        for (const l of G.L) {
+          o.l = Math.max(o.l, bx + 4 - (l.x - l.w / 2)); o.r = Math.max(o.r, l.x + l.w / 2 - (bx + bw - 4));
+          o.t = Math.max(o.t, by + 3 - (l.y - HH)); o.b = Math.max(o.b, l.y + HH - (by + bh - 3));
         }
+        let grew = false;
+        for (const q of ['l', 'r', 't', 'b']) if (o[q] > 0.5) { m[q] += o[q]; grew = true; }
+        if (!grew) break;
+        // (no room left for the figure: the names will be pushed back into the box, over it)
+        if (bw - m.l - m.r < 30 || bh - m.t - m.b < 24 || pass === 13) { G.bad = true; break; }
       }
-      placed.push([best[0], best[1], w]);
-      text(ctx, l.s, best[0], best[1], l.color, 11.5, 'center', l.weight);
+      return G;
+    };
+    // (the angle written before the origin takes its width off a narrow figure: left out when that costs a quarter of
+    // its size; the line of values over the triangle has it)
+    { const A = settle(); noOut = true; const B = settle(); if (!A.bad && A.k >= 0.75 * B.k) { noOut = false; settle(); } }
+    const { k, X, Y, L, ox, oy, ax, ty, rowY, colX, arc } = G;
+    // the triangle: a light tint inside, the right angle marked
+    if (full) {
+      ctx.fillStyle = T.hc; ctx.globalAlpha = 0.09;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ax, oy); ctx.lineTo(ax, ty); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+      const q = Math.min(8, Math.abs(x) * k * 0.3, Math.abs(y) * k * 0.3);
+      if (q >= 4) { ctx.strokeStyle = col.muted; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ax - sx * q, oy); ctx.lineTo(ax - sx * q, oy - sy * q); ctx.lineTo(ax, oy - sy * q); ctx.stroke(); }
     }
+    // what each element brings: thin arrows beside the legs, a hair line from the leg to the end of each chain
+    ctx.globalAlpha = 0.85;
+    for (const q of hx) arrow(ctx, X(q.a), rowY(q.row), X(q.b), rowY(q.row), T.xc, 1.4);
+    for (const q of vy) arrow(ctx, colX(q.row), Y(q.a), colX(q.row), Y(q.b), T.yc, 1.4);
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = col.muted; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+    if (vy.length) { const e = vy[vy.length - 1]; line(ctx, ax, Y(e.b), colX(e.row), Y(e.b)); line(ctx, ax, oy, colX(0), oy); for (let j = 1; j < vy.length; j++) if (vy[j].row !== vy[j - 1].row) line(ctx, colX(vy[j - 1].row), Y(vy[j].a), colX(vy[j].row), Y(vy[j].a)); }
+    if (hx.length) { const e = hx[hx.length - 1]; line(ctx, X(e.b), oy, X(e.b), rowY(e.row)); line(ctx, ox, oy, ox, rowY(0)); for (let j = 1; j < hx.length; j++) if (hx[j].row !== hx[j - 1].row) line(ctx, X(hx[j].a), rowY(hx[j - 1].row), X(hx[j].a), rowY(hx[j].row)); }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    if (x !== 0) arrow(ctx, ox, oy, ax, oy, T.xc, 2.4);
+    if (y !== 0) arrow(ctx, ax, oy, ax, ty, T.yc, 2.4);
+    if (full) {
+      arrow(ctx, ox, oy, ax, ty, T.hc, 2.8);
+      if (arc > 5) { ctx.strokeStyle = col.fg; ctx.lineWidth = 1; arcLine(ctx, ox, oy, arc, 0, Math.atan2(y, x)); }
+    }
+    for (const l of L) text(ctx, l.s, Math.max(bx + l.w / 2 + 2, Math.min(bx + bw - l.w / 2 - 2, l.x)), Math.max(by + HH, Math.min(by + bh - HH, l.y)), l.color, PX, 'center', l.weight);
   }
   // a text cut in lines at its « · » so that each fits the width
   function fitLines(ctx, s, w) {
@@ -394,7 +413,7 @@
     if (!g) return null;
     const { ctx, W, H: H0, col } = g;
     // (a box with nothing to draw, only a few words: under the others, not a column of its own)
-    const boxes = all.filter((b) => b.vecs && b.res), notes = all.filter((b) => !(b.vecs && b.res) && b.note);
+    const boxes = all.filter((b) => b.tri), notes = all.filter((b) => !b.tri && b.note);
     let H = H0;
     ctx.font = '500 11.5px ' + FONT;
     const foot = notes.map((b) => wrapLines(ctx, b.title + ': ' + b.note, W - 20));
@@ -405,10 +424,24 @@
     if (!n) return { row: false };
     // side by side or one over the other: the way that leaves the larger drawings (under the words of each)
     ctx.font = '500 11.5px ' + FONT;
-    const words = (b, w) => 31 + 15 * (fitLines(ctx, b.sum || '', w - 20).length + (b.note ? wrapLines(ctx, b.note, w - 20).length : 0));
-    const room = (w, h) => Math.min(...boxes.map((b) => Math.min(w * 0.62, h - words(b, w))));
+    // (little room: the short line of values, b.short; the legs of the triangle carry the others)
+    let brief = false;
+    const sumOf = (b) => (brief && b.short ? b.short : b.sum || '');
+    const words = (b, w) => 31 + 15 * (fitLines(ctx, sumOf(b), w - 20).length + (b.note ? wrapLines(ctx, b.note, w - 20).length : 0));
+    // (the length of the hypotenuse a box of that size leaves, once the names of the legs have their room)
+    const tw = (s) => { ctx.font = '600 11.5px ' + FONT; return ctx.measureText(s || '').width; };
+    const fit = (b, w, h) => {
+      const T = b.tri, aw = w - 24 - (T.y !== 0 && !(T.cy || []).length ? tw(T.yl) + 8 : (T.cy || []).length ? 110 : 0), ah = h - 34 - ((T.cx || []).length ? 30 : 0);
+      // (with the parts of the elements beside a leg: as far as their chain goes)
+      const ext = (cs, v) => Math.max(Math.abs(v), cs.reduce((q, c) => q + Math.max(0, c.v), 0), cs.reduce((q, c) => q - Math.min(0, c.v), 0));
+      const ex = ext(T.cx || [], T.x), ey = ext(T.cy || [], T.y);
+      const k = Math.min(ex > 0 ? aw / ex : Infinity, ey > 0 ? ah / ey : Infinity);
+      return Math.max(0, Math.min(k * Math.hypot(T.x, T.y), 400));
+    };
+    const room = (w, h) => Math.min(...boxes.map((b) => fit(b, w, h - words(b, w))));
+    if (Math.max(room(W / n, H), room(W, H / n)) < 96) brief = true;
     // (a low and wide box: its words on the left, its drawing on the right)
-    const beside = (w, h) => Math.min(...boxes.map((b) => (words(b, w * 0.5) > h ? 0 : Math.min(w * 0.5 * 0.62, h - 12))));
+    const beside = (w, h) => Math.min(...boxes.map((b) => (words(b, w * 0.5) > h ? 0 : fit(b, w * 0.5, h - 4))));
     const row = n > 1 && W / n >= 150 && room(W / n, H) > room(W, H / n);
     const bw = row ? W / n : W, bh = row ? H : H / n;
     const side = bw >= 220 && beside(bw, bh) > room(bw, bh) + 8;
@@ -419,10 +452,10 @@
       let y = by + 31;
       ctx.font = '500 11.5px ' + FONT;
       const tw = side ? bw * 0.5 : bw;
-      for (const ln of fitLines(ctx, b.sum || '', tw - 20)) { if (ln) { text(ctx, ln, bx + 10, y, col.fg, 11.5, 'left', 500); y += 15; } }
-      if (b.note) { ctx.font = '500 11.5px ' + FONT; for (const ln of wrapLines(ctx, b.note, tw - 20)) { text(ctx, ln, bx + 10, y, col.muted, 11.5, 'left', 500); y += 15; } }
-      if (side) chain(ctx, col, b, bx + tw, by + 2, bw - tw, bh - 4);
-      else if (by + bh - y > 50) chain(ctx, col, b, bx, y - 4, bw, by + bh - y + 4);
+      for (const ln of fitLines(ctx, sumOf(b), tw - 20)) { if (ln) { text(ctx, ln, bx + 10, y, col.fg, 11.5, 'left', 500); y += 15; } }
+      if (b.note) { ctx.font = '500 11.5px ' + FONT; for (const ln of wrapLines(ctx, b.note, tw - 20)) { text(ctx, ln, bx + 10, y, b.strong ? col.fg : col.muted, 11.5, 'left', b.strong ? 600 : 500); y += 15; } }
+      if (side) triangle(ctx, col, b, bx + tw, by + 2, bw - tw, bh - 4);
+      else if (by + bh - y > 50) triangle(ctx, col, b, bx, y - 4, bw, by + bh - y + 4);
     });
     return { row };
   }

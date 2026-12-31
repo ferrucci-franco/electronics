@@ -1199,6 +1199,55 @@ const SCREENS = [
   // the reading (U·I·cos 30° = 800 W) and why, no triangles (they would show √3·R at −30°, the impedance of nothing).
   // The third phase taken away: R1 + R3 = 200 Ω. From a phase to the neutral, which is open: one phase of the
   // balanced star, 100 Ω; unbalanced, no impedance
+  /* the window of the views keeps its shape (asked by Franco, 31/12/2026): the same header whatever the views shown,
+   * one look for « on », the tools of the curves against time over them, the list of the signals in chips with
+   * « + Add », one hint only when it is empty; and the triangles are right triangles (a leg at zero: said in words) */
+  ['power views, one window whatever is shown', async (pg) => {
+    await power(pg, RLAC); await settle(pg);
+    const set = (pv, ys, tr) => pg.evaluate(([pv, ys, tr]) => { const a = DCS.app, id = (n) => a.circuit.comps.find(c => c.name === n).id;
+      a.circuit.sweep = { x: null, t: 1, pv, ys: ys.map(([n, q], k) => ({ id: id(n), q, c: k })) }; if (tr) a.circuit.sweep.tr = tr.map(id); a.circuitChanged(); }, [pv, ys, tr || null]).then(() => pg.waitForTimeout(350));
+    const look = () => pg.evaluate(() => {
+      const w = DCS.app.ui.sweep.win, vis = (e) => !!e && e.checkVisibility();
+      const head = w.querySelector('.mon-head');
+      return { head: Array.from(head.children).filter(vis).map(e => e.className).join('|'), two: head.classList.contains('two'), title: w.querySelector('.mon-title').textContent,
+        on: Array.from(w.querySelectorAll('.sw-views button.on'), b => b.dataset.pv + '=' + getComputedStyle(b).backgroundColor).join('|'),
+        solo: w.querySelector('.sw-views').classList.contains('solo'),
+        strip: vis(w.querySelector('.sw-tstrip')), tools: w.querySelectorAll('.sw-tstrip .sw-cur, .sw-tstrip .sw-lvb, .sw-tstrip .sw-tz').length,
+        chips: Array.from(w.querySelectorAll('.sw-legend .sw-item.sig')).filter(vis).map(e => e.offsetHeight), add: vis(w.querySelector('.mon-head .sw-add')) && !w.querySelector('.mon-head .sw-add').disabled, none: Array.from(w.querySelectorAll('.sw-none')).filter(vis).length,
+        accent: (() => { const c = w.querySelector('.sw-chip.on'); return c ? getComputedStyle(c).backgroundColor : ''; })() };
+    });
+    const VI = [['R1', 'v'], ['R1', 'i'], ['R1', 'p']], out = [];
+    const multi = await pg.evaluate(() => !(window.innerWidth < 700 || window.innerHeight < 560));
+    await set(multi ? 'tpr' : 'r', VI);
+    const a = await look();
+    for (const pv of multi ? ['t', 'tp', 'pr', 'r'] : ['t', 'p']) {
+      await set(pv, VI);
+      const b = await look();
+      if (b.head !== a.head || b.two || b.title !== a.title) out.push('the header changes with the views (' + pv + '): ' + b.title + ' [' + b.head + '] / ' + a.title + ' [' + a.head + ']');
+      if (b.strip !== pv.includes('t') || (b.strip && b.tools < 3)) out.push('the tools of the curves are not over them (' + pv + '): ' + b.strip + ' ' + b.tools);
+      if (b.on.split('|').map(x => x.split('=')[0]).join('') !== pv) out.push('views on: ' + b.on + ' for ' + pv);
+      if (pv !== 'r' && (b.chips.length !== 3 || b.chips.some(h => h > 34) || !b.add)) out.push('the list of the signals (' + pv + '): ' + JSON.stringify(b.chips) + ' add ' + b.add);
+    }
+    if (a.accent && a.on.split('|').some(x => x.split('=')[1] !== a.accent)) out.push('a view that is on does not look like a chip that is on: ' + a.on + ' / ' + a.accent);
+    if (multi === a.solo) out.push('one view at a time: ' + a.solo + ' on a screen of ' + (multi ? 'several' : 'one'));
+    // nothing plotted: one hint, and « + Add » puts the voltage and the current of an element
+    await set(multi ? 'tp' : 'p', []);
+    const e = await look();
+    if (e.none !== 1 || !e.add) out.push('empty: ' + e.none + ' hints, add ' + e.add);
+    await click(pg, '.swmon .mon-head .sw-add'); await pg.waitForTimeout(250);
+    const menu = await pg.evaluate(() => Array.from(document.querySelectorAll('.swmenu:not([hidden]) .btn'), b => b.textContent));
+    if (menu.length !== 3 || !menu.every(x => /^V\S+ (and|et|e) I\S+$/.test(x))) out.push('the menu of « + Add »: ' + menu.join(' | '));
+    else { await click(pg, '.swmenu:not([hidden]) .btn'); await pg.waitForTimeout(350); const n = await pg.evaluate(() => DCS.app.circuit.sweep.ys.length); if (n !== 2) out.push('« + Add » put ' + n + ' curves'); }
+    // the triangles: every load (R1 and L1 in series: P = Q), then the coil alone (no P: no triangle, in words)
+    const tri = await pg.evaluate(() => {
+      const a = DCS.app, id = (n) => a.circuit.comps.find(c => c.name === n).id, all = a.ui.pw.triBoxes(null), coil = a.ui.pw.triBoxes([id('L1')]), each = a.ui.pw.triBoxes(null, true);
+      const T = all.boxes[0].tri, Z = all.boxes[1].tri, L = coil.boxes[0];
+      return { ok: !!T && T.x > 0 && Math.abs(T.y / T.x - 1) < 0.01 && /^P /.test(T.xl) && /^Q /.test(T.yl) && /^S /.test(T.hl) && /45/.test(T.angle) && !!Z && /^Z /.test(Z.hl) && !all.boxes[0].vecs,
+        coil: L.tri.x === 0 && L.tri.y > 0 && !!L.note && !L.tri.angle, many: all.many === false && each.boxes[0].tri.cx.length === 0 };
+    });
+    if (!tri.ok || !tri.coil || !tri.many) out.push('the triangles: ' + JSON.stringify(tri));
+    if (out.length) throw new Error(out.join('; '));
+  }, 'body'],
   ['power triangles, A–B on two phases', async (pg) => {
     const star = (R, l2) => ({ c: [['src3', 'G1', 0, 0, 0], ['resistor', 'R1', 18, 4, 1, { R: R[0] }], ['resistor', 'R2', 22, 4, 1, { R: R[1] }], ['resistor', 'R3', 26, 4, 1, { R: R[2] }], ['switch', 'S1', 12, 9, 0, { closed: false }]],
       w: [[[3, -3], [18, -3], [18, 2]]].concat(l2 ? [[[3, -1], [22, -1], [22, 2]]] : [], [[[3, 1], [26, 1], [26, 2]], [[18, 6], [22, 6], [26, 6]], [[3, 3], [3, 9], [10, 9]], [[14, 9], [18, 9], [18, 6]]]) });

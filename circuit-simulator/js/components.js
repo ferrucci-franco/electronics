@@ -197,7 +197,8 @@
       valueText: (c, f) => f(c.props.C, 'F') + (c.props.V0 ? ' · V₀ = ' + f(c.props.V0, 'V') : '')
     },
     inductor: {
-      prefix: 'L', terms: [[-2, 0], [2, 0]], box: [-2, -0.9, 2, 0.9],
+      // (its box no taller than that of a resistor: its name and its readings were pushed a row away from the coil)
+      prefix: 'L', terms: [[-2, 0], [2, 0]], box: [-2, -0.75, 2, 0.75],
       props: [{ key: 'L', unit: 'H', def: 0.1, min: 1e-12, max: 1e6 }, { key: 'I0', unit: 'A', def: 0, min: -1e3, max: 1e3, help: 'ic_help' }],
       valueText: (c, f) => f(c.props.L, 'H') + (c.props.I0 ? ' · I₀ = ' + f(c.props.I0, 'A') : '')
     },

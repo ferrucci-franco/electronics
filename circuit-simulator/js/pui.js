@@ -847,8 +847,8 @@
 
     /* ---------- the Triangles view of the plot window (put there by js/sweep.js, drawn by js/pview.js) ----------
      * Of what: every load of the sheet (nothing chosen: what the sources feed), the elements chosen (the powers add
-     * up, Boucherot: a chain, the part of each element after the one before; sources alone: what they deliver), or
-     * what lies past A (« ab »). The impedances when what is chosen is a two-terminal part; in series, a chain too. */
+     * up, Boucherot: the triangle of their sum, the part of each element beside its legs; sources alone: what they
+     * deliver), or what lies past A (« ab »). The impedances when what is chosen is a two-terminal part. */
     const plain = (x) => H.plainText(x);
     // the elements that have powers: the loads, then the sources
     pwui.triParts = function () {
@@ -861,36 +861,52 @@
       }
       return out.sort((x, y) => x.src - y.src);
     };
-    function powBox(parts, tot, src) {
-      const pc = css('--c-pabs'), qc = css('--c-cur'), sc = css('--c-port'), one = parts.length === 1, vecs = [];
-      // (several elements: the name of each on the longer of its two steps)
-      for (const q of parts) {
-        const big = Math.abs(q.P) >= Math.abs(q.Q);
-        if (one || Math.abs(q.P) > 1e-12) vecs.push({ x: q.P, y: 0, col: pc, lab: one ? 'P ' + fmt(q.P, 'W') : big ? q.name : '' });
-        if (one || Math.abs(q.Q) > 1e-12) vecs.push({ x: 0, y: q.Q, col: qc, lab: one ? 'Q ' + fmt(q.Q, 'var') : big ? '' : q.name });
-      }
+    /* A box of the Triangles view: a right triangle of the totals (the active part along x, the reactive part up or
+     * down, the hypotenuse and the angle φ), and beside each leg what every element brings to it (Boucherot: the P
+     * add up, the Q of the coils and of the capacitors make up for each other). A leg that is zero: no triangle,
+     * said in words (asked by Franco, 31/12/2026: « eso no es un triángulo »). */
+    const FLAT = 2e-3;
+    const signed = (v, u) => (v > 0 ? '+' : '') + fmt(v, u);
+    function rightBox(o) {
+      const h = Math.hypot(o.x, o.y), many = o.parts.length > 1;
+      // (what each element brings to a leg: drawn only when several do; one alone is named on the leg)
+      const of = (k) => (many ? o.parts.filter(q => Math.abs(q[k]) > FLAT * 1e-3 * Math.max(h, 1e-30) && Math.abs(q[k]) > 1e-12).map(q => ({ name: q.name, v: q[k] })) : []);
+      const cx = of('x'), cy = of('y');
+      const leg = (nm, v, u, c) => nm + ' ' + fmt(v, u) + (c.length === 1 ? ' (' + c[0].name + ')' : '');
+      const flatX = Math.abs(o.x) <= FLAT * h, flatY = Math.abs(o.y) <= FLAT * h;
+      return { title: o.title, sum: o.sum, short: o.short, note: flatY ? plain(t(o.onlyX)) : flatX ? plain(t(o.onlyY)) : '', strong: flatX || flatY,
+        tri: { x: flatX ? 0 : o.x, y: flatY ? 0 : o.y, xl: leg(o.xn, o.x, o.xu, cx), yl: leg(o.yn, o.y, o.yu, cy), hl: o.hl, xc: o.xc, yc: o.yc, hc: o.hc,
+          angle: flatX || flatY ? '' : 'φ ' + deg(Math.atan2(o.y, o.x) * 180 / Math.PI),
+          cx: o.each && cx.length > 1 ? cx.map(q => ({ v: q.v, lab: q.name, val: signed(q.v, o.xu) })) : [], cy: o.each && cy.length > 1 ? cy.map(q => ({ v: q.v, lab: q.name, val: signed(q.v, o.yu) })) : [] },
+        many: cx.length > 1 || cy.length > 1 };
+    }
+    function powBox(parts, tot, src, each) {
+      const one = parts.length === 1;
       const S1 = Math.hypot(tot.P, tot.Q), D = tot.D > 0, S = one && tot.S != null ? tot.S : S1;
       let sum = 'P = ' + fmt(tot.P, 'W') + ' · Q = ' + fmt(tot.Q, 'var') + ' · S = ' + fmt(S, 'VA');
-      if (tot.cosphi != null && S1 > 0) sum += ' · cos φ = ' + num(tot.cosphi) + (tot.kind ? ' ' + plain(t('pw_' + tot.kind)) : '');
+      const cosT = tot.cosphi != null && S1 > 0 ? 'φ = ' + deg(Math.atan2(tot.Q, tot.P) * 180 / Math.PI) + ' · cos φ = ' + num(tot.cosphi) + (tot.kind ? ' ' + plain(t('pw_' + tot.kind)) : '') : '';
+      if (cosT) sum += ' · ' + cosT;
       if (D) sum += ' · D = ' + fmt(tot.D, 'VA');
       // (with distortion the hypotenuse is not S: S² = P² + Q² + D²)
-      return { title: plain(t('pw_tri_pow')) + (src ? ' · ' + plain(t('pv_tri_src')) : ''), sum, vecs, res: { col: sc, lab: (D ? '√(P²+Q²) ' : 'S ') + fmt(D ? S1 : S, 'VA') }, angle: 'φ ' + deg(Math.atan2(tot.Q, tot.P) * 180 / Math.PI), legs: !one };
+      return rightBox({ title: plain(t('pw_tri_pow')) + (src ? ' · ' + plain(t('pv_tri_src')) : ''), sum, short: cosT + (D ? ' · D = ' + fmt(tot.D, 'VA') : ''), x: tot.P, y: tot.Q, each, parts: parts.map(q => ({ name: q.name, x: q.P, y: q.Q })),
+        xn: 'P', yn: 'Q', xu: 'W', yu: 'var', hl: (D ? '√(P²+Q²) ' : 'S ') + fmt(D ? S1 : S, 'VA'), xc: css('--c-pabs'), yc: css('--c-cur'), hc: css('--c-port'), onlyX: 'pv_tri_onlyP', onlyY: 'pv_tri_onlyQ' });
     }
-    function impBox(parts, title) {
-      const rc = css('--c-volt'), xc = css('--c-cur'), zc = css('--c-port'), one = parts.length === 1, vecs = [];
+    function impBox(parts, title, each) {
       let R = 0, X = 0;
-      for (const q of parts) {
-        const big = Math.abs(q.R) >= Math.abs(q.X);
-        if (one || Math.abs(q.R) > 1e-12) vecs.push({ x: q.R, y: 0, col: rc, lab: one ? 'R ' + fmt(q.R, 'Ω') : big ? q.name : '' });
-        if (one || Math.abs(q.X) > 1e-12) vecs.push({ x: 0, y: q.X, col: xc, lab: one ? 'X ' + fmt(q.X, 'Ω') : big ? '' : q.name });
-        R += q.R; X += q.X;
-      }
+      for (const q of parts) { R += q.R; X += q.X; }
       const Z = Math.hypot(R, X), a = Math.atan2(X, R) * 180 / Math.PI;
-      return { title, sum: 'Z = ' + fmt(Z, 'Ω') + ' ∠' + deg(a) + ' · R = ' + fmt(R, 'Ω') + ' · X = ' + fmt(X, 'Ω'), vecs, res: { col: zc, lab: '|Z| ' + fmt(Z, 'Ω') }, angle: 'φ ' + deg(a), legs: !one };
+      return rightBox({ title, sum: 'Z = ' + fmt(Z, 'Ω') + ' ∠' + deg(a) + ' · R = ' + fmt(R, 'Ω') + ' · X = ' + fmt(X, 'Ω'), short: 'Z = ' + fmt(Z, 'Ω') + ' ∠' + deg(a), x: R, y: X, each, parts: parts.map(q => ({ name: q.name, x: q.R, y: q.X })),
+        xn: 'R', yn: 'X', xu: 'Ω', yu: 'Ω', hl: 'Z ' + fmt(Z, 'Ω'), xc: css('--c-volt'), yc: css('--c-cur'), hc: css('--c-port'), onlyX: 'pv_tri_onlyR', onlyY: 'pv_tri_onlyX' });
     }
     const kindOfQ = (Pq, Qq) => (Math.abs(Qq) <= 2e-3 * Math.hypot(Pq, Qq) ? '' : Qq > 0 ? 'ind' : 'cap');
-    /** of: null (every load), an array of ids, or 'ab'. → { boxes, all } or { err }. */
-    pwui.triBoxes = function (of) {
+    /** of: null (every load), an array of ids, or 'ab'; each: with the part of every element beside the legs.
+     *  → { boxes, all, many (several elements bring something to a leg) } or { err }. */
+    pwui.triBoxes = function (of, each) {
+      const r = triBoxes0(of, each);
+      if (r.boxes) r.many = r.boxes.some(b => b.many);
+      return r;
+    };
+    function triBoxes0(of, each) {
       const pw = app.pw;
       if (!pw) return { err: plain(t('pw_none')) };
       const impT = plain(t('pw_tri_imp'));
@@ -920,7 +936,7 @@
         const ps = cs.map(c => ({ name: name(c), P: pw.el[c.id].P, Q: pw.el[c.id].Q }));
         const Pt = ps.reduce((x, q) => x + q.P, 0), Qt = ps.reduce((x, q) => x + q.Q, 0);
         const tot = ps.length === 1 ? pw.el[cs[0].id] : { P: Pt, Q: Qt, cosphi: Pt / (Math.hypot(Pt, Qt) || 1), kind: kindOfQ(Pt, Qt) };
-        return { boxes: [powBox(ps, tot, true)], all };
+        return { boxes: [powBox(ps, tot, true, each)], all };
       }
       // (every load: with the switches and the meters between them, so that what the source sees is a two-terminal part)
       const set = all ? app.circuit.comps.filter(c => c.type !== 'ground' && c.type !== 'analyzer' && c.type !== 'clamp' && !(pw.el[c.id] && pw.el[c.id].src)) : cs;
@@ -930,15 +946,15 @@
       const S1 = Math.hypot(sel.P, sel.Q);
       const tot = a1 && !a1.src ? a1 : { P: sel.P, Q: sel.Q, cosphi: S1 > 0 ? sel.P / S1 : null, kind: kindOfQ(sel.P, sel.Q) };
       const boxes = [];
-      if (S1 > 0 || one) boxes.push(powBox(sel.parts.map(q => ({ name: q.name, P: q.P, Q: q.Q })), tot, false));
+      if (S1 > 0 || one) boxes.push(powBox(sel.parts.map(q => ({ name: q.name, P: q.P, Q: q.Q })), tot, false, each));
       // (a load that deforms the current: no impedance, V/I of the fundamentals would mislead)
       const nl = c1 && ((c1.type === 'nlload' && a1.thdI > 0.05) || c1.type === 'diode');
       if (one && a1.Z && !a1.src && !nl && isFinite(a1.Z.mag) && a1.Z.mag < 1e9) boxes.push(impBox([{ R: a1.Z.R, X: a1.Z.X }], impT));
       else if (one && a1.Zb && !a1.src) boxes.push(impBox([{ R: a1.Zb.R, X: a1.Zb.X }], impT + ' · ' + plain(t('pw_branch'))));
-      else if (!one && sel.Z) boxes.push(impBox(sel.series ? sel.parts.filter(q => q.a.Z).map(q => ({ name: q.name, R: q.a.Z.R, X: q.a.Z.X })) : [{ R: sel.Z.Z.R, X: sel.Z.Z.X }], impT));
+      else if (!one && sel.Z) boxes.push(impBox(sel.series ? sel.parts.filter(q => q.a.Z).map(q => ({ name: q.name, R: q.a.Z.R, X: q.a.Z.X })) : [{ R: sel.Z.Z.R, X: sel.Z.Z.X }], impT, each));
       else if (!nl) boxes.push({ title: impT, note: plain(t('pv_tri_nodipole')) });
       return { boxes, all };
-    };
+    }
 
     // the tip under the mouse: RMS values (the instantaneous ones change all the time)
     pwui.tip = function (h) {
