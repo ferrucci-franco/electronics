@@ -45,8 +45,10 @@
     // « Si / Sinon »: the calculations may come as a list of lines, and the number of cases is that of the cases given
     if (b.type === 'ifelse') { if (Array.isArray(p.pre)) p.pre = p.pre.map(String).join('\n'); if (!given.includes('m')) p.m = given.includes('c3') && p.c3 !== '' ? '3' : given.includes('c2') && p.c2 !== '' ? '2' : '1'; }
     if (b.name == null) b.name = '';
+    if (b.type !== 'sub' || typeof b.nl !== 'string') delete b.nl; else b.nl = b.nl.slice(0, 200);   // (the name of a box, cut into lines)
     if (b.unit == null) b.unit = '';
     b.flip = !!b.flip;
+    if (b.off === true) b.off = true; else delete b.off;                                        // (switched off: not computed)
     return badKind;
   };
 

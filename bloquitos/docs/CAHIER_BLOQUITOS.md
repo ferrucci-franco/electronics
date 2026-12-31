@@ -1892,4 +1892,15 @@ Franco: «no podemos compartir un bloque, porque no podemos hacer subsistemas...
 
 **Informe PDF.** Después de los ajustes, una sección por original: su diagrama, los valores de la primera caja y sus bloques.
 
+**Correcciones de Franco (30/12, noche, Tahití).**
+- La barra «Salir» y las de aviso van siempre arriba del esquema y solo sobre su ancho, también con las gráficas al lado (filas 1 a 3 de la grilla `dock-side`).
+- El icono de enlace, en la esquina de abajo a la izquierda. El nombre de una caja puede ocupar varias líneas: `b.nl` guarda los cortes, `b.name` es siempre el mismo texto en una línea (lo que lee todo lo demás); `BQ.sub.lines(b)` da las líneas.
+- «Copiar» está en la barra de la selección. Con algo copiado y nada seleccionado, la misma barra ofrece «Pegar aquí», donde se tocó el fondo por última vez: es la manera de pegar con el dedo.
+- El conector de una caja muestra la lista ordenada de las entradas o salidas, con «Subir» y «Bajar».
+- Ganancia escrita como número: se dice la unidad que debe tener, a partir de lo que entra y lo que sale, o por qué no se conoce (`gainUnit`, js/bloc.js).
+
+**Desactivar** (Franco: «así una parte a medio terminar se puede deshabilitar y permite simular el resto»; Ctrl + Mayús + X). `b.off: true`: ni el bloque ni el interior de una caja apagada se calculan, y no dan errores. Quien lee su señal lee 0: `BQ.sub.flat` pone una fuente propia, `#0`, sin unidad fija y que no aparece entre las señales. El estado de la simulación dice cuántos hay.
+
+**Touchpad.** Dos dedos mueven la vista; un movimiento empezado así ya no se toma por la rueda de un ratón (zoom) cuando va derecho hacia arriba o abajo. En Windows, Chromium pide al sistema que mantenga el movimiento de dos dedos en la dirección en que empezó (`RAILS_X`, `RAILS_Y` en direct_manipulation_helper_win.cc): la página recibe `deltaX` o `deltaY` en cero y no puede evitarlo. Para eso, la barra espaciadora mantenida mueve la vista con el puntero, sin apretar ningún botón; sola, sigue mostrando todo el esquema.
+
 **Pruebas**: `tests/sub.test.js`; `tests/ui.check.js` parte 7; pantallas «boxes» de `tests/layout.check.js`.

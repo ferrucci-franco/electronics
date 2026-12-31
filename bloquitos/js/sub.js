@@ -29,6 +29,18 @@
   X.copy = copy;
   const MAX = 12;                                                   // boxes in boxes: no deeper than this
   /** A name that is not taken yet: « Tank », « Tank 2 »; « u », « u2 ». */
+  /** The name of a box over several lines: b.nl holds it as it was cut by hand, b.name is always the same words on one line
+   *  (what everything else reads). A name changed since (a copy: « Tank 2 ») keeps its lines when only its end changed. */
+  X.oneLine = (s) => String(s).replace(/\s+/g, ' ').trim();
+  X.lines = (b) => {
+    const nm = String(b.name || ''), cut = typeof b.nl === 'string' && b.nl.includes('\n') ? b.nl.split('\n').map((l) => l.trim()).filter(Boolean) : [], one = cut.join(' ');
+    if (cut.length < 2) return [nm];
+    if (nm === one) return cut;
+    const stem = (s) => s.replace(/\s*\d+$/, ''), last = cut.length - 1;
+    if (stem(nm) !== stem(one) || !stem(cut[last])) return [nm];
+    cut[last] = stem(cut[last]) + nm.slice(stem(nm).length);
+    return cut;
+  };
   X.uniq = (base, used) => {
     if (!used.has(base)) return base;
     const m = /^(.*?)\s*\d+$/.exec(base), b = (m && m[1]) || base, sp = /\s/.test(base) || /^\p{Lu}[\p{L}\p{M}]{2,}/u.test(b) ? ' ' : '';
@@ -124,31 +136,40 @@
    *  sweep: { box: path of ids joined by « / », name, v } — a value of a box replaced by a number (js/app.js). */
   X.flat = (rt, vals, defs, sweep) => X.within(rt, () => {
     const F = { params: rt.params, ui: rt.ui, sim: rt.sim, notes: [], blocks: [], wires: [], errs: [], warns: [], lost: new Set(), alias: new Map(), scopes: new Map(), names: new Map([['', '']]), byId: new Map(), boxes: false };
+    // A block that is switched off (b.off) is not computed, nor anything inside a box that is. Whoever reads its signal reads
+    // zero: a source of its own, « #0 », there only when it is read.
+    const ZERO = ['#0', 0], zero = () => { if (!F.byId.has('#0')) { const z = mk('src', '#0', 0, 0, { kind: 'constante', C: '0' }); F.blocks.push(z); F.byId.set('#0', z); } return ZERO; };
+    if (!rt.blocks.some((b) => X.TYPES.includes(b.type)) && rt.blocks.some((b) => b.off)) {
+      for (const b of rt.blocks) { F.byId.set(b.id, b); if (!b.off) F.blocks.push(b); }
+      for (const w of rt.wires) if (!(F.byId.get(w.to[0]) || {}).off) F.wires.push((F.byId.get(w.from[0]) || {}).off ? Object.assign({}, w, { from: zero() }) : w);
+      return F;
+    }
     if (!rt.blocks.some((b) => X.TYPES.includes(b.type))) {                                  // (no box: the diagram itself, not even copied)
       F.blocks = rt.blocks; F.wires = rt.wires; for (const b of rt.blocks) F.byId.set(b.id, b);
       return F;
     }
     F.boxes = true;
-    const build = (c, pre, par, parId, vs, ds, depth) => {
-      const x = { c, pre, par, parId, vs, ds, sub: new Map(), byId: new Map(c.blocks.map((b) => [b.id, b])), into: new Map(c.wires.map((q) => [q.to[0] + ':' + q.to[1], q.from])) };
+    const build = (c, pre, par, parId, vs, ds, depth, off) => {
+      const x = { c, off, pre, par, parId, vs, ds, sub: new Map(), byId: new Map(c.blocks.map((b) => [b.id, b])), into: new Map(c.wires.map((q) => [q.to[0] + ':' + q.to[1], q.from])) };
       for (const b of c.blocks) {
         const d = b.type === 'sub' ? rt.defs[b.def] : null;
-        if (!d || depth >= MAX) { if (b.type === 'sub') F.errs.push({ block: pre + b.id, code: 'subdeep', args: [] }); continue; }
+        const no = off || !!b.off;
+        if (!d || depth >= MAX) { if (b.type === 'sub' && !no) F.errs.push({ block: pre + b.id, code: 'subdeep', args: [] }); continue; }
         const pm = P.build(d.params), ov = {}, dims = new Map(), p2 = pre + b.id + '/';
         for (const L of pm.defs.values()) {
           if (!L.isNum || L.errs.length) continue;
           if (sweep && sweep.name === L.name && sweep.box + '/' === p2) { ov[L.name] = sweep.v; continue; }
           const r = X.value(L, X.valSrc(b, L), vs);
-          if (r.err) { F.errs.push({ block: pre + b.id, param: L.name, code: r.err.code, args: r.err.args || [] }); continue; }
+          if (r.err) { if (!no) F.errs.push({ block: pre + b.id, param: L.name, code: r.err.code, args: r.err.args || [] }); continue; }
           ov[L.name] = r.ov;
           if (r.dim) dims.set(L.name, r.dim);
-          if (r.bad) F.warns.push({ block: pre + b.id, code: 'box', args: r.bad, param: L.name });
+          if (r.bad && !no) F.warns.push({ block: pre + b.id, code: 'box', args: r.bad, param: L.name });
         }
         const v2 = P.revalue(pm, ov), d2 = new Map(pm.defs);
         for (const [n, q] of dims) { v2.set(n, q); d2.set(n, Object.assign({}, pm.defs.get(n), { unit: {} })); }        // (known, for js/dims.js)
         F.names.set(p2, F.names.get(pre) + (b.name || d.name || '') + ' · ');
         F.scopes.set(p2, { vals: v2, defs: d2, pm: Object.assign({}, pm, { vals: v2 }) });
-        x.sub.set(b.id, build(d, p2, x, b.id, v2, d2, depth + 1));
+        x.sub.set(b.id, build(d, p2, x, b.id, v2, d2, depth + 1, no));
       }
       return x;
     };
@@ -157,6 +178,7 @@
       if (!src || n > 200) return null;
       const b = x.byId.get(src[0]);
       if (!b) return null;
+      if (b.off) return ZERO;
       if (b.type === 'inp') return x.par ? from(x.par, x.par.into.get(x.parId + ':' + ports(x.c, 'inp').indexOf(b)), n + 1) : null;
       if (b.type === 'sub') { const y = x.sub.get(b.id), o = y && ports(y.c, 'outp')[src[1]]; return o ? from(y, y.into.get(o.id + ':0'), n + 1) : null; }
       return [x.pre + b.id, src[1]];
@@ -164,6 +186,7 @@
     const emit = (x) => {
       for (const b of x.c.blocks) {
         const id = x.pre + b.id;
+        if (x.off || b.off) { if (X.TYPES.includes(b.type)) F.alias.set(id + ':0', null); else F.byId.set(id, Object.assign({}, b, { id, _pre: x.pre })); continue; }
         if (b.type === 'sub') {
           for (let i = 0; i < DEFS.sub.nin(b); i++) if (!x.into.has(b.id + ':' + i)) F.errs.push({ block: id, code: 'unconnected', args: [i], port: i });
           for (let k = 0; k < DEFS.sub.nout(b); k++) F.alias.set(id + ':' + k, from(x, [b.id, k], 0));
@@ -171,10 +194,11 @@
         else if (b.type === 'outp') { const s = x.into.get(b.id + ':0'); if (!s) F.errs.push({ block: id, code: 'unconnected', args: [0], port: 0 }); F.alias.set(id + ':0', from(x, s, 0)); }
         else { const q = Object.assign({}, b, { id, _v: x.vs, _d: x.ds, _pre: x.pre }); F.blocks.push(q); F.byId.set(id, q); }
       }
-      for (const q of x.c.wires) {
+      for (const q of x.off ? [] : x.c.wires) {
         const z = x.byId.get(q.to[0]);
-        if (!z || z.type === 'sub' || z.type === 'outp') continue;
+        if (!z || z.off || z.type === 'sub' || z.type === 'outp') continue;
         const s = from(x, q.from, 0);
+        if (s === ZERO) zero();
         if (s) F.wires.push({ id: x.pre + q.id, from: s, to: [x.pre + q.to[0], q.to[1]] }); else F.lost.add(x.pre + q.to[0] + ':' + q.to[1]);
       }
       for (const y of x.sub.values()) emit(y);
@@ -183,7 +207,7 @@
     return F;
   });
   /** The errors of a diagram that was opened: those of its boxes, then the engine's (those that repeat them left out). */
-  X.errors = (F, errors) => (F.boxes ? F.errs.concat(errors.filter((e) => !(e.code === 'unconnected' && F.lost.has(e.block + ':' + e.port)) && !(e.code === 'empty' && F.errs.length))) : errors);
+  X.errors = (F, errors) => (errors.some((e) => e.code === 'empty') && [...F.byId.values()].some((b) => b.off) ? [{ block: null, code: 'alloff', args: [] }] : F.boxes ? F.errs.concat(errors.filter((e) => !(e.code === 'unconnected' && F.lost.has(e.block + ':' + e.port)) && !(e.code === 'empty' && F.errs.length))) : errors);
   /** The state of a block of the diagram that was opened, named with its boxes: « Tank 1 · h » */
   X.full = (F, block, name) => { const b = F.byId.get(block), box = b && b._pre ? F.names.get(b._pre) : ''; return (box || '') + name; };
 
@@ -214,7 +238,7 @@
   /** What makes two interiors the same, whatever the keys of their originals and what is left at its default. */
   const sign = (d, defs, n) => [d.params || '', d.blocks.map((b) => {
     const D = BL.DEFS[b.type] ? (b.type === 'src' ? BL.SRC_DEF[b.p.kind] || {} : BL.DEFS[b.type].p) : {}, p = Object.keys(b.p || {}).filter((k) => JSON.stringify(b.p[k]) !== JSON.stringify(D[k])).sort().map((k) => [k, b.p[k]]);
-    return [b.type, b.id, b.x, b.y, !!b.flip, b.rot || 0, b.name || '', b.unit || '', p, b.pos || 0, b.type === 'sub' && defs[b.def] && n < MAX ? [defs[b.def].name, sign(defs[b.def], defs, n + 1)] : 0];
+    return [b.type, b.id, b.x, b.y, !!b.flip, b.rot || 0, b.nl && X.lines(b).length > 1 ? X.lines(b).join('\n') : b.name || '', b.unit || '', p, b.pos || 0, b.type === 'sub' && defs[b.def] && n < MAX ? [defs[b.def].name, sign(defs[b.def], defs, n + 1)] : 0].concat(b.off ? 'off' : []);
   }), d.wires.map((w) => [w.from, w.to, w.via || 0])];
   /** The version of an interior: a short text, the same for two interiors that are the same */
   X.ver = (d, defs) => { const s = JSON.stringify(sign(d, defs || {}, 0)); let h = 5381, g = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = (h * 33 ^ c) >>> 0; g = (g * 31 + c) >>> 0; } return h.toString(36) + g.toString(36); };

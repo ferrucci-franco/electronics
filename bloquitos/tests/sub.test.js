@@ -108,6 +108,25 @@ const loose = BQ.examples.list().find((e) => e.id === 'reservoir').build(), L0 =
   ok('an input removed: its wire goes away', m.wires.length === 0, m.wires);
 }
 
+// --- blocks that are switched off: not computed, their signal read as zero; a half-done part does not stop the rest
+{
+  const flat0 = (off) => { const m = diagram({}); src(m, 'u', '3', 'm'); m.blocks.push(X.mk('gain', 'g', 100, 0, { k: '2' }, { name: 'y' }), X.mk('integ', 'i', 200, 0, { x0: '1' }, { name: 'x', unit: 'm' }), X.mk('gain', 'z', 300, 0, { k: 'nope' }, { name: 'z' }), X.mk('sum', 's', 300, 90, { signs: '++' }, { name: 'e' })); m.wires.push(wire('w1', 'u', 0, 'g', 0), wire('w2', 'g', 0, 'i', 0), wire('w3', 'i', 0, 's', 0)); for (const b of m.blocks) if (off.includes(b.id)) b.off = true; m.sim.tEnd = '2'; return m; };
+  ok('half done: it does not run', run(flat0([])).errs.length > 1);
+  const a = run(flat0(['z', 's'])); ok('the half-done part switched off: the rest runs', !a.errs.length && near(a.end('x'), 13), [a.errs]);
+  const b = run(flat0(['z', 's', 'g'])); ok('what reads a block that is off reads zero', !b.errs.length && near(b.end('x'), 1), [b.errs]);
+  const all = run(flat0(['u', 'g', 'i', 'z', 's'])); ok('everything off: said', all.errs.length === 1 && all.errs[0].code === 'alloff', all.errs);
+  const r = BQ.reader.read(clone(flat0(['z']))).model; ok('off is kept by the file', r.blocks.find((q) => q.id === 'z').off === true && !('off' in r.blocks[0]));
+  // a box that is off, with an error inside it and an input left alone
+  const m = diagram({}); src(m, 'q', '0.001', 'm³/s'); box(m, 'ds46/headloss', 'a', { D: '30' }, 'A'); box(m, 'ds46/headloss', 'c', { D: 'nope' }, 'C'); m.wires.push(wire('w1', 'q', 0, 'a', 0)); m.sim.tEnd = '1';
+  const one = clone(m); one.blocks.pop(); const dp = run(one).end('A · Δp');
+  const e0 = run(m); m.blocks[2].off = true; const e1 = run(m); ok('a box switched off: none of its errors, the other box as before', e0.errs.length > 1 && !e1.errs.length && dp > 0 && e1.end('A · Δp') === dp, [e0.errs, e1.errs, e1.end('A · Δp'), e1.res && e1.res.error, e1.c.sys && e1.c.sys.signals.map((q) => X.full(e1.F, q.block, q.name))]);
+  delete m.blocks[2].off; m.blocks[2].p.D = '30'; m.blocks[1].off = true; m.blocks.push(X.mk('gain', 'g', 500, 0, { k: '2' }, { name: 'y' })); m.wires.push(wire('w2', 'a', 0, 'g', 0), wire('w3', 'q', 0, 'c', 0));
+  const e2 = run(m); ok('its output is read as zero', !e2.errs.length && e2.end('y') === 0 && e2.end('C · Δp') === dp, [e2.errs, e2.end('y')]);
+}
+
+// --- a name on several lines
+ok('the lines of a name', X.lines({ name: 'Tank' }).join('|') === 'Tank' && X.lines({ name: 'Water tank', nl: 'Water\ntank' }).join('|') === 'Water|tank' && X.lines({ name: 'Water tank 2', nl: 'Water\ntank' }).join('|') === 'Water|tank 2' && X.lines({ name: 'Water tank 3', nl: 'Water\ntank 2' }).join('|') === 'Water|tank 3' && X.lines({ name: 'Other', nl: 'Water\ntank' }).join('|') === 'Other');
+
 // --- files: the reader keeps the boxes, a packed block comes out as it went in, a loop is refused
 {
   const m = diagram({}); src(m, 'q', '0.001', 'm³/s'); box(m, 'ds46/headloss', 'a', { D: '30' }, 'A'); m.wires.push(wire('w1', 'q', 0, 'a', 0)); m.sim.tEnd = '1';

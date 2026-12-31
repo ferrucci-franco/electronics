@@ -269,7 +269,7 @@
   app.signals = () => {
     const r = app.shown();
     if (!r || !r.sys) return [];
-    return r.sys.signals.map((s) => {
+    return r.sys.signals.filter((s) => s.block !== '#0').map((s) => {
       const b = r.flat.byId.get(s.block), g = app.run && app.run.gunits, si = !!(g && g.si), u = s.hidden ? (si ? { conv: 1 / BQ.dims.factor(s.unit), auto: '' } : null) : si ? g.of(s.block, s.k) : s.k === 0 && g ? g.of(s.block) : null, box = b && b._pre ? r.flat.names.get(b._pre) : '';
       // (in SI: the outputs of a block of equations have their own units, and a signal shown in another unit than the SI one always says which)
       if (si && !s.hidden) s = Object.assign({}, s, { unit: u.unit || (u.conv !== 1 ? u.auto : '') });

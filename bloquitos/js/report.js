@@ -157,7 +157,7 @@
       if (!F.length) return '';
       const one = (f) => (f.html ? f.html : f.tex ? texH(f.tex, f.plain) : `${f.label ? f.label + (/[=:]$/.test(f.text) ? ' ' : BQ.lang === 'fr' ? ' : ' : ': ') : ''}${f.expr ? (BL.isNum(f.value) ? num(+f.value, 6) : exprH(f.value)) : esc(f.value)}${f.unit ? ' ' + unit(f.unit) : ''}${f.calc ? ` <i>${unit(f.calc).replace(/^= -/, '= −')}</i>` : ''}`);
       const box = b.type === 'sub';
-      return `<tr><td class="rp-n">${!b.name ? '—' : box ? esc(b.name) : nameH(b.name)}</td><td class="rp-c">${esc(box ? BQ.sub.defOf(b).name : t(BL.labelKey(b.type, b.p)))}</td><td>${F.map((f) => (f.html || f.tex ? `<div class="rp-f">${one(f)}</div>` : `<span class="rp-kv">${one(f)}</span>`)).join('')}</td></tr>`;
+      return `<tr><td class="rp-n">${!b.name ? '—' : box ? esc(b.name) : nameH(b.name)}</td><td class="rp-c">${esc(box ? BQ.sub.defOf(b).name : t(BL.labelKey(b.type, b.p)))}${b.off ? ` <i>(${esc(t('rp_off'))})</i>` : ''}</td><td>${F.map((f) => (f.html || f.tex ? `<div class="rp-f">${one(f)}</div>` : `<span class="rp-kv">${one(f)}</span>`)).join('')}</td></tr>`;
     }).filter(Boolean);
     return rows.length ? [H2(t('rp_blocks')), { cls: 'rp-t rp-tb', head: `<tr><th>${esc(t('rp_signal'))}</th><th>${esc(t('rp_block'))}</th><th>${esc(t('rp_set'))}</th></tr>`, rows }] : [];
   }

@@ -170,6 +170,7 @@
     };
     const RULES = {
       src: (b, cx) => {
+        if (b.id === '#0') return W();                                    // (the zero read in place of a block that is switched off: of any unit)
         const P = cx.P, p = b.p;
         switch (p.kind) {
           case 'echelon': cx.time('t0'); return uni(P('before'), P('after'), 'after');

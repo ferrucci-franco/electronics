@@ -12,6 +12,7 @@
   const IC = {
     group: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z', enter: 'M14 4h6v16h-6M4 12h10M10 8l4 4-4 4', expand: 'M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5M4 4l6 6M20 4l-6 6M20 20l-6-6M4 20l6-6',
     link: 'M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1', cut: 'M8 12l-3 3a3 3 0 0 0 4 4l3-3M16 12l3-3a3 3 0 0 0-4-4l-3 3M4 5l3 2M20 19l-3-2',
+    power: 'M12 3.500v8M7 6.500a7.500 7.500 0 1 0 10 0', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', paste: 'M8 5H5v15h14V5h-3M8 3.500h8v4H8zM12 10.500v6M9.500 14l2.500 2.500 2.500-2.500', dup: 'M9 9h11v11H9zM5 15H4V4h11v1M14.500 12v5M12 14.500h5',
     lib: 'M4 5h5v15H4zM9 5h5v15H9zM15 6l4-1 3 14-4 1z', up: 'M12 19V6M6 12l6-6 6 6', share: 'M12 15V4M8 8l4-4 4 4M5 12v8h14v-8',
   };
   const ico = (k) => svg(IC[k]);
@@ -383,10 +384,12 @@
   // The panel
   // ---------------------------------------------------------------------------------------------------
   const portName = (s) => String(s || '').trim().replace(/\s+/g, '_').replace(/[/:]/g, '');
+  /** The name of a box: over as many lines as one likes (Enter, or the button) */
+  const boxName = (b) => { const l = b.nl && BQ.sub.lines(b).length > 1 ? BQ.sub.lines(b).join('\n') : b.name || ''; return `<div class="bsig"><div class="f"><label>${esc(t('sb_name'))}</label><div class="sbname"><textarea class="fld" data-k="sub-name" data-subname="1" rows="${l.split('\n').length}" spellcheck="false" autocapitalize="off" autocomplete="off">${esc(l)}</textarea><button type="button" class="btn sm" data-sub="newline" title="${esc(t('sb_newline_tip'))}">↵ ${esc(t('sb_newline'))}</button></div></div></div>`; };
   const nameField = (b, key) => `<div class="bsig"><div class="f"><label>${esc(t(key))}</label><input class="fld" data-k="sub-name" data-subname="1" value="${esc(b.name || '')}" spellcheck="false" autocapitalize="off" autocomplete="off"></div></div>`;
   const portEd = (b, key) => {
     const L = X.ports(S().model, b.type), i = L.indexOf(b);
-    return nameField(b, key) + (L.length > 1 ? `<div class="row2 sbord" data-live="sbord"><span>${esc(t('sb_place', i + 1, L.length))}</span><button type="button" class="btn sm" data-sub="portup"${i ? '' : ' disabled'}>↑ ${esc(t('sb_up'))}</button><button type="button" class="btn sm" data-sub="portdown"${i < L.length - 1 ? '' : ' disabled'}>↓ ${esc(t('sb_down'))}</button></div>` : '');
+    return nameField(b, key) + (L.length > 1 ? `<div class="sbord" data-live="sbord"><p>${esc(t(b.type === 'inp' ? 'sb_ord_in' : 'sb_ord_out', nameOf(X.boxAt(S().root, S().path) || {})))}</p><ol>${L.map((q) => `<li class="${q === b ? 'on' : ''}">${D.nameHTML(q.name || '?')}</li>`).join('')}</ol><div class="btnrow"><button type="button" class="btn sm" data-sub="portup"${i ? '' : ' disabled'}>↑ ${esc(t('sb_up'))}</button><button type="button" class="btn sm" data-sub="portdown"${i < L.length - 1 ? '' : ' disabled'}>↓ ${esc(t('sb_down'))}</button></div></div>` : '');
   };
   panel.EDIT.inp = (b) => portEd(b, 'sb_inname');
   panel.EDIT.outp = (b) => portEd(b, 'sb_outname');
@@ -397,7 +400,7 @@
     const touched = X.touched(rt, b.def), nw = X.news(rt, b.def);
     const lb = !d.lib ? t('sb_l_no') : !it ? t('sb_l_away', nm) : nw ? t('sb_l_new', nm, home) : touched ? t('sb_l_mod', nm, home) : t('sb_l_ok', nm, home);
     const row = (L) => panel.row(q, L.name, { label: `<b class="mono">${D.nameHTML(L.name)}</b> <span class="subd">${esc(L.comment)}</span>`, unit: L.unitSrc || '', more: `<button type="button" class="swbtn${sw && sw.name === L.name ? ' on' : ''}" data-sweep="${esc(L.name)}" data-swbox="${esc(box)}" title="${esc(t(sw && sw.name === L.name ? 'sw_stop' : 'sw_sweep', L.name))}">${panel.SW}</button>` }) + (sw && sw.name === L.name ? panel.swCard(run, true) : '');
-    return `${nameField(b, 'sb_name')}
+    return `${boxName(b)}
       <div class="fsec"><h4>${esc(t('sb_values'))}</h4></div>${fs.map(row).join('') || `<p class="muted small">${esc(t('sb_novalues'))}</p>`}
       <div class="fsec"><h4>${esc(t('sb_inside'))}</h4></div><div class="subst${o.length ? ' on' : ''}" data-live="subst">${ico(o.length ? 'link' : 'cut')}<p>${st}</p></div>
       <div class="btnrow">${btn('enter', 'enter', 'sb_enter', true)}${o.length ? btn('break', 'cut', 'sb_break') : kn ? `<button type="button" class="btn sm" data-sub="relink">${ico('link')} ${esc(t('sb_relink', nameOf(kn)))}</button>` : ''}${btn('expand', 'expand', 'sb_expand')}</div>
@@ -431,7 +434,8 @@
       const lk = b.def === q.d0;
       h = q.mine && s.root.defs[q.d0] ? `<span>${esc(t('sb_pasted'))}</span><div class="seg sm"><button type="button" data-sub="plink" class="${lk ? 'on' : ''}">${esc(t('sb_linked'))}</button><button type="button" data-sub="pfree" class="${lk ? '' : 'on'}">${esc(t('sb_alone'))}</button></div>`
         : `<span>${esc(t('sb_copyof', q.from || t('untitled')))}</span>`;
-      if (q.conv.length) h = h.replace('</span>', ' ' + q.conv.map(([n, a, v]) => tH('sb_conv', `<b>${D.nameHTML(n)}</b>`, `<b>${esc(a)}</b>`, esc(v))).join(' ') + '</span>');
+      // (its values followed names that do not exist here: the numbers they had, in one line)
+      if (q.conv.length) h = h.replace('</span>', ' ' + esc(t('sb_conv')) + ' ' + q.conv.map(([n, , v]) => `<b class="nb">${D.nameHTML(n)} = ${esc(v)}</b>`).join(', ') + '.</span>');
       h += `<button type="button" class="px" data-sub="pclose" aria-label="${esc(t('und_close'))}">✕</button>`;
     }
     show($('pasteChip'), h);
@@ -441,6 +445,7 @@
     chip();
     if (c || v) { const f = BQ.editor.fitted(); setTimeout(() => { if (f || c) BQ.editor.fit(); BQ.plots.resize(); }, 0); }
   };
+  U.ico = ico;
   U.ctx = (k) => `<button type="button" data-sub="${k}" title="${esc(t('sb_' + k) + (k === 'group' ? ' (Ctrl + G)' : ''))}">${ico(k)} ${esc(t('sb_' + k))}</button>`;
 
   // ---------------------------------------------------------------------------------------------------
@@ -479,6 +484,8 @@
     enter: () => app().enter(sel().id),
     break: () => breakIt(sel()), breakin: () => breakIt(X.boxAt(S().root, S().path)),
     relink: () => { const b = sel(), k = kin(b).def; app().edit(t('sb_relink0'), () => { b.def = k; }, null, { hard: true }); },
+    newline: () => { const e = document.querySelector('[data-subname]'); e.focus(); e.setRangeText('\n', e.selectionStart, e.selectionEnd, 'end'); e.dispatchEvent(new Event('input', { bubbles: true })); },
+    turnon: () => app().edit(t('ctx_on'), () => { delete sel().off; }, null, { hard: true }),
     portup: () => movePort(-1), portdown: () => movePort(1),
     tolib: () => saveWindow(sel().def), dosave: doSave,
     icon: (e) => { for (const q of e.parentNode.children) q.classList.toggle('on', q === e); },
@@ -514,7 +521,12 @@
   panel.on('input', (e) => {
     if (!e.target.dataset.subname) return false;
     const b = sel(), v = e.target.value;
-    if (b) app().edit(t('sb_name'), () => { b.name = b.type === 'sub' ? v.trim().replace(/[·]/g, ' ') : portName(v); }, 'sn:' + b.id);
+    if (b) app().edit(t('sb_name'), () => {
+      if (b.type !== 'sub') { b.name = portName(v); return; }
+      b.name = X.oneLine(v.replace(/[·]/g, ' '));
+      if (/\S\s*\n/.test(v)) b.nl = v.replace(/[·]/g, ' '); else delete b.nl;
+    }, 'sn:' + b.id);
+    if (e.target.rows) e.target.rows = v.split('\n').length;
     return true;
   });
   // (two ports, or two boxes, of the same name: the second one gets a number once the name is written)

@@ -13,11 +13,13 @@ const K = BQ.keys;
 let fails = 0, count = 0, log = [];
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
 BQ.app = { pointerSpot: () => ({ p: { x: 12, y: 34 } }) };
-BQ.editor = { fit: () => log.push('fit') };
+// (held, the space bar moves the view: hand(false) says whether it was let go without moving)
+let held = false, moved = false;
+BQ.editor = { fit: () => log.push('fit'), hand: (on) => { const h = held; held = on; return h && !on && !moved; } };
 SE.put = (e, p) => log.push((e.note ? 'note' : e.type + (e.preset.kind ? ':' + e.preset.kind : '')) + '@' + p.x + ',' + p.y);
 K.help = () => log.push('help');
 K.init();
-const key = (k, o) => { log = []; const e = Object.assign({ key: k, shiftKey: false, altKey: false, repeat: false }, o); const used = K.press(e, !!(o && o.mod), k.toLowerCase()); return (used ? 'used ' : 'free ') + log.join(' '); };
+const key = (k, o) => { log = []; const e = Object.assign({ key: k, shiftKey: false, altKey: false, repeat: false }, o); const used = K.press(e, !!(o && o.mod), k.toLowerCase()); (on.keyup || []).forEach((f) => f({ key: k })); return (used ? 'used ' : 'free ') + log.join(' '); };
 const el = (zone) => ({ closest: (sel) => (sel.split(', ').includes(zone) ? {} : null) });
 const go = (type, zone, pointerType) => on[type].forEach((f) => f({ target: el(zone), pointerType: pointerType || 'mouse' }));
 
@@ -39,6 +41,7 @@ for (const k of 'rfahjkmovwxyz0123456789'.split('')) ok(`« ${k} » is left alon
 
 // --- the space bar and the list
 ok('the space bar shows the whole diagram', key(' ') === 'used fit');
+moved = true; ok('… not when it was held to move the view', key(' ') === 'used '); moved = false;
 ok('held down, once', key(' ', { repeat: true }) === 'used ' && key('i', { repeat: true }) === 'used ');
 ok('« ? » opens the list (Shift is part of it on many keyboards)', key('?', { shiftKey: true }) === 'used help');
 ok('Ctrl, Alt or Shift with a letter is not a shortcut of a block', ['s', 'c', 'd'].every((k) => key(k, { mod: true }) === 'free ' && key(k, { altKey: true }) === 'free ' && key(k, { shiftKey: true }) === 'free '));

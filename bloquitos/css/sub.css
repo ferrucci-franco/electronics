@@ -12,7 +12,7 @@
 .crumb nav{display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px; font-size:14.5px; min-width:0}
 .crumb nav button{border:0; background:none; padding:4px 2px; color:var(--accent); text-decoration:underline; text-underline-offset:3px}
 .crumb nav i{font-style:normal; color:var(--muted)}
-.crl{margin-left:auto; color:var(--fg)}
+.crl{flex:1 1 220px; min-width:0; text-align:right; color:var(--fg)}
 .crumb svg.lico, .subst svg.lico, .btn svg.lico, .ctx svg.lico{vertical-align:-4px; flex:none}
 .crumb.newver{background:var(--warn-bg); border-bottom-color:var(--warn)} .crumb.newver.bad{border-bottom-color:var(--err)}
 .upt{flex:1 1 320px; min-width:0} .upe{color:var(--err)}
@@ -24,11 +24,15 @@
 .subst{display:flex; gap:9px; padding:9px 11px; background:var(--soft); font-size:13.5px; line-height:1.4} .subst p{margin:0}
 .subst.on{background:var(--accent-soft)} .subst.on svg{color:var(--accent)}
 .btnrow:empty{display:none}
-.sbord{display:flex; align-items:center; gap:8px; margin-top:8px; font-size:13.5px}
+.sbord{font-size:13.5px} .sbord p{margin:0 0 6px}
+.sbord ol{margin:0; padding:0; list-style-position:inside; border:1px solid var(--line)} .sbord li{padding:6px 10px} .sbord li + li{border-top:1px solid var(--line)}
+.sbord li.on{background:var(--accent-soft); box-shadow:inset 4px 0 0 var(--accent); font-weight:700}
+.sbname{display:flex; align-items:flex-start; gap:8px} .sbname textarea.fld{flex:1 1 0; width:auto; resize:none; line-height:1.4; overflow:hidden} .sbname .btn{flex:none; min-height:36px}
 
 /* what was just pasted */
-.pastechip{position:absolute; right:8px; top:8px; width:fit-content; max-width:calc(100% - 320px); z-index:4; display:flex; align-items:center; gap:10px; padding:6px 6px 6px 13px; background:var(--panel); color:var(--fg); border:1.5px solid var(--accent); box-shadow:var(--shadow); font-size:13.5px; line-height:1.35}
-.pastechip[hidden]{display:none}
+.pastechip{position:absolute; right:8px; top:8px; width:fit-content; max-width:min(620px, 100% - 340px); z-index:4; display:flex; align-items:center; gap:10px; padding:6px 6px 6px 13px; background:var(--panel); color:var(--fg); border:1.5px solid var(--accent); box-shadow:var(--shadow); font-size:13.5px; line-height:1.35}
+.pastechip[hidden]{display:none} .pastechip > span{min-width:0; overflow-wrap:break-word} .nb{font-weight:600; white-space:nowrap}
+@container cv (max-width:860px){ .pastechip{left:8px; right:8px; margin:0 auto; max-width:calc(100% - 16px); top:52px} }   /* (a narrow diagram, the plots beside it: under the state of the simulation, over the width there is) */
 .px{border:0; background:none; width:32px; height:32px; flex:none; color:var(--muted)}
 
 /* the windows: their middle scrolls, with a bar that is always there */
@@ -66,9 +70,13 @@
 
 @media (max-width:900px){
   .ctx:has([data-sub]){padding:4px} .ctx:has([data-sub]) span{display:none} .ctx:has([data-sub]) button{padding:6px 8px; min-width:36px; font-size:12.5px} .ctx [data-sub] svg{display:none}
-  .pastechip{left:8px; right:8px; margin:0 auto; max-width:calc(100% - 16px); top:48px}
-  .crumb{padding:4px 8px; gap:4px 8px; font-size:12.5px} .crl{margin-left:0; flex:1 1 50%}
+  .crumb{padding:4px 8px; gap:4px 8px; font-size:12.5px} .crl{text-align:left; flex:1 1 50%}
   .sg2{grid-template-columns:1fr}
 }
-/* (« Entrer », « Développer » and the four others, written out, need 600 px of diagram) */
-@container cv (max-width:660px){ .ctx:has([data-sub]) .lb{display:none} .ctx:has([data-sub]) button{flex:none} }
+/* (« Entrer », « Développer » and the seven others, written out, need 910 px of diagram) */
+.ctx .ls{font-style:normal}
+@container cv (max-width:980px){ .ctx:has([data-sub]) .lb, .ctx:has([data-sub]) .ls{display:none} .ctx:has([data-sub]) button{flex:none} }
+@container cv (max-width:660px){ .ctx .lb{display:none} .ctx button{flex:none} }
+@container cv (max-width:520px){ .ctx:has([data-sub]){gap:3px} .ctx:has([data-sub]) button{min-width:32px; padding:6px 5px} }   /* a phone on its side: one row */
+/* a phone held upright: signs alone, on two rows when they do not fit in one */
+@container cv (max-width:440px){ .ctx{flex-wrap:wrap; justify-content:center} .ctx .ls{display:none} .ctx button{min-width:36px; padding:7px 6px} .ctx [data-ctx=paste]{padding:7px 10px} }

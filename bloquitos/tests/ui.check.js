@@ -1897,6 +1897,32 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     // another tab: alone, with its numbers
     await pick(0); await key('Control+c'); await be(() => BQ.app.newTab()); await nap(); await key('Control+v'); await nap(300);
     ok('boxes: pasted in another tab, with its values as numbers', JSON.stringify((await boxes()).map((b) => b.p)) === '[{"h0":"1","S":"0.5","a":"5","g":"9.81"}]' && await be(() => Object.keys(BQ.app.S.root.defs).length) === 1, await boxes());
+    // the same without a keyboard: « Copiar », a tap on the background, « Pegar aquí » there
+    await pb.click('#ctx [data-ctx="copy"]'); await be(() => BQ.app.newTab()); await nap(); { const r = await pb.locator('#diag').boundingBox(); await pb.mouse.click(r.x + 200, r.y + 200); } await nap();
+    ok('boxes: « Pegar aquí » is offered in the other tab', await pb.locator('#ctx [data-ctx="paste"]').isVisible() && /Tanque/.test(await pb.innerText('#ctx')), await pb.innerText('#ctx'));
+    const at = await be(() => { const r = document.getElementById('diag').getBoundingClientRect(); return BQ.editor.toWorld(r.left + 200, r.top + 200); });
+    await pb.click('#ctx [data-ctx="paste"]'); await nap(300);
+    ok('… it goes where the background was touched, and the offer goes away', (await boxes()).length === 1 && await be((at) => { const g = BQ.draw.geom(BQ.app.S.model.blocks[0]); return Math.abs(g.x + g.w / 2 - at.x) <= 10 && Math.abs(g.y + g.h / 2 - at.y - 100) <= 110; }, at) && await pb.locator('#ctx [data-ctx="paste"]').count() === 0, [await boxes(), at]);
+    // a name over two lines: read on one line everywhere else, kept by the file
+    await pb.click('[data-subname]'); await key('End'); await pb.click('[data-sub="newline"]'); await pb.keyboard.type('de agua'); await key('Tab'); await nap();
+    ok('boxes: a name over two lines', (await boxes())[0].name === 'Tanque de agua' && await pb.locator('#diag .subname tspan').count() === 2 && await be(() => { const A = BQ.app, m = A.normalize(BQ.reader.read(JSON.parse(JSON.stringify(A.whole()))).model); return BQ.sub.lines(m.blocks[0]).join('|'); }) === 'Tanque|de agua', await boxes());
+    // the plots beside the diagram: the way out stays above the diagram, over its width alone
+    await be(() => { const A = BQ.app; A.S.lay.dock = 'side'; A.enter(A.S.model.blocks[0].id); A.refresh(); }); await nap(300);
+    { const q = await be(() => ['crumb', 'cv', 'dock'].map((i) => { const r = document.getElementById(i).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })); ok('boxes: with the plots beside, the way out is above the diagram', q[0][3] <= q[1][1] && q[0][2] === q[1][2] && q[2][1] <= q[0][1], q); }
+    // a gain that is a number: the unit it must have
+    { const say = (k) => be((k) => { const A = BQ.app, g = A.S.model.blocks.find((b) => b.type === 'gain'); A.edit('g', (m) => { g.p.k = '3'; if (k) g.unit = 'N'; if (k === 2) m.wires = m.wires.filter((w) => w.to[0] !== g.id); }, null, { hard: true }); A.select({ b: g.id }, { open: true }); return document.querySelector('[data-live="rh-k"]').innerText; }, k);
+      ok('gain: its unit from what goes in and what comes out', / \(sale N, entra m³/.test(await say(1)), await say(1)); ok('… not known: the input is not connected', /no está conectada/.test(await say(2)), await say(2)); }
+    await be(() => { BQ.app.S.lay.dock = 'bottom'; BQ.app.go([]); BQ.app.refresh(); }); await nap();
+    // switched off: in grey, the rest runs; the bar puts it on again
+    await be(() => BQ.app.newTab()); await be(() => { const A = BQ.app; A.edit('x', () => { const s = A.addBlock('src', { kind: 'constante' }, 100, 100), i = A.addBlock('integ', {}, 300, 100), g = A.addBlock('gain', {}, 300, 250); s.name = 'u'; g.p.k = 'nope'; A.S.model.wires.push({ id: 'w91', from: [s.id, 0], to: [i.id, 0] }); }, null, { hard: true }); A.select({ b: A.S.model.blocks[2].id }, { open: true }); }); await nap(300);
+    ok('off: a half-done block stops the simulation', await be(() => !BQ.app.run.res)); await pb.click('#ctx [data-ctx="off"]'); await nap(300);
+    ok('… switched off: in grey, the rest runs, and it is said', await be(() => !!BQ.app.run.res) && await pb.locator('#diag .blk.off').count() === 1 && /1 bloque desactivado/.test(await pb.innerText('#stat')) && await pb.locator('.boff').isVisible(), await pb.innerText('#stat'));
+    await key('Control+Shift+X'); await nap(); ok('… and on again from the keyboard', await be(() => !BQ.app.run.res && !BQ.app.S.model.blocks.some((b) => b.off)));
+    // the view: two fingers keep moving it when they go straight down; the space bar held moves it with the pointer
+    { const V = () => be(() => BQ.editor.view()), wh = (x, y) => be(([x, y]) => { const d = document.getElementById('diag'), r = d.getBoundingClientRect(); d.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: x, deltaY: y, clientX: r.left + 200, clientY: r.top + 200 })); }, [x, y]);
+      const v0 = await V(); await wh(3, 4); await wh(0, 60); await wh(5, 0); const v1 = await V(); ok('touchpad: begun as a move, it stays one in every direction', v1.k === v0.k && Math.abs(v0.x - v1.x - 8) < 1e-6 && Math.abs(v0.y - v1.y - 64) < 1e-6, [v0, v1]);
+      const r = await pb.locator('#diag').boundingBox(); await pb.mouse.move(r.x + 300, r.y + 60); await pb.keyboard.down(' '); await pb.mouse.move(r.x + 320, r.y + 70, { steps: 4 }); await pb.mouse.move(r.x + 340, r.y + 100, { steps: 4 }); await pb.keyboard.up(' '); const v2 = await V(); ok('space bar held: the view follows the pointer', v2.k === v1.k && v2.x - v1.x > 25 && v2.y - v1.y > 25, [v1, v2]);
+      await key(' '); const v3 = await V(); ok('… pressed alone: the whole diagram', await be(() => BQ.editor.fitted()), v3); }
     // « Más », a library, Mis bloques, a link
     await be(() => BQ.app.newTab()); await pb.click('#palMoreBtn'); await nap();
     ok('palette: « Más » lists the other groups; no button was added', await pb.locator('#palFam button').count() === 7 && await pb.locator('#palMore [data-grp]').count() >= 6);

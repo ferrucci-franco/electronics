@@ -127,7 +127,7 @@
     if (b.type !== 'sub') return `<text class="btxt" x="${cx}" y="${cy}">${esc(BQ.t('bt_' + b.type))}</text>`;
     const d = BQ.sub.defOf(b);
     return `<rect class="subin" x="3.5" y="3.5" width="${g.w - 7}" height="${g.h - 7}"/><g transform="translate(${cx - 13} ${cy - 8.5})"><path class="ico" d="${SUBICO[(d && d.icon) || ''] || SUBICO['']}"/></g>`
-      + (b.def && BQ.sub.linked(b) ? `<g class="lkb" transform="translate(-9 -9)"><title>${esc(BQ.t('sb_linked'))}</title><rect width="18" height="18"/><path d="M7.500 10.500l3-3M8.500 5.500l1-1a2.500 2.500 0 0 1 4 4l-1 1M9.500 12.500l-1 1a2.500 2.500 0 0 1-4-4l1-1"/></g>` : '');
+      + (b.def && BQ.sub.linked(b) ? `<g class="lkb" transform="translate(-9 ${g.h - 9})"><title>${esc(BQ.t('sb_linked'))}</title><rect width="18" height="18"/><path d="M7.500 10.500l3-3M8.500 5.500l1-1a2.500 2.500 0 0 1 4 4l-1 1M9.500 12.500l-1 1a2.500 2.500 0 0 1-4-4l1-1"/></g>` : '');
   }
   /** act: the case of a « Si / Sinon » that holds at the instant shown (its row takes its colour), if there is one */
   function symbol(b, g, style, act) {

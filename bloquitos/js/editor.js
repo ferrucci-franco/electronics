@@ -38,12 +38,15 @@
   // (true while the view is the one the last fitting left: it was not moved or zoomed by hand since)
   let fitV = null;
   ed.fitted = () => !!fitV && fitV[0] === V.x && fitV[1] === V.y && fitV[2] === V.k;
+  /** The room of the name written above a block: its top, and half its width (of a box: its words, on as many lines as they are) */
+  const nameTop = (b, g) => g.y - 22 - (b.type === 'sub' ? 16 * (BQ.sub.lines(b).length - 1) : 0);
+  const nameHalf = (b) => (b.type === 'sub' ? Math.max(36, 4 * Math.max(...BQ.sub.lines(b).map((l) => l.length))) : 36);
   function fitOnce(m, r) {
     const nb = BQ.notes ? BQ.notes.boxes() : [];
     if (!m.blocks.length && !nb.length) { V.k = 1; V.x = 40; V.y = 40; return true; }
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     for (const q of nb) { x1 = Math.min(x1, q[0] - 10); y1 = Math.min(y1, q[1] - 10); x2 = Math.max(x2, q[2] + 10); y2 = Math.max(y2, q[3] + 10); }
-    for (const b of m.blocks) { const g = D.geom(b); x1 = Math.min(x1, g.x - 14); y1 = Math.min(y1, g.y - 22); x2 = Math.max(x2, g.x + g.w + 14); y2 = Math.max(y2, g.y + g.h + 20); }
+    for (const b of m.blocks) { const g = D.geom(b); x1 = Math.min(x1, g.x - 14); y1 = Math.min(y1, nameTop(b, g)); x2 = Math.max(x2, g.x + g.w + 14); y2 = Math.max(y2, g.y + g.h + 20); if (b.type === 'sub') { const h = nameHalf(b), c = g.x + g.w / 2; x1 = Math.min(x1, c - h); x2 = Math.max(x2, c + h); } }
     for (const rr of R.values()) for (const p of rr.pts) { x1 = Math.min(x1, p[0]); y1 = Math.min(y1, p[1]); x2 = Math.max(x2, p[0]); y2 = Math.max(y2, p[1]); }
     // (room at the top for the state of the simulation, two lines high on a phone when a loop button is under it)
     const row = document.querySelector('.statrow'), rowH = row ? row.getBoundingClientRect().height : 0;
@@ -98,7 +101,7 @@
       labelBoxes = [];
       for (const b of m.blocks) {
         const g = G.get(b.id), cx = g.x + g.w / 2;
-        if (m.ui.names && b.name) labelBoxes.push([cx - 36, g.y - 22, cx + 36, g.y - 4]);
+        if ((m.ui.names || b.type === 'sub') && b.name) { const h = nameHalf(b); labelBoxes.push([cx - h, nameTop(b, g), cx + h, g.y - 4]); }
         if (blockNote(b, app().run)) labelBoxes.push([cx - 36, g.y + g.h + 4, cx + 36, g.y + g.h + 18]);
       }
     }
@@ -152,7 +155,8 @@
       const d = D.pathD(r.pts);
       const lp = loopW.has(w.to[0] + ':' + w.to[1]);
       if (lp) hl += `<path class="wloop" d="${d}"/>`;          // (a wide pale band under the wire: it stays visible when the wire is selected)
-      hw += `<path class="wire${lp ? ' loop' : ''}${selW.has(w.id) ? ' sel' : ''}" d="${d}" marker-end="url(#${lp ? 'arwl' : 'arw'})"/><path class="whit${selW.has(w.id) ? ' sel' : ''}" data-w="${w.id}" d="${d}"/>`;
+      const dead = (A.block(w.from[0]) || {}).off || (A.block(w.to[0]) || {}).off;
+      hw += `<path class="wire${dead ? ' off' : ''}${lp ? ' loop' : ''}${selW.has(w.id) ? ' sel' : ''}" d="${d}" marker-end="url(#${lp ? 'arwl' : 'arw'})"/><path class="whit${selW.has(w.id) ? ' sel' : ''}" data-w="${w.id}" d="${d}"/>`;
     }
     // the turns of the selected wire show a handle: a turn is dragged as a segment is
     let hh = '';
@@ -165,15 +169,16 @@
       }
     }
     lw.innerHTML = hl + hw + hh;
+    const inOff = s.path.some((id, i) => (BQ.sub.boxAt(s.root, s.path.slice(0, i + 1)) || {}).off);          // (inside a box that is switched off)
     // blocks
     let hb = '', ho = '';
     for (const b of m.blocks) {
       const g = G.get(b.id), err = run && run.blockErr.get(b.id), uw = run && run.unitWarn && run.unitWarn.has(b.id);
-      const cls = 'blk' + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : uw ? ' uw' : '') + (swBlocks.has(b.id) ? ' sw' : '') + (run && run.res && run.res.stopped && run.res.stopped.block === b.id ? ' halt' : '') + ' t-' + b.type;   // (halt: the Stop block that ended the run)
+      const off = b.off || inOff, cls = 'blk' + (off ? ' off' : '') + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : uw ? ' uw' : '') + (swBlocks.has(b.id) ? ' sw' : '') + (run && run.res && run.res.stopped && run.res.stopped.block === b.id ? ' halt' : '') + ' t-' + b.type;   // (halt: the Stop block that ended the run)
       hb += `<g class="${cls}" data-b="${b.id}" transform="translate(${b.x} ${b.y})"><rect class="bhit" x="-6" y="-6" width="${g.w + 12}" height="${g.h + 12}" rx="8"/>${D.shapeSVG(b, g, style)}${D.symbol(b, g, style, b.type === 'ifelse' && BQ.panel.ifNow ? BQ.panel.ifNow(b) : null)}</g>`;
       hb += D.portLabels(b, g);
       // name of the signal (and its value at the instant shown), above the block
-      if (b.type === 'sub') hb += `<text class="subname" x="${b.x + g.w / 2}" y="${b.y - 9}" text-anchor="middle">${esc(b.name || '')}</text>`;
+      if (b.type === 'sub') hb += ((L) => `<text class="subname${off ? ' off' : ''}" y="${b.y - 9 - 16 * (L.length - 1)}" text-anchor="middle">${L.map((l, i) => `<tspan x="${b.x + g.w / 2}"${i ? ' dy="16"' : ''}>${esc(l)}</tspan>`).join('')}</text>`)(BQ.sub.lines(b));
       else if (m.ui.names && b.name && (BQ.blocks.nout(b) === 1 || b.type === 'outp') && b.type !== 'ss') {
         const key = b.id + ':0';
         let txt = D.nameSVG(b.name);
@@ -181,12 +186,12 @@
         // above the block, centred — unless a wire arrives or leaves by the top (a summer fed from above, a block
         // turned): the name would sit on that wire. It then goes beside the output, whose signal it names.
         const o = g.outs[0] || g.ins[0], topBusy = g.ins.concat(g.outs).some((p) => p.dy < -0.5);
-        if (!topBusy) hb += `<text class="wname" x="${b.x + g.w / 2}" y="${b.y - (g.shape === 'circle' ? 3 : 7)}" text-anchor="middle">${txt}</text>`;
-        else if (Math.abs(o.dx) > 0.5) hb += `<text class="wname side" x="${o.x + o.dx * 8}" y="${o.y - 8}" text-anchor="${o.dx > 0 ? 'start' : 'end'}">${txt}</text>`;
-        else hb += `<text class="wname side" x="${o.x + 9}" y="${o.y + o.dy * 16 + 4}" text-anchor="start">${txt}</text>`;
+        if (!topBusy) hb += `<text class="wname${off ? ' off' : ''}" x="${b.x + g.w / 2}" y="${b.y - (g.shape === 'circle' ? 3 : 7)}" text-anchor="middle">${txt}</text>`;
+        else if (Math.abs(o.dx) > 0.5) hb += `<text class="wname side${off ? ' off' : ''}" x="${o.x + o.dx * 8}" y="${o.y - 8}" text-anchor="${o.dx > 0 ? 'start' : 'end'}">${txt}</text>`;
+        else hb += `<text class="wname side${off ? ' off' : ''}" x="${o.x + 9}" y="${o.y + o.dy * 16 + 4}" text-anchor="start">${txt}</text>`;
       }
       const note = blockNote(b, run);
-      if (note || err) hb += `<text class="vtxt${err ? ' err' : ''}" x="${b.x + g.w / 2}" y="${b.y + g.h + 14}">${err ? esc(t('err_short')) : note.svg || esc(note)}</text>`;
+      if (note || err) hb += `<text class="vtxt${err ? ' err' : ''}${off ? ' off' : ''}" x="${b.x + g.w / 2}" y="${b.y + g.h + 14}">${err ? esc(t('err_short')) : note.svg || esc(note)}</text>`;
       g.outs.forEach((p, k) => { ho += `<circle class="port out" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="3.1"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y + p.dy * 4}" r="13"/>`; });
       g.ins.forEach((p, i) => {
         const used = inUse.has(b.id + ':' + i);
@@ -242,6 +247,7 @@
     // algebraic loops: said in the pill when they are solved, and a button beside it shows them on the diagram
     const Ls = A.loops(), lb = document.getElementById('loopBtn');
     if (!cls && Ls.solved.length) txt += ' · ' + (Ls.solved.length === 1 ? t('st_loop1') : t('st_loopn', Ls.solved.length));
+    { const n = cls === 'err' ? 0 : [S().root, ...Object.values(S().root.defs || {})].reduce((n, c) => n + c.blocks.filter((b) => b.off).length, 0); if (n) txt += ' · ' + t(n > 1 ? 'st_offn' : 'st_off1', n); }
     lb.hidden = !Ls.n;
     if (Ls.n) { const on = A.loopsShown(), lt = t((on ? 'loop_hide' : 'loop_show') + (Ls.n > 1 ? 's' : '')); lb.textContent = lt; lb.title = lt; lb.classList.toggle('on', on); lb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     el.className = 'stat ' + cls;
@@ -265,18 +271,21 @@
     const btn = (act, label, title) => `<button data-ctx="${act}" title="${esc(title || label)}">${label}</button>`;
     // a sign and a word; on a phone the sign alone, so that the whole bar is in view (title, aria-label: the word)
     const ib = (act, sign, key, tip) => `<button data-ctx="${act}" title="${esc(t(key) + (tip || ''))}" aria-label="${esc(t(key))}">${sign}<i class="lb"> ${esc(t(key))}</i></button>`;
-    const turn = ib('rot', '⟳', 'ctx_rot', ' (R)') + ib('flip', '⇋', 'ctx_flip', ' (F)'), dup = ib('dup', '⧉', 'ctx_dup'), del = ib('del', '🗑', 'ctx_del');
-    const set = A.settingsShown() ? '' : btn('set', '⚙ ' + esc(t('ctx_set')), t('ctx_set'));
+    const turn = ib('rot', '⟳', 'ctx_rot', ' (R)') + ib('flip', '⇋', 'ctx_flip', ' (F)'), cp = ib('copy', BQ.subui.ico('copy'), 'ctx_copy', ' (Ctrl + C)'), dup = ib('dup', BQ.subui.ico('dup'), 'ctx_dup', ' (Ctrl + D)'), del = ib('del', '🗑', 'ctx_del');
+    const sb = s.sel.map((x) => x.b && A.block(x.b)).filter(Boolean), onoff = ib('off', BQ.subui.ico('power'), sb.length && sb.every((b) => b.off) ? 'ctx_on' : 'ctx_off', ' (Ctrl + ' + t('key_shift') + ' + X)');
+    const set = A.settingsShown() ? '' : btn('set', '⚙<i class="ls"> ' + esc(t('ctx_set')) + '</i>', t('ctx_set'));
     if (s.place) h = `<span>${esc(t('ctx_place', BQ.search.label(s.place, BQ.lang)))}</span>` + turn + btn('cancel', '✕', t('cancel'));
     else if (s.connect) h = `<span>${esc(t(s.connect.from ? 'ctx_conn_from' : 'ctx_conn_to'))}</span>` + btn('cancel', esc(t('cancel')));
-    else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.filter((x) => x.b).length > 1 ? BQ.subui.ctx('group') : '') + (s.sel.some((x) => x.b) ? turn : '') + dup + del;
-    else if (A.selBlock()) h = (A.selBlock().type === 'sub' ? BQ.subui.ctx('enter') + BQ.subui.ctx('expand') : '') + set + turn + dup + del;
+    else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.filter((x) => x.b).length > 1 ? BQ.subui.ctx('group') : '') + (s.sel.some((x) => x.b) ? turn + cp : '') + dup + (sb.length ? onoff : '') + del;
+    else if (A.selBlock()) h = (A.selBlock().type === 'sub' ? BQ.subui.ctx('enter') + BQ.subui.ctx('expand') : '') + set + turn + cp + dup + onoff + del;
     else if (A.selNote()) h = set + dup + del;                           // a Text block: no ports, nothing to turn
     else if (A.selWire()) {
       const w = A.selWire(), man = Array.isArray(w.via), simp = man && R.get(w.id) && !(gest && gest.mode === 'seg') && simplerVia(w).length < routeOf(w).via.length;
       // (« Simplifier » only when it would take turns out; « Automatique » gives the route of the app back)
       h = `<span class="tag ${man ? 'man' : ''}">${esc(t(man ? 'ctx_manual' : 'ctx_autoroute'))}</span>` + (simp ? btn('simp', '∟ ' + esc(t('ctx_simplify')), t('ctx_simplify_tip')) : '') + (man ? btn('auto', '↺<i class="lb"> ' + esc(t('ctx_reroute')) + '</i>', t('ctx_reroute_tip')) : '') + btn('plot', '📈 ' + esc(t('ctx_plot')), t('ctx_plot')) + del;
     }
+    // nothing is selected and something was copied: where to paste it, which has no other way with a finger
+    else if (offer && !A.demo) h = `<span class="cpd">${esc(t('ctx_copied', offer))}</span><button data-ctx="paste" title="${esc(t('ctx_paste_tip'))}">${BQ.subui.ico('paste')} ${esc(t('ctx_paste'))}</button>` + btn('nopaste', '✕', t('und_close'));
     if (el.innerHTML !== h) el.innerHTML = h;
     el.classList.toggle('on', !!h);
   }
@@ -469,15 +478,25 @@
     for (const b of blocks) for (const k in b.p) if (typeof b.p[k] === 'string') { try { for (const n of BQ.expr.idsOf(BQ.expr.parse(b.p[k]))) if (!(k === 'rv' && n === BQ.blocks.ownName(b))) need(n); } catch (e) { for (const mm of b.p[k].matchAll(new RegExp('[' + BQ.expr.IDC + '][' + BQ.expr.IDC + '0-9]*', 'g'))) need(mm[0]); } }
     return { from: BQ.subui.from(blocks), bq: 'clip', blocks: JSON.parse(JSON.stringify(blocks)), wires: JSON.parse(JSON.stringify(m.wires.filter((w) => set.has(w.from[0]) && set.has(w.to[0])))), lines };
   }
-  function pasteClip(c, dx) {
+  // (what the bar under the diagram offers to paste, in words; where the background was touched last)
+  let offer = '', tap = null;
+  const here = () => app().tabIdx + '|' + S().path.join('/');
+  /** at: where it goes (its middle); else dx beside where it was copied */
+  function pasteClip(c, dx, at) {
     const A = app(), s = S();
     if (!c || c.bq !== 'clip' || !c.blocks.length || !BQ.subui.canPaste(c)) return;
     A.edit(t('act_paste'), (m) => {
       c = BQ.subui.landing(c);
+      let dy = dx;
+      if (at) {
+        const gs = c.blocks.map((b) => D.geom(b)), mid = (a, z) => (Math.min(...gs.map(a)) + Math.max(...gs.map(z))) / 2;
+        dx = snap(at.x - mid((g) => g.x, (g) => g.x + g.w)); dy = snap(at.y - mid((g) => g.y, (g) => g.y + g.h));
+        if (dx !== dy) for (const w of c.wires) delete w.via;
+      }
       const map = new Map(), used = new Set(m.blocks.map((b) => b.name));
       for (const b of c.blocks) {
         const nb = JSON.parse(JSON.stringify(b));
-        nb.id = A.newId(); map.set(b.id, nb.id); nb.x += dx; nb.y += dx;
+        nb.id = A.newId(); map.set(b.id, nb.id); nb.x += dx; nb.y += dy;
         if (nb.name) { let n = nb.name, i = 2; if (nb.type === 'sub') n = BQ.sub.uniq(n, used); else { const base = nb.name.replace(/\d+$/, ''); while (used.has(n)) n = base + (i++); } nb.name = n; used.add(n); if (nb.type === 'integ') nb.p.rv = BQ.blocks.ownRename(nb.p.rv, BQ.blocks.ownName(b), BQ.blocks.ownName(nb)); }
         m.blocks.push(nb);
       }
@@ -499,18 +518,23 @@
     const s = S(), ids = s.sel.filter((x) => x.b).map((x) => x.b);
     if (!ids.length) return;
     clip = clipOf(ids);
+    offer = ids.length === 1 ? BQ.panel.blockLabel(app().block(ids[0])) : t('ctx_multi', ids.length);
     try { await navigator.clipboard.writeText(JSON.stringify(clip)); } catch (e) { /* kept in memory */ }
-    if (cut) deleteSel(); else app().toast(t('copied'));
+    if (cut) deleteSel(); else app().toast(t(matchMedia('(pointer: coarse)').matches ? 'copied_touch' : 'copied_keys'));
+    renderCtx();
   }
-  async function paste() {
+  async function paste(at) {
     let c = clip;
     try { const txt = await navigator.clipboard.readText(); const j = JSON.parse(txt); if (j && j.bq === 'clip') c = j; } catch (e) { /* not ours, or no permission */ }
-    pasteClip(c, 30);
+    offer = '';
+    pasteClip(c, 30, at);
+    renderCtx();
   }
   ed.key = (e, mod, k) => {
     const A = app(), s = S();
     if (e.key === 'Delete' || e.key === 'Backspace') { deleteSel(); return true; }
     if (mod && k === 'c') { copySel(false); return true; }
+    if (mod && e.shiftKey && k === 'x') { offSel(); return true; }
     if (mod && k === 'x') { copySel(true); return true; }
     if (mod && k === 'v') { paste(); return true; }
     if (mod && k === 'd' && A.selNote()) { BQ.notes.dup(A.selNote().id); return true; }
@@ -525,11 +549,28 @@
     }
     return false;
   };
+  /** What is selected, switched off: not computed, drawn in grey; or on again, when all of it is off */
+  const offSel = ed.offSel = () => {
+    const bl = S().sel.map((x) => x.b && app().block(x.b)).filter(Boolean), on = bl.every((b) => b.off);
+    if (bl.length) app().edit(t(on ? 'ctx_on' : 'ctx_off'), () => { for (const b of bl) if (on) delete b.off; else b.off = true; }, null, { hard: true });
+  };
+  /** The space bar held: the view follows the pointer, no button pressed (on a touchpad, one finger, in every direction —
+   *  Windows holds a movement of two fingers to the direction it began with). Let go without moving: the whole diagram. */
+  let hand = null;
+  ed.hand = (on) => {
+    if (on) { if (!hand && !gest) { hand = { p: null, moved: false }; svg.classList.add('hand'); } return; }
+    const h = hand; hand = null; svg.classList.remove('hand');
+    return !!h && !h.moved;
+  };
   /** Stop placing a block or drawing a wire. */
   ed.cancel = () => { const s = S(); if (!s.place && !s.connect) return false; s.place = null; s.connect = null; app().renderPalette(); app().refresh(); return true; };
   function ctxAction(act) {
     const A = app(), s = S();
     if (act === 'cancel') ed.cancel();
+    else if (act === 'copy') copySel(false);
+    else if (act === 'off') offSel();
+    else if (act === 'paste') { const r = svg.getBoundingClientRect(); paste(tap && tap.k === here() ? tap : ed.toWorld(r.left + r.width / 2, r.top + r.height / 2)); }
+    else if (act === 'nopaste') { offer = ''; renderCtx(); }
     else if (act === 'del') deleteSel();
     else if (act === 'set' && s.sel[0].n) A.openNote(s.sel[0].n, !A.phone());
     else if (act === 'set') A.openBlock(s.sel[0].b);
@@ -766,6 +807,7 @@
     const now = Date.now();
     if (lastBg && now - lastBg.t < 380 && Math.hypot(e.clientX - lastBg.x, e.clientY - lastBg.y) < 30) { lastBg = null; ed.fit(); return; }
     lastBg = { t: now, x: e.clientX, y: e.clientY };
+    tap = { x: p.x, y: p.y, k: here() };
     if (s.sel.length) A.select(null);
   }
   ed.init = () => {
@@ -780,6 +822,11 @@
     svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !gest) { last = null; if (S().place) { ptr = null; ed.render(); } } });
     svg.addEventListener('contextmenu', (e) => e.preventDefault());
     svg.addEventListener('dblclick', (e) => e.preventDefault());
+    document.addEventListener('pointermove', (e) => {
+      if (!hand || gest || e.pointerType !== 'mouse') return;
+      if (hand.p) { const dx = e.clientX - hand.p.x, dy = e.clientY - hand.p.y; if (hand.moved || Math.hypot(dx, dy) > 3) { hand.moved = true; V.x += dx; V.y += dy; hand.p = { x: e.clientX, y: e.clientY }; applyView(); } } else hand.p = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('blur', () => ed.hand(false));
     let wheelG = null;
     svg.addEventListener('wheel', ed.wheel = (e) => {
       e.preventDefault();
@@ -788,8 +835,9 @@
       // until a pause; each notch of a mouse wheel is decided on its own.
       let dx = e.deltaX, dy = e.deltaY;
       if (e.deltaMode === 1) { dx *= 16; dy *= 16; } else if (e.deltaMode === 2) { dx *= 400; dy *= 400; }
-      const pinch = e.ctrlKey || e.metaKey, mouse = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
-      const now = performance.now();
+      const pinch = e.ctrlKey || e.metaKey, now = performance.now(), going = wheelG && now - wheelG.t <= 250 && wheelG.kind === 'pan';
+      // (two fingers that are moving the view go on moving it: a quick stretch straight up or down is not a mouse wheel)
+      const mouse = !going && (e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY)));
       if (!wheelG || now - wheelG.t > 250 || mouse) wheelG = { kind: pinch || mouse ? 'zoom' : 'pan' };
       wheelG.t = now;
       if (pinch) wheelG.kind = 'zoom';

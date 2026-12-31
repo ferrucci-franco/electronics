@@ -36,7 +36,7 @@
     if (e.key === ' ') {
       if (tabbing && act && act !== document.body) return false;        // (a button reached with Tab: the space bar presses it)
       if (act && act.blur) act.blur();                                  // (else the button clicked last would be pressed again)
-      if (!e.repeat) BQ.editor.fit();
+      if (!e.repeat) BQ.editor.hand(true);                             // (held: the view follows the pointer; let go at once: the whole diagram)
       return true;
     }
     const b = BLOCKS.find((q) => q[0] === k);
@@ -54,7 +54,7 @@
     const kb = (s) => s.split(' ').map((x) => (x === '+' || x === '/.' || x === ',' ? `<i>${x === '/.' ? '/' : x}</i>` : `<kbd>${esc(x)}</kbd>`)).join('');
     const ctrl = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl', del = t('key_del');
     const blk = BLOCKS.map(([k, ty, p]) => `<li>${kb(k.toUpperCase())}<span class="kic">${BQ.search.icon(ty ? { type: ty, preset: p } : { note: true }, 40, 24)}</span><span>${esc(ty ? t(BQ.blocks.labelKey(ty, p)) : BQ.search.label(BQ.search.entries().find((q) => q.note), BQ.lang))}</span></li>`).join('');
-    const rows = [[t('key_space'), 'k_fit'], ['/', 'k_find'], ['R', 'k_rot'], ['F', 'k_flip'], [del, 'k_del'], ['← ↑ ↓ →', 'k_move'], [ctrl + ' + D', 'k_dup'], [ctrl + ' + C , ' + ctrl + ' + V', 'k_copy'], [ctrl + ' + A', 'k_all'], [ctrl + ' + G', 'k_group'], [ctrl + ' + ' + t('key_shift') + ' + G', 'k_expand'], [ctrl + ' + Z , ' + ctrl + ' + Y', 'k_undo'], [t('key_esc'), 'k_esc'], ['?', 'k_help']];
+    const rows = [[t('key_space'), 'k_fit'], [t('key_space'), 'k_hand'], ['/', 'k_find'], ['R', 'k_rot'], ['F', 'k_flip'], [del, 'k_del'], ['← ↑ ↓ →', 'k_move'], [ctrl + ' + D', 'k_dup'], [ctrl + ' + C , ' + ctrl + ' + V', 'k_copy'], [ctrl + ' + ' + t('key_shift') + ' + X', 'k_off'], [ctrl + ' + A', 'k_all'], [ctrl + ' + G', 'k_group'], [ctrl + ' + ' + t('key_shift') + ' + G', 'k_expand'], [ctrl + ' + Z , ' + ctrl + ' + Y', 'k_undo'], [t('key_esc'), 'k_esc'], ['?', 'k_help']];
     BQ.app.modal(`<div class="mhead"><h2>${esc(t('m_keys'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('tab_close'))}">✕</button></div>
       <p class="muted">${esc(t('k_note'))}</p>
       <h3>${esc(t('k_blocks'))}</h3><ul class="keys kblk">${blk}</ul>
@@ -62,6 +62,7 @@
   };
 
   keys.init = () => {
+    document.addEventListener('keyup', (e) => { if (e.key === ' ' && BQ.editor.hand(false)) BQ.editor.fit(); }, true);
     document.addEventListener('pointermove', (e) => { over = e.pointerType === 'mouse' ? area(e.target) : null; }, { passive: true, capture: true });
     document.addEventListener('pointerdown', (e) => { tabbing = false; const a = area(e.target); if (a) last = a; if (e.pointerType !== 'mouse') over = null; }, true);
     document.addEventListener('mouseleave', () => { over = null; });

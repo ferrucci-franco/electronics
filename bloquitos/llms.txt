@@ -62,7 +62,7 @@ The person gets this guide from the app (the AI button > Copy the instructions).
 }
 ```
 
-- `blocks`: `id` (any short text, unique), `type`, `x`, `y`, `p` (its parameters), `name` (of its output signal; may be empty), `unit` (rule 1), `flip` (true: input on the right, output on the left).
+- `blocks`: `id` (any short text, unique), `type`, `x`, `y`, `p` (its parameters), `name` (of its output signal; may be empty), `unit` (rule 1), `flip` (true: input on the right, output on the left), `off` (true: the block is disabled, drawn in grey and not computed; whoever reads its output reads 0. Leave it out unless asked).
 - A `fn` or `ifelse` block may carry `view`, how its curve is looked at in its editor (never simulated; leave it out unless asked): `{"x": 1, "r": {"1": [0, 5]}, "v": {"0": 2.5}}` puts input u2 along x from 0 to 5 and holds u1 at 2.5 (inputs count from 0). What is not given comes from the simulation: the range the input covered, the value of a held input at the instant shown.
 - `wires`: `[block id, port number]`, ports count from 0. Routes are drawn by the app.
 - `plots[0].sigs`: signals to draw, `"block:output"`. One vertical axis per unit, three at most. Phase plane: add `"px": "id:0", "py": "id:0"`. Use only `plots[0]`.

@@ -45,7 +45,21 @@
       }
     }
     if (err) hint = `<span class="e">✕ ${esc(A.errText(err))}</span>` + (err.code === 'undef' && err.args[0] && !run.pm.defs.has(err.args[0]) ? `<button class="fix" data-addparam="${esc(err.args[0])}">${esc(t('fix_add', err.args[0] + ' = 1'))}</button>` : '');
-    return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf">${PP.wrap(`<input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">`, o.unit)}<span class="un">${esc(uSI() && uSI().unitOf(b.id, key) && !uSI().bare(b.id, key) ? '' : o.unit || '')}</span>${o.more || ''}</div>${slider}<div class="rhint" data-live="rh-${key}">${hint}</div></div>`;
+    return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf">${PP.wrap(`<input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">`, o.unit)}<span class="un">${esc(uSI() && uSI().unitOf(b.id, key) && !uSI().bare(b.id, key) ? '' : o.unit || '')}</span>${o.more || ''}</div>${slider}<div class="rhint" data-live="rh-${key}">${hint}${err ? '' : o.hint || ''}</div></div>`;
+  }
+  /** Under a gain that is a plain number: the unit it must have, from what goes in and what comes out — or why it is not known */
+  function gainUnit(b) {
+    const A = app(), m = S().model, U = A.run.units;
+    if (!U || m.ui.units === false || !BL.isNum(b.p.k)) return '';
+    const w = m.wires.find((q) => q.to[0] === b.id), say = (k, ...a) => `<span class="uauto">${panel.tH(k, ...a.map((x) => `<b>${esc(x)}</b>`))}</span>`;
+    if (!w) return say('ug_nowire');
+    const i = U.of(w.from[0], w.from[1]).value, o = U.of(b.id).value, bare = (v) => !v || v.w || (v.s && !BQ.units.dimStr(v.d)), nm = (v) => (v.u || BQ.units.dimStr(v.d) || '1'), un = String(b.unit || '').trim();
+    if (bare(i)) return un && BQ.units.dimStr((o || {}).d || []) ? say('ug_noin', un) : '';
+    if (!un) return say('ug_noout', nm(i));
+    if (!o || o.w || BQ.units.parse(un).err) return '';
+    // (the signals are in SI: so is the gain; in a diagram from before that, it goes between the units that are shown)
+    const si = uSI(), d = o.d.map((v, q) => v - i.d[q]), r = o.k / i.k;
+    return say('ug_is', si || Math.abs(r - 1) < 1e-9 ? BQ.units.dimStr(d) || t('ug_none') : un + ' / (' + nm(i) + ')', un, nm(i));
   }
   const check = (b, key, label, note) => `<label class="chk row"><input type="checkbox" data-k="bc-${key}" data-bpc="${key}" ${b.p[key] ? 'checked' : ''}><span>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span></label>`;
   let naming = null;                                       // the integrator whose name is being typed, and its formula before that
@@ -808,7 +822,7 @@
     delay: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '[k] = ' + BL.nameTeX(ioNames(b)[1]) + '[k-1]', 'y[k] = u[k − 1]') + row(b, 'y0', { label: esc(t('lab_y0')), unit: pUnit(b) }) + tsRow(),
     delayn: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '[k] = ' + BL.nameTeX(ioNames(b)[1]) + '[k-N]', 'y[k] = u[k − N]') + row(b, 'n', { label: esc(t('lab_dn')), expr: true }) + row(b, 'y0', { label: esc(t('lab_y0')), unit: pUnit(b) }) + tsRow(),
     zoh: (b) => panel.math(BL.nameTeX(ioNames(b)[0]) + '(t) = ' + BL.nameTeX(ioNames(b)[1]) + '(k\\,T_s) \\qquad k\\,T_s \\le t < (k+1)\\,T_s', 'y(t) = u(k·Ts),  k·Ts ≤ t < (k + 1)·Ts') + tsRow(),
-    gain: (b) => row(b, 'k', { label: esc(t('lab_gain')) }),
+    gain: (b) => row(b, 'k', { label: esc(t('lab_gain')), hint: gainUnit(b) }),
     prod: () => '', div: () => '',
     fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true })
       // how the input is called is not guessed: it is said under the field, with buttons that write it at the caret
@@ -886,6 +900,8 @@
     let h = uerr ? `<span class="w">⚠ ${esc(t('unit_unknown', b.unit))}</span>` : '';
     for (const w of A.unitWarns(b.id)) h += `<span class="w uwarn">⚠ ${esc(A.unitText(w))}</span>`;
     if (ui && ui.auto && S().model.ui.units !== false) h += `<span class="uauto">${esc(t('un_auto'))} <b>${esc(ui.auto)}</b></span><button class="lnk" data-ufill="${esc(ui.auto)}">${esc(t('un_fill'))}</button>`;
+    // (none found because nothing comes in: said, rather than nothing)
+    if (!b.unit && !(ui && ui.auto) && S().model.ui.units !== false && !(b.type === 'gain' && BL.isNum(b.p.k)) && /^(gain|integ|sum|prod|div|deriv|tf|tdelay|delay|delayn|zoh|sat|dz|abs|minmax|fn)$/.test(b.type)) { const n = Array.from({ length: BL.nin(b) }, (_, i) => i).filter((i) => !S().model.wires.some((w) => w.to[0] === b.id && w.to[1] === i)).length; if (n) h += `<span class="uauto">${esc(t(n > 1 ? 'un_nowires' : 'un_nowire'))}</span>`; }
     if (ui && ui.conv !== 1 && ui.value) h += `<span class="uconv">${esc(t('un_conv', b.unit || ui.auto, uSI() ? BQ.units.dimStr(ui.value.d) || '1' : pUnit(b)))}</span>`;
     return h;
   }
@@ -906,10 +922,10 @@
       // (the icon of a transfer function shows the general form: its own coefficients would be unreadable at that size)
       const ib = Object.assign({}, b, { flip: false, rot: 0, icon: b.type === 'tf' }), ig = b.type === 'tf' ? D.geom(ib) : g;
       const head = `<div class="bhead"><svg class="pblk" viewBox="-3 -3 ${ig.w + 6} ${ig.h + 6}" width="${Math.min(b.type === 'tf' ? 110 : 66, ig.w + 6)}" height="${Math.min(46, (ig.h + 6) * Math.min(1, (b.type === 'tf' ? 110 : 66) / (ig.w + 6)))}">${D.shapeSVG(ib.icon ? ib : Object.assign({}, b, { flip: false }), ig, s.model.ui.style)}${D.symbol(ib.icon ? ib : Object.assign({}, b, { flip: false }), ig, s.model.ui.style)}</svg><div><h3>${esc(b.type === 'sub' ? BQ.sub.defOf(b).name : typeName(b))}</h3><span class="muted">${esc(t(def.fam === 'sub' ? 'bt_sub' : 'fam_' + def.fam))}</span></div></div>`;
-      const un = es.filter((e) => e.code === 'unconnected'), rest = es.filter((e) => e.code !== 'unconnected'), pn = def.ins ? def.ins(b) : [];
+      const un = b.off ? [] : es.filter((e) => e.code === 'unconnected'), rest = es.filter((e) => e.code !== 'unconnected'), pn = def.ins ? def.ins(b) : [];
       const inName = (e) => (pn[e.port] ? '«' + pn[e.port] + '»' : String(e.port + 1));
       const unTxt = un.length > 1 ? t('err_unconnected_n', un.slice(0, -1).map(inName).join(', '), inName(un[un.length - 1])) : un.length ? t('err_unconnected', inName(un[0])) : '';
-      const errs = `<div data-live="berr">${unTxt ? `<div class="berr">✕ ${esc(unTxt)}</div>` : ''}${rest.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
+      const errs = `<div data-live="berr">${b.off ? `<div class="boff"><span>${esc(t(b.type === 'outp' || BL.nout(b) ? 'off_note' : 'off_note0'))}</span><button type="button" class="btn sm" data-sub="turnon">${BQ.subui.ico('power')} ${esc(t('ctx_on'))}</button></div>` : ''}${unTxt ? `<div class="berr">✕ ${esc(unTxt)}</div>` : ''}${rest.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
       const desc = (b.type === 'sub' ? BQ.sub.defOf(b).desc || t('bd_sub') : t('bd_' + b.type)).split('\n').map((x) => `<p class="bdesc">${esc(x)}</p>`).join('');
       // (a « Fonction »: its curve, then the settings of the curve, within reach of it, then what the drawing shows)
       const chr = written(b) ? `<div data-live="chr">${charPlot(b)}</div>${fnCurve(b)}<p class="muted small">${esc(t('cv_note'))}</p>${b.type === 'ifelse' ? `<div data-live="ifstrip">${ifStrip(b)}</div>` : ''}`
@@ -932,7 +948,7 @@
         <p class="muted small">${esc(t('wire_hint'))}</p></div>`;
     }
     if (s.sel.length > 1) return `<div class="bloc"><p class="bdesc">${esc(t('ctx_multi', s.sel.length))}</p><p class="muted small">${esc(t('multi_hint'))}</p></div>`;
-    return `<div class="bloc none"><h3>${esc(t('none_title'))}</h3><ul class="hints"><li>${esc(t('none_1'))}</li><li>${esc(t('none_6'))}</li><li>${esc(t('none_2'))}</li><li>${esc(t('none_3'))}</li><li>${esc(t('none_5'))}</li><li>${esc(t('none_4'))}</li></ul></div>`;
+    return `<div class="bloc none"><h3>${esc(t('none_title'))}</h3><ul class="hints"><li>${esc(t('none_1'))}</li><li>${esc(t('none_6'))}</li><li>${esc(t('none_2'))}</li><li>${esc(t('none_3'))}</li><li>${esc(t('none_5'))}</li><li>${esc(t('none_7'))}</li><li>${esc(t('none_4'))}</li></ul></div>`;
   };
   panel.after.bloc = () => panel.placePop();
   panel.extraNames = (id) => {
