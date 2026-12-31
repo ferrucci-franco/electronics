@@ -2448,7 +2448,7 @@
     ui.extraWins = [];   // other windows that the arrangement places like the plots (the chronogram of a digital sheet)
     ui.sweep = DCS.sweep.init(app, ui);
     // whatever scrolls up and down has a bar one can see (js/sbar.js)
-    if (DCS.sbar) DCS.sbar.watch('.swmon .sw-plots, .swmon .sw-legend, .plot-dock > .monitor, .pane, .modal, #mbox, .ex-pane, .ex-nav, .q-list, .rd-list, .sw-eq, .mmenu, #tabMenu');
+    if (DCS.sbar) DCS.sbar.watch('.swmon .sw-plots, .swmon .sw-legend, .plot-dock > .monitor, .pane, .modal, #mbox, .ex-pane, .ex-nav, .q-list, .rd-list, .sw-eq, .mmenu, #tabMenu, .swmenu-sc');
     // the floating windows stay inside the circuit area when it gets narrower (side panel shown again, window
     // resized): a window that would be covered slides back in
     /* The plot windows (DC sweep, pinned I–V plots) are arranged so that they cover neither each other nor the

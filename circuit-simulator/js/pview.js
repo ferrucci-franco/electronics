@@ -121,7 +121,7 @@
     const pw = app.pw, net = app.net;
     if (!pw || !net || !DCS.sweep) return null;
     st = st || {};
-    const key = entries.map((e) => (e.cv ? e.id + ':' + e.cv.u + ':' + e.color + ':' + (e.cv.c ? [e.cv.c.refV, e.cv.c.refI] : '') : '-')).join('|') + '#' + (st.ref == null ? '' : st.ref);
+    const key = entries.map((e) => (e.cv ? e.id + ':' + e.cv.u + ':' + e.color + ':' + (e.cv.c ? [e.cv.c.refV, e.cv.c.refI] : '') : '-')).join('|') + '#' + (st.ref == null ? '' : st.ref) + '#' + (st.src ? st.src.id : '');
     if (memo.pw === pw && memo.net === net && memo.key === key) return memo.M;
     const nodePh = new Map();
     const nph = (n) => { if (!n) return { re: 0, im: 0 }; if (!nodePh.has(n)) { const h = P.harmonic(pw.series((r) => r.v[n] || 0), 1); nodePh.set(n, { re: h.re, im: h.im }); } return nodePh.get(n); };
@@ -143,8 +143,16 @@
     let rot = 0;
     const ref = st.ref == null ? null : items.find((it) => it.idx === st.ref);
     if (ref && mag(ref.z) > 1e-12) rot = ang(ref.z);
+    // (no phasor of the plot chosen: the voltage of a source of the circuit, named — st.src: { id, name, cv } — is
+    // the one at 0°, whether it is plotted or not. It was « the sources », which says nothing with several of
+    // them: Franco, 30/12/2026, « "las fuentes" es incorrecto, pues no funciona cuando hay varias fuentes, es
+    // decir, que tenemos que explicitarlas »)
+    let src = null;
+    if (!ref && st.src && st.src.cv) {
+      try { const h = P.harmonic(pw.series((r) => { const v = DCS.sweep.cval(st.src.cv, r); return isFinite(v) ? v : 0; }), 1); if (mag(h) > 1e-12) { rot = ang(h); src = { id: st.src.id, name: st.src.name }; } } catch (err) { /* not read: no rotation */ }
+    }
     for (const it of items) { it.rms = mag(it.z); it.deg = it.rms > 1e-12 ? wrap(ang(it.z) - rot) : null; }
-    const M = { items, rot, ref: ref ? ref.idx : null };
+    const M = { items, rot, ref: ref ? ref.idx : null, src };
     memo = { pw, net, key, M };
     return M;
   }
@@ -157,7 +165,9 @@
     const fmt = (v, u) => U.format(v, u, { digits: 3, trim: true });
     const shown = M.items.filter((it) => it.rms > 1e-12);
     const topo = !!o.topo, spin = o.spin == null ? 0 : o.spin;
-    const a0 = -M.rot / DEG + spin;
+    // (at rest the phasor of the reference lies at 0°; turning, or paused at an instant, each phasor is where it
+    // is at that instant, so that its projection is the value of its curve there whatever the reference)
+    const a0 = o.spin == null ? -M.rot / DEG : spin;
     const turn = (z) => ({ re: z.re * Math.cos(a0) - z.im * Math.sin(a0), im: z.re * Math.sin(a0) + z.im * Math.cos(a0) });
     const vs = shown.filter((it) => it.kind === 'V'), is = shown.filter((it) => it.kind === 'I');
     // the scales: the circle is a round value, for the voltages and for the currents (a little shorter, under them)

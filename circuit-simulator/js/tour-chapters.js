@@ -495,7 +495,9 @@
         if (sp && !sp.hidden) {
           d.say(say('Rotate: the height of each tip follows its curve', 'Tourner : la hauteur de chaque pointe suit sa courbe', 'Girar: la altura de cada punta sigue su curva'));
           await d.tap(sp); await d.wait(3600);
-          await d.tap(sp); await d.wait(300);
+          // (stop, not pause: the drawing at rest for what follows)
+          const stp = d.$('.swmon .sw-stop');
+          await d.tap(stp && !stp.hidden ? stp : sp); await d.wait(300);
         }
         // the neutral cut: the star point moves
         await d.camCircuit(d.mt(1.2, 1), 1.5);

@@ -1319,11 +1319,29 @@ const SCREENS = [
     }
     await click(pg, '.swmon .sw-popt .sw-refb'); await pg.waitForTimeout(250);
     const menu = await pg.evaluate(() => Array.from(document.querySelectorAll('.swmenu:not([hidden]) .btn'), (b) => b.innerHTML));
-    if (menu.length !== 5 || !menu.slice(1).every((h) => /<sub>/.test(h))) out.push('the menu of the reference: ' + menu.join(' | '));
+    /* a list that drops from its button (Franco, 30/12/2026: « queda raro que el dropdown genere unos botones lejos
+     * del dropdown. no es mejor un buen drop down? »): under the button or over it, against it, one choice a line;
+     * the source by its name, not « the sources » (« tenemos que explicitarlas »), the one in use ticked */
+    const dd = await pg.evaluate(() => { const m = document.querySelector('.swmenu:not([hidden])'), b = Array.from(document.querySelectorAll('.swmon .sw-popt .sw-refb')).find((e) => e.checkVisibility()); if (!m || !b) return null;
+      const r = m.getBoundingClientRect(), q = b.getBoundingClientRect(), bs = Array.from(m.querySelectorAll('button'), (e) => e.getBoundingClientRect());
+      return { gap: Math.round(r.top >= q.bottom - 1 ? r.top - q.bottom : q.top - r.bottom), side: Math.round(Math.min(Math.abs(r.left - q.left), Math.abs(r.right - q.right))), lines: bs.every((a, k) => !k || a.top >= bs[k - 1].bottom - 1), inside: r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1,
+        on: Array.from(m.querySelectorAll('button.on'), (e) => e.textContent).join('|'), text: m.textContent, sub: (() => { const e = b.querySelector('sub'); return e ? getComputedStyle(e.parentNode).display : ''; })(), exp: b.getAttribute('aria-expanded') }; });
+    if (!dd || dd.gap < 0 || dd.gap > 8 || dd.side > 2 || !dd.lines || !dd.inside) out.push('the list of the reference is not against its button, one choice a line: ' + JSON.stringify(dd));
+    else if (!/^✓V\s?V1$/.test(dd.on.replace(/\s+/g, '')) || /sources|fuentes/i.test(dd.text.replace(/^(Sources|Fuentes)/i, '')) || dd.exp !== 'true') out.push('the list of the reference names the source in use: ' + JSON.stringify(dd));
+    if (dd && /flex/.test(dd.sub)) out.push('the name on the button of the reference loses its subscript (it is laid out as boxes in a row)');
+    if (menu.length !== 4 || !menu.every((h) => /<sub>/.test(h))) out.push('the menu of the reference: ' + menu.join(' | '));
     else {
-      await pg.evaluate(() => document.querySelectorAll('.swmenu:not([hidden]) .btn')[2].click()); await pg.waitForTimeout(350);
-      const r = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, s = DCS.app.circuit.sweep; return { r: s.ys.map((y) => y.r || 0).join(''), b: w.querySelector('.sw-popt .sw-refb').innerHTML, li: w.querySelectorAll('.sw-legend .sw-item.sig')[1].textContent.replace(/\s+/g, ' ') }; });
-      if (r.r !== '0100' || !/<sub>R1<\/sub>/.test(r.b) || !/∠\s?0\s?°/.test(r.li)) out.push('the reference chosen in the menu: ' + JSON.stringify(r));
+      await pg.evaluate(() => Array.from(document.querySelectorAll('.swmenu:not([hidden]) .btn')).find((b) => /R1/.test(b.textContent)).click()); await pg.waitForTimeout(350);
+      const r = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, s = DCS.app.circuit.sweep; return { r: s.ys.map((y) => y.r || 0).join(''), b: w.querySelector('.sw-popt .sw-refb').innerHTML, li: w.querySelectorAll('.sw-legend .sw-item.sig')[1].textContent.replace(/\s+/g, ' '), open: !document.querySelector('.swmenu').hidden }; });
+      if (r.r !== '0100' || !/<sub>R1<\/sub>/.test(r.b) || !/∠\s?0\s?°/.test(r.li) || r.open) out.push('the reference chosen in the menu: ' + JSON.stringify(r));
+      // (and back to the source, by its name; Escape closes the list)
+      await click(pg, '.swmon .sw-popt .sw-refb'); await pg.waitForTimeout(250);
+      await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);
+      if (await pg.evaluate(() => !document.querySelector('.swmenu').hidden)) out.push('Escape does not close the list of the reference');
+      await click(pg, '.swmon .sw-popt .sw-refb'); await pg.waitForTimeout(250);
+      await pg.evaluate(() => Array.from(document.querySelectorAll('.swmenu:not([hidden]) .btn')).find((b) => /V1/.test(b.textContent)).click()); await pg.waitForTimeout(350);
+      const r2 = await pg.evaluate(() => { const a = DCS.app, w = a.ui.sweep.win, s = a.circuit.sweep; return { r: s.ys.map((y) => y.r || 0).join(''), rs: s.rs === a.circuit.comps.find((c) => c.name === 'V1').id, b: w.querySelector('.sw-popt .sw-refb').innerHTML, li: w.querySelectorAll('.sw-legend .sw-item.sig')[0].textContent.replace(/\s+/g, ' ') }; });
+      if (r2.r !== '0000' || !r2.rs || !/<sub>V1<\/sub>/.test(r2.b) || !/∠\s?0\s?°/.test(r2.li)) out.push('the source chosen as the reference: ' + JSON.stringify(r2));
     }
     await click(pg, '.swmon .sw-popt input[data-k="pn"]'); await pg.waitForTimeout(350);
     const hid = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, rf = w.querySelector('.sw-popt .sw-ref'); return { pn: DCS.app.circuit.sweep.pn || 0, ref: !!rf && rf.checkVisibility(), list: /∠/.test(w.querySelector('.sw-legend').textContent) }; });
@@ -1419,7 +1437,7 @@ const SCREENS = [
   ['power views, remove all the signals', async (pg) => {
     await power(pg, RCRL, { f: 60, V: 230, U: 400 }); await settle(pg);
     await pg.evaluate(() => { const a = DCS.app, id = (x) => a.circuit.comps.find(c => c.name === x).id;
-      a.circuit.sweep = { x: null, t: 1, pv: 'n', ys: [{ id: id('R1'), q: 'v', c: 0 }] }; a.circuitChanged(); });
+      a.circuit.sweep = { x: null, t: 1, pv: 'n', ys: [{ id: id('R1'), q: 'v', c: 0 }] }; a.circuitChanged(); document.getElementById('side').classList.remove('open'); });
     await pg.waitForTimeout(450);
     const out = [], touch = await pg.evaluate(() => matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0);
     const press = async (sel, txt) => {
@@ -1464,6 +1482,7 @@ const SCREENS = [
   ['power views, the curves against time read and zoomed', async (pg) => {
     await pg.evaluate(() => DCS.app.LS.set('dcs.plotPos', 'side'));
     await power(pg, RLAC); await settle(pg);
+    await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
     await pg.evaluate(() => { const a = DCS.app, id = (x) => a.circuit.comps.find(c => c.name === x).id;
       a.circuit.sweep = { x: null, t: 1, pv: 't', ys: [['V1', 'v'], ['R1', 'v'], ['L1', 'v'], ['V1', 'i']].map(([m, q], k) => ({ id: id(m), q, c: k })) }; a.circuitChanged(); });
     await pg.waitForTimeout(500);
@@ -1750,13 +1769,50 @@ const SCREENS = [
     const bad = await pg.evaluate(() => { const a = DCS.app, s = a.circuit.sweep, v = a.circuit.comps.find(c => c.name === 'V1'); return s && s.ys.length === 2 && s.ys.every(y => y.id === v.id) && !a.ui.sweep.win.hidden ? '' : 'not opened: ' + JSON.stringify(s); });
     if (bad) throw new Error(bad);
   }, 'body'],
+  /* play, pause and stop (Franco, 30/12/2026: « se debería poder hacer pause, y play y stop. de este modo, el
+   * usuario puede congelar la imagen y analizar la relación entre las señales temporales y los fasores »): paused,
+   * the instant stays, its line and its dots too; a click on the curves moves it; stop: the drawing at rest */
   ['power views, the phasors rotate', async (pg) => {
-    await power(pg, RLAC); await settle(pg); await views(pg, 'p');
-    await click(pg, '.swmon .sw-spin'); await pg.waitForTimeout(500);
-    const on = await pg.evaluate(() => document.querySelector('.swmon .sw-spin').classList.contains('on'));
-    await click(pg, '.swmon .sw-spin'); await pg.waitForTimeout(200);
-    const off = await pg.evaluate(() => !document.querySelector('.swmon .sw-spin').classList.contains('on'));
-    if (!on || !off) throw new Error('rotating: ' + on + ', stopped: ' + off);
+    await power(pg, RLAC); await settle(pg); await views(pg, (await multiViews(pg)) ? 'tp' : 'p');
+    // (the panel of the side, left open by a screen before this one, lies over the plots of a tablet: the click
+    // on the curves went to its table)
+    await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
+    const out = [];
+    const st = () => pg.evaluate(() => { const w = DCS.app.ui.sweep.win, b = w.querySelector('.sw-spin:not(.sw-stop)'), s = w.querySelector('.sw-stop'), z = DCS.app.ui.sweep.spinState();
+      return { on: b.classList.contains('on'), lab: Array.from(b.querySelectorAll('.sw-two > span')).filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.textContent).join('|'), stop: !!s && s.checkVisibility() && !s.disabled, shown: !!s && s.checkVisibility(), box: [b, s].map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width); }).join(' '), x: z.x, act: z.on, run: z.run, tips: DCS.app.ui.sweep.phHits().map((h) => [Math.round(h.x), Math.round(h.y)]).join(' ') }; });
+    const rest = await st();
+    if (rest.on || rest.stop || !rest.shown || rest.act) out.push('at rest: ' + JSON.stringify(rest));
+    await click(pg, '.swmon .sw-spin:not(.sw-stop)'); await pg.waitForTimeout(600);
+    const a = await st(); await pg.waitForTimeout(300); const a2 = await st();
+    if (!a.on || !a.stop || !a.run || !(a2.x !== a.x) || a2.tips === a.tips) out.push('rotating: ' + JSON.stringify([a, a2]));
+    if (a.lab === rest.lab) out.push('the button does not say « Pause » while the phasors turn: ' + a.lab);
+    if (a.box !== rest.box) out.push('the buttons move when the phasors start to turn: ' + rest.box + ' then ' + a.box);
+    await click(pg, '.swmon .sw-spin:not(.sw-stop)'); await pg.waitForTimeout(250);
+    const p = await st(); await pg.waitForTimeout(350); const p2 = await st();
+    if (p.on || !p.stop || !p.act || p.run || p2.x !== p.x || p2.tips !== p.tips || p.tips === rest.tips) out.push('paused, the picture does not stay: ' + JSON.stringify([p, p2]));
+    // (frozen: each curve at that instant is the projection of its phasor, × √2 — the cosine of the sheet)
+    const proj = await pg.evaluate(() => { const a = DCS.app, z = a.ui.sweep.spinState(), M = a.ui.sweep.phasors, T = a.pw.T, w = z.angle;
+      // (the voltages: the current of a source is plotted with the sign of its arrow, another story)
+      return M.items.filter((it) => a.circuit.sweep.ys[it.idx].q === 'v').map((it) => { const id = a.circuit.sweep.ys[it.idx].id, q = a.circuit.sweep.ys[it.idx].q; const ys = DCS.power.uniform(a.pw.tab, a.pw.T, 0, (s) => s.res.el[id][q]), N = ys.length, k = Math.round(((z.t - a.pw.tab[0].t) / T % 1 + 1) % 1 * N) % N;
+        const re = it.z.re * Math.cos(w) - it.z.im * Math.sin(w), im = it.z.re * Math.sin(w) + it.z.im * Math.cos(w); return [ys[k], Math.SQRT2 * (DCS.comp.wave.cos ? re : im), Math.SQRT2 * Math.hypot(it.z.re, it.z.im)]; }); });
+    if (proj.length !== 3 || proj.some((q) => Math.abs(q[0] - q[1]) > 0.06 * q[2] + 1e-6)) out.push('paused: the projection of a phasor is not the value of its curve at that instant: ' + JSON.stringify(proj.map((q) => q.map((v) => Math.round(v * 100) / 100))));
+    // a click on the curves: the instant goes there, and waits
+    if (await multiViews(pg)) {
+      const b = await pg.evaluate(() => { const e = Array.from(document.querySelectorAll('.swmon .sw-t .sw-cv')).filter((c) => c.checkVisibility())[0]; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), P = DCS.iv.PAD; return [r.x + P.L, r.y, r.width - P.L - P.R, r.height, DCS.app.ui.sweep.timeWins()[0].win.v1]; });
+      await pg.mouse.click(b[0] + 0.25 * b[2], b[1] + b[3] / 2); await pg.waitForTimeout(300);
+      const c = await st();
+      if (Math.abs(c.x - 0.25 * b[4]) > 0.03 * b[4] || c.run || !c.act || c.tips === p.tips) out.push('a click on the curves does not move the frozen instant: ' + JSON.stringify(c) + ' of ' + b[4]);
+    }
+    await click(pg, '.swmon .sw-spin:not(.sw-stop)'); await pg.waitForTimeout(300);
+    const again = await st();
+    if (!again.on || !again.run) out.push('play again after a pause: ' + JSON.stringify(again));
+    await click(pg, '.swmon .sw-stop'); await pg.waitForTimeout(300);
+    const end = await st();
+    if (end.on || end.stop || end.act || end.tips !== rest.tips) out.push('stop does not bring the drawing at rest back: ' + JSON.stringify([rest, end]));
+    // (the voltages chained: nothing turns, no button says so)
+    await pg.evaluate(() => { DCS.app.circuit.sweep.pm = 't'; DCS.app.circuitChanged(); }); await pg.waitForTimeout(350);
+    if (await pg.evaluate(() => Array.from(document.querySelectorAll('.swmon .sw-spin')).some((e) => e.checkVisibility()))) out.push('« Rotate » is offered with the voltages chained');
+    if (out.length) throw new Error(out.join(' · '));
   }, 'body'],
   // (the pictures of the plots hold the phasors and the triangles shown)
   ['power views, in the pictures', async (pg) => {
@@ -2004,6 +2060,8 @@ const power = (pg, spec, ac) => pg.evaluate(([spec, ac]) => { const a = DCS.app;
 const settle = async (pg) => { for (let k = 0; k < 40 && !(await pg.evaluate(() => !!DCS.app.pw)); k++) await pg.waitForTimeout(100); };
 // the window of the plots of an electrotechnics sheet on these views (pv: letters of « tpr »), with the voltages and
 // the current of the circuit R–L, or the voltages and the currents of the three-phase load
+// (room for several views at a time: not on a phone)
+const multiViews = (pg) => pg.evaluate(() => !(window.innerWidth < 700 || window.innerHeight < 560));
 const views = async (pg, pv, more) => {
   await pg.evaluate(([pv, more]) => { const a = DCS.app, three = a.circuit.comps.find(c => c.type === 'load3'), id = (n) => a.circuit.comps.find(c => c.name === n).id;
     const ys = three ? ['V1', 'V2', 'V3', 'I1', 'I2', 'I3'].map((q, k) => ({ id: three.id, q, c: k })) : [{ id: id('V1'), q: 'v', c: 0 }, { id: id('R1'), q: 'v', c: 1 }, { id: id('L1'), q: 'v', c: 2 }, { id: id('V1'), q: 'i', c: 3 }];

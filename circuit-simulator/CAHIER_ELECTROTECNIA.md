@@ -240,6 +240,20 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    (`cur-near`) de una hoja analógica seguía puesta sobre el gráfico de la hoja de electrotecnia, y con ella el
    puntero de dos flechas: se quita al apagar los cursores. Lección: antes de publicar un cambio de
    `js/sweep.js`, correr también la serie sin `--split`, como la segunda pasada del deploy.*
+   *30/12/2026, 20:34 a 20:37 en Tahití (Franco, tres mensajes). (1) «se debería poder hacer pause, y play y
+   stop. de este modo, el usuario puede congelar la imagen y analizar la relación entre las señales temporales
+   y los fasores»: «▶ Girar» / «❚❚ Pausar» en un botón y «■ Detener» al lado; en pausa todo queda donde está.
+   (2) «queda raro que el dropdown genere unos botones lejos del dropdown. no es mejor un buen drop down?»: la
+   referencia 0° se elige en una lista que cae de su botón, una opción por línea (el menú se ataba al área del
+   circuito y, con los gráficos al costado, aparecía lejos). (3) «"las fuentes" es incorrecto, pues no funciona
+   cuando hay varias fuentes, es decir, que tenemos que explicitarlas»: cada fuente por su nombre. Decidido por
+   Claude (sin opinión de Franco todavía): sin elección, la referencia es la primera fuente de la hoja (antes
+   era «ninguna rotación»: una fuente con fase 30° se dibujaba a 30°, ahora a 0°); de una fuente trifásica se
+   ofrece su tensión V_1; girando o en pausa los fasores se dibujan en su posición real de ese instante, sin la
+   rotación de la referencia, para que la proyección coincida con la curva (con una referencia elegida no
+   coincidía); un clic sobre las curvas, girando o en pausa, lleva el instante ahí; con las tensiones
+   encadenadas «Girar» no se ofrece (estaba a la vista por un error de CSS y no hacía nada). Corregido de paso:
+   el nombre sobre el botón de la referencia perdía su subíndice («V V1»).*
    Vista **«Triángulos»**, con los mismos gestos que «Thévenin y R_eq»:
    - **Selección de uno o varios componentes** (camino principal, sin concepto nuevo): triángulo de
      potencias de la selección, P = ΣP y Q = ΣQ (Boucherot): el triángulo rectángulo del total; con

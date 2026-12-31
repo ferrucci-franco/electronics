@@ -876,9 +876,22 @@
     // the selection toolbar: a wire gives its node voltage; a component, the quantity chosen in a small menu
     const menu = el('div', 'swmenu');
     menu.hidden = true;
-    stage.appendChild(menu);
-    const closeMenu = () => { menu.hidden = true; };
-    document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('[data-act=sweep], .sw-add')) closeMenu(); }, true);
+    // (on the page, not on the circuit: a menu opened from the window of the plots, which may be beside the circuit
+    // or under it, was held inside the circuit, far from its button)
+    document.body.appendChild(menu);
+    let menuOf = null;
+    const closeMenu = () => { menu.hidden = true; if (menuOf) menuOf.setAttribute('aria-expanded', 'false'); menuOf = null; };
+    document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('[data-act=sweep], .sw-add, .sw-refb')) closeMenu(); }, true);
+    document.addEventListener('keydown', (e) => {
+      if (menu.hidden) return;
+      if (e.key === 'Escape') { const a = menuOf; e.stopPropagation(); closeMenu(); if (a && a.focus) a.focus(); return; }
+      // (a list: the arrows go from one line to the next)
+      if (!menu.classList.contains('list') || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+      const bs = Array.from(menu.querySelectorAll('button')), k = bs.indexOf(document.activeElement);
+      e.preventDefault(); e.stopPropagation();
+      bs[(k + (e.key === 'ArrowDown' ? 1 : bs.length - 1) + (k < 0 && e.key === 'ArrowUp' ? 1 : 0)) % bs.length].focus();
+    }, true);
+    window.addEventListener('resize', () => { if (!menu.hidden) closeMenu(); });
     // (a wire: the voltage of its node, the current in each piece of it whose current the circuit sets; the
     // direction read is the one of the current now, so that it starts positive, as the arrow on the circuit)
     function wireChoices(w) {
@@ -896,14 +909,34 @@
       // (nothing to read: the toast of the node of the ground)
       return out.length ? out : [{ y: { n: [w.x1, w.y1] } }];
     }
-    function placeMenu(anchor) {
+    /* over the element of the circuit it was asked from (the selection toolbar), in the middle; from a button of
+     * the window of the plots, a menu that drops from that button: under it, its left edge on the button's (the
+     * right ones when there is no room), above when there is none below. list: one choice a line, as wide as the
+     * button at least — a drop-down list (Franco, 30/12/2026: « queda raro que el dropdown genere unos botones
+     * lejos del dropdown. no es mejor un buen drop down? ») */
+    function placeMenu(anchor, list) {
+      menu.classList.toggle('list', !!list);
+      menu.style.minWidth = ''; menu.style.maxHeight = '';
       menu.hidden = false;
-      const st = stage.getBoundingClientRect(), b = anchor.getBoundingClientRect();
+      menuOf = anchor;
+      const b = anchor.getBoundingClientRect(), VW = window.innerWidth, VH = window.innerHeight;
+      const drop = win.contains(anchor);
+      if (list) menu.style.minWidth = Math.ceil(b.width) + 'px';
+      if (drop) { const below = VH - b.bottom - 8, above = b.top - 8; menu.style.maxHeight = Math.max(120, Math.floor(Math.max(below, above))) + 'px'; }
       const mw = menu.offsetWidth, mh = menu.offsetHeight;
-      let x = b.left - st.left + b.width / 2 - mw / 2, y = b.top - st.top - mh - 8;
-      if (y < 4) y = b.bottom - st.top + 8;
-      x = Math.max(4, Math.min(st.width - mw - 4, x));
-      Object.assign(menu.style, { left: x + 'px', top: y + 'px' });
+      let x, y;
+      if (drop) {
+        x = b.left; if (x + mw > VW - 4) x = b.right - mw;
+        y = b.bottom + (list ? 2 : 6); if (y + mh > VH - 4 && b.top - mh - 2 >= 4) y = b.top - mh - (list ? 2 : 6);
+      } else {
+        const st = stage.getBoundingClientRect();
+        x = b.left + b.width / 2 - mw / 2; y = b.top - mh - 8;
+        if (y < st.top + 4) y = b.bottom + 8;
+        x = Math.max(st.left + 4, Math.min(st.right - mw - 4, x));
+      }
+      x = Math.max(4, Math.min(VW - mw - 4, x)); y = Math.max(4, Math.min(VH - mh - 4, y));
+      Object.assign(menu.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px' });
+      anchor.setAttribute('aria-expanded', 'true');
     }
     // « ＋ Add » of the list of the signals: the voltage and the current of each element (the three of a three-phase one)
     function addMenu(anchor) {
@@ -1165,9 +1198,15 @@
         prow.appendChild(seg);
         const M = app.pw ? phModel(s) : null;
         if (M && M.items.length) {
-          const sb = K(btn((spin.on ? '❚❚ ' : '▶ ') + esc(t('pv_spin')), () => spinSet(!spin.on), 'sw-log sw-spin' + (spin.on ? ' on' : '')), 'spin');
-          sb.title = tp('pv_spin_tip'); sb.hidden = s.pm === 't';
+          // (play and pause in one button, then stop: paused, the phasors, the dots and the line of the instant stay
+          // where they are, to be read; stopped, the drawing at rest comes back)
+          const sb = K(btn(spinLabel(), () => spinSet(spin.run ? 'pause' : 'play'), 'sw-log sw-spin' + (spin.run ? ' on' : '')), 'spin');
+          sb.title = tp(spin.run ? 'pv_pause_tip' : 'pv_spin_tip'); sb.hidden = s.pm === 't';
           prow.appendChild(sb);
+          const st = K(btn('■ ' + esc(t('pv_stop')), () => spinSet('stop'), 'sw-log sw-spin sw-stop'), 'stop');
+          // (always in its place, off while nothing turns: the row does not change under the pointer)
+          st.title = tp('pv_stop_tip'); st.hidden = s.pm === 't'; st.disabled = !spin.on;
+          prow.appendChild(st);
         }
         // (the angles: shown or not — the arcs φ and the angle of each phasor in the list — and, when they are, counted
         // from what. Franco, 30/12/2026, of « Ángulos φ · 0° en »: « no se entiende »; his words are on the controls)
@@ -1183,8 +1222,8 @@
           rf.appendChild(document.createTextNode(tp('pv_ref') + ' '));
           // (a menu of the app, not the list of the browser: the names keep their subscripts)
           const cur = M.ref == null ? null : M.items.find((it) => it.idx === M.ref);
-          const rb = K(btn((cur ? sub(cur.name) : esc(tp('pv_ref_src'))) + ' <span class="sw-car">▾</span>', () => refMenu(rb), 'sw-refb'), 'pr');
-          rb.title = tp('pv_ref_tip');
+          const rb = K(btn('<span class="sw-refn">' + (cur ? sub(cur.name) : M.src ? sub(M.src.name) : '—') + '</span> <span class="sw-car">▾</span>', () => refMenu(rb), 'sw-refb'), 'pr');
+          rb.title = tp('pv_ref_tip'); rb.setAttribute('aria-haspopup', 'listbox');
           rf.appendChild(rb);
           prow.appendChild(rf);
         }
@@ -1245,11 +1284,24 @@
       if (!s || !app.pw) return;
       const M = phModel(s);
       if (!M) return;
-      const pick = (k) => () => { closeMenu(); setView((q) => { q.ys.forEach((y, j) => { if (k != null && j === k) y.r = 1; else delete y.r; }); }); };
+      if (!menu.hidden && menuOf === anchor) { closeMenu(); return; }
+      const pick = (k, src) => () => { closeMenu(); setView((q) => { q.ys.forEach((y, j) => { if (k != null && j === k) y.r = 1; else delete y.r; }); if (src) q.rs = src; else delete q.rs; }); };
       menu.innerHTML = '';
-      menu.appendChild(btn(esc(tp('pv_ref_src')), pick(null), M.ref == null ? 'on' : ''));
-      for (const it of M.items) if (it.rms > 1e-12) menu.appendChild(btn(sub(it.name), pick(it.idx), M.ref === it.idx ? 'on' : ''));
-      placeMenu(anchor);
+      // (a list that drops from its button: one choice a line, the present one ticked; the sources of the sheet
+      // first, each by its name, then the other phasors of the plot)
+      const line = (html, fn, on, color) => { const b = btn('<i class="sw-tick">' + (on ? '✓' : '') + '</i>' + '<span>' + html + '</span>' + (color ? '<i class="sw" style="background:' + color + '"></i>' : ''), fn, on ? 'on' : ''); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(!!on)); return b; };
+      const sc = el('div', 'swmenu-sc'); sc.setAttribute('role', 'listbox');
+      const srcs = refSources(), cur = M.ref == null ? null : M.items.find((it) => it.idx === M.ref);
+      const colOf = (name) => { const it = M.items.find((q) => q.name === name); return it && s.ys[it.idx] ? yCol(s.ys[it.idx]) : ''; };
+      if (srcs.length) sc.appendChild(el('div', 'swmenu-t', esc(tp('pv_ref_srcs'))));
+      for (const q of srcs) sc.appendChild(line(sub(q.name), pick(null, q.id), cur ? cur.name === q.name : !!(M.src && M.src.id === q.id), colOf(q.name)));
+      const others = M.items.filter((it) => it.rms > 1e-12 && !srcs.some((q) => q.name === it.name));
+      if (others.length) sc.appendChild(el('div', 'swmenu-t', esc(tp('pv_ref_sigs'))));
+      for (const it of others) sc.appendChild(line(sub(it.name), pick(it.idx), M.ref === it.idx, s.ys[it.idx] ? yCol(s.ys[it.idx]) : ''));
+      menu.appendChild(sc);
+      placeMenu(anchor, true);
+      const first = menu.querySelector('.on') || menu.querySelector('button');
+      if (first && !matchMedia('(pointer:coarse)').matches) first.focus({ preventScroll: true });
     }
     // the triangles of what: null (every load), ids of elements that are still there, or 'ab'
     function triOf(s) {
@@ -1806,7 +1858,11 @@
     }
     /* ---------- the phasors and the triangles of an electrotechnics sheet (js/pview.js) ---------- */
     const phEntries = (s) => s.ys.map((y) => ({ cv: curve(y, app.circuit, app.net), color: yCol(y), thin: thinOf(y), id: [y.n, y.id, y.q, y.wi].join('/') }));
-    const phModel = (s) => { const k = s.ys.findIndex(y => y.r); return DCS.pview.model(app, phEntries(s), { ref: k < 0 ? null : k }); };
+    // (the sources of the sheet, each with the voltage that can be the reference 0°: its own, the first of a
+    // three-phase one)
+    const refSources = () => app.circuit.comps.filter((c) => c.type === 'acv' || c.type === 'src3').map((c) => { const cv = curve({ id: c.id, q: c.type === 'src3' ? 'V1' : 'v' }, app.circuit, app.net); return cv ? { id: c.id, name: cv.name, cv } : null; }).filter(Boolean);
+    const refSource = (s) => { const L = refSources(); return L.find((q) => q.id === s.rs) || L[0] || null; };
+    const phModel = (s) => { const k = s.ys.findIndex(y => y.r); return DCS.pview.model(app, phEntries(s), { ref: k < 0 ? null : k, src: k < 0 ? refSource(s) : null }); };
     let phDrawn = null;
     function drawPh(on) {
       const s = sw(), to = on || pcv;
@@ -1814,7 +1870,7 @@
       if (!app.pw) { DCS.pview.message(to, tp('pw_none')); return null; }
       const M = phModel(s);
       if (!M || !M.items.some(it => it.rms > 1e-12)) { DCS.pview.message(to, tp(s.ys.length ? 'pv_ph_none' : 'pv_empty_p')); return null; }
-      const d = DCS.pview.drawPhasors(to, M, { topo: s.pm === 't', phi: !s.pn, cos: !!C.wave.cos, spin: spin.on && !on && s.pm !== 't' ? spin.a : null, tr: { circle: tp('pv_circle'), div: tp('pv_div') } });
+      const d = DCS.pview.drawPhasors(to, M, { topo: s.pm === 't', phi: !s.pn, cos: !!C.wave.cos, spin: spin.on && !on && s.pm !== 't' ? spinAngle() : null, tr: { circle: tp('pv_circle'), div: tp('pv_div') } });
       if (!on) phDrawn = d;
       return M;
     }
@@ -1832,25 +1888,52 @@
     }
     /* « Turn »: the phasors turn at ω, slowed down (a turn in six seconds), and a line on the curves marks the
      * instant: the height of a phasor is the value of its curve there. */
-    const spin = { on: false, x: 0, a: 0, raf: 0, last: 0 };
+    // (on: an instant is shown — the phasors turned to it, a dot on each tip and on each curve, a line on the curves;
+    // run: it moves. Paused is on without run: the picture is frozen, to compare the curves and the phasors.
+    // Franco, 30/12/2026: « se debería poder hacer pause, y play y stop. de este modo, el usuario puede congelar la
+    // imagen y analizar la relación entre las señales temporales y los fasores »)
+    const spin = { on: false, run: false, x: 0, raf: 0, last: 0 };
+    const spinSpan = () => { const T = app.pw ? app.pw.T : 0; return tdata && tdata.span > 0 ? tdata.span : 2 * T; };
+    const spinAngle = () => { const T = app.pw ? app.pw.T : 0; return T > 0 ? 2 * Math.PI * ((tdata ? tdata.t0 : 0) + spin.x - app.pw.tab[0].t) / T : 0; };
+    // (the two names of the button, one over the other, the one in use seen: it is as wide for « Rotate » as for
+    // « Pause », and the row does not move when it changes)
+    const spinLabel = () => '<span class="sw-two"><span' + (spin.run ? ' hidden' : '') + '>▶ ' + esc(t('pv_spin')) + '</span><span' + (spin.run ? '' : ' hidden') + '>❚❚ ' + esc(t('pv_pause')) + '</span></span>';
     function spinStep(ts) {
       spin.raf = 0;
       const s = sw(), T = app.pw ? app.pw.T : 0;
-      if (!spin.on || !s || win.hidden || ppane.hidden || !(T > 0) || s.pm === 't') { spinSet(false); return; }
-      const sp = tdata && tdata.span > 0 ? tdata.span : 2 * T, t0 = tdata ? tdata.t0 : 0;
+      if (!spin.run) return;
+      if (!spin.on || !s || win.hidden || ppane.hidden || !(T > 0) || s.pm === 't') { spinSet('stop'); return; }
       const dt = spin.last ? Math.min(0.1, (ts - spin.last) / 1000) : 0;
       spin.last = ts;
-      spin.x = (spin.x + dt * T / 6) % sp;
-      spin.a = 2 * Math.PI * (t0 + spin.x - app.pw.tab[0].t) / T;
+      spin.x = (spin.x + dt * T / 6) % spinSpan();
       drawPh();
       if (!tpane.hidden) drawTime();
       spin.raf = requestAnimationFrame(spinStep);
     }
-    function spinSet(on) {
-      spin.on = !!on; spin.last = 0;
-      const b = prow.querySelector('.sw-spin');
-      if (b) { b.classList.toggle('on', spin.on); b.innerHTML = (spin.on ? '❚❚ ' : '▶ ') + esc(t('pv_spin')); }
-      if (spin.on) { if (!spin.raf) spin.raf = requestAnimationFrame(spinStep); } else { if (spin.raf) cancelAnimationFrame(spin.raf); spin.raf = 0; draw(); }
+    // 'play' (on from where it was), 'pause' (the instant stays), 'stop' (back to the drawing at rest)
+    function spinSet(mode) {
+      if (mode === true) mode = 'play'; else if (!mode) mode = 'stop';
+      const was = spin.on;
+      spin.on = mode !== 'stop'; spin.run = mode === 'play'; spin.last = 0;
+      if (!spin.on) spin.x = 0;
+      // (from rest: from the instant of the drawing at rest, where the phasor of the reference lies at 0°)
+      else if (!was) {
+        const s0 = sw(), M = s0 && app.pw ? phModel(s0) : null, T = app.pw ? app.pw.T : 0;
+        if (M && T > 0) { const f = (-M.rot / 360 - ((tdata ? tdata.t0 : 0) - app.pw.tab[0].t) / T) % 1; spin.x = ((f + 1) % 1) * T; }
+      }
+      const b = prow.querySelector('.sw-spin:not(.sw-stop)'), st = prow.querySelector('.sw-stop');
+      if (b) { b.classList.toggle('on', spin.run); b.innerHTML = spinLabel(); b.title = tp(spin.run ? 'pv_pause_tip' : 'pv_spin_tip'); }
+      if (st) st.disabled = !spin.on;
+      if (spin.raf) cancelAnimationFrame(spin.raf);
+      spin.raf = 0;
+      if (spin.run) spin.raf = requestAnimationFrame(spinStep); else draw();
+    }
+    // (an instant pointed at on the curves while the phasors turn or wait: they go there and wait)
+    function spinAt(x) {
+      if (!spin.on || !(x >= 0)) return false;
+      spin.x = Math.max(0, Math.min(spinSpan() * 0.999999, x));
+      spinSet('pause');
+      return true;
     }
     // nothing to plot: a few words in the middle
     function message(cv, text) {
@@ -2390,8 +2473,13 @@
           // a tap: the values under the finger, which stay; a second one at once: back to the whole page
           const t = performance.now();
           if (t - lastTap < 300) { lastTap = 0; tzReset(); tzNoHover(); tzRedraw(); }
-          else { lastTap = t; tzHover(q, G.p0); }
-        } else if (!G.touch && p) tzHover(q, p);
+          else { lastTap = t; const m = tzGeo(q, G.win); if (m && spin.on && !ppane.hidden) spinAt(m.x(G.p0[0])); tzHover(q, G.p0); }
+        } else if (!G.touch && p) {
+          // (a click, the phasors turning or paused: the instant goes there, and waits)
+          const m = tzGeo(q, G.win);
+          if (m && !G.moved && G.mode === 'zoom' && spin.on && !ppane.hidden) spinAt(m.x(G.p0[0]));
+          tzHover(q, p);
+        }
       };
       cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
       cv.addEventListener('pointerleave', (e) => { if (!g && e.pointerType !== 'touch' && viewsOn()) tzNoHover(); });
@@ -2580,7 +2668,7 @@
       app.commit();
     }
 
-    return { update, fromSelection, canMeasure, pick, probes, stopPick, flipWire, win, openView, refIds, phHits: () => (phDrawn && phDrawn.hits) || [], timeWins: () => tps.filter((q) => !q.pane.hidden && q.spec).map((q) => ({ unit: q.unit, win: q.spec.win, hover: tz.hover })), get spec() { return spec; }, get phasors() { const s = sw(); return s && app.pw ? phModel(s) : null; }, get views() { return pvOf(sw()); } };   // (spec: the transfer plot drawn, for the tests)
+    return { update, fromSelection, canMeasure, pick, probes, stopPick, flipWire, win, openView, refIds, phHits: () => (phDrawn && phDrawn.hits) || [], spinState: () => ({ on: spin.on, run: spin.run, x: spin.x, t: (tdata ? tdata.t0 : 0) + spin.x, angle: spinAngle() }), timeWins: () => tps.filter((q) => !q.pane.hidden && q.spec).map((q) => ({ unit: q.unit, win: q.spec.win, hover: tz.hover })), get spec() { return spec; }, get phasors() { const s = sw(); return s && app.pw ? phModel(s) : null; }, get views() { return pvOf(sw()); } };   // (spec: the transfer plot drawn, for the tests)
   }
 
   DCS.sweep = { init, params, quantities, cval, curve, phaseOf, run, runAll, runTime, timeSpan, defRange, defFamily, paramName, measureOf, stateName };
