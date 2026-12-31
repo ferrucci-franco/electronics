@@ -79,4 +79,9 @@
 @container cv (max-width:660px){ .ctx .lb{display:none} .ctx button{flex:none} }
 @container cv (max-width:520px){ .ctx:has([data-sub]){gap:3px} .ctx:has([data-sub]) button{min-width:32px; padding:6px 5px} }   /* a phone on its side: one row */
 /* a phone held upright: signs alone, on two rows when they do not fit in one */
-@container cv (max-width:440px){ .ctx{flex-wrap:wrap; justify-content:center} .ctx .ls{display:none} .ctx button{min-width:36px; padding:7px 6px} .ctx [data-ctx=paste]{padding:7px 10px} }
+@container cv (max-width:440px){ .ctx:has([data-sub]){flex-wrap:wrap; justify-content:center} .ctx .ls{display:none} .ctx button{min-width:36px; padding:7px 6px} .ctx [data-ctx=paste]{padding:7px 10px} }
+/* the smallest phones: one row for several blocks (« Dupliquer » goes: « Copier » does it), and what was just pasted is read before the bar comes back */
+@container cv (max-width:330px){ .ctx{gap:3px; padding:3px} .ctx button{min-width:32px; padding:7px 5px} .ctx [data-ctx=dup]:not(:nth-last-child(2)){display:none} }
+@container cv (max-width:440px) and (max-height:340px){ .pastechip:not([hidden]) ~ .ctx, .ctx:has(~ .pastechip:not([hidden])){display:none !important} }
+/* (two bars above the diagram of a small phone: no room for the three zoom buttons under « Gráficas »; two fingers zoom) */
+@container cv (max-height:172px){ .zoomb{display:none} }
