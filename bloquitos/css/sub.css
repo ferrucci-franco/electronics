@@ -27,7 +27,7 @@
 .sbord{font-size:13.5px} .sbord p{margin:0 0 6px}
 .sbord ol{margin:0; padding:0; list-style-position:inside; border:1px solid var(--line)} .sbord li{padding:6px 10px} .sbord li + li{border-top:1px solid var(--line)}
 .sbord li.on{background:var(--accent-soft); box-shadow:inset 4px 0 0 var(--accent); font-weight:700}
-.sbname{display:flex; align-items:flex-start; gap:8px} .sbname textarea.fld{flex:1 1 0; width:auto; resize:none; line-height:1.4; overflow:hidden} .sbname .btn{flex:none; min-height:36px}
+textarea.fld[data-subname]{resize:none; line-height:1.4; overflow:hidden}
 
 /* what was just pasted */
 .pastechip{position:absolute; right:8px; top:8px; width:fit-content; max-width:min(620px, 100% - 340px); z-index:4; display:flex; align-items:center; gap:10px; padding:6px 6px 6px 13px; background:var(--panel); color:var(--fg); border:1.5px solid var(--accent); box-shadow:var(--shadow); font-size:13.5px; line-height:1.35}

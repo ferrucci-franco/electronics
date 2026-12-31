@@ -384,8 +384,15 @@
   // The panel
   // ---------------------------------------------------------------------------------------------------
   const portName = (s) => String(s || '').trim().replace(/\s+/g, '_').replace(/[/:]/g, '');
-  /** The name of a box: over as many lines as one likes (Enter, or the button) */
-  const boxName = (b) => { const l = b.nl && BQ.sub.lines(b).length > 1 ? BQ.sub.lines(b).join('\n') : b.name || ''; return `<div class="bsig"><div class="f"><label>${esc(t('sb_name'))}</label><div class="sbname"><textarea class="fld" data-k="sub-name" data-subname="1" rows="${l.split('\n').length}" spellcheck="false" autocapitalize="off" autocomplete="off">${esc(l)}</textarea><button type="button" class="btn sm" data-sub="newline" title="${esc(t('sb_newline_tip'))}">↵ ${esc(t('sb_newline'))}</button></div></div></div>`; };
+  /** The name of a box: on one line, or on several once the box under it is ticked (Enter then goes to the next line).
+   *  « multi »: the box whose name is allowed several lines and has only one so far. */
+  let multi = null;
+  const cutName = (b) => !!b.nl && X.lines(b).length > 1;
+  const boxName = (b) => {
+    const on = multi === b.id || cutName(b), l = cutName(b) ? X.lines(b).join('\n') : b.name || '', at = 'class="fld" data-k="sub-name" data-subname="1" spellcheck="false" autocapitalize="off" autocomplete="off"';
+    return `<div class="bsig"><div class="f"><label>${esc(t('sb_name'))}</label>${on ? `<textarea ${at} rows="${l.split('\n').length}">${esc(l)}</textarea>` : `<input ${at} value="${esc(l)}">`}</div>
+      <label class="chk row sbmulti"><input type="checkbox" data-k="sub-multi" data-submulti="1"${on ? ' checked' : ''}><span>${esc(t('sb_multi'))}${on ? `<small>${esc(t('sb_multi_tip'))}</small>` : ''}</span></label></div>`;
+  };
   const nameField = (b, key) => `<div class="bsig"><div class="f"><label>${esc(t(key))}</label><input class="fld" data-k="sub-name" data-subname="1" value="${esc(b.name || '')}" spellcheck="false" autocapitalize="off" autocomplete="off"></div></div>`;
   const portEd = (b, key) => {
     const L = X.ports(S().model, b.type), i = L.indexOf(b);
@@ -484,7 +491,6 @@
     enter: () => app().enter(sel().id),
     break: () => breakIt(sel()), breakin: () => breakIt(X.boxAt(S().root, S().path)),
     relink: () => { const b = sel(), k = kin(b).def; app().edit(t('sb_relink0'), () => { b.def = k; }, null, { hard: true }); },
-    newline: () => { const e = document.querySelector('[data-subname]'); e.focus(); e.setRangeText('\n', e.selectionStart, e.selectionEnd, 'end'); e.dispatchEvent(new Event('input', { bubbles: true })); },
     turnon: () => app().edit(t('ctx_on'), () => { delete sel().off; }, null, { hard: true }),
     portup: () => movePort(-1), portdown: () => movePort(1),
     tolib: () => saveWindow(sel().def), dosave: doSave,
@@ -525,12 +531,22 @@
       if (b.type !== 'sub') { b.name = portName(v); return; }
       b.name = X.oneLine(v.replace(/[·]/g, ' '));
       if (/\S\s*\n/.test(v)) b.nl = v.replace(/[·]/g, ' '); else delete b.nl;
+      if (e.target.rows) multi = b.id;
     }, 'sn:' + b.id);
     if (e.target.rows) e.target.rows = v.split('\n').length;
     return true;
   });
   // (two ports, or two boxes, of the same name: the second one gets a number once the name is written)
   panel.on('change', (e) => {
+    if (e.target.dataset.submulti) {
+      const b = sel(), on = e.target.checked;
+      if (!b) return true;
+      multi = on ? b.id : null;
+      if (!on && cutName(b)) app().edit(t('sb_name'), () => { delete b.nl; }, null, { hard: true }); else app().refresh();
+      const f = document.querySelector('[data-subname]');
+      if (on && f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+      return true;
+    }
     if (!e.target.dataset.subname) return false;
     const b = sel(), same = b && S().model.blocks.filter((q) => q !== b && (b.type === 'sub' ? q.type !== 'inp' && q.type !== 'outp' : q.type === b.type)).map((q) => q.name);
     if (b && (!b.name || same.includes(b.name))) app().edit(t('sb_name'), () => { b.name = X.uniq(b.name || (b.type === 'sub' ? X.defOf(b).name : b.type === 'inp' ? 'u' : 'y'), new Set(same)); }, 'sn:' + b.id, { hard: true });

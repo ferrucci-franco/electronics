@@ -23,7 +23,8 @@
     for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value && !(a === act && at.name === 'value')) a.setAttribute(at.name, at.value);
     const tag = a.tagName;
     if (tag === 'INPUT') {
-      if (a !== act) { if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.hasAttribute('checked'); else { const v = b.getAttribute('value'); if (v != null && a.value !== v) a.value = v; } }
+      if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.hasAttribute('checked');       // (in focus too: « undo » right after a tick)
+      else if (a !== act) { const v = b.getAttribute('value'); if (v != null && a.value !== v) a.value = v; }
       return;
     }
     if (tag === 'TEXTAREA') { if (!a.dataset.edta && a !== act && a.value !== b.value) a.value = b.value; return; }
