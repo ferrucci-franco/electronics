@@ -1,5 +1,5 @@
 /* Named parameters: the text of the Paramètres tab is the model (cahier §6).
- *     nom = valeur [unité]   % commentaire          A = [0 1; -k/m -c/m]          % titre de section
+ *     nom = valeur [unité]   % commentaire          A = [0, 1; -k/m, -c/m]          % titre de section
  * Lines may come in any order (as in a spreadsheet); a cycle is an error. A unit after a number gives its
  * magnitude (the value is kept in SI); after a computed value it is checked against the deduced dimension.
  * build(text) -> { Ls: lines, defs: Map name -> line, vals: Map name -> value, nErr, nWarn } where a value is

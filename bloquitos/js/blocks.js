@@ -481,7 +481,7 @@
       default: throw ssNL('matrix', n);
     }
   }
-  const matText = (M) => '[' + M.map((r) => r.map(elemText).join(' ')).join('; ') + ']';
+  const matText = (M) => '[' + M.map((r) => r.map(elemText).join(', ')).join('; ') + ']';
   /** The four matrices of the system written by equations.
    *  → { ok: true, lin, names } or { ok: false, why, eq, part } (why: 'errors', 'noinput', 'affine', 'product',
    *  'division', 'power', 'function', 'logic', 'time', 'matrix'; eq: the line at fault; part: the piece of it). */
@@ -577,11 +577,12 @@
   // ---------------------------------------------------------------------------------------------------
   // Transfer function / differential equation of order n: one list of coefficients for each side
   // ---------------------------------------------------------------------------------------------------
-  /** « 1 0.4 1 », « [m c k] », « m, c, k »: coefficients, highest order first. → { asts, v (numbers, with vals), err } */
+  /** « 1, 0.4, 1 », « [m, c, k] », « m c k »: coefficients, highest order first. → { asts, v (numbers, with vals), err } */
   function coefList(text, vals) {
     let s = String(text == null ? '' : text).trim();
     if (s.startsWith('[') && s.endsWith(']')) s = s.slice(1, -1);
-    s = s.replace(/[,;]/g, ' ').trim();
+    s = s.replace(/;/g, ',').trim();                       // (one row; the commas stay: « m, a - b, k », « max(a, b) c »)
+    if (!s.replace(/,/g, '').trim()) s = '';
     if (!s) return { asts: [], v: [], err: { code: 'tfempty', args: [] } };
     let ast;
     try { ast = E.parse('[' + s + ']'); } catch (ex) { return { asts: [], v: [], err: { code: ex.code || 'syntax', args: ex.args || [] } }; }
@@ -1080,7 +1081,7 @@
       },
     },
     ss: {
-      fam: 'cont', p: { mode: 'nl', in: 'u', out: 'x', nl: "x' = v\nv' = (u - c*v - k*x)/m\nx(0) = 0\nv(0) = 0", lin: 'A  = [0 1; -k/m -c/m]\nB  = [0; 1/m]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]' },
+      fam: 'cont', p: { mode: 'nl', in: 'u', out: 'x', nl: "x' = v\nv' = (u - c*v - k*x)/m\nx(0) = 0\nv(0) = 0", lin: 'A  = [0, 1; -k/m, -c/m]\nB  = [0; 1/m]\nC  = [1, 0]\nD  = 0\nx0 = [0; 0]' },
       nin: (b) => ssShape(b).nin, nout: (b) => ssShape(b).nout,
       ins: (b) => (b.p.mode === 'lin' ? Array.from({ length: ssShape(b).nin }, (_, i) => (ssShape(b).nin > 1 ? 'u' + (i + 1) : 'u')) : ssShape(b).R.inputs),
       outs: (b) => (b.p.mode === 'lin' ? Array.from({ length: ssShape(b).nout }, (_, i) => (ssShape(b).nout > 1 ? 'y' + (i + 1) : 'y')) : ssShape(b).R.outputs),
@@ -1105,7 +1106,7 @@
         };
       },
     },
-    tf: { fam: 'cont', p: { num: '1', den: '1 0.4 1', ic: '' }, nin: one, nout: one, sim: tfSim },
+    tf: { fam: 'cont', p: { num: '1', den: '1, 0.4, 1', ic: '' }, nin: one, nout: one, sim: tfSim },
     tdelay: { fam: 'cont', p: { tau: '1', y0: '0' }, nin: one, nout: one, sim: tdelaySim },
     // ---- sampled blocks: they change only at the instants k·Ts (Ts: one period for the whole diagram)
     delay: { fam: 'disc', p: { n: '1', y0: '0' }, nin: one, nout: one, sim: (b, cx) => delaySim(b, cx, 1) },
@@ -1143,7 +1144,7 @@
       },
     },
     table: {
-      fam: 'nl', p: { pts: '-2 -1; -1 -0.8; 0 0; 1 0.8; 2 1', extrap: 'const' }, nin: one, nout: one,
+      fam: 'nl', p: { pts: '-2, -1; -1, -0.8; 0, 0; 1, 0.8; 2, 1', extrap: 'const' }, nin: one, nout: one,
       chr: (b, cx) => { const r = tablePoints(b, cx.vals, cx.sc); if (r.err) { cx.err(r.err.code, r.err.args, 'pts'); return { f: () => 0, kinks: [] }; } return { f: tableFn(r.pts, b.p.extrap), kinks: r.pts.map((p) => p[0]), pts: r.pts }; },
       sim: (b, cx) => {
         const i = cx.inp(0), o = cx.outp(0), y = cx.y, r = tablePoints(b, cx.vals, cx.sc);

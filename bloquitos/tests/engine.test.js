@@ -46,6 +46,14 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   truthy('matrix 2x2', M.r === 2 && M.c === 2 && M.m[1][0] === -20 && M.m[1][1] === -2);
   const M2 = ev('[1 -2]', {}), M3 = ev('[1 - 2]', {});
   truthy('matrix [1 -2] has two elements', M2.c === 2); truthy('matrix [1 - 2] has one', M3.c === 1 && M3.m[0][0] === -1);
+  { // commas between the columns: the spaces of an expression do not make another one
+    const V = { a: { s: 5, d: E.D0 }, b: { s: 2, d: E.D0 }, c: { s: 7, d: E.D0 } }, is = (src, w) => { let m; try { m = ev(src, V).m; } catch (e) { m = e.code; } truthy('matrix ' + src, JSON.stringify(m) === JSON.stringify(w)); };
+    is('[a -b, c]', [[3, 7]]); is('[a - b, c]', [[3, 7]]); is('[c, a -b]', [[7, 3]]); is('[c, a +b, -b]', [[7, 7, -2]]); is('[a, -b]', [[5, -2]]);
+    is('[sqrt (4) -b, c; c, a -b]', [[0, 7], [7, 3]]); is('[(a -b), max(a, b) -b]', [[3, 3]]); is('[0, 1; -a/b, -c/b]', [[0, 1], [-2.5, -3.5]]);
+    is('[a -b]', [[5, -2]]); is('[a -b; c -a]', [[5, -2], [7, -5]]); is('[max(a, b) -b]', [[5, -2]]); is('[1 2, 3]', [[1, 2, 3]]);   // (no comma between columns: as before)
+    const co = (s) => { const r = BQ.blocks.coefList(s, new Map(Object.entries(V))); return r.err ? r.err.code : r.v.join(' '); };
+    for (const [s, w] of [['a -b, c', '3 7'], ['a, b, c', '5 2 7'], ['[a, b, c]', '5 2 7'], ['a b c', '5 2 7'], ['a -b c', '5 -2 7'], ['a; b; c', '5 2 7'], ['max(a, b), c', '5 7'], [' , ', 'tfempty']]) truthy('coefficients « ' + s + ' »', co(s) === w);
+  }
   const P = ev("[1 2; 3 4]*[1; 1]", {}); truthy('matrix product', P.m[0][0] === 3 && P.m[1][0] === 7);
   const T = ev("[1 2; 3 4]'", {}); truthy('transpose', T.m[0][1] === 3);
   let code = ''; try { ev('[1 2; 3]', {}); } catch (e) { code = e.code; } truthy('ragged matrix is an error', code === 'matrow');

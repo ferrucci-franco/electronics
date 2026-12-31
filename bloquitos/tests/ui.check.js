@@ -770,7 +770,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const ss0 = await ssP(), end0 = await ssEnd();
   await pg.click('#pbody [data-bpo="mode:lin"]'); await wait(400);
   const ss1 = await ssP();
-  ok('« Système linéaire » on linear equations shows the matrices of THOSE equations, parameters by name', ss1.mode === 'lin' && ss1.lin === 'A  = [0 1; -k/m -c/m]\nB  = [0; 1/m]\nC  = [1 0; 0 1]\nD  = 0\nx0 = [0; 0]' && await pg.locator('#pbody .ssask').count() === 0, ss1.lin);
+  ok('« Système linéaire » on linear equations shows the matrices of THOSE equations, parameters by name', ss1.mode === 'lin' && ss1.lin === 'A  = [0, 1; -k/m, -c/m]\nB  = [0; 1/m]\nC  = [1, 0; 0, 1]\nD  = 0\nx0 = [0; 0]' && await pg.locator('#pbody .ssask').count() === 0, ss1.lin);
   ok('the block still gives the same curves, and keeps its wires', JSON.stringify(await ssEnd()) === JSON.stringify(end0) && end0.length === 2 && await ev(() => { const b = BQ.app.selBlock(); return BQ.app.S.model.wires.filter((w) => w.to[0] === b.id || w.from[0] === b.id).length > 0 && BQ.app.run.errors.length === 0; }), [end0, await ssEnd()]);
   await pg.click('#pbody [data-bpo="mode:nl"]'); await wait(400);
   ok('back to « Équations » without touching the matrices: the equations as they were typed', await ev((p0) => { const p = BQ.app.selBlock().p; return p.mode === 'nl' && p.nl === p0.nl && p.in === p0.in && p.out === p0.out; }, ss0));

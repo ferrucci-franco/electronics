@@ -92,7 +92,7 @@
     ]);
     const u = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'F0' }, 40, 150, { name: 'F', unit: 'N' });
     const a = B('ss', { mode: 'nl', in: 'F', out: 'x, v', nl: "x' = v\nv' = (F - c*v - k*x)/m\nx(0) = 0 [m]\nv(0) = 0 [m/s]" }, 200, 60);
-    const b = B('ss', { mode: 'lin', lin: 'A  = [0 1; -k/m -c/m]\nB  = [0; 1/m]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]' }, 200, 230);
+    const b = B('ss', { mode: 'lin', lin: 'A  = [0, 1; -k/m, -c/m]\nB  = [0; 1/m]\nC  = [1, 0]\nD  = 0\nx0 = [0; 0]' }, 200, 230);
     W(u, a, 0); W(u, b, 0);
     m.plots[0].sigs = [a.id + ':0', b.id + ':0'];
     m.sim.tEnd = '6';
@@ -324,7 +324,7 @@
       ['k = 40 [N/m]', L('raideur', 'stiffness', 'rigidez')],
     ]);
     const u = B('src', { kind: 'echelon', t0: '0.5', before: '0', after: 'F' }, 40, 80, { name: 'F', unit: 'N' });
-    const h = B('tf', { num: '1', den: 'm c k' }, 180, 70, { name: 'x', unit: 'm' });
+    const h = B('tf', { num: '1', den: 'm, c, k' }, 180, 70, { name: 'x', unit: 'm' });
     const d = B('deriv', { mode: 'exact' }, 420, 80, { name: 'v', unit: 'm/s' });
     W(u, h); W(h, d);
     m.plots[0].sigs = [h.id + ':0', d.id + ':0'];
@@ -335,9 +335,9 @@
       'Todo el esquema del primer ejemplo cabe en un bloque:\n$$ H(s) = \\frac{X(s)}{F(s)} = \\frac{1}{m\\,s^2 + c\\,s + k} $$\nEl bloque siguiente deriva $x$ para dar la velocidad $v = \\dot{x}$. Ya no se accede a los estados internos, pero el esquema se lee de un vistazo.',
     ]);
     T(40, 170, 300, TRY, [
-      '- Sélectionnez le bloc : son dénominateur s\'écrit par ses coefficients, `m c k`.\n- Mettez `c = 0` : deux pôles imaginaires, l\'oscillation ne s\'amortit plus.\n- Comparez avec l\'exemple *Masse – ressort – amortisseur* : les mêmes courbes.',
-      '- Select the block: its denominator is written by its coefficients, `m c k`.\n- Set `c = 0`: two imaginary poles, the oscillation is no longer damped.\n- Compare with the example *Mass – spring – damper*: the same curves.',
-      '- Seleccione el bloque: su denominador se escribe con sus coeficientes, `m c k`.\n- Ponga `c = 0`: dos polos imaginarios, la oscilación ya no se amortigua.\n- Compare con el ejemplo *Masa – resorte – amortiguador*: las mismas curvas.',
+      '- Sélectionnez le bloc : son dénominateur s\'écrit par ses coefficients, `m, c, k`.\n- Mettez `c = 0` : deux pôles imaginaires, l\'oscillation ne s\'amortit plus.\n- Comparez avec l\'exemple *Masse – ressort – amortisseur* : les mêmes courbes.',
+      '- Select the block: its denominator is written by its coefficients, `m, c, k`.\n- Set `c = 0`: two imaginary poles, the oscillation is no longer damped.\n- Compare with the example *Mass – spring – damper*: the same curves.',
+      '- Seleccione el bloque: su denominador se escribe con sus coeficientes, `m, c, k`.\n- Ponga `c = 0`: dos polos imaginarios, la oscilación ya no se amortigua.\n- Compare con el ejemplo *Masa – resorte – amortiguador*: las mismas curvas.',
     ], { open: false });
     return done();
   }
@@ -354,7 +354,7 @@
     const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], name: 'e' });
     const g = B('gain', { k: 'Kp' }, 240, 80);
     const z = B('zoh', {}, 340, 80, { name: 'u' });
-    const h = B('tf', { num: 'K', den: 'τ 1' }, 440, 70, { name: 'y' });
+    const h = B('tf', { num: 'K', den: 'τ, 1' }, 440, 70, { name: 'y' });
     W(r, s, 0); W(s, g); W(g, z); W(z, h); W(h, s, 1);
     m.plots[0].sigs = [r.id + ':0', h.id + ':0', z.id + ':0'];
     m.sim.tEnd = '12'; m.sim.Ts = '0.5';
@@ -382,7 +382,7 @@
     const r = B('src', { kind: 'echelon', t0: '1', before: '0', after: 'r' }, 40, 80, { name: 'r' });
     const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], name: 'e' });
     const g = B('gain', { k: 'Kp' }, 240, 80, { name: 'u' });
-    const h = B('tf', { num: '1', den: 'T 1' }, 340, 70, { name: 'x' });
+    const h = B('tf', { num: '1', den: 'T, 1' }, 340, 70, { name: 'x' });
     const d = B('tdelay', { tau: 'τ', y0: '0' }, 500, 80, { name: 'y' });
     W(r, s, 0); W(s, g); W(g, h); W(h, d); W(d, s, 1);
     m.plots[0].sigs = [r.id + ':0', h.id + ':0', d.id + ':0'];
@@ -470,11 +470,11 @@
     ]);
     const u = B('src', { kind: 'echelon', t0: '0.5', before: '0', after: 'U' }, 40, 80, { name: 'u', unit: 'V' });
     const s = B('sum', { signs: '+-' }, 160, 80, { pos: [180, 270], unit: 'V' });
-    const e = B('tf', { num: '1', den: 'L R' }, 240, 70, { name: 'i', unit: 'A' });
+    const e = B('tf', { num: '1', den: 'L, R' }, 240, 70, { name: 'i', unit: 'A' });
     const k = B('gain', { k: 'K' }, 400, 80, { name: 'Cm', unit: 'N·m' });
     const s2 = B('sum', { signs: '+-' }, 520, 80, { pos: [180, 90], unit: 'N·m' });
     const c = B('src', { kind: 'echelon', t0: '6', before: '0', after: 'Cr' }, 430, 0, { name: 'C', unit: 'N·m' });
-    const g = B('tf', { num: '1', den: 'J f' }, 600, 70, { name: 'Ω', unit: 'rad/s' });
+    const g = B('tf', { num: '1', den: 'J, f' }, 600, 70, { name: 'Ω', unit: 'rad/s' });
     const fb = B('gain', { k: 'K' }, 400, 180, { flip: true, name: 'E', unit: 'V' });
     W(u, s, 0); W(s, e); W(e, k); W(k, s2, 0); W(c, s2, 1); W(s2, g); W(g, fb); W(fb, s, 1);
     m.plots[0].sigs = [g.id + ':0', e.id + ':0'];
@@ -715,7 +715,7 @@
     const u = B('src', { kind: 'sinus', A: '1', f: 'f1', mode: 'f', phi: '0', off: '0', t0: '0' }, 40, 80, { name: L('utile', 'signal', 'señal'), unit: 'V' });
     const n = B('src', { kind: 'sinus', A: '0.3', f: 'f2', mode: 'f', phi: '0', off: '0', t0: '0' }, 40, 180, { name: L('parasite', 'noise', 'ruido'), unit: 'V' });
     const s = B('sum', { signs: '++' }, 170, 80, { pos: [180, 270], name: L('entrée', 'input', 'entrada'), unit: 'V' });
-    const f = B('tf', { num: '1', den: 'τ 1' }, 260, 70, { name: L('sortie', 'output', 'salida'), unit: 'V' });
+    const f = B('tf', { num: '1', den: 'τ, 1' }, 260, 70, { name: L('sortie', 'output', 'salida'), unit: 'V' });
     W(u, s, 0); W(n, s, 1); W(s, f);
     m.plots[0].sigs = [s.id + ':0', f.id + ':0'];
     m.sim.tEnd = '2';
@@ -740,7 +740,7 @@
       ['ω0 = 2*π*f0 [rad/s]', L('pulsation propre', 'natural angular frequency', 'pulsación propia')],
     ]);
     const u = B('src', { kind: 'echelon', t0: '0.05', before: '0', after: '1' }, 40, 80, { name: L('entrée', 'input', 'entrada'), unit: 'V' });
-    const f = B('tf', { num: 'ω0^2', den: '1 ω0/Q ω0^2' }, 170, 70, { name: L('sortie', 'output', 'salida'), unit: 'V' });
+    const f = B('tf', { num: 'ω0^2', den: '1, ω0/Q, ω0^2' }, 170, 70, { name: L('sortie', 'output', 'salida'), unit: 'V' });
     W(u, f);
     m.sweep = { on: true, key: 'Q', mode: 'liste', from: 0.3, to: 5, n: 4, log: true, txt: '0.3 ; 0.7 ; 1.5 ; 5' };
     m.plots[0].sigs = [f.id + ':0'];
@@ -767,7 +767,7 @@
       ['ω0 = 2*π*f0 [rad/s]', L('pulsation du filtre', 'angular frequency of the filter', 'pulsación del filtro')],
     ]);
     const u = B('src', { kind: 'creneau', low: '-1', high: '1', T: '1/f', r: '50', t0: '0' }, 40, 80, { name: L('créneau', 'square', 'cuadrada'), unit: 'V' });
-    const f = B('tf', { num: 'ω0/Q 0', den: '1 ω0/Q ω0^2' }, 170, 70, { name: L('sortie', 'output', 'salida'), unit: 'V' });
+    const f = B('tf', { num: 'ω0/Q, 0', den: '1, ω0/Q, ω0^2' }, 170, 70, { name: L('sortie', 'output', 'salida'), unit: 'V' });
     W(u, f);
     m.plots[0].sigs = [u.id + ':0', f.id + ':0'];
     m.sim.tEnd = '1.5';
@@ -799,7 +799,7 @@
     const u = B('sum', { signs: '++' }, 450, 80, { pos: [180, 270], name: 'u' });
     const s = B('sum', { signs: '++' }, 540, 80, { pos: [180, 90] });
     const p = B('src', { kind: 'echelon', t0: '15', before: '0', after: 'd' }, 440, -10, { name: 'd' });
-    const h = B('tf', { num: '1', den: 'T 1' }, 620, 70, { name: 'y' });
+    const h = B('tf', { num: '1', den: 'T, 1' }, 620, 70, { name: 'y' });
     W(c, e, 0); W(e, kp); W(e, ki); W(ki, it); W(kp, u, 0); W(it, u, 1); W(u, s, 0); W(p, s, 1); W(s, h); W(h, e, 1, 0, { via: [770, 220] });
     T(800, -30, 300, ['Le correcteur', 'The controller', 'El controlador'], [
       'La commande se calcule à partir de l\'erreur $e = r - y$ :\n$$ u = K_p\\,e + K_i \\int_0^t e\\,d\\tau $$\nAvec $K_i = 0$ (P seul) il reste une erreur $\\dfrac{r}{1 + K_p}$ ; l\'intégrale l\'annule, aussi après la perturbation $d$ à $t = 15$ s.',

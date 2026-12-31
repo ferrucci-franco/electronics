@@ -22,13 +22,13 @@ const same = (a, b, tol) => !!a.at && !!b.at && a.n === b.n && a.at.every((row, 
 // ---- from the equations to the matrices
 const MSD = { mode: 'nl', in: 'u', out: 'x', nl: "x' = v\nv' = (u - c*v - k*x)/m\nx(0) = 0\nv(0) = 0" };
 let r = BL.ssToLin(MSD);
-ok('mass-spring-damper: its four matrices, with the parameters by name', r.ok && r.lin === 'A  = [0 1; -k/m -c/m]\nB  = [0; 1/m]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]', r);
+ok('mass-spring-damper: its four matrices, with the parameters by name', r.ok && r.lin === 'A  = [0, 1; -k/m, -c/m]\nB  = [0; 1/m]\nC  = [1, 0]\nD  = 0\nx0 = [0; 0]', r);
 const TWO = { mode: 'nl', in: 'u', out: "x1, v1', F", nl: "F = k*(x2 - x1)\nw = 2*pi*f\nx1' = v1\nv1' = (F - c1*v1 + u)/m1\nx2' = v2\nv2' = -F/m2 - w^2*x2\nx1(0) = 0.1" };
 r = BL.ssToLin(TWO);
-ok('an intermediate value that depends on the states goes into the matrices; one that does not stays a line', r.ok && r.lin.split('\n')[0] === 'w = 2*pi*f' && /^A  = \[0 1 0 0; -k\/m1 -c1\/m1 k\/m1 0; 0 0 0 1; k\/m2 0 \(-k\/m2 - w\^2\) 0\]$/m.test(r.lin), r);
-ok('outputs: a state, a derivative and an intermediate value give the rows of C and D', r.ok && /^C  = \[1 0 0 0; -k\/m1 -c1\/m1 k\/m1 0; -k 0 k 0\]$/m.test(r.lin) && /^D  = \[0; 1\/m1; 0\]$/m.test(r.lin) && /^x0 = \[0\.1; 0; 0; 0\]$/m.test(r.lin), r);
+ok('an intermediate value that depends on the states goes into the matrices; one that does not stays a line', r.ok && r.lin.split('\n')[0] === 'w = 2*pi*f' && /^A  = \[0, 1, 0, 0; -k\/m1, -c1\/m1, k\/m1, 0; 0, 0, 0, 1; k\/m2, 0, \(-k\/m2 - w\^2\), 0\]$/m.test(r.lin), r);
+ok('outputs: a state, a derivative and an intermediate value give the rows of C and D', r.ok && /^C  = \[1, 0, 0, 0; -k\/m1, -c1\/m1, k\/m1, 0; -k, 0, k, 0\]$/m.test(r.lin) && /^D  = \[0; 1\/m1; 0\]$/m.test(r.lin) && /^x0 = \[0\.1; 0; 0; 0\]$/m.test(r.lin), r);
 r = BL.ssToLin({ in: 'u1, u2', out: 'y', nl: "x' = -(a + b)*x + (u1 - u2)/tau\ny = 2*x - u1" });
-ok('two inputs, a direct link to the output: B has two columns, D is not zero', r.ok && r.lin === 'A  = [-(a + b)]\nB  = [1/tau -1/tau]\nC  = [2]\nD  = [-1 0]\nx0 = [0]', r);
+ok('two inputs, a direct link to the output: B has two columns, D is not zero', r.ok && r.lin === 'A  = [-(a + b)]\nB  = [1/tau, -1/tau]\nC  = [2]\nD  = [-1, 0]\nx0 = [0]', r);
 const why = (nl, i, o) => { const q = BL.ssToLin({ nl, in: i == null ? 'u' : i, out: o || 'x' }); return q.ok ? 'ok' : q.why + '|' + (q.eq || '') + '|' + (q.part || ''); };
 ok('a pendulum is not linear: the function is named', why("th' = w\nw' = -g/L*sin(th) + u", 'u', 'th') === "function|w'|sin(th)", why("th' = w\nw' = -g/L*sin(th) + u", 'u', 'th'));
 ok('a product of states is not linear', why("x' = -x*x + u") === "product|x'|-x*x", why("x' = -x*x + u"));

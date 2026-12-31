@@ -99,7 +99,7 @@ The app does not arrange a diagram: you give every `x` and `y`.
 | `integ` | 1 > 1; 2 > 1 with `reset`; 3 > 1 with `reset` and `"rby": "in"` | `x0: "0"`, `lim: false`, `lo: "0"`, `hi: "1"`, `reset: false`, `rby: "f"`, `rv: "0"` | integrator, initial value `x0`. `lim: true` stops the state at `lo` and `hi`. `reset: true` adds an input 1: when it crosses zero upwards the state goes to `rv`, a formula of `x` (its own value just before), `t` and the parameters. With `"rby": "in"` the new value is read on input 2 instead, as it was just before the event: this is how two masses that collide exchange their speeds |
 | `ss` | by its text | `mode`, `in`, `out`, `nl`, `lin` | state equations: see below |
 | `deriv` | 1 > 1 | `mode: "exact"`, `tau: "0.01"` | derivative; `"mode": "filt"` = s/(τs + 1) (avoid: rule 5) |
-| `tf` | 1 > 1 | `num: "1"`, `den: "1 0.4 1"`, `ic: ""` | transfer function, coefficients by decreasing power of s, separated by spaces; parameters allowed. `ic`: initial values y(0), y′(0)… (only when the numerator is a constant; empty = zero) |
+| `tf` | 1 > 1 | `num: "1"`, `den: "1, 0.4, 1"`, `ic: ""` | transfer function, coefficients by decreasing power of s, separated by commas; parameters allowed. `ic`: initial values y(0), y′(0)… (only when the numerator is a constant; empty = zero) |
 | `tdelay` | 1 > 1 | `tau: "1"`, `y0: "0"` | pure delay: y(t) = u(t − tau); `y0` before |
 | `delay` | 1 > 1 | `n: "1"`, `y0: "0"` | z⁻¹: one period `Ts` late; `y0` first |
 | `delayn` | 1 > 1 | `n: "5"`, `y0: "0"` | z⁻ⁿ: n periods `Ts` late |
@@ -110,7 +110,7 @@ The app does not arrange a diagram: you give every `x` and `y`.
 | `abs` | 1 > 1 | — | absolute value |
 | `minmax` | 2 > 1 | `op: "min"` | the smaller of its two inputs (`"op": "max"`: the larger) |
 | `relay` | 1 > 1 | `uh: "1"`, `ul: "-1"`, `yh: "1"`, `yl: "0"`, `init: "low"` | hysteresis: the output is `yh` once u > `uh`, `yl` once u < `ul`; `init`: `low` or `high` |
-| `table` | 1 > 1 | `pts: "-2 -1; -1 -0.8; 0 0; 1 0.8; 2 1"`, `extrap: "const"` | linear interpolation between points `x y; x y; …`; outside: `const` (last value) or `slope` |
+| `table` | 1 > 1 | `pts: "-2, -1; -1, -0.8; 0, 0; 1, 0.8; 2, 1"`, `extrap: "const"` | linear interpolation between points `x, y; x, y; …`; outside: `const` (last value) or `slope` |
 | `fric` | 2 > 1 | `Fc: "1"`, `Fs: "1.5"`, `c: "0"` | dry friction: in0 = speed (straight from an `integ`), in1 = applied force; the output is the friction force |
 | `sub` | those of its interior | — | a box: it holds the diagram `defs[def]`; see « Boxes » below |
 | `inp` | 0 > 1 | — | only inside a box: one of its inputs, called by its `name` |
@@ -224,7 +224,7 @@ The quickest way to write a whole non-linear system. Inputs and outputs are the 
        "nl": "θ' = ω\nω' = -g/L*sin(θ) - b*ω + u\nθ(0) = θ0\nω(0) = 0"}}
 ```
 
-Helper lines are allowed (`q = K*(h1 - h2)`), one equation per line. Linear form: `"mode": "lin"` with `"lin": "A = [0 1; -k/m -c/m]\nB = [0; 1/m]\nC = [1 0]\nD = 0\nx0 = [0; 0]"`.
+Helper lines are allowed (`q = K*(h1 - h2)`), one equation per line. Linear form: `"mode": "lin"` with `"lin": "A = [0, 1; -k/m, -c/m]\nB = [0; 1/m]\nC = [1, 0]\nD = 0\nx0 = [0; 0]"`.
 Prefer separate blocks when the person wants to *see* the loops, `ss` when the equations matter more.
 
 ## Parameters and expressions

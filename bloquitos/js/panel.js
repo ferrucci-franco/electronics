@@ -217,7 +217,7 @@
       <div class="synl">${c('n', 'm')} = 2 ${c('u', '[kg]')}  ${c('c', com)}</div>
       <div class="synx">${row(c('n', 'm'), esc(t('syn_name')))}${row('2', esc(t('syn_value')))}${row(c('u', '[kg]'), esc(t('syn_unit')))}${row(c('c', com), esc(t('syn_com')))}</div>
       <div class="synh">${esc(t('syn_also'))}</div>
-      <div class="synx">${row(c('n', 'ω0') + ' = sqrt(k/m)', esc(t('h_calc')))}${row(c('n', 'A') + ' = [0 1; 2 3]', esc(t('h_matrix')))}${row(c('c', '% ' + t('syn_ex_title')), esc(t('h_title')))}${row(c('n', 'T_amb') + ', ' + c('n', 'x1'), panel.tH('syn_sub', D.nameHTML('T_amb'), D.nameHTML('x1')))}${row('αβ', esc(t('h_greek')))}${row('sqrt, sin…', esc(t('h_fun')))}</div>
+      <div class="synx">${row(c('n', 'ω0') + ' = sqrt(k/m)', esc(t('h_calc')))}${row(c('n', 'A') + ' = [0, 1; 2, 3]', esc(t('h_matrix')))}${row(c('c', '% ' + t('syn_ex_title')), esc(t('h_title')))}${row(c('n', 'T_amb') + ', ' + c('n', 'x1'), panel.tH('syn_sub', D.nameHTML('T_amb'), D.nameHTML('x1')))}${row('αβ', esc(t('h_greek')))}${row('sqrt, sin…', esc(t('h_fun')))}</div>
       <div>${esc(t('h_order'))}${touch ? '' : ' ' + esc(t('h_drag'))}</div>`;
   }
   function infoHTML(run, users, caretLine) {

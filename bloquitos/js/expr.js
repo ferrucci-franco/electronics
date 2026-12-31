@@ -1,5 +1,5 @@
 /* Expressions: one MATLAB-like syntax for the whole app (parameters, Fonction, sources f(t), state equations).
- *   + - * / ^   comparisons (< > <= >= == !=, worth 0 or 1)   && || !   [a b; c d]   '   functions   pi, π, e
+ *   + - * / ^   comparisons (< > <= >= == !=, worth 0 or 1)   && || !   [a, b; c, d]   '   functions   pi, π, e
  * Two ways to use a parsed expression:
  *   - evalStatic(ast, get, warn): a value with its dimension, { s, d } (scalar, SI dimension vector) or
  *     { m, r, c } (matrix); used for the parameters;
@@ -59,7 +59,19 @@
     let p = 0;
     const ctx = ['top'];
     const peek = () => T[p], next = () => T[p++];
+    // a row of a matrix that has a comma (« row, »): its spaces do not separate « [a -b, c] » nor « [sin (x), c] »
     const inMat = () => ctx[ctx.length - 1] === 'mat';
+    const rowCtx = () => {
+      let d = 0;
+      for (let q = p; q < T.length; q++) {
+        const k = T[q].t;
+        if (k === '(' || k === '[') d++;
+        else if (d && (k === ')' || k === ']')) d--;
+        else if (!d && k === ',') return 'row,';
+        else if (!d && (k === ';' || k === ']')) break;
+      }
+      return 'mat';
+    };
     const endPos = () => (T.length ? T[T.length - 1].e : (off || 0));
     const fail = (code, tok, ...a) => { throw err(code, tok ? tok.s : endPos(), tok ? tok.e : endPos() + 1, ...a); };
     const bin = (op, a, b) => ({ k: 'bin', op, a, b, s: a.s, e: b.e });
@@ -75,7 +87,7 @@
       for (;;) {
         const t = peek();
         if (!t || (t.t !== '+' && t.t !== '-')) break;
-        if (inMat() && t.ws && !t.wa) break;                 // « [a -b] »: a new element
+        if (inMat() && t.ws && !t.wa) break;                 // « [a -b] »: a new element (not in « [a -b, c] »)
         next(); a = bin(t.t, a, term());
       }
       return a;
@@ -107,13 +119,13 @@
       }
       if (t.t === '(') { ctx.push('par'); const a = orx(); const c = next(); ctx.pop(); if (!c || c.t !== ')') fail('paren', c || t); a.s = t.s; a.e = c.e; return a; }
       if (t.t === '[') {
-        ctx.push('mat');
+        ctx.push(rowCtx());
         const rows = [[]];
         for (;;) {
           const n = peek();
           if (!n) { ctx.pop(); fail('bracket', t); }
           if (n.t === ']') { next(); break; }
-          if (n.t === ';') { next(); rows.push([]); continue; }
+          if (n.t === ';') { next(); rows.push([]); ctx[ctx.length - 1] = rowCtx(); continue; }
           if (n.t === ',') { next(); continue; }
           rows[rows.length - 1].push(orx());
           const n2 = peek();

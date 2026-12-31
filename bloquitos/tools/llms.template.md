@@ -152,7 +152,7 @@ The quickest way to write a whole non-linear system. Inputs and outputs are the 
        "nl": "θ' = ω\nω' = -g/L*sin(θ) - b*ω + u\nθ(0) = θ0\nω(0) = 0"}}
 ```
 
-Helper lines are allowed (`q = K*(h1 - h2)`), one equation per line. Linear form: `"mode": "lin"` with `"lin": "A = [0 1; -k/m -c/m]\nB = [0; 1/m]\nC = [1 0]\nD = 0\nx0 = [0; 0]"`.
+Helper lines are allowed (`q = K*(h1 - h2)`), one equation per line. Linear form: `"mode": "lin"` with `"lin": "A = [0, 1; -k/m, -c/m]\nB = [0; 1/m]\nC = [1, 0]\nD = 0\nx0 = [0; 0]"`.
 Prefer separate blocks when the person wants to *see* the loops, `ss` when the equations matter more.
 
 ## Parameters and expressions

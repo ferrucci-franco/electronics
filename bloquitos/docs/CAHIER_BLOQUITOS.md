@@ -70,7 +70,7 @@ bloques discretos (fase posterior, con el motor ya preparado: §11.3), barrido d
 | Idiomas | Francés (idioma principal para los estudiantes de la UPF), inglés y español. |
 | Estilo visual | **[M]** El de unditas (tema claro, azul `#2196F3`, oscuro opcional); mecánica responsive de circuit-simulator. |
 | Señales | **[M]** Sin bloques Scope: se guardan todas las señales; tocar un cable → «Tracer dans…». **[D]** Cables escalares en la v1. **[D]** Sin tipo booleano: comparaciones y lógica dan 0 o 1 reales (nada de `BooleanToReal`). |
-| Expresiones | **[D]** Una sola sintaxis, tipo MATLAB, en toda la app (parámetros, bloque Fonction, Équations d'état): `+ - * / ^`, `sin cos tan exp log sqrt abs sign min max`, `pi`, `[a b; c d]`, `'` (traspuesta). Base: el motor de fórmulas de unditas (`expr/`), ampliado a matrices. |
+| Expresiones | **[D]** Una sola sintaxis, tipo MATLAB, en toda la app (parámetros, bloque Fonction, Équations d'état): `+ - * / ^`, `sin cos tan exp log sqrt abs sign min max`, `pi`, `[a, b; c, d]`, `'` (traspuesta). Base: el motor de fórmulas de unditas (`expr/`), ampliado a matrices. |
 | Unidades | **[F]** Biblioteca por dominio con buscador (§7). **[D]** Propagación y verificación de homogeneidad, como aviso (no bloquea la simulación). |
 | Gráficos | **[D]** Plotly 2.x con la skill `plot-interactions` para ejes, gestos y botones de ajuste; lo que se anima en cada cuadro (cursor, punto del estado, flechas) en un canvas superpuesto con la escala de Plotly. |
 | Validación | **[D]** Soluciones analíticas y una solución de referencia de alta precisión calculada en los tests (§13). Sin OpenModelica [F]. |
@@ -249,7 +249,7 @@ graduaciones imantadas que se habían especificado aquí.
 ## 6. Parámetros con nombre (la pestaña Paramètres como «script») **[F]**
 
 - Cada parámetro: **nombre** (`m`, `c`, `k`, `L`, `g`, `A`…), **valor o expresión** (`20`, `2*pi*f`,
-  `[0 1; -k/m -c/m]`), **unidad** (§7), descripción opcional. Se definen una sola vez para todo el diagrama.
+  `[0, 1; -k/m, -c/m]`), **unidad** (§7), descripción opcional. Se definen una sola vez para todo el diagrama.
 - Los bloques usan **expresiones** de esos nombres: ganancia `1/m`, `c`, `k/m`; condición inicial `x0`;
   amplitud `F`. Un número suelto también vale.
 - **Visualización en el bloque**: la expresión si es corta (≤ ~6 caracteres con el ancho estándar: `k`, `1/m`, `c/m`; hasta ~11 con el
@@ -287,7 +287,7 @@ m  = 2    [kg]     % masse
 k  = 40   [N/m]    % raideur
 ω0 = sqrt(k/m) [rad/s]
 ξ  = c/(2*sqrt(k*m))
-A  = [0 1; -k/m -c/m]
+A  = [0, 1; -k/m, -c/m]
 ```
 
 - `nom = valeur [unité]  % commentaire`. La unidad va entre corchetes: sin ellos, en `x0 = 0.1 m` la «m» se
@@ -296,8 +296,10 @@ A  = [0 1; -k/m -c/m]
 - En una línea con un número, o con una expresión sin nombres (`2*pi*50 [rad/s]`), la unidad da la
   magnitud. En una línea calculada, la unidad se verifica (✓) y sirve para mostrar el resultado; si no
   coincide, aviso con corrección, sin bloquear (§7.4).
-- Punto decimal (`2.5`). Matrices como en MATLAB: espacio o coma entre elementos, `;` entre filas;
-  `[a -b]` son dos elementos, `[a - b]` uno solo.
+- Punto decimal (`2.5`). Matrices: coma entre elementos (así están los ejemplos y la ayuda, pedido de Franco
+  del 31/12) y `;` entre filas. El espacio solo también separa, como en MATLAB: `[a -b]` son dos elementos,
+  `[a - b]` uno solo. En una fila que tiene una coma, los espacios de una expresión no separan: `[a -b, c]`
+  son dos elementos (en MATLAB, tres). Igual en los coeficientes de la función de transferencia y en la tabla.
 - Orden libre de las líneas, como en una hoja de cálculo; un ciclo es un error que nombra la cadena
   (`k → ω0 → k`). `t` no se puede usar en un parámetro.
 - **Letras griegas [F]** como nombres de verdad: `ξ = c/(2*sqrt(k*m))`. `π` es la constante (igual que
@@ -494,7 +496,7 @@ en tres filas de dos).
 > iPhone (barra tan ancha como el denominador, numerador centrado), además de Chrome.
 
 **Fonction de transfert** (`tf`, familia Dynamique). Dos listas de coeficientes, del grado más alto al más
-bajo (`m c k`, `[m c k]` o `m, c, k`; números, parámetros o expresiones). El editor muestra **las dos
+bajo (`m, c, k`, `[m, c, k]` o `m c k`; números, parámetros o expresiones). El editor muestra **las dos
 escrituras a la vez**: H(s) como fracción y la ecuación diferencial con los nombres reales de las señales
 (`m·x″ + c·x′ + k·x = F`), para que quien no conoce H(s) lea la ecuación. Sobre el bloque: la ecuación en
 estilo Temporel y DIN, la fracción en estilo Laplace. Por dentro: forma canónica controlable (`tfSim` →
@@ -781,7 +783,7 @@ Sorties :   y = x
 > tenían nada que ver con las ecuaciones: «es como que un bloque tiene dos modelos». Ahora las ecuaciones y
 > las matrices son **dos escrituras del mismo sistema** (`BL.ssSwitch`, `ssToLin`, `ssFromLin` en `blocks.js`):
 > - **Ecuaciones → matrices**: si el sistema es lineal, se escriben sus A, B, C, D con los parámetros por
->   nombre (`A = [0 1; -k/m -c/m]`). Los cálculos intermedios que dependen de los estados entran en las
+>   nombre (`A = [0, 1; -k/m, -c/m]`). Los cálculos intermedios que dependen de los estados entran en las
 >   matrices; los que no (p. ej. `w = 2*pi*f`) quedan como línea propia. Salidas que son una derivada o un
 >   cálculo intermedio dan sus filas de C y D.
 > - **Si no es lineal** no se cambia nada: una tarjeta dice «Ce système n'est pas linéaire», que no se puede
@@ -798,9 +800,9 @@ Sorties :   y = x
 >   simulada** por las dos escrituras) y 12 verificaciones en `tests/ui.check.js`.
 
 ```
-A  = [0 1; -k/m -c/m]
+A  = [0, 1; -k/m, -c/m]
 B  = [0; 1/m]
-C  = [1 0]
+C  = [1, 0]
 D  = 0
 x0 = [0; 0]
 ```

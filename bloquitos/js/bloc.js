@@ -706,7 +706,7 @@
     const pop = `<div class="pop${comp ? ' on' : ''}" data-live="pop">${comp ? TE.popupHTML(comp, edS.compSel || 0, t) : ''}</div>`;
     if (lin) return `${head}
       <div class="fxbtns">${PP.button('[data-edta="ss"]')}</div>${TE.html({ id: 'ss', cls: 'ssed', text, rows, noGut: false, label: t('bt_ss') })}
-      <div data-live="ssinfo">${info}</div>${guide([['A = [0 1; -20 -2]', 'ss_g_A'], ['B = [0; 0.5]', 'ss_g_B'], ['C = [1 0]', 'ss_g_C'], ['D = 0', 'ss_g_D'], ['x0 = [0; 0]', 'ss_g_x0']], 'ss_g_title_lin')}${pop}`;
+      <div data-live="ssinfo">${info}</div>${guide([['A = [0, 1; -20, -2]', 'ss_g_A'], ['B = [0; 0.5]', 'ss_g_B'], ['C = [1, 0]', 'ss_g_C'], ['D = 0', 'ss_g_D'], ['x0 = [0; 0]', 'ss_g_x0']], 'ss_g_title_lin')}${pop}`;
     // Text: the inputs and the outputs have their own field, above and below; the text holds the equations only
     // (no word such as « entrées: » to remember, which also changed with the language).
     const fe = (k) => (nlErr && nlErr.line === (k === 'in' ? -1 : -2) ? `<div class="berr">✕ ${esc(A.errText(nlErr))}</div>` : '');
@@ -968,7 +968,7 @@
   // Events
   // ---------------------------------------------------------------------------------------------------
   /** The words « inputs » and « outputs » of the equations, in the language shown (the three are understood). */
-  const ssExample = (mode) => (mode === 'lin' ? { lin: 'A  = [0 1; -20 -2]\nB  = [0; 0.5]\nC  = [1 0]\nD  = 0\nx0 = [0; 0]' }
+  const ssExample = (mode) => (mode === 'lin' ? { lin: 'A  = [0, 1; -20, -2]\nB  = [0; 0.5]\nC  = [1, 0]\nD  = 0\nx0 = [0; 0]' }
     : { in: 'u', out: 'x', nl: "x' = v\nv' = (u - 4*v - 40*x)/2\nx(0) = 0\nv(0) = 0" });
   // Everything an expression may hold, in a window; a click on a line writes it in the field, at the caret.
   const FX = [
