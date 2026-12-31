@@ -105,7 +105,7 @@
     if (!pop) make();
     const G = groups(f, q), L = G.flatMap((g) => g.L);
     if (q && (!L.length || (L.length === 1 && L[0].name === q))) { close(); return; }
-    on = { f, key: from ? from.dataset.ppt : keyOf(f), at: from || null, sel: q && L[0].r < 2 && !local(f, q) ? 0 : -1, moved: false };
+    on = { f, q, key: from ? from.dataset.ppt : keyOf(f), at: from || null, sel: q && L[0].r < 2 && !local(f, q) ? 0 : -1, moved: false };
     items = L;
     let k = 0;
     pop.innerHTML = '<div class="ppl" role="listbox" aria-label="' + esc(t('tab_params')) + '">' + G.map((g) => (g.h ? `<div class="pph">${esc(g.h)}</div>` : '')
@@ -136,34 +136,43 @@
     pop.style.top = (up ? r.top - 4 - pop.offsetHeight : r.bottom + 4) + 'px';
     bar();
   }
-  /** The name goes in the field: in place of the one at the caret, or of a number alone, else at the caret. A field
-   *  that has no caret (the button pressed on a phone, whose keyboard stays away): in place of its last name, after an
-   *  operator, else in place of everything. */
+  /** Where the caret was when a field was left, if nothing has changed in it since; else its end. */
+  const caret = (f) => { const c = f._ppc, v = f.value; return c && c.k === keyOf(f) && c.v === v ? c.p : v.length; };
+  const leave = (f) => { if (f.selectionEnd != null) f._ppc = { k: keyOf(f), v: f.value, p: f.selectionEnd }; };
+  /** The name is added to what is written, at the caret (Franco, 31/12/2026: « no debería reemplazar, sino agregar »).
+   *  It takes the place only of a number alone, of the part that is selected, or of a name that is being typed. Next to a value,
+   *  without an operator between them, it is a product: « a*sqrt(u) » then g gives « a*sqrt(u)*g ». */
   function choose(name, f) {
     const v = f.value, area = f.tagName === 'TEXTAREA', focused = document.activeElement === f;
-    if (!focused && !area) f.setSelectionRange(v.length, v.length);
-    const w = word(f);
+    if (!focused && !area) { const p = caret(f); f.setSelectionRange(p, p); }
+    // (a field all selected: the app does it when a block is opened, nobody chose to erase it)
+    if (f.selectionStart === 0 && f.selectionEnd === v.length) f.setSelectionRange(v.length, v.length);
+    const w = word(f), whole = v.slice(w.s, w.e);
     let s = w.s, e = w.e;
     if (f.selectionEnd > f.selectionStart) { s = f.selectionStart; e = f.selectionEnd; }
     else if (!v.includes('\n') && RE_NUM.test(v)) { s = 0; e = v.length; }
-    else if (!focused && !area && !w.t && !/[-+*/^(,;[<>&|=]\s*$/.test(v)) { s = 0; e = v.length; }
+    else if (!on.q && (!w.t || app().run.pm.defs.has(whole) || local(f, whole))) s = e = w.t ? w.e : f.selectionStart;
+    const near = new RegExp('[' + ID + '0-9.)\\]]$'), next = new RegExp('^[' + ID + '0-9.(]');
+    name = (near.test(v.slice(0, s)) ? '*' : '') + name;
+    const tail = next.test(v.slice(e)) ? '*' : '';
     close();
-    f.value = v.slice(0, s) + name + v.slice(e);
+    f.value = v.slice(0, s) + name + tail + v.slice(e);
     f.setSelectionRange(s + name.length, s + name.length);
     f.dispatchEvent(new Event('input', { bubbles: true }));
     if (f.dataset.lf || f.dataset.litn != null) f._ppk = true;                          // (these are read when they are left)
     if (f.dataset.edta) { app().S.ed.comp = null; BQ.panel.render({ soft: true }); }     // (the completion of the text has nothing to add)
     const g = f.isConnected ? f : null;
     if (g && focused) g.setSelectionRange(s + name.length, s + name.length);
+    else if (g) f._ppc = { k: keyOf(f), v: f.value, p: s + name.length };
   }
 
   function press(b) {
     const txt = b.dataset.ppt, f = txt ? document.querySelector(txt) : b.previousElementSibling, key = txt || keyOf(f);
     if (on && on.key === key) { close(); return; }
     if (!coarse() && document.activeElement !== f) {
-      const never = !f._ppseen;                                                          // (a text never clicked in: at its end, not at its start)
+      const never = !f._ppseen, p = f.tagName === 'TEXTAREA' ? f.value.length : caret(f);  // (a text never clicked in: at its end, not at its start)
       f.focus({ preventScroll: true });
-      if (f.tagName !== 'TEXTAREA' || never) f.setSelectionRange(f.value.length, f.value.length);
+      if (f.tagName !== 'TEXTAREA' || never) f.setSelectionRange(p, p);
     }
     show(f, '', txt ? b : null);
   }
@@ -178,6 +187,7 @@
     document.addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') e.target._ppseen = true; if (on && e.target !== field() && !e.target.closest('#paramPop')) close(); });
     document.addEventListener('focusout', (e) => {
       const f = e.target;
+      if (f.matches && f.matches('.ppf > input')) leave(f);
       if (f._ppk) { f._ppk = false; f.dispatchEvent(new Event('change', { bubbles: true })); }
       if (on && f === on.f) setTimeout(() => { if (on && document.activeElement !== field()) close(); }, 0);
     }, true);

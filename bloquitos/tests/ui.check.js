@@ -2818,6 +2818,15 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click(B('bp-A')); await wait(60); await pg.mouse.click(300, 200); await wait(60); ok('… a click elsewhere closes it', !(await open()));
     await put('fn', { f: '1', n: '1' }); await wait(250); await pg.fill(F('bp-f'), ''); await pg.keyboard.type('u'); await wait(120); const sug = await names(); await pg.keyboard.press('Enter'); await wait(120);
     ok('… « u », the input of a function, stays « u » after Enter', sug === 'umax' && await val('bp-f') === 'u', [sug, await val('bp-f')]);
+    // added to a formula, never in its place: by the button, with or without the caret in the field (a phone)
+    const fx = async (f, p, n, away) => { await put('fn', { f, n: '1' }); await wait(200); if (p != null) { await pg.click(F('bp-f')); await ev((p) => document.activeElement.setSelectionRange(p, p), p); if (away) await ev(() => document.activeElement.blur()); } await pg.click(B('bp-f')); await wait(60); await row(n); await wait(120); return val('bp-f'); };
+    const ad = [await fx('m*sqrt(2*max(u, 0))', null, 'tau'), await fx('m*sqrt(2*u)', 11, 'tau', true), await fx('m*sqrt(2*)', 9, 'tau'), await fx('m*u', 0, 'tau'), await fx('m', null, 'tau'), await fx('3*(u + )', 7, 'tau'), await fx('2*m + u', 3, 'tau'), await fx('1', null, 'tau')];
+    await fx('m*u', null, 'tau'); await ev(() => document.querySelector('#pbody [data-k="bp-f"]').select()); await pg.click(B('bp-f')); await wait(60); await row('m'); await wait(120); ad.push(await val('bp-f'));
+    ok('… added to a formula, not in its place', ad.join(' ; ') === 'm*sqrt(2*max(u, 0))*tau ; m*sqrt(2*u)*tau ; m*sqrt(2*tau) ; tau*m*u ; m*tau ; 3*(u + tau) ; 2*m*tau + u ; tau ; m*u*tau*m', ad);
+    { const tc = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }), tp = await tc.newPage(); await tp.goto(pg.url()); await tp.waitForTimeout(400);
+      await tp.evaluate(() => { const A = BQ.app, m = A.blank(); m.params = 'a = 2\ng = 9.81'; A.load(m); const q = A.addBlock('fn', { f: 'a*sqrt(2*max(u, 0))', n: '1' }, 100, 100); A.changed({ hard: true }); A.select({ b: q.id }, { open: true }); }); await tp.waitForTimeout(300);
+      await tp.tap(F('bp-f') + ' + .ppb'); await tp.waitForTimeout(100); await tp.tap('#paramPop [data-name="g"]'); await tp.waitForTimeout(150);
+      const r = await tp.inputValue(F('bp-f')); ok('… with a finger too', r === 'a*sqrt(2*max(u, 0))*g', r); await tc.close(); }
     await put('src', { kind: 'formule', fx: 't' }); await wait(250); await pg.click('#pbody .edwrap .ta'); await pg.keyboard.press('End'); await pg.keyboard.type('*'); await pg.keyboard.press('Escape'); await pg.click('#pbody .ppt'); await wait(60); await row('tau'); await wait(120);
     ok('… in a formula, at the caret', await ev(() => BQ.app.selBlock().p.fx) === 't*tau', await ev(() => BQ.app.selBlock().p.fx));
     await ev(() => { document.activeElement.blur(); BQ.app.S.tab = 'sim'; BQ.app.refresh(); }); await wait(120); await pg.click(B('sim-tEnd')); await wait(60); await row('tau'); await wait(120);

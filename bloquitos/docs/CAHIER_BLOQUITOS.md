@@ -1801,7 +1801,9 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   parámetro»; eligió sobre un mockup el botón en el campo, entre tres opciones). Cada campo que acepta un parámetro
   lleva una flecha que abre la lista: nombre, descripción y valor, primero los de la unidad del campo. También se
   abre sola al escribir una letra y filtra por nombre, por letra griega («omeg» → ω0) o por descripción (desde tres
-  letras). Un clic pone el nombre en lugar de la palabra del cursor o de un número solo; si no, en el cursor. Enter
+  letras). Un clic agrega el nombre donde está (o estaba) el cursor; sin cursor, al final. Solo toma el lugar de un número
+  solo, de la parte seleccionada o de un nombre a medio escribir (31/12/2026, Franco, desde el iPhone: «se borra la
+  función. No debería reemplazar, sino agregar»). Junto a otro valor, sin operador, pone un `*`. Enter
   acepta la fila marcada, salvo que lo escrito ya signifique algo ahí (`u`, `t`, un estado, una función); Tab solo
   acepta si se eligió con las flechas. En el teléfono la flecha no abre el teclado. Está en los valores de los bloques,
   Si / Sinon, ecuaciones de estado, bloque Meteo y Simulación; en los textos (f(t), ecuaciones de estado, herramienta
