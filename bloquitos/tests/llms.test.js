@@ -22,7 +22,7 @@ ok('every kind of source has its line, and no other', BQ.blocks.SRC_KINDS.every(
 for (const t of types) if (t !== 'src' && t !== 'ss') for (const k of Object.keys(BQ.blocks.DEFS[t].p)) ok(`${t}: its parameter ${k} is in the table, with its default`, new RegExp('\\| `' + t + '` \\|[^\\n]*`' + k + ': ').test(txt));
 for (const k of BQ.blocks.SRC_KINDS) for (const f of Object.keys(BQ.blocks.SRC_DEF[k])) ok(`source ${k}: its field ${f} is in the table`, new RegExp('\\| `' + k + '` \\|[^\\n]*`' + f + ': ').test(txt));
 // (a parameter named between back quotes in what a block does must be one of its parameters, or a word of the list)
-const WORDS = new Set(['x', 'u', 'u1', 'u2', 't', 'Ts', 'integ', 'low', 'high', 'const', 'slope', 'gauss', 'unif']);
+const WORDS = new Set(['name', 'x', 'u', 'u1', 'u2', 't', 'Ts', 'integ', 'low', 'high', 'const', 'slope', 'gauss', 'unif']);
 for (const [t, n] of Object.entries(L.NOTES)) for (const m of [...n[1].matchAll(/`([^`]+)`/g)].filter((x) => /^\w+$/.test(x[1]))) ok(`${t}: « ${m[1]} », named in its line, is one of its parameters`, m[1] in (BQ.blocks.DEFS[t].p || {}) || WORDS.has(m[1]), m[1]);
 for (const [k, n] of Object.entries(L.SRC_NOTES)) for (const m of [...n.matchAll(/`([^`]+)`/g)].filter((x) => /^\w+$/.test(x[1]))) ok(`source ${k}: « ${m[1]} », named in its line, is one of its fields`, m[1] in BQ.blocks.SRC_DEF[k] || WORDS.has(m[1]), m[1]);
 ok('the functions of an expression are those of the app', Object.keys(BQ.expr.FN).every((f) => new RegExp('[` ]' + f + '[` ]').test(txt.split('- Functions:')[1].split('\n')[0])));

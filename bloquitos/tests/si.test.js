@@ -4,7 +4,7 @@
 'use strict';
 globalThis.katex = require('../js/vendor/katex/katex.min.js');
 globalThis.TextNote = require('../js/textnote.js');
-for (const f of ['expr', 'units', 'params', 'blocks', 'eig', 'engine', 'i18n', 'examples', 'reader', 'dims']) require('../js/' + f + '.js');
+for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'examples', 'reader', 'dims']) require('../js/' + f + '.js');
 const BQ = globalThis.BQ, { check } = require('../tools/check.js');
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };

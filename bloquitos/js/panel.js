@@ -161,8 +161,9 @@
     }
     return u;
   };
-  panel.blockLabel = (b) => (b.name ? D.dispName(b.name) + ' · ' : '') + t(BQ.blocks.labelKey(b.type, b.p));
-  panel.blockLabelHTML = (b) => (b.name ? D.nameHTML(b.name) + ' · ' : '') + esc(t(BQ.blocks.labelKey(b.type, b.p)));
+  // (the name of a box is said as it is written: « Tank 1 », no index)
+  panel.blockLabel = (b) => (b.name ? (b.type === 'sub' ? b.name : D.dispName(b.name)) + ' · ' : '') + t(BQ.blocks.labelKey(b.type, b.p));
+  panel.blockLabelHTML = (b) => (b.name ? (b.type === 'sub' ? esc(b.name) : D.nameHTML(b.name)) + ' · ' : '') + esc(t(BQ.blocks.labelKey(b.type, b.p)));
   /** A translated sentence with a name in it, as markup: the sentence is escaped, the name comes with its index. */
   /** A formula in LaTeX, rendered by KaTeX (js/vendor/katex, the copy the other apps of the site use). display:
    *  on its own line. plain: what to show if KaTeX is not there. */
@@ -177,6 +178,8 @@
     const [a, b] = m[0], [c, d] = m[1], tr = a + d, det = a * d - b * c, disc = tr * tr / 4 - det;
     return disc < 0 ? `${BQ.fmtC(tr / 2)} ± ${BQ.fmtC(Math.sqrt(-disc))}j` : `${BQ.fmtC(tr / 2 + Math.sqrt(disc))} ; ${BQ.fmtC(tr / 2 - Math.sqrt(disc))}`;
   };
+  /** Is the line L of the page the parameter that the sweep changes? (inside a box: its value in that box) */
+  const swOn = (run, L) => !!run.sw && run.sw.name === L.name && run.sw.box === S().path.join('/');
   function sweepRange(run, name) {
     if (!run.sw || !run.runs) return null;
     const xs = run.runs.map((r) => r.vals.get(name));
@@ -195,7 +198,7 @@
     if (!v) return '<div class="g"></div>';
     const rng = sweepRange(run, L.name), w = L.warns.length ? '<span class="gw">⚠</span>' : '';
     if (L.isNum) {
-      if (run.sw && run.sw.key === L.name) return `<div class="g"><span class="gbar"></span><span class="rng">${BQ.fmtC(run.sw.vs[0])} … ${BQ.fmtC(run.sw.vs[run.sw.vs.length - 1])}</span><button class="gsw on" data-sweep="${esc(L.name)}" title="${esc(t('sw_stop'))}">${panel.SW}</button></div>`;
+      if (swOn(run, L)) return `<div class="g"><span class="gbar"></span><span class="rng">${BQ.fmtC(run.sw.vs[0])} … ${BQ.fmtC(run.sw.vs[run.sw.vs.length - 1])}</span><button class="gsw on" data-sweep="${esc(L.name)}" title="${esc(t('sw_stop'))}">${panel.SW}</button></div>`;
       const u = users.get(L.name);
       const parts = u ? [...u.blocks.map((b) => `<b>${esc(panel.blockLabel(b))}</b>`), ...u.params.map((p) => `<i>${esc(p)}</i>`)] : [];
       return `<div class="g">${w}${phone ? '' : `<span class="use">${parts.length ? '→ ' + parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ' …' : '') : '<em>' + esc(t('ed_unused')) + '</em>'}</span>`}<button class="gsw" data-sweep="${esc(L.name)}" title="${esc(t('sw_sweep', L.name))}">${panel.SW}</button></div>`;
@@ -235,7 +238,7 @@
   panel.swCard = (run, withSlider) => `<div class="swbox"><div class="swhead">${panel.SW}<b>${panel.tH('sw_title', D.nameHTML(run.sw.key))}</b><span class="grow"></span><button class="tbtn" data-pact="swoff">✕ ${esc(t('sw_stop'))}</button></div>
     <div class="swctl">${panel.swControls(run)}</div>${withSlider ? `<div class="hlrow">${panel.hlSlider(run, 'hl-card', true)}</div>` : `<div class="hlhint">${esc(t('sw_listhint'))}</div>`}</div>`;
   panel.swControls = (run) => {
-    const sw = S().model.sweep, L = run.pm.defs.get(sw.key), u = L ? L.unitSrc || '' : '';
+    const sw = S().model.sweep, u = run.sw.L.unitSrc || '';
     const seg = `<div class="seg sm"><button data-swmode="plage" class="${sw.mode === 'plage' ? 'on' : ''}">${esc(t('sw_range'))}</button><button data-swmode="liste" class="${sw.mode === 'liste' ? 'on' : ''}">${esc(t('sw_list'))}</button></div>`;
     if (sw.mode === 'liste') return `${seg}<input class="num wide" data-k="sw-txt" data-swf="txt" value="${esc(sw.txt)}"><span class="muted mono">${esc(u)}</span><span class="muted">${esc(t('sw_sep'))}</span>`;
     const lg = sw.from > 0 && sw.to > 0;
@@ -268,7 +271,7 @@
       if (L.errs.length) { rows.push(raw(L, app().errText(L.errs[0]))); continue; }
       const warn = L.warns && L.warns.length ? `<div class="lwarn">⚠ ${esc(app().errText(L.warns[0]))}</div>` : '';
       if (L.isNum) {
-        const on = !!(run.sw && run.sw.key === L.name);
+        const on = swOn(run, L);
         const slider = on ? `<span class="hlwrap"><input type="range" class="hlsl" data-k="hl-list" data-hl="1" min="0" max="${run.sw.vs.length - 1}" step="1" value="${S().hi || 0}"><span class="hlticks">${run.sw.vs.map((_, q) => `<i style="left:${(100 * q / (run.sw.vs.length - 1)).toFixed(2)}%"></i>`).join('')}</span></span>`
           : panel.sliderHTML('lit-' + L.i, L.numVal, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
         const field = on ? `<input class="num" data-k="hlnum" value="${esc(BQ.fmt(run.sw.vs[S().hi || 0]))}" disabled>` : `<input class="num" data-k="litn-${L.i}" data-litn="${L.i}" value="${esc(BQ.fmt(L.numVal))}" title="${esc(t('p_value_tip'))}" ${at}>`;
@@ -305,7 +308,7 @@
   const NOT_EXPR = new Set(['kind', 'signs', 'shape', 'op', 'mode', 'init', 'extrap', 'n']);     // options of the blocks, not expressions
   /** A part of a line edited in the list. A new name replaces the old one in the other lines, in the blocks and in the sweep. */
   function editLine(i, part, val) {
-    const A = app(), pm = A.run.pm, L = pm.Ls[i];
+    const A = app(), s = S(), pm = A.run.pm, L = pm.Ls[i];
     if (!L) return;
     const ls = m_text().split('\n');
     if (part === 'name') {
@@ -316,8 +319,10 @@
       A.edit(t('act_rename', old, nn), (m) => {
         if (everywhere) {
           pm.Ls.forEach((Q, j) => { if (j !== i && Q.kind === 'assign' && Q.exprS != null && Q.exprE != null && re.test(Q.raw.slice(Q.exprS, Q.exprE).replace(/µ/g, 'μ'))) ls[j] = Q.raw.slice(0, Q.exprS) + rep(Q.raw.slice(Q.exprS, Q.exprE)) + Q.raw.slice(Q.exprE); re.lastIndex = 0; });
-          for (const b of m.blocks) for (const k in b.p) if (typeof b.p[k] === 'string' && !NOT_EXPR.has(k) && !(k === 'rv' && BQ.blocks.ownName(b) === old)) { re.lastIndex = 0; if (re.test(b.p[k].replace(/µ/g, 'μ'))) b.p[k] = rep(b.p[k]); re.lastIndex = 0; }
-          if (m.sweep && m.sweep.key === old) m.sweep.key = nn;
+          for (const b of m.blocks) for (const k in b.p) if (typeof b.p[k] === 'string' && (b.type === 'sub' || !NOT_EXPR.has(k)) && !(k === 'rv' && BQ.blocks.ownName(b) === old)) { re.lastIndex = 0; if (re.test(b.p[k].replace(/µ/g, 'μ'))) b.p[k] = rep(b.p[k]); re.lastIndex = 0; }
+          const box = m.sweep && m.sweep.box ? BQ.sub.boxAt(s.root, m.sweep.box.split('/')) : null, k = A.curDef();
+          if (m.sweep && m.sweep.key === old && (box ? box.def : null) === k) m.sweep.key = nn;
+          if (k) BQ.sub.renameValue(s.root, k, old, nn);           // (the boxes keep the value they had for it)
         }
         ls[i] = lineWith(L, 'name', nn);
         m.params = ls.join('\n');
@@ -387,13 +392,15 @@
     s.ed.caret = p + ins.length - (back || 0);
     setParams(nt, t('act_type'), 'type:params');
   }
-  function toggleSweep(name) {
-    const A = app(), sw = S().model.sweep, L = A.run.pm.defs.get(name);
+  /** box: the ids of the boxes that lead to the one whose value is swept, joined by « / » ('' on the diagram itself) */
+  function toggleSweep(name, box) {
+    box = box == null ? S().path.join('/') : box;
+    const A = app(), sw = S().model.sweep, q = A.sweepOf(A.run, { key: name, box }), L = q && q.L;
     A.edit(t('act_sweep'), () => {
-      if (sw.on && sw.key === name) { sw.on = false; return; }
+      if (sw.on && sw.key === name && (sw.box || '') === box) { sw.on = false; return; }
       if (!L || !L.isNum) return;
-      const v = L.numVal;
-      sw.on = true; sw.key = name; sw.n = 8; sw.log = false; sw.mode = 'plage';
+      const v = q.at;
+      sw.on = true; sw.key = name; if (box) sw.box = box; else delete sw.box; sw.n = 8; sw.log = false; sw.mode = 'plage';
       if (v > 0) { sw.from = +(v / 4).toPrecision(3); sw.to = +(v * 2).toPrecision(3); } else if (v < 0) { sw.from = +(v * 2).toPrecision(3); sw.to = +(v / 4).toPrecision(3); } else { sw.from = -1; sw.to = 1; }
       sw.txt = [v / 2, v, 2 * v].map((x) => BQ.fmt(x)).join(' ; ');
       S().hi = null;
@@ -414,7 +421,7 @@
       return true;
     }
     if ((el = q('[data-pview]'))) { s.paramView = el.dataset.pview; try { localStorage.setItem('bq.pview', s.paramView); } catch (err) { /* */ } panel.render(); return true; }
-    if ((el = q('[data-sweep]'))) { toggleSweep(el.dataset.sweep); return true; }
+    if ((el = q('[data-sweep]'))) { toggleSweep(el.dataset.sweep, el.dataset.swbox); return true; }
     if ((el = q('[data-swmode]'))) { A.edit(t('act_sweepcfg'), (m) => { m.sweep.mode = el.dataset.swmode; s.hi = null; }, null, { hard: true }); return true; }
     if ((el = q('[data-fix]'))) {
       const [i, w] = el.dataset.fix.split(':'), L = A.run.pm.Ls[+i], f = (w === 'w' ? L.warns[0] : L.errs[0]).fix, ls = m_text().split('\n');
@@ -429,12 +436,13 @@
       const i = +el.dataset.pdel, L = A.run.pm.Ls[i], ls = m_text().split('\n');
       if (!L || i >= ls.length) return true;
       ls.splice(i, 1); s.ed.typing = null;
-      A.edit(t('act_delparam', L.name || '?'), (m) => { m.params = ls.join('\n'); if (m.sweep && m.sweep.on && m.sweep.key === L.name) m.sweep.on = false; }, null, { hard: true });
+      A.edit(t('act_delparam', L.name || '?'), (m) => { m.params = ls.join('\n'); if (m.sweep && m.sweep.on && m.sweep.key === L.name && (m.sweep.box || '') === s.path.join('/')) m.sweep.on = false; }, null, { hard: true });
       A.toast(t('p_deleted', L.name ? D.dispName(L.name) : t('ed_line', i + 1)));
       return true;
     }
     if ((el = q('[data-addparam]'))) { setParams((m_text().replace(/\s*$/, '') + '\n' + el.dataset.addparam + ' = 1').trimStart(), t('fix_add', el.dataset.addparam)); return true; }
     if ((el = q('[data-goto]'))) { const p = TE.posOf(m_text(), +el.dataset.goto, 0); s.ed.caret = p; const ta = body.querySelector('[data-edta="params"]'); if (ta) { ta.focus(); ta.setSelectionRange(p, p); } panel.render({ soft: true }); return true; }
+    if ((el = q('[data-selflat]'))) { A.jump(el.dataset.selflat); return true; }
     if ((el = q('[data-selblock]'))) { A.select({ b: el.dataset.selblock }); return true; }
     if ((el = q('[data-greek]'))) { if (s.tab === 'params') { insertAtCaret(el.dataset.greek); return true; } }
     if ((el = q('[data-key]'))) { const k = el.dataset.key; insertAtCaret(k === '[ ]' ? '[]' : k === '( )' ? '()' : k === '=' ? ' = ' : k, k === '[ ]' || k === '( )' ? 1 : 0); return true; }
@@ -595,15 +603,15 @@
           : `<div class="eig"><b>λ = ${esc(BQ.fmt(q.re, 4))}</b><span>${q.re < 0 ? 'τ = ' + esc(BQ.fmt(q.tau, 3)) + ' s' : q.re > 0 ? esc(t('dyn_unstable')) : esc(t('dyn_integr'))}</span></div>`)).join('')}
         ${md.some((q) => q.re > 1e-9) ? `<p class="warnp">${esc(t('dyn_unstable_long'))}</p>` : ''}</div>`}`;
     }
-    const errs = run.errors.map((e) => `<button class="errrow" data-selblock="${e.block || ''}">✕ ${e.block && A.block(e.block) ? '<b>' + esc(panel.blockLabel(A.block(e.block))) + '</b> : ' : ''}${esc(A.errText(e))}</button>`).join('')
-      + (res && res.error ? `<button class="errrow" data-selblock="${res.error.block || ''}">✕ ${esc(t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4)))}</button>` : '')
-      + (res && res.stopped ? `<button class="errrow info" data-selblock="${res.stopped.block}">■ ${esc(t('st_stopped_by', BQ.fmt(res.stopped.t, 4)))}</button>` : '');
+    const errs = run.errors.map((e) => `<button class="errrow" data-sel${e.flat ? 'flat' : 'block'}="${esc(e.flat || e.block || '')}">✕ ${e.block && A.block(e.block) ? '<b>' + esc(panel.blockLabel(A.block(e.block))) + '</b> : ' : ''}${esc(A.errText(e))}</button>`).join('')
+      + (res && res.error ? `<button class="errrow" data-sel${res.error.flat ? 'flat' : 'block'}="${esc(res.error.flat || res.error.block || '')}">✕ ${esc(t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4)))}</button>` : '')
+      + (res && res.stopped ? `<button class="errrow info" data-sel${res.stopped.flat ? 'flat' : 'block'}="${esc(res.stopped.flat || res.stopped.block)}">■ ${esc(t('st_stopped_by', BQ.fmt(res.stopped.t, 4)))}</button>` : '');
     return `<div class="simtab">
       <div data-live="simerr">${errs}</div>
       <div class="row3"><label>${esc(t('sim_tend'))}</label>${BQ.parampick.wrap(`<input class="fld" data-k="sim-tEnd" data-sim="tEnd" value="${esc(m.sim.tEnd)}">`, 's')}<span class="un">s</span></div>
       <div class="row3"><label>${esc(t('sim_dt'))}</label>${BQ.parampick.wrap(`<input class="fld" data-k="sim-dt" data-sim="dt" value="${esc(m.sim.dt || '')}" placeholder="${esc(t('sim_dtauto'))}" inputmode="decimal">`, 's')}<span class="un">s</span></div>
       <p class="muted small" data-live="simdt">${res && res.dt ? esc(t('sim_dtnote', BQ.fmt(res.dt, 4), res.t.length)) + (opt.dt > 0 && Math.abs(res.dt - opt.dt) > 1e-9 * opt.dt ? ' ' + esc(t('sim_dtclamp')) : '') : esc(t('sim_dtwhy'))}</p>
-      <div data-live="simts">${BQ.blocks.usesTs(m) ? `<div class="row3"><label>${esc(t('ts_lab'))}</label>${BQ.parampick.wrap(`<input class="fld" data-k="sim-Ts" data-sim="Ts" value="${esc(m.sim.Ts == null ? '' : m.sim.Ts)}" placeholder="0.1">`, 's')}<span class="un">s</span></div>
+      <div data-live="simts">${BQ.blocks.usesTs(run.flat) ? `<div class="row3"><label>${esc(t('ts_lab'))}</label>${BQ.parampick.wrap(`<input class="fld" data-k="sim-Ts" data-sim="Ts" value="${esc(m.sim.Ts == null ? '' : m.sim.Ts)}" placeholder="0.1">`, 's')}<span class="un">s</span></div>
         <div class="row3"><label>${esc(t('sim_xk'))}</label><div class="seg sm"><button data-simxk="0" class="${m.sim.xk ? '' : 'on'}">${esc(t('sim_xk_t'))}</button><button data-simxk="1" class="${m.sim.xk ? 'on' : ''}">${esc(t('sim_xk_k'))}</button></div><span></span></div>${m.sim.xk ? `<p class="muted small">${esc(t('sim_xk_note'))}</p>` : ''}` : ''}</div>
       <div class="row3"><label>${esc(t('sim_method'))} <button class="qm" data-simhelp="1" title="${esc(t('sh_title'))}" aria-label="${esc(t('sh_title'))}">?</button></label><div class="seg sm" data-live="meth">${meth}</div><span></span></div>
       <div data-live="simh">${m.sim.method === 'rk4' || m.sim.method === 'euler' ? `<div class="row3"><label>${esc(t('sim_h'))}</label>${BQ.parampick.wrap(`<input class="fld" data-k="sim-h" data-sim="h" value="${esc(m.sim.h)}">`, 's')}<span class="un">s</span></div><p class="muted small">${esc(t('sim_hnote'))}</p>` : `<p class="muted small">${esc(m.sim.method === 'radau' ? t('sim_radaunote') : res && res.stats.implicit ? t('sim_stiff', res.stats.implicit, res.stats.steps) : t('sim_autonote'))}</p>`}</div>

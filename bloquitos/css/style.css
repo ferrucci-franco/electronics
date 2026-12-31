@@ -1084,7 +1084,7 @@ svg.diag.rp-svg{position:static; inset:auto; cursor:auto; touch-action:auto; fle
 .rp-leg span{display:inline-flex; align-items:center; gap:6px} .rp-leg .katex span{display:inline-block; gap:0} .rp-leg i{display:inline-block; width:20px; height:3px}
 .rp-dot{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px}
 .rp-two{display:flex; gap:16px; justify-content:center}
-.rp-still{margin:4px 0}
+.rp-still, .rp-what{margin:4px 0}
 .rp-wait{display:flex; align-items:center; gap:10px; color:var(--muted)}
 .rp-spin{width:18px; height:18px; border-radius:50%; border:2.5px solid var(--line); border-top-color:var(--accent); animation:rpspin .8s linear infinite}
 @keyframes rpspin{to{transform:rotate(360deg)}}

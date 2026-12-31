@@ -1865,3 +1865,31 @@ Franco preguntó qué pasa al dividir por T con T en minutos: «a mi me da confu
 - **Ejemplos**: todos con `si: true` y los mismos valores mostrados. «Batería» y «eólica» ya no llevan la ganancia 1/3600.
 - **Código**: `js/dims.js` (regla, `scale`, `unitOf`, `inUnit`, `matters`), `js/engine.js` (`cx.sc`), `js/blocks.js`, `js/bloc.js` (paneles), `js/app.js` (`normalize`, `siBar`, `shorten`).
 - **Pruebas**: `tests/si.test.js`; `tests/dims.test.js` cubre la regla anterior; `tests/ui.check.js` partes 5, 6 y 7.
+
+## Subsistemas y bibliotecas (31/12/2026)
+
+Franco: «no podemos compartir un bloque, porque no podemos hacer subsistemas... ahí está el problema mayor». Pidió enlace, sin enlace y enlace que se rompe; desarrollar; qué pasa con los parámetros; copiar entre pestañas. Después del plan y del mockup: «me gusta. Implementar TODO y merge a main.»
+
+**Modelo.** Un bloque `sub` apunta con `def` a un original de `model.defs`: `{ name, desc, icon, author, params, blocks, wires, notes, nid }`. Sus entradas y salidas son los bloques `inp` y `outp` de adentro, en el orden de la lista. Dos cajas con el mismo `def` están enlazadas; romper el enlace hace una copia del original (`was` recuerda de cuál, para volver a enlazar).
+
+**Cálculo.** `BQ.sub.flat` abre las cajas antes de simular: el motor ve un esquema de un solo nivel, con bloques llamados `b2/i4`, así que las curvas son las mismas con cajas y sin ellas. Cada bloque se evalúa con los parámetros de su caja (`scope`). `run.flat` guarda nombres, ámbitos y a qué señal real corresponde cada salida de una caja (`alias`). Una caja no puede contenerse a sí misma.
+
+**Parámetros.** Adentro solo existen los de la caja. Cada línea de sus Parámetros que es un número es un campo de la caja afuera, en la unidad de esa línea; se escribe un número o una expresión de los parámetros de afuera. Cada caja tiene sus valores, aunque esté enlazada. Se puede barrer el valor de una sola caja (`sweep.box`).
+
+**Agrupar** (Ctrl + G): los parámetros que usan los bloques entran en la caja y siguen a los del esquema (`a` = `a`), que no cambian. **Desarrollar** (Ctrl + Mayús + G): lo contrario; un nombre que ya existe con otro valor toma el de la caja (`a_Tanque2`).
+
+**Copiar y pegar.** En el mismo esquema la caja se pega como estaba (enlazada o independiente) y un cartel deja cambiarlo con un clic. En otra pestaña llega independiente y con sus valores como números, y el cartel dice cuáles.
+
+**Bibliotecas.** Franco: que viva en el navegador «no me sirve, pues los estudiantes cambian de máquina».
+- Nivel 1: el esquema lleva sus cajas en el archivo, el enlace y el QR; un bloque solo se comparte por enlace o archivo (`share.items`). Al abrirlo, una ventana lo muestra antes de ponerlo.
+- Nivel 2: la biblioteca del curso está en el repo (`library/ds46.js`), con su enlace `?bib=ds46`. El original recuerda de dónde viene (`lib`, `libv`, `base`).
+- «Mis bloques» queda en el navegador, y la app lo dice.
+- Nivel 3, biblioteca de grupo con servidor: más adelante.
+
+**Actualizar.** La app avisa que hay una versión nueva y qué entradas o salidas cambian; no actualiza nada sola. Al actualizar, los cables siguen a cada conector por su nombre. Si la simulación ya no corre, la barra lo dice; «Volver a la versión anterior» conserva los demás cambios hechos entretanto.
+
+**Paleta.** Los grupos nuevos no agregan botones a la izquierda: el sexto botón, «Más», abre la lista (Otros, Mis bloques, bibliotecas por tema) y toma el nombre del grupo elegido. La lupa busca también en las bibliotecas.
+
+**Informe PDF.** Después de los ajustes, una sección por original: su diagrama, los valores de la primera caja y sus bloques.
+
+**Pruebas**: `tests/sub.test.js`; `tests/ui.check.js` parte 7; pantallas «boxes» de `tests/layout.check.js`.

@@ -124,9 +124,9 @@
     R = new Map();
     const box = (g) => [g.x, g.y, g.x + g.w, g.y + g.h];
     const shown = A.shown(), sigIdx = new Map();
-    if (shown && shown.sys) for (const q of shown.sys.signals) if (!q.hidden) sigIdx.set(q.block + ':' + q.k, q.idx);
+    if (shown && shown.sys) for (const q of A.locSignals()) if (!q.hidden) sigIdx.set(q.block + ':' + q.k, q.idx);
     const swBlocks = new Set();
-    if (run && run.sw) { for (const b of m.blocks) for (const k in b.p) { if (typeof b.p[k] === 'string' && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(b.p[k])) swBlocks.add(b.id); } }
+    if (run && run.sw) for (const b of m.blocks) { if (b.type === 'sub' && (run.sw.box + '/').startsWith(A.gid(b.id) + '/')) swBlocks.add(b.id); for (const k in b.p) if (typeof b.p[k] === 'string' && A.swept(b.p[k])) swBlocks.add(b.id); }
     // an algebraic loop is shown whole, in orange: its blocks and the wires that close it
     const loopB = new Set(), loopW = new Set();
     if (A.loopsShown()) { const Ls = A.loops(); for (const L of Ls.open.concat(Ls.solved)) { for (const id of L.blocks) loopB.add(id); for (const w of L.wires) loopW.add(w.to[0] + ':' + w.to[1]); } }
@@ -173,13 +173,14 @@
       hb += `<g class="${cls}" data-b="${b.id}" transform="translate(${b.x} ${b.y})"><rect class="bhit" x="-6" y="-6" width="${g.w + 12}" height="${g.h + 12}" rx="8"/>${D.shapeSVG(b, g, style)}${D.symbol(b, g, style, b.type === 'ifelse' && BQ.panel.ifNow ? BQ.panel.ifNow(b) : null)}</g>`;
       hb += D.portLabels(b, g);
       // name of the signal (and its value at the instant shown), above the block
-      if (m.ui.names && b.name && BQ.blocks.nout(b) === 1 && b.type !== 'ss') {
+      if (b.type === 'sub') hb += `<text class="subname" x="${b.x + g.w / 2}" y="${b.y - 9}" text-anchor="middle">${esc(b.name || '')}</text>`;
+      else if (m.ui.names && b.name && (BQ.blocks.nout(b) === 1 || b.type === 'outp') && b.type !== 'ss') {
         const key = b.id + ':0';
         let txt = D.nameSVG(b.name);
         if (m.ui.values && shown && shown.res && sigIdx.has(key)) { const v = A.cleanAt(A.view(shown.res), sigIdx.get(key), s.t), ui = b.unit ? null : A.unitInfo(b.id); if (isFinite(v)) txt += `<tspan class="wval"> = ${esc(BQ.fmt(v, 3))}${b.unit ? ' ' + esc(b.unit) : ui && ui.auto ? `<tspan class="wauto"> ${esc(ui.auto)}</tspan>` : ''}</tspan>`; }   // (a unit that was found, not written: paler)
         // above the block, centred — unless a wire arrives or leaves by the top (a summer fed from above, a block
         // turned): the name would sit on that wire. It then goes beside the output, whose signal it names.
-        const o = g.outs[0], topBusy = g.ins.concat(g.outs).some((p) => p.dy < -0.5);
+        const o = g.outs[0] || g.ins[0], topBusy = g.ins.concat(g.outs).some((p) => p.dy < -0.5);
         if (!topBusy) hb += `<text class="wname" x="${b.x + g.w / 2}" y="${b.y - (g.shape === 'circle' ? 3 : 7)}" text-anchor="middle">${txt}</text>`;
         else if (Math.abs(o.dx) > 0.5) hb += `<text class="wname side" x="${o.x + o.dx * 8}" y="${o.y - 8}" text-anchor="${o.dx > 0 ? 'start' : 'end'}">${txt}</text>`;
         else hb += `<text class="wname side" x="${o.x + 9}" y="${o.y + o.dy * 16 + 4}" text-anchor="start">${txt}</text>`;
@@ -266,10 +267,10 @@
     const ib = (act, sign, key, tip) => `<button data-ctx="${act}" title="${esc(t(key) + (tip || ''))}" aria-label="${esc(t(key))}">${sign}<i class="lb"> ${esc(t(key))}</i></button>`;
     const turn = ib('rot', '⟳', 'ctx_rot', ' (R)') + ib('flip', '⇋', 'ctx_flip', ' (F)'), dup = ib('dup', '⧉', 'ctx_dup'), del = ib('del', '🗑', 'ctx_del');
     const set = A.settingsShown() ? '' : btn('set', '⚙ ' + esc(t('ctx_set')), t('ctx_set'));
-    if (s.place) h = `<span>${esc(t('ctx_place', t(BQ.blocks.labelKey(s.place.type, s.place.preset))))}</span>` + turn + btn('cancel', '✕', t('cancel'));
+    if (s.place) h = `<span>${esc(t('ctx_place', BQ.search.label(s.place, BQ.lang)))}</span>` + turn + btn('cancel', '✕', t('cancel'));
     else if (s.connect) h = `<span>${esc(t(s.connect.from ? 'ctx_conn_from' : 'ctx_conn_to'))}</span>` + btn('cancel', esc(t('cancel')));
-    else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.some((x) => x.b) ? turn : '') + dup + del;
-    else if (A.selBlock()) h = set + turn + dup + del;
+    else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.filter((x) => x.b).length > 1 ? BQ.subui.ctx('group') : '') + (s.sel.some((x) => x.b) ? turn : '') + dup + del;
+    else if (A.selBlock()) h = (A.selBlock().type === 'sub' ? BQ.subui.ctx('enter') + BQ.subui.ctx('expand') : '') + set + turn + dup + del;
     else if (A.selNote()) h = set + dup + del;                           // a Text block: no ports, nothing to turn
     else if (A.selWire()) {
       const w = A.selWire(), man = Array.isArray(w.via), simp = man && R.get(w.id) && !(gest && gest.mode === 'seg') && simplerVia(w).length < routeOf(w).via.length;
@@ -466,17 +467,18 @@
     const blocks = m.blocks.filter((b) => set.has(b.id)), lines = [], seen = new Set();
     const need = (name) => { if (seen.has(name)) return; seen.add(name); const L = pm.defs.get(name); if (!L) return; for (const d of L.deps || []) need(d); lines.push(L.raw); };
     for (const b of blocks) for (const k in b.p) if (typeof b.p[k] === 'string') { try { for (const n of BQ.expr.idsOf(BQ.expr.parse(b.p[k]))) if (!(k === 'rv' && n === BQ.blocks.ownName(b))) need(n); } catch (e) { for (const mm of b.p[k].matchAll(new RegExp('[' + BQ.expr.IDC + '][' + BQ.expr.IDC + '0-9]*', 'g'))) need(mm[0]); } }
-    return { bq: 'clip', blocks: JSON.parse(JSON.stringify(blocks)), wires: JSON.parse(JSON.stringify(m.wires.filter((w) => set.has(w.from[0]) && set.has(w.to[0])))), lines };
+    return { from: BQ.subui.from(blocks), bq: 'clip', blocks: JSON.parse(JSON.stringify(blocks)), wires: JSON.parse(JSON.stringify(m.wires.filter((w) => set.has(w.from[0]) && set.has(w.to[0])))), lines };
   }
   function pasteClip(c, dx) {
     const A = app(), s = S();
-    if (!c || c.bq !== 'clip' || !c.blocks.length) return;
+    if (!c || c.bq !== 'clip' || !c.blocks.length || !BQ.subui.canPaste(c)) return;
     A.edit(t('act_paste'), (m) => {
+      c = BQ.subui.landing(c);
       const map = new Map(), used = new Set(m.blocks.map((b) => b.name));
       for (const b of c.blocks) {
         const nb = JSON.parse(JSON.stringify(b));
         nb.id = A.newId(); map.set(b.id, nb.id); nb.x += dx; nb.y += dx;
-        if (nb.name) { let n = nb.name, i = 2; const base = nb.name.replace(/\d+$/, ''); while (used.has(n)) n = base + (i++); nb.name = n; used.add(n); if (nb.type === 'integ') nb.p.rv = BQ.blocks.ownRename(nb.p.rv, BQ.blocks.ownName(b), BQ.blocks.ownName(nb)); }
+        if (nb.name) { let n = nb.name, i = 2; if (nb.type === 'sub') n = BQ.sub.uniq(n, used); else { const base = nb.name.replace(/\d+$/, ''); while (used.has(n)) n = base + (i++); } nb.name = n; used.add(n); if (nb.type === 'integ') nb.p.rv = BQ.blocks.ownRename(nb.p.rv, BQ.blocks.ownName(b), BQ.blocks.ownName(nb)); }
         m.blocks.push(nb);
       }
       for (const w of c.wires) m.wires.push(Object.assign({ id: A.newId('w'), from: [map.get(w.from[0]), w.from[1]], to: [map.get(w.to[0]), w.to[1]] }, Array.isArray(w.via) ? { via: w.via.map((v) => v + dx) } : {}));
@@ -490,6 +492,7 @@
       }
       if (kept) A.toast(t('paste_kept', kept));
       s.sel = [...map.values()].map((id) => ({ b: id }));
+      BQ.subui.pasted(c, map);
     }, null, { hard: true });
   }
   async function copySel(cut) {
@@ -536,7 +539,7 @@
     else if (act === 'rot') turnSel(false);
     else if (act === 'auto') A.edit(t('ctx_reroute'), () => { delete A.selWire().via; });
     else if (act === 'simp') A.edit(t('ctx_simplify'), () => { const w = A.selWire(); w.via = simplerVia(w); });
-    else if (act === 'plot') BQ.plots.addSignal(A.selWire().from.join(':'), true);
+    else if (act === 'plot') BQ.plots.addSignal(A.gkey(A.selWire().from), true);
   }
 
   // ---------------------------------------------------------------------------------------------------
@@ -753,7 +756,8 @@
         // (the instants of the touches themselves: on a slow phone the redraw after the first one delays the second)
         const now = e && e.timeStamp ? e.timeStamp : performance.now(), dbl = lastBlk && lastBlk.id === h.b && now - lastBlk.t < 420;
         lastBlk = dbl ? null : { id: h.b, t: now };
-        if (dbl) { A.openBlock(h.b, !g.touch); if (A.block(h.b).type === 'env') BQ.envwin.open(h.b); } else A.select({ b: h.b }, { keepTab: A.phone() });              // (on a phone the panel does not come up by itself)
+        if (dbl && A.block(h.b).type === 'sub') A.enter(h.b);
+        else if (dbl) { A.openBlock(h.b, !g.touch); if (A.block(h.b).type === 'env') BQ.envwin.open(h.b); } else A.select({ b: h.b }, { keepTab: A.phone() });              // (on a phone the panel does not come up by itself)
       }
       return;
     }

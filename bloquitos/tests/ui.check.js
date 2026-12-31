@@ -1513,7 +1513,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.setViewportSize(vp0); await pg.goto(URL); await wait(700);
     await ev(() => BQ.app.action('new')); await wait(200);
     const notes = () => ev(() => JSON.parse(JSON.stringify(BQ.app.S.model.notes))), card = (q) => ev((q) => { const e = document.querySelector('#cv .tn' + (q || '')); if (!e) return null; const r = e.getBoundingClientRect(); return { cls: e.className, x: r.left, y: r.top, w: r.width, h: r.height, html: e.innerHTML }; }, q);
-    await pg.click('#palFam [data-fam=txt]'); await wait(80);
+    await pg.click('#palMoreBtn'); await wait(80); await pg.click('#palMore [data-grp=txt]'); await wait(80);
     ok('Text: its family shows one thing to add', await pg.locator('#palStrip [data-palnote]').count() === 1 && await pg.locator('#palStrip [data-pal]').count() === 0);
     await pg.click('#palStrip [data-palnote]'); await wait(250);
     let ns = await notes();
@@ -1854,6 +1854,78 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('equations: a file with a bad sheet opens', await ev(() => { const g = (q) => BQ.app.normalize(Object.assign(BQ.app.blank(), { eq: q })).eq; return g(5) === undefined && g({ text: 3 }) === undefined && g({ text: 'x = 1', start: { '<b>': 1, x: {} }, free: [1, 'x'] }).free.join() === 'x' && Object.keys(g({ text: 'x = 1', start: { '<b>': 1, x: {} } }).start).length === 0; })); }
   }
   if (part(7)) {   // ======== part 7 of 9
+  // ---- subsystems (js/sub.js, js/subui.js): group, enter, link, copy into another tab, open out, a library, an update and the way back
+  {
+    const cb = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }), pb = await cb.newPage(), eb = [];
+    pb.on('pageerror', (e) => eb.push(e.message)); await pb.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await pb.addInitScript(() => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });
+    const be = (f, a) => pb.evaluate(f, a), nap = (ms) => pb.waitForTimeout(ms || 200), key = (k) => pb.keyboard.press(k);
+    const end = (n) => be((n) => { const A = BQ.app, s = A.signals().find((q) => !q.hidden && q.name === n), Y = s && A.run.res && A.run.res.Y[s.idx]; return Y ? Y[Y.length - 1] : null; }, n);
+    const boxes = () => be(() => BQ.app.S.model.blocks.filter((b) => b.type === 'sub').map((b) => ({ id: b.id, name: b.name, def: b.def, p: b.p })));
+    const pick = (i) => be((i) => { const A = BQ.app; A.select({ b: A.S.model.blocks.filter((b) => b.type === 'sub')[i].id }, { open: true }); }, i);
+    await pb.goto(URL + '?ex=reservoir&lang=es'); await nap(800);
+    const h0 = await end('h'), p0 = await be(() => BQ.app.S.root.params);
+    await be(() => { const A = BQ.app; A.S.sel = A.S.model.blocks.filter((b) => b.type !== 'src').map((b) => ({ b: b.id })); A.refresh(); }); await nap();
+    ok('boxes: « Agrupar » is offered for several blocks', await pb.locator('[data-sub="group"]:visible').count() === 1);
+    await key('Control+g'); await nap();
+    ok('boxes: Ctrl+G shows what goes in and out, and its parameters', await be(() => { const m = document.getElementById('mbox'); return !!m.querySelector('#sgName') && /qe/.test([...m.querySelectorAll('input')].map((e) => e.value).join()) && /h0/.test(m.innerText.replace(/\s/g, '')); }));
+    await pb.fill('#sgName', 'Tanque'); await key('Enter'); await nap(300);
+    ok('boxes: the box gives the same curve', (await boxes()).length === 1 && Math.abs(await end('Tanque · h') - h0) < 1e-12, [await end('Tanque · h'), h0]);
+    ok('… its values follow the parameters of the diagram, which stay', JSON.stringify((await boxes())[0].p) === '{"h0":"h0","S":"S","a":"a","g":"g"}' && await be(() => BQ.app.S.root.params) === p0, await boxes());
+    // copy and paste in the same diagram: independent as it was, linked with one click
+    await pick(0); await key('Control+c'); await key('Control+v'); await nap(300);
+    ok('boxes: pasted next to it, with what was chosen shown', (await boxes()).length === 2 && await pb.locator('#pasteChip').isVisible() && (await boxes())[0].def !== (await boxes())[1].def);
+    await pb.click('#pasteChip [data-sub="plink"]'); await nap();
+    ok('… linked: one interior, a mark on both', (await boxes())[0].def === (await boxes())[1].def && await pb.locator('#diag .lkb').count() >= 2, [await boxes(), await pb.locator('#diag .lkb').count()]);
+    await pb.fill('#pbody [data-bp="a"]', '2*a'); await key('Tab'); await nap();
+    await be(() => { const A = BQ.app, m = A.S.model, b = m.blocks.filter((q) => q.type === 'sub'), s = m.blocks.find((q) => q.type === 'src'); A.edit('w', (m) => { m.wires.push({ id: 'wz', from: [s.id, 0], to: [b[1].id, 0] }); }, null, { hard: true }); }); await nap(300);
+    const h2 = await end('Tanque 2 · h'); ok('… each with its values', Math.abs(await end('Tanque · h') - h0) < 1e-4 * h0 && h2 > 0 && Math.abs(h2 - h0 / 4) < 0.01 * h0, [h2, h0 / 4]);
+    // inside
+    await pick(1); await pb.click('#pbody [data-sub="enter"]'); await nap(300);
+    ok('boxes: inside, the way out, and a word about the other box', await pb.locator('#crumb').isVisible() && /Tanque/.test(await pb.innerText('#crumb')) && await pb.locator('#crumb [data-sub="breakin"]').count() === 1, await pb.innerText('#crumb'));
+    await be(() => { const A = BQ.app; A.edit('x', (m) => { m.blocks.find((b) => b.type === 'gain').p.k = '1/(2*S)'; }, null, { hard: true }); A.select(null); });
+    await key('Escape'); await nap(300);
+    ok('… Escape leaves it; the change is in both boxes', await be(() => BQ.app.S.path.length) === 0 && await be(() => { const A = BQ.app; return A.S.root.defs[A.S.model.blocks.filter((b) => b.type === 'sub')[0].def].blocks.find((b) => b.type === 'gain').p.k; }) === '1/(2*S)');
+    await be(() => BQ.app.undo()); await nap(); ok('… undone', await be(() => { const A = BQ.app; return A.S.root.defs[A.S.model.blocks.filter((b) => b.type === 'sub')[0].def].blocks.find((b) => b.type === 'gain').p.k; }) === '1/S' && Math.abs(await end('Tanque · h') - h0) < 1e-4 * h0);
+    // a sweep of one box
+    await pick(1); await pb.click('#pbody [data-swbox][data-sweep="a"]'); await nap(500);
+    ok('boxes: a value of one box is swept, the other box keeps one curve', await be(() => { const r = BQ.app.run, e = (n) => { const s = BQ.app.signals().find((q) => q.name === n); return new Set(r.runs.map((q) => { const Y = q.res.Y[s.idx]; return Y[Y.length - 1].toPrecision(5); })).size; }; return !!r.runs && e('Tanque · h') === 1 && e('Tanque 2 · h') === r.runs.length; }));
+    await pb.click('#pbody [data-swbox][data-sweep="a"]'); await nap();
+    // opened out: the names that are taken get the name of the box
+    await key('Control+Shift+G'); await nap(); await pb.click('[data-sub="doexpand"]'); await nap(300);
+    ok('boxes: opened out, the same curve, « a » of the box under another name', (await boxes()).length === 1 && Math.abs(await end('h') - h2) < 1e-9 && /a_Tanque2 = 2\*a \[cm²\]/.test(await be(() => BQ.app.S.root.params)), [await end('h'), h2, await be(() => BQ.app.S.root.params)]);
+    // another tab: alone, with its numbers
+    await pick(0); await key('Control+c'); await be(() => BQ.app.newTab()); await nap(); await key('Control+v'); await nap(300);
+    ok('boxes: pasted in another tab, with its values as numbers', JSON.stringify((await boxes()).map((b) => b.p)) === '[{"h0":"1","S":"0.5","a":"5","g":"9.81"}]' && await be(() => Object.keys(BQ.app.S.root.defs).length) === 1, await boxes());
+    // « Más », a library, Mis bloques, a link
+    await be(() => BQ.app.newTab()); await pb.click('#palMoreBtn'); await nap();
+    ok('palette: « Más » lists the other groups; no button was added', await pb.locator('#palFam button').count() === 7 && await pb.locator('#palMore [data-grp]').count() >= 6);
+    await pb.click('#palMore [data-grp="lib:ds46:hidr"]'); await nap();
+    await pb.click('#palStrip [data-pal="1"]'); await pb.mouse.click(500, 300); await nap(300);
+    ok('palette: a block of the library is placed; the button has the name of its group', (await boxes()).length === 1 && (await boxes())[0].name === 'Pérdida de carga' && /Hidr/.test(await pb.innerText('#palMoreBtn')), await boxes());
+    await be(() => { const A = BQ.app, h = A.S.model.blocks[0], s = A.addBlock('src', { kind: 'constante' }, 100, 200); s.p[Object.keys(BQ.blocks.SRC_DEF.constante)[0]] = '0.001'; s.unit = 'm³/s'; A.edit('w', (m) => { m.wires.push({ id: 'wq', from: [s.id, 0], to: [h.id, 0] }); }, null, { hard: true }); A.select({ b: h.id }, { open: true }); }); await nap(300);
+    const dp = await end('Pérdida de carga · Δp'); ok('… it computes', dp > 4e4 && dp < 5e4, dp);
+    await be(() => { const L = BQ.library.ds46.blocks, h = L.headloss, n = JSON.parse(JSON.stringify(h)); window.__h = h; n.v = '99'; n.blocks.push(Object.assign({}, n.blocks.find((b) => b.type === 'inp'), { id: 'zz9', name: 'T', y: 300 })); L.headloss = n; BQ.app.changed({ hard: true }); }); await nap();
+    ok('update: said, with what changes; nothing done', /«T»/.test(await pb.innerText('#newVer')) && await end('Pérdida de carga · Δp') === dp, await pb.innerText('#newVer'));
+    await pb.click('#newVer [data-sub="upgo"]'); await nap(300);
+    ok('update: the simulation stopped, and the way back is there', await be(() => !BQ.app.run.res) && await pb.locator('#newVer [data-sub="uprevert"]').isVisible());
+    await pb.click('#newVer [data-sub="uprevert"]'); await nap(300);
+    ok('update: back, the same curve', await end('Pérdida de carga · Δp') === dp && await pb.locator('#newVer').isHidden()); await be(() => { BQ.library.ds46.blocks.headloss = window.__h; });
+    await be(() => { const A = BQ.app; A.enter(A.S.model.blocks[0].id); A.edit('x', (m) => { m.blocks[0].y += 10; }); A.go([]); A.select({ b: A.S.model.blocks[0].id }, { open: true }); }); await nap(300);
+    await pb.click('#pbody [data-sub="tolib"]'); await nap(); await pb.fill('#svName', 'Mi tubo'); await pb.click('[data-sub="dosave"]'); await nap(300);
+    ok('Mis bloques: kept by the browser, in the palette', /Mi tubo/.test(await pb.innerText('#palStrip')) && await be(() => Object.keys(JSON.parse(localStorage.getItem('bq.myblocks') || '{}')).length) === 1, await pb.innerText('#palStrip'));
+    await pb.click('#pbody [data-sub="sharebox"]'); await nap(); await pb.click('[data-sub="sharelink"]'); await nap(500);
+    const link = await be(() => [...document.querySelectorAll('#mbox input, #mbox textarea')].map((e) => e.value).find((v) => /#m=/.test(v)) || document.getElementById('mbox').textContent.match(/http\S+#m=[\w-]+/)[0]);
+    { const co = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }), po = await co.newPage(); po.on('pageerror', (e) => eb.push(e.message)); await po.goto(link + ''); await po.waitForTimeout(900);
+      ok('a block by link: what arrived is shown, nothing is done', /Mi tubo/.test(await po.innerText('#mbox').catch(() => '')) && await po.evaluate(() => !BQ.app.S.model.blocks.some((b) => b.type === 'sub')));
+      await po.click('[data-sub="putcome"]'); await po.waitForTimeout(300); ok('… put in the diagram', await po.evaluate(() => BQ.app.S.model.blocks.filter((b) => b.type === 'sub').map((b) => b.name).join()) === 'Mi tubo');
+      await po.goto(URL + '?bib=ds46'); await po.waitForTimeout(700); ok('the link of the library opens its blocks', await po.evaluate(() => /^lib:ds46:/.test(BQ.app.S.family)));
+      await co.close(); }
+    ok('the QR code of the report holds the boxes', await be(() => { const A = BQ.app, w = A.whole(), m = A.normalize(A.lengthen(JSON.parse(JSON.stringify(A.shorten(BQ.sub.copy(w)))))), k = (q) => JSON.stringify([q.blocks.map((b) => [b.id, b.type, b.def, b.p]), Object.entries(q.defs).map(([n, d]) => [n, d.name, d.params, d.lib, d.blocks.map((b) => [b.id, b.type, b.name, b.p]), d.wires.map((z) => [z.from, z.to])])]); return Object.keys(m.defs).length === 1 && k(m) === k(A.normalize(w)); }));
+    ok('the report opens the boxes and leaves the page where it was', await be(async () => { const A = BQ.app; A.closeModal(); A.enter(A.S.model.blocks[0].id); await BQ.report.fonts(); BQ.report.build({}); const h = document.getElementById('report'), s = [...h.querySelectorAll('h2')].map((e) => e.textContent).join('|'); BQ.report.clear(); return A.S.path.length === 1 && s.includes(BQ.t('rp_box', 'Mi tubo')); }));
+    ok('boxes: every text exists, no error', (await be(() => [...BQ.missing])).length === 0 && eb.length === 0, [await be(() => [...BQ.missing]), eb]);
+    await cb.close();
+  }
   // ---- a pinch on a plot (Ctrl + wheel) zooms that plot about the pointer, and the page is left alone
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const pz = (id, dy) => ev(([id, dy]) => { const g = document.getElementById(id), r = g.getBoundingClientRect(), z = g._fullLayout._size, x0 = g._fullLayout.xaxis.range.slice(), y0 = g._fullLayout.yaxis.range.slice(); const px = r.left + z.l + 0.25 * z.w, py = r.top + z.t + 0.5 * z.h; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: dy, clientX: px, clientY: py }); g.dispatchEvent(e); return { stopped: e.defaultPrevented, x0, y0, x1: g._fullLayout.xaxis.range.slice(), y1: g._fullLayout.yaxis.range.slice() }; }, [id, dy]);
@@ -2165,7 +2237,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('the constant is the second source, after the step, in the palette and in the editor of a source; the six weather sources follow the nine kinds, each under its own name', await ev(async () => { const A = BQ.app; A.S.family = 'src'; A.renderPalette(); const pal = [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim()); A.select({ b: A.S.model.blocks.find((x) => x.type === 'src').id }, { open: true }); await new Promise((f) => setTimeout(f, 250)); const kinds = [...document.querySelectorAll('#pbody .kinds [data-kind]')].map((b) => b.dataset.kind); return /chelon/.test(pal[0]) && /Constante/.test(pal[1]) && kinds[0] === 'echelon' && kinds[1] === 'constante' && kinds.length === 9 && pal.length === 15 && new Set(pal).size === 15 && /Temp/.test(pal[9]) && /PV/.test(pal[11]) && kinds[7] === 'bruit' && kinds[8] === 'formule'; }), await ev(() => [...document.querySelectorAll('#palStrip .pitem')].map((b) => b.textContent.trim())));
   // ---- computer: the four families are one rectangle cut in four, flush with the edges of the palette
   await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=msd'); await wait(900);
-  ok('the families fill the left end of the palette, from its top edge to its bottom edge, in two columns: six cells for the families, the last one giving a third of its place to the magnifier', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')].map((b) => b.getBoundingClientRect()), near = (a, b) => Math.abs(a - b) <= 1.5; return bs.length === 7 && near(f.left, pal.left) && near(f.top, pal.top) && near(f.bottom, pal.bottom) && near(bs[0].width, bs[1].width) && near(bs[0].height, bs[2].height) && near(bs[0].height, bs[4].height) && near(bs[0].height * 3, f.height) && near(bs[0].width * 2, f.width - 1) && near(bs[4].width, bs[0].width) && near(bs[5].width + bs[6].width, bs[0].width) && near(bs[5].width, 2 * bs[6].width) && near(bs[6].top, bs[4].top) && near(bs[6].height, bs[4].height) && near(bs[6].right, f.right - 1) && document.querySelector('#palFam button:last-child').dataset.fam === 'find' && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && document.querySelector('#palStrip').getBoundingClientRect().left >= f.right; }), await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(); return [pal.left, pal.top, pal.bottom, f.left, f.top, f.bottom, f.width, [...document.querySelectorAll('#palFam button')].map((b) => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])]; }));
+  ok('the families fill the left end of the palette, from its top edge to its bottom edge, in two columns: six cells for the families, the last one, the other groups, giving some of its place to the magnifier', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')].map((b) => b.getBoundingClientRect()), near = (a, b) => Math.abs(a - b) <= 1.5; return bs.length === 7 && near(f.left, pal.left) && near(f.top, pal.top) && near(f.bottom, pal.bottom) && near(bs[0].width, bs[1].width) && near(bs[0].height, bs[2].height) && near(bs[0].height, bs[4].height) && near(bs[0].height * 3, f.height) && near(bs[0].width * 2, f.width - 1) && near(bs[4].width, bs[0].width) && near(bs[5].width + bs[6].width, bs[0].width) && bs[6].width >= 30 && bs[5].width > 2 * bs[6].width && document.querySelectorAll('#palFam button')[5].id === 'palMoreBtn' && near(bs[6].top, bs[4].top) && near(bs[6].height, bs[4].height) && near(bs[6].right, f.right - 1) && document.querySelector('#palFam button:last-child').dataset.fam === 'find' && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && document.querySelector('#palStrip').getBoundingClientRect().left >= f.right; }), await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(); return [pal.left, pal.top, pal.bottom, f.left, f.top, f.bottom, f.width, [...document.querySelectorAll('#palFam button')].map((b) => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])]; }));
   await pg.setViewportSize({ width: 393, height: 760 }); await wait(300);
   ok('on a phone too: one rectangle cut in cells, flush with the edges of the palette, square corners, no name cut', await ev(() => { const pal = document.querySelector('#pal').getBoundingClientRect(), f = document.querySelector('#palFam').getBoundingClientRect(), bs = [...document.querySelectorAll('#palFam button')]; return Math.abs(f.left - pal.left) < 0.6 && f.top - pal.top < 1.6 && Math.abs(pal.bottom - f.bottom) < 0.6 && getComputedStyle(document.querySelector('#palFam')).borderTopLeftRadius === '0px' && bs.length === 7 && bs.every((b) => b.scrollWidth <= b.clientWidth + 1) && Math.abs(bs[0].getBoundingClientRect().height - bs[2].getBoundingClientRect().height) < 1.5 && Math.abs(bs[4].getBoundingClientRect().width + bs[5].getBoundingClientRect().width + bs[6].getBoundingClientRect().width - f.width) < 2 && bs[6].getBoundingClientRect().width >= 26 && bs[6].getBoundingClientRect().height >= 26; }));
   await pg.setViewportSize(vp0); await wait(200);

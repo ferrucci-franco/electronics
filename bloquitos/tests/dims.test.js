@@ -6,7 +6,7 @@
 'use strict';
 globalThis.katex = require('../js/vendor/katex/katex.min.js');
 globalThis.TextNote = require('../js/textnote.js');
-for (const f of ['expr', 'units', 'params', 'blocks', 'eig', 'engine', 'i18n', 'examples', 'reader', 'dims']) require('../js/' + f + '.js');
+for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'examples', 'reader', 'dims']) require('../js/' + f + '.js');
 const BQ = globalThis.BQ, U = BQ.units, { check } = require('../tools/check.js');
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
@@ -106,7 +106,7 @@ ok('exponents written small are read', !U.parse('m²·kg/(s⁴·A)').err && BQ.e
   m.ui.units = false;
   ok('… unless the diagram turns the checking off', check(BQ, JSON.stringify(m)).warnings.length === 0); }
 { const src = require('fs').readFileSync(require('path').join(__dirname, '../js/dims.js'), 'utf8'), rules = new Set([...src.split('const RULES = {')[1].split('/** what is written')[0].matchAll(/^      (\w+): /gm)].map((x) => x[1]));
-  ok('every type of block has its rule (state equations apart)', Object.keys(BQ.blocks.DEFS).every((t) => t === 'ss' || rules.has(t)), Object.keys(BQ.blocks.DEFS).filter((t) => t !== 'ss' && !rules.has(t))); }
+  ok('every type of block has its rule (state equations apart, and the boxes, which are opened first)', Object.keys(BQ.blocks.DEFS).every((t) => t === 'ss' || BQ.sub.TYPES.includes(t) || rules.has(t)), Object.keys(BQ.blocks.DEFS).filter((t) => t !== 'ss' && !rules.has(t))); }
 
 // --- a signal whose unit is not known: a diagram written with units (an integrator with an operational amplifier,
 // as an assistant wrote it) keeps nothing to say when its source is replaced by one without unit

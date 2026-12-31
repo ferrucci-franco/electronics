@@ -28,7 +28,7 @@
     o = o || {};
     const errors = [];
     const pm = o.pm || BQ.params.build(model.params || '');
-    const vals = o.vals || pm.vals;
+    const VALS = o.vals || pm.vals;
     // every signal is in SI: what a number written in a block is multiplied by (js/dims.js; 1 in a diagram from before)
     const units = BQ.dims.isSI(model) ? (o.units && o.units.si ? o.units : BQ.dims.infer(model, pm)) : null;
     const blocks = model.blocks, byId = new Map(blocks.map((b) => [b.id, b]));
@@ -51,7 +51,7 @@
     const askTs = (blockId) => {
       if (tsAsked) return Ts;
       tsAsked = true;
-      const r = BQ.params.evalExpr(String(model.sim && model.sim.Ts != null && String(model.sim.Ts).trim() !== '' ? model.sim.Ts : '0.1'), vals);
+      const r = BQ.params.evalExpr(String(model.sim && model.sim.Ts != null && String(model.sim.Ts).trim() !== '' ? model.sim.Ts : '0.1'), VALS);
       const v = r.err || r.v.m ? NaN : r.v.s;
       if (!(v > 0) || !isFinite(v)) { errors.push({ block: blockId, code: 'tsbad', args: [], sim: 'Ts' }); return 0; }
       if (tEndC / v > 200000) { errors.push({ block: blockId, code: 'tsmany', args: [], sim: 'Ts' }); return 0; }
@@ -65,6 +65,7 @@
     let nh = 0;
     const nodes = [];
     for (const b of blocks) {
+      const vals = b._v || VALS;                       // (a block taken out of a box has the parameters of its box: js/sub.js)
       const def = DEFS[b.type];
       const node = { b, ins: [], out: null, der: null, init: null, direct: false, mode: null, dif: null, nodif: null, exact: null, pc: false, alg: false, smp: null, deps: null };
       const ni = def.nin(b);

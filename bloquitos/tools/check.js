@@ -12,7 +12,7 @@
  * the site into a temporary folder (BLOQUITOS_URL to take them elsewhere). */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
-const NEED = ['expr', 'units', 'params', 'weather', 'blocks', 'eig', 'engine', 'i18n', 'reader', 'dims'];
+const NEED = ['expr', 'units', 'params', 'weather', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'reader', 'dims'];
 const SITE = (process.env.BLOQUITOS_URL || 'https://ferrucci-lab.com/bloquitos/').replace(/\/?$/, '/');
 
 async function appFolder() {
@@ -35,22 +35,27 @@ function check(BQ, text) {
   if (!raw) return { ok: false, errors: ['not a Bloquitos diagram: the JSON must be an object with "app": "bloquitos" and a "blocks" list'], warnings, signals: [], link: null };
   const { model: m, finds } = BQ.reader.read(raw);
   for (const f of finds) errors.push(BQ.reader.text(f, 'en'));
-  for (const b of m.blocks) b.p = Object.assign({}, BQ.blocks.DEFS[b.type].p, b.type === 'ss' ? BQ.blocks.ssMigrate(b.p) : b.p);
-  const label = (id) => { const b = m.blocks.find((x) => x.id === id); return b ? `block "${id}" (${b.type === 'src' ? 'src ' + b.p.kind : b.type}${b.name ? ', ' + b.name : ''})` : 'the diagram'; };
+  const whole = [m, ...Object.values(m.defs || {})];                       // the diagram, and what is inside its boxes (js/sub.js)
+  for (const c of whole) for (const b of c.blocks) b.p = Object.assign({}, BQ.blocks.DEFS[b.type].p, b.type === 'ss' ? BQ.blocks.ssMigrate(b.p) : b.p);
+  // (a block inside a box: « b2/i4 »)
+  const label = (id) => { const p = String(id).split('/'), c = BQ.sub.at(m, p.slice(0, -1)), b = c && c.blocks.find((x) => x.id === p[p.length - 1]); return b ? `block "${id}" (${b.type === 'src' ? 'src ' + b.p.kind : b.type}${b.name ? ', ' + b.name : ''})` : 'the diagram'; };
   const pm = BQ.params.build(m.params || '');
+  for (const [k, d] of Object.entries(m.defs || {})) for (const L of BQ.params.build(d.params || '').Ls) for (const [list, out] of [[L.errs, errors], [L.warns || [], warnings]]) for (const e of list) out.push(`defs "${k}", parameters, line ${L.i + 1} «${L.raw.trim()}»: ${en('err_' + e.code, e.args)}`);
   for (const L of pm.Ls) for (const [list, out] of [[L.errs, errors], [L.warns || [], warnings]]) for (const e of list) out.push(`parameters, line ${L.i + 1} «${L.raw.trim()}»: ${en('err_' + e.code, e.args)}`);
   // (as app.normalize: a file that does not say « si » follows the rule of today only when that changes nothing of it)
   m.ui = Object.assign({}, m.ui);
   if (typeof m.ui.si !== 'boolean') { try { m.ui.si = !BQ.dims.matters(m); } catch (ex) { m.ui.si = false; } if (!m.ui.si) warnings.push('units: "ui" has no "si": true. The numbers written in the blocks are then computed as they are, not converted from the unit of their block. Add "si": true to "ui", and remove any factor written to convert units by hand'); }
   // the units (js/dims.js): what the app shows in yellow — unless the diagram turns the checking off
-  if (!(m.ui && m.ui.units === false)) for (const w of BQ.dims.infer(m, pm).warns) warnings.push(`units, ${label(w.block)}: ${BQ.dims.text(w, 'en')}`);
+  const F = BQ.sub.flat(m, pm.vals, pm.defs), U = BQ.dims.infer(F, pm);      // the boxes opened: what is simulated
+  if (!(m.ui && m.ui.units === false)) for (const w of F.warns.concat(U.warns)) warnings.push(`units, ${label(w.block)}: ${BQ.dims.text(w, 'en')}`);
   const sim = Object.assign({ tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, m.sim), tEnd = Number(sim.tEnd);
   if (!(tEnd > 0) || !isFinite(tEnd)) errors.push('sim.tEnd must be a positive number of seconds, as text: "tEnd": "20"');
   if (!['auto', 'radau', 'rk4', 'euler'].includes(sim.method)) errors.push(`sim.method "${sim.method}" does not exist: auto, radau, rk4 or euler`);
   const signals = [];
   let stats = null;
   if (tEnd > 0 && isFinite(tEnd)) {
-    const c = BQ.engine.compile(m, { pm, tEnd });
+    const c = BQ.engine.compile(F, { pm, tEnd, units: U });
+    c.errors = BQ.sub.errors(F, c.errors);
     for (const e of c.errors) errors.push(`${label(e.block)}${e.param ? ', parameter "' + e.param + '"' : ''}: ${en('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), e.code === 'unconnected' ? [e.args[0] + 1] : e.via ? [label(e.via)] : e.args)}${e.code === 'unconnected' ? ' (input ' + e.args[0] + ', counted from 0)' : ''}${e.blocks ? ' — loop: ' + e.blocks.join(', ') : ''}`);
     if (c.sys && !c.errors.length) {
       const r = BQ.engine.simulate(c.sys, { tEnd, method: sim.method, h: Number(sim.h) });
@@ -60,7 +65,7 @@ function check(BQ, text) {
       for (const s of c.sys.signals) {
         const Y = r.Y[s.idx]; let lo = Infinity, hi = -Infinity;
         for (let i = 0; i < Y.length; i++) { const v = Y[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
-        signals.push({ key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), name: s.name || '', unit: s.unit || '', min: lo, max: hi, end: Y[Y.length - 1] });
+        signals.push({ key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), name: BQ.sub.full(F, s.block, s.name || ''), unit: s.unit || '', min: lo, max: hi, end: Y[Y.length - 1] });
         if (!isFinite(lo) || !isFinite(hi)) warnings.push(`signal ${s.block}:${s.k} is not finite at some instant`);
       }
     }

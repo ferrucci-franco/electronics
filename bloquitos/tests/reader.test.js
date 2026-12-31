@@ -5,7 +5,7 @@
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
 globalThis.katex = require('../js/vendor/katex/katex.min.js');
 globalThis.TextNote = require('../js/textnote.js');
-for (const f of ['expr', 'units', 'params', 'blocks', 'eig', 'engine', 'i18n', 'examples', 'reader', 'dims']) require('../js/' + f + '.js');
+for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'examples', 'reader', 'dims']) require('../js/' + f + '.js');
 const BQ = globalThis.BQ, RD = BQ.reader, { check } = require('../tools/check.js');
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
@@ -61,6 +61,10 @@ const CASES = [
   ['rd_win', base([{ id: 'g', type: 'gain', x: 0, y: 0 }, { id: 'h', type: 'integ', x: 0, y: 0 }], [{ id: 'w', from: ['g', 0], to: ['h', 1] }]), (r) => r.model.wires.length === 0 && r.finds[0].args[3] === '1'],
   ['rd_wtwice', base([{ id: 'g', type: 'gain', x: 0, y: 0 }, { id: 'h', type: 'gain', x: 0, y: 0 }, { id: 'k', type: 'gain', x: 0, y: 0 }], [{ id: 'w', from: ['g', 0], to: ['k', 0] }, { id: 'v', from: ['h', 0], to: ['k', 0] }]), (r) => r.model.wires.length === 1 && r.model.wires[0].id === 'w'],
   ['rd_sig', base([{ id: 'g', type: 'gain', x: 0, y: 0 }], [], { plots: [{ id: 'p1', type: 'time', sigs: ['g:0', 'nope:0'], px: 'zz:0' }] }), (r) => JSON.stringify(r.model.plots[0].sigs) === '["g:0"]' && !('px' in r.model.plots[0]) && r.finds.length === 2],
+  ['rd_def', base([{ id: 'g', type: 'gain', x: 0, y: 0 }], [], { defs: { d1: { name: 'Tank' }, d2: 'x' } }), (r) => Object.keys(r.model.defs).length === 0 && r.finds.length === 2],
+  ['rd_nodef', base([{ id: 'g', type: 'gain', x: 0, y: 0 }, { id: 'b', type: 'sub', def: 'zz', x: 0, y: 0 }], [], { defs: { d1: { blocks: [] } } }), (r) => r.model.blocks.length === 1 && r.finds[0].args[2] === 'd1'],
+  ['rd_port', base([{ id: 'g', type: 'gain', x: 0, y: 0 }, { id: 'p', type: 'inp', x: 0, y: 0 }]), (r) => r.model.blocks.length === 1],
+  ['rd_loop', base([{ id: 'b', type: 'sub', def: 'd1', x: 0, y: 0 }], [], { defs: { d1: { blocks: [{ id: 'g', type: 'gain', x: 0, y: 0 }, { id: 'c', type: 'sub', def: 'd2', x: 0, y: 0 }] }, d2: { blocks: [{ id: 'c', type: 'sub', def: 'd1', x: 0, y: 0 }] } } }), (r) => r.model.defs.d1.blocks.length === 1],
   ['rd_params', base([{ id: 'g', type: 'gain', x: 0, y: 0 }], [], { params: { k: 2 } }), (r) => r.model.params === ''],
 ];
 const seen = new Set();

@@ -1,0 +1,73 @@
+/* Subsystems (js/sub.js, js/subui.js): the box, the way out, its values, the windows, « Mes blocs », the « Plus » menu of the palette. */
+
+/* the box and its ports on the diagram */
+.subin{fill:none; stroke:var(--sym); stroke-width:.9; opacity:.55}
+.subname{font:700 13.5px var(--sans); fill:var(--fg); pointer-events:none}
+.lkb rect{fill:var(--accent)} .lkb path{fill:none; stroke:var(--accent-fg); stroke-width:1.7; stroke-linecap:round}
+.t-inp .shape, .t-outp .shape{fill:var(--accent-soft); stroke:var(--accent)} .t-inp .btxt, .t-outp .btxt{font-size:12.5px}
+
+/* where one is, and the new version of a block: bars above the diagram */
+.crumb{flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:6px 12px; background:var(--accent-soft); border-bottom:2px solid var(--accent); font-size:13.5px; line-height:1.3}
+.crumb[hidden]{display:none}
+.crumb nav{display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px; font-size:14.5px; min-width:0}
+.crumb nav button{border:0; background:none; padding:4px 2px; color:var(--accent); text-decoration:underline; text-underline-offset:3px}
+.crumb nav i{font-style:normal; color:var(--muted)}
+.crl{margin-left:auto; color:var(--fg)}
+.crumb svg.lico, .subst svg.lico, .btn svg.lico, .ctx svg.lico{vertical-align:-4px; flex:none}
+.crumb.newver{background:var(--warn-bg); border-bottom-color:var(--warn)} .crumb.newver.bad{border-bottom-color:var(--err)}
+.upt{flex:1 1 320px; min-width:0} .upe{color:var(--err)}
+
+/* the panel */
+.subban{display:flex; flex-wrap:wrap; gap:3px 14px; padding:9px 12px; margin-bottom:8px; background:var(--accent-soft); border-left:4px solid var(--accent); font-size:13.5px}
+.subban small{flex:1 0 100%; font-size:12.5px; color:var(--muted)}
+.subd{color:var(--muted); font-size:12.5px}
+.subst{display:flex; gap:9px; padding:9px 11px; background:var(--soft); font-size:13.5px; line-height:1.4} .subst p{margin:0}
+.subst.on{background:var(--accent-soft)} .subst.on svg{color:var(--accent)}
+.btnrow:empty{display:none}
+.sbord{display:flex; align-items:center; gap:8px; margin-top:8px; font-size:13.5px}
+
+/* what was just pasted */
+.pastechip{position:absolute; right:8px; top:8px; width:fit-content; max-width:calc(100% - 320px); z-index:4; display:flex; align-items:center; gap:10px; padding:6px 6px 6px 13px; background:var(--panel); color:var(--fg); border:1.5px solid var(--accent); box-shadow:var(--shadow); font-size:13.5px; line-height:1.35}
+.pastechip[hidden]{display:none}
+.px{border:0; background:none; width:32px; height:32px; flex:none; color:var(--muted)}
+
+/* the windows: their middle scrolls, with a bar that is always there */
+.modal.sgm .mbox{width:min(640px, 100%); display:flex; flex-direction:column; overflow:hidden; border-radius:0}
+.sgsc{overflow-y:scroll; min-height:0; padding-right:10px}
+.sgsc h4{margin:16px 0 6px; font-size:14px} .sgsc p{margin:4px 0; line-height:1.45}
+.sgsc, .palmore{scrollbar-width:auto; scrollbar-color:#6f86b0 var(--scroll-track)}
+.sgsc::-webkit-scrollbar, .palmore::-webkit-scrollbar{width:14px} .sgsc::-webkit-scrollbar-thumb, .palmore::-webkit-scrollbar-thumb{background:#6f86b0; border-radius:0}
+.sgf{display:grid; gap:4px; font-weight:600; margin-bottom:10px} .sgf .fld{font-weight:400; width:100%} .sgf textarea.fld{resize:vertical; min-height:56px; font:inherit; font-weight:400; padding:7px 9px}
+.sg2{display:grid; grid-template-columns:1fr 1fr; gap:0 24px}
+.sgp{display:flex; align-items:center; gap:8px; margin-bottom:6px} .sgp .fld{flex:0 1 110px; min-width:0} .sgp span{font-size:12.5px; color:var(--muted)} .sgp input[type=checkbox]{width:18px; height:18px; flex:none}
+.sgt{width:100%; border-collapse:collapse; font-size:14px} .sgt td, .sgt th{padding:6px 8px 6px 0; border-bottom:1px solid var(--line); text-align:left; vertical-align:baseline} .sgt th{font-size:12.5px; color:var(--muted)}
+.sgt tr.w td{background:var(--warn-bg)} .sgt tr.w td:first-child{box-shadow:inset 4px 0 0 var(--warn); padding-left:10px}
+.svico{display:flex; flex-wrap:wrap; gap:6px} .svico button{width:54px; height:42px; display:grid; place-items:center; border:1.5px solid var(--line); background:var(--card); padding:0} .svico button.on{border-color:var(--accent); background:var(--accent-soft)}
+.bkrow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 0; border-bottom:1px solid var(--line)}
+.bkpic{flex:none; width:70px; display:grid; place-items:center} .bktx{flex:1 1 220px; min-width:0} .bktx p{margin:2px 0; font-size:13.5px} .bktx small{color:var(--muted); font-size:12.5px} .bkrow .btnrow{margin-top:0}
+
+/* the palette: the five families, « Plus » and the magnifier. The width does not follow the words: the blocks do not move when a group is chosen */
+#palFam{width:186px; grid-template-columns:1fr calc(50% - 26px) 26px}
+#palFam button, #palFam button:nth-last-child(2):nth-child(even){grid-column:span 1}
+#palFam button:nth-child(2), #palFam button:nth-child(4){grid-column:span 2}
+#palFam button.pmore{display:flex; align-items:center; justify-content:center; min-width:0; font-size:11px; gap:2px; padding:0 2px}
+.pmore span{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .car{flex:none} .car path{fill:none; stroke:currentColor; stroke-width:2}
+@media (min-width:900px) and (min-height:501px){ #palFam{width:252px; grid-template-columns:1fr calc(50% - 34px) 34px} #palFam button.pmore{font-size:13px; gap:4px; padding:0 3px} #palFam button.pmore.on{font-size:12px; gap:2px; padding:0 1px} }
+@media (max-width:899px){ #palFam .pmore.on .car{display:none} }
+.pitem.pman{color:var(--accent)} .pitem.pman svg{width:30px; height:30px; margin-bottom:6px}
+.palmore{position:fixed; z-index:30; background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--accent); box-shadow:var(--shadow); overflow-y:scroll; padding-bottom:4px}
+.palmore[hidden]{display:none}
+.palmore h4{margin:0; padding:9px 14px 3px; font-size:12px; font-weight:600; color:var(--muted)}
+.palmore button{display:flex; width:100%; justify-content:space-between; gap:24px; align-items:center; min-height:36px; padding:0 14px; border:0; background:none; color:var(--fg); font-size:14px; text-align:left}
+.palmore button span{color:var(--muted); font-size:13px} .palmore button:hover, .palmore button:focus-visible{background:var(--accent-soft)}
+.palmore button.on{background:var(--accent); color:var(--accent-fg)} .palmore button.on span{color:inherit}
+.palmore .mman{border-top:1px solid var(--line); margin-top:6px; color:var(--accent); font-weight:600}
+
+@media (max-width:900px){
+  .ctx:has([data-sub]){padding:4px} .ctx:has([data-sub]) span{display:none} .ctx:has([data-sub]) button{padding:6px 8px; min-width:36px; font-size:12.5px} .ctx [data-sub] svg{display:none}
+  .pastechip{left:8px; right:8px; margin:0 auto; max-width:calc(100% - 16px); top:48px}
+  .crumb{padding:4px 8px; gap:4px 8px; font-size:12.5px} .crl{margin-left:0; flex:1 1 50%}
+  .sg2{grid-template-columns:1fr}
+}
+/* (« Entrer », « Développer » and the four others, written out, need 600 px of diagram) */
+@container cv (max-width:660px){ .ctx:has([data-sub]) .lb{display:none} .ctx:has([data-sub]) button{flex:none} }

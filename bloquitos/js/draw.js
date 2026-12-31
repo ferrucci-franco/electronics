@@ -88,12 +88,14 @@
       const L = labelOf(b).length;
       if (b.type === 'sum') w = 40;
       else if (b.type === 'ss') w = 140;
+      else if (b.type === 'sub') w = BQ.sub.width(b);
+      else if (b.type === 'inp' || b.type === 'outp') w = 80;
       else if (b.type === 'tf') { const T = tfLabel(b), n = Math.max(T.num.length, T.den.length, T.lhs.length, T.rhs.length + 2); w = Math.max(80, Math.min(260, 20 * Math.ceil((n * 6.4 + 18) / 20))); }
       else if (b.type === 'ifelse') w = (b.p.m > 1 ? 80 : 60) + (ni > 1 ? 20 : 0);
       else if (L > 8) w = 100; else if (L > 5) w = 80;
       const np = Math.max(ni, no);
       h = np <= 1 ? 40 : G * (np + 1);
-      if (b.type === 'ss' || b.type === 'tf') h = Math.max(60, h);
+      if (b.type === 'ss' || b.type === 'tf' || b.type === 'sub') h = Math.max(60, h);
       if (b.type === 'ifelse') h = Math.max(h, G * (BQ.blocks.ifOf(b).m + 1));           // (a row for each case)
       for (let i = 0; i < ni; i++) ins.push({ x: 0, y: ni === 1 ? h / 2 : G * (i + 1) + (h - G * (ni + 1)) / 2, dx: -1, dy: 0, ux: -1, uy: 0 });
       for (let k = 0; k < no; k++) outs.push({ x: w, y: no === 1 ? h / 2 : G * (k + 1) + (h - G * (no + 1)) / 2, dx: 1, dy: 0, ux: 1, uy: 0 });
@@ -115,12 +117,25 @@
   // Symbols
   // ---------------------------------------------------------------------------------------------------
   const icon = (d, w, h, sc) => `<g transform="translate(${w / 2 - 13 * sc} ${h / 2 - 8.5 * sc}) scale(${sc})"><path class="ico" d="${d}"/></g>`;
+  /** A box (js/sub.js): the picture of its subject and, when another box shows the same interior, a link at its corner; its ports. */
+  const SUBICO = {
+    '': 'M2 3H10V8H2ZM16 9H24V14H16ZM10 5.500H20V9', tank: 'M4 2V15.500H22V2M4 7C7 5.500 10 8.500 13 7S19 5.500 22 7', pipe: 'M1 4.500H25M1 12.500H25M6 8.500H18M15 6L18 8.500L15 11',
+    house: 'M4 8.500V16H22V8.500M1.500 9.500L13 1L24.500 9.500M10.500 16V11H15.500V16', spring: 'M1 2V15M1 8.500H3L4.500 5L7.500 12L10.500 5L13.500 12L15 8.500H17M17 4H25V13H17Z', rc: 'M1 8.500H4L5 6L7 11L9 6L11 11L12 8.500H16M16 4V13M19 4V13M19 8.500H25',
+  };
+  function subSymbol(b, g) {
+    const cx = g.w / 2, cy = g.h / 2;
+    if (b.type !== 'sub') return `<text class="btxt" x="${cx}" y="${cy}">${esc(BQ.t('bt_' + b.type))}</text>`;
+    const d = BQ.sub.defOf(b);
+    return `<rect class="subin" x="3.5" y="3.5" width="${g.w - 7}" height="${g.h - 7}"/><g transform="translate(${cx - 13} ${cy - 8.5})"><path class="ico" d="${SUBICO[(d && d.icon) || ''] || SUBICO['']}"/></g>`
+      + (b.def && BQ.sub.linked(b) ? `<g class="lkb" transform="translate(-9 -9)"><title>${esc(BQ.t('sb_linked'))}</title><rect width="18" height="18"/><path d="M7.500 10.500l3-3M8.500 5.500l1-1a2.500 2.500 0 0 1 4 4l-1 1M9.500 12.500l-1 1a2.500 2.500 0 0 1-4-4l1-1"/></g>` : '');
+  }
   /** act: the case of a « Si / Sinon » that holds at the instant shown (its row takes its colour), if there is one */
   function symbol(b, g, style, act) {
     const { w, h } = g, cx = w / 2, cy = h / 2;
     const txt = (s, cls, dy) => `<text class="${cls || 'btxt'}" x="${cx}" y="${cy + (dy || 0)}">${esc(s)}</text>`;
     const mir = (s) => `<g transform="${g.m}">${s}</g>`;
     switch (b.type) {
+      case 'sub': case 'inp': case 'outp': return subSymbol(b, g);
       case 'src': return b.p.kind === 'formule' ? txt('f(t)') : icon(ICON[b.p.kind], w, h, 1.5);
       case 'env': return icon(ENV_ICON[BQ.blocks.envQ(b.p)], w, h, 1.5);
       case 'sum': {
@@ -215,7 +230,7 @@
       const names = D.ins(b);
       g.ins.forEach((p, i) => { if (names[i]) s += inside(p, names[i]); });
     }
-    if (D.outs && D.nout(b) > 1) { const names = D.outs(b); g.outs.forEach((p, k) => { s += inside(p, names[k] || ''); }); }
+    if (D.outs && (D.nout(b) > 1 || b.type === 'sub')) { const names = D.outs(b); g.outs.forEach((p, k) => { s += inside(p, names[k] || ''); }); }
     return s;
   }
 
@@ -341,5 +356,5 @@
   }
   const pathD = (pts) => 'M' + pts.map((p) => (+p[0].toFixed(1)) + ' ' + (+p[1].toFixed(1))).join('L');
 
-  BQ.draw = { ifWord, ifCls, G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, hitBox, wirePath, segAt, divergence, pathD, simplify, dispName, nameHTML, nameSVG, nameParts, esc, ICON, ENV_ICON, sumPos, labelOf, SUM_AUTO };
+  BQ.draw = { ifWord, ifCls, G, R, ST, baseAngle, geom, symbol, shapeSVG, portLabels, hitBox, wirePath, segAt, divergence, pathD, simplify, dispName, nameHTML, nameSVG, nameParts, esc, ICON, ENV_ICON, sumPos, labelOf, SUM_AUTO, SUBICO_KEYS: Object.keys(SUBICO), subIcon: (k) => `<svg viewBox="0 0 26 17" width="34" height="22" aria-hidden="true"><path class="ico" d="${SUBICO[k]}"/></svg>` };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -20,6 +20,7 @@
   /** The parameters a block of this type may hold. */
   function known(b) {
     const BL = BQ.blocks;
+    if (b.type === 'sub') return Object.fromEntries(BQ.sub.fields(BQ.sub.defOf(b)).map((L) => [L.name, 1]));
     if (b.type === 'src') return Object.assign({ kind: 1 }, BL.SRC_DEF[b.p.kind] || {});
     return BL.DEFS[b.type].p;
   }
@@ -51,16 +52,49 @@
 
   /** A diagram that arrives: { model, finds } — the model with what is wrong left out, and what was found. */
   reader.read = (m) => {
-    const BL = BQ.blocks, F = [], add = (code, ...args) => F.push({ code, args: args.map(String) });
-    const blocks = [], byId = new Map();
+    const F = [], add = (code, ...args) => F.push({ code, args: args.map(String) });
+    if (!BQ.sub) { part(m, m, '', add, 1); part(m, m, '', add, 2); } else {
+      // the interiors of the boxes first: the ports and the values of a box are those of its interior
+      const D = m.defs = isObj(m.defs) ? m.defs : {};
+      for (const k of Object.keys(D)) if (!isObj(D[k]) || !Array.isArray(D[k].blocks)) { add('rd_def', k); delete D[k]; }
+      for (const k of Object.keys(D)) { if (D[k].params != null && typeof D[k].params !== 'string') { add('rd_params'); D[k].params = ''; } D[k].params = D[k].params || ''; if (typeof D[k].name !== 'string') D[k].name = D[k].name == null ? k : String(D[k].name); D[k].blocks = D[k].blocks.filter(isObj); }
+      const all = [[m, ''], ...Object.keys(D).map((k) => [D[k], k])];
+      BQ.sub.within(m, () => {
+        // (a box inside itself, through as many others as it may be)
+        const into = (k, seen) => D[k].blocks.some((b) => b.type === 'sub' && D[b.def] && (seen.has(b.def) || into(b.def, new Set(seen).add(b.def))));
+        for (const k of Object.keys(D)) if (into(k, new Set([k]))) { add('rd_loop', k); D[k].blocks = D[k].blocks.filter((b) => b.type !== 'sub'); }
+        for (const [c, k] of all) part(m, c, k && k + '/', add, 1);
+        for (const [c, k] of all) part(m, c, k && k + '/', add, 2);
+      });
+    }
+    const blocks = m.blocks;
+    // the signals of the plots: « block:output » (or « block:h:name » for a state of a block of equations); inside a
+    // box, « box/block:output »
+    const sigOk = (s) => typeof s === 'string' && blocks.some((b) => s.startsWith(b.id + ':') || (b.type === 'sub' && s.startsWith(b.id + '/')));
+    for (const P of Array.isArray(m.plots) ? m.plots : []) {
+      if (!isObj(P)) continue;
+      if (Array.isArray(P.sigs)) P.sigs = P.sigs.filter((s) => sigOk(s) || (add('rd_sig', s), false));
+      for (const ax of ['px', 'py']) if (P[ax] != null && P[ax] !== '' && !sigOk(P[ax])) { add('rd_sig', P[ax]); delete P[ax]; }
+    }
+    if (isObj(m.sim)) for (const k of ['tEnd', 'h', 'Ts']) if (typeof m.sim[k] === 'number') m.sim[k] = String(m.sim[k]);
+    if (m.params != null && typeof m.params !== 'string') { add('rd_params'); m.params = ''; }
+    return { model: m, finds: F };
+  };
+  /** The blocks (step 1), then the wires (step 2) of the diagram m, or of the interior c of one of its boxes.
+   *  pre: what is put before the name of a block in a message, « d1/ » inside the original d1. */
+  function part(m, c, pre, add0, step) {
+    const BL = BQ.blocks, add = (code, id, ...more) => add0(code, typeof id === 'string' ? pre + id : id, ...more), blocks = step === 1 ? [] : c.blocks, byId = new Map();
     let lost = 0;
-    (Array.isArray(m.blocks) ? m.blocks : []).forEach((b, k) => {
+    if (step === 2) for (const b of blocks) byId.set(b.id, b);
+    else (Array.isArray(c.blocks) ? c.blocks : []).forEach((b, k) => {
       if (!isObj(b)) { add('rd_block', k + 1); return; }
-      if (b.id == null || b.id === '') { add('rd_noid', k + 1, String(b.type)); return; }
+      if (b.id == null || b.id === '') { add0('rd_noid', k + 1, String(b.type)); return; }
       b.id = String(b.id);
       if (!BL.DEFS[b.type]) { add('rd_type', b.id, b.type, Object.keys(BL.DEFS).join(', ')); return; }
       if (byId.has(b.id)) { add('rd_dup', b.id); return; }
       if (b.type === 'env' && isObj(b.p) && b.p.q != null && !BL.ENV_Q.includes(b.p.q)) { add('rd_envq', b.id, b.p.q, BL.ENV_Q.join(', ')); b.p.q = 'temp'; }
+      if (b.type === 'sub' && !(m.defs && m.defs[b.def])) { add('rd_nodef', b.id, b.def == null ? '' : b.def, Object.keys(m.defs || {}).join(', ') || '—'); return; }
+      if (pre === '' && BQ.sub && BQ.sub.isPort(b)) { add('rd_port', b.id, b.type); return; }
       const bad = reader.fix(b);
       if (bad != null) add('rd_kind', b.id, bad, BL.SRC_KINDS.join(', '));
       if (b.type !== 'ss' && bad == null) { const K = known(b); for (const key of Object.keys(b.p)) if (!(key in K)) add('rd_param', b.id, b.type === 'src' ? 'src ' + b.p.kind : b.type === 'env' ? 'env ' + b.p.q : b.type, key, Object.keys(K).filter((x) => x !== 'kind').join(', ') || '—'); }
@@ -68,12 +102,13 @@
       b.x = Math.round(+b.x / 10) * 10; b.y = Math.round(+b.y / 10) * 10;
       byId.set(b.id, b); blocks.push(b);
     });
+    if (step === 1) { c.blocks = blocks; return; }
     // (the ports of a block: counted with its parameters completed, as the app will see it)
     const full = (b) => Object.assign({}, b, { p: Object.assign({}, BL.DEFS[b.type].p, b.type === 'ss' ? BL.ssMigrate(Object.assign({}, b.p)) : b.p) });
     const ports = new Map();
     const np = (b) => { if (!ports.has(b.id)) { let n; try { const f = full(b); n = [BL.nin(f), BL.nout(f)]; } catch (e) { n = [Infinity, Infinity]; } ports.set(b.id, n); } return ports.get(b.id); };
     const wires = [], wid = new Set(), fed = new Set();
-    (Array.isArray(m.wires) ? m.wires : []).forEach((w, k) => {
+    (Array.isArray(c.wires) ? c.wires : []).forEach((w, k) => {
       const name = isObj(w) && w.id != null && w.id !== '' ? String(w.id) : '#' + (k + 1);
       if (!isObj(w) || !Array.isArray(w.from) || !Array.isArray(w.to)) { add('rd_wire', name); return; }
       const a = byId.get(String(w.from[0])), z = byId.get(String(w.to[0])), o = +w.from[1] || 0, i = +w.to[1] || 0;
@@ -90,21 +125,11 @@
       wid.add(id); w.id = id;
       wires.push(w);
     });
-    // the signals of the plots: « block:output » (or « block:h:name » for a state of a block of equations)
-    const sigOk = (s) => typeof s === 'string' && blocks.some((b) => s.startsWith(b.id + ':'));
-    for (const P of Array.isArray(m.plots) ? m.plots : []) {
-      if (!isObj(P)) continue;
-      if (Array.isArray(P.sigs)) P.sigs = P.sigs.filter((s) => sigOk(s) || (add('rd_sig', s), false));
-      for (const ax of ['px', 'py']) if (P[ax] != null && P[ax] !== '' && !sigOk(P[ax])) { add('rd_sig', P[ax]); delete P[ax]; }
-    }
-    if (isObj(m.sim)) for (const k of ['tEnd', 'h', 'Ts']) if (typeof m.sim[k] === 'number') m.sim[k] = String(m.sim[k]);
-    if (m.params != null && typeof m.params !== 'string') { add('rd_params'); m.params = ''; }
     // (the next id the app gives must not be one of the file's)
     const nums = blocks.concat(wires).map((x) => +(/(\d+)$/.exec(x.id) || [0, 0])[1]).filter(isFinite);
-    m.nid = Math.max(isFinite(m.nid) ? +m.nid : 1, 1 + Math.max(0, ...nums));
-    m.blocks = blocks; m.wires = wires;
-    return { model: m, finds: F };
-  };
+    c.nid = Math.max(isFinite(c.nid) ? +c.nid : 1, 1 + Math.max(0, ...nums));
+    c.wires = wires;
+  }
   /** One finding, as a sentence in a language. */
   reader.text = (f, lang) => BQ.tIn(f.code, lang || BQ.lang, ...f.args);
   /** The diagram of a text: the JSON itself, the JSON somewhere in a message (an assistant wraps it in words and

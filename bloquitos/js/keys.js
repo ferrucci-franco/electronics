@@ -54,7 +54,7 @@
     const kb = (s) => s.split(' ').map((x) => (x === '+' || x === '/.' || x === ',' ? `<i>${x === '/.' ? '/' : x}</i>` : `<kbd>${esc(x)}</kbd>`)).join('');
     const ctrl = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl', del = t('key_del');
     const blk = BLOCKS.map(([k, ty, p]) => `<li>${kb(k.toUpperCase())}<span class="kic">${BQ.search.icon(ty ? { type: ty, preset: p } : { note: true }, 40, 24)}</span><span>${esc(ty ? t(BQ.blocks.labelKey(ty, p)) : BQ.search.label(BQ.search.entries().find((q) => q.note), BQ.lang))}</span></li>`).join('');
-    const rows = [[t('key_space'), 'k_fit'], ['/', 'k_find'], ['R', 'k_rot'], ['F', 'k_flip'], [del, 'k_del'], ['← ↑ ↓ →', 'k_move'], [ctrl + ' + D', 'k_dup'], [ctrl + ' + C , ' + ctrl + ' + V', 'k_copy'], [ctrl + ' + A', 'k_all'], [ctrl + ' + Z , ' + ctrl + ' + Y', 'k_undo'], [t('key_esc'), 'k_esc'], ['?', 'k_help']];
+    const rows = [[t('key_space'), 'k_fit'], ['/', 'k_find'], ['R', 'k_rot'], ['F', 'k_flip'], [del, 'k_del'], ['← ↑ ↓ →', 'k_move'], [ctrl + ' + D', 'k_dup'], [ctrl + ' + C , ' + ctrl + ' + V', 'k_copy'], [ctrl + ' + A', 'k_all'], [ctrl + ' + G', 'k_group'], [ctrl + ' + ' + t('key_shift') + ' + G', 'k_expand'], [ctrl + ' + Z , ' + ctrl + ' + Y', 'k_undo'], [t('key_esc'), 'k_esc'], ['?', 'k_help']];
     BQ.app.modal(`<div class="mhead"><h2>${esc(t('m_keys'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('tab_close'))}">✕</button></div>
       <p class="muted">${esc(t('k_note'))}</p>
       <h3>${esc(t('k_blocks'))}</h3><ul class="keys kblk">${blk}</ul>

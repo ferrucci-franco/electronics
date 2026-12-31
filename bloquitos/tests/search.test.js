@@ -1,21 +1,25 @@
 // Looking for a block by its name (js/search.js): what the index holds, what a text finds and in which order.
 // Run: node tests/search.test.js
 'use strict';
-for (const f of ['expr', 'units', 'params', 'blocks', 'eig', 'engine', 'i18n']) require('../js/' + f + '.js');
+for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'eig', 'engine', 'i18n']) require('../js/' + f + '.js');
+require('../library/ds46.js');
 globalThis.TextNote = require('../js/textnote.js');
 const SE = require('../js/search.js'), BQ = globalThis.BQ;
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
-const keys = (q, lang) => SE.find(q, lang).map((e) => e.key);
+const own = (e) => e.type !== 'sub' || e.preset.lib === 'new';      // (not a block of a library: they are tried apart)
+const keys = (q, lang) => SE.find(q, lang).filter(own).map((e) => e.key);
 const first = (q, lang) => keys(q, lang)[0];
 
 // --- the index
-const all = SE.entries(), n = BQ.blocks.FAMILIES.reduce((s, f) => s + BQ.blocks.PALETTE[f].length, 0);
-ok('every cell of the palette can be found, and the Text block', all.length === n + 1 && all[all.length - 1].note === true, [all.length, n]);
+const whole = SE.entries(), libs = whole.filter((e) => e.type === 'sub' && e.preset.lib !== 'new'), all = whole.filter((e) => !libs.includes(e)), n = BQ.blocks.FAMILIES.reduce((s, f) => s + BQ.blocks.PALETTE[f].length, 0);
+ok('every cell of the palette can be found, the Text block and the empty box', all.length === n + 2 && all[n].note === true && all[n + 1].type === 'sub', [all.length, n]);
+ok('and every block of the libraries, by its name in the three languages and by the name of its group', libs.length >= 5 && libs.every((e) => ['fr', 'en', 'es'].every((l) => SE.find(SE.label(e, l), 'fr').some((x) => x.preset === undefined ? false : JSON.stringify(x.preset) === JSON.stringify(e.preset)))) && SE.find('hidraulica', 'es').length === 2, libs.map((e) => SE.label(e, 'es')));
+ok('the ports of a box are found only inside one', !all.some((e) => e.type === 'inp'));
 ok('no key twice', new Set(all.map((e) => e.key)).size === all.length);
-ok('every block has other names, and no other name is left for a block that is gone', all.every((e) => SE.ALIAS[e.key]) && Object.keys(SE.ALIAS).every((k) => all.some((e) => e.key === k)), [all.filter((e) => !SE.ALIAS[e.key]).map((e) => e.key), Object.keys(SE.ALIAS).filter((k) => !all.some((e) => e.key === k))]);
+ok('every block has other names, and no other name is left for a block that is gone', all.every((e) => SE.ALIAS[e.key]) && Object.keys(SE.ALIAS).every((k) => k === 'inp' || k === 'outp' || all.some((e) => e.key === k)), [all.filter((e) => !SE.ALIAS[e.key]).map((e) => e.key), Object.keys(SE.ALIAS).filter((k) => !all.some((e) => e.key === k))]);
 ok('the other names are written as they are compared: small letters, no accent', Object.values(SE.ALIAS).every((a) => a === SE.norm(a)), Object.entries(SE.ALIAS).filter(([, a]) => a !== SE.norm(a)).map((x) => x[0]));
-ok('no text: every block, in the order of the palette', JSON.stringify(keys('')) === JSON.stringify(all.map((e) => e.key)) && keys('   ').length === all.length);
+ok('no text: every block, in the order of the palette', JSON.stringify(SE.find('').map((e) => e.key)) === JSON.stringify(whole.map((e) => e.key)) && keys('   ').length === all.length);
 BQ.missing.clear();
 for (const e of all) for (const l of ['fr', 'en', 'es']) SE.label(e, l);
 ok('every name exists in the three languages', BQ.missing.size === 0, [...BQ.missing]);
@@ -40,7 +44,7 @@ ok('there is no PID block: its name leads to what it is made of', ['gain', 'inte
 ok('the name of a family lists its blocks', JSON.stringify(keys('fuentes', 'es')) === JSON.stringify(all.filter((e) => e.fam === 'src').map((e) => e.key)) && keys('discret', 'fr').length === BQ.blocks.PALETTE.disc.length, [keys('fuentes', 'es'), keys('discret', 'fr')]);
 ok('the name of the page comes before the same word of another language', first('constante', 'es') === 'src:constante' && first('sign', 'en') === 'sign');
 // --- a function of the expressions (js/expr.js) is no block: its name leads to the blocks in which it is written
-const FN = Object.keys(BQ.expr.FN), W = SE.WRITTEN, why = (q, lang) => SE.find(q, lang).map((e) => SE.why(e, lang));
+const FN = Object.keys(BQ.expr.FN), W = SE.WRITTEN, why = (q, lang) => SE.find(q, lang).filter(own).map((e) => SE.why(e, lang));
 ok('the blocks in which an expression is written exist, the Function block first', W[0] === 'fn' && W.length === new Set(W).size && W.every((k) => all.some((e) => e.key === k)), W);
 { // (each of them does take every function: a diagram of the three, written with it, is accepted by the engine)
   const call = (f, x) => f + '(' + (BQ.expr.FN[f][0] === 2 ? x + ', 2' : x) + ')';

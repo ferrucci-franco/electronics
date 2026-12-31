@@ -22,7 +22,7 @@
   const BL = BQ.blocks, comma = (x) => (BQ.lang === 'en' ? x : x.replace(/(\d)\.(\d)/g, '$1{,}$2'));
   const texH = (x, plain) => BQ.panel.tex(comma(x), false, plain);
   /** A name and an expression as equations are written. */
-  const nameH = (n) => texH(BL.nameTeX(n), n), exprH = (src) => { try { return texH('\\displaystyle ' + BL.exprTeX(BQ.expr.parse(String(src))), src); } catch (ex) { return '<code>' + esc(src) + '</code>'; } };
+  const nameH = (n) => { const i = String(n).lastIndexOf(' · ') + 3; return i > 2 ? esc(n.slice(0, i)) + nameH(n.slice(i)) : texH(BL.nameTeX(n), n); }, exprH = (src) => { try { return texH('\\displaystyle ' + BL.exprTeX(BQ.expr.parse(String(src))), src); } catch (ex) { return '<code>' + esc(src) + '</code>'; } };
 
   // ---------------------------------------------------------------------------------------------------
   // A curve
@@ -131,7 +131,7 @@
       if (!v || L.errs.length) return ['—', L.unitSrc || ''];
       if (v.m) return [exprH(L.exprSrc), L.unitSrc || ''];
       const q = BQ.params.dispVal(L, v);
-      if (run.sw && run.sw.key === L.name) return [`<b class="rp-sw">${num(run.sw.vs[0])} … ${num(run.sw.vs[run.sw.vs.length - 1])}</b><br><small>${esc(t('rp_nvals', run.sw.vs.length))}</small>`, L.unitSrc || q.u];
+      if (run.sw && run.sw.name === L.name && run.sw.box === app().S.path.join('/')) return [`<b class="rp-sw">${num(run.sw.vs[0])} … ${num(run.sw.vs[run.sw.vs.length - 1])}</b><br><small>${esc(t('rp_nvals', run.sw.vs.length))}</small>`, L.unitSrc || q.u];
       if (rs && !L.isNum) {
         const a = rs[0].vals.get(L.name), b = rs[rs.length - 1].vals.get(L.name);
         if (a && b && !a.m && !b.m && Math.abs(a.s - b.s) > 1e-12 * Math.abs(a.s)) return [`${num(BQ.params.dispVal(L, a).x)} … ${num(BQ.params.dispVal(L, b).x)}`, q.u];
@@ -156,7 +156,8 @@
       const F = BQ.panel.blockFields(b);
       if (!F.length) return '';
       const one = (f) => (f.html ? f.html : f.tex ? texH(f.tex, f.plain) : `${f.label ? f.label + (/[=:]$/.test(f.text) ? ' ' : BQ.lang === 'fr' ? ' : ' : ': ') : ''}${f.expr ? (BL.isNum(f.value) ? num(+f.value, 6) : exprH(f.value)) : esc(f.value)}${f.unit ? ' ' + unit(f.unit) : ''}${f.calc ? ` <i>${unit(f.calc).replace(/^= -/, '= −')}</i>` : ''}`);
-      return `<tr><td class="rp-n">${b.name ? nameH(b.name) : '—'}</td><td class="rp-c">${esc(t(BL.labelKey(b.type, b.p)))}</td><td>${F.map((f) => (f.html || f.tex ? `<div class="rp-f">${one(f)}</div>` : `<span class="rp-kv">${one(f)}</span>`)).join('')}</td></tr>`;
+      const box = b.type === 'sub';
+      return `<tr><td class="rp-n">${!b.name ? '—' : box ? esc(b.name) : nameH(b.name)}</td><td class="rp-c">${esc(box ? BQ.sub.defOf(b).name : t(BL.labelKey(b.type, b.p)))}</td><td>${F.map((f) => (f.html || f.tex ? `<div class="rp-f">${one(f)}</div>` : `<span class="rp-kv">${one(f)}</span>`)).join('')}</td></tr>`;
     }).filter(Boolean);
     return rows.length ? [H2(t('rp_blocks')), { cls: 'rp-t rp-tb', head: `<tr><th>${esc(t('rp_signal'))}</th><th>${esc(t('rp_block'))}</th><th>${esc(t('rp_set'))}</th></tr>`, rows }] : [];
   }
@@ -192,7 +193,7 @@
   function curves(run, m) {
     const A = app(), P = BQ.plots, C = P.COL.light, res = A.view(run.res, true), out = [], all = A.signals().map(P.inPlot), sg = all.filter((s) => !s.hidden && res.Y[s.idx]);
     // (a signal without a unit written on it takes the one that was found: by the units of the diagram, or of the state it is)
-    for (const s of sg) if (!s.unit) { const u = m.ui.units !== false && A.block(s.block) && A.block(s.block).type !== 'ss' ? A.unitInfo(s.block) : null, h = all.find((q) => q.hidden && q.block === s.block && q.name === s.name); s.unit = (h && h.unit) || (u && u.auto) || ''; }
+    for (const s of sg) if (!s.unit) { const u = m.ui.units === false || (A.gblock(s.block) || {}).type === 'ss' ? null : s.box ? s : A.block(s.block) ? A.unitInfo(s.block) : null, h = all.find((q) => q.hidden && q.block === s.block && q.name === s.name); s.unit = (h && h.unit) || (u && u.auto) || ''; }
     const by = new Map(sg.map((s) => [s.key, s])), nm = (s) => '<tspan font-style="italic">' + D.nameSVG(s.name) + '</tspan>' + (s.unit ? unitS(s.unit) : '');
     const km = !!(m.sim.xk && run.sys.sampled), kx = km ? 1 / run.sys.Ts : 1, xr = [0, run.opt.tEnd * kx], xt = km ? '<tspan font-style="italic">k</tspan>' : '<tspan font-style="italic">t</tspan> [s]';
     const disc = new Map(run.sys.signals.map((z) => [z.idx, !!z.disc])), X = (r) => (kx === 1 ? r.t : Float64Array.from(r.t, (v) => v * kx));
@@ -229,7 +230,9 @@
       out.push({ html: `${cap}<div class="rp-pl rp-mid">${plot({ w: 440, h: 285, xr: gx, yr: gy, xt: nm(ph.x), yt: nm(ph.y), curves: S.map((r) => ({ x: r.res.Y[ph.x.idx], y: r.res.Y[ph.y.idx], color: r.color, order: true, dot: true, width: 1.6 })) })}</div>`, fig: panelH('rp_figph', nameH(ph.x.name), nameH(ph.y.name)) + ' ' + esc(t('rp_phasecap')) });
     }
     // every other signal that has a name, two by two; those that do not move are written, not drawn
-    const rest = sg.filter((q) => { const b = A.block(q.block); return !chosen.has(q.key) && b && (b.name || b.type === 'ss'); });
+    // (of what is inside a box, only what comes out of it)
+    const outs = new Set([...run.flat.alias].filter(([k, a]) => a && !k.includes('/')).map(([, a]) => a.join(':')));
+    const rest = sg.filter((q) => { const b = A.gblock(q.block); return !chosen.has(q.key) && b && (!q.box || outs.has(q.key)) && (b.name || b.type === 'ss'); });
     const flat = (q) => (runs || [{ res }]).every((r) => constant(r.res.Y[q.idx])), moving = rest.filter((q) => !flat(q)), still = rest.filter(flat);
     if (moving.length || still.length) out.push(H2(t('rp_others')));
     if (moving.length && cap) out.push({ html: cap, keep: true });
@@ -248,7 +251,20 @@
     const [at, code] = (await app().shareLink()).split('#');
     return { url: at.split('?')[0] + '?report#' + code, qr: await app().paperQR() };
   };
+  /** The originals used by the boxes of the diagram, each where it is first met: [{ path, names: of its boxes }] */
+  function originals(rt) {
+    const out = new Map();
+    const walk = (c, path, pre) => { for (const b of c.blocks) if (b.type === 'sub') { const at = path.concat(b.id), nm = pre + (b.name || rt.defs[b.def].name), q = out.get(b.def); if (q) q.names.push(nm); else out.set(b.def, { path: at, names: [nm], d: rt.defs[b.def] }); walk(rt.defs[b.def], at, nm + ' · '); } };
+    walk(rt, [], '');
+    return [...out.values()];
+  }
+  /** (always of the whole diagram: from inside a box, the page goes out of it, and comes back) */
   report.build = (o) => {
+    const A = app(), S = A.S, path = S.path, sel = S.sel;
+    A.go([]);
+    try { return pagesOf(o); } finally { if (S.path.join('/') !== path.join('/')) { A.go(path); S.sel = sel; A.renderAll ? A.renderAll() : BQ.editor.render(); } }
+  };
+  const pagesOf = (o) => {
     o = o || {};
     const A = app(), m = A.S.model, run = A.run, host = $('#report'), name = m.name || 'Bloquitos';
     if (!o.more) host.innerHTML = '';
@@ -308,13 +324,14 @@
     host.classList.add('rp-measure');
     page();
     if (head && head.title) put(el(`<h2 class="rp-name">${esc(name)}</h2>`), true);
-    if (m.blocks.length) {
+    const draw = (caption, max) => {
       const svg = diagram(), box = el('<div class="rp-diag"></div>');
-      add(H2(t('rp_diag')));
       box.firstChild.appendChild(svg); body.appendChild(box);
-      settle(svg, 460);
-      box.insertAdjacentHTML('beforeend', `<p class="rp-cap"><b>${esc(t('rp_fig', ++nfig))}</b> – ${esc(t('rp_figdiag'))}</p>`);
-    }
+      settle(svg, max);
+      box.insertAdjacentHTML('beforeend', `<p class="rp-cap"><b>${esc(t('rp_fig', ++nfig))}</b> – ${esc(caption)}</p>`);
+      if (full() && body.children.length > 1) { box.remove(); turn(); body.appendChild(box); }
+    };
+    if (m.blocks.length) { add(H2(t('rp_diag'))); draw(t('rp_figdiag'), 460); }
     const res = run.res, ok = !!(res && res.t && res.t.length > 1 && run.sys);
     const errs = run.errors.map((e) => (e.block && A.block(e.block) ? BQ.panel.blockLabel(A.block(e.block)) + ' : ' : '') + A.errText(e)).concat(res && res.error ? [t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4))] : []);
     if (errs.length || !ok) add({ html: `<div class="rp-err"><b>${esc(t(ok ? 'rp_stopped' : 'rp_nores'))}</b>${errs.slice(0, 5).map((e) => `<br>${esc(e)}`).join('')}</div>` });
@@ -328,7 +345,19 @@
       add({ html: `<p class="rp-sim">${S.map(([k, v]) => `<span class="rp-kv">${esc(k)}${BQ.lang === 'fr' ? ' : ' : ': '}${esc(v)}</span>`).join('')}</p>` });
     }
     notes(m).forEach(add);
-    if (ok) curves(run, m).forEach(add);
+    // what is inside the boxes: once for each original, with the values of the first of its boxes
+    for (const q of originals(m)) {
+      A.go(q.path);
+      const inn = A.S.model, small = (L) => L.map((z) => (z.sec ? { html: `<h3>${esc(z.sec)}</h3>`, keep: true } : z));
+      add(H2(t('rp_box', q.d.name)));
+      add({ html: `<p class="rp-what">${esc((q.d.desc ? q.d.desc.replace(/\.?\s*$/, '. ') : '') + t('rp_subin', q.names.join(', ')) + (q.names.length > 1 && BQ.sub.fields(q.d).length ? ' ' + t('rp_subvals', q.names[0]) : ''))}</p>`, keep: true });
+      if (inn.blocks.length) draw(t('rp_figbox', q.d.name), 300);
+      small(params(A.run)).forEach(add);
+      small(blocks(A.run, inn)).forEach(add);
+      small(notes(inn)).forEach(add);
+    }
+    A.go([]);
+    if (ok) curves(A.run, A.S.model).forEach(add);
     if (o.ans) {
       // the answers: a section of this diagram, or pages of their own when several diagrams come before them
       const A2 = answers(o.ans);
@@ -398,7 +427,7 @@
     o = o || {};
     if (busy) return;
     const A = app(), SE = root.ShareExport, name = A.fileBase() + '.pdf';
-    if (!A.S.model.blocks.length && !A.run.pm.defs.size) { A.toast(t('rp_empty')); return; }
+    if (!A.S.root.blocks.length && !A.run.gpm.defs.size) { A.toast(t('rp_empty')); return; }
     busy = true;
     try {
       const share = report.shares();
@@ -424,7 +453,7 @@
       } catch (err) { console.error('pdf', err); A.closeModal(); $('#report').className = ''; print(); return; }   // (no network: the print dialog still makes a PDF)
       clear(); A.closeModal();
       const file = new File([blob], name, { type: 'application/pdf' });
-      await SE.deliver(file, { title: A.S.model.name || 'Bloquitos', askTap: (go) => {
+      await SE.deliver(file, { title: A.S.root.name || 'Bloquitos', askTap: (go) => {
         pending = { file, go };
         A.modal(`<div class="mhead"><h2>${esc(t('rp_ready'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div><p class="muted">${esc(name)}</p><div class="btnrow"><button class="btn" data-act="reportdl">${esc(t('rp_dl'))}</button><button class="btn pri" data-act="reportgo">${esc(t('rp_go'))}</button></div>`, 'narrow');
       } });

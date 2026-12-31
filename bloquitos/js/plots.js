@@ -28,8 +28,9 @@
   // Which signals
   // ---------------------------------------------------------------------------------------------------
   function autoSigs() {
-    const A = app(), all = sigs().filter((s) => !s.hidden);
-    const st = all.filter((s) => { const b = A.block(s.block); return b && (b.type === 'integ' || b.type === 'ss'); });
+    // (of what is inside a box, only what comes out of it)
+    const A = app(), r = A.shown(), outs = new Set(r ? [...r.flat.alias].filter(([k, a]) => a && !k.includes('/')).map(([, a]) => a.join(':')) : []), all = sigs().filter((s) => !s.hidden && (!s.block.includes('/') || outs.has(s.key)));
+    const st = all.filter((s) => { const b = A.gblock(s.block); return b && (b.type === 'integ' || b.type === 'ss'); });
     return (st.length ? st : all).slice(0, 6).map((s) => s.key);
   }
   /** The reader's own list of signals (possibly empty: closing every curve leaves no curve); the automatic choice otherwise. */
@@ -58,11 +59,11 @@
     const A = app(), all = sigs(), by = new Map(all.map((s) => [s.key, s]));
     let x = by.get(P0().px), y = by.get(P0().py);
     if (!x || !y) {
-      const st = all.filter((s) => stateOf(run.sys, s) >= 0 && (s.hidden || A.block(s.block).type === 'integ'));
+      const st = all.filter((s) => stateOf(run.sys, s) >= 0 && (s.hidden || A.gblock(s.block).type === 'integ'));
       // position first, speed second: the state fed by the other one goes on the x axis
       const cand = st.length >= 2 ? st.slice(0, 2).reverse() : all.filter((s) => !s.hidden).slice(0, 2);
       if (st.length >= 2) {
-        const m = S().model, feeds = (a, b) => m.wires.some((w) => w.from[0] === a.block && w.to[0] === b.block);
+        const m = A.shown().flat, feeds = (a, b) => m.wires.some((w) => w.from[0] === a.block && w.to[0] === b.block);
         if (feeds(st[0], st[1])) { cand[0] = st[1]; cand[1] = st[0]; } else if (feeds(st[1], st[0])) { cand[0] = st[0]; cand[1] = st[1]; }
         if (st[0].hidden) { cand[0] = st[0]; cand[1] = st[1]; }
       }
@@ -74,7 +75,7 @@
   Object.assign(plots, { COL, phaseSigs, stateOf, span: (...a) => span(...a), swColor: (...a) => swColor(...a) });
   function stateOf(sys, s) {
     if (!sys || !s) return -1;
-    const q = s.hidden ? sys.states.find((z) => z.block === s.block && z.name === s.name) : sys.states.find((z) => z.block === s.block && app().block(s.block) && app().block(s.block).type === 'integ');
+    const q = s.hidden ? sys.states.find((z) => z.block === s.block && z.name === s.name) : sys.states.find((z) => z.block === s.block && app().gblock(s.block) && app().gblock(s.block).type === 'integ');
     return q ? q.idx : -1;
   }
 
@@ -289,9 +290,10 @@
   }
   function baseLayout(th, narrow) {
     const ax = { gridcolor: th.grid, zerolinecolor: th.muted, zerolinewidth: 1, linecolor: th.grid, tickfont: { size: 11, color: th.muted }, automargin: false, fixedrange: false };
+    const far = plots.sigList().some((q) => q.box) ? 14 : 0;        // (« Tank 1 · qs [L/s] » is long: beside the numbers of the axis, not on them)
     return {
       paper_bgcolor: th.paper, plot_bgcolor: th.paper, font: { color: th.fg, size: 12, family: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
-      margin: narrow ? { l: 50, r: 8, t: 8, b: 34 } : { l: 58, r: 14, t: 10, b: 38 }, xaxis: Object.assign({}, ax), yaxis: Object.assign({}, ax), showlegend: true, hovermode: 'closest', dragmode: 'zoom',
+      margin: narrow ? { l: 50 + far, r: 8, t: 8, b: 34 } : { l: 58 + far, r: 14, t: 10, b: 38 }, xaxis: Object.assign({}, ax), yaxis: Object.assign({}, ax), showlegend: true, hovermode: 'closest', dragmode: 'zoom',
       hoverlabel: { font: { size: 12 } },
     };
   }

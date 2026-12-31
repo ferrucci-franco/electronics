@@ -55,6 +55,9 @@ los tests.
 | `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia, otros nombres como «1/s» o «if», y las funciones de las expresiones —«log», «atan», «sqrt»…—, que llevan a los bloques donde se escriben), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |
 | `js/keys.js` | Teclado del esquema: espacio (ver todo), una letra por bloque, «?» (la lista); solo cuando se trabaja en el esquema |
 | `js/dims.js` | Unidades de las señales: las deduce de los parámetros y de los bloques, dice lo que no concuerda (amarillo, sin bloquear), propone la unidad donde falta y convierte: lo escrito en un bloque pasa de su unidad a SI, lo que se muestra vuelve a ella (Pa → bar). Toda señal va en SI; un esquema de antes conserva su regla (`ui.si`) |
+| `js/sub.js` | Subsistemas (cajas), sin pantalla: `X.flat` abre las cajas y da el esquema de un solo nivel que se simula; originales y enlaces, valores, bibliotecas, «Actualizar» y volver atrás |
+| `js/subui.js`, `css/sub.css` | Subsistemas, la pantalla: agrupar, entrar y salir, desarrollar, enlace, copiar y pegar, «Más» de la paleta, «Mis bloques», bloques por enlace y archivo |
+| `library/ds46.js`, `tools/lib.js` | Biblioteca del curso, publicada con la app (enlace: `…/bloquitos/?bib=ds46`). Agregar o actualizar un bloque: `node tools/lib.js add archivo.bloquitos.json --group hidr`; `node tools/lib.js` la verifica |
 | `js/reader.js` | Lectura de un esquema que no escribió la app (a mano o por una IA): completa lo omitido, deja de lado lo que no entiende y lo dice |
 | `llms.txt`, `tools/llms.js`, `tools/llms.template.md` | Guía para asistentes de IA, publicada junto a la app; es lo que copia el botón IA de la barra (ventana «Usar su IA con Bloquitos», en `js/app.js`). **Se genera**: `node tools/llms.js` después de cambiar un bloque (`tests/llms.test.js` falla si no está al día) |
 | `tools/check.js` | Verifica un esquema con el código de la app y da su enlace: `node tools/check.js esquema.json` |
@@ -77,6 +80,7 @@ node tests/keys.test.js         # atajos de teclado: qué bloque pone cada letra
 node tests/search.test.js       # buscador de bloques: qué encuentra cada texto y en qué orden
 node tests/si.test.js           # señales en SI: lo que se convierte al leer y al mostrar, los esquemas de antes sin cambios
 node tests/dims.test.js         # unidades: lo que se deduce, lo que se avisa, lo que nunca se avisa (números sin unidad), la conversión; los 27 ejemplos sin avisos
+node tests/sub.test.js          # subsistemas: mismas curvas con cajas y sin ellas, enlaces, biblioteca contra cálculos a mano, actualizar y volver atrás
 node tests/reader.test.js       # esquema escrito fuera de la app: lo que se completa, lo que se deja de lado y se dice; tools/check.js
 node tests/llms.test.js         # la guía para IA: al día con el código, todos los bloques, sus ejemplos aceptados
 node tests/stamp.test.js        # versión escrita en la copia publicada, decisión del aviso de versión nueva

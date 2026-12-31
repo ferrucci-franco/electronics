@@ -178,6 +178,15 @@ const guideAt = async (pg, from) => {
 };
 
 /* ---- the screens: [name, how to open it, what to look at] ---- */
+/** Two tanks of the course library in series, linked */
+const boxes = (pg) => pg.evaluate(() => {
+  const A = BQ.app, X = BQ.sub; A.closeModal();
+  const m = A.blank(); m.name = 'x'; m.params = 'Qe = 1.5 [L/s]  % caudal'; m.defs = {}; m.nid = 10; m.sim.tEnd = '3600';
+  A.load(m); const r = A.S.root, d = X.take(r, 'ds46/tank', null), w = (id, a, i, b) => ({ id, from: [a, i], to: [b, 0] });
+  r.blocks.push({ id: 'b1', type: 'src', x: 40, y: 90, name: 'qe', unit: 'm³/s', p: Object.assign({ kind: 'echelon' }, BQ.blocks.SRC_DEF.echelon, { after: 'Qe' }) },
+    { id: 'b2', type: 'sub', def: d, x: 190, y: 80, name: BQ.t('bt_sub') + ' 1', unit: '', p: { a: '8' } }, { id: 'b3', type: 'sub', def: d, x: 410, y: 80, name: BQ.t('bt_sub') + ' 2', unit: '', p: {} });
+  r.wires.push(w('w1', 'b1', 0, 'b2'), w('w2', 'b2', 1, 'b3')); A.setRoot(r, []); A.changed({ hard: true }); BQ.editor.fit();
+});
 const SCREENS = [
   ['first visit: the animated guide is offered', async (pg) => { await pg.evaluate(() => { if (!document.getElementById('tourInvite')) throw new Error('not offered'); }); }, '#tourInvite', async (pg) => pg.evaluate(() => { BQ.demo.close(); BQ.demo.invite(false); })],
   ['main', async () => {}, 'body'],
@@ -304,6 +313,22 @@ const SCREENS = [
   ['equations: pump, tank and orifice', async (pg) => { await pg.evaluate(() => { BQ.app.closeModal(); delete BQ.app.S.model.eq; BQ.eqtool.open(); document.querySelector('[data-eqx="0"]').click(); }); await pg.waitForTimeout(150); }, '#mbox'],
   ['equations: two solutions, a line put', async (pg) => { await pg.evaluate(() => { BQ.app.closeModal(); delete BQ.app.S.model.eq; BQ.eqtool.open(); document.querySelector('[data-eqx="4"]').click(); const s = document.getElementById('eqS0'); s.value = '50'; s.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-ea]').click(); document.querySelector('[data-ep]').click(); document.querySelector('.eqd').open = true; }); await pg.waitForTimeout(150); }, '#mbox'],
   ['equations: faults', async (pg) => { await pg.evaluate(() => { BQ.app.closeModal(); BQ.app.S.model.eq = { text: 'x = 3,5\ny = (2\na = 1 [m]\nb = 2 [s]\nc = a + b\nk*z + w = 3\nz < 2 [m]\nu > 3\nu < 1' }; BQ.eqtool.open(); }); await pg.waitForTimeout(150); }, '#mbox', async (pg) => pg.evaluate(() => { BQ.app.closeModal(); delete BQ.app.S.model.eq; })],
+  // subsystems (js/subui.js): the other groups of the palette, a diagram with linked boxes, the inside of one, the windows, a newer version
+  ['palette: the other groups', async (pg) => { await pg.evaluate(() => document.getElementById('palMoreBtn').click()); }, 'body', async (pg) => pg.evaluate(() => document.getElementById('palMoreBtn').click())],
+  ['palette: my blocks', async (pg) => { await pg.evaluate(() => { BQ.app.S.family = 'sub'; BQ.app.renderPalette(); }); }, 'body'],
+  ['palette: a group of the library', async (pg) => { await pg.evaluate(() => { BQ.app.S.family = 'lib:ds46:hidr'; BQ.app.renderPalette(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.family = 'src'; BQ.app.renderPalette(); })],
+  ['boxes: the diagram, one selected', async (pg) => { await boxes(pg); await pg.evaluate(() => BQ.app.select({ b: 'b2' }, { open: true })); }, 'body'],
+  ['boxes: the panel, a value swept', async (pg) => { await boxes(pg); await pg.evaluate(() => { BQ.app.select({ b: 'b2' }, { open: true }); document.querySelector('#pbody [data-swbox]').click(); }); await pg.waitForTimeout(200); }, panelRoot],
+  ['boxes: inside a linked one, its parameters', async (pg) => { await boxes(pg); await pg.evaluate(() => { BQ.app.enter('b2'); BQ.app.S.tab = 'params'; BQ.app.refresh(); }); await pg.waitForTimeout(150); }, 'body'],
+  ['boxes: a port', async (pg) => { await boxes(pg); await pg.evaluate(() => { BQ.app.enter('b2'); BQ.app.select({ b: BQ.app.S.model.blocks.find((b) => b.type === 'inp').id }, { open: true }); }); await pg.waitForTimeout(150); }, panelRoot],
+  ['boxes: what was pasted from another diagram', async (pg) => { await boxes(pg); await pg.evaluate(() => { const A = BQ.app; A.select({ b: 'b3' }); A.S.pasted = { id: 'b3', d0: null, mine: false, from: 'Modelo de los dos tanques', conv: [['h0', 'h0', '1 m'], ['S', '2*S', '1 m²'], ['a', 'a', '5 cm²']] }; BQ.subui.frame(); }); }, 'body'],
+  ['boxes: a newer version in the library', async (pg) => { await boxes(pg); await pg.evaluate(() => { const L = BQ.library.ds46.blocks, n = JSON.parse(JSON.stringify(L.tank)); window.__tank = L.tank; n.v = '99'; n.blocks.push(Object.assign({}, n.blocks[0], { id: 'zz', name: 'T', y: 300 })); L.tank = n; BQ.app.changed({ hard: true }); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.library.ds46.blocks.tank = window.__tank; })],
+  ['boxes: the newer version stops the simulation', async (pg) => { await boxes(pg); await pg.evaluate(() => { const L = BQ.library.ds46.blocks, n = JSON.parse(JSON.stringify(L.tank)); window.__tank = L.tank; n.v = '99'; n.blocks.push(Object.assign({}, n.blocks[0], { id: 'zz', name: 'T', y: 300 })); L.tank = n; BQ.app.changed({ hard: true }); document.querySelector('#newVer [data-sub="upgo"]').click(); }); await pg.waitForTimeout(150); }, 'body', async (pg) => pg.evaluate(() => { BQ.library.ds46.blocks.tank = window.__tank; })],
+  ['window: make a box', async (pg) => { await boxes(pg); await pg.evaluate(() => { const A = BQ.app; A.S.sel = A.S.model.blocks.map((b) => ({ b: b.id })); A.refresh(); document.querySelector('[data-sub="group"]').click(); }); }, '#mbox'],
+  ['window: open a box out', async (pg) => { await boxes(pg); await pg.evaluate(() => { const A = BQ.app; A.select({ b: 'b2' }); document.querySelector('[data-sub="expand"]').click(); }); }, '#mbox'],
+  ['window: keep a block', async (pg) => { await boxes(pg); await pg.evaluate(() => { const A = BQ.app; A.enter('b2'); A.edit('x', (m) => { m.blocks[0].y += 10; }); A.go([]); A.select({ b: 'b2' }, { open: true }); document.querySelector('#pbody [data-sub="tolib"]').click(); }); await pg.waitForTimeout(120); }, '#mbox'],
+  ['window: a block arrived, then my blocks', async (pg) => { await boxes(pg); await pg.evaluate(() => { const X = BQ.sub; BQ.app.arrive(X.parcel({ abc1: Object.assign(X.pack(BQ.app.S.root, BQ.app.S.root.blocks[1].def), { v: '5', author: 'Ana' }) })); }); await pg.waitForTimeout(120); }, '#mbox'],
+  ['window: my blocks and the libraries', async (pg) => { await pg.evaluate(() => { const X = BQ.sub; BQ.app.closeModal(); X.mine.abc1 = Object.assign(X.pack(BQ.app.S.root, BQ.app.S.root.blocks[1].def), { v: '5', author: 'Ana' }); document.getElementById('palMoreBtn').click(); document.querySelector('[data-sub="manage"]').click(); }); await pg.waitForTimeout(120); }, '#mbox', async (pg) => pg.evaluate(() => { delete BQ.sub.mine.abc1; BQ.app.closeModal(); BQ.app.load(BQ.examples.list().find((q) => q.id === 'msd').build()); })],
   ['window: examples', async (pg) => { await pg.evaluate(() => BQ.app.action('examples')); }, '#mbox'],
   ['window: share', async (pg) => { await pg.evaluate(() => BQ.app.action('share')); await pg.waitForTimeout(400); }, '#mbox'],
   ['style: Laplace', async (pg) => { await pg.evaluate(() => { BQ.app.action('style:laplace'); }); }, 'body'],
@@ -329,7 +354,7 @@ for (let i = 0; i < NBLOCKS; i++) SCREENS.push(['block editor ' + i, async (pg) 
 /* The screens that go on from the one before them in the list. A run that starts at one of them (--split) first opens
  * those it needs, without looking at them: a run can start anywhere, and « --split 999 » (each screen alone in its own
  * page) shows any screen that leans on another without being named here. */
-const GOES_ON = new Set(['a Text block: its form in another language', 'state equations: fields, a computation, a long name and an error',
+const GOES_ON = new Set(['window: my blocks and the libraries', 'a Text block: its form in another language', 'state equations: fields, a computation, a long name and an error',
   'state equations: text', 'state equations: text, an output that does not exist', 'state equations: empty, text', 'state equations: empty, fields', 'linear system: empty']);
 for (const n of GOES_ON) if (!SCREENS.some((q) => q[0] === n)) throw new Error('GOES_ON names a screen that does not exist: ' + n);
 

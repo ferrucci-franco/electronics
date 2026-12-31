@@ -167,7 +167,7 @@
     el('eqPa').innerHTML = R.fromParams.length ? `<p class="muted">${esc(t('known'))}</p><div class="eqx">${R.fromParams.map((p) => `<button class="btn" data-ef="${esc(p.n)}" aria-pressed="${p.free}">${esc(p.free ? t('worked', p.n) : p.n + ' = ' + F(p.s) + us(S.units ? BQ.units.dimStr(p.d) : ''))}</button>`).join('')}</div>` : '';
   }
   function open() {
-    M = app().S.model; S = clean(M.eq) || fresh(); all = false; note = null; before = null; R = null;
+    M = app().S.root; S = clean(M.eq) || fresh(); all = false; note = null; before = null; R = null;
     const c = (x) => `<code>${esc(x)}</code>`;
     app().modal(`<div class="mhead"><h2>${esc(t('title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('close'))}">✕</button></div>
       <p class="muted eqsub">${esc(t('sub'))}</p>

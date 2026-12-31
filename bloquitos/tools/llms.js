@@ -11,7 +11,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
-for (const f of ['expr', 'units', 'params', 'blocks', 'eig', 'engine']) require(path.join(ROOT, 'js', f + '.js'));
+for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'eig', 'engine']) require(path.join(ROOT, 'js', f + '.js'));
 const BQ = globalThis.BQ, BL = BQ.blocks;
 const SITE = 'https://ferrucci-lab.com/bloquitos/';
 
@@ -43,6 +43,9 @@ const NOTES = {
   minmax: [null, 'the smaller of its two inputs (`"op": "max"`: the larger)'],
   relay: [null, 'hysteresis: the output is `yh` once u > `uh`, `yl` once u < `ul`; `init`: `low` or `high`'],
   table: [null, 'linear interpolation between points `x y; x y; …`; outside: `const` (last value) or `slope`'],
+  sub: ['those of its interior', 'a box: it holds the diagram `defs[def]`; see « Boxes » below'],
+  inp: [null, 'only inside a box: one of its inputs, called by its `name`'],
+  outp: [null, 'only inside a box: one of its outputs, called by its `name`'],
   fric: [null, 'dry friction: in0 = speed (straight from an `integ`), in1 = applied force; the output is the friction force'],
 };
 const SRC_NOTES = {

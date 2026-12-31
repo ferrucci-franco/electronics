@@ -36,16 +36,16 @@
     let slider = '', hint = '';
     if (!o.expr) {
       const num = BL.isNum(src), name = src.trim().replace(/µ/g, 'μ');
-      const L = !num ? run.pm.defs.get(name) : null, via = L && L.isNum && !L.errs.length && !(run.sw && run.sw.key === L.name);
+      const L = !num ? run.pm.defs.get(name) : null, via = L && L.isNum && !L.errs.length && !(run.sw && app().swept(name));
       if (num) slider = panel.sliderHTML('bs-' + key, +src, o.unit || '').replace('data-sl="1"', `data-sl="1" data-bps="${key}"`);
       else if (via) slider = panel.sliderHTML('pl-' + key, L.numVal, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
       if (!err && !num) {
         const r = P.evalExpr(src, vals());
-        if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d) || (uSI() && uSI().bare(b.id, key) ? o.unit || '' : ''); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(src) ? `<span class="swtag">${panel.SW} ${esc(D.dispName(run.sw.key))}</span>` : ''); }
+        if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d) || (uSI() && uSI().bare(b.id, key) ? o.unit || '' : ''); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && A.swept(src) ? `<span class="swtag">${panel.SW} ${esc(D.dispName(run.sw.key))}</span>` : ''); }
       }
     }
     if (err) hint = `<span class="e">✕ ${esc(A.errText(err))}</span>` + (err.code === 'undef' && err.args[0] && !run.pm.defs.has(err.args[0]) ? `<button class="fix" data-addparam="${esc(err.args[0])}">${esc(t('fix_add', err.args[0] + ' = 1'))}</button>` : '');
-    return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf">${PP.wrap(`<input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">`, o.unit)}<span class="un">${esc(uSI() && uSI().unitOf(b.id, key) && !uSI().bare(b.id, key) ? '' : o.unit || '')}</span></div>${slider}<div class="rhint" data-live="rh-${key}">${hint}</div></div>`;
+    return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf">${PP.wrap(`<input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">`, o.unit)}<span class="un">${esc(uSI() && uSI().unitOf(b.id, key) && !uSI().bare(b.id, key) ? '' : o.unit || '')}</span>${o.more || ''}</div>${slider}<div class="rhint" data-live="rh-${key}">${hint}</div></div>`;
   }
   const check = (b, key, label, note) => `<label class="chk row"><input type="checkbox" data-k="bc-${key}" data-bpc="${key}" ${b.p[key] ? 'checked' : ''}><span>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span></label>`;
   let naming = null;                                       // the integrator whose name is being typed, and its formula before that
@@ -90,7 +90,7 @@
     return s + '</svg>';
   }
   const pad = (a, b2, f) => { let d = b2 - a; if (!(d > 1e-12 * Math.max(1, Math.abs(a), Math.abs(b2)))) d = Math.max(Math.abs(a) * 0.5, 1); else d *= f; return [a - d, b2 + d]; };
-  const sigIdx = (b, k) => { const r = app().shown(); if (!r || !r.sys) return -1; const q = r.sys.signals.find((x) => x.block === b.id && x.k === (k || 0) && !x.hidden); return q ? q.idx : -1; };
+  const sigIdx = (b, k) => { const r = app().shown(); if (!r || !r.sys) return -1; const q = app().locSignals().find((x) => x.block === b.id && x.k === (k || 0) && !x.hidden); return q ? q.idx : -1; };
   const inIdx = (b, i) => { const w = S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === i), src = w && app().block(w.from[0]); return src ? sigIdx(src, w.from[1]) : -1; };
 
   function srcPreview(b) {
@@ -832,6 +832,7 @@
   /** What is set in a block, for the report (js/report.js): a list of { tex } (an equation), { html } or
    *  { label (markup), text, value, unit, calc, expr }, read from the fields of its own editor, so that a block
    *  added later is in the report too. expr: the value is an expression, written as an equation is. */
+  panel.EDIT = EDIT; panel.row = row;                           // (js/subui.js adds the editors of the boxes and of their ports)
   panel.blockFields = (b) => {
     const p = b.p, E = BQ.expr, x = (src) => '\\displaystyle ' + BL.exprTeX(E.parse(String(src))), nm = BL.nameTeX, code = (s) => ({ html: `<pre>${esc(String(s).replace(/\s+$/, ''))}</pre>` });
     try {
@@ -851,6 +852,8 @@
       if (b.type === 'fn') return [{ tex: 'f(' + (+p.n > 1 ? Array.from({ length: +p.n }, (_, i) => 'u_{' + (i + 1) + '}').join(',\\,') : 'u') + ') = ' + x(p.f) }];
     } catch (ex) { return [code((p.mode === 'lin' ? p.lin : p.nl) || p.fx || p.f || '')]; }
     if (b.type === 'env') return BQ.envwin.fields(b);
+    if (b.type === 'sub') return BQ.sub.fields(BQ.sub.defOf(b)).map((L) => ({ label: BQ.draw.nameHTML(L.name), text: L.name, value: BQ.sub.valSrc(b, L), unit: L.unitSrc || '', expr: true }));   // (its values)
+    if (BQ.sub.isPort(b)) return [];
     if (/^(sum|prod|div|sign|abs|minmax|seuil)$/.test(b.type)) return [];     // (nothing is set, or the drawing says it)
     if (b.type === 'deriv' && p.mode !== 'filt') return [];
     const box = document.createElement('div'), out = [];
@@ -888,7 +891,7 @@
   }
   function nameUnit(b) {
     const def = BL.DEFS[b.type];
-    if (b.type === 'ss' || def.nout(b) !== 1) return '';
+    if (b.type === 'ss' || BQ.sub.TYPES.includes(b.type) || def.nout(b) !== 1) return '';
     const ui = app().unitInfo(b.id);
     return `<div class="bsig"><div class="row2"><div class="f"><label>${esc(t('b_name'))}</label><input class="fld" data-k="b-name" data-bname="1" value="${esc(b.name || '')}" spellcheck="false" autocapitalize="off" autocomplete="off"></div>
       <div class="f"><label>${esc(t('b_unit'))}</label><input class="fld" data-k="b-unit" data-bunit="1" value="${esc(b.unit || '')}" placeholder="${esc(ui && ui.auto ? ui.auto : t('b_unit_ph'))}" spellcheck="false" autocapitalize="off" autocomplete="off"></div></div>
@@ -902,12 +905,12 @@
       const es = errsOf(b).filter((e) => !e.param), runErr = A.run.res && A.run.res.error && A.run.res.error.block === b.id ? A.run.res.error : null;
       // (the icon of a transfer function shows the general form: its own coefficients would be unreadable at that size)
       const ib = Object.assign({}, b, { flip: false, rot: 0, icon: b.type === 'tf' }), ig = b.type === 'tf' ? D.geom(ib) : g;
-      const head = `<div class="bhead"><svg class="pblk" viewBox="-3 -3 ${ig.w + 6} ${ig.h + 6}" width="${Math.min(b.type === 'tf' ? 110 : 66, ig.w + 6)}" height="${Math.min(46, (ig.h + 6) * Math.min(1, (b.type === 'tf' ? 110 : 66) / (ig.w + 6)))}">${D.shapeSVG(ib.icon ? ib : Object.assign({}, b, { flip: false }), ig, s.model.ui.style)}${D.symbol(ib.icon ? ib : Object.assign({}, b, { flip: false }), ig, s.model.ui.style)}</svg><div><h3>${esc(typeName(b))}</h3><span class="muted">${esc(t('fam_' + def.fam))}</span></div></div>`;
+      const head = `<div class="bhead"><svg class="pblk" viewBox="-3 -3 ${ig.w + 6} ${ig.h + 6}" width="${Math.min(b.type === 'tf' ? 110 : 66, ig.w + 6)}" height="${Math.min(46, (ig.h + 6) * Math.min(1, (b.type === 'tf' ? 110 : 66) / (ig.w + 6)))}">${D.shapeSVG(ib.icon ? ib : Object.assign({}, b, { flip: false }), ig, s.model.ui.style)}${D.symbol(ib.icon ? ib : Object.assign({}, b, { flip: false }), ig, s.model.ui.style)}</svg><div><h3>${esc(b.type === 'sub' ? BQ.sub.defOf(b).name : typeName(b))}</h3><span class="muted">${esc(t(def.fam === 'sub' ? 'bt_sub' : 'fam_' + def.fam))}</span></div></div>`;
       const un = es.filter((e) => e.code === 'unconnected'), rest = es.filter((e) => e.code !== 'unconnected'), pn = def.ins ? def.ins(b) : [];
       const inName = (e) => (pn[e.port] ? '«' + pn[e.port] + '»' : String(e.port + 1));
       const unTxt = un.length > 1 ? t('err_unconnected_n', un.slice(0, -1).map(inName).join(', '), inName(un[un.length - 1])) : un.length ? t('err_unconnected', inName(un[0])) : '';
       const errs = `<div data-live="berr">${unTxt ? `<div class="berr">✕ ${esc(unTxt)}</div>` : ''}${rest.slice(0, 3).map((e) => `<div class="berr">✕ ${esc(A.errText(e))}</div>`).join('')}${runErr ? `<div class="berr">✕ ${esc(t('err_run_' + runErr.code, BQ.fmt(runErr.t, 4)))}</div>` : ''}</div>`;
-      const desc = t('bd_' + b.type).split('\n').map((x) => `<p class="bdesc">${esc(x)}</p>`).join('');
+      const desc = (b.type === 'sub' ? BQ.sub.defOf(b).desc || t('bd_sub') : t('bd_' + b.type)).split('\n').map((x) => `<p class="bdesc">${esc(x)}</p>`).join('');
       // (a « Fonction »: its curve, then the settings of the curve, within reach of it, then what the drawing shows)
       const chr = written(b) ? `<div data-live="chr">${charPlot(b)}</div>${fnCurve(b)}<p class="muted small">${esc(t('cv_note'))}</p>${b.type === 'ifelse' ? `<div data-live="ifstrip">${ifStrip(b)}</div>` : ''}`
         : def.chr ? `<div data-live="chr">${charPlot(b)}</div><p class="muted small">${esc(t(b.type === 'relay' ? 'chr_relay' : b.type === 'fric' ? 'chr_fric' : 'chr_hint'))}</p>` : '';

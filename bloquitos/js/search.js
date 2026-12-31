@@ -63,6 +63,9 @@
     sign: 'sign sgn',
     abs: 'abs absolute absoluto absolue |u| module modulo',
     minmax: 'min max minimum maximum minimo maximo',
+    sub: 'subsystem subsistema sous-systeme box boite caja group grouper agrupar submodel sous-modele submodelo simulink',
+    inp: 'input entree entrada port puerto in',
+    outp: 'output sortie salida port puerto out',
     note: 'text texto texte note nota comment comentario commentaire label etiqueta explication explicacion latex markdown',
   };
 
@@ -85,20 +88,30 @@
     return same.length ? { s: 65 - rank, names: same.map((x) => x[1]) } : begin.length ? { s: 20 - rank, names: begin.map((x) => x[1]) } : { s: 0, names: [] };
   }
 
-  /** What can be found: every cell of the palette, in its order, then the Text block. */
+  /** What can be found: every cell of the palette, in its order, then the Text block, then what makes a subsystem and
+   *  the blocks of the libraries (js/sub.js; a port, only inside a box). */
   search.entries = () => {
     const out = [];
     for (const fam of BQ.blocks.FAMILIES) for (const [type, preset] of BQ.blocks.PALETTE[fam]) out.push({ key: type === 'src' ? 'src:' + preset.kind : type === 'env' ? 'env:' + preset.q : type, type, preset, fam, name: BQ.blocks.labelKey(type, preset) });
     out.push({ key: 'note', note: true, fam: 'txt' });
+    if (BQ.sub) {
+      const cell = (type, preset, fam) => out.push({ key: type, type, preset, fam });
+      cell('sub', { lib: 'new' }, 'sub');
+      if (BQ.app && BQ.app.S.path.length) { cell('inp', {}, 'sub'); cell('outp', {}, 'sub'); }
+      for (const lib of BQ.sub.all()) cell('sub', { lib }, BQ.sub.family(lib));
+    }
     return out;
   };
   /** The name of an entry in a language (the Text block has its own strings: js/textnote.js). */
-  search.label = (e, lang) => (e.note ? (root.TextNote ? root.TextNote.tr('block', lang) : 'Text') : BQ.tIn(e.name, lang));
+  search.label = (e, lang) => (e.note ? (root.TextNote ? root.TextNote.tr('block', lang) : 'Text') : e.type === 'sub' && e.preset.lib !== 'new' && BQ.sub.defOf({ p: e.preset }) ? BQ.sub.pick(BQ.sub.defOf({ p: e.preset }).name, lang) : BQ.tIn(e.name || BQ.blocks.labelKey(e.type, e.preset), lang));
+  /** The name of the group of an entry */
+  search.famOf = (e, lang) => (/^lib:/.test(e.fam) ? BQ.sub.groupName(e.fam, lang) : BQ.tIn('fam_' + e.fam, lang));
   const words = (s) => norm(s).split(/[\s/·,;:()«»"]+/).filter(Boolean);
   let INDEX = null;
+  search.reset = () => { INDEX = null; };                         // (a block saved in « Mes blocs », a box one enters)
   const index = () => INDEX || (INDEX = search.entries().map((e) => ({
-    e, names: LANGS.map((l) => norm(search.label(e, l))), fams: LANGS.map((l) => norm(BQ.tIn('fam_' + e.fam, l))),
-    alias: norm(ALIAS[e.key] || '').split(' ').filter(Boolean), rank: WRITTEN.indexOf(e.key),
+    e, names: LANGS.map((l) => norm(search.label(e, l))), fams: LANGS.map((l) => norm(search.famOf(e, l))),
+    alias: norm(e.type === 'sub' && e.preset.lib !== 'new' ? '' : ALIAS[e.key] || '').split(' ').filter(Boolean), rank: WRITTEN.indexOf(e.key),
   })));
   /** How well a word typed answers an entry: 0 = not at all. The name in the language of the page counts most. */
   function score(ix, w, li) {
@@ -158,7 +171,7 @@
     Q.list = search.find(inp.value);
     Q.sel = Math.max(0, Math.min(Q.sel, Q.list.length - 1));
     Q.el.querySelector('.q-list').innerHTML = Q.list.length
-      ? Q.list.map((e, i) => { const why = search.why(e); return `<button type="button" class="q-it${why ? ' q-why' : ''}${i === Q.sel ? ' on' : ''}" data-q="${i}"><span class="q-ic">${search.icon(e, 40, 24)}</span><b>${esc(search.label(e, BQ.lang))}</b><i>${esc(t('fam_' + e.fam))}</i>${why ? `<em>${esc(why)}</em>` : ''}</button>`; }).join('')
+      ? Q.list.map((e, i) => { const why = search.why(e); return `<button type="button" class="q-it${why ? ' q-why' : ''}${i === Q.sel ? ' on' : ''}" data-q="${i}"><span class="q-ic">${search.icon(e, 40, 24)}</span><b>${esc(search.label(e, BQ.lang))}</b><i>${esc(search.famOf(e, BQ.lang))}</i>${why ? `<em>${esc(why)}</em>` : ''}</button>`; }).join('')
       : `<p class="q-none">${esc(t('find_none', inp.value.trim()))}</p>`;
     const on = Q.el.querySelector('.q-it.on');
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });

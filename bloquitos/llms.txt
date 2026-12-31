@@ -112,6 +112,9 @@ The app does not arrange a diagram: you give every `x` and `y`.
 | `relay` | 1 > 1 | `uh: "1"`, `ul: "-1"`, `yh: "1"`, `yl: "0"`, `init: "low"` | hysteresis: the output is `yh` once u > `uh`, `yl` once u < `ul`; `init`: `low` or `high` |
 | `table` | 1 > 1 | `pts: "-2 -1; -1 -0.8; 0 0; 1 0.8; 2 1"`, `extrap: "const"` | linear interpolation between points `x y; x y; …`; outside: `const` (last value) or `slope` |
 | `fric` | 2 > 1 | `Fc: "1"`, `Fs: "1.5"`, `c: "0"` | dry friction: in0 = speed (straight from an `integ`), in1 = applied force; the output is the friction force |
+| `sub` | those of its interior | — | a box: it holds the diagram `defs[def]`; see « Boxes » below |
+| `inp` | 0 > 1 | — | only inside a box: one of its inputs, called by its `name` |
+| `outp` | 1 > 0 | — | only inside a box: one of its outputs, called by its `name` |
 
 A saturation or a dead zone is symmetric by default (`sym: true`: the lower limit is `-hi`, and `lo` is ignored). Give `"sym": false` with `lo` and `hi` for two different limits. (A file that gives `lo` without `sym` is read as not symmetric.)
 
@@ -163,6 +166,53 @@ Weather and energy of a site (`"type": "env"`), by `q`: synthetic series, realis
 | `vout` | "25" | 2 to 60 | m/s | cut-out wind speed |
 | `dem` | "1500" | 0.001 to 10000000 | MW | peak of the demand |
 | `growth` | "1" | -5 to 10 | % | growth of the demand per year |
+
+### Boxes (subsystems)
+
+Use boxes only when the person asks for them, or when the same group of blocks is used several times. A box is a block of type `sub`; what it holds is written once, in `defs`, beside `blocks`:
+
+```json
+{
+  "app": "bloquitos", "v": 1, "name": "Two tanks", "nid": 100,
+  "params": "Q = 2 [L/s]  % inflow",
+  "blocks": [
+    {"id": "b1", "type": "src", "x": 40, "y": 80, "p": {"kind": "echelon", "t0": "10", "before": "0", "after": "Q"}, "name": "qe", "unit": "m³/s"},
+    {"id": "b2", "type": "sub", "def": "tank", "x": 190, "y": 70, "p": {"S": "0.3"}, "name": "Tank 1"},
+    {"id": "b3", "type": "sub", "def": "tank", "x": 410, "y": 70, "p": {"S": "0.8"}, "name": "Tank 2"}
+  ],
+  "wires": [{"id": "w1", "from": ["b1", 0], "to": ["b2", 0]}, {"id": "w2", "from": ["b2", 1], "to": ["b3", 0]}],
+  "defs": {
+    "tank": {
+      "name": "Tank", "desc": "Level of a tank that empties through a hole",
+      "params": "S = 0.5 [m²]  % section\na = 5 [cm²]  % hole\ng = 9.81 [m/s²]",
+      "blocks": [
+        {"id": "i1", "type": "inp", "x": 20, "y": 80, "name": "qe"},
+        {"id": "i2", "type": "sum", "x": 150, "y": 80, "p": {"signs": "+-"}, "pos": [180, 270], "name": ""},
+        {"id": "i3", "type": "gain", "x": 240, "y": 80, "p": {"k": "1/S"}, "name": ""},
+        {"id": "i4", "type": "integ", "x": 350, "y": 80, "p": {"x0": "0"}, "name": "h", "unit": "m"},
+        {"id": "i5", "type": "fn", "x": 260, "y": 180, "flip": true, "p": {"f": "a*sqrt(2*g*max(u, 0))", "n": "1"}, "name": "qs", "unit": "m³/s"},
+        {"id": "i6", "type": "outp", "x": 490, "y": 80, "name": "h"},
+        {"id": "i7", "type": "outp", "x": 490, "y": 240, "name": "qs"}
+      ],
+      "wires": [
+        {"id": "w1", "from": ["i1", 0], "to": ["i2", 0]}, {"id": "w2", "from": ["i2", 0], "to": ["i3", 0]},
+        {"id": "w3", "from": ["i3", 0], "to": ["i4", 0]}, {"id": "w4", "from": ["i4", 0], "to": ["i6", 0]},
+        {"id": "w5", "from": ["i4", 0], "to": ["i5", 0]}, {"id": "w6", "from": ["i5", 0], "to": ["i2", 1]},
+        {"id": "w7", "from": ["i5", 0], "to": ["i7", 0]}
+      ]
+    }
+  },
+  "plots": [{"id": "p1", "type": "time", "sigs": ["b2:0", "b3:0"]}],
+  "sim": {"tEnd": "3000", "method": "auto", "h": "0.01", "Ts": "0.1"},
+  "ui": {"style": "temporel", "names": true, "values": true, "si": true}
+}
+```
+
+- Inside a def: `blocks`, `wires` and `params`, as in a diagram. Its ports are its `inp` and `outp` blocks: input 0 of the box is the first `inp` of the list, output 0 the first `outp`.
+- Inside, only the parameters of that def exist, never those of the main diagram. What comes from outside goes through a value or an input.
+- Every line of its `params` that is a number (not an expression) is a value of the box, given in `p` under the same name: a number, in the unit of that line, or an expression of the parameters of the diagram the box is in. Left out: the number of the line.
+- Boxes with the same `def` share their interior. A def may hold other boxes, never itself.
+- A signal inside a box, in `plots`: `"b2/i5:0"`.
 
 ### State equations in one block (`ss`)
 

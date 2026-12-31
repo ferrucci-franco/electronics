@@ -1,6 +1,11 @@
 /* Bloquitos — application: the model, its history, storage, the simulation runs and the page around the
  * diagram (header, palette, menus, examples, files, share link).
- * model = { app, v, name, nid, blocks, wires, notes (Text blocks: js/notes.js), params (text), sweep, plots, sim, ui } (cahier §12). */
+ * model = { app, v, name, nid, blocks, wires, notes (Text blocks: js/notes.js), params (text), sweep, plots, sim, ui,
+ *           defs (what is inside the boxes: js/sub.js) } (cahier §12).
+ * S.root is the diagram, S.path the ids of the boxes one has entered, S.model what is on the page: the diagram itself or,
+ * inside a box, a view of it whose blocks, wires, notes and parameters are those of the box. What concerns the whole
+ * diagram (its file, its history, its simulation) uses S.root. The simulation runs on the diagram with its boxes opened
+ * (run.flat): its signals are named « box/block:output », and app.locSignals gives those of the blocks on the page. */
 (function (root) {
   'use strict';
   const BQ = root.BQ, t = (...a) => BQ.t(...a), $ = (s) => document.querySelector(s);
@@ -9,7 +14,7 @@
   const LS = MEM ? { get: (k) => (MEM.has(k) ? MEM.get(k) : null), set: (k, v) => { MEM.set(k, String(v)); return true; } } : { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; /* private mode, or no room left */ } } };
 
   const app = BQ.app = {
-    S: { model: null, sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0, player: false, ph: { full: true, trace: true, vec: true, dvec: true, zoom: false } }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
+    S: { model: null, root: null, path: [], sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0, player: false, ph: { full: true, trace: true, vec: true, dvec: true, zoom: false } }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
     run: null, lastGood: null, tabs: [], tabIdx: 0,
     hist: { undo: [], redo: [], last: null },
   };
@@ -29,21 +34,44 @@
     m.sweep = Object.assign(app.blank().sweep, m.sweep || {});
     m.sim = Object.assign(app.blank().sim, m.sim || {});
     m.ui = Object.assign(app.blank().ui, m.ui || {});
-    m.blocks = (m.blocks || []).filter((x) => BQ.blocks.DEFS[x.type]);
-    for (const x of m.blocks) { BQ.reader.fix(x); x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.type === 'ss' ? BQ.blocks.ssMigrate(x.p || {}) : x.p || {}); if (x.view !== undefined) BQ.blocks.fnViewFit(x); }   // (js/reader.js: the fields of a source, a number given as a number…)
-    const ids = new Set(m.blocks.map((x) => x.id));
-    m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
+    m.defs = m.defs && typeof m.defs === 'object' && !Array.isArray(m.defs) ? m.defs : {};
+    m.blocks = (m.blocks || []).filter((x) => !BQ.sub.isPort(x));
+    for (const k of Object.keys(m.defs)) { const d = m.defs[k]; if (!d || !Array.isArray(d.blocks)) delete m.defs[k]; else Object.assign(d, { name: String(d.name == null ? k : d.name), params: String(d.params || ''), nid: +d.nid || 1 }); }
+    BQ.sub.within(m, () => { for (const d of Object.values(m.defs)) part(d, m); part(m, m); });
+    BQ.sub.tidy(m);
     // A diagram from before the numbers of the blocks were converted to SI (js/dims.js): it follows the rule of today
     // when that changes nothing of it; otherwise it goes on giving the results it gave, and says so (app.siBar)
     if (typeof si !== 'boolean') { try { m.ui.si = !BQ.dims.matters(m); } catch (ex) { m.ui.si = false; } }
-    for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }
     if (!m.plots || !m.plots.length) m.plots = [{ id: 'p1', type: 'time', sigs: [] }];
     if (BQ.eqtool) { const q = BQ.eqtool.clean(m.eq); if (q) m.eq = q; else delete m.eq; }   // the sheet of the equation tool (js/eqtool.js)
     if (BQ.paper) m.paper = BQ.paper.clean(m.paper);           // the report as a piece of work to hand in (js/paper.js)
-    m.notes = root.TextNote.cleanList(m.notes);                 // Text blocks: no part in the simulation (js/notes.js)
     return m;
   };
+  /** The blocks, wires and notes of the diagram m, or of the interior m of one of the boxes of rt. */
+  function part(m, rt) {
+    m.blocks = m.blocks.filter((x) => x && BQ.blocks.DEFS[x.type] && (x.type !== 'sub' || rt.defs[x.def]));
+    for (const x of m.blocks) { BQ.reader.fix(x); x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.type === 'ss' ? BQ.blocks.ssMigrate(x.p || {}) : x.p || {}); if (x.view !== undefined) BQ.blocks.fnViewFit(x); }   // (js/reader.js: the fields of a source, a number given as a number…)
+    const ids = new Set(m.blocks.map((x) => x.id));
+    m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
+    for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }
+    m.notes = root.TextNote.cleanList(m.notes);                 // Text blocks: no part in the simulation (js/notes.js)
+  }
   app.block = (id) => S.model.blocks.find((b) => b.id === id);
+  /** The block of a signal, wherever it is (« b2/i4 »: inside a box) */
+  app.gblock = (id) => { const r = app.shown() || app.run; return (r && r.flat.byId.get(id)) || S.root.blocks.find((b) => b.id === id); };
+  /** The name of a block of the page in the whole diagram, and the signal [block, output] of the page as the simulation knows it */
+  app.gid = (id) => BQ.sub.pfx(S.path) + id;
+  app.gkey = (src) => { const k = app.gid(src[0]) + ':' + src[1], r = app.shown() || app.run, a = r && r.flat.alias.get(k); return a ? a.join(':') : k; };
+  /** The block of the page that a block of the whole diagram is, or that holds it; null when it is not in what is seen */
+  const loc = app.loc = (id) => { const p = BQ.sub.pfx(S.path); return id && id.startsWith(p) ? id.slice(p.length).split('/')[0] : null; };
+  /** The page goes on a diagram, or on the interior of its box at the end of a path */
+  app.setRoot = (rt, path) => {
+    S.root = rt; S.path = [];
+    for (const id of path || []) { if (BQ.sub.at(rt, S.path.concat(id))) S.path.push(id); else break; }
+    S.model = S.path.length ? BQ.sub.view(rt, BQ.sub.at(rt, S.path)) : rt;
+  };
+  /** The key of the original one is in, null on the main diagram */
+  app.curDef = () => (S.path.length ? BQ.sub.boxAt(S.root, S.path).def : null);
   app.newId = (p) => (p || 'b') + (S.model.nid++);
   /** A short name for a new signal, unique in the diagram: u, u2…; x, x2…; e, e2…; y, y2… */
   app.autoName = (type, p) => {
@@ -56,15 +84,21 @@
     b.id = app.newId();
     b.x = Math.round(x / 10) * 10; b.y = Math.round(y / 10) * 10;
     b.flip = false; b.unit = type === 'env' ? BQ.blocks.envUnit(b.p)[0] : '';
-    b.name = type === 'ss' ? '' : app.autoName(type, b.p);
+    if (type === 'sub') {
+      // (preset: a block of a library { lib }, or one that is already in the diagram { def }: linked to it)
+      b.def = S.root.defs[b.p.def] ? b.p.def : BQ.sub.take(S.root, b.p.lib || 'new', app.curDef()); b.p = {};
+      b.name = BQ.sub.uniq(S.root.defs[b.def].name || t('bt_sub'), new Set(S.model.blocks.map((q) => q.name)));
+    } else if (BQ.sub.isPort(b)) b.name = BQ.sub.uniq(type === 'inp' ? 'u' : 'y', new Set(BQ.sub.portNames(S.model, type)));
+    else b.name = type === 'ss' ? '' : app.autoName(type, b.p);
     S.model.blocks.push(b);
     return b;
   };
   app.removeBlocks = (ids) => {
-    const m = S.model, set = new Set(ids);
+    const m = S.model, set = new Set(ids), k = app.curDef(), gone = (s) => set.has(app.loc(s.split(':')[0]));
+    if (k) BQ.sub.dropPorts(S.root, k, set);
     m.blocks = m.blocks.filter((b) => !set.has(b.id));
     m.wires = m.wires.filter((w) => !set.has(w.from[0]) && !set.has(w.to[0]));
-    for (const p of m.plots) { for (const k of ['sigs']) if (p[k]) { const n = p[k].length; p[k] = p[k].filter((s) => !set.has(s.split(':')[0])); if (n && !p[k].length) delete p.manual; } }
+    for (const p of m.plots) { for (const k of ['sigs']) if (p[k]) { const n = p[k].length; p[k] = p[k].filter((s) => !gone(s)); if (n && !p[k].length) delete p.manual; } }
   };
   /** Does the output of block `from` come after block `to` (so that a wire from → to closes a loop)? */
   app.closesLoop = (from, to) => {
@@ -113,7 +147,7 @@
   app.checkpoint = (label, key) => {
     const now = Date.now();
     if (key && H.last && H.last.key === key && now - H.last.t < 1500) { H.last.t = now; return; }
-    H.undo.push({ m: JSON.stringify(S.model), label });
+    H.undo.push({ m: JSON.stringify(S.root), label });
     if (H.undo.length > 200) H.undo.shift();
     H.redo.length = 0;
     H.last = key ? { key, t: now } : null;
@@ -122,17 +156,17 @@
   /** Change the model: app.edit(label, fn, key). `key` groups successive changes into one undo step. */
   app.edit = (label, fn, key, o) => { app.checkpoint(label, key); fn(S.model); app.changed(o); };
   function restore(snap, label, word) {
-    const paper = S.model.paper, eq = S.model.eq;              // (what is written for the report, or in the equation tool, is not part of the history of the diagram)
-    S.model = app.normalize(JSON.parse(snap));
-    if (paper) S.model.paper = paper;
-    if (eq) S.model.eq = eq; else delete S.model.eq;
+    const paper = S.root.paper, eq = S.root.eq;              // (what is written for the report, or in the equation tool, is not part of the history of the diagram)
+    app.setRoot(app.normalize(JSON.parse(snap)), S.path);
+    if (paper) S.root.paper = paper;
+    if (eq) S.root.eq = eq; else delete S.root.eq;
     S.sel = S.sel.filter((s) => (s.n ? S.model.notes.some((n) => n.id === s.n) : s.w ? S.model.wires.some((w) => w.id === s.w) : !!app.block(s.b)));
     S.connect = null; H.last = null;
     app.changed({ hard: true });
     app.toast(t(word, label));
   }
-  app.undo = () => { if (!H.undo.length) return; const s = H.undo.pop(); H.redo.push({ m: JSON.stringify(S.model), label: s.label }); restore(s.m, s.label, 'undone'); };
-  app.redo = () => { if (!H.redo.length) return; const s = H.redo.pop(); H.undo.push({ m: JSON.stringify(S.model), label: s.label }); restore(s.m, s.label, 'redone'); };
+  app.undo = () => { if (!H.undo.length) return; const s = H.undo.pop(); H.redo.push({ m: JSON.stringify(S.root), label: s.label }); restore(s.m, s.label, 'undone'); };
+  app.redo = () => { if (!H.redo.length) return; const s = H.redo.pop(); H.undo.push({ m: JSON.stringify(S.root), label: s.label }); restore(s.m, s.label, 'redone'); };
 
   // ---------------------------------------------------------------------------------------------------
   // Simulation
@@ -143,78 +177,122 @@
     return Array.from({ length: n }, (_, i) => +(lg ? sw.from * Math.pow(sw.to / sw.from, i / (n - 1)) : sw.from + (sw.to - sw.from) * i / (n - 1)).toPrecision(4));
   };
   app.simOptions = (pm) => {
-    const m = S.model, num = (s, d) => { const r = BQ.params.evalExpr(s, pm.vals); return r.err || r.v.m || !(r.v.s > 0) ? d : r.v.s; };
+    const m = S.root, num = (s, d) => { const r = BQ.params.evalExpr(s, pm.vals); return r.err || r.v.m || !(r.v.s > 0) ? d : r.v.s; };
     return { tEnd: num(m.sim.tEnd, 10), method: m.sim.method, h: num(m.sim.h, 0.01), dt: num(m.sim.dt || '', 0) };
   };
   app.recompute = () => {
-    const m = S.model, t0 = performance.now();
+    const m = S.root, t0 = performance.now(), sub = BQ.sub;
     const pm = BQ.params.build(m.params);
     const opt = app.simOptions(pm);
-    const run = { pm, opt, errors: [], sys: null, res: null, runs: null, sw: null, dyn: null, blockErr: new Map() };
+    const run = { pm, gpm: pm, opt, errors: [], sys: null, res: null, runs: null, sw: null, dyn: null, blockErr: new Map() };
+    // the boxes opened (js/sub.js): what is computed is a diagram of one level (without boxes: the diagram itself)
+    const F = run.flat = sub.flat(m, pm.vals, pm.defs);
     // the units of the signals (js/dims.js): what is found is shown and said, never in the way of the simulation
-    run.units = null; run.unitWarn = new Map();
-    if (m.ui.units !== false || m.ui.si) { try { run.units = BQ.dims.infer(m, pm); for (const w of run.units.warns) if (!run.unitWarn.has(w.block)) run.unitWarn.set(w.block, w); } catch (ex) { run.units = null; } }
-    const c = BQ.engine.compile(m, { pm, tEnd: opt.tEnd, units: run.units });
-    run.errors = c.errors; run.loops = c.loops || [];
-    for (const e of c.errors) { if (e.block && !run.blockErr.has(e.block)) run.blockErr.set(e.block, e); if (e.blocks) for (const id of e.blocks) if (!run.blockErr.has(id)) run.blockErr.set(id, e); }
-    if (c.sys) {
+    run.units = run.gunits = null; run.unitWarn = new Map();
+    if (m.ui.units !== false || m.ui.si) { try { run.units = run.gunits = BQ.dims.infer(F, pm); if (m.ui.units !== false) run.gunits.warns = F.warns.concat(run.gunits.warns); } catch (ex) { run.units = run.gunits = null; } }
+    const c = BQ.engine.compile(F, { pm, tEnd: opt.tEnd, units: run.gunits });
+    run.errors = sub.errors(F, c.errors); run.loops = c.loops || [];
+    if (c.sys && !F.errs.length) {
       run.sys = c.sys;
-      const sw = m.sweep, L = sw.on ? pm.defs.get(sw.key) : null;
-      if (L && L.isNum && !L.errs.length) {
-        const vs = app.sweepValues(sw);
+      const sw = m.sweep, q = sw.on ? sweepOf(run, sw) : null;
+      if (q) {
+        const vs = app.sweepValues(sw), L = q.L;
         if (vs.length >= 2) {
-          run.sw = { key: sw.key, L, vs };
+          run.sw = { key: q.key, name: sw.key, box: sw.box || '', L, vs };
           run.runs = vs.map((v) => {
-            const vals = BQ.params.revalue(pm, { [sw.key]: v });
-            const cc = BQ.engine.compile(m, { pm, vals, tEnd: opt.tEnd, units: run.units });
-            return cc.sys ? { v, vals, sys: cc.sys, res: BQ.engine.simulate(cc.sys, opt) } : { v, vals, sys: null, res: null };
+            const vals = sw.box ? pm.vals : BQ.params.revalue(pm, { [sw.key]: v }), f = F.boxes ? sub.flat(m, vals, pm.defs, sw.box ? { box: sw.box, name: sw.key, v } : null) : F;
+            const cc = f.errs.length ? {} : BQ.engine.compile(f, { pm, vals, tEnd: opt.tEnd, units: run.gunits });
+            return cc.sys ? { v, vals, flat: f, sys: cc.sys, res: BQ.engine.simulate(cc.sys, opt) } : { v, vals, flat: f, sys: null, res: null };
           });
-          if (S.hi == null || S.hi >= vs.length) { let bi = 0; vs.forEach((v, k) => { if (Math.abs(v - L.numVal) < Math.abs(vs[bi] - L.numVal)) bi = k; }); S.hi = bi; }
+          if (S.hi == null || S.hi >= vs.length) { let bi = 0; vs.forEach((v, k) => { if (Math.abs(v - q.at) < Math.abs(vs[bi] - q.at)) bi = k; }); S.hi = bi; }
           const h = run.runs[S.hi];
           run.sys = h.sys || c.sys; run.res = h.res;
         }
       }
       if (!run.res) { run.res = BQ.engine.simulate(c.sys, opt); if (!run.sw) S.hi = null; }
-      if (run.res && !run.res.error) run.dyn = BQ.engine.dynamics(run.sys, run.res);
-      if (run.res && run.res.error && run.res.error.block) run.blockErr.set(run.res.error.block, { code: 'run_' + run.res.error.code, args: [run.res.error.t], block: run.res.error.block });
-      app.lastGood = run; run.shape = shapeOf(m);
+      if (run.res && !run.res.error) run.dyn = dynOf(run);
+      app.lastGood = run; run.shape = shapeOf(F);
     }
+    onPage(run);
+    for (const e of run.errors) { if (e.block && !run.blockErr.has(e.block)) run.blockErr.set(e.block, e); if (e.blocks) for (const id of e.blocks) if (!run.blockErr.has(id)) run.blockErr.set(id, e); }
+    if (run.res && run.res.error && run.res.error.block) run.blockErr.set(run.res.error.block, { code: 'run_' + run.res.error.code, args: [run.res.error.t], block: run.res.error.block });
+    if (run.units) for (const w of run.units.warns) if (!run.unitWarn.has(w.block)) run.unitWarn.set(w.block, w);
     run.ms = performance.now() - t0;
     app.run = run;
     if (S.t > opt.tEnd) S.t = opt.tEnd;
   };
+  /** The parameter that a sweep changes: { L: its line, key: how it is called, at: its value now, in the unit of its
+   *  line }. It is one of the diagram or, sw.box being the ids of the boxes that lead to it, the value of a box. */
+  const sweepOf = app.sweepOf = (run, sw) => {
+    const sc = sw.box ? run.flat.scopes.get(sw.box + '/') : { pm: run.gpm }, L = sc && sc.pm.defs.get(sw.key), v = L && sc.pm.vals.get(sw.key);
+    if (!L || !L.isNum || L.errs.length) return null;
+    return { L, key: sw.box ? run.flat.names.get(sw.box + '/') + sw.key : sw.key, at: sw.box && v && !v.m ? v.s / (L.unit ? L.unit.f : 1) : L.numVal };
+  };
+  /** Does an expression written on the page use the parameter that the sweep changes? */
+  app.swept = (src) => { const w = app.run && app.run.sw, I = BQ.expr.IDC; return !!w && w.box === S.path.join('/') && new RegExp('(^|[^' + I + '0-9])' + w.name + '($|[^' + I + '0-9])').test(src); };
+  /** The states about the equilibrium; those of a block in a box are named with it */
+  const dynOf = (run) => { const d = BQ.engine.dynamics(run.sys, run.res); if (d && d.states && run.flat.boxes) d.states = run.sys.states.map((z) => BQ.sub.full(run.flat, z.block, z.name)); return d; };
+  /** Inside a box, or on a diagram that has some, what the simulation found is told in terms of the blocks of the page:
+   *  an error inside a box is on that box. run.pm becomes the parameters of the box one is in, with their values there. */
+  function onPage(run) {
+    const F = run.flat, p = BQ.sub.pfx(S.path), u = run.gunits, L = app.loc;
+    if (!F.boxes) return;
+    const sc = F.scopes.get(p);
+    if (sc) { run.pm = sc.pm; if (run.runs) for (const q of run.runs) { const z = q.flat.scopes.get(p); if (z) q.vals = z.vals; } }
+    run.errors = run.errors.map((e) => Object.assign({}, e, { flat: e.block, block: L(e.block) }, e.via ? { via: null, args: [viaName(F, e.via)] } : {}, e.blocks ? loopHere(e) : {}));
+    for (const r of [run.res, ...(run.runs || []).map((q) => q.res)]) for (const e of r ? [r.error, r.stopped] : []) if (e) { if (e.flat === undefined) e.flat = e.block || ''; e.block = L(e.flat); }
+    if (!u) return;
+    run.units = {
+      si: u.si, sig: u.sig, scale: (id, k, ast) => u.scale(p + id, k, ast), unitOf: (id, k) => u.unitOf(p + id, k), inUnit: (id, i) => u.inUnit(p + id, i), bare: (id, k) => u.bare(p + id, k),
+      // (a box or a port shows a signal in the unit of the block it comes from)
+      of: (id, k) => { const key = p + id + ':' + (k || 0); if (!F.alias.has(key)) return u.of(p + id, k); const a = F.alias.get(key), r = a ? u.of(a[0], a[1]) : { conv: 1, unit: '', auto: '' }; return Object.assign({}, r, { unit: '', auto: r.unit || r.auto }); },
+      warns: u.warns.map((w) => Object.assign({}, w, { flat: w.block, block: L(w.block) })).filter((w) => w.block),
+    };
+  }
+  /** The blocks of the page a loop goes through (a box, for those inside it), and its wires that are drawn there */
+  const loopHere = (q) => ({ blocks: [...new Set(q.blocks.map(app.loc).filter(Boolean))], wires: (q.wires || []).filter((w) => w.to[0] === app.gid(app.loc(w.to[0]) || '?')).map((w) => ({ from: w.from, to: [app.loc(w.to[0]), w.to[1]] })) });
+  const viaName = (F, id) => { const b = F.byId.get(id); return b ? BQ.sub.full(F, id, BQ.panel.blockLabel(b)) : id; };
   /** During a sweep: which of its runs is the one shown in the diagram, the panel and the thick curve. */
   app.setHighlight = (i) => {
     const run = app.run;
     if (!run || !run.runs) return;
     S.hi = Math.max(0, Math.min(run.runs.length - 1, Math.round(i)));
     const h = run.runs[S.hi];
-    if (h.sys && h.res) { run.sys = h.sys; run.res = h.res; run.dyn = h.res.error ? null : BQ.engine.dynamics(h.sys, h.res); }
+    if (h.sys && h.res) { run.sys = h.sys; run.res = h.res; run.dyn = h.res.error ? null : dynOf(run); }
     BQ.editor.render(); BQ.panel.render({ soft: true }); BQ.plots.render();
   };
   /** The run whose curves are shown: the current one; or, while a value is being typed and does not make sense
    *  yet, the last valid one of the same diagram. Once blocks or wires changed, old curves are not shown. */
   const shapeOf = (m) => m.blocks.map((b) => b.id + b.type).join(',') + '|' + m.wires.map((w) => w.from.join(':') + '>' + w.to.join(':')).join(',');
-  app.shown = () => (app.run && app.run.res ? app.run : app.lastGood && app.lastGood.shape === shapeOf(S.model) ? app.lastGood : null);
+  app.shown = () => (app.run && app.run.res ? app.run : app.lastGood && app.lastGood.shape === shapeOf(app.run ? app.run.flat : S.root) ? app.lastGood : null);
   /** Signals of the diagram: [{ key, name, unit, idx, block }] in the order of the blocks. */
   app.signals = () => {
     const r = app.shown();
     if (!r || !r.sys) return [];
     return r.sys.signals.map((s) => {
-      const b = app.block(s.block), si = !!(app.run && app.run.units && app.run.units.si), u = s.hidden ? (si ? { conv: 1 / BQ.dims.factor(s.unit), auto: '' } : null) : si ? app.run.units.of(s.block, s.k) : s.k === 0 ? app.unitInfo(s.block) : null;
+      const b = r.flat.byId.get(s.block), g = app.run && app.run.gunits, si = !!(g && g.si), u = s.hidden ? (si ? { conv: 1 / BQ.dims.factor(s.unit), auto: '' } : null) : si ? g.of(s.block, s.k) : s.k === 0 && g ? g.of(s.block) : null, box = b && b._pre ? r.flat.names.get(b._pre) : '';
       // (in SI: the outputs of a block of equations have their own units, and a signal shown in another unit than the SI one always says which)
       if (si && !s.hidden) s = Object.assign({}, s, { unit: u.unit || (u.conv !== 1 ? u.auto : '') });
       // conv: the number computed (SI) × conv is the number shown, in the unit written on the block. auto: the unit found
       const key = s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), pv = app.plotUnit(key, s.unit || (u ? u.auto : '') || '');
       // pu, pk: the unit chosen for this signal in the plots, and the factor from the number shown elsewhere to the one plotted
-      return { pu: pv ? pv.unit : '', pk: pv ? pv.k : 1, key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), idx: s.idx, block: s.block, hidden: s.hidden, name: s.name || (b ? t('bt_' + (b.type === 'src' || b.type === 'env' ? 'src' : b.type)) : '?'), unit: s.unit || '', conv: u ? u.conv : 1, auto: u ? u.auto : '' };
+      return { pu: pv ? pv.unit : '', pk: pv ? pv.k : 1, key: s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), idx: s.idx, block: s.block, hidden: s.hidden, box, name: box + (s.name || (b ? t('bt_' + (b.type === 'src' || b.type === 'env' ? 'src' : b.type)) : '?')), unit: s.unit || '', conv: u ? u.conv : 1, auto: u ? u.auto : '' };
     });
+  };
+  /** The signals of the blocks of the page, those a box or a port of the page passes on included: [{ block, k, idx, hidden… }] */
+  app.locSignals = () => {
+    const r = app.shown(); if (!r || !r.sys) return [];
+    if (!r.flat.boxes) return r.sys.signals;
+    const p = BQ.sub.pfx(S.path), out = [], by = new Map(), here = (id) => id.startsWith(p) && !id.slice(p.length).includes('/');
+    for (const q of r.sys.signals) { if (!q.hidden) by.set(q.block + ':' + q.k, q); if (here(q.block)) out.push(Object.assign({}, q, { block: q.block.slice(p.length) })); }
+    for (const [key, a] of r.flat.alias) { const i = key.lastIndexOf(':'), id = key.slice(0, i), q = a && here(id) && by.get(a.join(':')); if (q) out.push(Object.assign({}, q, { block: id.slice(p.length), k: +key.slice(i + 1) })); }
+    return out;
   };
   /** The unit chosen for a signal in the plots (model.plots[0].du[key]), when it measures the same quantity as the
    *  signal's own unit `base`: { unit, k } with plotted = shown × k. Null otherwise (no choice, or not the same quantity;
    *  °C and K are never converted into each other: the app knows no offset). */
   app.plotUnit = (key, base) => {
-    const du = S.model && S.model.plots && S.model.plots[0] && S.model.plots[0].du, u = du && du[key];
+    const du = S.root && S.root.plots && S.root.plots[0] && S.root.plots[0].du, u = du && du[key];
     return u ? app.unitRatio(base, u) : null;
   };
   app.unitRatio = (base, u) => {
@@ -237,7 +315,7 @@
     el.innerHTML = on ? `<span>${esc(t('si_old'))}</span><div><button class="btn sm" data-act="tosi">${esc(t('si_go'))}</button><button class="btn sec sm" data-act="keepsi">${esc(t('si_keep'))}</button></div>` : '';
   };
   /** The blocks without a unit for which one was found: [[block, unit]] */
-  app.unitFills = () => (app.run && app.run.units ? S.model.blocks.map((b) => [b, app.run.units.of(b.id).auto]).filter((x) => x[1]) : []);
+  app.unitFills = () => (app.run && app.run.units ? S.model.blocks.filter((b) => !BQ.sub.TYPES.includes(b.type)).map((b) => [b, app.run.units.of(b.id).auto]).filter((x) => x[1]) : []);
   /** A result as it is shown: the signals whose block asks for another unit than the SI one (Pa → bar) are
    *  converted, the others are the very arrays of the result. What computes (the engine, the field of the phase
    *  plane, the curve of a block) reads the result itself. */
@@ -344,7 +422,7 @@
     if (run) {
       for (const e of run.errors) if (e.code === 'algloop') open.push({ blocks: e.blocks || [], wires: e.wires || [] });
       const ls = run.sys && run.sys.loops ? run.sys.loops : run.loops || [], bad = run.res && run.res.error && run.res.error.loop != null ? run.res.error.loop : -1;
-      for (const L of ls) (L.k === bad ? open : solved).push({ blocks: L.blocks, wires: L.wires });
+      for (const L of ls) (L.k === bad ? open : solved).push(run.flat.boxes ? loopHere(L) : { blocks: L.blocks, wires: L.wires });
     }
     return { open, solved, n: open.length + solved.length };
   };
@@ -357,15 +435,18 @@
     return L.n > 0 && (app.loopAsk != null ? app.loopAsk : L.open.length > 0);
   };
   app.toggleLoops = () => { const on = app.loopsShown(); app.loopAsk = !on; app.refresh(); };
-  app.errText = (e) => (e ? BQ.t('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])) : '');
+  /** « In Tank 1: », for what happens in a box that is not the one on the page */
+  const inBox = (e) => { const i = e.flat ? e.flat.lastIndexOf('/') + 1 : 0, p = e.flat ? e.flat.slice(0, i) : ''; return !e.flat || p === BQ.sub.pfx(S.path) || !app.run ? '' : i ? t('sb_in', String(app.run.flat.names.get(p) || '').replace(/ · $/, '')) + ' ' : t('sb_out') + ' '; };
+  const boxOf = (e) => { const b = e && e.code === 'unconnected' ? e.block ? app.block(e.block) : e.flat && BQ.sub.boxAt(S.root, e.flat.split('/')) : null; return b && b.type === 'sub' ? b : null; };
+  app.errText = (e) => (boxOf(e) ? ((b) => inBox(e) + t('sb_unconn', BQ.sub.within(S.root, () => BQ.blocks.DEFS.sub.ins(b))[e.port] || '?', b.name || t('bt_sub')))(boxOf(e)) : e ? inBox(e) + BQ.t('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])) : '');
 
   app.renderHeader = () => {
     const u = $('#btnUndo'), r = $('#btnRedo');
     u.disabled = !H.undo.length; r.disabled = !H.redo.length;
     u.title = H.undo.length ? t('undo_what', H.undo[H.undo.length - 1].label) : t('undo_none');
     r.title = H.redo.length ? t('redo_what', H.redo[H.redo.length - 1].label) : t('redo_none');
-    document.title = (S.model.name ? S.model.name + ' — ' : '') + 'Bloquitos';
-    const bar = $('#tabbar'), html = app.tabs.map((tb, k) => { const nm = k === app.tabIdx ? S.model.name : tb.model.name; return `<div class="ctab${k === app.tabIdx ? ' on' : ''}" data-ctab="${k}" role="tab" title="${esc((nm || t('untitled')) + '\n' + t('tab_tip'))}"><span class="ctab-name">${esc(nm || t('untitled'))}</span><button class="ctab-x" data-ctabx="${k}" title="${esc(t('tab_close'))}" aria-label="${esc(t('tab_close'))}">×</button></div>`; }).join('');
+    document.title = (S.root.name ? S.root.name + ' — ' : '') + 'Bloquitos';
+    const bar = $('#tabbar'), html = app.tabs.map((tb, k) => { const nm = k === app.tabIdx ? S.root.name : tb.model.name; return `<div class="ctab${k === app.tabIdx ? ' on' : ''}" data-ctab="${k}" role="tab" title="${esc((nm || t('untitled')) + '\n' + t('tab_tip'))}"><span class="ctab-name">${esc(nm || t('untitled'))}</span><button class="ctab-x" data-ctabx="${k}" title="${esc(t('tab_close'))}" aria-label="${esc(t('tab_close'))}">×</button></div>`; }).join('');
     if (bar.dataset.html !== html && !bar.querySelector('input')) { bar.dataset.html = html; bar.innerHTML = html; const on = bar.querySelector('.ctab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     $('#tabAdd').title = t('m_new');
     document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === BQ.lang));
@@ -391,11 +472,12 @@
     if (cl) cl.title = t('dock_close');
     { const pc = $('#panelClose'); if (pc) { pc.title = t('panel_close'); pc.setAttribute('aria-label', t('panel_hide')); } }
     document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
+    BQ.subui.frame();
     { const b = $('#aiBtn'); if (b) { if (!b.firstChild) b.innerHTML = aiIcon(21); b.title = t('ai_title'); b.setAttribute('aria-label', t('ai_title')); } }
   };
   /** What the strip of the palette shows: the cells of the family, or — the magnifier — the blocks that answer the
    *  text typed, of every family (js/search.js). A cell: { type, preset } or { note } for the Text block. */
-  app.palItems = () => (S.family === 'find' ? BQ.search.find(S.findQ || '') : S.family === 'txt' ? [{ note: true }] : BQ.blocks.PALETTE[S.family].map(([type, preset]) => ({ type, preset })));
+  app.palItems = () => (S.family === 'find' ? BQ.search.find(S.findQ || '') : S.family === 'txt' ? [{ note: true }] : !BQ.blocks.PALETTE[S.family] ? BQ.subui.cells(S.family) : BQ.blocks.PALETTE[S.family].map(([type, preset]) => ({ type, preset })));
   /** The palette put away, or back (asked by Franco, 29/12/2026): it leaves a thin line where it stands, with the same
    *  button at the same end. Remembered with the layout. The diagram is fitted again only if it was. */
   app.setPalette = (on) => {
@@ -412,8 +494,8 @@
     const find = S.family === 'find', items = app.palItems();
     // (the last family holds what is not a block of the simulation: the Text block, js/notes.js; the last cell is
     //  the magnifier: the families give way to a field, and the strip shows the blocks that answer it)
-    $('#palFam').innerHTML = BQ.blocks.FAMILIES.concat(['txt']).map((f) => `<button class="${S.family === f ? 'on' : ''}" data-fam="${f}">${t('fam_' + f)}</button>`).join('')
-      + `<button class="pfind" data-fam="find" title="${esc(t('find_tip'))}" aria-label="${esc(t('find_tip'))}">${FIND_ICON}</button>`;
+    $('#palFam').innerHTML = BQ.blocks.FAMILIES.map((f) => `<button class="${S.family === f ? 'on' : ''}" data-fam="${f}">${t('fam_' + f)}</button>`).join('')
+      + BQ.subui.moreBtn() + `<button class="pfind" data-fam="find" title="${esc(t('find_tip'))}" aria-label="${esc(t('find_tip'))}">${FIND_ICON}</button>`;
     $('#pal').classList.toggle('find', find);
     const q = $('#palQ');
     q.placeholder = t('find_ph'); q.setAttribute('aria-label', t('find_ph')); $('#palQx').title = t('find_close'); $('#palQx').setAttribute('aria-label', t('find_close'));
@@ -421,9 +503,10 @@
     $('#palQn').textContent = !find ? '' : items.length ? t(items.length > 1 ? 'find_n' : 'find_1', items.length) : t('find_none', (S.findQ || '').trim());
     $('#palStrip').innerHTML = items.map((it, i) => {
       if (it.note) return BQ.notes.paletteHTML();
+      if (it.html) return it.html;
       const { type, preset } = it, b = Object.assign(BQ.blocks.create(type, preset), { x: 0, y: 0, id: 'pal' });
       const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w), why = find ? BQ.search.why(it) : '';   // (found by a function written in it: said)
-      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(t(BQ.blocks.labelKey(type, preset)) + BQ.keys.tip(it) + (why ? ' — ' + why : ''))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(t(BQ.blocks.labelKey(type, preset)))}</span></button>`;
+      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(BQ.search.label(it, BQ.lang) + (type === 'sub' ? BQ.subui.tip(it) : BQ.keys.tip(it)) + (why ? ' — ' + why : ''))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(BQ.search.label(it, BQ.lang))}</span></button>`;
     }).join('');
     app.fixStrip();
   };
@@ -471,6 +554,7 @@
   // ---------------------------------------------------------------------------------------------------
   // Files, link, CSV
   // ---------------------------------------------------------------------------------------------------
+  app.download = download;
   function download(name, text, type) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: type || 'application/json' }));
@@ -479,7 +563,9 @@
   }
   const fileBase = () => (S.model.name || 'bloquitos').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().replace(/\s+/g, '_') || 'bloquitos';
   app.fileBase = fileBase;
-  app.save = () => download(fileBase() + '.bloquitos.json', JSON.stringify(S.model, null, 1));
+  app.save = () => download(fileBase() + '.bloquitos.json', JSON.stringify(app.whole(), null, 1));
+  /** The diagram as it leaves the app: without what nothing uses any more in it (js/sub.js) */
+  app.whole = () => BQ.sub.tidy(BQ.sub.copy(S.root));
   /** A diagram that arrives (a file, a text pasted): opened, and what could not be read in it is said (js/reader.js). */
   app.open = (text) => {
     const m = BQ.reader.parse(text);
@@ -487,7 +573,7 @@
     app.arrive(m);
     return true;
   };
-  app.arrive = (m) => { const r = BQ.reader.read(m); app.openModel(r.model); if (r.finds.length) readWindow(r.finds); return r; };
+  app.arrive = (m) => { if (BQ.sub.isParcel(m)) { BQ.subui.arrive(m); return { finds: [] }; } const r = BQ.reader.read(m); app.openModel(r.model); if (r.finds.length) readWindow(r.finds); return r; };
   /** A text pasted: a link of the app (« …#m=… ») or the diagram itself, alone or in the middle of a message. */
   app.openText = async (text) => {
     const code = BQ.reader.parse(text) ? null : BQ.reader.linkCode(text);
@@ -495,8 +581,8 @@
     return app.open(text);
   };
   app.load = (m) => {
-    S.model = app.normalize(m);
-    { const tb = app.tabs[app.tabIdx]; if (tb) tb.fold = null; }          // (which Text blocks are folded: as the file says)
+    app.setRoot(app.normalize(m), []);
+    { const tb = app.tabs[app.tabIdx]; if (tb) tb.fold = tb.uid = null; }          // (which Text blocks are folded: as the file says)
     S.sel = []; S.connect = null; S.place = null; S.t = Infinity; S.hi = null; S.playing = false; S.plotTab = S.model.ui.plotTab || 'time'; S.msig = null;
     BQ.plots.resetViews();
     app.lastGood = null;
@@ -504,15 +590,31 @@
     app.changed({ hard: true });
     BQ.editor.fit();
   };
+  /** Into a box of the page, or to any place of the diagram: a path of ids of boxes. Coming out, the box one was in is
+   *  selected, and the view is the one that was left. */
+  app.enter = (id) => app.go(S.path.concat(id));
+  app.go = (path) => {
+    const from = S.path, tb = app.tabs[app.tabIdx], vs = tb.views || (tb.views = {});
+    if (path.join('/') === from.join('/')) return;
+    vs[from.join('/')] = BQ.editor.view();
+    app.setRoot(S.root, path); BQ.search.reset();
+    const out = S.path.length < from.length && from.slice(0, S.path.length).join('/') === S.path.join('/'), v = out && vs[S.path.join('/')];
+    S.sel = out ? [{ b: from[S.path.length] }] : []; S.connect = null; S.place = null; Object.assign(S.ed, { lf: null, lunit: null, typing: null, comp: null, unitOpen: false, caret: 0 }); H.last = null;
+    app.renderPalette();
+    app.changed({ hard: true });
+    if (v) BQ.editor.view(v); else BQ.editor.fit();
+  };
+  /** A block of the whole diagram (« b2/i4 »), shown and selected where it is */
+  app.jump = (id, o) => { const p = String(id).split('/'), b = p.pop(); app.go(p); if (app.block(b)) app.select({ b }, o || { open: true }); };
   // ---------------------------------------------------------------------------------------------------
   // Tabs: several diagrams, each with its own history and view. The active one lives in S.model.
   // ---------------------------------------------------------------------------------------------------
-  app.store = () => LS.set('bq.tabs', JSON.stringify({ active: app.tabIdx, tabs: app.tabs.map((tb, k) => (k === app.tabIdx ? S.model : tb.model)) }));
-  function keepTab() { const tb = app.tabs[app.tabIdx]; if (tb) Object.assign(tb, { model: S.model, undo: H.undo, redo: H.redo, view: BQ.editor.view(), t: S.t, plotTab: S.plotTab }); }
+  app.store = () => LS.set('bq.tabs', JSON.stringify({ active: app.tabIdx, tabs: app.tabs.map((tb, k) => (k === app.tabIdx ? S.root : tb.model)) }));
+  function keepTab() { const tb = app.tabs[app.tabIdx]; if (tb) Object.assign(tb, { model: S.root, path: S.path, undo: H.undo, redo: H.redo, view: BQ.editor.view(), t: S.t, plotTab: S.plotTab }); }
   function showTab(k) {
     const tb = app.tabs[k];
     app.tabIdx = k;
-    S.model = tb.model; H.undo = tb.undo || []; H.redo = tb.redo || []; H.last = null;
+    app.setRoot(tb.model, tb.path); H.undo = tb.undo || []; H.redo = tb.redo || []; H.last = null;
     S.sel = []; S.connect = null; S.place = null; S.hi = null; S.playing = false; S.msig = null;
     S.t = tb.t == null ? Infinity : tb.t; S.plotTab = tb.plotTab || S.model.ui.plotTab || 'time';
     app.lastGood = null;
@@ -524,9 +626,9 @@
   app.switchTab = (k) => { if (k === app.tabIdx || !app.tabs[k]) return; keepTab(); showTab(k); };
   app.newTab = (m) => { keepTab(); app.tabs.push({ model: app.normalize(m || app.blank()) }); showTab(app.tabs.length - 1); };
   /** A diagram that arrives (example, file, link): in the current tab when it is empty, in a new one otherwise. */
-  app.openModel = (m) => { if (S.model && !S.model.blocks.length && !S.model.notes.length && !S.model.params.trim() && !S.model.eq) { app.checkpoint(t('act_open')); app.load(m); } else app.newTab(m); };
+  app.openModel = (m) => { const r = S.root; if (r && !r.blocks.length && !r.notes.length && !r.params.trim() && !r.eq) { app.checkpoint(t('act_open')); app.load(m); } else app.newTab(m); };
   app.closeTab = (k) => {
-    const tb = app.tabs[k], m = k === app.tabIdx ? S.model : tb.model;
+    const tb = app.tabs[k], m = k === app.tabIdx ? S.root : tb.model;
     const go = () => {
       app.closeModal();
       keepTab();
@@ -543,7 +645,7 @@
   app.renameTab = (k) => {
     const el = document.querySelector(`#tabbar [data-ctab="${k}"] .ctab-name`), tb = app.tabs[k];
     if (!el || !tb) return;
-    const m = k === app.tabIdx ? S.model : tb.model, inp = document.createElement('input');
+    const m = k === app.tabIdx ? S.root : tb.model, inp = document.createElement('input');
     inp.className = 'ctab-in'; inp.value = m.name || ''; inp.spellcheck = false;
     el.replaceWith(inp); inp.focus(); inp.select();
     const done = (keep) => { if (!inp.isConnected) return; const v = inp.value.trim().slice(0, 60); inp.remove(); if (keep && v && v !== m.name) { if (k === app.tabIdx) app.checkpoint(t('act_dname')); m.name = v; app.store(); } $('#tabbar').dataset.html = ''; app.renderHeader(); };
@@ -554,13 +656,14 @@
   const b64u = (bytes) => { let s = ''; for (const c of bytes) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   async function pipe(bytes, stream) { const r = new Response(new Blob([bytes]).stream().pipeThrough(stream)); return new Uint8Array(await r.arrayBuffer()); }
-  app.shareLink = async () => {
-    const raw = new TextEncoder().encode(JSON.stringify(Object.assign({}, S.model, { paper: undefined })));   // (the names and the answers of a report stay with their author)
-    let code;
-    if (root.CompressionStream) code = 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
-    else code = 'j' + b64u(raw);
-    return location.href.split('#')[0] + '#m=' + code;
+  // (nor the version of a block one may go back to: it is for the person who updated it)
+  const light = (m) => { m.paper = undefined; for (const d of Object.values(m.defs)) delete d.prev; if (!Object.keys(m.defs).length) m.defs = undefined; return BQ.sub.has(m) ? BQ.sub.tidy(m) : m; };
+  /** The code of anything that goes in a link */
+  const pack = app.pack = async (o) => {
+    const raw = new TextEncoder().encode(JSON.stringify(o));
+    return root.CompressionStream ? 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw'))) : 'j' + b64u(raw);
   };
+  app.shareLink = async () => location.href.split('#')[0] + '#m=' + await pack(light(app.whole()));   // (the names and the answers of a report stay with their author)
   app.fromHash = async () => {
     const m = /[#&]m=([A-Za-z0-9_-]+)/.exec(location.hash);
     return m ? app.decode(m[1]) : null;
@@ -579,21 +682,30 @@
     const z = app.blank(), r = { q: 1, n: m.name, p: m.params, i: m.nid, s: differ(m.sim, z.sim), u: Object.assign(differ(m.ui, z.ui), { si: m.ui.si }) };   // (si: always said, a code without it is from before)
     if (m.sweep.on) r.w = differ(m.sweep, z.sweep);
     r.g = m.plots;
-    r.b = m.blocks.map((b) => { const { type, id, x, y, name, unit, p, flip, ...more } = b, q = differ(p, blockOf(type, p)); if (type === 'src') q.kind = p.kind; return cut([type, id, x, y, name, unit, q, flip ? 1 : 0, more]); });
-    r.c = m.wires.map((w) => { const { id, from, to, ...more } = w; return cut([from[0], to[0], from[1], to[1], more]); });
-    return r;
+    const part = (r, c) => {
+      r.b = c.blocks.map((b) => { const { type, id, x, y, name, unit, p, flip, ...more } = b, q = differ(p, blockOf(type, p)); if (type === 'src') q.kind = p.kind; return cut([type, id, x, y, name, unit, q, flip ? 1 : 0, more]); });
+      r.c = c.wires.map((w) => { const { id, from, to, ...more } = w; return cut([from[0], to[0], from[1], to[1], more]); });
+      return r;
+    };
+    // (the boxes: their interiors, js/sub.js — each the same way, its notes left out too)
+    if (Object.keys(m.defs || {}).length) r.d = Object.fromEntries(Object.entries(m.defs).map(([k, d]) => { const { name, params, nid, blocks, wires, notes, ...more } = d; return [k, part({ n: name, p: params, i: nid, o: more }, d)]; }));
+    return part(r, m);
   };
   app.lengthen = (r) => {
     const z = app.blank(), m = Object.assign(z, { name: r.n, params: r.p, nid: Math.max(r.i, r.c.length + 1), sim: Object.assign(z.sim, r.s), ui: Object.assign(z.ui, { si: undefined }, r.u), sweep: Object.assign(z.sweep, r.w), plots: r.g, notes: [] });
-    m.blocks = r.b.map(([type, id, x, y, name, unit, p, flip, more]) => Object.assign({ type, p: Object.assign(blockOf(type, p || {}), p), id, x: x || 0, y: y || 0, flip: !!flip, name: name || '', unit: unit || '' }, more));
-    m.wires = r.c.map(([a, b, i, o, more], k) => Object.assign({ id: 'w' + (k + 1), from: [a, i || 0], to: [b, o || 0] }, more));
-    return m;
+    const part = (m, r) => {
+      m.blocks = r.b.map(([type, id, x, y, name, unit, p, flip, more]) => Object.assign({ type, p: Object.assign(blockOf(type, p || {}), p), id, x: x || 0, y: y || 0, flip: !!flip, name: name || '', unit: unit || '' }, more));
+      m.wires = r.c.map(([a, b, i, o, more], k) => Object.assign({ id: 'w' + (k + 1), from: [a, i || 0], to: [b, o || 0] }, more));
+      return m;
+    };
+    if (r.d) m.defs = Object.fromEntries(Object.entries(r.d).map(([k, d]) => [k, part(Object.assign({ name: d.n, params: d.p, nid: Math.max(d.i, d.c.length + 1), notes: [] }, d.o), d)]));
+    return part(m, r);
   };
   /** The QR code of a diagram, for paper: { svg, n } — n modules on a side — or null when it would be too dense to be read. */
   app.paperQR = async () => {
     if (!root.CompressionStream) return null;
     try {
-      const d = digits(await pipe(new TextEncoder().encode(JSON.stringify(app.shorten(S.model))), new CompressionStream('deflate-raw')));
+      const d = digits(await pipe(new TextEncoder().encode(JSON.stringify(app.shorten(light(app.whole())))), new CompressionStream('deflate-raw')));
       await loadQR();
       const q = root.qrcode(0, 'L');
       q.addData(location.href.split(/[?#]/)[0] + '#m=d', 'Byte'); q.addData(d, 'Numeric'); q.make();
@@ -618,11 +730,11 @@
     const r = app.shown();
     if (!r || !r.res) { app.toast(t('csv_none')); return null; }
     // a sweep: every curve of every run, one object per value of the parameter (js/csv.js)
-    const o = { signals: app.signals(), res: app.view(r.res) };                // (in the units shown)
-    if (r.runs) { o.runs = r.runs.map((q) => (q.res ? Object.assign({}, q, { res: app.view(q.res) }) : q)); o.key = r.sw.key; o.unit = r.sw.L.unitSrc; }
+    const o = { signals: app.signals().map((s) => (s.box ? Object.assign(s, { name: s.name.replace(/ · /g, '.') }) : s)), res: app.view(r.res) };                // (in the units shown; « Tank 1.h »: an object of unditas for each box)
+    if (r.runs) { o.runs = r.runs.map((q) => (q.res ? Object.assign({}, q, { res: app.view(q.res) }) : q)); o.key = r.sw.key.replace(/ · /g, ' '); o.unit = r.sw.L.unitSrc; }
     let note = '';
     if (r.runs) { const n = r.runs.filter((q) => q.res).length; note = t('csv_sweep', n, r.sw.key) + (n < r.runs.length ? ' ' + t('csv_sweepmiss', r.runs.length - n) : ''); }
-    return { name: fileBase() + (r.runs ? '_' + r.sw.key : '') + '.csv', text: '\uFEFF' + BQ.csv.text(o), note };
+    return { name: fileBase() + (r.runs ? '_' + r.sw.key.replace(/ · |\s/g, '_') : '') + '.csv', text: '\uFEFF' + BQ.csv.text(o), note };
   };
   app.csv = () => { const f = app.csvFile(); if (!f) return; download(f.name, f.text, 'text/csv'); if (f.note) app.toast(f.note); };
   /** The same file, opened in unditas.com without a download (js/unditas.js). */
@@ -807,9 +919,10 @@
   app.aiTextOf = (kind, guide) => {
     const g = (guide || '').trim() || AI_HEAD + '\n\nBloquitos draws and simulates block diagrams. Read the guide first: ' + app.guideURL();
     if (kind === 'new') return g + '\n\n---\n\n## What I ask\n\nA new diagram for Bloquitos, delivered as the guide says.\n\n' + t('ai_req_new') + ' ';
-    const m = JSON.parse(JSON.stringify(S.model)), says = app.aiSays();
+    const m = app.whole(), says = app.aiSays();
     delete m.paper;
-    for (const b of m.blocks) delete b.kinds;                    // (the kinds of source tried before: of no use to a reader)
+    if (!Object.keys(m.defs).length) delete m.defs;
+    for (const c of [m, ...Object.values(m.defs || {})]) for (const b of c.blocks) delete b.kinds;                    // (the kinds of source tried before: of no use to a reader)
     return g + '\n\n---\n\n## The diagram I am working on\n\n```json\n' + JSON.stringify(m) + '\n```\n\n## What the app reports about it\n\n'
       + (says.length ? says.map((l) => '- ' + l).join('\n') : 'No error and no warning: it runs.') + '\n\n## What I ask\n\n' + t('ai_req_mine') + ' ';
   };
@@ -859,10 +972,12 @@
     const b = $('#pasteBox'); if (b) { if (text) b.value = text; if (!app.phone()) b.focus(); }
   }
   const loadQR = () => (root.qrcode ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/vendor/qrcode.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }));
-  async function shareWindow() {
-    const url = await app.shareLink();
-    app.modal(`<div class="mhead"><h2>${esc(t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
-      <p class="muted">${esc(t('share_note'))}</p><textarea class="sharebox" readonly rows="3">${esc(url)}</textarea>
+  /** o: { url, title, note } for a link that is not the one of the diagram (blocks: js/subui.js) */
+  app.shareWindow = shareWindow;
+  async function shareWindow(o) {
+    const url = o ? o.url : await app.shareLink();
+    app.modal(`<div class="mhead"><h2>${esc(o ? o.title : t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+      <p class="muted">${esc(o ? o.note : t('share_note'))}</p><textarea class="sharebox" readonly rows="3">${esc(url)}</textarea>
       <div class="mrow2"><button class="btn pri" data-act="copylink">${esc(t('share_copy'))}</button><span class="muted">${url.length} ${esc(t('chars'))}</span></div><div class="qr" id="qr"></div>`);
     app._shareUrl = url;
     try {
@@ -928,7 +1043,7 @@
     app.refresh(); BQ.plots.resize();
   };
   app.saveLay = saveLay;
-  app.setLang = (l) => { BQ.lang = l; LS.set('bq.lang', l); document.documentElement.lang = l; if (S.model.name === BQ.tIn('untitled', app._lang0)) S.model.name = t('untitled'); app._lang0 = l; $('#tabbar').dataset.html = ''; app.renderPalette(); app.refresh(); BQ.plots.refreshTexts(); BQ.plots.render(true); if (app.fs) app.fs.refresh && app.fs.refresh(); if (BQ.demo) BQ.demo.langChanged(); };
+  app.setLang = (l) => { BQ.lang = l; BQ.search.reset(); LS.set('bq.lang', l); document.documentElement.lang = l; if (S.root.name === BQ.tIn('untitled', app._lang0)) S.root.name = t('untitled'); app._lang0 = l; $('#tabbar').dataset.html = ''; app.renderPalette(); app.refresh(); BQ.plots.refreshTexts(); BQ.plots.render(true); if (app.fs) app.fs.refresh && app.fs.refresh(); if (BQ.demo) BQ.demo.langChanged(); };
 
   // ---------------------------------------------------------------------------------------------------
   // Start
@@ -952,10 +1067,12 @@
     if (!app.tabs.length) { let old = null; try { old = JSON.parse(LS.get('bq.model')); } catch (e) { /* none */ } app.tabs = [{ model: app.normalize(old && old.app === 'bloquitos' ? old : BQ.examples.list()[0].build()) }]; app.tabIdx = 0; }
     const linked = await app.fromHash(), exq = BQ.examples.list().find((e) => e.id === q.get('ex'));
     if (linked) history.replaceState(null, '', location.pathname + location.search);
-    const lread = linked && linked.app === 'bloquitos' && Array.isArray(linked.blocks) ? BQ.reader.read(linked) : null;      // (what a link holds is read as a file is)
+    const parcel = BQ.sub.isParcel(linked) ? linked : null;                 // (blocks that arrive alone: said once the page is there)
+    BQ.subui.init(LS);
+    const lread = linked && !parcel && linked.app === 'bloquitos' && Array.isArray(linked.blocks) ? BQ.reader.read(linked) : null;      // (what a link holds is read as a file is)
     const arrive = lread ? lread.model : exq ? exq.build() : null;
     if (arrive) { const cur = app.tabs[app.tabIdx].model; if (cur.blocks.length || (cur.notes || []).length || cur.params.trim() || cur.eq) { app.tabs.push({ model: app.normalize(arrive) }); app.tabIdx = app.tabs.length - 1; } else app.tabs[app.tabIdx].model = app.normalize(arrive); }
-    S.model = app.tabs[app.tabIdx].model;
+    app.setRoot(app.tabs[app.tabIdx].model, []);
     S.plotTab = S.model.ui.plotTab || 'time';
     S.sheet = 'half';
     if (['bloc', 'params', 'plots', 'sim'].includes(q.get('tab'))) S.tab = q.get('tab');
@@ -970,8 +1087,10 @@
     // the very first visit: the animated guide is offered; ?tour=1 (a link for students) starts it
     const first = !app.demo && !LS.get('bq.tabs') && !LS.get('bq.model') && !arrive;
     if (q.get('tour') === '1' && !app.demo) { history.replaceState(null, '', location.pathname); setTimeout(() => BQ.demo.open(), 60); }
-    else if (first && !LS.get('bq.tour')) BQ.demo.invite();
+    else if (first && !parcel && !q.get('bib') && !LS.get('bq.tour')) BQ.demo.invite();
     if (lread && lread.finds.length) readWindow(lread.finds);
+    if (parcel) BQ.subui.arrive(parcel);
+    BQ.subui.library(q.get('bib'));                                         // (?bib=ds46: the link of a library)
 
     document.addEventListener('click', (e) => {
       const mb = e.target.closest('[data-menu]');
@@ -1015,12 +1134,12 @@
     });
     $('#tabbar').addEventListener('dblclick', (e) => { const ct = e.target.closest('[data-ctab]'); if (ct && !e.target.closest('.ctab-x, input')) app.renameTab(+ct.dataset.ctab); });
     $('#fileIn').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) f.text().then((txt) => app.open(txt)); e.target.value = ''; });
-    $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const id = e ? e.block : app.run && app.run.res && app.run.res.error ? app.run.res.error.block : null; if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } else if (app.run && app.run.units && app.run.units.warns.length) app.select({ b: app.run.units.warns[0].block }, { open: true }); else if (app.loops().n) app.toggleLoops(); });
+    $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const q = e || (app.run && app.run.res && app.run.res.error) || {}, id = q.block; if (q.flat) app.jump(q.flat); else if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } else if (app.run && app.run.units && app.run.units.warns.length) app[app.run.units.warns[0].flat ? 'jump' : 'select'](app.run.units.warns[0].flat || { b: app.run.units.warns[0].block }, { open: true }); else if (app.loops().n) app.toggleLoops(); });
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], math-field, .spring');
       if (mod && (k === 'z' || k === 'y') && $('#modal').hidden) { e.preventDefault(); if (k === 'y' || e.shiftKey) app.redo(); else app.undo(); return; }
-      if (e.key === 'Escape') { if (BQ.search.isOpen()) BQ.search.close(); else if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (e.target.id === 'palQ') app.find(false); else if (inField) e.target.blur(); else if (S.family === 'find') app.find(false); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); return; }
+      if (e.key === 'Escape') { if (BQ.search.isOpen()) BQ.search.close(); else if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (e.target.id === 'palQ') app.find(false); else if (inField) e.target.blur(); else if (S.family === 'find') app.find(false); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); else if (S.path.length) app.go(S.path.slice(0, -1)); return; }
       // (a box or a slider clicked in the panel keeps the keyboard; back over the diagram, the keys are for the diagram)
       const quiet = inField && e.target.matches('input[type=checkbox], input[type=range]') && !/^(Arrow|Home|End|Page|Tab)/.test(e.key) && BQ.keys.onDiagram();
       if (inField && !quiet) return;

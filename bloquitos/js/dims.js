@@ -75,7 +75,10 @@
   function infer(model, pm) {
     pm = pm || BQ.params.build(model.params || '');
     const SI = isSI(model);
-    const BL = BQ.blocks, vals = pm.vals, defs = pm.defs || new Map();
+    const BL = BQ.blocks, VALS = pm.vals, DEFN = pm.defs || new Map(), memos = new Map();
+    // the parameters a block sees: those of the diagram, or those of the box it was taken out of (js/sub.js: _v, _d)
+    let vals = VALS, defs = DEFN, wildMemo = new Map();
+    const scope = (b) => { vals = (b && b._v) || VALS; defs = (b && b._d) || DEFN; if (!memos.has(defs)) memos.set(defs, new Map()); wildMemo = memos.get(defs); };
     const warns = [], seen = new Set();
     let quiet = true, cur = null;
     const warn = (code, args, param) => { if (quiet) return; const key = cur.id + '|' + code + '|' + (param || ''); if (seen.has(key)) return; seen.add(key); warns.push({ block: cur.id, code, args, param: param || null }); };
@@ -94,7 +97,6 @@
       return a;
     }
     // --- a parameter: known when a unit is written on its line, or when what it is computed from is
-    const wildMemo = new Map();
     const wild = (n) => {
       if (wildMemo.has(n)) return wildMemo.get(n);
       wildMemo.set(n, true);                                             // (a cycle: an error of the parameters)
@@ -248,7 +250,7 @@
       let moved = false;
       for (const b of model.blocks) {
         if (!BL.DEFS[b.type]) continue;
-        cur = b;
+        cur = b; scope(b);
         let outs;
         if (b.type === 'ss') { let R = null; try { R = BL.ssOf({ p: BL.ssMigrate(b.p) }); } catch (ex) { /* said by the engine */ } const n = BL.nout(b); outs = Array.from({ length: n }, (_, k) => (R && R.outputs && R.outputs[k] ? label(String(R.unit[R.outputs[k]] || (SI ? b.unit : '') || '').trim()) : null)); }
         else { let v = null; try { v = RULES[b.type] ? RULES[b.type](b, cxOf(b)) : null; } catch (ex) { v = null; } outs = [settle(b, fin(v))]; }
@@ -277,7 +279,7 @@
       if (back && !back.err && E.dimEq(back.d, v.d) && near(back.f, v.k)) r.auto = a;
       return r;
     };
-    const block = (id) => model.blocks.find((x) => x.id === id);
+    const block = (id) => { const b = model.blocks.find((x) => x.id === id); scope(b); return b; };
     /** In SI. The switch « Check the units » turns off what is said and proposed, never a conversion. */
     function ofSI(id, k) {
       const b = block(id), v = sig.get(id + ':' + k) || null;
@@ -316,6 +318,7 @@
   /** A diagram from before the SI rule: would its results, or what is shown of them, be other ones under it? */
   function matters(model) {
     const BL = BQ.blocks, ui = model.ui || {}, off = ui.units === false, pm = BQ.params.build(model.params || '');
+    if (BQ.sub && BQ.sub.has(model)) model = BQ.sub.flat(model, pm.vals, pm.defs);
     const as = (o) => Object.assign({}, model, { ui: Object.assign({}, ui, { units: true }, o) });
     const a = infer(as({ si: false }), pm), z = infer(as({ si: true }), pm);
     for (const v of a.sig.values()) if (v && !near(v.k, 1)) return true;

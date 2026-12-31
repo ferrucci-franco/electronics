@@ -96,11 +96,11 @@
   // The window: what goes in the report
   // ---------------------------------------------------------------------------------------------------
   let picked = new Set();                                     // the other diagrams to print (their models)
-  const tabsOf = () => { const A = app(); return A.tabs.map((tb, k) => ({ k, m: k === A.tabIdx ? A.S.model : tb.model })).filter((q) => q.m.blocks.length || q.k === A.tabIdx); };
+  const tabsOf = () => { const A = app(); return A.tabs.map((tb, k) => ({ k, m: k === A.tabIdx ? A.S.root : tb.model })).filter((q) => q.m.blocks.length || q.k === A.tabIdx); };
   const sumText = (p) => { const n = words(p.html), q = (p.html.match(/class="pp-eq/g) || []).length, i = (p.html.match(/<img /g) || []).length; return i ? t('pp_sum3', n, q, i) : n || q ? t('pp_sum', n, q) : t('pp_none'); };
   P.open = () => {
-    const A = app(), m = A.S.model;
-    if (!m.blocks.length && !A.run.pm.defs.size) { A.toast(t('rp_empty')); return; }
+    const A = app(), m = A.S.root;
+    if (!m.blocks.length && !A.run.gpm.defs.size) { A.toast(t('rp_empty')); return; }
     if (!m.paper) m.paper = P.blank();
     const p = m.paper, T = tabsOf();
     const opt = (id, on, title, sub, inner) => `<div class="pp-opt"><label><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span><b>${esc(title)}</b><small>${esc(sub)}</small></span></label><div class="pp-in"${on ? '' : ' hidden'}>${inner}</div></div>`;
@@ -112,7 +112,7 @@
       + `</div><div class="pp-bot"><button class="btn pri" id="ppMake">${esc(t('pp_make'))}</button></div>`, 'blur rpm');
   };
   const make = () => {
-    const A = app(), p = A.S.model.paper, T = tabsOf();
+    const A = app(), p = A.S.root.paper, T = tabsOf();
     const tabs = p.multi ? T.filter((q) => q.k === A.tabIdx || picked.has(q.m)).map((q) => q.k) : [];
     A.closeModal();
     BQ.report.run({ head: p.head ? { title: p.title.trim(), names: p.names.trim() } : null, ans: p.ans ? p.html : '', tabs: tabs.length > 1 ? tabs : null });
@@ -134,7 +134,7 @@
   };
   const GREEK = new Set(PAL.g.map((q) => q[0].slice(1)));
   const nameTex = (n) => { const [b, i, pr] = BQ.draw.nameParts(n); return (GREEK.has(b) ? '\\' + b : b.length > 1 ? `\\mathrm{${b}}` : b) + (i ? `_{${/^[\d,]+$|^.$/.test(i) ? i : '\\mathrm{' + i + '}'}}` : '') + pr; };
-  const mine = () => { const A = app(), out = []; for (const b of A.S.model.blocks) if (b.name) out.push(b.name); for (const L of A.run.pm.Ls || []) if (L.kind === 'assign' && L.name) out.push(L.name); return [...new Set(out)].slice(0, 40).map((n) => { const x = nameTex(n); return [x, x + ' ']; }); };
+  const mine = () => { const A = app(), out = []; for (const b of A.S.root.blocks) if (b.name) out.push(b.name); for (const L of A.run.gpm.Ls || []) if (L.kind === 'assign' && L.name) out.push(L.name); return [...new Set(out)].slice(0, 40).map((n) => { const x = nameTex(n); return [x, x + ' ']; }); };
 
   let doc = null, model = null, rng = null, cur = null, tab = 'b', ml = false, keepT = 0;
   const mf = () => $('#ppMf'), texEl = () => $('#ppTexIn');
@@ -162,7 +162,7 @@
   const seg = (items) => `<div class="pp-seg">${items}</div>`;
   P.edit = () => {
     const A = app();
-    model = A.S.model; if (!model.paper) model.paper = P.blank();
+    model = A.S.root; if (!model.paper) model.paper = P.blank();
     bind();
     const ic = (c, lab, tx) => `<button class="hbtn ico" data-ppc="${c}" title="${esc(lab)}" aria-label="${esc(lab)}">${tx}</button>`;
     A.modal(`<div class="pp-hd"><h2>${esc(t('pp_ans'))}</h2><span>${esc(t('pp_saved'))}</span><button class="btn pri" id="ppDone">${esc(t('pp_done'))}</button></div>
@@ -453,7 +453,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
     bound = true;
     const box = $('#mbox');
     box.addEventListener('change', (e) => {
-      const A = app(), p = A.S.model.paper, x = e.target;
+      const A = app(), p = A.S.root.paper, x = e.target;
       if (inWin('rpm')) {
         const key = { ppHead: 'head', ppAns: 'ans', ppMulti: 'multi' }[x.id];
         if (key) { p[key] = x.checked; x.closest('.pp-opt').querySelector('.pp-in').hidden = !x.checked; save(); }
@@ -463,7 +463,7 @@ ${seg(ic('bold', t('pp_bold'), '<b>B</b>') + ic('italic', t('pp_ital'), '<i>I</i
     });
     box.addEventListener('input', (e) => {
       const x = e.target;
-      if (inWin('rpm')) { const p = app().S.model.paper; if (x.id === 'ppTitle') p.title = x.value; else if (x.id === 'ppNames') p.names = x.value; else return; save(); return; }
+      if (inWin('rpm')) { const p = app().S.root.paper; if (x.id === 'ppTitle') p.title = x.value; else if (x.id === 'ppNames') p.names = x.value; else return; save(); return; }
       if (!inWin('rpe')) return;
       if (x.id === 'ppMf') { if (document.activeElement !== texEl()) texEl().value = val().replace(/\\placeholder\{\}/g, '□'); upd(); }
       else if (x.id === 'ppTexIn') { if (ml) mf().setValue(x.value.replace(/□/g, '\\placeholder{}'), { silenceNotifications: true }); upd(); }
