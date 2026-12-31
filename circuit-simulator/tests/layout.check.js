@@ -1387,6 +1387,152 @@ const SCREENS = [
     }
     if (out.length) throw new Error(out.join(' · '));
   }, 'body', async (pg) => { await pg.evaluate(() => { const a = DCS.app; if (a.power() && a.phaseRef() !== 'cos') a.setPhaseRef('cos'); a.LS.set('dcs.sinref', '0'); localStorage.removeItem('dcs.sinref'); a.LS.set('dcs.plotPos', ''); localStorage.removeItem('dcs.plotPos'); }); }],
+  /* chained phasors: voltages that do not touch (the one between them is not plotted) are still one chain, each
+   * group at the tip of the one before; voltages that all touch keep their true potentials (the mesh closes).
+   * Franco, 30/12/2026: « en encadenados, estas tensiones deberían estar encadenadas, no? … no queda bien así » */
+  ['power phasors, chained with a voltage missing', async (pg) => {
+    await power(pg, RCRL, { f: 60, V: 230, U: 400 }); await settle(pg);
+    const chain = async (names) => {
+      await pg.evaluate((names) => { const a = DCS.app, id = (x) => a.circuit.comps.find(c => c.name === x).id;
+        a.circuit.sweep = { x: null, t: 1, pv: 'p', pm: 't', ys: names.map((m, k) => ({ id: id(m), q: 'v', c: k })) }; a.circuitChanged(); }, names);
+      await pg.waitForTimeout(450);
+      return pg.evaluate(() => DCS.app.ui.sweep.phHits().map((h) => [h.x0, h.y0, h.x, h.y].map((v) => Math.round(v * 10) / 10)));
+    };
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), out = [];
+    // R1 and L1 only (R2, between them, is not plotted): L1 from the reference, R1 from its tip — in either order
+    for (const names of [['R1', 'L1'], ['L1', 'R1']]) {
+      const h = await chain(names), R = h[names.indexOf('R1')], Lh = h[names.indexOf('L1')];
+      if (!R || !Lh) { out.push('not drawn: ' + JSON.stringify(h)); continue; }
+      if (d([R[0], R[1]], [Lh[2], Lh[3]]) > 1.5) out.push(names.join(', ') + ': V_R1 does not start at the tip of V_L1 (' + JSON.stringify(h) + ')');
+      if (Math.hypot(R[2] - R[0], R[3] - R[1]) < 20 || Math.hypot(Lh[2] - Lh[0], Lh[3] - Lh[1]) < 4) out.push(names.join(', ') + ': a vector too short to be read ' + JSON.stringify(h));
+    }
+    // the whole mesh: V1 = R1 + R2 + L1, at its true potentials (V1 and L1 leave the reference, V1 and R1 end together)
+    const m = await chain(['R1', 'L1', 'R2', 'V1']);
+    if (m.length !== 4 || d([m[1][0], m[1][1]], [m[3][0], m[3][1]]) > 1.5 || d([m[0][2], m[0][3]], [m[3][2], m[3][3]]) > 1.5 || d([m[2][0], m[2][1]], [m[1][2], m[1][3]]) > 1.5 || d([m[0][0], m[0][1]], [m[2][2], m[2][3]]) > 1.5)
+      out.push('the whole mesh does not close on its potentials: ' + JSON.stringify(m));
+    if (out.length) throw new Error(out.join(' · '));
+  }, 'body'],
+  /* every signal goes at once with « Remove all », by the title of the list or, on a phone, at the end of the menu
+   * « ＋ Signal ». Franco, 30/12/2026: « necesitamos un botón para "clear all" ». With the three views off, the
+   * signals stay listed and nothing is drawn (« está correcto que no se muestre nada, porque no hay ninguna pestaña
+   * activada »): the notice says that it is the views that are off */
+  ['power views, remove all the signals', async (pg) => {
+    await power(pg, RCRL, { f: 60, V: 230, U: 400 }); await settle(pg);
+    await pg.evaluate(() => { const a = DCS.app, id = (x) => a.circuit.comps.find(c => c.name === x).id;
+      a.circuit.sweep = { x: null, t: 1, pv: 'n', ys: [{ id: id('R1'), q: 'v', c: 0 }] }; a.circuitChanged(); });
+    await pg.waitForTimeout(450);
+    const out = [], touch = await pg.evaluate(() => matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0);
+    const press = async (sel, txt) => {
+      const b = await pg.evaluate(([sel, txt]) => { const e = Array.from(document.querySelectorAll(sel)).filter((x) => x.checkVisibility() && (!txt || x.textContent.includes(txt)))[0]; if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.right <= innerWidth + 1 && r.left >= -1]; }, [sel, txt]);
+      if (!b) return false;
+      if (!b[2]) out.push(sel + ' is out of the screen');
+      if (touch) await pg.touchscreen.tap(b[0], b[1]); else await pg.mouse.click(b[0], b[1]);
+      await pg.waitForTimeout(350); return true;
+    };
+    const st = () => pg.evaluate(() => { const s = DCS.app.circuit.sweep, nv = Array.from(document.querySelectorAll('.swmon .sw-noview')).find((e) => e.checkVisibility()); return { pv: s && s.pv, n: s ? s.ys.length : -1, noview: nv ? nv.textContent : '', plots: DCS.app.ui.sweep.timeWins().length, items: document.querySelectorAll('.swmon .sw-item.sig').length }; });
+    // the three views off: a signal added is listed, nothing is drawn, and the notice names the views
+    if (!(await press('.swmon .sw-add')) || !(await press('.swmenu .btn', 'C1'))) out.push('no « ＋ Signal », or no C1 in its menu');
+    const s1 = await st();
+    if (s1.pv !== 'n' || s1.n !== 3 || s1.items !== 3 || !s1.noview || s1.plots) out.push('a signal added with the views off: ' + JSON.stringify(s1));
+    // remove all: by the title of the list where it is shown, in the menu anywhere
+    const head = await pg.evaluate(() => { const e = Array.from(document.querySelectorAll('.swmon .sw-legend .sw-clr')).find((x) => x.checkVisibility()); return e ? e.title + '|' + e.textContent : ''; });
+    const phone = await pg.evaluate(() => innerWidth < 700 || innerHeight < 560);
+    if (!phone && !/\S+\|✕ \S+/.test(head)) out.push('no « Remove all » by the title of the signals: ' + head);
+    if (head) await press('.swmon .sw-legend .sw-clr'); else { await press('.swmon .sw-add'); if (!(await press('.swmenu .sw-clr'))) out.push('no « Remove all » in the menu'); }
+    const s3 = await st();
+    if (s3.n !== 0 || s3.items) out.push('« Remove all » leaves signals: ' + JSON.stringify(s3));
+    // (the notice of the views off: one text with signals chosen, another with none)
+    if (!s3.noview || s3.noview === s1.noview) out.push('the notice of the views off is the same with signals and with none: ' + s3.noview);
+    if (!(await pg.evaluate(() => !!Array.from(document.querySelectorAll('.swmon .sw-none')).find((e) => e.checkVisibility())))) out.push('no hint of how to add a signal once the list is empty');
+    if (await pg.evaluate(() => !!Array.from(document.querySelectorAll('.swmon .sw-legend .sw-clr')).find((e) => e.checkVisibility()))) out.push('« Remove all » is offered with no signal');
+    await pg.evaluate(() => DCS.app.undo()); await pg.waitForTimeout(350);
+    const s4 = await st();
+    if (s4.n !== 3) out.push('Undo does not bring the signals back: ' + JSON.stringify(s4));
+    // (the menu has it too, on every screen; and with a view on, the list is emptied the same way)
+    await pg.evaluate(() => { DCS.app.circuit.sweep.pv = 't'; DCS.app.circuitChanged(); }); await pg.waitForTimeout(350);
+    await press('.swmon .sw-add');
+    if (!(await press('.swmenu .sw-clr'))) out.push('no « Remove all » at the end of the menu « ＋ Signal »');
+    const s5 = await st();
+    if (s5.n !== 0 || s5.pv !== 't' || s5.plots) out.push('« Remove all » of the menu, with the curves shown: ' + JSON.stringify(s5));
+    if (out.length) throw new Error(out.join(' · '));
+  }, 'body'],
+  /* the curves against time of an electrotechnics sheet are read and zoomed as the plots of the other apps (Franco,
+   * 30/12/2026: « se muestra el puntero de dos flechas horizontales. no tiene sentido. y no entiendo por qué no se
+   * puede hacer zoom, y ver los valores de hover, como bloquitos »): the pointer shows the values; left drag zooms
+   * the time, the vertical axis or a window; right drag moves; the wheel does nothing; a double click and the three
+   * buttons come back */
+  ['power views, the curves against time read and zoomed', async (pg) => {
+    await pg.evaluate(() => DCS.app.LS.set('dcs.plotPos', 'side'));
+    await power(pg, RLAC); await settle(pg);
+    await pg.evaluate(() => { const a = DCS.app, id = (x) => a.circuit.comps.find(c => c.name === x).id;
+      a.circuit.sweep = { x: null, t: 1, pv: 't', ys: [['V1', 'v'], ['R1', 'v'], ['L1', 'v'], ['V1', 'i']].map(([m, q], k) => ({ id: id(m), q, c: k })) }; a.circuitChanged(); });
+    await pg.waitForTimeout(500);
+    const out = [];
+    const box = (k) => pg.evaluate((k) => { const e = Array.from(document.querySelectorAll('.swmon .sw-t .sw-cv')).filter((c) => c.checkVisibility())[k]; if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }, k);
+    const wins = () => pg.evaluate(() => DCS.app.ui.sweep.timeWins().map((q) => ({ u: q.unit, x0: q.win.v0, x1: q.win.v1, y0: q.win.i0, y1: q.win.i1, h: q.hover })));
+    const b = await box(0), w0 = await wins();
+    if (!b || !w0.length) throw new Error('the plots against time are not shown: ' + JSON.stringify(w0));
+    const two = w0.length > 1;   // (a phone shows one plot at a time)
+    // (the plotting area, as the app lays it out: a low plot, on a phone, has a thinner top margin)
+    const top = await pg.evaluate(() => { const P = DCS.iv.PAD, e = Array.from(document.querySelectorAll('.swmon .sw-t')).filter((c) => c.checkVisibility())[0]; return [P.L, e.clientHeight < 150 ? DCS.iv.TIGHT_T : P.T, P.R, P.B]; });
+    const pw = b[2] - top[0] - top[2], ph = b[3] - top[1] - top[3];
+    const at = (fx, fy) => [b[0] + top[0] + pw * fx, b[1] + top[1] + ph * fy];
+    const px = (x, y) => [b[0] + top[0] + x, b[1] + top[1] + y];
+    const cursor = await pg.evaluate(() => getComputedStyle(Array.from(document.querySelectorAll('.swmon .sw-t .sw-cv')).filter((c) => c.checkVisibility())[0]).cursor);
+    if (/resize/.test(cursor)) out.push('the pointer over the curves is ' + cursor);
+    // the pointer: a box with the instant and the value of each curve of that plot, a line on every plot
+    await pg.mouse.move(...at(0.4, 0.5)); await pg.waitForTimeout(60); await pg.mouse.move(...at(0.42, 0.5)); await pg.waitForTimeout(300);
+    const tip = await pg.evaluate(() => { const t = Array.from(document.querySelectorAll('.sw-tip')).filter((e) => !e.hidden), e = t[0]; if (!e) return null; const r = e.getBoundingClientRect();
+      return { n: t.length, rows: e.querySelectorAll('.sw-tip-r').length, sub: e.querySelectorAll('sub').length, text: e.textContent, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && r.width > 60 }; });
+    const wh = await wins();
+    if (!tip || tip.n !== 1 || tip.rows !== 3 || tip.sub !== 3 || !/t = .*s/.test(tip.text) || !/\dV/.test(tip.text.replace(/\s/g, ''))) out.push('the box of the values under the pointer: ' + JSON.stringify(tip));
+    else if (!tip.inside) out.push('the box of the values is out of the screen');
+    if (!wh.every((q) => q.h != null && Math.abs(q.h - (w0[0].x0 + 0.42 * (w0[0].x1 - w0[0].x0))) < 0.03 * (w0[0].x1 - w0[0].x0))) out.push('the instant under the pointer: ' + JSON.stringify(wh.map((q) => q.h)) + ' of ' + w0[0].x1);
+    // left drag sideways: the time, on every plot; the vertical axes are left alone
+    await pg.mouse.down(); await pg.mouse.move(...at(0.55, 0.51), { steps: 3 }); await pg.mouse.move(...at(0.7, 0.52), { steps: 3 });
+    const band = await pg.evaluate(() => { const e = Array.from(document.querySelectorAll('.swmon .sw-zsel')).find((x) => !x.hidden); return e ? e.className + ' ' + Math.round(e.getBoundingClientRect().width) : ''; });
+    await pg.mouse.up(); await pg.waitForTimeout(300);
+    const w1 = await wins(), span = w0[0].x1 - w0[0].x0;
+    if (!/is-x/.test(band)) out.push('no band of time while the mouse is dragged: ' + band);
+    if (!w1.every((q, k) => Math.abs(q.x0 - (w0[0].x0 + 0.42 * span)) < 0.03 * span && Math.abs(q.x1 - (w0[0].x0 + 0.7 * span)) < 0.03 * span && q.y0 === w0[k].y0 && q.y1 === w0[k].y1)) out.push('zoom of the time by a drag sideways: ' + JSON.stringify(w1));
+    // left drag up and down: the vertical axis of that plot only
+    await pg.mouse.move(...at(0.3, 0.1)); await pg.mouse.down(); await pg.mouse.move(...at(0.305, 0.4), { steps: 3 }); await pg.mouse.move(...at(0.31, 0.7), { steps: 3 }); await pg.mouse.up(); await pg.waitForTimeout(300);
+    const w2 = await wins();
+    if (!(w2[0].y1 - w2[0].y0 < 0.75 * (w1[0].y1 - w1[0].y0)) || w2[0].x0 !== w1[0].x0 || (two && w2[1].y0 !== w1[1].y0)) out.push('zoom of the vertical axis by a drag up and down: ' + JSON.stringify(w2));
+    // right drag: moves; the wheel: nothing, and the page may scroll
+    await pg.mouse.move(...at(0.45, 0.7)); await pg.mouse.down({ button: 'right' }); await pg.mouse.move(...at(0.35, 0.7), { steps: 4 }); await pg.mouse.move(...at(0.25, 0.7), { steps: 4 }); await pg.mouse.up({ button: 'right' }); await pg.waitForTimeout(300);
+    const w3 = await wins();
+    if (!(w3[0].x0 > w2[0].x0 + 0.1 * (w2[0].x1 - w2[0].x0)) || Math.abs((w3[0].x1 - w3[0].x0) - (w2[0].x1 - w2[0].x0)) > 1e-9) out.push('the right button does not move the time: ' + JSON.stringify([w2[0], w3[0]]));
+    const menu = await pg.evaluate(() => { const c = Array.from(document.querySelectorAll('.swmon .sw-t .sw-cv')).filter((x) => x.checkVisibility())[0], e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); c.dispatchEvent(e); const w = new WheelEvent('wheel', { deltaY: -120, bubbles: true, cancelable: true }); c.dispatchEvent(w); return [e.defaultPrevented, w.defaultPrevented]; });
+    await pg.waitForTimeout(200);
+    const w4 = await wins();
+    if (!menu[0] || menu[1] || w4[0].x0 !== w3[0].x0 || w4[0].x1 !== w3[0].x1) out.push('the menu of the right button is not stopped, or the wheel zooms: ' + JSON.stringify(menu));
+    // the three buttons: fit Y (to what is drawn in the time shown), fit X, then a zoom again and a double click
+    const fits = await pg.evaluate(() => { const f = Array.from(document.querySelectorAll('.swmon .sw-t .sw-fit')).filter((e) => e.checkVisibility())[0]; if (!f) return null; const r = f.getBoundingClientRect(), p = f.parentNode.getBoundingClientRect();
+      return { n: f.children.length, titles: Array.from(f.children, (c) => c.title).filter(Boolean).length, w: Math.round(f.children[0].getBoundingClientRect().width), inside: r.right <= p.right + 1 && r.top >= p.top - 1 }; });
+    if (!fits || fits.n !== 3 || fits.titles !== 3 || fits.w < 26 || !fits.inside) out.push('the three buttons of the fit: ' + JSON.stringify(fits));
+    else {
+      await pg.evaluate(() => Array.from(document.querySelectorAll('.swmon .sw-t .sw-fit')).filter((e) => e.checkVisibility())[0].querySelector('[data-k="y"]').click()); await pg.waitForTimeout(300);
+      const w5 = await wins();
+      const seen = await pg.evaluate(() => { const a = DCS.app, w = a.ui.sweep.timeWins()[0]; let lo = Infinity, hi = -Infinity; for (const n of ['V1', 'R1', 'L1']) { const id = a.circuit.comps.find((c) => c.name === n).id; const ys = DCS.power.uniform(a.pw.tab, a.pw.T, 0, (s) => s.res.el[id].v), N = ys.length; for (let k = 0; k < 4 * N; k++) { const t = k * a.pw.T / N; if (t >= w.win.v0 && t <= w.win.v1) { lo = Math.min(lo, ys[k % N]); hi = Math.max(hi, ys[k % N]); } } } return [lo, hi]; });
+      if (!(w5[0].y0 <= seen[0] + 1 && w5[0].y1 >= seen[1] - 1 && w5[0].y1 - w5[0].y0 < 1.35 * (seen[1] - seen[0]) + 2) || w5[0].x0 !== w4[0].x0) out.push('fit Y: ' + JSON.stringify(w5[0]) + ' for curves between ' + seen.map((v) => Math.round(v)).join(' and '));
+      await pg.evaluate(() => Array.from(document.querySelectorAll('.swmon .sw-t .sw-fit')).filter((e) => e.checkVisibility())[0].querySelector('[data-k="x"]').click()); await pg.waitForTimeout(300);
+      const w6 = await wins();
+      if (w6[0].x0 !== w0[0].x0 || w6[0].x1 !== w0[0].x1 || (two && w6[1].x1 !== w0[1].x1)) out.push('fit X: ' + JSON.stringify(w6));
+    }
+    // (a diagonal in pixels: as far across as down)
+    const dg = Math.min(0.7 * ph, 0.5 * pw);
+    await pg.mouse.move(...px(0.05 * pw, 0.15 * ph)); await pg.mouse.down(); await pg.mouse.move(...px(0.05 * pw + dg / 2, 0.15 * ph + dg / 2), { steps: 3 }); await pg.mouse.move(...px(0.05 * pw + dg, 0.15 * ph + dg), { steps: 3 }); await pg.mouse.up(); await pg.waitForTimeout(300);
+    const w7 = await wins();
+    if (!(w7[0].x1 - w7[0].x0 < 0.95 * dg / pw * span + 1e-9 * span || w7[0].x1 - w7[0].x0 < 0.55 * span) || !(w7[0].x1 - w7[0].x0 < span) || !(w7[0].y1 - w7[0].y0 < 0.8 * (w0[0].y1 - w0[0].y0))) out.push('a window by a diagonal drag: ' + JSON.stringify(w7[0]));
+    await pg.mouse.dblclick(...at(0.25, 0.75)); await pg.waitForTimeout(350);
+    const w8 = await wins();
+    if (!w8.every((q, k) => q.x0 === w0[k].x0 && q.x1 === w0[k].x1 && q.y0 === w0[k].y0 && q.y1 === w0[k].y1)) out.push('a double click does not bring every plot back: ' + JSON.stringify(w8));
+    await pg.mouse.move(2, 2); await pg.waitForTimeout(250);
+    const left = await pg.evaluate(() => Array.from(document.querySelectorAll('.sw-tip')).filter((e) => !e.hidden).length + '|' + DCS.app.ui.sweep.timeWins().map((q) => q.hover).join());
+    if (left !== '0|,' && left !== '0|') out.push('the box stays when the pointer has left: ' + left);
+    if (out.length) throw new Error(out.join(' · '));
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.LS.set('dcs.plotPos', ''); localStorage.removeItem('dcs.plotPos'); }); }],
   // (a pinch on the trackpad, which a browser sends as a wheel with Ctrl, and Ctrl + wheel do not zoom the page:
   // Franco, 30/12/2026, « desactivar el zoom del navegador, pues queda horrible »; a plain wheel is left alone)
   ['the page is not zoomed by a pinch of the trackpad', async (pg) => {
@@ -1837,6 +1983,8 @@ const THREE = { c: [['src3', 'G1', 0, 0, 0], ['load3', 'Z1', 20, 0, 0, { zt: 'RL
   w: [[[3, -3], [17, -3]], [[3, -1], [17, -1]], [[3, 1], [17, 1]], [[3, 3], [17, 3]], [[15, -3], [15, 10], [17, 10]], [[14, -1], [14, 12], [17, 12]], [[13, 1], [13, 14], [17, 14]],
     [[12, -3], [12, -6], [26, -6], [26, -2], [27, -2]], [[11, -1], [11, -7], [25, -7], [25, 0], [27, 0]], [[10, 1], [10, -8], [24, -8], [24, 2], [27, 2]]] };
 /* the motor behind a line of 2 Ω + j1 Ω per phase */
+const RCRL = { c: [['acv', 'V1', 0, 0, 1, { Vrms: 230 }], ['resistor', 'R1', 6, -4, 0, { R: 1000 }], ['capacitor', 'C1', 12, 0, 1, { C: 1e-6 }], ['resistor', 'R2', 20, -1, 1, { R: 1000 }], ['inductor', 'L1', 20, 5, 1, { L: 0.39 }], ['ground', '', 0, 6, 0], ['ground', '', 12, 6, 0], ['ground', '', 20, 10, 0]],
+  w: [[[0, -2], [0, -4], [4, -4]], [[8, -4], [12, -4], [12, -2]], [[12, -4], [20, -4], [20, -3]], [[20, 1], [20, 3]], [[20, 7], [20, 10]], [[12, 2], [12, 6]], [[0, 2], [0, 6]]] };
 const MOTLINE = { c: [['src3', 'G1', 0, 0, 0, { conn: 'D' }], ['motor', 'M1', 20, 0, 0]].concat([-3, -1, 1].map((y, q) => ['resistor', 'R' + (q + 1), 7, y, 0, { R: 2 }]), [-3, -1, 1].map((y, q) => ['inductor', 'L' + (q + 1), 11, y, 0, { L: 1 / (100 * Math.PI) }])),
   w: [-3, -1, 1].flatMap((y, q) => [[[3, y], [5, y]], [[13, y], [16 - q, y], [16 - q, [-2, 0, 2][q]], [17, [-2, 0, 2][q]]]]) };
 /* loads of loose R and C at 45° (cables at 45° too), Δ on a source in Δ and Y with its neutral */

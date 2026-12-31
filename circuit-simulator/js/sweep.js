@@ -584,10 +584,12 @@
       // (the phasors, the triangles: a taller plot than a curve needs; beside the curves in a wide window)
       const ex = extraOn(sw());
       if (ex) {
-        const tv = pvOf(sw()).includes('t'), zv = saved() || { w: tv + ex === 3 ? 940 : tv + ex === 2 ? 700 : 440, h: phone() ? (window.innerHeight >= 700 ? 240 : 190) : 340 };
+        const tv = pvOf(sw()).includes('t'), zv = saved() || { w: tv + ex === 3 ? 940 : tv + ex === 2 ? 700 : 440, h: phone() ? (window.innerHeight >= 700 ? 240 : 210) : 340 };
         const r = tv + ex > 1 && (given || zv.w) >= WIDE ? 1 : tv + ex;
         // (one under the other: each view keeps a height at which it can be read; the column scrolls if it must)
-        const minH = r === 1 ? (phone() ? 150 : tv + ex > 1 ? 230 : 190) : (tv ? VMIN.t : 0) + ex * VMIN.p + (r - 1) * GAP;
+        // (a phone: the rows of the options of the view take some 100 px of it — they wrap there — and the drawing needs
+        // a hundred more to be read; 150 left it a band of 54 px on a screen under 700 px high)
+        const minH = r === 1 ? (phone() ? 210 : tv + ex > 1 ? 230 : 190) : (tv ? VMIN.t : 0) + ex * VMIN.p + (r - 1) * GAP;
         return { w: zv.w, h: Math.max(minH, r * zv.h + (r - 1) * GAP), minH };
       }
       const z = saved() || { w: both ? 720 : 440, h: small() ? 120 : both ? 170 : 200 };
@@ -623,6 +625,7 @@
         tps[tps.length - 1].pane.after(pn);
         scrubOn(c);
         tps.push({ pane: pn, cv: c });
+        zoomOn(tps[tps.length - 1]);
       }
     }
     // which plots are shown, and how: side by side when the window is wide enough
@@ -644,7 +647,7 @@
       for (const v of VIEWS) { vbtn[v].classList.toggle('on', pv.includes(v)); vbtn[v].setAttribute('aria-pressed', String(pv.includes(v))); const lab = t(VNAME[v]); if (vbtn[v].lastChild.innerHTML !== lab) vbtn[v].lastChild.innerHTML = lab; }
       ppane.hidden = !(von && pv.includes('p')); rpane.hidden = !(von && pv.includes('r'));
       noview.hidden = !(von && !pv);
-      if (!noview.hidden) { const h = esc(t('pv_noview')); if (noview.innerHTML !== h) noview.innerHTML = h; }
+      if (!noview.hidden) { const h = esc(t(s && s.ys && s.ys.length ? 'pv_noview_sig' : 'pv_noview')); if (noview.innerHTML !== h) noview.innerHTML = h; }
       tpane.hidden = !showT;
       tstrip.hidden = !(von && showT);
       plots.classList.toggle('ts', !tstrip.hidden);
@@ -827,6 +830,16 @@
       if (!s.x && (!s.t || !time)) startPick('x'); else if (!fresh) app.toast(t('sw_added'));
       app.commit();
     }
+    /* every signal off the list at once (Franco, 30/12/2026: « necesitamos un botón para "clear all" »): one step,
+     * that Undo brings back; the window stays, with the hint of how to add one */
+    function clearAll() {
+      const s = sw();
+      if (!s || !s.ys.length) return;
+      app.checkpoint();
+      s.ys.length = 0;
+      if (!s.pv) s.pv = 't';
+      app.commit();
+    }
     // several quantities at once (V and I of an element, the three voltages of a three-phase block): one step
     function addMany(ys, time) {
       if (ys.length === 1) { addY(ys[0], time); return; }
@@ -900,6 +913,8 @@
         if (q) menu.appendChild(btn('<span>' + q.html + '</span>', () => { closeMenu(); addMany(q.ys, true); }));
       }
       menu.appendChild(el('div', 'swmenu-t', esc(tp('pv_add_more'))));
+      // (and the way back, here too: on a phone the title « Signals » and its button are not shown, for the room)
+      if (sw() && sw().ys.length) { const cb = btn('<span>✕ ' + esc(t('pv_clear')) + '</span>', () => { closeMenu(); clearAll(); }, 'sw-clr'); cb.title = tp('pv_clear_t'); menu.appendChild(cb); }
       placeMenu(anchor);
     }
     function fromSelection(anchor, time) {
@@ -1298,7 +1313,11 @@
       const von = viewsOn(), pv = pvOf(s), every = von;
       const M = von && pv.includes('p') && app.pw ? phModel(s) : null;
       const top = legend;
-      if (von) { top.appendChild(el('span', 'sw-vt sw-sig', esc(t('pv_signals')))); legend = el('div', 'sw-sgrid'); top.appendChild(legend); }
+      if (von) {
+        const head = el('span', 'sw-vt sw-sig', '<span>' + esc(t('pv_signals')) + '</span>');
+        if (s.ys.length) { const cb = btn('✕ ' + esc(t('pv_clear')), clearAll, 'sw-clr'); cb.title = tp('pv_clear_t'); head.appendChild(cb); }
+        top.appendChild(head); legend = el('div', 'sw-sgrid'); top.appendChild(legend);
+      }
       if (units.length > 1 && !stack && pv.includes('t')) {
         const seg = el('span', 'seg sw-units');
         for (const u of units) {
@@ -1969,6 +1988,14 @@
     // the curves against time: two periods, the present instant marked (dashed line, a point on each curve)
     function drawTime() {
       (stack || [axisU]).forEach((u, k) => { tps[k].unit = u; tps[k].spec = drawTimeOn(tps[k].cv, u, k === 0) || null; });
+      const von = viewsOn();
+      for (const q of tps) if (q.fit) {
+        // (a low plot, on a phone: the buttons would cover a good part of it, they come with the zoom they undo)
+        q.pane.classList.toggle('low', !!(q.spec && q.spec.tight));
+        q.fit.hidden = !von || !q.spec || (!!q.spec.tight && !tz.x && !tz.y[q.unit]);
+        if (!q.fit.hidden) for (const b of q.fit.children) { const tt = tp('fit_' + b.dataset.k); if (b.title !== tt) { b.title = tt; b.setAttribute('aria-label', tt); } }
+      }
+      if (!tzTip.hidden && (!von || tz.hover == null || win.hidden || tpane.hidden)) tzTip.hidden = true;
       curB.classList.toggle('on', cursors.state.on);
       if (cursors.sync()) rearrange();
     }
@@ -2085,10 +2112,24 @@
           lv.push({ hz: v, level: true, color: yCol(y), label: (u === 'W' ? 'P' : tp(u === 'V' ? 'sw_vrms' : 'sw_irms')) + ' ' + U.format(v, u, { digits: 3, trim: true }) });
         });
       }
+      // (an electrotechnics sheet: the part of the page and of the vertical axis asked for with the mouse or the
+      // fingers, and the instant under the pointer — a line on every plot, a dot on every curve)
+      let zx = null, zy = null;
+      if (viewsOn()) {
+        const live = tps.some((q) => q.cv === tcv);
+        const key = tdata.span + '|' + s.ys.map(y => y.id + y.q + (y.n || '') + (y.wi || '')).join();
+        if (tz.key !== key) { tz.key = key; tz.x = null; tz.y = {}; tz.hover = null; }
+        zx = tz.x; zy = tz.y[axisU] || null;
+        if (live && tz.hover != null && !fam) s.ys.forEach((y, j) => {
+          if (!cvs[j] || cvs[j].u !== axisU || !tdata.ys[j]) return;
+          const v = curveAt(ts, tdata.ys[j], tz.hover);
+          if (v != null) points.push({ v: tz.hover, i: v, small: true, color: yCol(y) });
+        });
+      }
       const sp1 = {
-        win: { v0: 0, v1: tdata.span, i0: yw.i0, i1: yw.i1 }, xlab: 't', ylab: yn.length === 1 ? yn[0].name : axisU, xu: 's', yu: axisU,
+        win: { v0: zx ? zx[0] : 0, v1: zx ? zx[1] : tdata.span, i0: zy ? zy[0] : yw.i0, i1: zy ? zy[1] : yw.i1 }, xlab: 't', ylab: yn.length === 1 ? yn[0].name : axisU, xu: 's', yu: axisU,
         // (the instant: not on an electrotechnics sheet with no diode, where only the RMS values count)
-        series, points, lines: (app.instants() ? [{ vt: tnow, thin: 1 }] : []).concat(gv == null ? [] : [{ hz: gv, thin: 1 }], lv, spin.on && !ppane.hidden ? [{ vt: Math.min(spin.x, tdata.span), thin: 1 }] : []), regions, tight: tight(), offMarks: true, impulses
+        series, points, lines: (app.instants() ? [{ vt: tnow, thin: 1 }] : []).concat(gv == null ? [] : [{ hz: gv, thin: 1 }], lv, spin.on && !ppane.hidden ? [{ vt: Math.min(spin.x, tdata.span), thin: 1 }] : [], viewsOn() && tz.hover != null && tps.some((q) => q.cv === tcv) ? [{ vt: tz.hover, thin: 1 }] : []), regions, tight: tight(), offMarks: true, impulses
       };
       if (main) tspec = sp1;
       DCS.iv.draw(tcv, sp1, null);
@@ -2122,7 +2163,7 @@
     const endScrub = (e) => { if (scrub !== e.pointerId) return; scrub = null; C.wave.scrub = false; };
     function scrubOn(on) {
       on.addEventListener('pointerdown', (e) => {
-        if (!tspec) return;
+        if (!tspec || viewsOn()) return;   // (an electrotechnics sheet: the pointer reads and zooms, zoomOn below)
         e.preventDefault();
         scrub = e.pointerId; C.wave.scrub = true;
         try { on.setPointerCapture(e.pointerId); } catch (_) {}
@@ -2132,6 +2173,227 @@
       on.addEventListener('pointerup', endScrub); on.addEventListener('pointercancel', endScrub);
     }
     scrubOn(tcv);
+
+    /* ---------- an electrotechnics sheet: the curves against time are read and zoomed as in the other apps ----------
+     * Asked by Franco, 30/12/2026: « cuando se pasa el mouse sobre la curva, se muestra el puntero de dos flechas
+     * horizontales. no tiene sentido. y no entiendo por qué no se puede hacer zoom, y ver los valores de hover,
+     * como bloquitos ». The behaviour is the one agreed for the plots of every app (skill plot-interactions):
+     *   - the pointer over a plot: a line at that instant on every plot, a dot on every curve, and a box with the
+     *     value of each curve of the plot;
+     *   - left drag: zoom — sideways the time, up or down the vertical axis, diagonally a window;
+     *   - right or middle drag: moves both axes; the wheel does nothing (the page scrolls);
+     *   - double click: every plot back to the whole page; three buttons in the corner: fit X, fit Y (to what is
+     *     drawn in the time shown), fit all;
+     *   - a finger: a tap shows the values and they stay; a drag moves; held still 350 ms then dragged, zooms;
+     *     two fingers pinch each axis by their spread along it; a quick double tap comes back.
+     * The time zoom is common to the plots (one time axis), the vertical one is each plot's. Neither is saved. */
+    const tz = { x: null, y: {}, key: '', hover: null, raf: 0 };
+    const tzTip = el('div', 'sw-tip'); tzTip.hidden = true;
+    const tzRedraw = () => { if (!tz.raf) tz.raf = requestAnimationFrame(() => { tz.raf = 0; if (!win.hidden && !tpane.hidden) drawTime(); }); };
+    const FIT = {
+      x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M3 12l4-4M3 12l4 4M21 12l-4-4M21 12l-4 4"/></svg>',
+      y: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M12 3l-4 4M12 3l4 4M12 21l-4-4M12 21l4-4"/></svg>',
+      all: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
+    };
+    // the plotting area of a pane and its window: pixels to values
+    function tzGeo(q, w) {
+      if (!q.spec) return null;
+      w = w || q.spec.win;
+      const P = DCS.iv.PAD, W = q.cv.clientWidth, H = q.cv.clientHeight, T = q.spec.tight ? DCS.iv.TIGHT_T : P.T;
+      const pw = W - P.L - P.R, ph = H - T - P.B;
+      if (pw < 10 || ph < 10) return null;
+      return { L: P.L, T, W, H, pw, ph, R: W - P.R, B: H - P.B, x: (px) => w.v0 + (px - P.L) / pw * (w.v1 - w.v0), y: (py) => w.i0 + (H - P.B - py) / ph * (w.i1 - w.i0),
+        inside: (p) => p[0] >= P.L - 1 && p[0] <= W - P.R + 1 && p[1] >= T - 1 && p[1] <= H - P.B + 1 };
+    }
+    // (the time shown stays inside the page, and is never thinner than a two-thousandth of it)
+    function tzSetX(a, b, keep) {
+      const sp = tdata ? tdata.span : 0;
+      if (!sp) return;
+      if (a > b) { const c = a; a = b; b = c; }
+      if (keep) { const wd = b - a; if (a < 0) { a = 0; b = wd; } if (b > sp) { b = sp; a = sp - wd; } }
+      a = Math.max(0, a); b = Math.min(sp, b);
+      if (b - a < sp / 2000) { const m = (a + b) / 2; a = Math.max(0, m - sp / 4000); b = Math.min(sp, a + sp / 2000); }
+      tz.x = a <= 1e-9 * sp && b >= sp * (1 - 1e-9) ? null : [a, b];
+    }
+    function tzSetY(q, a, b) {
+      if (a > b) { const c = a; a = b; b = c; }
+      if (!(b - a > 1e-12 * Math.max(1, Math.abs(a), Math.abs(b)))) return;
+      tz.y[q.unit] = [a, b];
+    }
+    // « Fit Y »: the vertical axis on what is drawn in the time shown, with a margin
+    function tzFitY(q) {
+      const s = sw();
+      delete tz.y[q.unit];
+      if (!s || !tdata || !tz.x) return;        // (the whole page: the axis the plot chooses by itself)
+      let lo = Infinity, hi = -Infinity;
+      s.ys.forEach((y, j) => {
+        const cvj = curve(y, app.circuit, app.net), ys = tdata.ys[j];
+        if (!cvj || cvj.u !== q.unit || !ys) return;
+        for (const t of [tz.x[0], tz.x[1]]) { const v = curveAt(tdata.ts, ys, t); if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+        for (let k = 0; k < tdata.ts.length; k++) if (tdata.ts[k] >= tz.x[0] && tdata.ts[k] <= tz.x[1] && isFinite(ys[k])) { lo = Math.min(lo, ys[k]); hi = Math.max(hi, ys[k]); }
+      });
+      if (!isFinite(lo)) return;
+      let d = hi - lo;
+      if (!(d > 1e-9 * Math.max(1, Math.abs(hi), Math.abs(lo)))) d = Math.max(Math.abs(hi), Math.abs(lo)) * 0.2 || 1;
+      tz.y[q.unit] = [lo - 0.08 * d, hi + 0.08 * d];
+    }
+    const tzReset = () => { tz.x = null; tz.y = {}; };
+    // the instant under the pointer: its line and dots (drawTimeOn), and the box of the values of this plot
+    function tzHover(q, p) {
+      const m = tzGeo(q), s = sw();
+      if (!m || !s || !tdata || !m.inside(p)) { tzNoHover(); return; }
+      const t = Math.max(0, Math.min(tdata.span, m.x(p[0])));
+      tz.hover = t;
+      let h = '<div class="sw-tip-t">t = ' + esc(U.format(t, 's', { digits: 4, trim: true })) + '</div>';
+      let n = 0;
+      s.ys.forEach((y, j) => {
+        const cvj = curve(y, app.circuit, app.net);
+        if (!cvj || cvj.u !== q.unit || !tdata.ys[j]) return;
+        const v = curveAt(tdata.ts, tdata.ys[j], t);
+        if (v == null) return;
+        n++;
+        h += '<div class="sw-tip-r"><i style="background:' + yCol(y) + '"></i><span>' + sub(cvj.name) + '</span><b>' + esc(U.format(v, cvj.u, { digits: 4, trim: true })) + '</b></div>';
+      });
+      if (!n) { tzTip.hidden = true; tzRedraw(); return; }
+      if (tzTip.innerHTML !== h) tzTip.innerHTML = h;
+      if (!tzTip.isConnected) document.body.appendChild(tzTip);
+      tzTip.hidden = false;
+      // (beside the pointer, on the side where there is room; on the page, not in the plot: a low plot, on a phone,
+      // would cut it)
+      const b = q.cv.getBoundingClientRect(), tw = tzTip.offsetWidth, th = tzTip.offsetHeight, VW = window.innerWidth, VH = window.innerHeight;
+      const cx = b.left + p[0], cy = b.top + p[1];
+      // (inside its plot while it fits there, so that it does not cover the buttons over the plots; a low plot lets
+      // it out, over the page)
+      const inX = tw + 34 < b.width, inY = th + 34 < b.height;
+      const L0 = inX ? Math.max(4, b.left + 2) : 4, R0 = inX ? Math.min(VW - 4, b.right - 2) : VW - 4;
+      const T0 = inY ? Math.max(4, b.top + 2) : 4, B0 = inY ? Math.min(VH - 4, b.bottom - 2) : VH - 4;
+      let x = cx + 14, yy = cy - th - 12;
+      if (x + tw > R0) x = cx - 14 - tw;
+      if (x < L0) x = L0;
+      if (yy < T0) yy = cy + 16;
+      if (yy + th > B0) yy = Math.max(T0, B0 - th);
+      tzTip.style.left = Math.round(x) + 'px'; tzTip.style.top = Math.round(yy) + 'px';
+      tzRedraw();
+    }
+    function tzNoHover() {
+      if (tz.hover == null && tzTip.hidden) return;
+      tz.hover = null;
+      tzTip.hidden = true;
+      tzRedraw();
+    }
+    function zoomOn(q) {
+      const cv = q.cv, pane = q.pane;
+      const fit = el('div', 'sw-fit'); fit.hidden = true;
+      for (const [k, fn] of [['x', () => { tz.x = null; }], ['y', () => tzFitY(q)], ['all', () => { tz.x = null; delete tz.y[q.unit]; }]]) {
+        const b = el('button', '', FIT[k]); b.type = 'button'; b.dataset.k = k;
+        b.addEventListener('click', (e) => { e.stopPropagation(); fn(); tzNoHover(); tzRedraw(); });
+        fit.appendChild(b);
+      }
+      const sel = el('div', 'sw-zsel'); sel.hidden = true;
+      pane.appendChild(sel); pane.appendChild(fit);
+      q.fit = fit;
+      const pts = new Map();
+      let g = null, lastTap = 0, hold = 0;
+      const pos = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+      const done = () => { clearTimeout(hold); pane.classList.remove('panning', 'zarm'); sel.hidden = true; };
+      cv.addEventListener('contextmenu', (e) => { if (viewsOn()) e.preventDefault(); });
+      cv.addEventListener('dblclick', (e) => { if (!viewsOn()) return; e.preventDefault(); tzReset(); tzRedraw(); });
+      cv.addEventListener('pointerdown', (e) => {
+        if (!viewsOn() || !q.spec) return;
+        const m = tzGeo(q);
+        if (!m) return;
+        e.preventDefault();
+        const p = pos(e), touch = e.pointerType === 'touch';
+        pts.set(e.pointerId, p);
+        try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+        if (touch && pts.size === 2) {
+          // two fingers: the values under them at the start stay under them
+          done();
+          const ids = Array.from(pts.keys()), a = pts.get(ids[0]), b = pts.get(ids[1]);
+          g = { mode: 'pinch', ids, win: Object.assign({}, q.spec.win), a, b, xa: m.x(a[0]), xb: m.x(b[0]), ya: m.y(a[1]), yb: m.y(b[1]) };
+          tzNoHover();
+          return;
+        }
+        if (pts.size > 1) return;
+        const pan = !touch && e.button !== 0;
+        g = { id: e.pointerId, mode: pan ? 'pan' : touch ? 'wait' : 'zoom', p0: p, win: Object.assign({}, q.spec.win), moved: false, touch, dir: 'x' };
+        if (pan) pane.classList.add('panning');
+        // (a finger held still: the next move draws the zoom)
+        if (touch) hold = setTimeout(() => { if (g && g.mode === 'wait' && !g.moved) { g.mode = 'zoom'; pane.classList.add('zarm'); } }, 350);
+      });
+      cv.addEventListener('pointermove', (e) => {
+        if (!viewsOn() || !q.spec) return;
+        const p = pos(e);
+        if (pts.has(e.pointerId)) pts.set(e.pointerId, p);
+        if (!g) { if (e.pointerType !== 'touch') tzHover(q, p); return; }
+        if (g.mode === 'pinch') {
+          const a = pts.get(g.ids[0]), b = pts.get(g.ids[1]), m = tzGeo(q, g.win);
+          if (!a || !b || !m) return;
+          // (each axis by the spread of the fingers along it; fingers too close along an axis only move it)
+          const axis = (pa0, pb0, pa, pb, va, vb, lo, hi, size, flip) => {
+            const k0 = (hi - lo) / size;                         // values per pixel at the start
+            let k = k0;
+            if (Math.abs(pb0 - pa0) > 40 && Math.abs(pb - pa) > 12) k = Math.abs(vb - va) / Math.abs(pb - pa);
+            k = Math.max(k0 / 400, Math.min(k0 * 400, k));
+            const vm = (va + vb) / 2, pm = (pa + pb) / 2;       // the middle value stays under the middle of the fingers
+            return flip ? [vm - (m.B - pm) * k, vm + (pm - m.T) * k] : [vm - (pm - m.L) * k, vm + (m.R - pm) * k];
+          };
+          const nx = axis(g.a[0], g.b[0], a[0], b[0], g.xa, g.xb, g.win.v0, g.win.v1, m.pw, false);
+          const ny = axis(g.a[1], g.b[1], a[1], b[1], g.ya, g.yb, g.win.i0, g.win.i1, m.ph, true);
+          tzSetX(nx[0], nx[1]); tzSetY(q, ny[0], ny[1]);
+          tzRedraw();
+          return;
+        }
+        if (g.id !== e.pointerId) return;
+        const dx = p[0] - g.p0[0], dy = p[1] - g.p0[1];
+        if (!g.moved && Math.hypot(dx, dy) < 8) return;
+        g.moved = true;
+        if (g.mode === 'wait') { g.mode = 'pan'; clearTimeout(hold); }
+        const m = tzGeo(q, g.win);
+        if (!m) return;
+        if (g.mode === 'pan') {
+          const ddx = -dx / m.pw * (g.win.v1 - g.win.v0), ddy = dy / m.ph * (g.win.i1 - g.win.i0);
+          tzSetX(g.win.v0 + ddx, g.win.v1 + ddx, true); tzSetY(q, g.win.i0 + ddy, g.win.i1 + ddy);
+          if (tz.hover != null) tzNoHover(); else tzRedraw();
+          return;
+        }
+        // the zoom: a band of time, a band of the vertical axis, or a window, by the direction of the drag
+        const ax = Math.abs(dx), ay = Math.abs(dy);
+        g.dir = ax > 2.5 * ay ? 'x' : ay > 2.5 * ax ? 'y' : 'xy';
+        const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+        const x0 = g.dir === 'y' ? m.L : cl(Math.min(g.p0[0], p[0]), m.L, m.R), x1 = g.dir === 'y' ? m.R : cl(Math.max(g.p0[0], p[0]), m.L, m.R);
+        const y0 = g.dir === 'x' ? m.T : cl(Math.min(g.p0[1], p[1]), m.T, m.B), y1 = g.dir === 'x' ? m.B : cl(Math.max(g.p0[1], p[1]), m.T, m.B);
+        g.box = [x0, y0, x1, y1];
+        sel.className = 'sw-zsel is-' + g.dir;
+        sel.style.left = (cv.offsetLeft + x0) + 'px'; sel.style.top = (cv.offsetTop + y0) + 'px'; sel.style.width = (x1 - x0) + 'px'; sel.style.height = (y1 - y0) + 'px';
+        sel.hidden = false;
+        if (tz.hover != null) tzNoHover();
+      });
+      const end = (e) => {
+        const p = pts.has(e.pointerId) ? pos(e) : null;
+        pts.delete(e.pointerId);
+        if (!g) return;
+        if (g.mode === 'pinch') { g = null; return; }
+        if (g.id !== e.pointerId) return;
+        const G = g;
+        g = null; done();
+        if (e.type === 'pointercancel' || !viewsOn()) return;
+        if (G.mode === 'zoom' && G.moved && G.box) {
+          const m = tzGeo(q, G.win), [x0, y0, x1, y1] = G.box;
+          if (m && G.dir !== 'y' && x1 - x0 >= 8) tzSetX(m.x(x0), m.x(x1));
+          if (m && G.dir !== 'x' && y1 - y0 >= 8) tzSetY(q, m.y(y1), m.y(y0));
+          tzRedraw();
+        } else if (!G.moved && G.touch) {
+          // a tap: the values under the finger, which stay; a second one at once: back to the whole page
+          const t = performance.now();
+          if (t - lastTap < 300) { lastTap = 0; tzReset(); tzNoHover(); tzRedraw(); }
+          else { lastTap = t; tzHover(q, G.p0); }
+        } else if (!G.touch && p) tzHover(q, p);
+      };
+      cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+      cv.addEventListener('pointerleave', (e) => { if (!g && e.pointerType !== 'touch' && viewsOn()) tzNoHover(); });
+    }
+    zoomOn(tps[0]);
 
     /* ---------- the cursor: dragging on the plot sets the value in the circuit ---------- */
     let drag = null;
@@ -2315,7 +2577,7 @@
       app.commit();
     }
 
-    return { update, fromSelection, canMeasure, pick, probes, stopPick, flipWire, win, openView, refIds, get spec() { return spec; }, get phasors() { const s = sw(); return s && app.pw ? phModel(s) : null; }, get views() { return pvOf(sw()); } };   // (spec: the transfer plot drawn, for the tests)
+    return { update, fromSelection, canMeasure, pick, probes, stopPick, flipWire, win, openView, refIds, phHits: () => (phDrawn && phDrawn.hits) || [], timeWins: () => tps.filter((q) => !q.pane.hidden && q.spec).map((q) => ({ unit: q.unit, win: q.spec.win, hover: tz.hover })), get spec() { return spec; }, get phasors() { const s = sw(); return s && app.pw ? phModel(s) : null; }, get views() { return pvOf(sw()); } };   // (spec: the transfer plot drawn, for the tests)
   }
 
   DCS.sweep = { init, params, quantities, cval, curve, phaseOf, run, runAll, runTime, timeSpan, defRange, defFamily, paramName, measureOf, stateName };

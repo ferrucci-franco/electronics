@@ -176,6 +176,34 @@
       const from = ch ? turn(it.b) : { re: 0, im: 0 }, to = ch ? turn(it.a) : turn(it.z);
       return { it, x0: from.re * k, y0: from.im * k, x1: to.re * k, y1: to.im * k };
     });
+    // (chained: voltages that do not touch one another — the one between them is not plotted — are not left apart
+    // with a gap: each group is brought to the tip of the one before, in the order of the list, so that what is
+    // plotted is always one chain. Franco, 30/12/2026: « deberían estar encadenadas… no queda bien así, además el
+    // orden no importa ». A group that holds the reference 0 stays where it is and comes first; voltages that all
+    // touch keep their true potentials, a mesh that closes or the star of a three-phase load.)
+    if (topo) {
+      const ch = segs.filter((q) => q.it.kind === 'V' && q.it.a), eps = 1e-6;
+      const near = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by) < eps;
+      const touch = (p, q) => near(p.x0, p.y0, q.x0, q.y0) || near(p.x0, p.y0, q.x1, q.y1) || near(p.x1, p.y1, q.x0, q.y0) || near(p.x1, p.y1, q.x1, q.y1);
+      const groups = [];
+      for (const q of ch) {
+        const hit = groups.filter((g) => g.some((p) => touch(p, q)));
+        if (!hit.length) { groups.push([q]); continue; }
+        hit[0].push(q);
+        for (const g of hit.slice(1)) { hit[0].push(...g); groups.splice(groups.indexOf(g), 1); }
+      }
+      if (groups.length > 1) {
+        for (const g of groups) g.sort((p, q) => p.it.idx - q.it.idx);
+        const zero = (g) => g.some((p) => near(p.x0, p.y0, 0, 0) || near(p.x1, p.y1, 0, 0));
+        groups.sort((g, h) => (zero(h) ? 1 : 0) - (zero(g) ? 1 : 0) || g[0].it.idx - h[0].it.idx);
+        let tip = groups[0][groups[0].length - 1];
+        for (const g of groups.slice(1)) {
+          const dx = tip.x1 - g[0].x0, dy = tip.y1 - g[0].y0;
+          for (const p of g) { p.x0 += dx; p.y0 += dy; p.x1 += dx; p.y1 += dy; }
+          tip = g[g.length - 1];
+        }
+      }
+    }
     // (the currents under the voltages)
     segs.sort((p, q) => (p.it.kind === 'I' ? 0 : 1) - (q.it.kind === 'I' ? 0 : 1));
     const PADX = 34, PADT = 20, PADB = 26;

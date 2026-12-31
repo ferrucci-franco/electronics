@@ -210,6 +210,29 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    opciones pasan a una segunda fila en lugar de desplazarse de costado sin barra; las rectas de carga de las
    hojas analógicas siguen en trazo (son una construcción sobre la curva); el zoom del teclado (Ctrl +/−) no
    se toca.*
+   *30/12/2026, 19:22 en Tahití (Franco, con una captura de V_R1 y V_L1 de una rama R1, R2, L1): «en
+   encadenados, estas tensiones deberían estar encadenadas, no? entiendo que dejar espacio para V_R2, pero no
+   queda bien así, además el orden no importa». Regla que queda: encadenadas, las tensiones elegidas se tocan
+   siempre. Los grupos que no se tocan (falta la tensión que los une) se ponen punta con cola, el que toca la
+   referencia primero; si todas se tocan, potenciales verdaderos (la malla cierra). Y sobre las curvas: «cuando
+   se pasa el mouse sobre la curva, se muestra el puntero de dos flechas horizontales. no tiene sentido. y no
+   entiendo por qué no se puede hacer zoom, y ver los valores de hover, como bloquitos». Las curvas de una hoja
+   de electrotecnia siguen ahora la regla común de los gráficos de sus apps: recuadro con los valores bajo el
+   puntero, zoom arrastrando (tiempo, eje vertical o ventana), mover con el botón derecho, doble clic, tres
+   botones de ajuste, gestos con el dedo; la rueda no amplía. Decidido por Claude (sin opinión de Franco
+   todavía): en estas hojas arrastrar ya no mueve el instante (era lo que anunciaba el puntero de dos flechas);
+   las hojas analógicas no cambian; el zoom no se guarda con el circuito; en un gráfico bajo los tres botones
+   aparecen solo con algo ampliado; el recuadro de valores va sobre la página, no dentro del gráfico, para que
+   uno bajo no lo corte.*
+   *30/12/2026, 19:43 en Tahití (Franco): «necesitamos un botón para "clear all"». «✕ Quitar todas» junto al
+   título «Señales» y al final del menú «＋ Señal»; un solo paso, que «Deshacer» recupera. En el mismo mensaje
+   señaló como bug que, con las tres vistas apagadas, V_R1 figurara en la lista bajo el cartel «no hay ninguna
+   vista activada»; cuatro minutos después lo retiró: «está correcto que no se muestre nada, porque no hay
+   ninguna pestaña activada». Queda así: agregar una señal no enciende ninguna vista. Decidido por Claude: con
+   señales en la lista el cartel dice «Las señales están elegidas, pero las tres vistas están apagadas…»; el
+   botón no pide confirmación; en un teléfono está solo en el menú (el título de la lista no se muestra allí).
+   De paso: en un teléfono de menos de 700 px de alto el dibujo de fasores o de triángulos quedaba en una franja
+   de 54 px (las opciones ocupan tres filas); la ventana toma ahora 210 px para sus vistas.*
    Vista **«Triángulos»**, con los mismos gestos que «Thévenin y R_eq»:
    - **Selección de uno o varios componentes** (camino principal, sin concepto nuevo): triángulo de
      potencias de la selección, P = ΣP y Q = ΣQ (Boucherot): el triángulo rectángulo del total; con
