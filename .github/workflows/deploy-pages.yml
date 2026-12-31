@@ -118,6 +118,7 @@ jobs:
   bq-ui:
     name: Bloquitos - use with mouse and keyboard (${{ matrix.part }}/9)
     runs-on: ubuntu-latest
+    timeout-minutes: 6   # (it takes about 90 s: a machine that hangs must not hold the publication)
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -156,6 +157,7 @@ jobs:
   bq-layout:
     name: Bloquitos - layout (${{ matrix.size }})
     runs-on: ubuntu-latest
+    timeout-minutes: 6   # (it takes about 90 s: a machine that hangs must not hold the publication)
     continue-on-error: true
     strategy:
       fail-fast: false
