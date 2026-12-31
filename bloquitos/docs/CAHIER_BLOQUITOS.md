@@ -1391,8 +1391,10 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     tarjeta «Le bloc est vide» con el botón «Écrire un exemple»; en la vista Texte, la guía es una tabla con una
     fila por tipo de línea, en vez de un párrafo. El segundo modo se llama **«Système linéaire (A, B, C, D)»**
     y cada modo tiene una frase que dice qué es (caso general / ẋ = A·x + B·u, y = C·x + D·u).
-  - *Paramètres, vista Texte*: la ayuda de una línea vacía muestra la línea de ejemplo `m = 2 [kg]  % masse` y,
-    debajo, cada parte con su nombre (su nombre, su valor, su unidad, un comentario).
+  - *Paramètres, vista Texte*: una sola ayuda, la del botón «?» (31/12: antes había otra bajo una línea vacía, y
+    eran dos). Muestra la línea de ejemplo `m = 2 [kg]  % masse` y cada parte con su nombre (nombre, valor,
+    unidad, comentario); debajo, lo demás que se puede escribir (cálculo, matriz, título, subíndice, letra
+    griega, funciones). Una línea vacía o un título no muestran ninguna tarjeta.
   - *Barra de los tracés*: botón **✕** junto al de agrandar; se vuelven a mostrar con los botones del encabezado.
   - *Iconos «+», deshacer y rehacer*: dibujados (SVG) en vez de caracteres de la fuente, que quedaban un poco
     por debajo del centro del botón.

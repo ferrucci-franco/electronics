@@ -210,6 +210,16 @@
     return `<div class="g">${w}<span class="v">= ${BQ.fmtC(d.x)}</span><span class="u">${esc(d.u)}</span>${d.chk && !L.warns.length ? '<span class="ok">✓</span>' : ''}</div>`;
   }
   const fixBtn = (L, e, w) => (e.fix ? `<button class="fix" data-fix="${L.i}:${w}">${esc(e.fix.kind === 'del' ? t('fix_del') : e.fix.kind === 'insert' ? t('fix_add', e.fix.label) : t('fix_write', e.fix.label))}</button>` : '');
+  /** The help of the button « ? »: one line taken apart, then what else can be written. */
+  function helpHTML(touch) {
+    const com = '% ' + t('syn_ex_com'), row = (code, html) => `<code>${code}</code><span>${html}</span>`, c = (cls, x) => `<i class="${cls}">${esc(x)}</i>`;
+    return `<div>${esc(t('ed_syntax'))}</div>
+      <div class="synl">${c('n', 'm')} = 2 ${c('u', '[kg]')}  ${c('c', com)}</div>
+      <div class="synx">${row(c('n', 'm'), esc(t('syn_name')))}${row('2', esc(t('syn_value')))}${row(c('u', '[kg]'), esc(t('syn_unit')))}${row(c('c', com), esc(t('syn_com')))}</div>
+      <div class="synh">${esc(t('syn_also'))}</div>
+      <div class="synx">${row(c('n', 'ω0') + ' = sqrt(k/m)', esc(t('h_calc')))}${row(c('n', 'A') + ' = [0 1; 2 3]', esc(t('h_matrix')))}${row(c('c', '% ' + t('syn_ex_title')), esc(t('h_title')))}${row(c('n', 'T_amb') + ', ' + c('n', 'x1'), panel.tH('syn_sub', D.nameHTML('T_amb'), D.nameHTML('x1')))}${row('αβ', esc(t('h_greek')))}${row('sqrt, sin…', esc(t('h_fun')))}</div>
+      <div>${esc(t('h_order'))}${touch ? '' : ' ' + esc(t('h_drag'))}</div>`;
+  }
   function infoHTML(run, users, caretLine) {
     const pm = run.pm, L = pm.Ls[caretLine];
     if (!L) return ['info', ''];
@@ -225,13 +235,7 @@
       return ['info', `<div class="irow"><b class="big">${D.nameHTML(L.name)}</b>${TE.hasGreek(L.name) ? `<span class="muted">(${esc(TE.spell(L.name))})</span>` : ''}${L.comment ? `<span class="muted">· ${esc(L.comment)}</span>` : ''}<span class="grow"></span><b class="mono">${esc(val)}</b></div>
         <div class="irow">${chips ? `<span class="muted">${esc(t('ed_usedby'))}</span>${chips}` : `<span class="muted">${esc(t('ed_usedbynone'))}</span>`}</div>`];
     }
-    // an empty line, or a comment: how a line is written, part by part
-    const com = '% ' + t('syn_ex_com'), part = (cls, code, k) => `<code class="${cls}">${esc(code)}</code><span>${esc(t(k))}</span>`;
-    return ['info', `<div class="irow"><span class="muted">${esc(t('ed_syntax'))}</span></div>
-      <div class="synl"><span class="n">m</span> = 2 <span class="u">[kg]</span>  <span class="c">${esc(com)}</span></div>
-      <div class="synx">${part('n', 'm', 'syn_name')}${part('', '2', 'syn_value')}${part('u', '[kg]', 'syn_unit')}${part('c', com, 'syn_com')}</div>
-      <div class="irow"><span class="muted small">${esc(t('syn_more'))}</span></div>
-      <div class="irow"><span class="muted small">${panel.tH('syn_sub', D.nameHTML('T_amb'), D.nameHTML('x1'))}</span></div>`];
+    return ['info none', ''];                                // (an empty line, a heading: the button « ? » says how a line is written)
   }
   /** The sign of a sweep: a family of curves. */
   panel.SW = '<svg class="swi" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M1.5 14V2M1.5 14H14.5" style="stroke-width:1.2;opacity:.5"/><path d="M1.5 14Q3 3.5 14.5 3M1.5 14Q4.5 7.5 14.5 7M1.5 14Q6.5 11 14.5 10.8"/></svg>';
@@ -339,7 +343,7 @@
     const A = app(), s = S(), run = A.run, pm = run.pm, view = panel.paramView(), users = panel.users(pm), edS = s.ed;
     const phone = body.clientWidth < 600;
     const tools = `<div class="ptool"><div class="seg sm"><button data-pview="liste" class="${view === 'liste' ? 'on' : ''}">${esc(t('p_list'))}</button><button data-pview="texte" class="${view === 'texte' ? 'on' : ''}">${esc(t('p_text'))}</button></div><span class="grow"></span>
-      ${view === 'texte' ? `<button class="tbtn${edS.greek ? ' on' : ''}" data-pact="greek" title="${esc(t('p_greek'))}">αβ</button><button class="tbtn${edS.help ? ' on' : ''}" data-pact="help">?</button>` : ''}${BQ.physdata.button()}${BQ.eqtool.button()}<button class="tbtn" data-pact="copy" title="${esc(t('copy'))}" aria-label="${esc(t('copy'))}">⧉</button></div>`;
+      ${view === 'texte' ? `<button class="tbtn${edS.greek ? ' on' : ''}" data-pact="greek" title="${esc(t('p_greek'))}">αβ</button><button class="tbtn${edS.help ? ' on' : ''}" data-pact="help" title="${esc(t('p_help'))}" aria-label="${esc(t('p_help'))}" aria-expanded="${!!edS.help}">?</button>` : ''}${BQ.physdata.button()}${BQ.eqtool.button()}<button class="tbtn" data-pact="copy" title="${esc(t('copy'))}" aria-label="${esc(t('copy'))}">⧉</button></div>`;
     const missing = run.errors.filter((e) => e.code === 'undef' && e.param && !pm.defs.has(e.args[0]));
     const banners = `<div data-live="banners">${[...new Map(missing.map((e) => [e.args[0], e])).values()].map((e) => `<div class="banner"><span>${esc(t('p_missing', panel.blockLabel(A.block(e.block)), e.args[0]))}</span><button class="fix" data-addparam="${esc(e.args[0])}">${esc(t('fix_add', e.args[0] + ' = 1'))}</button></div>`).join('')}</div>`;
     const status = pm.nErr ? ['err', '✕ ' + t('st_nerr', pm.nErr)] : pm.nWarn ? ['warn', '⚠ ' + t('st_nwarn', pm.nWarn)] : ['', '✓ ' + t('st_nparams', pm.defs.size)];
@@ -351,8 +355,8 @@
     const rows = pm.Ls.map((L) => ({ html: TE.paramLineHTML(L, names, typingOn(L)), gut: gutterRow(L, run, users, phone), err: L.errs.length > 0 && !typingOn(L), cur: L.i === caret.line, dep: !!(focusName && L.deps && L.deps.has(focusName) && L.name !== focusName) }));
     const [icls, ihtml] = infoHTML(run, users, caret.line);
     const greek = `<div class="gstrip${edS.greek ? ' on' : ''}" data-live="gstrip">${edS.greek ? TE.GREEK.map((g) => `<button class="gk" data-greek="${g[0]}" title="${g[1]}"><b>${g[0]}</b><span>${g[1]}</span></button>`).join('') + `<span class="ghint">${esc(t('p_greekhint'))}</span>` : ''}</div>`;
-    const help = `<div class="help${edS.help ? ' on' : ''}" data-live="phelp">${edS.help ? `<pre>m  = 2 [kg]           % ${esc(t('h_param'))}\nω0 = sqrt(k/m)        % ${esc(t('h_calc'))}\nA  = [0 1; -k/m -c/m] % ${esc(t('h_matrix'))}\n% ${esc(t('h_title'))}</pre><div>${esc(t('h_more'))}</div>` : ''}</div>`;
     const touch = window.innerWidth < 900 || (window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+    const help = `<div class="help${edS.help ? ' on' : ''}" data-live="phelp">${edS.help ? helpHTML(touch) : ''}</div>`;
     const keys = touch ? `<div class="acc" data-live="acc">${edS.greekRow ? `<button class="key w on" data-pact="accsym">=[ ]</button>` + TE.GREEK.map((g) => `<button class="key g" data-greek="${g[0]}"><b>${g[0]}</b><span>${g[1]}</span></button>`).join('') : `<button class="key w" data-pact="accgr">αβ</button>` + ['=', '[ ]', '( )', ';', '*', '/', '^', '.', '%', '-', '+'].map((k) => `<button class="key" data-key="${k}">${k}</button>`).join('')}</div>` : '';
     const comp = edS.comp && edS.compFor === 'params' ? edS.comp : null;
     return tools + greek + help + `<div class="tview">${TE.html({ id: 'params', text: m_text(), rows, label: t('tab_params') })}${keys}</div>`

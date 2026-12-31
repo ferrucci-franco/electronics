@@ -2046,7 +2046,10 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   // ---- parameters as a text: an empty line shows how a line is made, in the language shown
   await ev(() => { BQ.app.S.tab = 'params'; BQ.app.S.paramView = 'texte'; BQ.app.edit('p', (m) => { m.params = '\n' + m.params; }); BQ.app.refresh(); }); await wait(250);
   await pg.click('#pbody .ta'); await pg.keyboard.press('Control+Home'); await wait(250);
-  ok('the card of an empty line takes a line apart: name, value, unit, comment', await pg.locator('#pbody .synx > code').count() === 4 && await pg.locator('#pbody .synl').count() === 1 && await ev(() => !/nom = valeur/.test(document.getElementById('pbody').textContent)));
+  ok('an empty line shows no help of its own', await pg.locator('#pbody .synl').count() === 0 && !(await pg.locator('#pbody .info').isVisible()));
+  await pg.click('#pbody [data-pact="help"]'); await wait(250);
+  ok('the button « ? » takes a line apart (name, value, unit, comment), then says what else can be written', await pg.locator('#pbody .help .synl').count() === 1 && await pg.locator('#pbody .help .synx').first().locator('code').count() === 4 && await pg.locator('#pbody .help .synx').nth(1).locator('code').count() === 6 && await pg.getAttribute('#pbody [data-pact="help"]', 'aria-expanded') === 'true');
+  await pg.click('#pbody [data-pact="help"]'); await wait(250); ok('… and closes it', await pg.locator('#pbody .synl').count() === 0);
   // ---- a drag that reaches an edge of the canvas moves the view that way
   await pg.goto(URL + '?ex=msd'); await wait(900);
   const eview = () => ev(() => BQ.editor.view()), ecv = await ev(() => { const r = document.querySelector('#diag').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
