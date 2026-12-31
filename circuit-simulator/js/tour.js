@@ -688,6 +688,9 @@ html.demo .tip{transition:none}`;
     if (this.win) return;
     this.build();
     requestAnimationFrame(() => {
+      // (closed before its first frame — Escape at once, or a slow machine: there is nothing left to open; it was
+      // a « Cannot read properties of null (reading 'classList') » that stopped the deploy once, 31/12/2026)
+      if (!this.win || !this.back) return;
       this.back.classList.add('open');
       this.layout();
       this.go(start != null ? start : (this.last || 0), true);

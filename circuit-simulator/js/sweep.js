@@ -524,6 +524,9 @@
     function placeTools(von) {
       curB.hidden = von;
       if (von && cursors.state.on) cursors.toggle();
+      // (and the mark « the pointer is near a cursor » does not stay on a plot whose cursors are gone: it kept
+      // the pointer of two arrows over the curves until the mouse moved)
+      if (von) for (const e of [cpane, ...tps.map((q) => q.pane)]) e.classList.remove('cur-near');
       const lab = esc(t('sw_lv_lab'));
       if (lvB.lastChild.innerHTML !== lab) lvB.lastChild.innerHTML = lab;
       if (von === (lvB.parentNode === ttools)) return;

@@ -233,6 +233,13 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    botón no pide confirmación; en un teléfono está solo en el menú (el título de la lista no se muestra allí).
    De paso: en un teléfono de menos de 700 px de alto el dibujo de fasores o de triángulos quedaba en una franja
    de 54 px (las opciones ocupan tres filas); la ventana toma ahora 210 px para sus vistas.*
+   *Publicación de esa tanda (31/12/2026, UTC): el deploy se frenó en la prueba de pantalla de tableta, por dos
+   causas que la serie local no había mostrado. (1) La guía animada, cerrada antes de su primer cuadro, tocaba
+   una ventana que ya no existía (`T.open` de `js/tour.js`): un fallo en la primera pasada. (2) En la segunda
+   pasada, que recorre todas las pantallas en una sola página, la marca «el puntero está cerca de un cursor»
+   (`cur-near`) de una hoja analógica seguía puesta sobre el gráfico de la hoja de electrotecnia, y con ella el
+   puntero de dos flechas: se quita al apagar los cursores. Lección: antes de publicar un cambio de
+   `js/sweep.js`, correr también la serie sin `--split`, como la segunda pasada del deploy.*
    Vista **«Triángulos»**, con los mismos gestos que «Thévenin y R_eq»:
    - **Selección de uno o varios componentes** (camino principal, sin concepto nuevo): triángulo de
      potencias de la selección, P = ΣP y Q = ΣQ (Boucherot): el triángulo rectángulo del total; con
