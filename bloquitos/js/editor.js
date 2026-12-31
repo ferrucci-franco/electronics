@@ -186,7 +186,7 @@
         // above the block, centred — unless a wire arrives or leaves by the top (a summer fed from above, a block
         // turned): the name would sit on that wire. It then goes beside the output, whose signal it names.
         const o = g.outs[0] || g.ins[0], topBusy = g.ins.concat(g.outs).some((p) => p.dy < -0.5);
-        if (BQ.sub.isPort(b) && Math.abs(o.dy) > 0.5) hb += `<text class="wname side${off ? ' off' : ''}" x="${b.x + g.w + 6}" y="${b.y + g.h / 2 + 4}" text-anchor="start">${txt}</text>`;      // (a port turned: its arrow and its wire take the top and the bottom)
+        if (BQ.sub.isPort(b) && Math.abs(o.dy) > 0.5) hb += `<text class="wname side${off ? ' off' : ''}" x="${b.x + g.w + 6}" y="${b.y + g.h / 2 + 4}" text-anchor="start">${txt}</text>`;      // (a port turned: its wire takes the top or the bottom, what is wrong is said below)
         else if (!topBusy) hb += `<text class="wname${off ? ' off' : ''}" x="${b.x + g.w / 2}" y="${b.y - (g.shape === 'circle' ? 3 : 7)}" text-anchor="middle">${txt}</text>`;
         else if (Math.abs(o.dx) > 0.5) hb += `<text class="wname side${off ? ' off' : ''}" x="${o.x + o.dx * 8}" y="${o.y - 8}" text-anchor="${o.dx > 0 ? 'start' : 'end'}">${txt}</text>`;
         else hb += `<text class="wname side${off ? ' off' : ''}" x="${o.x + 9}" y="${o.y + o.dy * 16 + 4}" text-anchor="start">${txt}</text>`;

@@ -4,10 +4,9 @@
 .subin{fill:none; stroke:var(--sym); stroke-width:.9; opacity:.55}
 .subname{font:700 13.5px var(--sans); fill:var(--fg); pointer-events:none}
 .lkb rect{fill:var(--accent)} .lkb path{fill:none; stroke:var(--accent-fg); stroke-width:1.7; stroke-linecap:round}
-/* the ports: an input is green, an output orange; the arrow says it too */
+/* the ports: an input is green, an output orange (the word inside says it too) */
 .t-inp{--pc:var(--pin); --pb:var(--pin-bg)} .t-outp{--pc:var(--pout); --pb:var(--pout-bg)}
 .t-inp .shape, .t-outp .shape{fill:var(--pb); stroke:var(--pc)} .t-inp .btxt, .t-outp .btxt{font-size:12.5px}
-.parw{fill:var(--pc); stroke:var(--pc); stroke-width:2; stroke-linejoin:round; pointer-events:none}
 
 /* where one is, and the new version of a block: bars above the diagram */
 .crumb{flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:6px 12px; background:var(--accent-soft); border-bottom:2px solid var(--accent); font-size:13.5px; line-height:1.3}
