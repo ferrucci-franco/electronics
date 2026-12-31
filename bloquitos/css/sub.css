@@ -47,12 +47,13 @@
 .bkpic{flex:none; width:70px; display:grid; place-items:center} .bktx{flex:1 1 220px; min-width:0} .bktx p{margin:2px 0; font-size:13.5px} .bktx small{color:var(--muted); font-size:12.5px} .bkrow .btnrow{margin-top:0}
 
 /* the palette: the five families, « Plus » and the magnifier. The width does not follow the words: the blocks do not move when a group is chosen */
-#palFam{width:186px; grid-template-columns:1fr calc(50% - 26px) 26px}
+#palFam{width:186px; grid-template-columns:minmax(0,1fr) calc(50% - 26px) 26px}
+@media (min-width:421px){ #palFam{width:212px} }
 #palFam button, #palFam button:nth-last-child(2):nth-child(even){grid-column:span 1}
 #palFam button:nth-child(2), #palFam button:nth-child(4){grid-column:span 2}
 #palFam button.pmore{display:flex; align-items:center; justify-content:center; min-width:0; font-size:11px; gap:2px; padding:0 2px}
 .pmore span{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .car{flex:none} .car path{fill:none; stroke:currentColor; stroke-width:2}
-@media (min-width:900px) and (min-height:501px){ #palFam{width:252px; grid-template-columns:1fr calc(50% - 34px) 34px} #palFam button.pmore{font-size:13px; gap:4px; padding:0 3px} #palFam button.pmore.on{font-size:12px; gap:2px; padding:0 1px} }
+@media (min-width:900px) and (min-height:501px){ #palFam{width:252px; grid-template-columns:minmax(0,1fr) calc(50% - 34px) 34px} #palFam button.pmore{font-size:13px; gap:4px; padding:0 3px} #palFam button.pmore.on{font-size:12px; gap:2px; padding:0 1px} }
 @media (max-width:899px){ #palFam .pmore.on .car{display:none} }
 .pitem.pman{color:var(--accent)} .pitem.pman svg{width:30px; height:30px; margin-bottom:6px}
 .palmore{position:fixed; z-index:30; background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--accent); box-shadow:var(--shadow); overflow-y:scroll; padding-bottom:4px}
