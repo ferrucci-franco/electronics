@@ -437,8 +437,10 @@
   app.toggleLoops = () => { const on = app.loopsShown(); app.loopAsk = !on; app.refresh(); };
   /** « In Tank 1: », for what happens in a box that is not the one on the page */
   const inBox = (e) => { const i = e.flat ? e.flat.lastIndexOf('/') + 1 : 0, p = e.flat ? e.flat.slice(0, i) : ''; return !e.flat || p === BQ.sub.pfx(S.path) || !app.run ? '' : i ? t('sb_in', String(app.run.flat.names.get(p) || '').replace(/ · $/, '')) + ' ' : t('sb_out') + ' '; };
-  const boxOf = (e) => { const b = e && e.code === 'unconnected' ? e.block ? app.block(e.block) : e.flat && BQ.sub.boxAt(S.root, e.flat.split('/')) : null; return b && b.type === 'sub' ? b : null; };
-  app.errText = (e) => (boxOf(e) ? ((b) => inBox(e) + t('sb_unconn', BQ.sub.within(S.root, () => BQ.blocks.DEFS.sub.ins(b))[e.port] || '?', b.name || t('bt_sub')))(boxOf(e)) : e ? inBox(e) + BQ.t('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])) : '');
+  // (the block itself, not the box it is seen through from outside)
+  const freeAt = (e) => (e && e.code === 'unconnected' ? e.flat ? BQ.sub.boxAt(S.root, e.flat.split('/')) : e.block ? app.block(e.block) : null : null);
+  const boxOf = (e) => { const b = freeAt(e); return b && b.type === 'sub' ? b : null; };
+  app.errText = (e) => ((freeAt(e) || {}).type === 'outp' ? inBox(e) + t('sb_outfree', freeAt(e).name || '?') : boxOf(e) ? ((b) => inBox(e) + t('sb_unconn', BQ.sub.within(S.root, () => BQ.blocks.DEFS.sub.ins(b))[e.port] || '?', b.name || t('bt_sub')))(boxOf(e)) : e ? inBox(e) + BQ.t('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])) : '');
 
   app.renderHeader = () => {
     const u = $('#btnUndo'), r = $('#btnRedo');
@@ -506,7 +508,7 @@
       if (it.html) return it.html;
       const { type, preset } = it, b = Object.assign(BQ.blocks.create(type, preset), { x: 0, y: 0, id: 'pal' });
       const g = BQ.draw.geom(b), sc = Math.min(1, 44 / g.h, 64 / g.w), why = find ? BQ.search.why(it) : '';   // (found by a function written in it: said)
-      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(BQ.search.label(it, BQ.lang) + (type === 'sub' ? BQ.subui.tip(it) : BQ.keys.tip(it)) + (why ? ' — ' + why : ''))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(BQ.search.label(it, BQ.lang))}</span></button>`;
+      return `<button class="pitem${S.place && S.place.type === type && JSON.stringify(S.place.preset) === JSON.stringify(preset) ? ' on' : ''}" data-pal="${i}" title="${esc(BQ.search.label(it, BQ.lang) + (type === 'sub' ? BQ.subui.tip(it) : BQ.keys.tip(it)) + (why ? ' — ' + why : ''))}"><svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk t-${type}">${BQ.draw.shapeSVG(b, g, S.model.ui.style)}${BQ.draw.symbol(b, g, S.model.ui.style)}</svg><span>${esc(BQ.search.label(it, BQ.lang))}</span></button>`;
     }).join('');
     app.fixStrip();
   };

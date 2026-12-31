@@ -124,7 +124,10 @@
   };
   function subSymbol(b, g) {
     const cx = g.w / 2, cy = g.h / 2;
-    if (b.type !== 'sub') return `<text class="btxt" x="${cx}" y="${cy}">${esc(BQ.t('bt_' + b.type))}</text>`;
+    if (b.type !== 'sub') {                                   // a port: its number (1 is the highest on the box), and an arrow on the side without a point: it comes in, or goes out
+      const n = BQ.sub.portNo(b), p = g.outs[0] || g.ins[0], ax = cx - p.dx * (cx + 8), ay = cy - p.dy * (cy + 8), d = b.type === 'inp' ? 1 : -1, a = Math.atan2(d * p.dy, d * p.dx) * 180 / Math.PI;
+      return `<path class="parw" transform="translate(${ax} ${ay}) rotate(${a})" d="M-7 0H1M0 -4.500L6 0L0 4.500Z"/><text class="btxt" x="${cx}" y="${cy}"${p.dy ? ` transform="rotate(-90 ${cx} ${cy})"` : ''}>${esc(BQ.t('bt_' + b.type))}${n ? ' ' + n : ''}</text>`;
+    }
     const d = BQ.sub.defOf(b);
     return `<rect class="subin" x="3.5" y="3.5" width="${g.w - 7}" height="${g.h - 7}"/><g transform="translate(${cx - 13} ${cy - 8.5})"><path class="ico" d="${SUBICO[(d && d.icon) || ''] || SUBICO['']}"/></g>`
       + (b.def && BQ.sub.linked(b) ? `<g class="lkb" transform="translate(-9 ${g.h - 9})"><title>${esc(BQ.t('sb_linked'))}</title><rect width="18" height="18"/><path d="M7.500 10.500l3-3M8.500 5.500l1-1a2.500 2.500 0 0 1 4 4l-1 1M9.500 12.500l-1 1a2.500 2.500 0 0 1-4-4l1-1"/></g>` : '');

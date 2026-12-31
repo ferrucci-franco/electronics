@@ -64,6 +64,8 @@
   DEFS.outp = { fam: 'sub', p: {}, nin: () => 1, nout: () => 0, sim: () => null };
   X.TYPES = ['sub', 'inp', 'outp'];
   const isPort = X.isPort = (b) => b.type === 'inp' || b.type === 'outp';
+  /** The number of a port, as the box counts them from top to bottom (0: a cell of the palette, a block being placed) */
+  X.portNo = (b) => { const m = BQ.app && BQ.app.S && BQ.app.S.model; return m ? ports(m, b.type).findIndex((q) => q.id === b.id) + 1 : 0; };
   X.portNames = (d, type) => ports(d, type).map((q) => q.name || '?');
   /** Its width: room for the name of a port on each side of its picture */
   X.width = (b) => { const m = (l) => Math.max(0, ...l.map((s) => s.length)), n = m(DEFS.sub.ins(b)) + m(DEFS.sub.outs(b)); return Math.max(100, 20 * Math.ceil((n * 7 + 66) / 20)); };

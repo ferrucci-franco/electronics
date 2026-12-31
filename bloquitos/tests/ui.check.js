@@ -1912,6 +1912,14 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     // the plots beside the diagram: the way out stays above the diagram, over its width alone
     await be(() => { const A = BQ.app; A.S.lay.dock = 'side'; A.enter(A.S.model.blocks[0].id); A.refresh(); }); await nap(300);
     { const q = await be(() => ['crumb', 'cv', 'dock'].map((i) => { const r = document.getElementById(i).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })); ok('boxes: with the plots beside, the way out is above the diagram', q[0][3] <= q[1][1] && q[0][2] === q[1][2] && q[2][1] <= q[0][1], q); }
+    // the ports, seen from inside: in and out in two colours, each with its number, which follows the order of the box
+    { const P = () => be(() => [...document.querySelectorAll('#diag .t-inp, #diag .t-outp')].map((g) => [g.querySelector('.btxt').textContent, getComputedStyle(g.querySelector('.shape')).stroke, g.querySelectorAll('.parw').length]));
+      await be(() => { const A = BQ.app; A.edit('p', (m) => { A.addBlock('inp', {}, 0, 400); const o = A.addBlock('outp', {}, 400, 400); o.rot = 1; }, null, { hard: true }); }); await nap();
+      const q = await P(), inn = q.filter((x) => /^Entrada/.test(x[0])), out = q.filter((x) => /^Salida/.test(x[0]));
+      ok('ports: « Entrada 1 », « Entrada 2 », « Salida 1 », « Salida 2 », two colours, an arrow each', inn.map((x) => x[0]).join() === 'Entrada 1,Entrada 2' && out.map((x) => x[0]).join() === 'Salida 1,Salida 2' && new Set(inn.map((x) => x[1])).size === 1 && !out.some((x) => x[1] === inn[0][1]) && q.every((x) => x[2] === 1), q);
+      const said = await be(() => { const A = BQ.app, id = A.S.path[0]; A.go([]); A.select({ b: id }, { open: true }); return [...document.querySelectorAll('#pbody .berr')].map((e) => e.textContent); });
+      ok('… an output left alone inside is said as an output, not as an input of the box', said.some((x) => /La salida «y» no está conectada/.test(x)) && !said.some((x) => /«qe».*«qe»/.test(x)), said);
+      await key('Control+z'); await be(() => BQ.app.enter(BQ.app.S.model.blocks[0].id)); await nap(); }
     // a gain that is a number: the unit it must have
     { const say = (k) => be((k) => { const A = BQ.app, g = A.S.model.blocks.find((b) => b.type === 'gain'); A.edit('g', (m) => { g.p.k = '3'; if (k) g.unit = 'N'; if (k === 2) m.wires = m.wires.filter((w) => w.to[0] !== g.id); }, null, { hard: true }); A.select({ b: g.id }, { open: true }); return document.querySelector('[data-live="rh-k"]').innerText; }, k);
       ok('gain: its unit from what goes in and what comes out', / \(sale N, entra m³/.test(await say(1)), await say(1)); ok('… not known: the input is not connected', /no está conectada/.test(await say(2)), await say(2)); }

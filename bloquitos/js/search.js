@@ -164,7 +164,7 @@
   search.icon = (e, w, h) => {
     if (e.note) return `<i class="q-note">${root.TextNote.ICON.doc}</i>`;
     const b = Object.assign(BQ.blocks.create(e.type, e.preset), { x: 0, y: 0, id: 'pal' }), g = BQ.draw.geom(b), sc = Math.min(1, h / g.h, w / g.w), st = BQ.app.S.model.ui.style;
-    return `<svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk">${BQ.draw.shapeSVG(b, g, st)}${BQ.draw.symbol(b, g, st)}</svg>`;
+    return `<svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk t-${b.type}">${BQ.draw.shapeSVG(b, g, st)}${BQ.draw.symbol(b, g, st)}</svg>`;
   };
   function fill() {
     const inp = Q.el.querySelector('input');

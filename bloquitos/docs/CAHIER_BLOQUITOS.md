@@ -1898,6 +1898,7 @@ Franco: «no podemos compartir un bloque, porque no podemos hacer subsistemas...
 
 **Correcciones de Franco (30/12, noche, Tahití).**
 - La barra «Salir» y las de aviso van siempre arriba del esquema y solo sobre su ancho, también con las gráficas al lado (filas 1 a 3 de la grilla `dock-side`).
+- Los puertos, vistos desde adentro (31/12): entrada verde y salida naranja (`--pin`, `--pout`), una flecha que entra o sale por el lado sin punto (no depender solo del color), y su número, «Entrada 1», «Salida 2»: el de la caja contando de arriba hacia abajo (`BQ.sub.portNo`). Desde afuera la caja muestra los nombres, en ese mismo orden. Un error, un aviso o un lazo tapan el color.
 - El icono de enlace, en la esquina de abajo a la izquierda. El nombre de una caja puede ocupar varias líneas si se marca «Nombre en varias líneas» (entonces Intro pasa a la línea siguiente; sin marcar, el campo es de una línea; desmarcar junta el nombre en una): `b.nl` guarda los cortes, `b.name` es siempre el mismo texto en una línea (lo que lee todo lo demás); `BQ.sub.lines(b)` da las líneas.
 - «Copiar» está en la barra de la selección. Con algo copiado y nada seleccionado, la misma barra ofrece «Pegar aquí», donde se tocó el fondo por última vez: es la manera de pegar con el dedo.
 - El conector de una caja muestra la lista ordenada de las entradas o salidas, con «Subir» y «Bajar».

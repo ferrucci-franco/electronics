@@ -1392,6 +1392,7 @@
     sb_nowstops: ['Maintenant la simulation ne tourne plus :', 'Now the simulation does not run any more:', 'Ahora la simulación no corre:'],
     sb_stops: ['La simulation ne tourne pas :', 'The simulation does not run:', 'La simulación no corre:'],
     sb_toconnect: ['il faut relier « {0} » dans {1}.', '“{0}” of {1} must be connected.', 'falta conectar «{0}» en {1}.'],
+    sb_outfree: ['La sortie « {0} » n\'est reliée à rien.', 'Output “{0}” is not connected.', 'La salida «{0}» no está conectada a nada.'],
     sb_unconn: ['« {0} » n\'est pas relié dans {1}.', '“{0}” of {1} is not connected.', '«{0}» no está conectado en {1}.'],
     sb_keepnew: ['Garder la nouvelle', 'Keep the new one', 'Dejar la nueva'],
     sb_news: ['{0} a une version plus récente dans {1}.', '{0} has a newer version in {1}.', '{0} tiene una versión más nueva en {1}.'],
