@@ -1917,7 +1917,7 @@ Franco: la parte derecha se desaprovecha cuando no hay nada seleccionado; quiere
 - `js/tree.js`. Árbol y esquema tienen una sola selección. Clic en el esquema: la fila se marca y se abre su rama. Clic en una fila: el esquema va al bloque (entra en su caja) y el árbol queda. La flecha solo despliega.
 - Con el árbol abierto, seleccionar o colocar un bloque no cambia de pestaña (`app.toSel`); el doble clic, «Ajustes» y un error sí llevan a Bloque.
 - Orden: entradas, bloques en el orden en que se pusieron, salidas, textos. Las ramas abiertas y la posición se guardan con la pestaña del esquema mientras la app está abierta, no en el archivo.
-- El nombre de un bloque común es el de su señal de salida: ahí el botón dice «Renombrar la señal»; en cajas, conectores y textos, «Renombrar».
+- El nombre de un bloque común es el de su señal de salida: ahí el botón dice «Renombrar la señal de salida» (Franco: «si no, no se entiende qué señal»); en cajas, conectores y textos, «Renombrar».
 - Renombrar se hace en la fila (también F2): Intro o salir del campo acepta, Escape deja como estaba. Mismas reglas que el campo «Nombre». Dentro de una caja enlazada el nombre cambia también en las otras, y se dice cuáles; el nombre de la caja es solo suyo. Un bloque que no muestra nombre (Stop, ecuaciones de estado) no se renombra, y se dice.
 
 **Pruebas**: `tests/ui.check.js` parte 4; pantallas «tree» de `tests/layout.check.js`.

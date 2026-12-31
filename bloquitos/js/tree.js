@@ -59,7 +59,7 @@
     const o = ren && s.path.length ? BQ.subui.others(X.boxAt(s.root, s.path)) : [];
     return `<div class="trbar${what ? '' : ' none'}"><p class="${what ? 'sel' : ''}">${what || esc(t('none_title'))}</p>
       <button type="button" class="btn sm" data-tract="props"${b || n || w ? '' : ' disabled'} title="${esc(t('tr_props'))}" aria-label="${esc(t('tr_props'))}">⚙ <span class="lg">${esc(t('tr_props'))}</span><span class="sh">${esc(t('tr_props_s'))}</span></button>
-      <button type="button" class="btn sm" data-tract="rename"${can ? '' : ' disabled'} title="${esc(rn + ' (F2)')}">✎ ${sig ? `<span class="lg">${esc(rn)}</span><span class="sh">${esc(t('tr_rensig_s'))}</span>` : esc(rn)}</button>
+      <button type="button" class="btn sm" data-tract="rename"${can ? '' : ' disabled'} title="${esc(rn + ' (F2)')}">✎ ${esc(rn)}</button>
       ${b && !can ? `<small>${esc(t('tr_noname'))}</small>` : o.length ? `<small>${esc(t('tr_linked', o.join(', ')))}</small>` : ''}</div>`;
   }
   /** Opens the branches above a place (and the place itself: the box one has just entered) */
