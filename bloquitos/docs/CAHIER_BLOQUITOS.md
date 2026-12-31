@@ -967,8 +967,9 @@ anterior, y salta a otra cuando esa desaparece: es un comparador con histéresis
 
 **Cómo se ve.**
 - Anaranjado (`--loop`, `#f76707`; oscuro `#ff8a1f`): cables del lazo con trazo de 2,8 px sobre una banda
-  clara de 9 px y flecha anaranjada; bloques con borde anaranjado y fondo claro. El anaranjado del barrido
-  (`--sw`) es solo un borde fino de bloque, sin fondo ni cables. Un cable del lazo seleccionado toma el azul de
+  clara de 9 px y flecha anaranjada; bloques con borde anaranjado y fondo claro. El barrido
+  (`--sw`, `#8b2be2`; oscuro `#cc8cff`) es violeta desde el 31/12, porque el anaranjado parecía una advertencia
+  **[F]**: solo un borde fino de bloque, sin fondo ni cables. Un cable del lazo seleccionado toma el azul de
   selección y conserva su banda.
 - **Lazo no resuelto** (rechazado o fallado en el cálculo): anaranjado encendido de entrada; la píldora de
   estado da el error, que dice «marquée en orange» y qué lo corta.

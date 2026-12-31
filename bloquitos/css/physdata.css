@@ -18,8 +18,8 @@
 /* (no arrows in the field, as in the other fields of the app: the point is dragged, and the up and down keys work) */
 .dts .fld::-webkit-inner-spin-button,.dts .fld::-webkit-outer-spin-button{-webkit-appearance:none; margin:0}
 .dplot{touch-action:pan-y; cursor:ew-resize; min-height:158px; margin:2px 0 8px} .dplot svg{display:block; width:100%; height:auto}
-.dfill{fill:var(--accent); opacity:.16} .dguide{fill:none; stroke:var(--muted); stroke-dasharray:3 4} .dmean{fill:none; stroke:var(--sw); stroke-width:2.4; stroke-dasharray:7 4}
-.dpt{fill:var(--sw); stroke:var(--card); stroke-width:2.5} .dlab{font:700 13.5px var(--sans); fill:var(--fg); paint-order:stroke; stroke:var(--card); stroke-width:4px}
+.dfill{fill:var(--accent); opacity:.16} .dguide{fill:none; stroke:var(--muted); stroke-dasharray:3 4} .dmean{fill:none; stroke:var(--mark); stroke-width:2.4; stroke-dasharray:7 4}
+.dpt{fill:var(--mark); stroke:var(--card); stroke-width:2.5} .dlab{font:700 13.5px var(--sans); fill:var(--fg); paint-order:stroke; stroke:var(--card); stroke-width:4px}
 .dplot .mln{stroke-width:2.4} .dhint{margin:0 0 8px}
 .dp{display:flex; align-items:center; gap:4px; border-top:1px solid var(--line)}
 .dp > input{flex:none; width:19px; height:19px; margin:0 6px 0 4px; accent-color:var(--accent)}

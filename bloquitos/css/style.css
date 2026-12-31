@@ -6,7 +6,7 @@
   --bg:#f3f6fb; --panel:#ffffff; --card:#ffffff; --soft:#f1f5fc; --line:#d9e2f1; --grid:#e6ebf3; --fg:#111827; --muted:#5d667a;
   --mi-e:#0b8d98; --accent:#2f6fde; --accent-fg:#ffffff; --accent-soft:#e4edff; --sel:#0b6cff;
   --canvas:#fbfcff; --dot:#c5cfe2; --sym:#1b2236; --wire:#2b3450; --blk:#ffffff;
-  --neg:#d6336c; --ok:#1f9d55; --warn:#b76e00; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --sw:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --pan:#7c3aed; --if2:#0b7f88; --pin:#15803d; --pin-bg:#ddf5e5; --pout:#c2500a; --pout-bg:#ffe6d1; --off:#bfc3cd;
+  --neg:#d6336c; --ok:#1f9d55; --warn:#b76e00; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --sw:#8b2be2; --mark:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --pan:#7c3aed; --if2:#0b7f88; --pin:#15803d; --pin-bg:#ddf5e5; --pout:#c2500a; --pout-bg:#ffe6d1; --off:#bfc3cd;
   --tk-num:#0b63c5; --tk-name:#7c2d92; --tk-unit:#0f7b6c; --tk-com:#7a8499; --tk-fn:#9a5b00; --tk-sec:#374151;
   --scroll-track:#e4ebf7; --scroll-thumb:#a8bbdb; --shadow:0 6px 22px rgba(20,30,60,.14);
   --lh:22px; --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
@@ -17,7 +17,7 @@ html.dark{
   --bg:#0b0e15; --panel:#111624; --card:#131a2b; --soft:#18203a; --line:#27324f; --grid:#222c45; --fg:#eaf0ff; --muted:#a3adc4;
   --mi-e:#3fcfd6; --accent:#6d9cff; --accent-fg:#08101f; --accent-soft:#1c2a4d; --sel:#7fb0ff;
   --canvas:#0e1321; --dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --blk:#161e33;
-  --neg:#ff7aa8; --ok:#4ade80; --warn:#fbbf24; --warn-bg:#33270a; --err:#ff7b72; --err-bg:#3a1512; --sw:#ffa94d; --loop:#ff8a1f; --loop-bg:#3b2209; --pan:#b79cff; --if2:#3fcfd6; --pin:#4ccf80; --pin-bg:#12331f; --pout:#ff9a4d; --pout-bg:#42230e; --off:#474e5f;
+  --neg:#ff7aa8; --ok:#4ade80; --warn:#fbbf24; --warn-bg:#33270a; --err:#ff7b72; --err-bg:#3a1512; --sw:#cc8cff; --mark:#ffa94d; --loop:#ff8a1f; --loop-bg:#3b2209; --pan:#b79cff; --if2:#3fcfd6; --pin:#4ccf80; --pin-bg:#12331f; --pout:#ff9a4d; --pout-bg:#42230e; --off:#474e5f;
   --tk-num:#7cc0ff; --tk-name:#e0a3f5; --tk-unit:#5fd3bf; --tk-com:#7f8aa6; --tk-fn:#f0c070; --tk-sec:#cfd8ee;
   --scroll-track:#131b2e; --scroll-thumb:#415374; --shadow:0 10px 30px rgba(0,0,0,.5);
 }
@@ -144,8 +144,8 @@ svg.diag{position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .arwh{fill:var(--wire)}
 .wire{fill:none; stroke:var(--wire); stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; pointer-events:none}
 .wire.sel{stroke:var(--sel); stroke-width:2.8}
-/* an algebraic loop: its wires in orange over a pale band, its blocks in the same orange (the sweep's orange is a
-   thin outline with no fill, and never shows at the same time: a diagram with a loop is not simulated) */
+/* an algebraic loop: its wires in orange over a pale band, its blocks in the same orange. The sweep (--sw) is violet, a
+   thin outline with no fill: orange reads as a warning. --mark: what a simulation covered on a curve, not the sweep */
 .wloop{fill:none; stroke:var(--loop); stroke-width:9; opacity:.24; stroke-linejoin:round; stroke-linecap:round; pointer-events:none}
 .wire.loop{stroke:var(--loop); stroke-width:2.8}
 .wire.loop.sel{stroke:var(--sel); stroke-width:2.8}
@@ -416,7 +416,7 @@ input[type=range]:disabled{opacity:.4}
 .mgd{stroke:var(--fg); stroke-width:1; stroke-dasharray:2 3; opacity:.5; fill:none}
 .mln{fill:none; stroke:var(--accent); stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round}
 .mln.b{stroke:var(--neg)} .mln.stick{stroke-width:4.5; opacity:.55}
-.mtr{fill:none; stroke:var(--sw); stroke-width:1.4; opacity:.5; stroke-linejoin:round}
+.mtr{fill:none; stroke:var(--mark); stroke-width:1.4; opacity:.5; stroke-linejoin:round}
 .mseen{fill:none; stroke:#f59e0b; stroke-width:9; opacity:.3; stroke-linejoin:round; stroke-linecap:round}
 .mpt{fill:#f59e0b; stroke:var(--card); stroke-width:2}
 .kv{display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; font-size:13px; padding:3px 0}
@@ -474,7 +474,7 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .fcv-row > .fcv-tr{flex:1 0 100%}
 .fcv-tr::before{content:''; position:absolute; left:0; right:0; top:50%; height:5px; margin-top:-2.5px; border-radius:3px; background:var(--line)}
 .fcv-tr i{position:absolute; top:50%; pointer-events:none; left:calc(var(--th) / 2 + (100% - var(--th)) * var(--p0)); width:calc((100% - var(--th)) * (var(--p1) - var(--p0)))}
-.fcv-seen{height:13px; margin-top:-6.5px; border-radius:4px; background:var(--sw); opacity:.4; min-width:4px}
+.fcv-seen{height:13px; margin-top:-6.5px; border-radius:4px; background:var(--mark); opacity:.4; min-width:4px}
 .fcv-sel{height:5px; margin-top:-2.5px; background:var(--accent)}
 .fcv-tr .fcv-sl{position:absolute; left:0; top:0; width:100%; height:100%; margin:0; -webkit-appearance:none; appearance:none; background:none; touch-action:pan-y; cursor:pointer}
 .fcv-tr .fcv-sl::-webkit-slider-runnable-track{background:none} .fcv-tr .fcv-sl::-moz-range-track{background:none}
@@ -490,7 +490,7 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .fcv-lg i{flex:0 0 26px; height:14px; position:relative}
 .fcv-lg i::before{content:''; position:absolute; left:0; right:0; top:50%}
 .fcv-lg .lg-ln::before{height:3px; margin-top:-1.5px; border-radius:2px; background:var(--accent)}
-.fcv-lg .lg-tr::before{height:2px; margin-top:-1px; background:var(--sw); opacity:.6}
+.fcv-lg .lg-tr::before{height:2px; margin-top:-1px; background:var(--mark); opacity:.6}
 .fcv-lg .lg-band::before{height:9px; margin-top:-4.5px; border-radius:4px; background:#f59e0b; opacity:.4}
 .fcv-lg .lg-pt::before{left:8px; right:auto; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:#f59e0b; box-shadow:0 0 0 2px var(--card)}
 .fnvars{display:inline-flex; gap:5px}
@@ -639,7 +639,7 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .gsw, .swbtn{flex:none; margin-left:auto; border:1px solid var(--line); background:var(--card); color:var(--muted); border-radius:6px; width:26px; height:20px; padding:0; display:inline-flex; align-items:center; justify-content:center}
 .gsw .swi{width:15px; height:15px}
 .gsw:hover, .swbtn:hover{color:var(--sw); border-color:var(--sw)}
-.gsw.on, .swbtn.on{background:var(--sw); border-color:var(--sw); color:#fff}
+.gsw.on, .swbtn.on{background:var(--sw); border-color:var(--sw); color:var(--accent-fg)}
 .gbar{flex:none; width:3px; height:14px; border-radius:2px; background:var(--sw)}
 /* the swept range gives way to its button: a long range is cut, the button never leaves the margin */
 .rng{flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--sw); font:700 11.5px var(--sans); font-variant-numeric:tabular-nums}
@@ -824,7 +824,7 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 /* a line of a menu: its icon, its words, and for a box that is ticked or not a switch at the end */
 .menu .mit{display:flex; align-items:center; gap:11px}
 .menu .mit .mi{flex:none; width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--muted)}
-.menu .mit .mi-a{color:var(--pan)} .menu .mit .mi-b{color:var(--accent)} .menu .mit .mi-c{color:var(--ok)} .menu .mit .mi-d{color:var(--sw)} .menu .mit .mi-e{color:var(--mi-e)} .menu .mit .mi-f{color:var(--err)}
+.menu .mit .mi-a{color:var(--pan)} .menu .mit .mi-b{color:var(--accent)} .menu .mit .mi-c{color:var(--ok)} .menu .mit .mi-d{color:var(--mark)} .menu .mit .mi-e{color:var(--mi-e)} .menu .mit .mi-f{color:var(--err)}
 .menu .mit[role=menuitemcheckbox]:not(.tgon) .mi{color:var(--muted)}      /* what is switched off: its icon without colour */
 .menu .mit .milogo{width:21px; height:21px; margin:0 -1px; border-radius:5px; box-shadow:0 0 0 1px var(--line)}
 .btn .ulogo{width:17px; height:17px; border-radius:4px; vertical-align:-3px; margin-right:7px}
@@ -1041,7 +1041,7 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
 #report{display:none}
 #report.rp-measure, #report.rp-render{display:block; position:absolute; left:-12000px; top:0; width:210mm}
 #report{--navy:#004987; --pin:#15803d; --pin-bg:#ddf5e5; --pout:#c2500a; --pout-bg:#ffe6d1; --off:#b8b8b8; --bg:#fff; --panel:#fff; --card:#fff; --soft:#f2f6f9; --line:#c9d3df; --grid:#e6ebf3; --fg:#000; --muted:#444; --accent:#004987; --accent-soft:#e4edff; --sel:#0b6cff; --canvas:#fff; --sym:#111; --wire:#222; --blk:#fff;
-  --neg:#d6336c; --warn:#b76e00; --warn-bg:#fff4dd; --err:#c0271b; --err-bg:#feeceb; --sw:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --if2:#0b7f88; --sans:RpText, RpSym, Palatino, "Palatino Linotype", serif; --tn-line:#c9d3df; --tn-muted:#444; --tn-soft:#e6edf3; --tn-accent:#004987;
+  --neg:#d6336c; --warn:#b76e00; --warn-bg:#fff4dd; --err:#c0271b; --err-bg:#feeceb; --sw:#8b2be2; --mark:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --if2:#0b7f88; --sans:RpText, RpSym, Palatino, "Palatino Linotype", serif; --tn-line:#c9d3df; --tn-muted:#444; --tn-soft:#e6edf3; --tn-accent:#004987;
   color:var(--fg); background:#fff; font:13.2px/1.42 var(--sans); -webkit-print-color-adjust:exact; print-color-adjust:exact}
 #report .katex{font-family:RpKx, KaTeX_Main, serif; font-size:1.02em; line-height:1.2}
 #report .katex .textrm, #report .katex .mathit, #report .katex .mainrm, #report .katex .mathrm{font-family:RpKx, KaTeX_Main}
@@ -1074,7 +1074,7 @@ svg.diag.rp-svg{position:static; inset:auto; cursor:auto; touch-action:auto; fle
 .rp-t .rp-n{white-space:nowrap; overflow-wrap:normal}
 .rp-tp .rp-v{text-align:right; white-space:nowrap}
 .rp-t .rp-sec td{font-style:italic; color:var(--navy); padding-top:7px}
-.rp-t small{color:var(--muted); font-size:11px} .rp-sw{color:#b45309; font-weight:400}
+.rp-t small{color:var(--muted); font-size:11px} .rp-sw{color:var(--sw); font-weight:400}
 .rp-tb{width:100%} .rp-tb td:first-child{width:70px} .rp-tb td:nth-child(2){width:158px}
 #report code, #report pre{font:11.5px/1.45 var(--mono); margin:0; background:none; padding:0; white-space:pre-wrap; overflow-wrap:anywhere}
 #report sub, #report sup{font-size:.72em; line-height:0}
