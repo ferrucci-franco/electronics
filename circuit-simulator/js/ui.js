@@ -948,12 +948,12 @@
         const n = live().length;
         if (n && !wasLive) off = false;
         wasLive = n;
-        let any = false;
+        let any = false, moved = false;
         for (const p of pins) {
           const q = p.win, want = dock && !loose && !q.hidden && !q.classList.contains('max');
-          if (want && q.parentNode !== pdock) { pdock.appendChild(q); }
+          if (want && q.parentNode !== pdock) { pdock.appendChild(q); moved = true; }
           if (!want && q.parentNode !== $('stage')) {
-            $('stage').appendChild(q);
+            $('stage').appendChild(q); moved = true;
             delete q.dataset.placed;
             for (const k of ['left', 'top', 'right', 'bottom', 'width']) q.style[k] = '';
           }
@@ -971,7 +971,9 @@
         appEl.classList.toggle('plot-pinned', shown);
         appEl.classList.toggle('plot-bottom', shown && pos === 'bottom');
         const now = shown ? pos : '';
-        if (now !== was) {
+        // (moved: detached while the plots were put away, `now` is '' before and after; not arranged, the window kept
+        // the height of its column and the whole width, its title bar above the circuit area, out of reach)
+        if (now !== was || moved) {
           was = now;
           requestAnimationFrame(() => { app.renderer.resize(); app.fit(); ui.clampFloats(); for (const p of pins) if (!p.win.hidden) p.redraw(); });
         }
@@ -2382,7 +2384,7 @@
         if (win.classList.contains('max') || (ui.plotsFixed && ui.plotsFixed())) return;
         e.preventDefault(); e.stopPropagation();
         // (inside the stage's border: offsetLeft / offsetTop, not the screen rectangles)
-        const st = $('stage'), left = win.offsetLeft, top = win.offsetTop;
+        const st = $('stage'), left = win.offsetLeft, top = Math.max(0, win.offsetTop);   // (its title bar never above the area: it could not be moved any more)
         Object.assign(win.style, { left: left + 'px', top: top + 'px', right: 'auto', bottom: 'auto' });
         rs = { id: e.pointerId, dir: e.currentTarget.dataset.dir, x0: e.clientX, y0: e.clientY, left, top,
           w0: win.offsetWidth, h0: cv.offsetHeight, chrome: win.offsetHeight - cv.offsetHeight, W: st.clientWidth, H: st.clientHeight };
@@ -2611,6 +2613,13 @@
       if (resized) requestAnimationFrame(() => { ui.updateMonitor(); if (ui.sweep) ui.sweep.update(false); });
     };
     window.addEventListener('resize', () => requestAnimationFrame(ui.clampFloats));
+    // (whatever makes a window grow past the top of the area, where its title bar cannot be caught: it comes back in)
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver((es) => {
+        if (es.some(({ target: w }) => !w.hidden && w.offsetTop < 0 && !w.matches('.max, .pinned, .resizing'))) requestAnimationFrame(ui.clampFloats);
+      });
+      for (const w of monWins.map(m => m.mon).concat(ui.floats)) ro.observe(w);
+    }
     // (the circuit area also changes with the side panel: shown, hidden, made wider)
     if (typeof ResizeObserver !== 'undefined') {
       let roRaf = 0, lw = 0, lh = 0, refit = false;

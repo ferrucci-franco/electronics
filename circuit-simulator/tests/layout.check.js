@@ -1422,6 +1422,35 @@ const SCREENS = [
     }
     if (out.length) throw new Error(out.join(' · '));
   }, 'body', async (pg) => { await pg.evaluate(() => { localStorage.removeItem('dcs.plotPos'); }); }],
+  /* the plots put away in their column, then detached: the window is arranged like any other (it kept the height of the
+   * column and the whole width, its title bar above the circuit area: Franco, 30/12/2026, « queda atascada y no la
+   * puedo desplazar, además nace maximizada »), and it is moved by its title */
+  ['plots put away, then detached: a window that can be moved', async (pg) => {
+    await power(pg, RCRL, { f: 60, V: 230, U: 400 }); await settle(pg);
+    if (!(await pg.evaluate(() => DCS.app.ui.isDocked() && !DCS.app.ui.plotsFixed()))) return;      // (a phone: the plots have their fixed place)
+    const out = [];
+    const geo = () => pg.evaluate(() => { const w = DCS.app.ui.sweep.win, st = document.getElementById('stage'); return { t: w.offsetTop, l: w.offsetLeft, w: w.offsetWidth, h: w.offsetHeight, W: st.clientWidth, H: st.clientHeight }; });
+    const bad = (g) => g.t < 0 || g.l < 0 || g.t + g.h > g.H || g.l + g.w > g.W;
+    for (const pos of ['side', 'bottom']) {
+      await pg.evaluate((pos) => { const a = DCS.app; document.getElementById('side').classList.remove('open'); a.circuit.sweep = null; a.circuitChanged(); a.LS.set('dcs.plotPos', pos); a.ui.placePlots();
+        a.circuit.sweep = { x: null, t: 1, pv: 't', ys: ['V1', 'R1'].map((m, k) => ({ id: a.circuit.comps.find((c) => c.name === m).id, q: 'v', c: k })) }; a.circuitChanged(); }, pos);
+      await pg.waitForTimeout(400);
+      await pg.evaluate((pos) => DCS.app.ui.setLayout(pos), pos); await pg.waitForTimeout(200);     // (put away)
+      await pg.evaluate(() => DCS.app.ui.setLayout('float')); await pg.waitForTimeout(400);
+      const g = await geo();
+      if (bad(g) || g.w > 0.8 * g.W) out.push(pos + ', detached: ' + JSON.stringify(g));
+      const p = await pg.evaluate(() => { const r = DCS.app.ui.sweep.win.querySelector('.mon-title').getBoundingClientRect(); return [r.left + 8, r.top + r.height / 2]; });
+      await pg.mouse.move(p[0], p[1]); await pg.mouse.down(); await pg.mouse.move(p[0] - 60, p[1] - 40, { steps: 3 }); await pg.mouse.up();
+      const m = await geo();
+      if (Math.abs(m.l - g.l + 60) > 2 || Math.abs(m.t - g.t + 40) > 2) out.push(pos + ', moved by its title: ' + JSON.stringify([g, m]));
+    }
+    // (made too tall by whatever it is: its title bar comes back)
+    await pg.evaluate(() => { const w = DCS.app.ui.sweep.win; Object.assign(w.style, { top: 'auto', bottom: '54px' }); w.querySelector('.mon-cv').style.height = '1500px'; });
+    await pg.waitForFunction(() => DCS.app.ui.sweep.win.offsetTop >= 0, null, { timeout: 5000 }).catch(() => {});   // (a slow machine: when it has come back)
+    const z = await geo();
+    if (z.t < 0) out.push('made too tall: ' + JSON.stringify(z));
+    if (out.length) throw new Error(out.join(' · '));
+  }, 'body', async (pg) => { await pg.evaluate(() => { localStorage.removeItem('dcs.plotPos'); }); }],
   /* chained phasors: voltages that do not touch (the one between them is not plotted) are still one chain, each
    * group at the tip of the one before; voltages that all touch keep their true potentials (the mesh closes).
    * Franco, 30/12/2026: « en encadenados, estas tensiones deberían estar encadenadas, no? … no queda bien así » */
