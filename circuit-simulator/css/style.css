@@ -932,6 +932,11 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .sw-refb{display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:var(--bg); color:var(--fg); border-radius:6px; font-weight:600; cursor:pointer}
 .sw-refb .sw-car{font-size:10px; color:var(--muted)}
 .sw-ref{cursor:default}
+/* (letters are wider on some machines: what does not fit in the row goes to the next line, the button under its
+   words if it must; nothing sticks out) */
+.sw-popt > *, .sw-tri > *{min-width:0; max-width:100%}
+.sw-chk.sw-ref{flex-wrap:wrap; white-space:normal; row-gap:3px}
+.sw-refb{max-width:100%; min-width:0; overflow:hidden; white-space:nowrap}
 .swmenu .btn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
 .sw-noview{flex:1 1 auto; display:flex; align-items:center; justify-content:center; text-align:center; padding:16px; color:var(--muted); font-size:13px; background:var(--bg); border-radius:8px; min-height:60px}
 .sw-noview[hidden]{display:none}

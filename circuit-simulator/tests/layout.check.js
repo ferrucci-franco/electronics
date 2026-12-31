@@ -1304,6 +1304,19 @@ const SCREENS = [
     if (row.hs.length < 4 || new Set(row.hs).size !== 1) out.push('the controls of the phasors are not of one height: ' + row.hs.join(' '));
     if (!row.cb || row.lab.length < 8 || !/0\s?°/.test(row.ref) || !row.rb || !row.list) out.push('« Show the angles » and the reference: ' + JSON.stringify(row));
     if (!row.fits) out.push('an option of the phasors is out of its row (it must wrap, not hide)');
+    // (the same with wider letters, as on the machine that publishes: the button of the reference stuck out of a
+    // narrow column there, and nothing here said so)
+    for (const pvw of multi ? ['tpr', 'p'] : ['p']) {
+      await set({ pv: pvw }, 4);
+      const wide = await pg.evaluate(async () => { const st = document.createElement('style'); st.textContent = '*{letter-spacing:.8px}'; document.head.appendChild(st);
+        DCS.app.circuitChanged(); await new Promise((r) => setTimeout(r, 450));
+        const w = DCS.app.ui.sweep.win, bad = [];
+        for (const r of w.querySelectorAll('.sw-popt, .sw-tri')) { if (!r.checkVisibility()) continue; const b = r.getBoundingClientRect();
+          for (const e of r.querySelectorAll('.btn, .seg, label, .sw-ref')) { if (!e.checkVisibility()) continue; const a = e.getBoundingClientRect(); if (a.left < b.left - 1 || a.right > b.right + 1 || a.right > innerWidth + 1) bad.push(e.className + ' ' + Math.round(a.left) + '–' + Math.round(a.right) + ' in ' + Math.round(b.left) + '–' + Math.round(b.right)); } }
+        st.remove(); DCS.app.circuitChanged(); await new Promise((r) => setTimeout(r, 250));
+        return bad; });
+      if (wide.length) out.push('with wider letters (' + pvw + '), out of its row: ' + wide.slice(0, 3).join(' · '));
+    }
     await click(pg, '.swmon .sw-popt .sw-refb'); await pg.waitForTimeout(250);
     const menu = await pg.evaluate(() => Array.from(document.querySelectorAll('.swmenu:not([hidden]) .btn'), (b) => b.innerHTML));
     if (menu.length !== 5 || !menu.slice(1).every((h) => /<sub>/.test(h))) out.push('the menu of the reference: ' + menu.join(' | '));
