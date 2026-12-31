@@ -486,5 +486,26 @@ for (const [name, zs] of [['Δ balanced', [{ R: 30, X: 20 }, { R: 30, X: 20 }, {
   }
 }
 
+// ---- the convention of the phasors: counted from a sine, or from a cosine on a sheet whose sources are cosines
+// (Franco, 30/12/2026: « en mi curso, los fasores son la parte real … comenzamos con cosenos »)
+{
+  const N = 256, wave = (fn, deg) => Array.from({ length: N }, (_, k) => Math.SQRT2 * 230 * fn(2 * Math.PI * k / N + deg * Math.PI / 180));
+  nearAbs('sine convention: a sine is at 0°', P.harmonic(wave(Math.sin, 0), 1).ph, 0, 1e-6);
+  nearAbs('sine convention: a cosine is at 90°', P.harmonic(wave(Math.cos, 0), 1).ph, 90, 1e-6);
+  globalThis.DCS = { comp: { wave: { cos: true } } };
+  const h = P.harmonic(wave(Math.cos, 0), 1);
+  nearAbs('cosine convention: a cosine is at 0°', h.ph, 0, 1e-6);
+  near('cosine convention: its RMS value', h.X, 230, 1e-9);
+  nearAbs('cosine convention: the phasor is real', h.im, 0, 1e-6);
+  nearAbs('cosine convention: a sine is at −90°', P.harmonic(wave(Math.sin, 0), 1).ph, -90, 1e-6);
+  nearAbs('cosine convention: a cosine ahead by 30° is at 30°', P.harmonic(wave(Math.cos, 30), 1).ph, 30, 1e-6);
+  // (the angle between a voltage and a current, and so P and Q, do not depend on the convention)
+  const v = wave(Math.cos, 0), i = wave(Math.cos, -40).map((x) => x / 23), a = P.analyze(v, i);
+  delete globalThis.DCS;
+  const b = P.analyze(v, i);
+  near('either convention: the same P', a.P, b.P, 1e-9); near('either convention: the same Q', a.Q, b.Q, 1e-9);
+  nearAbs('either convention: the same φ', a.phi, b.phi, 1e-6); nearAbs('φ of a current 40° behind', b.phi, 40, 1e-6);
+}
+
 console.log(fails ? fails + ' of ' + count + ' checks FAILED' : count + '/' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

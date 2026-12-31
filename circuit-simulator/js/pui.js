@@ -888,8 +888,8 @@
       if (cosT) sum += ' · ' + cosT;
       if (D) sum += ' · D = ' + fmt(tot.D, 'VA');
       // (with distortion the hypotenuse is not S: S² = P² + Q² + D²)
-      return rightBox({ title: plain(t('pw_tri_pow')) + (src ? ' · ' + plain(t('pv_tri_src')) : ''), sum, short: cosT + (D ? ' · D = ' + fmt(tot.D, 'VA') : ''), x: tot.P, y: tot.Q, each, parts: parts.map(q => ({ name: q.name, x: q.P, y: q.Q })),
-        xn: 'P', yn: 'Q', xu: 'W', yu: 'var', hl: (D ? '√(P²+Q²) ' : 'S ') + fmt(D ? S1 : S, 'VA'), xc: css('--c-pabs'), yc: css('--c-cur'), hc: css('--c-port'), onlyX: 'pv_tri_onlyP', onlyY: 'pv_tri_onlyQ' });
+      return Object.assign(rightBox({ title: plain(t('pw_tri_pow')) + (src ? ' · ' + plain(t('pv_tri_src')) : ''), sum, short: cosT + (D ? ' · D = ' + fmt(tot.D, 'VA') : ''), x: tot.P, y: tot.Q, each, parts: parts.map(q => ({ name: q.name, x: q.P, y: q.Q })),
+        xn: 'P', yn: 'Q', xu: 'W', yu: 'var', hl: (D ? '√(P²+Q²) ' : 'S ') + fmt(D ? S1 : S, 'VA'), xc: css('--c-pabs'), yc: css('--c-cur'), hc: css('--c-port'), onlyX: 'pv_tri_onlyP', onlyY: 'pv_tri_onlyQ' }), { k: 'p' });
     }
     function impBox(parts, title, each) {
       let R = 0, X = 0;
@@ -903,7 +903,9 @@
      *  → { boxes, all, many (several elements bring something to a leg) } or { err }. */
     pwui.triBoxes = function (of, each) {
       const r = triBoxes0(of, each);
-      if (r.boxes) r.many = r.boxes.some(b => b.many);
+      // (k: 'p' the triangle of the powers, 'z' that of the impedances or the words in its place: the student
+      // chooses which are shown)
+      if (r.boxes) { r.many = r.boxes.some(b => b.many); for (const b of r.boxes) if (!b.k) b.k = 'z'; }
       return r;
     };
     function triBoxes0(of, each) {

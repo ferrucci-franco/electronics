@@ -186,6 +186,30 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    del mismo día desde el teléfono: «¿No se puede alinear en dos columnas bien alineadas?»); el botón
    **«＋ Señal»** está en el encabezado, siempre en el mismo lugar (apagado con los triángulos solos, que no
    usan la lista); vacía, una sola indicación.*
+   *Correcciones del 30/12/2026, tarde en Tahití (Franco, una tanda de capturas «para hacer de un saque»).
+   Reglas que quedan, con sus palabras: (1) **convención de los fasores**: «en mi curso, los fasores son la
+   parte real, no imaginaria, así que comenzamos con cosenos»; se elige en Ajustes (coseno por defecto, o
+   seno) y «que viaje con el circuito» (`circuit.sinref`); solo en la hoja de electrotecnia. (2) Los puntos de
+   «Girar» son la proyección sobre el eje de la convención y aparecen **también sobre las curvas** («así el
+   usuario hace la conexión mental»). (3) «**No usar líneas de trazo, nunca**, y comenzar con colores más
+   distintivos»: la corriente se distingue por la punta hueca de su flecha; niveles y guías, líneas finas
+   continuas. (4) «Deshabilitar la funcionalidad A|B en los plots de electrotecnia». (5) El botón de valores
+   eficaces dice «RMS · media» (también en las hojas analógicas): un icono que no se entiende lleva texto.
+   (6) «Se debería poder deshabilitar los tres» (temporal, fasores, triángulos): `pv: 'n'`. (7) La fila de
+   opciones de los fasores: botones de una sola altura; «Mostrar ángulos» y, si está tildada, «Elegir
+   referencia 0°:» (antes «Ángulos φ · 0° en», que no se entendía; la lista del navegador escribía «VV1» sin
+   subíndices: ahora es un menú de la app). (8) Triángulos: casillas «Potencias» e «Impedancias» (`tk`), y
+   «✕ Quitar A y B». (9) Encadenados: sin la barra negra «100 V» en una esquina; ejes graduados y leyenda.
+   (10) «Bug grave: no se aprovecha todo el espacio vertical»: al costado, la ventana ocupa toda la columna.
+   (11) «La barra de scroll vertical es imperceptible… además no debe desaparecer»: barra propia (`js/sbar.js`)
+   en todo lo que se desplaza. (12) Las ✕ de la lista de señales no respondían al mouse (la lista se
+   reconstruía en cada refresco): hay ahora una prueba con un clic real. (13) La flecha de corriente de una
+   fuente, fuera de su círculo. (14) El pellizco del trackpad no amplía la página.
+   Decidido por Claude dentro de esa tanda (sin opinión de Franco todavía): «Mostrar ángulos» gobierna también
+   los ángulos de la lista de señales; fasores idénticos comparten un rótulo «a = b = c»; en un teléfono las
+   opciones pasan a una segunda fila en lugar de desplazarse de costado sin barra; las rectas de carga de las
+   hojas analógicas siguen en trazo (son una construcción sobre la curva); el zoom del teclado (Ctrl +/−) no
+   se toca.*
    Vista **«Triángulos»**, con los mismos gestos que «Thévenin y R_eq»:
    - **Selección de uno o varios componentes** (camino principal, sin concepto nuevo): triángulo de
      potencias de la selección, P = ΣP y Q = ΣQ (Boucherot): el triángulo rectángulo del total; con

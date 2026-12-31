@@ -162,7 +162,14 @@ function audit(rootSel) {
   }
   // (a screen with nothing to read was not opened: the check must not pass for having looked at nothing)
   if (!texts.length && !ctrls.length) add('missing', root, 'nothing is shown in ' + rootSel);
-  if (rootSel === 'body' && document.documentElement.scrollWidth > VW + 2) add('hscroll', document.documentElement, 'page ' + document.documentElement.scrollWidth + ' px wide, screen ' + VW);
+  if (rootSel === 'body' && document.documentElement.scrollWidth > VW + 2) {
+    // (and what sticks out, so that the report says where to look)
+    const out = Array.from(document.querySelectorAll('body *')).filter((e) => { const b = e.getBoundingClientRect(); if (!(b.width > 0 && b.height > 0 && b.right > VW + 2) || getComputedStyle(e).position === 'fixed') return false;
+        for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible' || getComputedStyle(p).position === 'fixed') return false;
+        return true; })
+      .slice(0, 4).map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + '.' + String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className).trim().split(/\s+/).slice(0, 2).join('.') + ' → ' + Math.round(e.getBoundingClientRect().right));
+    add('hscroll', document.documentElement, 'page ' + document.documentElement.scrollWidth + ' px wide, screen ' + VW + (out.length ? ' (' + out.join(', ') + ')' : ''));
+  }
   return out;
 }
 
@@ -1247,6 +1254,132 @@ const SCREENS = [
     });
     if (!tri.ok || !tri.coil || !tri.many) out.push('the triangles: ' + JSON.stringify(tri));
     if (out.length) throw new Error(out.join('; '));
+  }, 'body'],
+  /* the corrections of 30/12/2026 (Franco, a batch of captures): the crosses of the list take a signal away under a
+   * real mouse; no cursors A | B on this sheet and a button « RMS · mean » that says what it is; the three views can
+   * all be off; « Show the angles » and « Choose the reference 0° » with a menu that keeps the subscripts; the
+   * triangles of the powers, of the impedances or both; A and B can be taken away; the phasors count from a cosine
+   * (or a sine, a setting that travels with the circuit); no dashed line in the pictures; beside the circuit the
+   * window takes the whole column and what does not fit scrolls under a bar that is seen */
+  ['power views, the corrections of 30/12', async (pg) => {
+    await pg.evaluate(() => DCS.app.LS.set('dcs.plotPos', 'side'));
+    await power(pg, RLAC); await settle(pg);
+    const out = [];
+    const multi = await pg.evaluate(() => !(window.innerWidth < 700 || window.innerHeight < 560));
+    const ALL = [['V1', 'v'], ['R1', 'v'], ['L1', 'v'], ['V1', 'i'], ['R1', 'i'], ['L1', 'i'], ['L1', 'p']];
+    const set = (sw, n) => pg.evaluate(([sw, ys]) => { const a = DCS.app, id = (x) => a.circuit.comps.find(c => c.name === x).id;
+      a.circuit.sweep = Object.assign({ x: null, t: 1, ys: ys.map(([m, q], k) => ({ id: id(m), q, c: k })) }, sw); a.circuitChanged(); }, [sw, ALL.slice(0, n || 4)]).then(() => pg.waitForTimeout(400));
+    // the cross of the second signal, pressed with the mouse as a person does (the list was built again at every
+    // refresh, and the click fell on a cross that was no longer there)
+    for (const pv of multi ? ['t', 'tp', 'p'] : ['t', 'p']) {
+      await set({ pv }, 3);
+      const b = await pg.evaluate(() => { const e = document.querySelectorAll('.swmon .sw-item.sig .sw-del')[1]; if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, at = document.elementFromPoint(x, y); return [x, y, !!at && (at === e || e.contains(at))]; });
+      if (!b || !b[2]) { out.push('the cross of a signal is not reachable (' + pv + '): ' + JSON.stringify(b)); continue; }
+      await pg.mouse.move(b[0], b[1]); await pg.waitForTimeout(60); await pg.mouse.down(); await pg.waitForTimeout(90); await pg.mouse.up(); await pg.waitForTimeout(350);
+      const n = await pg.evaluate(() => DCS.app.circuit.sweep.ys.length);
+      if (n !== 2) out.push('the cross of a signal, with the mouse (' + pv + '): ' + n + ' signals left of 3');
+    }
+    // the tools over the curves
+    await set({ pv: 't' }, 3);
+    const tools = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, vis = (e) => !!e && e.checkVisibility(), lv = w.querySelector('.sw-lvb');
+      return { cur: vis(w.querySelector('.sw-cur')), lv: vis(lv), txt: lv ? lv.textContent.trim() : '', svg: !!(lv && lv.querySelector('svg')) }; });
+    if (tools.cur) out.push('the cursors A | B are offered on an electrotechnics sheet');
+    if (!tools.lv || !tools.svg || !/RMS|Efficace/.test(tools.txt)) out.push('the button of the RMS and mean values: ' + JSON.stringify(tools));
+    // the three views off: a line says so, a view comes back with its button
+    await set({ pv: multi ? 'tpr' : 'p' }, 3);
+    await pg.evaluate(() => { for (const b of Array.from(DCS.app.ui.sweep.win.querySelectorAll('.sw-views button.on'))) b.click(); });
+    await pg.waitForTimeout(350);
+    const none = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, vis = (e) => !!e && e.checkVisibility(), nv = w.querySelector('.sw-noview');
+      return { pv: DCS.app.circuit.sweep.pv, on: w.querySelectorAll('.sw-views button.on').length, hint: vis(nv) && nv.textContent.trim().length > 10, panes: Array.from(w.querySelectorAll('.sw-pane, .sw-tstrip, .sw-popt, .sw-tri')).filter(vis).length, shown: !w.hidden }; });
+    if (none.pv !== 'n' || none.on || !none.hint || none.panes || !none.shown) out.push('the three views off: ' + JSON.stringify(none));
+    await click(pg, '.swmon .sw-views button[data-pv="p"]'); await pg.waitForTimeout(350);
+    const back = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win; return DCS.app.circuit.sweep.pv + '|' + (w.querySelector('.sw-p').checkVisibility() ? 1 : 0) + '|' + (w.querySelector('.sw-noview').checkVisibility() ? 1 : 0); });
+    if (back !== 'p|1|0') out.push('a view put back after none: ' + back);
+    // the options of the phasors: one height, the angles and their reference in words, a menu with subscripts
+    await set({ pv: 'p' }, 4);
+    const row = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, vis = (e) => !!e && e.checkVisibility(), r = w.querySelector('.sw-popt');
+      const hs = Array.from(r.querySelectorAll('.seg button, .btn')).filter(vis).map((e) => e.offsetHeight), cb = r.querySelector('input[data-k="pn"]'), rf = r.querySelector('.sw-ref'), rb = r.querySelector('.sw-refb');
+      const fits = Array.from(r.children).filter(vis).every((e) => { const a = e.getBoundingClientRect(), b = r.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; });
+      return { hs, cb: !!cb && cb.checked, lab: cb ? cb.parentNode.textContent.trim() : '', ref: vis(rf) ? rf.textContent.trim() : '', rb: vis(rb), fits, list: /∠/.test(w.querySelector('.sw-legend').textContent) }; });
+    if (row.hs.length < 4 || new Set(row.hs).size !== 1) out.push('the controls of the phasors are not of one height: ' + row.hs.join(' '));
+    if (!row.cb || row.lab.length < 8 || !/0\s?°/.test(row.ref) || !row.rb || !row.list) out.push('« Show the angles » and the reference: ' + JSON.stringify(row));
+    if (!row.fits) out.push('an option of the phasors is out of its row (it must wrap, not hide)');
+    await click(pg, '.swmon .sw-popt .sw-refb'); await pg.waitForTimeout(250);
+    const menu = await pg.evaluate(() => Array.from(document.querySelectorAll('.swmenu:not([hidden]) .btn'), (b) => b.innerHTML));
+    if (menu.length !== 5 || !menu.slice(1).every((h) => /<sub>/.test(h))) out.push('the menu of the reference: ' + menu.join(' | '));
+    else {
+      await pg.evaluate(() => document.querySelectorAll('.swmenu:not([hidden]) .btn')[2].click()); await pg.waitForTimeout(350);
+      const r = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, s = DCS.app.circuit.sweep; return { r: s.ys.map((y) => y.r || 0).join(''), b: w.querySelector('.sw-popt .sw-refb').innerHTML, li: w.querySelectorAll('.sw-legend .sw-item.sig')[1].textContent.replace(/\s+/g, ' ') }; });
+      if (r.r !== '0100' || !/<sub>R1<\/sub>/.test(r.b) || !/∠\s?0\s?°/.test(r.li)) out.push('the reference chosen in the menu: ' + JSON.stringify(r));
+    }
+    await click(pg, '.swmon .sw-popt input[data-k="pn"]'); await pg.waitForTimeout(350);
+    const hid = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, rf = w.querySelector('.sw-popt .sw-ref'); return { pn: DCS.app.circuit.sweep.pn || 0, ref: !!rf && rf.checkVisibility(), list: /∠/.test(w.querySelector('.sw-legend').textContent) }; });
+    if (hid.pn !== 1 || hid.ref || hid.list) out.push('the angles hidden: ' + JSON.stringify(hid));
+    // no dashed line in the pictures of this sheet (the currents have an open arrowhead)
+    if (multi) {
+      await set({ pv: 'tp' }, 6);
+      const svg = await pg.evaluate(() => { const p = DCS.app.ui.plotPicture('svg'); return p.text || p; });
+      if (/stroke-dasharray="[^"0n]/.test(svg)) out.push('a dashed line in the picture of the curves and the phasors');
+    }
+    // the triangles: of the powers, of the impedances, or both; one at least
+    await set({ pv: 'r' }, 3);
+    const kinds = () => pg.evaluate(() => { const w = DCS.app.ui.sweep.win, s = DCS.app.circuit.sweep, cv = w.querySelector('.sw-r canvas');
+      return (s.tk || '') + '|' + Array.from(w.querySelectorAll('.sw-tri .sw-kind input'), (c) => (c.checked ? 1 : 0)).join('') + '|' + (cv.dataset.kinds || '?'); });
+    const k0 = await kinds();
+    await click(pg, '.swmon .sw-tri input[data-k="tkz"]'); await pg.waitForTimeout(350);
+    const k1 = await kinds();
+    await click(pg, '.swmon .sw-tri input[data-k="tkp"]'); await pg.waitForTimeout(350);
+    const k2 = await kinds();
+    await click(pg, '.swmon .sw-tri input[data-k="tkp"]'); await pg.waitForTimeout(350);
+    const k3 = await kinds();
+    if (!/^\|11\|/.test(k0) || !/^p\|10\|/.test(k1) || !/^z\|01\|/.test(k2) || !/^\|11\|/.test(k3)) out.push('the kinds of triangles (both, powers, impedances, both): ' + [k0, k1, k2, k3].join('  '));
+    if (!/\|pz$/.test(k0) || !/\|p$/.test(k1) || !/\|z$/.test(k2)) out.push('the triangles drawn do not follow the boxes: ' + [k0, k1, k2].join('  '));
+    // A and B, then taken away from the same row
+    await pg.evaluate(() => { const a = DCS.app; a.select([]); a.setTool('port'); a.portPick([1, -4]); a.portPick([4, 4]); document.getElementById('side').classList.remove('open'); });
+    await pg.waitForTimeout(450);
+    const ab1 = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, x = w.querySelector('.sw-tri .sw-abx'); return (DCS.app.circuit.sweep.tr === 'ab' ? 1 : 0) + '|' + (x && x.checkVisibility() ? 1 : 0); });
+    if (ab1 !== '1|1') out.push('A and B chosen, the button that takes them away: ' + ab1);
+    else {
+      await click(pg, '.swmon .sw-tri .sw-abx'); await pg.waitForTimeout(400);
+      const ab2 = await pg.evaluate(() => { const a = DCS.app, w = a.ui.sweep.win; return (a.thev ? 1 : 0) + '|' + (a.port ? 1 : 0) + '|' + (a.circuit.sweep.tr === 'ab' ? 1 : 0) + '|' + (w.querySelector('.sw-tri .sw-abx') ? 1 : 0) + '|' + (w.querySelector('.sw-tri [data-k="trab"]') ? 1 : 0); });
+      if (ab2 !== '0|0|0|0|0') out.push('A and B taken away: ' + ab2);
+    }
+    await pg.evaluate(() => DCS.app.setTool('select'));
+    // the convention: a cosine (the source at 0° is at its peak at t = 0), or a sine; kept by a link
+    const conv = () => pg.evaluate(() => { const a = DCS.app, id = a.circuit.comps.find((c) => c.name === 'V1').id, e = a.pw.el[id];
+      return { ref: a.phaseRef(), ph: e.v1.ph, v0: DCS.power.uniform(a.pw.tab, a.pw.T, 0, (s) => s.res.el[id].v)[0], phi: e.phi }; });
+    const c1 = await conv();
+    if (c1.ref !== 'cos' || Math.abs(c1.ph) > 0.01 || Math.abs(c1.v0 - 230 * Math.SQRT2) > 0.5) out.push('the convention of a new sheet (a cosine, the source at its peak at t = 0): ' + JSON.stringify(c1));
+    await pg.evaluate(() => DCS.app.setPhaseRef('sin')); await pg.waitForTimeout(200); await settle(pg); await pg.waitForTimeout(300);
+    const c2 = await conv();
+    if (c2.ref !== 'sin' || Math.abs(c2.ph) > 0.01 || Math.abs(c2.v0) > 0.5 || Math.abs(c2.phi - c1.phi) > 0.01) out.push('the sine convention: ' + JSON.stringify(c2));
+    await set({ pv: 'n', tk: 'z' }, 3);
+    const kept = await pg.evaluate(async () => { const a = DCS.app; await a.openShared(await a.shareLink()); return a.phaseRef() + '|' + a.circuit.sweep.pv + '|' + a.circuit.sweep.tk + '|' + (DCS.comp.wave.cos ? 1 : 0); });
+    if (kept !== 'sin|n|z|0') out.push('kept by a link (sine, no view, impedances): ' + kept);
+    await pg.evaluate(() => DCS.app.setPhaseRef('cos')); await pg.waitForTimeout(200); await settle(pg);
+    const c3 = await conv();
+    if (c3.ref !== 'cos' || Math.abs(c3.v0 - 230 * Math.SQRT2) > 0.5) out.push('back to the cosine: ' + JSON.stringify(c3));
+    // beside the circuit: the whole column, and a bar that is seen over what scrolls
+    const side = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win; return DCS.app.ui.plotPos() === 'side' && !!w.closest('.plot-dock'); });
+    if (multi && side) {
+      for (const [pv, n] of [['t', 7], ['pr', 7], ['tp', 3], ['tpr', 7]]) {
+        await set({ pv }, n); await pg.waitForTimeout(300);
+        const g = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win, d = w.closest('.plot-dock'), pl = w.querySelector('.sw-plots'), bar = Array.from(w.querySelectorAll('.sbar.v')).find((b) => !b.hidden);
+          const br = bar ? bar.getBoundingClientRect() : null, th = bar ? getComputedStyle(bar.firstChild) : null;
+          return { gap: Math.round(d.getBoundingClientRect().bottom - w.getBoundingClientRect().bottom), over: pl.scrollHeight - pl.clientHeight, bar: br ? [Math.round(br.width), Math.round(br.height)] : null, thumb: th ? th.backgroundColor : '', cut: Array.from(pl.querySelectorAll('.sw-pane')).filter((e) => e.checkVisibility()).map((e) => e.offsetHeight) }; });
+        if (g.gap > 12) out.push('beside the circuit, ' + pv + ' with ' + n + ' signals: ' + g.gap + ' px of the column left empty under the window');
+        if (g.cut.some((h) => h < 100)) out.push('beside the circuit, ' + pv + ': a view of ' + Math.min(...g.cut) + ' px');
+        if (g.over > 1 && (!g.bar || g.bar[0] < 8 || g.bar[1] < 60 || /rgba\(0, 0, 0, 0\)|transparent/.test(g.thumb))) out.push('beside the circuit, ' + pv + ': ' + g.over + ' px to scroll and no bar that is seen: ' + JSON.stringify(g));
+      }
+    }
+    if (out.length) throw new Error(out.join(' · '));
+  }, 'body', async (pg) => { await pg.evaluate(() => { const a = DCS.app; if (a.power() && a.phaseRef() !== 'cos') a.setPhaseRef('cos'); a.LS.set('dcs.sinref', '0'); localStorage.removeItem('dcs.sinref'); a.LS.set('dcs.plotPos', ''); localStorage.removeItem('dcs.plotPos'); }); }],
+  // (a pinch on the trackpad, which a browser sends as a wheel with Ctrl, and Ctrl + wheel do not zoom the page:
+  // Franco, 30/12/2026, « desactivar el zoom del navegador, pues queda horrible »; a plain wheel is left alone)
+  ['the page is not zoomed by a pinch of the trackpad', async (pg) => {
+    const r = await pg.evaluate(() => { const fire = (o) => { const e = new WheelEvent('wheel', Object.assign({ deltaY: -40, cancelable: true, bubbles: true }, o)); document.querySelector('header, .topbar, #app').dispatchEvent(e); return e.defaultPrevented; };
+      return [fire({ ctrlKey: true }), fire({})]; });
+    if (r[0] !== true || r[1] !== false) throw new Error('wheel with Ctrl stopped: ' + r[0] + ', plain wheel stopped: ' + r[1]);
   }, 'body'],
   ['power triangles, A–B on two phases', async (pg) => {
     const star = (R, l2) => ({ c: [['src3', 'G1', 0, 0, 0], ['resistor', 'R1', 18, 4, 1, { R: R[0] }], ['resistor', 'R2', 22, 4, 1, { R: R[1] }], ['resistor', 'R3', 26, 4, 1, { R: R[2] }], ['switch', 'S1', 12, 9, 0, { closed: false }]],

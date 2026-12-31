@@ -474,6 +474,12 @@
       const tw = el('div', { class: 'unit-in' }); tw.appendChild(tmp); tw.appendChild(el('span', null, '°C'));
       row(t('set_temp'), tw);
       tmp.addEventListener('change', () => { const v = parseFloat(tmp.value.replace(',', '.')); if (isFinite(v) && v > -100 && v < 300) { s.tempC = v; changed(true); } tmp.value = String(s.tempC); });
+      // (the convention of the phasors of an electrotechnics sheet: it is the circuit's, and travels with it)
+      const phr = row(t('set_phref'), select([['cos', t('set_phref_cos')], ['sin', t('set_phref_sin')]], app.power() ? app.phaseRef() : app.LS.get('dcs.sinref') === '1' ? 'sin' : 'cos'));
+      phr.title = app.tp('set_phref_tip'); phr.id = 'set_phref';
+      // (on an electrotechnics sheet it is the first line: that is where it is looked for)
+      if (app.power()) f.insertBefore(phr.parentNode, f.firstChild);
+      phr.addEventListener('change', () => app.setPhaseRef(phr.value));
       const qsm = row(t('set_qs'), select([['stack', t('set_qs_stack')], ['one', t('set_qs_one')]], s.qsStack === false ? 'one' : 'stack'));
       qsm.addEventListener('change', () => { s.qsStack = qsm.value === 'stack'; app.saveSettings(); ui.hideQuick(); });
       const dm = row(t('set_defmodel'), select([['ideal', t('model_ideal')], ['cvd', t('model_cvd')], ['exact', t('model_exact')]], s.defModel));
@@ -1014,10 +1020,21 @@
         if (!swin || !swin.classList.contains('pinned') || !appEl.classList.contains('plot-pinned')) return false;
         if (ui.plotPos() === 'bottom') return false;      // (all the height there is: the style sheet does it)
         const pc = swin.querySelector('.mon-cv'), eq = swin.querySelector('.sw-eq'), before = pc.style.height;
-        const minH = swin._pref(pdock.clientWidth).minH;
-        pc.style.height = minH + 'px';
-        const eqH = eq && !eq.hidden ? eq.offsetHeight : 0, chrome = swin.scrollHeight - minH - eqH;
+        // (the views of an electrotechnics sheet scroll in their box when they do not fit: the box takes what is
+        // left of the column whatever they would like)
+        const views = swin.classList.contains('pviews'), minH = views ? 150 : swin._pref(pdock.clientWidth).minH;
+        // (what is around the plots, measured with the plots small and cut: content that overflows their box, or a
+        // least height of the style sheet, counted as « around » left them a part of the column and a blank under it)
+        const ov = pc.style.overflow, top = pc.scrollTop;
+        // (nor the bar of that box, laid over it: it is as tall as the box was)
+        const sb = Array.from(swin.children).filter((e) => e.classList.contains('sbar'));
+        sb.forEach((e) => { e.style.display = 'none'; });
+        pc.style.overflow = 'hidden'; pc.style.height = minH + 'px';
+        const eqH = eq && !eq.hidden ? eq.offsetHeight : 0, chrome = swin.scrollHeight - pc.offsetHeight - eqH;
+        pc.style.overflow = ov;
+        sb.forEach((e) => { e.style.display = ''; });
         pc.style.height = Math.round(Math.max(minH, pdock.clientHeight - chrome - Math.min(eqH, pdock.clientHeight / 3) - 8)) + 'px';
+        if (top) pc.scrollTop = top;
         return pc.style.height !== before;
       };
       // the edge on the side of the circuit changes the width, or the height (kept)
@@ -2430,6 +2447,8 @@
     ui.floats = [];   // other floating windows kept inside the circuit area (DC sweep)
     ui.extraWins = [];   // other windows that the arrangement places like the plots (the chronogram of a digital sheet)
     ui.sweep = DCS.sweep.init(app, ui);
+    // whatever scrolls up and down has a bar one can see (js/sbar.js)
+    if (DCS.sbar) DCS.sbar.watch('.swmon .sw-plots, .swmon .sw-legend, .plot-dock > .monitor, .pane, .modal, #mbox, .ex-pane, .ex-nav, .q-list, .rd-list, .sw-eq, .mmenu, #tabMenu');
     // the floating windows stay inside the circuit area when it gets narrower (side panel shown again, window
     // resized): a window that would be covered slides back in
     /* The plot windows (DC sweep, pinned I–V plots) are arranged so that they cover neither each other nor the

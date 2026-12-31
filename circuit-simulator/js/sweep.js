@@ -466,7 +466,9 @@
      * sheets; kept with the plot) */
     const levelT = () => (app.sim.active && app.sim.mode() === 'ss' && app.sim.ss && app.sim.ss.T > 0 ? app.sim.ss.T : 0);
     const levelsOn = (s) => (s && s.lv != null ? !!s.lv : app.power());
-    const lvB = btn('<span class="sw-lv">x̄</span>', () => { const s = sw(); if (!s) return; s.lv = !levelsOn(s); lvB.classList.toggle('on', s.lv); draw(); }, 'sw-lvb');
+    // (its picture: a wave and the level line across it; its name beside it in the strip of an electrotechnics sheet,
+    // where there is room. Franco, 30/12/2026, of the « x̄ » it was: « no se entiende que es un valor RMS o medio »)
+    const lvB = btn('<svg viewBox="0 0 24 24"><path d="M2 14c2.200-10 4.500-10 6.700 0s4.500 10 6.700 0 4.300-10 6.600 0"/><path class="lv" d="M2 8.500h20"/></svg><span class="sw-lvt"></span>', () => { const s = sw(); if (!s) return; s.lv = !levelsOn(s); lvB.classList.toggle('on', s.lv); draw(); }, 'sw-lvb');
     // the cursors A and B on the curves (js/cursors.js): against time when there is a plot against time, else on the sweep
     const curB = btn('<b class="ab">A|B</b>', () => cursors.toggle(), 'sw-cur');
     head.appendChild(title); head.appendChild(curB); head.appendChild(lvB); head.appendChild(timeB); head.appendChild(tzIn); head.appendChild(tzOut); head.appendChild(eqB); head.appendChild(setB); head.appendChild(addB); head.appendChild(csvB); head.appendChild(maxB); head.appendChild(ghostB); head.appendChild(closeB);
@@ -518,11 +520,19 @@
     tstrip.hidden = true;
     tstrip.appendChild(tlab); tstrip.appendChild(useg); tstrip.appendChild(ttools);
     plots.insertBefore(tstrip, cpane);
+    // (the cursors A | B stay out of an electrotechnics sheet: Franco, 30/12/2026, « no veo que sea necesario »)
     function placeTools(von) {
-      if (von === (curB.parentNode === ttools)) return;
-      if (von) for (const b of [curB, lvB, tzIn, tzOut]) ttools.appendChild(b);
-      else { head.insertBefore(curB, timeB); head.insertBefore(lvB, timeB); head.insertBefore(tzIn, eqB); head.insertBefore(tzOut, eqB); }
+      curB.hidden = von;
+      if (von && cursors.state.on) cursors.toggle();
+      const lab = esc(t('sw_lv_lab'));
+      if (lvB.lastChild.innerHTML !== lab) lvB.lastChild.innerHTML = lab;
+      if (von === (lvB.parentNode === ttools)) return;
+      if (von) for (const b of [lvB, tzIn, tzOut]) ttools.appendChild(b);
+      else { head.insertBefore(lvB, timeB); head.insertBefore(tzIn, eqB); head.insertBefore(tzOut, eqB); }
     }
+    const noview = el('div', 'sw-noview');
+    noview.hidden = true;
+    plots.appendChild(noview);
     const read = el('div', 'sw-read');
     const eqrow = el('div', 'sw-eq');
     const grip = el('div', 'mon-grip');
@@ -633,6 +643,8 @@
       if (von) { const lab = esc(t('pv_add')); if (addB.lastChild.innerHTML !== lab) addB.lastChild.innerHTML = lab; addB.title = tp('pv_add_t'); }
       for (const v of VIEWS) { vbtn[v].classList.toggle('on', pv.includes(v)); vbtn[v].setAttribute('aria-pressed', String(pv.includes(v))); const lab = t(VNAME[v]); if (vbtn[v].lastChild.innerHTML !== lab) vbtn[v].lastChild.innerHTML = lab; }
       ppane.hidden = !(von && pv.includes('p')); rpane.hidden = !(von && pv.includes('r'));
+      noview.hidden = !(von && !pv);
+      if (!noview.hidden) { const h = esc(t('pv_noview')); if (noview.innerHTML !== h) noview.innerHTML = h; }
       tpane.hidden = !showT;
       tstrip.hidden = !(von && showT);
       plots.classList.toggle('ts', !tstrip.hidden);
@@ -675,7 +687,8 @@
     // the views of an electrotechnics sheet: only without a transfer plot
     const viewsOn = () => { const s = sw(); return !!(s && app.power() && !(s.x && compById(s.x.id))); };
     // (on a phone one view at a time: of several kept with the circuit, the phasors, or else the triangles)
-    const pvOf = (s) => { const pv = s && viewsOn() && typeof s.pv === 'string' && /^[tpr]+$/.test(s.pv) ? s.pv : 't'; return pv.length === 1 || multi() ? pv : pv.includes('p') ? 'p' : 'r'; };
+    // ('n': none of them, the three buttons off, asked by Franco on 30/12/2026: « no forzar a que quede uno activo »)
+    const pvOf = (s) => { if (s && s.pv === 'n' && viewsOn()) return ''; const pv = s && viewsOn() && typeof s.pv === 'string' && /^[tpr]+$/.test(s.pv) ? s.pv : 't'; return pv.length === 1 || multi() ? pv : pv.includes('p') ? 'p' : 'r'; };
     const extraOn = (s) => { if (!s || !viewsOn()) return 0; const pv = pvOf(s); return (pv.includes('p') ? 1 : 0) + (pv.includes('r') ? 1 : 0); };
     // (room for several views at once: not on a small screen, where the window has its fixed place)
     // (a phone, upright or on its side: one view at a time)
@@ -693,10 +706,10 @@
       const s = sw();
       if (!s || !viewsOn()) return;
       let pv = pvOf(s);
-      if (!multi()) pv = v;
-      else if (pv.includes(v)) { if (pv.length > 1) pv = pv.replace(v, ''); }
+      if (!multi()) pv = pv === v ? '' : v;
+      else if (pv.includes(v)) pv = pv.replace(v, '');
       else pv = VIEWS.filter(k => pv.includes(k) || k === v).join('');
-      if (pv !== pvOf(s)) setView((q) => { q.pv = pv; q.t = 1; });
+      if (pv !== pvOf(s)) setView((q) => { q.pv = pv || 'n'; q.t = 1; });
     }
     /** The window of the plots of an electrotechnics sheet opened on a view (o.tr: the triangles of what), with or
      *  without curves; with nothing to show yet, the voltage and the current of the first source. */
@@ -1132,26 +1145,30 @@
           seg.appendChild(K(b, 'pm' + m));
         }
         prow.appendChild(seg);
-        const phi = el('label', 'sw-chk');
-        const cb = K(el('input'), 'pn'); cb.type = 'checkbox'; cb.checked = !s.pn; cb.disabled = s.pm === 't';
-        cb.addEventListener('change', () => setView((q) => { if (cb.checked) delete q.pn; else q.pn = 1; }));
-        phi.appendChild(cb); phi.appendChild(document.createTextNode(' ' + tp('ph_phi')));
-        prow.appendChild(phi);
         const M = app.pw ? phModel(s) : null;
         if (M && M.items.length) {
-          const rf = el('label', 'sw-chk');
-          rf.appendChild(document.createTextNode(tp('pv_ref') + ' '));
-          const sel = K(el('select', 'sw-key'), 'pr');
-          sel.appendChild(Object.assign(el('option', null, esc(tp('pv_ref_src'))), { value: '' }));
-          for (const it of M.items) if (it.rms > 1e-12) sel.appendChild(Object.assign(el('option', null, esc(String(it.name).replace(/_/g, ''))), { value: String(it.idx) }));
-          sel.value = M.ref == null ? '' : String(M.ref);
-          sel.title = tp('pv_ref_tip');
-          sel.addEventListener('change', () => setView((q) => { q.ys.forEach((y, k) => { if (sel.value !== '' && k === +sel.value) y.r = 1; else delete y.r; }); }));
-          rf.appendChild(sel);
-          prow.appendChild(rf);
           const sb = K(btn((spin.on ? '❚❚ ' : '▶ ') + esc(t('pv_spin')), () => spinSet(!spin.on), 'sw-log sw-spin' + (spin.on ? ' on' : '')), 'spin');
           sb.title = tp('pv_spin_tip'); sb.hidden = s.pm === 't';
           prow.appendChild(sb);
+        }
+        // (the angles: shown or not — the arcs φ and the angle of each phasor in the list — and, when they are, counted
+        // from what. Franco, 30/12/2026, of « Ángulos φ · 0° en »: « no se entiende »; his words are on the controls)
+        prow.appendChild(el('i', 'sw-brk'));
+        const phi = el('label', 'sw-chk');
+        const cb = K(el('input'), 'pn'); cb.type = 'checkbox'; cb.checked = !s.pn;
+        cb.addEventListener('change', () => setView((q) => { if (cb.checked) delete q.pn; else q.pn = 1; }));
+        phi.appendChild(cb); phi.appendChild(document.createTextNode(' ' + tp('pv_angles')));
+        phi.title = tp('pv_angles_tip');
+        prow.appendChild(phi);
+        if (M && M.items.length && !s.pn) {
+          const rf = el('span', 'sw-chk sw-ref');
+          rf.appendChild(document.createTextNode(tp('pv_ref') + ' '));
+          // (a menu of the app, not the list of the browser: the names keep their subscripts)
+          const cur = M.ref == null ? null : M.items.find((it) => it.idx === M.ref);
+          const rb = K(btn((cur ? sub(cur.name) : esc(tp('pv_ref_src'))) + ' <span class="sw-car">▾</span>', () => refMenu(rb), 'sw-refb'), 'pr');
+          rb.title = tp('pv_ref_tip');
+          rf.appendChild(rb);
+          prow.appendChild(rf);
         }
       }
       if (pv.includes('r') && ui.pw) {
@@ -1162,7 +1179,7 @@
         chip(esc(t('pv_tri_all')), cur === null, () => setView((q) => { delete q.tr; }), 'tr*').title = tp('pv_tri_all_tip');
         parts.forEach((p, k) => {
           if (p.src && (!k || !parts[k - 1].src)) trow.appendChild(el('i', 'sw-sep'));
-          chip(esc(p.name), Array.isArray(cur) && cur.includes(p.id), () => setView((q) => {
+          chip(sub(p.name), Array.isArray(cur) && cur.includes(p.id), () => setView((q) => {
             let a = Array.isArray(triOf(q)) ? triOf(q).slice() : [];
             // (the loads together, or the sources together: what is absorbed, or what is delivered)
             if (a.length && a.every(isSrc) !== p.src) a = [];
@@ -1176,6 +1193,23 @@
         pk.title = tp('tool_port_p_tip');
         trow.appendChild(pk);
         if (cur === 'ab') { const fb = K(btn('⇄ ' + esc(t('tri_flip')), () => ui.pw.flipAB(), 'sw-chip sw-ab'), 'trflip'); fb.title = tp('tri_ab_hint'); trow.appendChild(fb); }
+        // (A and B are taken away as they were put: Franco, 30/12/2026, « después no lo podemos limpiar »)
+        if (ab) { const xb = K(btn('✕ ' + esc(t('pv_ab_clear')), () => { const q = sw(); if (q && q.tr === 'ab') delete q.tr; app.clearThevenin(); if (app.saveTabs) app.saveTabs(); update(false); rearrange(); }, 'sw-chip sw-ab sw-abx'), 'trabx'); xb.title = tp('pv_ab_clear_tip'); trow.appendChild(xb); }
+        // which triangles: of the powers, of the impedances, or both (asked by Franco, 30/12/2026); one at least
+        trow.appendChild(el('i', 'sw-brk'));
+        const tk = s.tk === 'p' || s.tk === 'z' ? s.tk : '';
+        for (const [k, lab] of [['p', 'pv_tri_kp'], ['z', 'pv_tri_kz']]) {
+          const lb = el('label', 'sw-chk sw-kind');
+          const cb = K(el('input'), 'tk' + k); cb.type = 'checkbox'; cb.checked = !tk || tk === k;
+          cb.addEventListener('change', () => setView((q) => {
+            const was = q.tk === 'p' || q.tk === 'z' ? q.tk : '', other = k === 'p' ? 'z' : 'p';
+            if (cb.checked) delete q.tk;                 // (the one that was off comes back: both)
+            else if (!was) q.tk = other;                  // (both were on: the other alone)
+            else q.tk = other;                            // (the only one on, taken away: the other takes its place)
+          }));
+          lb.appendChild(cb); lb.appendChild(document.createTextNode(' ' + tp(lab)));
+          trow.appendChild(lb);
+        }
         // (several elements: what each one brings to P and to Q, drawn beside the legs when asked for)
         if (ui.pw.triBoxes(cur, false).many) {
           const lb = el('label', 'sw-chk sw-each');
@@ -1186,6 +1220,18 @@
           trow.appendChild(lb);
         }
       }
+    }
+    // the phasor the angles are counted from, chosen in a menu: the sources as they are, or one of the phasors
+    function refMenu(anchor) {
+      const s = sw();
+      if (!s || !app.pw) return;
+      const M = phModel(s);
+      if (!M) return;
+      const pick = (k) => () => { closeMenu(); setView((q) => { q.ys.forEach((y, j) => { if (k != null && j === k) y.r = 1; else delete y.r; }); }); };
+      menu.innerHTML = '';
+      menu.appendChild(btn(esc(tp('pv_ref_src')), pick(null), M.ref == null ? 'on' : ''));
+      for (const it of M.items) if (it.rms > 1e-12) menu.appendChild(btn(sub(it.name), pick(it.idx), M.ref === it.idx ? 'on' : ''));
+      placeMenu(anchor);
     }
     // the triangles of what: null (every load), ids of elements that are still there, or 'ab'
     function triOf(s) {
@@ -1212,12 +1258,16 @@
     // (drawn into a box aside and put in place only when it changed: a live refresh, 30 times a second while a
     // source varies, must not replace the item under the pointer between press and release; the handlers read
     // the sweep as it is when clicked)
+    let legHTML = '', segHTML = '';
     function renderLegend(cvs) {
       const out = legend;
       const legendBox = document.createElement('div'), segBox = document.createElement('span');
       fillLegend(legendBox, cvs, segBox);
-      if (legendBox.innerHTML !== out.innerHTML) out.replaceChildren(...legendBox.childNodes);
-      if (segBox.innerHTML !== useg.innerHTML) useg.replaceChildren(...segBox.childNodes);
+      // (compared with what was put, not with what is there: the grid of the signals has its width written on it
+      // afterwards, and a list that never looks the same is replaced at each refresh, its ✕ lost under the finger)
+      const h = legendBox.innerHTML, hs = segBox.innerHTML;
+      if (h !== legHTML || (h && !out.firstChild)) { out.replaceChildren(...legendBox.childNodes); legHTML = h; sigKey = ''; }
+      if (hs !== segHTML || (hs && !useg.firstChild)) { useg.replaceChildren(...segBox.childNodes); segHTML = hs; }
       legend.classList.toggle('sigs', viewsOn());
       sizeSignals();
     }
@@ -1266,8 +1316,8 @@
         // with a family the colours are the values of the family, the curves differ by their line
         // (the phasors: the RMS value and the angle of each, beside its name; a current is drawn dashed there)
         const pz = M ? M.items.find((q) => q.idx === j) : null;
-        const swatch = fam ? `<i class="sw ln${dashIdx(s, y)}" style="border-color:var(--fg)"></i>` : pz && pz.kind === 'I' ? `<i class="sw ln1" style="border-color:${yCol(y)}"></i>` : `<i class="sw" style="background:${yCol(y)}"></i>`;
-        const pzH = pz ? '<span class="sw-pz">' + esc(fmt(pz.rms, cvv.u)) + (pz.deg == null ? '' : ' ∠' + esc(C.fmtDeg(pz.deg))) + '</span>' : '';
+        const swatch = fam ? `<i class="sw ln${dashIdx(s, y)}" style="border-color:var(--fg)"></i>` : `<i class="sw" style="background:${yCol(y)}"></i>`;
+        const pzH = pz ? '<span class="sw-pz">' + esc(fmt(pz.rms, cvv.u)) + (pz.deg == null || s.pn ? '' : ' ∠' + esc(C.fmtDeg(pz.deg))) + '</span>' : '';
         const nm = el('span', 'sw-name', swatch + sub(cvv.name) + (von ? '' : (pzH ? ' ' : '') + pzH));
         if (M && cvv.u === 'A') nm.classList.add('cur');
         it.appendChild(nm);
@@ -1319,6 +1369,17 @@
     // a title that the buttons would cut takes the first row, with the buttons of the window; the tools go under it
     let rowsKey = '', headW = 0;
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const w = head.clientWidth; if (w) { headW = w; headRows(); } }).observe(head);
+    // (docked beside the circuit, the plots take what the header and the list of the signals leave of the column:
+    // when that list gains or loses a row, the plots are sized again — a row less left a blank under the window)
+    if (typeof ResizeObserver !== 'undefined') {
+      let lh = -1, raf = 0;
+      new ResizeObserver(() => {
+        const h = legend.offsetHeight + head.offsetHeight;
+        if (h === lh) return;
+        lh = h;
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (win.classList.contains('pinned') && ui.sizePinned && ui.sizePinned()) update(false); });
+      }).observe(legend);
+    }
     // (a button that comes or goes changes the room of the title)
     new MutationObserver(() => headRows()).observe(head, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
     function headRows() {
@@ -1389,7 +1450,7 @@
       timeB.classList.toggle('on', !!s.t); timeB.title = tp('sw_time_tip');
       const noT = viewsOn() && !pvOf(s).includes('t');
       tzIn.hidden = tzOut.hidden = !s.t || !span() || noT;
-      curB.hidden = noRoom(s) || noT;   // (the sweep, its input and its output together: a phone has no room for the reading)
+      curB.hidden = viewsOn() || noRoom(s) || noT;   // (the sweep, its input and its output together: a phone has no room for the reading)
       curB.title = tp('cur_tip');
       lvB.hidden = !s.t || !levelT() || noT;
       lvB.classList.toggle('on', levelsOn(s)); lvB.title = tp('sw_lv_tip');
@@ -1731,7 +1792,7 @@
       if (!app.pw) { DCS.pview.message(to, tp('pw_none')); return null; }
       const M = phModel(s);
       if (!M || !M.items.some(it => it.rms > 1e-12)) { DCS.pview.message(to, tp(s.ys.length ? 'pv_ph_none' : 'pv_empty_p')); return null; }
-      const d = DCS.pview.drawPhasors(to, M, { topo: s.pm === 't', phi: !s.pn, spin: spin.on && !on && s.pm !== 't' ? spin.a : null, tr: { circle: tp('pv_circle') } });
+      const d = DCS.pview.drawPhasors(to, M, { topo: s.pm === 't', phi: !s.pn, cos: !!C.wave.cos, spin: spin.on && !on && s.pm !== 't' ? spin.a : null, tr: { circle: tp('pv_circle'), div: tp('pv_div') } });
       if (!on) phDrawn = d;
       return M;
     }
@@ -1740,7 +1801,11 @@
       if (!s || !ui.pw) return false;
       const r = ui.pw.triBoxes(triOf(s), !!s.tb);
       if (r.err) { DCS.pview.message(to, r.err, r.warn); return false; }
-      DCS.pview.drawTriangles(to, r.boxes);
+      const kb = s.tk === 'p' || s.tk === 'z' ? r.boxes.filter((b) => b.k === s.tk) : r.boxes;
+      // (the one asked for is not there, a source has no triangle of impedances: said, rather than an empty box)
+      if (!kb.length) { DCS.pview.message(to, tp(s.tk === 'z' ? 'pv_tri_noz' : 'pv_tri_nop')); return false; }
+      DCS.pview.drawTriangles(to, kb);
+      if (to === rcv) rcv.dataset.kinds = kb.map((b) => b.k).join('');   // (for the checks of the screens)
       return true;
     }
     /* « Turn »: the phasors turn at ω, slowed down (a turn in six seconds), and a line on the curves marks the
@@ -1908,6 +1973,16 @@
       if (cursors.sync()) rearrange();
     }
     // (main: the plot the cursor is read on; the others have the same time axis)
+    // (the value of a curve at an instant of its page, between two of its points)
+    function curveAt(ts, ys, x) {
+      if (!ts || !ys || !ts.length) return null;
+      let a = 0, b = ts.length - 1;
+      if (x <= ts[0]) return isFinite(ys[0]) ? ys[0] : null;
+      if (x >= ts[b]) return isFinite(ys[b]) ? ys[b] : null;
+      while (b - a > 1) { const m = (a + b) >> 1; if (ts[m] <= x) a = m; else b = m; }
+      const v = ys[a] + (ys[b] - ys[a]) * (x - ts[a]) / Math.max(1e-300, ts[b] - ts[a]);
+      return isFinite(v) ? v : null;
+    }
     function drawTimeOn(tcv, axisU, main) {
       const s = sw(), sp = span(), col = DCS.render.colors();
       if (s && !s.ys.length && viewsOn()) { message(tcv, tp('pv_empty_t')); if (main) tspec = null; return; }
@@ -1940,6 +2015,9 @@
         const color = fam ? (act >= 0 ? DCS.iv.slot(act) : col.fg) : yCol(y);
         add(tdata.ys[j], { name: cvs[j].name, color, dash: fam ? DASHES[dashIdx(s, y)] : null, width: thinOf(y) ? 1.3 : 2 });
         if (isFinite(vals[j]) && app.instants()) points.push({ v: tnow, i: vals[j], small: true, color });
+        // (« Turn »: the point of the curve at the instant of the phasors, the same dot as on their axis: Franco,
+        // 30/12/2026, « así el usuario hace la conexión mental »)
+        if (spin.on && !ppane.hidden && !fam) { const v = curveAt(ts, tdata.ys[j], Math.min(spin.x, tdata.span)); if (v != null) points.push({ v: Math.min(spin.x, tdata.span), i: v, small: true, color, ring: true }); }
       });
       // (steady state, and every curve of this plot is in a part of the circuit that has none: said here, rather
       // than an empty plot)

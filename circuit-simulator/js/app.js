@@ -391,6 +391,8 @@
     setTimeout(() => { motorPass = true; try { app.circuitChanged(false); } finally { motorPass = false; } }, 0);
   }
   app.circuitChanged = function (live) {
+    // (an electrotechnics sheet: cosines, unless the circuit keeps the convention of the sine)
+    C.wave.cos = app.power() && !app.circuit.sinref;
     if (!motorPass) motorIter = 0;
     followWires(); keepGeo();
     if (app.digital()) return digitalChanged(live);
@@ -1518,7 +1520,21 @@
   // a new, empty digital sheet
   app.newDigitalTab = function () { app.newTab({ comps: [], wires: [], kind: 'digital' }, tabName('tab_name_d')); };
   // a new, empty electrotechnics sheet (the network of the last one, or 230/400 V · 50 Hz)
-  app.newPowerTab = function () { app.newTab({ comps: [], wires: [], kind: 'power', ac: lastNet() }, tabName('tab_name_p')); };
+  // (a new sheet takes the convention last chosen on this device: cosines by default)
+  const sinDef = () => (LS.get('dcs.sinref') === '1' ? { sinref: 1 } : {});
+  app.newPowerTab = function () { app.newTab(Object.assign({ comps: [], wires: [], kind: 'power', ac: lastNet() }, sinDef()), tabName('tab_name_p')); };
+  /** The convention of the phasors of an electrotechnics sheet: cosines (the phasor is the real part, by default) or
+   *  sines. Kept with the circuit; the choice is the one of the next new sheets on this device. */
+  app.phaseRef = () => (app.circuit && app.circuit.sinref ? 'sin' : 'cos');
+  app.setPhaseRef = function (v) {
+    const sin = v === 'sin';
+    LS.set('dcs.sinref', sin ? '1' : '0');
+    if (!app.power() || !!app.circuit.sinref === sin) return;
+    app.checkpoint();
+    if (sin) app.circuit.sinref = 1; else delete app.circuit.sinref;
+    app.sim.clear(); C.wave.t = 0;
+    app.commit();
+  };
   function lastNet() {
     if (app.power() && app.circuit.ac) return Object.assign({}, app.circuit.ac);
     try { const n = JSON.parse(LS.get('dcs.acnet') || 'null'); if (n && n.f > 0 && n.V > 0 && n.U > 0) return { f: +n.f, V: +n.V, U: +n.U }; } catch (e) { /* (none) */ }
@@ -1554,7 +1570,7 @@
     });
     if (best >= 0) { app.switchTab(best); return; }
     if (app.circuit.comps.length || app.circuit.wires.length) { if (kind === 'digital') app.newDigitalTab(); else if (kind === 'power') app.newPowerTab(); else app.newTab(); return; }
-    app.loadCircuit(kind === 'analog' ? { comps: [], wires: [] } : kind === 'power' ? { comps: [], wires: [], kind, ac: lastNet() } : { comps: [], wires: [], kind }, { checkpoint: true });
+    app.loadCircuit(kind === 'analog' ? { comps: [], wires: [] } : kind === 'power' ? Object.assign({ comps: [], wires: [], kind, ac: lastNet() }, sinDef()) : { comps: [], wires: [], kind }, { checkpoint: true });
     nameByKind();
     app.commit();
     app.ui.update(); app.requestRender();
@@ -1689,6 +1705,8 @@
       // the network of the sheet: frequency, phase and line voltages
       const n = circuit.ac || {}, ok = (x, lo, hi) => isFinite(x) && +x >= lo && +x <= hi;
       if (ok(n.f, 1, 1e4) && ok(n.V, 0.1, 1e6) && ok(n.U, 0.1, 1e6)) clean.ac = { f: +n.f, V: +n.V, U: +n.U };
+      // (the convention of the phasors: cosines unless said otherwise; kept with the circuit, asked by Franco)
+      if (circuit.sinref) clean.sinref = 1;
     }
     const kindOf = digital ? 'digital' : power ? 'power' : 'analog';
     for (const c of circuit.comps) {
@@ -1721,7 +1739,7 @@
         .map((y, k) => Object.assign(y.n ? { n: [Math.round(y.n[0]), Math.round(y.n[1])] } : isWi(y) ? Object.assign({ wi: y.wi.map(v => Math.round(v)), nm: /^W\d{1,2}$/.test(y.nm) ? y.nm : 'W' + (k + 1) }, y.q === 'p' ? { q: 'p' } : {}) : { id: String(y.id), q: y.q }, { c: isFinite(y.c) ? Math.abs(Math.round(y.c)) % 8 : k % 8 }));
       // the views of an electrotechnics sheet (js/sweep.js): which of them (t, p, r), the phasors chained or not, with
       // their arcs φ or not, the one that gives the reference of the angles, the triangles of what
-      const pv = pow && typeof sw.pv === 'string' && /^[tpr]{1,3}$/.test(sw.pv) ? sw.pv : '';
+      const pv = pow && typeof sw.pv === 'string' && /^([tpr]{1,3}|n)$/.test(sw.pv) ? sw.pv : '';   // ('n': none of the views)
       if (pv) { const k = sw.ys.findIndex(y => y && y.r); const y = k >= 0 && ys.find(o => (o.id && o.id === String(sw.ys[k].id) && o.q === sw.ys[k].q) || (o.n && Array.isArray(sw.ys[k].n) && o.n[0] === Math.round(sw.ys[k].n[0]) && o.n[1] === Math.round(sw.ys[k].n[1]))); if (y) y.r = 1; }
       const x = sw.x && ids.has(String(sw.x.id)) && typeof sw.x.key === 'string' && isFinite(sw.x.from) && isFinite(sw.x.to) ? { id: String(sw.x.id), key: sw.x.key, from: +sw.x.from, to: +sw.x.to, log: !!sw.x.log } : null;
       if (ys.length || pv) clean.sweep = { x: ys.length ? x : null, ys };
@@ -1730,6 +1748,7 @@
         if (sw.pm === 't') clean.sweep.pm = 't';
         if (sw.pn) clean.sweep.pn = 1;
         if (sw.tb) clean.sweep.tb = 1;
+        if (sw.tk === 'p' || sw.tk === 'z') clean.sweep.tk = sw.tk;   // (the triangle of the powers alone, or of the impedances)
         if (sw.tr === 'ab') clean.sweep.tr = 'ab';
         else if (Array.isArray(sw.tr)) { const a = sw.tr.map(String).filter(id => ids.has(id)).slice(0, 24); if (a.length) clean.sweep.tr = a; }
         if (sw.off) clean.sweep.off = 1;
@@ -1782,8 +1801,8 @@
     if (sw && !sw.off) {   // (a plot that is closed stays out of the link)
       const ix = (id) => app.circuit.comps.findIndex(c => c.id === id);
       o.s = { x: sw.x ? [ix(sw.x.id), sw.x.key, sw.x.from, sw.x.to, sw.x.log ? 1 : 0] : null, y: sw.ys.map(y => (y.n ? [y.n[0], y.n[1], y.c] : y.wi ? ['w'].concat(y.wi, [y.nm, y.c], y.q === 'p' ? [1] : []) : [ix(y.id), y.q, y.c])) };
-      // the views of an electrotechnics sheet: [which, 1 = chained, 1 = no arc φ, the curve of the reference, the triangles of what, 1 = the part of each element]
-      if (sw.pv) { const r = sw.ys.findIndex(y => y.r); o.s.v = [sw.pv, sw.pm === 't' ? 1 : 0, sw.pn ? 1 : 0, r, sw.tr === 'ab' ? 'ab' : Array.isArray(sw.tr) ? sw.tr.map(ix).filter(k => k >= 0) : 0, sw.tb ? 1 : 0]; }
+      // the views of an electrotechnics sheet: [which, 1 = chained, 1 = no arc φ, the curve of the reference, the triangles of what, 1 = the part of each element, 'p' | 'z' = one triangle only]
+      if (sw.pv) { const r = sw.ys.findIndex(y => y.r); o.s.v = [sw.pv, sw.pm === 't' ? 1 : 0, sw.pn ? 1 : 0, r, sw.tr === 'ab' ? 'ab' : Array.isArray(sw.tr) ? sw.tr.map(ix).filter(k => k >= 0) : 0, sw.tb ? 1 : 0, sw.tk === 'p' || sw.tk === 'z' ? sw.tk : 0]; }
       if (sw.f) o.s.f = [ix(sw.f.id), sw.f.key, sw.f.vals];
       if (sw.z !== undefined) o.s.z = sw.z === '' ? -1 : ix(sw.z);
       if (sw.t) o.s.t = 1;
@@ -1794,6 +1813,7 @@
     if (app.circuit.notes && app.circuit.notes.length) o.t = app.circuit.notes.map(n => [n.x, n.y, n.w, n.title, n.text].concat(n.open === false ? [0] : []));
     if (app.circuit.kind) { o.k = app.circuit.kind; if (app.circuit.radix) o.x = app.circuit.radix; if (app.circuit.chrono) o.h = 1; }
     if (app.circuit.ac) o.a = [app.circuit.ac.f, app.circuit.ac.V, app.circuit.ac.U];
+    if (app.circuit.sinref) o.j = 1;
     return JSON.stringify(o);
   }
   function expand(o) {
@@ -1817,6 +1837,7 @@
         if (v[3] >= 0 && out.sweep.ys[v[3]]) out.sweep.ys[v[3]].r = 1;
         if (v[4] === 'ab') out.sweep.tr = 'ab'; else if (Array.isArray(v[4])) out.sweep.tr = v[4].map(id).filter(x => x);
         if (v[5]) out.sweep.tb = 1;
+        if (v[6] === 'p' || v[6] === 'z') out.sweep.tk = v[6];
       }
     }
     if (o.m) out.sim = o.m;
@@ -1832,6 +1853,7 @@
     }
     if (o.k) { out.kind = o.k; if (o.x) out.radix = o.x; if (o.h) out.chrono = 1; }
     if (Array.isArray(o.a)) out.ac = { f: o.a[0], V: o.a[1], U: o.a[2] };
+    if (o.j) out.sinref = 1;
     return out;
   }
   async function streamBytes(bytes, stream) {

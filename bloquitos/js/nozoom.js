@@ -12,7 +12,11 @@
  * A page that is zoomed all the same (zoom set by the browser, an accessibility setting) is left alone, so that
  * the same two fingers can bring it back: see `zoomed`.
  *
- * The trackpad pinch and Ctrl + wheel on a computer are not touched. */
+ * On a computer, the pinch of a trackpad (which browsers send as a wheel with Ctrl) and Ctrl + wheel do not zoom
+ * the page either (asked by Franco, 30/12/2026: a page magnified that way shows a corner of the app, « queda
+ * horrible »): the diagram and the plots still get the event and zoom themselves. The way out of a zoomed page is
+ * kept (Ctrl + wheel towards smaller). The zoom of the keyboard and of the menu of the browser, which lays the
+ * page out again, is not touched. */
 (function () {
   'use strict';
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -24,4 +28,5 @@
   document.addEventListener('gesturestart', stop, { passive: false });
   document.addEventListener('gesturechange', stop, { passive: false });
   document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) stop(e); }, { passive: false, capture: true });
+  window.addEventListener('wheel', (e) => { if (e.ctrlKey && !(zoomed() && e.deltaY > 0) && e.cancelable) e.preventDefault(); }, { passive: false, capture: true });
 }());

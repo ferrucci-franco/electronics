@@ -443,6 +443,17 @@ html.layout-mobile .palette.own{scrollbar-width:none; padding-bottom:18px} html.
 @media (hover:hover){ .sbar:hover i{background:var(--accent)} }
 @media (pointer:coarse){ html.layout-mobile .palette.own{padding-bottom:13px} .sbar{height:6px} }
 .pal-wrap.off .sbar{display:none}
+/* the same up and down, for whatever scrolls (js/sbar.js): wide, with contrast, there as long as something is out
+   of sight (Franco, 30/12/2026: the browser's bar is « imperceptible » and « no debe desaparecer ») */
+.own-v{scrollbar-width:none} .own-v::-webkit-scrollbar{display:none}
+.sbar-host{position:relative}
+.sbar.v{bottom:auto; width:11px; border-radius:6px; z-index:7; box-shadow:inset 0 0 0 1px var(--border)}
+.sbar.v::before{inset:0 0 0 -7px}                                              /* (wider to catch, towards the inside only: nothing sticks out of the page) */
+.sbar.v i{left:0; width:100%; border-radius:6px; background:var(--scroll-thumb)}
+.sbar.v.drag i{background:var(--accent)}
+@media (pointer:coarse){ .sbar.v{width:6px} }
+.sw-legend.has-v, .sw-plots.has-v, .sw-eq.has-v, .q-list.has-v, .ex-pane.has-v, .rd-list.has-v{padding-right:16px}
+.plot-dock > .monitor.has-v{padding-right:18px}
 .pal-end{flex:none; display:flex; align-items:stretch; gap:4px; padding:6px 6px 6px 5px; border-left:1px solid var(--border)}
 .pal-end button{border:1px solid transparent; background:transparent; border-radius:10px; color:var(--fg); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:3px; padding:4px 6px; font-size:11px}
 .pal-find{flex-direction:column; min-width:52px}
@@ -894,8 +905,8 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .sw-vbox{position:relative; flex:1 1 0; min-height:0}
 /* (one under the other, not on a phone: each view keeps a height at which it can be read, js/sweep.js VMIN) */
 @media (min-width:700px) and (min-height:560px){
-  .swmon.pviews .sw-plots:not(.pv-row) > .sw-p, .swmon.pviews .sw-plots:not(.pv-row) > .sw-r{min-height:250px}
-  .swmon.pviews .sw-plots:not(.pv-row) > .sw-t{min-height:110px}
+  .swmon.pviews .sw-plots:not(.pv-row) > .sw-p, .swmon.pviews .sw-plots:not(.pv-row) > .sw-r{min-height:290px}
+  .swmon.pviews .sw-plots:not(.pv-row) > .sw-t{min-height:170px}
   .plot-bottom .plot-dock .swmon.pviews .sw-plots > .sw-pane{min-height:0}
 }
 .plot-bottom .plot-dock .sw-plots .sw-p, .plot-bottom .plot-dock .sw-plots .sw-r{flex-grow:1.2}
@@ -909,10 +920,22 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .plot-bottom .plot-dock .sw-plots.ts:not(.g3):not(.pv-row) > .sw-tstrip{grid-row:1; grid-column:1 / span var(--pv-nt, 1)}
 .plot-bottom .plot-dock .sw-plots.ts:not(.g3):not(.pv-row) > .sw-pane{grid-row:2}
 .swmon.pviews .mon-cv.sw-plots{min-height:150px}
+/* (views that do not fit one under the other, each at a height that can be read: their box scrolls, with its bar) */
+.swmon.pviews .sw-plots:not(.pv-row){overflow:hidden auto; overscroll-behavior:contain}
 .sw-popt, .sw-tri{display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:12.5px; padding:5px 6px 2px; flex:0 0 auto}
 .sw-popt[hidden], .sw-tri[hidden]{display:none}
 .sw-popt .seg, .sw-tri .seg{border-radius:8px}
 .sw-popt .seg button{padding:1px 9px; min-height:24px; font-size:12px}
+/* (every control of these two rows at one height: the two buttons of the phasors stood taller than the rest) */
+.swmon .sw-popt .seg button, .swmon .sw-popt .btn, .swmon .sw-tri .btn{box-sizing:border-box; height:26px; min-height:26px; padding:0 9px; font-size:12px; line-height:1}
+.sw-popt .sw-brk, .sw-tri .sw-brk{flex:0 0 100%; height:0; margin:0}
+.sw-refb{display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:var(--bg); color:var(--fg); border-radius:6px; font-weight:600; cursor:pointer}
+.sw-refb .sw-car{font-size:10px; color:var(--muted)}
+.sw-ref{cursor:default}
+.swmenu .btn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.sw-noview{flex:1 1 auto; display:flex; align-items:center; justify-content:center; text-align:center; padding:16px; color:var(--muted); font-size:13px; background:var(--bg); border-radius:8px; min-height:60px}
+.sw-noview[hidden]{display:none}
+.sw-chip.sw-abx{color:var(--muted)}
 .sw-chk{display:inline-flex; align-items:center; gap:4px; color:var(--muted); cursor:pointer; white-space:nowrap}
 .sw-chk input{margin:0; accent-color:var(--accent)}
 .sw-popt select{max-width:150px; border:1px solid var(--border); background-color:var(--bg); color:var(--fg); border-radius:6px; padding:2px 20px 2px 6px; font:inherit; font-size:12px; min-height:24px}
@@ -927,11 +950,10 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .sw-tri .sw-hint{flex:1 1 100%; color:var(--muted); font-size:12px}
 .sw-legend .sw-pz{margin-left:5px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap}
 @media (pointer:coarse){ .sw-chip, .sw-popt .seg button, .sw-popt .sw-spin, .sw-popt select{min-height:30px} }
-/* (a phone: the chips of the triangles in one row that scrolls, not three rows over the drawing) */
+@media (pointer:coarse){ .swmon .sw-popt .seg button, .swmon .sw-popt .btn, .swmon .sw-tri .btn{height:30px; min-height:30px} }
+/* (a phone: the options wrap on a second row as anywhere else; they were one row that scrolled sideways with no
+   bar, and what did not fit, the choice of the reference, could not be found) */
 @media (max-width:699px), (max-height:559px){
-  .sw-tri, .sw-popt{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; flex:0 0 auto}
-  .sw-tri::-webkit-scrollbar, .sw-popt::-webkit-scrollbar{display:none}
-  .sw-tri > *, .sw-popt > *{flex:0 0 auto}
   /* (one view at a time here: the button above already says « Phasors », the room is for the options) */
   .sw-popt > .sw-vt{display:none}
   /* (many phasors: their list keeps to two rows and a half and scrolls, the room is for the drawing) */
@@ -952,7 +974,11 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .btn.sw-eqb{font-family:Georgia, 'Times New Roman', serif; font-weight:600}
 .btn.sw-eqb i{font-style:italic}
 .btn.sw-eqb.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
-.btn.sw-lvb{font-family:Georgia, 'Times New Roman', serif; font-weight:600; font-style:italic}
+.btn.sw-lvb{display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600}
+.btn.sw-lvb svg{flex:0 0 auto; width:19px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; opacity:.8}
+.btn.sw-lvb svg .lv{stroke-width:2.2; opacity:1}
+.btn.sw-lvb .sw-lvt:empty{display:none}
+@media (max-width:699px), (max-height:559px){ .swmon:not(.pviews) .btn.sw-lvb .sw-lvt{display:none} }
 .btn.sw-lvb.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
 .eq-card .eqn + .eqn{margin-top:8px; padding-top:8px; border-top:1px dashed var(--border)}
 .eq-card .eq-f{font-size:14px}

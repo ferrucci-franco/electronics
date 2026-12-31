@@ -3,7 +3,8 @@
  *
  *  - The phasor diagram (Fresnel). There is one list of quantities, that of the plot: each voltage and each current
  *    plotted against time is drawn here as the phasor of its fundamental, in the colour of its curve (RMS values,
- *    referred to a sine, as everywhere in power.js). Voltages solid, currents dashed, each to their own scale.
+ *    referred to the wave of the sources, as everywhere in power.js). All in solid lines: a voltage has a full head,
+ *    a current a hollow one; each to their own scale.
  *    Two ways to draw: every phasor from the origin, or the voltages chained (each one between the potentials of
  *    its two nodes: the voltages of a loop close up, the star point of an unbalanced load leaves the neutral).
  *    The arc φ between the voltage and the current of one element. The angles from the sources as they are, or
@@ -34,6 +35,13 @@
     return (m <= 1.0001 ? 1 : m <= 2.0001 ? 2 : m <= 2.5001 ? 2.5 : m <= 5.0001 ? 5 : 10) * e;
   }
 
+  // (the circle of the diagram: finer steps, so that the longest phasor always reaches well out)
+  function niceC(x) {
+    if (!(x > 0) || !isFinite(x)) return 1;
+    const e = Math.pow(10, Math.floor(Math.log10(x))), m = x / e;
+    for (const q of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (m <= q * 1.0001) return q * e;
+    return 10 * e;
+  }
   function begin(cv) {
     const dpr = cv.paper || Math.min(3, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
     if (!W || !H) return null;
@@ -68,16 +76,17 @@
     for (const ln of lines) { if (ln !== null) ctx.fillText(ln, W / 2, y); y += ln === null ? 7 : lh; }
   }
   const line = (ctx, x0, y0, x1, y1) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
-  // an arrow from (x0, y0) to (x1, y1): its line (dashed or not) and its head
-  function arrow(ctx, x0, y0, x1, y1, color, width, dash) {
+  // an arrow from (x0, y0) to (x1, y1): its line, always solid (Franco, 30/12/2026: « no usar líneas de trazo,
+  // nunca »), and its head; open: a hollow head (a current, beside the full head of a voltage), bg its inside
+  function arrow(ctx, x0, y0, x1, y1, color, width, open, bg) {
     const L = Math.hypot(x1 - x0, y1 - y0);
     if (L < 1.5) return;
-    const ux = (x1 - x0) / L, uy = (y1 - y0) / L, hl = Math.min(L, 5.5 + 2 * width), hw = hl * 0.42;
+    const ux = (x1 - x0) / L, uy = (y1 - y0) / L, hl = Math.min(L, (open ? 7.5 : 5.5) + 2 * width), hw = hl * (open ? 0.48 : 0.42);
     ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width; ctx.lineCap = 'butt';
-    ctx.setLineDash(dash || []);
-    line(ctx, x0, y0, x1 - ux * hl * 0.8, y1 - uy * hl * 0.8);
     ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - ux * hl - uy * hw, y1 - uy * hl + ux * hw); ctx.lineTo(x1 - ux * hl + uy * hw, y1 - uy * hl - ux * hw); ctx.closePath(); ctx.fill();
+    line(ctx, x0, y0, x1 - ux * hl * (open ? 1 : 0.8), y1 - uy * hl * (open ? 1 : 0.8));
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - ux * hl - uy * hw, y1 - uy * hl + ux * hw); ctx.lineTo(x1 - ux * hl + uy * hw, y1 - uy * hl - ux * hw); ctx.closePath();
+    if (open) { ctx.fillStyle = bg || '#fff'; ctx.fill(); ctx.lineWidth = Math.min(width, 1.6); ctx.lineJoin = 'miter'; ctx.stroke(); } else ctx.fill();
   }
   // an arc of circle from the angle a0 to a0 + d (radians, counter-clockwise positive, y up), as a broken line
   function arcLine(ctx, cx, cy, r, a0, d) {
@@ -154,7 +163,14 @@
     // the scales: the circle is a round value, for the voltages and for the currents (a little shorter, under them)
     const vmax = Math.max(0, ...vs.map((it) => (topo && it.a ? Math.max(mag(it.a), mag(it.b), it.rms) : it.rms)));
     const imax = Math.max(0, ...is.map((it) => it.rms));
-    const Rv = nice(vmax), Ri = nice(imax / (vs.length ? 0.8 : 1));
+    const Rv = (topo ? nice : niceC)(vmax);
+    let Ri = (topo ? nice : niceC)(imax / (vs.length ? 0.8 : 1));
+    // (a current whose tip would fall on the tip of a voltage, a resistor has both along one line: the currents
+    // are drawn one step shorter, so that the two heads are seen)
+    if (!topo) for (let n = 0; n < 3; n++) {
+      if (!is.some((i) => vs.some((v) => Math.hypot(i.z.re / Ri - v.z.re / Rv, i.z.im / Ri - v.z.im / Rv) < 0.1))) break;
+      Ri = niceC(Ri * 1.05);
+    }
     const segs = shown.map((it) => {
       const k = it.kind === 'V' ? 1 / Rv : 1 / Ri, ch = topo && it.kind === 'V' && it.a;
       const from = ch ? turn(it.b) : { re: 0, im: 0 }, to = ch ? turn(it.a) : turn(it.z);
@@ -162,7 +178,7 @@
     });
     // (the currents under the voltages)
     segs.sort((p, q) => (p.it.kind === 'I' ? 0 : 1) - (q.it.kind === 'I' ? 0 : 1));
-    const PADX = 34, PADT = 22, PADB = 30;
+    const PADX = 34, PADT = 20, PADB = 26;
     let x0 = -1, x1 = 1, y0 = -1, y1 = 1;
     if (topo) {
       x0 = x1 = y0 = y1 = 0;
@@ -170,6 +186,13 @@
       const sp = Math.max(x1 - x0, y1 - y0, 1e-9) * 0.06;
       x0 -= sp; x1 += sp; y0 -= sp; y1 += sp;
     }
+    // (chained: the axes are graduated, one division is a round voltage and, the currents drawn a little shorter
+    // for that, a round current)
+    let div = 0, divV = 0, divI = 0;
+    if (topo && vs.length) {
+      divV = nice(0.2 * Math.max(x1 - x0, y1 - y0) * Rv * 0.999); div = divV / Rv;
+      if (is.length) { divI = nice(div * Ri * 0.999); const f = div * Ri / divI; for (const s of segs) if (s.it.kind === 'I') { s.x0 *= f; s.y0 *= f; s.x1 *= f; s.y1 *= f; } }
+    } else if (topo && is.length) { divI = nice(0.2 * Math.max(x1 - x0, y1 - y0) * Ri * 0.999); div = divI / Ri; }
     const k = Math.max(1, Math.min((W - 2 * PADX) / (x1 - x0), (H - PADT - PADB) / (y1 - y0)));
     const ox = W / 2 - (x0 + x1) / 2 * k, oy = (PADT + H - PADB) / 2 + (y0 + y1) / 2 * k;
     const X = (x) => ox + x * k, Y = (y) => oy - y * k;
@@ -180,7 +203,15 @@
       for (const r of [1, 0.5]) { ctx.beginPath(); ctx.arc(X(0), Y(0), r * k, 0, 2 * Math.PI); ctx.stroke(); }
       for (let d = 0; d < 360; d += 30) { const a = d / DEG; line(ctx, X(0) + (k - 4) * Math.cos(a), Y(0) - (k - 4) * Math.sin(a), X(0) + (k + 4) * Math.cos(a), Y(0) - (k + 4) * Math.sin(a)); }
       line(ctx, X(0) - k - 8, Y(0), X(0) + k + 8, Y(0)); line(ctx, X(0), Y(0) - k - 8, X(0), Y(0) + k + 8);
-    } else { line(ctx, 6, Y(0), W - 6, Y(0)); line(ctx, X(0), PADT - 12, X(0), H - PADB + 10); }
+    } else {
+      line(ctx, 6, Y(0), W - 6, Y(0)); line(ctx, X(0), PADT - 12, X(0), H - PADB + 10);
+      // (a mark at each division, on both axes)
+      const d = div * k;
+      if (d >= 12) {
+        for (let n = 1; X(0) + n * d < W - 8 || X(0) - n * d > 8; n++) for (const x of [X(0) + n * d, X(0) - n * d]) if (x > 8 && x < W - 8) line(ctx, x, Y(0) - 3.5, x, Y(0) + 3.5);
+        for (let n = 1; Y(0) + n * d < H - PADB + 8 || Y(0) - n * d > PADT - 10; n++) for (const y of [Y(0) + n * d, Y(0) - n * d]) if (y > PADT - 10 && y < H - PADB + 8) line(ctx, X(0) - 3.5, y, X(0) + 3.5, y);
+      }
+    }
     ctx.globalAlpha = 1;
     // the arcs φ, between the voltage and the current of one element (from the origin only)
     const arcs = [];
@@ -201,13 +232,16 @@
         j++;
       }
     }
-    // « Turn »: the height of each phasor is the value of its curve at that instant (a dot on the vertical axis)
+    // « Turn »: the value of each curve at that instant is the projection of its phasor (a dot on the horizontal
+    // axis, the real part, when the sheet counts from a cosine; on the vertical axis when it counts from a sine)
     if (o.spin != null && !topo) {
       for (const s of segs) {
-        ctx.strokeStyle = s.it.color; ctx.globalAlpha = 0.45; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
-        line(ctx, X(s.x1), Y(s.y1), X(0), Y(s.y1));
-        ctx.setLineDash([]); ctx.globalAlpha = 1;
-        ctx.fillStyle = s.it.color; ctx.beginPath(); ctx.arc(X(0), Y(s.y1), 3.2, 0, 2 * Math.PI); ctx.fill();
+        const px = o.cos ? X(s.x1) : X(0), py = o.cos ? Y(0) : Y(s.y1);
+        ctx.strokeStyle = s.it.color; ctx.globalAlpha = 0.4; ctx.lineWidth = 1;
+        line(ctx, X(s.x1), Y(s.y1), px, py);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = s.it.color; ctx.beginPath(); ctx.arc(px, py, 4, 0, 2 * Math.PI); ctx.fill();
+        ctx.strokeStyle = col.bg; ctx.lineWidth = 1; ctx.stroke();
       }
     }
     // the vectors, then their names at their tips (pushed along when two would meet)
@@ -217,15 +251,35 @@
     { const ch = segs.filter((s) => topo && s.it.kind === 'V' && s.it.a); if (ch.length) { cx = 0; cy = 0; for (const s of ch) { cx += (X(s.x0) + X(s.x1)) / 2 / ch.length; cy += (Y(s.y0) + Y(s.y1)) / 2 / ch.length; } } }
     for (const s of segs) {
       const it = s.it, wd = it.thin ? 1.5 : 2.4;
-      arrow(ctx, X(s.x0), Y(s.y0), X(s.x1), Y(s.y1), it.color, wd, it.kind === 'I' ? (it.thin ? [3, 3] : [6, 3.5]) : null);
+      arrow(ctx, X(s.x0), Y(s.y0), X(s.x1), Y(s.y1), it.color, wd, it.kind === 'I', col.bg);
       hits.push({ idx: it.idx, x: X(s.x1), y: Y(s.y1), x0: X(s.x0), y0: Y(s.y0) });
     }
-    for (const s of segs) {
+    // (points along every vector: a name is not written over one, Franco's captures of 30/12/2026 had the name of
+    // one phasor on the arrow of another that lies along it)
+    const along = [];
+    segs.forEach((s, n) => { const L = Math.hypot(s.x1 - s.x0, s.y1 - s.y0) * k, m = Math.max(2, Math.ceil(L / 6)); for (let j = 0; j <= m; j++) along.push([X(s.x0 + (s.x1 - s.x0) * j / m), Y(s.y0 + (s.y1 - s.y0) * j / m), n]); });
+    // (the voltages first, the longest first: they keep the place at their tip)
+    const order = segs.map((s, n) => n).sort((a, b) => (segs[a].it.kind === 'I' ? 1 : 0) - (segs[b].it.kind === 'I' ? 1 : 0) || Math.hypot(segs[b].x1 - segs[b].x0, segs[b].y1 - segs[b].y0) - Math.hypot(segs[a].x1 - segs[a].x0, segs[a].y1 - segs[a].y0));
+    // (phasors of one kind that lie exactly on one another, the currents of a series circuit: one name for them
+    // all, « a = b = c », each part in its colour, in place of names scattered round one tip)
+    const same = (p, q) => p.it.kind === q.it.kind && Math.hypot(p.x1 - q.x1, p.y1 - q.y1) * k < 2 && Math.hypot(p.x0 - q.x0, p.y0 - q.y0) * k < 2;
+    const lead = [], group = {};
+    for (const n of order) { const g = lead.find((m) => same(segs[m], segs[n])); if (g == null) { lead.push(n); group[n] = [n]; } else group[g].push(n); }
+    const EQ = ' = ';
+    for (const n of lead) {
+      const s = segs[n];
       const it = s.it, L = Math.hypot(s.x1 - s.x0, s.y1 - s.y0) * k;
       if (L < 1.5) continue;
       const ux = (s.x1 - s.x0) * k / L, uy = -(s.y1 - s.y0) * k / L;
-      const wdt = DCS.iv.subText(ctx, it.label, 0, 0, 'left', 12, 600, false);
-      const free = () => !placed.some((p) => Math.abs(p[0] - px) < (p[2] + wdt) / 2 + 3 && Math.abs(p[1] - py) < 13);
+      const mem = group[n].map((m) => segs[m].it).sort((a, b) => a.idx - b.idx);
+      ctx.font = '600 12px ' + FONT;
+      const eqW = mem.length > 1 ? ctx.measureText(EQ).width : 0;
+      const wds = mem.map((m) => DCS.iv.subText(ctx, m.label, 0, 0, 'left', 12, 600, false));
+      const wdt = wds.reduce((a, b) => a + b, 0) + eqW * (mem.length - 1);
+      const bad = () => (placed.some((p) => Math.abs(p[0] - px) < (p[2] + wdt) / 2 + 4 && Math.abs(p[1] - py) < 15) ? 4 : 0)
+        + (along.some((q) => Math.abs(q[0] - px) < wdt / 2 + 3 && Math.abs(q[1] - py) < 9) ? 2 : 0)
+        + (px < wdt / 2 + 3 || px > W - wdt / 2 - 3 || py < 9 || py > H - PADB + 6 ? 1 : 0);
+      const free = () => !bad();
       let off = 9 + wdt * Math.abs(ux) / 2 + 3, px, py;
       if (topo && it.kind === 'V' && it.a) {
         // (chained: the name beside the middle of the vector, on the side away from the middle of the figure)
@@ -233,15 +287,29 @@
         let nx = -uy, ny = ux;
         if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }
         for (let d = 0; d < 5; d++) { px = mx + nx * (9 + wdt * Math.abs(nx) / 2 + d * 9); py = my + ny * (11 + d * 9) - 4; if (free()) break; }
-      } else for (let tries = 0; tries < 7; tries++) {
-        px = X(s.x1) + ux * off; py = Y(s.y1) + uy * (off - wdt * Math.abs(ux) / 2 + 4);
-        if (free()) break;
-        off += 9;
+      } else {
+        // (past the tip; if that place is taken, on one side of the tip or the other, then further out)
+        let best = null;
+        const nx = -uy, ny = ux, tx = X(s.x1), ty = Y(s.y1);
+        search:
+        for (let d = 0; d < 5; d++) for (const side of [0, 1, -1, 2, -2]) {
+          const o2 = off + d * 10, sh = side * 15;
+          px = tx + ux * o2 + nx * sh * (1 + wdt * Math.abs(nx) / 40); py = ty + uy * (o2 - wdt * Math.abs(ux) / 2 + 4) + ny * sh;
+          const b = bad() * 100 + d * 3 + Math.abs(side);
+          if (!best || b < best[0]) best = [b, px, py];
+          if (b < 100) break search;
+        }
+        px = best[1]; py = best[2];
       }
       px = Math.max(wdt / 2 + 3, Math.min(W - wdt / 2 - 3, px)); py = Math.max(9, Math.min(H - 8, py));
       placed.push([px, py, wdt]);
-      ctx.fillStyle = it.color;
-      DCS.iv.subText(ctx, it.label, px, py + 4, 'center', 12, 600);
+      let lx = px - wdt / 2;
+      mem.forEach((m, j) => {
+        if (j) { text(ctx, EQ, lx, py, col.muted, 12, 'left', 600); lx += eqW; }
+        ctx.fillStyle = m.color;
+        DCS.iv.subText(ctx, m.label, lx, py + 4, 'left', 12, 600);
+        lx += wds[j];
+      });
     }
     // (the angles of the axes, where no name is written)
     if (!topo && k > 70 && !spin) {
@@ -264,19 +332,17 @@
         text(ctx, s, 22, H - 12, col.muted, 11, 'left');
       }
     } else {
-      let x = 10;
-      const bar = (val, unit, dash) => {
-        if (!(val > 0)) return;
-        const b = nice(0.25 * (x1 - x0) * val * 0.999) , L = b / val * k;
-        ctx.strokeStyle = col.muted; ctx.lineWidth = 2; ctx.setLineDash(dash || []);
-        line(ctx, x, H - 12, x + L, H - 12); ctx.setLineDash([]);
-        text(ctx, fmt(b, unit), x + L + 5, H - 12, col.muted, 11, 'left');
-        x += L + 12 + ctx.measureText(fmt(b, unit)).width + 8;
-      };
-      if (vs.length) bar(Rv, 'V');
-      if (is.length) bar(Ri, 'A', [6, 3.5]);
+      // (what a division of the axes stands for, said in words as the circle is: no bar lying in a corner)
+      const parts = [];
+      if (divV) parts.push(fmt(divV, 'V'));
+      if (divI) parts.push(fmt(divI, 'A'));
+      if (parts.length && div * k >= 12) {
+        ctx.strokeStyle = col.muted; ctx.lineWidth = 1;
+        line(ctx, 8, H - 12, 18, H - 12); line(ctx, 8, H - 15.5, 8, H - 8.5); line(ctx, 18, H - 15.5, 18, H - 8.5);
+        text(ctx, (o.tr && o.tr.div ? o.tr.div + ' ' : '') + parts.join(' · '), 24, H - 12, col.muted, 11, 'left');
+      }
     }
-    return { hits, arcs, Rv, Ri, k, ox, oy };
+    return { hits, arcs, Rv, Ri, k, ox, oy, divV, divI };
   }
 
   /* ---------- the triangles: right triangles drawn to scale ---------- */
@@ -384,7 +450,7 @@
     ctx.globalAlpha = 0.85;
     for (const q of hx) arrow(ctx, X(q.a), rowY(q.row), X(q.b), rowY(q.row), T.xc, 1.4);
     for (const q of vy) arrow(ctx, colX(q.row), Y(q.a), colX(q.row), Y(q.b), T.yc, 1.4);
-    ctx.globalAlpha = 0.35; ctx.strokeStyle = col.muted; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = col.muted; ctx.lineWidth = 1;
     if (vy.length) { const e = vy[vy.length - 1]; line(ctx, ax, Y(e.b), colX(e.row), Y(e.b)); line(ctx, ax, oy, colX(0), oy); for (let j = 1; j < vy.length; j++) if (vy[j].row !== vy[j - 1].row) line(ctx, colX(vy[j - 1].row), Y(vy[j].a), colX(vy[j].row), Y(vy[j].a)); }
     if (hx.length) { const e = hx[hx.length - 1]; line(ctx, X(e.b), oy, X(e.b), rowY(e.row)); line(ctx, ox, oy, ox, rowY(0)); for (let j = 1; j < hx.length; j++) if (hx[j].row !== hx[j - 1].row) line(ctx, X(hx[j].a), rowY(hx[j - 1].row), X(hx[j].a), rowY(hx[j].row)); }
     ctx.setLineDash([]); ctx.globalAlpha = 1;

@@ -16,8 +16,9 @@
  *   distortion         THD = √(X² − X₁²)/X₁, and the harmonics 1…25
  *   impedance          Z = V₁/I₁ = R + jX = |Z|∠φ
  *
- * Phasors are RMS and referred to a sine: x(t) = √2·X·sin(ωt + φ), so that a source of phase 0° has the angle
- * 0°. Every angle is in degrees. The waveforms are first resampled on a uniform grid of the period (the steps of
+ * Phasors are RMS and referred to the wave of the sources, so that a source of phase 0° has the angle 0°: a
+ * cosine, x(t) = √2·X·cos(ωt + φ), on a sheet whose sources are cosines (the convention by default, C.wave.cos),
+ * a sine otherwise. Every angle is in degrees. The waveforms are first resampled on a uniform grid of the period (the steps of
  * the integration are not uniform): RMS values, powers and the DFT all come from the same samples, so that a
  * linear circuit gives D = 0 to many digits (D is the square root of a difference: any inconsistency between S,
  * P and Q₁ would show up enlarged).
@@ -57,7 +58,9 @@
   const rms = (x) => { let s = 0; for (let k = 0; k < x.length; k++) s += x[k] * x[k]; return x.length ? Math.sqrt(s / x.length) : 0; };
   const meanProd = (a, b) => { let s = 0; for (let k = 0; k < a.length; k++) s += a[k] * b[k]; return a.length ? s / a.length : 0; };
 
-  /* Harmonic h of a period of uniform samples: its RMS phasor { re, im, X (RMS), ph (deg) }, sine reference. */
+  /* Harmonic h of a period of uniform samples: its RMS phasor { re, im, X (RMS), ph (deg) }. The angle is counted
+   * from a sine, x = √2·X·sin(hωt + φ), or from a cosine on a sheet whose sources are cosines (C.wave.cos: the
+   * phasor is then the one whose real part, turning, is the curve). */
   function harmonic(x, h) {
     const N = x.length;
     let c = 0, s = 0;
@@ -65,7 +68,8 @@
     for (let k = 0; k < N; k++) { c += x[k] * Math.cos(w * k); s += x[k] * Math.sin(w * k); }
     // x(t) ⊃ a·cos(hωt) + b·sin(hωt) with a = 2c/N, b = 2s/N; = A·sin(hωt + φ) with A = √(a²+b²), φ = atan2(a, b)
     const a = 2 * c / N, b = 2 * s / N;
-    const X = Math.hypot(a, b) / Math.SQRT2, ph = X > 0 ? Math.atan2(a, b) * DEG : 0;
+    const D = root.DCS, cosRef = !!(D && D.comp && D.comp.wave && D.comp.wave.cos);
+    const X = Math.hypot(a, b) / Math.SQRT2, ph = X > 0 ? (cosRef ? Math.atan2(-b, a) : Math.atan2(a, b)) * DEG : 0;
     return { X, ph, re: X * Math.cos(ph / DEG), im: X * Math.sin(ph / DEG) };
   }
   function harmonics(x, nh) {

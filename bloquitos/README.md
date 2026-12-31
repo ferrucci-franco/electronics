@@ -58,7 +58,7 @@ los tests.
 | `js/reader.js` | Lectura de un esquema que no escribió la app (a mano o por una IA): completa lo omitido, deja de lado lo que no entiende y lo dice |
 | `llms.txt`, `tools/llms.js`, `tools/llms.template.md` | Guía para asistentes de IA, publicada junto a la app; es lo que copia el botón IA de la barra (ventana «Usar su IA con Bloquitos», en `js/app.js`). **Se genera**: `node tools/llms.js` después de cambiar un bloque (`tests/llms.test.js` falla si no está al día) |
 | `tools/check.js` | Verifica un esquema con el código de la app y da su enlace: `node tools/check.js esquema.json` |
-| `js/nozoom.js` | En pantalla táctil, dos dedos (o un doble toque) nunca hacen zoom de la página entera; siguen haciendo zoom del esquema y de los tracés |
+| `js/nozoom.js` | En pantalla táctil, dos dedos (o un doble toque) nunca hacen zoom de la página entera; siguen haciendo zoom del esquema y de los tracés. En una computadora, el pellizco del trackpad y Ctrl + rueda tampoco amplían la página (pedido de Franco del 30/12/2026 para el simulador de circuitos, que comparte este archivo); el zoom del teclado y del menú del navegador no se toca |
 | `tools/stamp.js` | Escribe la versión (commit) en la copia publicada: lo llama `deploy-pages.yml`; el código del repo no lleva versión |
 
 Agregar un bloque: su entrada en `DEFS` y en `PALETTE` (`js/blocks.js`), su dibujo en `symbol` (`js/draw.js`),

@@ -218,7 +218,7 @@
           const Vph = (+pr.U || 0) / Math.sqrt(3), sg = pr.seq === 'inv' ? -1 : 1, w = 2 * Math.PI * C.waveFreq(c);
           // (Δ: the phase of V₁ is that of the star equivalent, as for Y: the line voltages lead it by 30°)
           for (let k = 0; k < 3; k++) {
-            const phk = ((+pr.ph || 0) - sg * 120 * k) * Math.PI / 180, id = c.id + '#' + k;
+            const phk = ((+pr.ph || 0) - sg * 120 * k + (C.wave.cos ? 90 : 0)) * Math.PI / 180, id = c.id + '#' + k;
             const at = (t) => Math.SQRT2 * Vph * Math.sin(w * (t === undefined ? C.wave.t : t) + phk);
             elements.push({ type: 'V', id, n: [n[k], s], V: at(), at, T: 1 / C.waveFreq(c), edges: null });
             b.ids.push(id);

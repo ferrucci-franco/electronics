@@ -26,8 +26,10 @@
 
   // categorical slots (reference palette), light and dark steps
   const SLOTS = {
-    light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
-    dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767']
+    // (the first ones as far apart as colours get: blue, red, green, violet; then amber, cyan, magenta, brown.
+    // Franco, 30/12/2026: « comenzar con colores más distintivos » — there were two greens and an orange beside a red)
+    light: ['#2a78d6', '#dc3b3b', '#12996a', '#8a4fd6', '#d97a00', '#0891b2', '#d0409a', '#8a5a2b'],
+    dark: ['#4a93ee', '#f06a66', '#22b37d', '#a98bfa', '#e09a1a', '#2cc3dd', '#e86bb8', '#c08a55']
   };
   const slot = (k) => SLOTS[document.documentElement.classList.contains('dark') ? 'dark' : 'light'][k % 8];
 
@@ -517,13 +519,16 @@
     }
     // load lines
     ctx.setLineDash([6, 4]); ctx.strokeStyle = col.muted; ctx.lineWidth = 1.6;
+    const lvLab = [];   // (written after the curves, so that no curve runs over them)
     const lab = [];   // (the labels of the level lines: { y, x0 } of those written, so that they do not overlap)
     for (const ln of spec.lines) {
       // (thin: a cursor or a guide, not a load line)
-      if (ln.thin) { ctx.setLineDash([3, 3]); ctx.lineWidth = 1; ctx.globalAlpha = 0.75; } else { ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6; ctx.globalAlpha = 1; }
+      // (solid: Franco, 30/12/2026, « no usar líneas de trazo, nunca »; only a load line stays dashed, it is a
+      // construction over the curve it crosses)
+      if (ln.thin) { ctx.setLineDash([]); ctx.lineWidth = 1; ctx.globalAlpha = 0.55; } else { ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6; ctx.globalAlpha = 1; }
       // (a level of a curve, its mean or its RMS value: in the colour of the curve, its label at the right end)
       ctx.strokeStyle = ln.color || col.muted;
-      if (ln.level) { ctx.setLineDash([7, 4]); ctx.lineWidth = 1.3; ctx.globalAlpha = 0.9; }
+      if (ln.level) { ctx.setLineDash([]); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.6; }
       ctx.beginPath();
       if (ln.pts) ln.pts.forEach(([v, i], k) => { if (k) ctx.lineTo(X(v), Y(i)); else ctx.moveTo(X(v), Y(i)); });
       else if (ln.p1) {
@@ -535,18 +540,18 @@
       else if (ln.vt !== undefined) { ctx.moveTo(X(ln.vt), T); ctx.lineTo(X(ln.vt), H - B); }
       else { ctx.moveTo(X(w.v0), Y((ln.v - w.v0) / ln.r)); ctx.lineTo(X(w.v1), Y((ln.v - w.v1) / ln.r)); }
       ctx.stroke();
-      if (ln.label && ln.hz !== undefined) {
+      if (ln.label && ln.hz !== undefined) lvLab.push(() => {
         ctx.save(); ctx.setLineDash([]); ctx.globalAlpha = 1;
         ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
         const y = Y(ln.hz) - 2, tw = ctx.measureText(ln.label).width;
         let x = W - R - 6;
         for (const q of lab) if (Math.abs(q.y - y) < 13 && x > q.x0 - 8) x = q.x0 - 8;
         // (a halo of the background, so that the label reads over the curves)
-        ctx.lineWidth = 3; ctx.strokeStyle = col.bg; ctx.lineJoin = 'round'; ctx.strokeText(ln.label, x, y);
+        ctx.lineWidth = 4; ctx.strokeStyle = col.bg; ctx.lineJoin = 'round'; ctx.strokeText(ln.label, x, y);
         ctx.fillStyle = ln.color || col.muted; ctx.fillText(ln.label, x, y);
         lab.push({ y, x0: x - tw });
         ctx.restore();
-      }
+      });
     }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
     // curves
@@ -604,6 +609,7 @@
       subText(ctx, sr.name, x - 1, y, 'right', 11.5, 600);
       ctx.globalAlpha = 1;
     }
+    for (const f of lvLab) f();
     // operating points (2px surface ring around each marker)
     for (const p of spec.points) {
       const x = X(p.v), y = Y(p.i), r = p.small ? 4.5 : 6.5;
@@ -686,8 +692,8 @@
       }
       if (best) {
         const x = X(best.v), y = Y(best.i);
-        ctx.strokeStyle = col.muted; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = col.muted; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
+        ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke(); ctx.globalAlpha = 1;
         ctx.fillStyle = best.s.color === 'fg' ? col.fg : best.s.color; ctx.beginPath(); ctx.arc(x, y, 4, 0, 2 * Math.PI); ctx.fill();
         return { x, y, text: `${best.s.name}: ${fmt(best.v, spec.xu)}, ${fmt(best.i, spec.yu)}` };
       }

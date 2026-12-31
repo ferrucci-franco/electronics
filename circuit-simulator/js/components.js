@@ -43,7 +43,9 @@
    * shared by the whole app (wave.t, seconds of the circuit: the app shows it in slow motion). */
   const WAVE_T = { slow: 20, normal: 8, fast: 3 };      // (the three speeds of the older versions: periods, s)
   const F_DEF = 50;
-  const wave = { t: 0, paused: false, scrub: false };   // scrub: the time is held by a finger on the time plot
+  // (cos: the sources of an electrotechnics sheet are cosines, v = √2·V·cos(ωt + φ), and the phasors are read against a
+  // cosine: the convention of the sheet, set by js/app.js from the circuit)
+  const wave = { t: 0, paused: false, scrub: false, cos: false };   // scrub: the time is held by a finger on the time plot
   const WAVES = { sine: 1, square: 1, tri: 1, saw: 1 };
   const waving = (c) => ((c.type === 'vsource' || c.type === 'isource') && WAVES[c.props.wave] === 1) || c.type === 'acv' || c.type === 'src3';
   const srcKey = (c) => (c.type === 'vsource' || c.type === 'acv' ? 'V' : 'I');
@@ -130,8 +132,9 @@
   // (inv.: the sequence turned over, see props.start; a follower: the name of its leading switch)
   const clkText = (c, f) => (vdriven(c) ? (c.props.ctrl || '?') + (c.props.when === 'lo' ? ' < ' : ' > ') + vthText(c, f) : follows(c) ? (c.props.rel === 'inv' ? '≠ ' : '= ') + (c.props.link || '?') : f(waveFreq(c), 'Hz') + ' · ' + Math.round(dutyOf(c) * 100) + ' %' + (clkInv(c) ? ' inv.' : ''));
   const srcValue = (c, t) => {
-    // (an AC source of an electrotechnics sheet: RMS value and phase in degrees, v = √2·V·sin(2π f t + φ))
-    if (c.type === 'acv') return Math.SQRT2 * (+c.props.Vrms || 0) * Math.sin(2 * Math.PI * (t === undefined ? wave.t : t) * waveFreq(c) + (+c.props.ph || 0) * Math.PI / 180);
+    // (an AC source of an electrotechnics sheet: RMS value and phase in degrees, v = √2·V·cos(2π f t + φ); a sine
+    // on a sheet that keeps the other convention)
+    if (c.type === 'acv') return Math.SQRT2 * (+c.props.Vrms || 0) * Math.sin(2 * Math.PI * (t === undefined ? wave.t : t) * waveFreq(c) + (+c.props.ph || 0) * Math.PI / 180 + (wave.cos ? Math.PI / 2 : 0));
     const v = +c.props[srcKey(c)] || 0;
     if (!waving(c)) return v;
     const ph = (t === undefined ? wave.t : t) * waveFreq(c), x = ph - Math.floor(ph);
