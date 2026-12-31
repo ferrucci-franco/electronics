@@ -133,6 +133,8 @@
     // an algebraic loop is shown whole, in orange: its blocks and the wires that close it
     const loopB = new Set(), loopW = new Set();
     if (A.loopsShown()) { const Ls = A.loops(); for (const L of Ls.open.concat(Ls.solved)) { for (const id of L.blocks) loopB.add(id); for (const w of L.wires) loopW.add(w.to[0] + ':' + w.to[1]); } }
+    const inOff = s.path.some((id, i) => (BQ.sub.boxAt(s.root, s.path.slice(0, i + 1)) || {}).off);          // (inside a box that is switched off)
+    const offB = (id) => inOff || !!(A.block(id) || {}).off, dead = (w) => offB(w.from[0]) || offB(w.to[0]);
     // wires
     let hw = '', hl = '';
     const bySrc = new Map(), inUse = new Set();
@@ -155,8 +157,7 @@
       const d = D.pathD(r.pts);
       const lp = loopW.has(w.to[0] + ':' + w.to[1]);
       if (lp) hl += `<path class="wloop" d="${d}"/>`;          // (a wide pale band under the wire: it stays visible when the wire is selected)
-      const dead = (A.block(w.from[0]) || {}).off || (A.block(w.to[0]) || {}).off;
-      hw += `<path class="wire${dead ? ' off' : ''}${lp ? ' loop' : ''}${selW.has(w.id) ? ' sel' : ''}" d="${d}" marker-end="url(#${lp ? 'arwl' : 'arw'})"/><path class="whit${selW.has(w.id) ? ' sel' : ''}" data-w="${w.id}" d="${d}"/>`;
+      hw += `<path class="wire${dead(w) ? ' off' : ''}${lp ? ' loop' : ''}${selW.has(w.id) ? ' sel' : ''}" d="${d}" marker-end="url(#${lp ? 'arwl' : 'arw'})"/><path class="whit${selW.has(w.id) ? ' sel' : ''}" data-w="${w.id}" d="${d}"/>`;
     }
     // the turns of the selected wire show a handle: a turn is dragged as a segment is
     let hh = '';
@@ -165,18 +166,17 @@
       for (let i = 1; i < ws.length; i++) {
         let best = null;
         for (let j = 0; j < i; j++) { const p = D.divergence(R.get(ws[j].id).pts, R.get(ws[i].id).pts); if (p) best = p; }
-        if (best) hw += `<circle class="jdot" cx="${best[0]}" cy="${best[1]}" r="3.4"/>`;
+        if (best) hw += `<circle class="jdot${ws.every(dead) ? ' off' : ''}" cx="${best[0]}" cy="${best[1]}" r="3.4"/>`;
       }
     }
     lw.innerHTML = hl + hw + hh;
-    const inOff = s.path.some((id, i) => (BQ.sub.boxAt(s.root, s.path.slice(0, i + 1)) || {}).off);          // (inside a box that is switched off)
     // blocks
     let hb = '', ho = '';
     for (const b of m.blocks) {
       const g = G.get(b.id), err = run && run.blockErr.get(b.id), uw = run && run.unitWarn && run.unitWarn.has(b.id);
       const off = b.off || inOff, cls = 'blk' + (off ? ' off' : '') + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : uw ? ' uw' : '') + (swBlocks.has(b.id) ? ' sw' : '') + (run && run.res && run.res.stopped && run.res.stopped.block === b.id ? ' halt' : '') + ' t-' + b.type;   // (halt: the Stop block that ended the run)
       hb += `<g class="${cls}" data-b="${b.id}" transform="translate(${b.x} ${b.y})"><rect class="bhit" x="-6" y="-6" width="${g.w + 12}" height="${g.h + 12}" rx="8"/>${D.shapeSVG(b, g, style)}${D.symbol(b, g, style, b.type === 'ifelse' && BQ.panel.ifNow ? BQ.panel.ifNow(b) : null)}</g>`;
-      hb += D.portLabels(b, g);
+      hb += off ? `<g class="plabs off">${D.portLabels(b, g)}</g>` : D.portLabels(b, g);
       // name of the signal (and its value at the instant shown), above the block
       if (b.type === 'sub') hb += ((L) => `<text class="subname${off ? ' off' : ''}" y="${b.y - 9 - 16 * (L.length - 1)}" text-anchor="middle">${L.map((l, i) => `<tspan x="${b.x + g.w / 2}"${i ? ' dy="16"' : ''}>${esc(l)}</tspan>`).join('')}</text>`)(BQ.sub.lines(b));
       else if (m.ui.names && b.name && (BQ.blocks.nout(b) === 1 || b.type === 'outp') && b.type !== 'ss') {
@@ -193,10 +193,10 @@
       }
       const note = blockNote(b, run);
       if (note || err) hb += `<text class="vtxt${err ? ' err' : ''}${off ? ' off' : ''}" x="${b.x + g.w / 2}" y="${b.y + g.h + 14}">${err ? esc(t('err_short')) : note.svg || esc(note)}</text>`;
-      g.outs.forEach((p, k) => { ho += `<circle class="port out${oSel && oSel.b === b.id && oSel.k === k && s.sel.length === 1 && s.sel[0].b === b.id ? ' pick' : ''}" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="3.1"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y + p.dy * 4}" r="13"/>`; });
+      g.outs.forEach((p, k) => { ho += `<circle class="port out${off ? ' off' : ''}${oSel && oSel.b === b.id && oSel.k === k && s.sel.length === 1 && s.sel[0].b === b.id ? ' pick' : ''}" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="3.1"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y + p.dy * 4}" r="13"/>`; });
       g.ins.forEach((p, i) => {
         const used = inUse.has(b.id + ':' + i);
-        if (!used) ho += `<circle class="port in" data-in="${b.id}:${i}" cx="${p.x}" cy="${p.y}" r="3.1"/>`;
+        if (!used) ho += `<circle class="port in${off ? ' off' : ''}" data-in="${b.id}:${i}" cx="${p.x}" cy="${p.y}" r="3.1"/>`;
         ho += `<circle class="phit${used ? ' used' : ''}" data-in="${b.id}:${i}" cx="${p.x + p.dx * 6}" cy="${p.y + p.dy * 6}" r="${used ? 9 : 13}"/>`;
         if (b.type === 'sum' && g.shape === 'circle' && selB.has(b.id) && s.sel.length === 1) ho += `<circle class="sumport" data-sumport="${b.id}:${i}" cx="${p.x + p.dx * 3}" cy="${p.y + p.dy * 3}" r="6"/>`;
       });
