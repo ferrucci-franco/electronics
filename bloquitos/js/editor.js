@@ -84,7 +84,7 @@
       const u = BQ.units.dimStr(v.d);
       return '= ' + BQ.fmt(v.s) + (u ? ' ' + u : '') + rng;
     }
-    if (b.type === 'integ' && !(BQ.blocks.isNum(b.p.x0) && +b.p.x0 === 0)) { const v = num(b.p.x0); return v ? { svg: D.nameSVG(b.name || 'x') + esc('(0) = ' + BQ.fmt(v.s)) } : ''; }
+    if (b.type === 'integ' && !(BQ.blocks.isNum(b.p.x0) && +b.p.x0 === 0)) { const v = num(b.p.x0), si = run.units && run.units.si ? run.units.of(b.id).conv * app().unitScale(b, 'x0') : 1; return v ? { svg: D.nameSVG(b.name || 'x') + esc('(0) = ' + BQ.fmt(v.s * si)) } : ''; }
     if (b.type === 'src') return t('src_' + b.p.kind) + (b.p.one ? ' ×1' : '');
     if (b.type === 'env') return t('env_' + BQ.blocks.envQ(b.p));
     return '';

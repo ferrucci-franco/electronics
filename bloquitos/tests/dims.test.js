@@ -1,5 +1,7 @@
 // The units of the signals (js/dims.js): what is deduced, what is said, what is shown in another unit — and what
 // must never be said: a number written without unit is not a mistake.
+// The chains written here have no « si »: they follow the rule of the diagrams from before (js/dims.js), which must go
+// on giving the results it gave. The rule of today, every signal in SI, is in tests/si.test.js.
 // Run: node tests/dims.test.js
 'use strict';
 globalThis.katex = require('../js/vendor/katex/katex.min.js');
@@ -22,8 +24,8 @@ const P = 'F = 10 [N]\nm = 2 [kg]\nc = 4 [N·s/m]\nk = 40 [N/m]\nv0 = 3 [m/s]\np
 for (const ex of BQ.examples.list()) {
   const m = ex.build(), R = BQ.dims.infer(m, BQ.params.build(m.params));
   ok(`example ${ex.id}: no unit to complain about`, R.warns.length === 0, R.warns.map((w) => w.block + ': ' + BQ.dims.text(w, 'en')));
-  ok(`example ${ex.id}: every signal is shown as it is computed`, m.blocks.every((b) => R.of(b.id).conv === 1));
-  for (const b of m.blocks) { const o = R.of(b.id); if (o.auto) { const u = U.parse(o.auto); ok(`example ${ex.id}, ${b.id}: the unit proposed (${o.auto}) can be written, and is the one found`, !u.err && BQ.expr.dimEq(u.d, o.value.d) && near(u.f, o.value.k) && !b.unit); } }
+  ok(`example ${ex.id}: every signal is shown as it is computed, in SI, or converted to the unit shown (kW)`, m.blocks.every((b) => { const o = R.of(b.id); return near(o.conv * BQ.dims.factor(o.unit || o.auto), 1); }));
+  for (const b of m.blocks) { const o = R.of(b.id); if (o.auto) { const u = U.parse(o.auto); ok(`example ${ex.id}, ${b.id}: the unit proposed (${o.auto}) can be written, and is the one found`, !u.err && BQ.expr.dimEq(u.d, o.value.d) && near(u.f * o.conv, 1) && !b.unit); } }
 }
 { const ex = (id) => { const m = BQ.examples.list().find((e) => e.id === id).build(); return BQ.dims.infer(m, BQ.params.build(m.params)); };
   const a = ex('msd'), b = ex('rc'), c = ex('thermostat'), d = ex('echantillonne');

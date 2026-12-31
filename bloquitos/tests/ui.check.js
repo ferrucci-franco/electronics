@@ -1473,7 +1473,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await ev(() => BQ.app.edit('p', (m) => { m.params = 'Pc = 8 [kW]'; }, null, { hard: true }));
     await pg.click('#ew-peak'); await pg.keyboard.press('Control+A'); await pg.keyboard.type('Pc'); s = await st();
     ok('weather sources: a parameter with a unit as the peak power is read in the unit of the field', s.errs === 0 && s.p.peak === 'Pc' && /= 8 kW/.test(await ev(() => document.querySelector('#mbox [data-el="h-peak"]').textContent)), s);
-    const mx = () => ev(() => { const A = BQ.app, b = A.S.model.blocks.find((x) => x.type === 'env'), Y = A.run.res.Y[A.run.sys.signals.find((q) => q.block === b.id).idx]; let m = -1; for (const v of Y) if (v > m) m = v; return m; });
+    const mx = () => ev(() => { const A = BQ.app, b = A.S.model.blocks.find((x) => x.type === 'env'), Y = A.run.res.Y[A.run.sys.signals.find((q) => q.block === b.id).idx]; let m = -1; for (const v of Y) if (v > m) m = v; return m / 1000; });   // (the signal is in W, whatever the unit shown)
     const m8 = await mx();
     ok('weather sources: simulated over the week — 8 kW of panels give between 2 and 7.2 kW at best', m8 > 2 && m8 <= 7.2 + 1e-9, m8);
     await pg.click('#mbox [data-emore]');
@@ -1485,7 +1485,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('weather sources: Escape closes the window; the panel says the site and offers to open it again', !s.open && await ev(() => { const p = document.getElementById('pbody'); return /lat\. 49°/.test(p.textContent) && !!p.querySelector('[data-envopen]') && !!p.querySelector('.envplot .mln'); }) === true);
     await pg.fill('#pbody [data-bunit]', 'MW'); s = await st();
     const mMW = await mx();
-    ok('weather sources: a unit of its list typed on the block — the numbers follow', s.unit === 'MW' && s.p.unit === 'MW' && Math.abs(mMW * 1000 / (await ev(() => { const A = BQ.app, b = A.S.model.blocks[0], f = BQ.blocks.envFn(Object.assign({}, b.p, { unit: '' }), (k) => (k === 'peak' ? 8 : +b.p[k])); let m = -1; for (const t of A.run.res.t) { const v = f(t); if (v > m) m = v; } return m; })) - 1) < 1e-9, [s.unit, mMW]);
+    ok('weather sources: a unit of its list typed on the block — the numbers follow', s.unit === 'MW' && s.p.unit === 'MW' && Math.abs(mMW / (await ev(() => { const A = BQ.app, b = A.S.model.blocks[0], f = BQ.blocks.envFn(Object.assign({}, b.p, { unit: '' }), (k) => (k === 'peak' ? 8 : +b.p[k])); let m = -1; for (const t of A.run.res.t) { const v = f(t); if (v > m) m = v; } return m; })) - 1) < 1e-9, [s.unit, mMW]);
     await pg.click('#pbody [data-envopen]'); s = await st();
     ok('weather sources: the button of the panel opens the window', s.open);
     await pg.click('#mbox .mrow2 [data-act="closemodal"]');
@@ -1755,7 +1755,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     const hint = async (id) => { await ev((id) => BQ.app.select({ b: id }, { open: true }), id); await wait(250); return ev(() => { const h = document.querySelector('#panel [data-live="uh"]'), f = document.querySelector('#panel [data-bunit]'); return { txt: h ? h.textContent.replace(/\s+/g, ' ').trim() : null, ph: f.placeholder, val: f.value, btn: !!document.querySelector('#panel [data-ufill]'), rows: [...document.querySelectorAll('#panel .row .rf')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()) }; }); };
     const hg = await hint('g'), hv = await hint('v'), ha = await hint('a'), hs = await hint('s'), hp = await hint('p');
     ok('units, panel: the unit found is proposed, in the empty field and under it, with « Fill in »', hg.ph === 'N' && hg.val === '' && /^Unit found: N ?Fill in$/.test(hg.txt) && hg.btn, hg);
-    ok('units, panel: « shown in km/h; computed in m/s » — and the initial value, typed in m/s, says so', hv.txt === 'Shown in km/h; computed in m/s.' && hv.rows.some((r) => /m\/s/.test(r) && !/km\/h/.test(r)) && !hv.btn, hv);
+    ok('units, panel: « shown in km/h; computed in m/s » — no unit beside an initial value that brings its own (v0, in m/s)', hv.txt === 'Shown in km/h; computed in m/s.' && hv.rows.length === 1 && hv.rows[0] === '' && !hv.btn, hv);
     ok('units, panel: what does not agree is said on its block', /^⚠ the unit written is m\/s, but this block computes m\/s²\.$/.test(ha.txt) && /^⚠ different quantities are added or compared: m and m\/s\./.test(hs.txt), [ha.txt, hs.txt]);
     ok('units, panel: bar on a pressure computed in Pa', hp.txt === 'Shown in bar; computed in Pa.', hp);
     await ev(() => BQ.app.select({ b: 'g' }, { open: true })); await wait(200);
@@ -1781,13 +1781,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('units, menu: the three are filled in, and it is said', await ev(() => ['g', 'x', 's'].map((id) => BQ.app.block(id).unit).join() === 'N,m,m' && document.querySelector('#toast').textContent === '3 units filled in' && !document.querySelector('#cv .wname .wauto')));
     ok('units, menu: nothing left to fill in — the entry is gone', !(await menuItems()).some((x) => /^Fill in/.test(x)));
     await pg.click('#menu [data-act="toggle:units"]'); await wait(350);
-    const off = await ev(() => { const A = BQ.app, st = document.querySelector('#stat'); return { ui: A.S.model.ui.units, box: document.querySelector('#menu [data-act="toggle:units"]').getAttribute('aria-checked'), menu: [...document.querySelectorAll('#menu button')].map((b) => b.textContent), open: !document.getElementById('menu').hidden, cls: st.className, uw: document.querySelectorAll('#cv .blk.uw').length, conv: A.signals().every((q) => q.conv === 1 && q.auto === ''), info: A.unitInfo('v') }; });
-    ok('units, switched off: the menu stays open with its box emptied; no yellow, nothing found, nothing converted', off.ui === false && off.open && off.menu.includes('Check the units') && off.box === 'false' && !/warn/.test(off.cls) && off.uw === 0 && off.conv && off.info === null, off);
+    const off = await ev(() => { const A = BQ.app, st = document.querySelector('#stat'); return { ui: A.S.model.ui.units, box: document.querySelector('#menu [data-act="toggle:units"]').getAttribute('aria-checked'), menu: [...document.querySelectorAll('#menu button')].map((b) => b.textContent), open: !document.getElementById('menu').hidden, cls: st.className, uw: document.querySelectorAll('#cv .blk.uw').length, conv: A.signals().find((q) => q.block === 'v').conv }; });
+    ok('units, switched off: the menu stays open with its box emptied; no yellow, nothing proposed — and the conversions stay', off.ui === false && off.open && off.menu.includes('Check the units') && off.box === 'false' && !/warn/.test(off.cls) && off.uw === 0 && close(off.conv, 3.6), off);
     await pg.keyboard.press('Escape'); await wait(150);
     const L2 = await labels();
-    ok('units, switched off: the numbers are those computed, beside the unit written — as before', close(parseFloat(L2.v), vEnd) && / km\/h$/.test(L2.v) && close(parseFloat(L2.p), 2e5), L2);
+    ok('units, switched off: no number changes', L2.v === L1.v && L2.p === L1.p, [L1, L2]);
     await ev(() => BQ.app.select({ b: 'v' }, { open: true })); await wait(250);
-    ok('units, switched off: the panel says nothing of them', await ev(() => { const h = document.querySelector('#panel [data-live="uh"]'); return !h || h.textContent.trim() === ''; }));
+    ok('units, switched off: the panel still says what is shown and what is computed', await ev(() => { const h = document.querySelector('#panel [data-live="uh"]'); return !!h && h.textContent.trim() === 'Shown in km/h; computed in m/s.'; }));
     ok('units, switched off: kept with the diagram (file, link)', await ev(() => JSON.parse(JSON.stringify(BQ.app.S.model)).ui.units === false));
     await ev(() => BQ.app.action('toggle:units')); await wait(350);
     ok('units, switched on again', await ev(() => BQ.app.S.model.ui.units === true && document.querySelectorAll('#cv .blk.uw').length === 2 && Math.abs(BQ.app.signals().find((q) => q.block === 'v').conv - 3.6) < 1e-9));
@@ -2083,6 +2083,33 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await ev(() => BQ.app.action('undo')); await wait(200);
   // ---- names: what follows an underscore is an index, below the line; digits at the end need no underscore
   ok('P_thermal is P with index thermal; x1 and x_1 are x with index 1; the name itself is unchanged', await ev(() => { const H = BQ.draw.nameHTML, T = BQ.draw.dispName; return H('P_thermal') === 'P<sub>thermal</sub>' && H('x1') === 'x<sub>1</sub>' && H('x_1') === 'x<sub>1</sub>' && H('T_amb2') === 'T<sub>amb2</sub>' && H('x_i_j') === 'x<sub>i,j</sub>' && H('P__th') === 'P<sub>th</sub>' && H("v_1'") === "v<sub>1</sub>'" && H('ω0') === 'ω<sub>0</sub>' && H('m') === 'm' && H('_x') === '_x' && H('x_') === 'x_' && H('k12') === 'k<sub>12</sub>' && T('P_thermal') === 'P_thermal' && T('x1') === 'x₁' && T('x_1') === 'x₁' && /<tspan[^>]*dy=/.test(BQ.draw.nameSVG('P_thermal')) && BQ.draw.nameSVG('m') === 'm'; }));
+  // ---- every signal in SI (js/dims.js): a diagram made before that rule keeps its results until it is converted
+  await pg.setViewportSize(vp0); await pg.goto(URL + '?lang=en'); await wait(700);
+  {
+    const B = (id, type, p, x, y, unit) => ({ id, type, x, y, p, name: id, unit });
+    const M = { app: 'bloquitos', v: 1, name: 'minutes', params: 'V0 = 20 [l]', blocks: [B('V', 'src', { kind: 'constante', C: 'V0' }, 40, 60, 'l'), B('T', 'src', { kind: 'constante', C: '5' }, 40, 160, 'min'), B('q', 'div', {}, 200, 90, 'l/min'), B('i', 'fn', { f: '1/u', n: '1' }, 200, 200, '')],
+      wires: [{ id: 'w1', from: ['V', 0], to: ['q', 0] }, { id: 'w2', from: ['T', 0], to: ['q', 1] }, { id: 'w3', from: ['T', 0], to: ['i', 0] }], plots: [{ id: 'p1', type: 'time', sigs: ['T:0', 'q:0'] }], sim: { tEnd: '6' } };
+    const st = () => ev(() => { const A = BQ.app, r = A.run.res, S = A.signals(), last = (id) => { const Y = r.Y[S.find((q) => q.block === id).idx]; return Y[Y.length - 1]; }; const el = document.getElementById('siBar'), pl = {}; for (const g of document.querySelectorAll('#pvTime .js-plotly-plot')) if (g.offsetWidth && g.data) for (const d of g.data) if (d.name) pl[d.name.replace(/<[^>]+>/g, '')] = d.y[d.y.length - 1]; return { si: A.S.model.ui.si, bar: !el.hidden && el.offsetHeight > 0, T: last('T'), q: last('q'), i: last('i'), pl }; });
+    const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.abs(b);
+    await ev((m) => BQ.app.open(JSON.stringify(m)), M); await wait(700);
+    const a = await st();
+    ok('SI, a diagram from before: same results (5 on the wire, 1/T = 0.2), and a bar says so', a.si === false && a.bar && a.T === 5 && near(a.i, 0.2), a);
+    const qr = await ev((m) => { const A = BQ.app, r = A.shorten(A.normalize(JSON.parse(JSON.stringify(m)))), now = A.shorten(A.normalize(Object.assign(JSON.parse(JSON.stringify(m)), { ui: { si: true } }))), si = (x) => A.normalize(A.lengthen(JSON.parse(JSON.stringify(x)))).ui.si; const old = JSON.parse(JSON.stringify(r)); delete old.u.si; return [si(r), si(now), si(old)]; }, M);
+    ok('SI, the QR code of a report: it says the rule of its diagram; one printed before the rule keeps its results', qr.join() === 'false,true,false', qr);
+    await pg.click('#siBar [data-act="keepsi"]'); await wait(300);
+    const k = await st();
+    ok('SI, « Leave it as it is »: the bar goes, nothing is converted, the menu still offers it', !k.bar && k.T === 5 && await ev(() => BQ.app.S.model.ui.siKeep === true), k);
+    await pg.click('[data-menu]'); await pg.click('#menu [data-act="tosi"]'); await wait(500); await pg.keyboard.press('Escape');
+    const b = await st();
+    ok('SI, converted: 5 min are 300 s on the wire, 1/T = 1/300, V/T is in m³/s; the plots show 5 min and 4 l/min', b.si === true && !b.bar && near(b.T, 300) && near(b.i, 1 / 300) && near(b.q, 0.02 / 300) && near(b.pl['T [min]'], 5) && near(b.pl['q [l/min]'], 4), b);
+    await ev(() => BQ.plots.setUnit('q:0', 'm³/h')); await wait(400);
+    const c = await st();
+    ok('SI: another unit chosen for the plots (m³/h): the curve follows, the signal does not', near(c.pl['q [m³/h]'], 0.24) && near(c.q, 0.02 / 300), c);
+    await ev(() => { BQ.app.undo(); BQ.app.undo(); BQ.app.undo(); }); await wait(400);
+    const d = await st();
+    ok('SI: undone, the diagram is as it was opened, bar included', d.si === false && d.bar && d.T === 5, d);
+    ok('SI: a new diagram, and every example, follow the rule from the start', await ev(() => { BQ.app.action('new'); return BQ.app.S.model.ui.si === true && BQ.examples.list().every((e) => e.build().ui.si === true); }));
+  }
   }
   if (part(8)) {   // ======== part 8 of 9
   await pg.goto(URL + '?ex=msd'); await wait(900);

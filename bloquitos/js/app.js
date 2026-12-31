@@ -21,10 +21,10 @@
   app.blank = () => ({
     app: 'bloquitos', v: 1, name: t('untitled'), nid: 1, blocks: [], wires: [], notes: [], params: '',
     sweep: { on: false, key: '', mode: 'plage', from: 1, to: 10, n: 8, log: false, txt: '' },
-    plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true, units: true },
+    plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true, units: true, si: true },
   });
   app.normalize = (m) => {
-    const b = app.blank();
+    const b = app.blank(), si = m.ui && m.ui.si;            // (read before the fields of a new diagram fill the gaps: a file may have no ui)
     m = Object.assign(b, m);
     m.sweep = Object.assign(app.blank().sweep, m.sweep || {});
     m.sim = Object.assign(app.blank().sim, m.sim || {});
@@ -33,6 +33,9 @@
     for (const x of m.blocks) { BQ.reader.fix(x); x.p = Object.assign({}, BQ.blocks.DEFS[x.type].p, x.type === 'ss' ? BQ.blocks.ssMigrate(x.p || {}) : x.p || {}); if (x.view !== undefined) BQ.blocks.fnViewFit(x); }   // (js/reader.js: the fields of a source, a number given as a number…)
     const ids = new Set(m.blocks.map((x) => x.id));
     m.wires = (m.wires || []).filter((w) => ids.has(w.from[0]) && ids.has(w.to[0]));
+    // A diagram from before the numbers of the blocks were converted to SI (js/dims.js): it follows the rule of today
+    // when that changes nothing of it; otherwise it goes on giving the results it gave, and says so (app.siBar)
+    if (typeof si !== 'boolean') { try { m.ui.si = !BQ.dims.matters(m); } catch (ex) { m.ui.si = false; } }
     for (const w of m.wires) { delete w.mx; delete w.my; if (w.via && !(Array.isArray(w.via) && w.via.every((v) => typeof v === 'number' && isFinite(v)))) delete w.via; }
     if (!m.plots || !m.plots.length) m.plots = [{ id: 'p1', type: 'time', sigs: [] }];
     if (BQ.eqtool) { const q = BQ.eqtool.clean(m.eq); if (q) m.eq = q; else delete m.eq; }   // the sheet of the equation tool (js/eqtool.js)
@@ -150,8 +153,8 @@
     const run = { pm, opt, errors: [], sys: null, res: null, runs: null, sw: null, dyn: null, blockErr: new Map() };
     // the units of the signals (js/dims.js): what is found is shown and said, never in the way of the simulation
     run.units = null; run.unitWarn = new Map();
-    if (m.ui.units !== false) { try { run.units = BQ.dims.infer(m, pm); for (const w of run.units.warns) if (!run.unitWarn.has(w.block)) run.unitWarn.set(w.block, w); } catch (ex) { run.units = null; } }
-    const c = BQ.engine.compile(m, { pm, tEnd: opt.tEnd });
+    if (m.ui.units !== false || m.ui.si) { try { run.units = BQ.dims.infer(m, pm); for (const w of run.units.warns) if (!run.unitWarn.has(w.block)) run.unitWarn.set(w.block, w); } catch (ex) { run.units = null; } }
+    const c = BQ.engine.compile(m, { pm, tEnd: opt.tEnd, units: run.units });
     run.errors = c.errors; run.loops = c.loops || [];
     for (const e of c.errors) { if (e.block && !run.blockErr.has(e.block)) run.blockErr.set(e.block, e); if (e.blocks) for (const id of e.blocks) if (!run.blockErr.has(id)) run.blockErr.set(id, e); }
     if (c.sys) {
@@ -163,7 +166,7 @@
           run.sw = { key: sw.key, L, vs };
           run.runs = vs.map((v) => {
             const vals = BQ.params.revalue(pm, { [sw.key]: v });
-            const cc = BQ.engine.compile(m, { pm, vals, tEnd: opt.tEnd });
+            const cc = BQ.engine.compile(m, { pm, vals, tEnd: opt.tEnd, units: run.units });
             return cc.sys ? { v, vals, sys: cc.sys, res: BQ.engine.simulate(cc.sys, opt) } : { v, vals, sys: null, res: null };
           });
           if (S.hi == null || S.hi >= vs.length) { let bi = 0; vs.forEach((v, k) => { if (Math.abs(v - L.numVal) < Math.abs(vs[bi] - L.numVal)) bi = k; }); S.hi = bi; }
@@ -198,7 +201,9 @@
     const r = app.shown();
     if (!r || !r.sys) return [];
     return r.sys.signals.map((s) => {
-      const b = app.block(s.block), u = !s.hidden && s.k === 0 ? app.unitInfo(s.block) : null;
+      const b = app.block(s.block), si = !!(app.run && app.run.units && app.run.units.si), u = s.hidden ? (si ? { conv: 1 / BQ.dims.factor(s.unit), auto: '' } : null) : si ? app.run.units.of(s.block, s.k) : s.k === 0 ? app.unitInfo(s.block) : null;
+      // (in SI: the outputs of a block of equations have their own units, and a signal shown in another unit than the SI one always says which)
+      if (si && !s.hidden) s = Object.assign({}, s, { unit: u.unit || (u.conv !== 1 ? u.auto : '') });
       // conv: the number computed (SI) × conv is the number shown, in the unit written on the block. auto: the unit found
       const key = s.block + ':' + (s.hidden ? 'h:' + s.name : s.k), pv = app.plotUnit(key, s.unit || (u ? u.auto : '') || '');
       // pu, pk: the unit chosen for this signal in the plots, and the factor from the number shown elsewhere to the one plotted
@@ -222,6 +227,15 @@
   app.unitInfo = (id) => (app.run && app.run.units ? app.run.units.of(id) : null);
   app.unitWarns = (id) => (app.run && app.run.units ? app.run.units.warns.filter((w) => w.block === id) : []);
   app.unitText = (w) => BQ.dims.text(w, BQ.lang);
+  /** What a number written in a field of a block is multiplied by to be in SI (js/dims.js), and the unit it is written in */
+  app.unitScale = (b, key) => (app.run && app.run.units && app.run.units.si ? app.run.units.scale(b.id, key) : 1);
+  /** The bar of a diagram from before the SI rule: what differs, and the button that applies the rule. « Leave it »
+   *  puts the bar away for good; the menu keeps the way to change. */
+  app.siBar = () => {
+    const el = $('#siBar'), m = S.model, on = !!m && m.ui.si === false && !m.ui.siKeep && !app.demo;
+    el.hidden = !on;
+    el.innerHTML = on ? `<span>${esc(t('si_old'))}</span><div><button class="btn sm" data-act="tosi">${esc(t('si_go'))}</button><button class="btn sec sm" data-act="keepsi">${esc(t('si_keep'))}</button></div>` : '';
+  };
   /** The blocks without a unit for which one was found: [[block, unit]] */
   app.unitFills = () => (app.run && app.run.units ? S.model.blocks.map((b) => [b, app.run.units.of(b.id).auto]).filter((x) => x[1]) : []);
   /** A result as it is shown: the signals whose block asks for another unit than the SI one (Pa → bar) are
@@ -269,6 +283,7 @@
     BQ.panel.render(o.hard ? {} : { soft: true });
     BQ.plots.render();
     app.renderHeader();
+    app.siBar();
     if (BQ.envwin) BQ.envwin.refresh();
     clearTimeout(saveT);
     saveT = setTimeout(app.store, 300);
@@ -561,7 +576,7 @@
   const blockOf = (type, p) => Object.assign({}, BQ.blocks.DEFS[type].p, BQ.blocks.create(type, type === 'src' && p.kind ? { kind: p.kind } : {}).p);
   const cut = (a) => { while (a.length && (a[a.length - 1] === '' || a[a.length - 1] === 0 || JSON.stringify(a[a.length - 1]) === '{}')) a.pop(); return a; };
   app.shorten = (m) => {
-    const z = app.blank(), r = { q: 1, n: m.name, p: m.params, i: m.nid, s: differ(m.sim, z.sim), u: differ(m.ui, z.ui) };
+    const z = app.blank(), r = { q: 1, n: m.name, p: m.params, i: m.nid, s: differ(m.sim, z.sim), u: Object.assign(differ(m.ui, z.ui), { si: m.ui.si }) };   // (si: always said, a code without it is from before)
     if (m.sweep.on) r.w = differ(m.sweep, z.sweep);
     r.g = m.plots;
     r.b = m.blocks.map((b) => { const { type, id, x, y, name, unit, p, flip, ...more } = b, q = differ(p, blockOf(type, p)); if (type === 'src') q.kind = p.kind; return cut([type, id, x, y, name, unit, q, flip ? 1 : 0, more]); });
@@ -569,7 +584,7 @@
     return r;
   };
   app.lengthen = (r) => {
-    const z = app.blank(), m = Object.assign(z, { name: r.n, params: r.p, nid: Math.max(r.i, r.c.length + 1), sim: Object.assign(z.sim, r.s), ui: Object.assign(z.ui, r.u), sweep: Object.assign(z.sweep, r.w), plots: r.g, notes: [] });
+    const z = app.blank(), m = Object.assign(z, { name: r.n, params: r.p, nid: Math.max(r.i, r.c.length + 1), sim: Object.assign(z.sim, r.s), ui: Object.assign(z.ui, { si: undefined }, r.u), sweep: Object.assign(z.sweep, r.w), plots: r.g, notes: [] });
     m.blocks = r.b.map(([type, id, x, y, name, unit, p, flip, more]) => Object.assign({ type, p: Object.assign(blockOf(type, p || {}), p), id, x: x || 0, y: y || 0, flip: !!flip, name: name || '', unit: unit || '' }, more));
     m.wires = r.c.map(([a, b, i, o, more], k) => Object.assign({ id: 'w' + (k + 1), from: [a, i || 0], to: [b, o || 0] }, more));
     return m;
@@ -634,6 +649,7 @@
     names: '<path d="M4 12.3V5.5A1.5 1.5 0 0 1 5.5 4h6.8l8 8a1.5 1.5 0 0 1 0 2.1l-6.2 6.2a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
     values: '<path d="M4 9.5h7M4 14.5h7"/><path d="M15.5 9l2.5-1.5v9M15.5 16.5h5"/>',
     units: '<path d="M3 15.5L15.5 3l5.5 5.5L8.5 21z"/><path d="M7 11.5l2 2M10 8.5l3 3M13 5.5l2 2"/>',
+    tosi: '<path d="M4 8h13M13.500 4.500L17 8l-3.500 3.500M20 16H7M10.500 12.500L7 16l3.500 3.500"/>',
     unitfill: '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 12.2l2.7 2.600 5.3-5.3"/>',
     player: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.3v7.4l6-3.7z"/>',
     tab_rename: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
@@ -645,7 +661,7 @@
   // A little colour, one per family of commands: to find one's way (a: discover, b: the file, c: send out, d: the look,
   // e: what is shown, f: close). « Open in unditas » carries the logo of unditas itself, the one of its app.
   const MIHUE = { examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', report: 'c', csv: 'c', 'style:temporel': 'd', 'style:laplace': 'd', 'style:din': 'd',
-    names: 'e', values: 'e', units: 'e', unitfill: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
+    names: 'e', values: 'e', units: 'e', unitfill: 'e', tosi: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
   const mico = (k) => k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">'
     : `<svg class="mi mi-${MIHUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${MICON[k] || ''}</svg>`;
   const repLabel = () => t(BQ.report.shares() ? 'm_reportsh' : 'm_report');
@@ -659,7 +675,7 @@
     return item('examples', t('examples')) + item('tour', t('m_tour')) + item('keys', t('m_keys')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('report', repLabel()) + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
-      + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + box('player', t('m_player'), S.lay.player)
+      + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
   }
   /** The menu on a phone: not the list of the desktop in a corner, but a sheet that comes up from the bottom, under
@@ -677,7 +693,7 @@
         <div class="mtiles">${[['examples', t('examples')], ['tour', t('m_tour')], ['openfile', t('m_open')], ['save', t('m_save')], ['rename', t('m_rename')], ['report', repLabel()], ['share', t('m_share')], ['csv', t('m_csv')], ['unditas', t('m_unditas') + '\u00a0↗']].map(([a, l]) => tile(item(a, l))).join('')}</div>
         <div class="mh">${esc(t('m_style'))}</div>
         <div class="mtiles" role="group" aria-label="${esc(t('m_style'))}">${['temporel', 'laplace', 'din'].map(style).join('')}</div>
-        <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + box('player', t('m_player'), S.lay.player)}</div>
+        <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)}</div>
       </div>`;
   }
   // What only changes a setting (the boxes, the style of the blocks, the theme, the language) leaves the menu open,
@@ -891,6 +907,8 @@
     else if (act === 'toggleloops') app.toggleLoops();
     else if (act === 'showplots') { S.tab = 'plots'; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); BQ.plots.resize(); }
     else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = k === 'units' ? m.ui.units === false : !m.ui[k]; });
+    else if (act === 'tosi') { app.edit(t('si_menu'), () => { m.ui.si = true; delete m.ui.siKeep; }, null, { hard: true }); app.toast(t('si_done')); }
+    else if (act === 'keepsi') app.edit(t('si_keep'), () => { m.ui.siKeep = true; });
     else if (act === 'unitfill') { const L = app.unitFills(); if (L.length) { app.edit(t('act_unit'), () => { for (const [b, u] of L) b.unit = u; }, null, { hard: true }); app.toast(L.length === 1 ? t('un_filled1') : t('un_filled', L.length)); } }
     else if (act === 'zoomin') BQ.editor.zoom(1.25);
     else if (act === 'zoomout') BQ.editor.zoom(0.8);
@@ -986,7 +1004,7 @@
       if (e.target.closest('#palQx')) { app.find(false); return; }
       if (fam) { S.family = fam.dataset.fam; if (S.family === 'txt' && S.place) { S.place = null; app.refresh(); } app.renderPalette(); return; }
       if (e.target.closest('[data-palnote]')) { BQ.notes.add(); return; }
-      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #plotsBtn, #loopBtn, #palTog');
+      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #siBar [data-act], #plotsBtn, #loopBtn, #palTog');
       if (a && app.action(a.dataset.act, a)) { if (inMenu) { if (MENU_STAYS(a.dataset.act)) refillMenu(); else closeMenu(); } return; }
       const dp = e.target.closest('[data-dockpos]');
       if (dp) { app.setDock(dp.dataset.dockpos); return; }

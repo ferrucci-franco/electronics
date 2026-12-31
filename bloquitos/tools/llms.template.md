@@ -30,7 +30,7 @@ The person gets this guide from the app (the AI button > Copy the instructions).
 
 ## Six rules that avoid most errors
 
-1. **Everything is computed in SI, and the units are checked.** In the parameters, `[bar]`, `[L]`, `[cm²]` are converted to SI: give every parameter its unit. The app then deduces the unit of every signal, and shows in yellow (without stopping) a sum of two different quantities or a `unit` that cannot be. The `unit` of a block is how its signal is shown: on a signal computed from parameters with units, another unit of the same quantity converts what is displayed (`bar` on a pressure, `km/h` on a speed, `°` on an angle); on numbers written without unit it is only a label. When unsure leave `unit` empty: the app proposes the one it found.
+1. **Everything is computed in SI, and the units are checked.** In the parameters, `[bar]`, `[L]`, `[cm²]` are converted to SI: give every parameter its unit. The app then deduces the unit of every signal, and shows in yellow (without stopping) a sum of two different quantities or a `unit` that cannot be. On the wires every signal is in SI. The `unit` of a block is the unit its signal is shown in, and also the unit of a plain number written in that block: `"C": "5"` with `"unit": "min"` puts 300 on the wire (seconds) and shows 5 min. A value that contains a parameter with a unit is in SI already. In a formula (`fn`, `ifelse`), in a gain and in the coefficients of a `tf`, everything is in SI: `u > 3` with a pressure shown in bar means 3 Pa, so write the limit as a parameter, `pmax = 3 [bar]`. Never add a factor such as 1/3600 or 60 by hand. Always write `"si": true` in `ui`: without it the app takes the file for an old one, where those numbers were not converted. When unsure leave `unit` empty: the app proposes the one it found.
 2. **Every value of `p` is text**: `"k": "1/m"`, `"x0": "0"`. Exceptions: the true/false options.
 3. **Every input needs exactly one wire.** An output can feed many inputs.
 4. **Every loop needs an integrator** (or a delay). Otherwise it is an algebraic loop, which may be refused.
@@ -58,17 +58,17 @@ The person gets this guide from the app (the AI button > Copy the instructions).
   "notes": [],
   "plots": [{"id": "p1", "type": "time", "sigs": ["u:0", "uC:0"]}],
   "sim": {"tEnd": "5", "method": "auto", "h": "0.01", "Ts": "0.1"},
-  "ui": {"style": "temporel", "names": true, "values": true}
+  "ui": {"style": "temporel", "names": true, "values": true, "si": true}
 }
 ```
 
-- `blocks`: `id` (any short text, unique), `type`, `x`, `y`, `p` (its parameters), `name` (of its output signal; may be empty), `unit` (label), `flip` (true: input on the right, output on the left).
+- `blocks`: `id` (any short text, unique), `type`, `x`, `y`, `p` (its parameters), `name` (of its output signal; may be empty), `unit` (rule 1), `flip` (true: input on the right, output on the left).
 - A `fn` or `ifelse` block may carry `view`, how its curve is looked at in its editor (never simulated; leave it out unless asked): `{"x": 1, "r": {"1": [0, 5]}, "v": {"0": 2.5}}` puts input u2 along x from 0 to 5 and holds u1 at 2.5 (inputs count from 0). What is not given comes from the simulation: the range the input covered, the value of a held input at the instant shown.
 - `wires`: `[block id, port number]`, ports count from 0. Routes are drawn by the app.
 - `plots[0].sigs`: signals to draw, `"block:output"`. One vertical axis per unit, three at most. Phase plane: add `"px": "id:0", "py": "id:0"`. Use only `plots[0]`.
 - `sim.tEnd`: a plain number of seconds, as text. `method`: `auto` (use this), `radau` (stiff systems), `rk4`, `euler` (these two use the step `h`). `Ts`: period of the sampled blocks.
 - `nid`: any number larger than those used in your ids.
-- `ui.style`: `temporel` (∫), `laplace` (1/s) or `din`. `"units": false` in `ui` turns the checking of units off.
+- `ui.style`: `temporel` (∫), `laplace` (1/s) or `din`. `"si": true`: rule 1, always. `"units": false` in `ui` turns the checking of units off (not the conversions).
 
 ## Placing the blocks
 
@@ -91,7 +91,7 @@ Sources (`"type": "src"`), by `kind`. Every field of the kind has a default:
 
 {{SOURCES}}
 
-Weather and energy of a site (`"type": "env"`), by `q`: synthetic series, realistic but not measurements, computed from the instant. `t = 0` is the day `date` (`"2026-06-01"`: year-month-day) at the hour `hour`, in local solar time, and `t` is in seconds: give `sim.tEnd` in seconds (one day is 86400, a week 604800). Two `env` blocks with the same `lat`, `cloud`, `date`, `hour` and `seed` live the same weather (the PV production follows the irradiance, the demand follows the temperature). `city` is only a label of the window (`papeete`, `singapore`, `capeTown`, `buenosAires`, `montreal`, `paris`, `stockholm`, or `""`): the site is `lat`, `cloud` and the climate. The `"unit"` written on the block is the unit of the output: the first of its list when you write none, and the numbers follow when you write another one of the list (`"unit": "MW"` on a `pv` gives megawatts). The sizes (`peak`, `rated`, `dem`) stay in the unit of their line below. `sens` (demand) is what follows the temperature: `"heating"`, `"cooling"`, `"both"` or `"mild"`; `hol: true` adds public holidays. A field takes a number, a parameter or an expression, like every value.
+Weather and energy of a site (`"type": "env"`), by `q`: synthetic series, realistic but not measurements, computed from the instant. `t = 0` is the day `date` (`"2026-06-01"`: year-month-day) at the hour `hour`, in local solar time, and `t` is in seconds: give `sim.tEnd` in seconds (one day is 86400, a week 604800). Two `env` blocks with the same `lat`, `cloud`, `date`, `hour` and `seed` live the same weather (the PV production follows the irradiance, the demand follows the temperature). `city` is only a label of the window (`papeete`, `singapore`, `capeTown`, `buenosAires`, `montreal`, `paris`, `stockholm`, or `""`): the site is `lat`, `cloud` and the climate. The `"unit"` written on the block is the unit of the output: the first of its list when you write none, and the numbers follow when you write another one of the list (`"unit": "MW"` on a `pv` shows megawatts; on the wire the power is in W). The sizes (`peak`, `rated`, `dem`) stay in the unit of their line below. `sens` (demand) is what follows the temperature: `"heating"`, `"cooling"`, `"both"` or `"mild"`; `hol: true` adds public holidays. A field takes a number, a parameter or an expression, like every value.
 
 {{ENV}}
 

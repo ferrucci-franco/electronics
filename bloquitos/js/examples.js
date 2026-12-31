@@ -5,7 +5,7 @@
   const BQ = root.BQ = root.BQ || {};
   const L = (fr, en, es) => [fr, en, es][BQ.langIndex ? BQ.langIndex() : 0];
   function mk(name) {
-    const m = { app: 'bloquitos', v: 1, name, nid: 1, blocks: [], wires: [], notes: [], params: '', plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true } };
+    const m = { app: 'bloquitos', v: 1, name, nid: 1, blocks: [], wires: [], notes: [], params: '', plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true, si: true } };
     let n = 0;
     const B = (type, p, x, y, extra) => { const b = BQ.blocks.create(type, p); Object.assign(b, { id: 'b' + (++n), x, y, flip: false, name: '', unit: '' }, extra || {}); m.blocks.push(b); return b; };
     const W = (a, b, i, o, extra) => { m.wires.push(Object.assign({ id: 'w' + (++n), from: [a.id, o || 0], to: [b.id, i || 0] }, extra || {})); };
@@ -855,15 +855,14 @@
     const pv = B('env', { q: 'pv', city: 'papeete', lat: '-17.5', cloud: '35', date: '2026-06-01', hour: '0', seed: '7', peak: 'Pc' }, 40, 80, { name: 'P_pv', unit: 'kW' });
     const ld = B('src', { kind: 'constante', C: 'Pm' }, 40, 180, { name: 'P_m', unit: 'kW' });
     const s = B('sum', { signs: '+-' }, 180, 80, { name: 'P_b', unit: 'kW' });
-    const g = B('gain', { k: '1/3600' }, 260, 80);
-    const it = B('integ', { x0: 'E0', lim: true, lo: '0', hi: 'Emax' }, 370, 80, { name: 'E', unit: 'kW·h' });
-    W(pv, s, 0); W(ld, s, 1); W(s, g); W(g, it);
+    const it = B('integ', { x0: 'E0', lim: true, lo: '0', hi: 'Emax' }, 310, 80, { name: 'E', unit: 'kW·h' });
+    W(pv, s, 0); W(ld, s, 1); W(s, it);
     m.plots[0].sigs = [pv.id + ':0', ld.id + ':0', it.id + ':0'];
     m.sim.tEnd = '259200';
     T(470, 40, 400, ['Le bilan d\'une batterie', 'The balance of a battery', 'El balance de una batería'], [
-      'La source $P_{pv}$ est une **source météo / énergie** : la production de panneaux de `Pc` kW à Papeete, calculée à partir du 1ᵉʳ juin ($t$ en secondes).\n\nCe que la maison ne consomme pas charge la batterie :\n$$ \\frac{dE}{dt} = \\frac{P_{pv} - P_m}{3600} $$\navec $E$ en kW·h et les puissances en kW. L\'intégrateur est **limité** entre 0 et `Emax` : la batterie ne peut être ni plus que pleine, ni moins que vide.',
-      'The source $P_{pv}$ is a **weather / energy source**: the production of panels of `Pc` kW in Papeete, computed from 1 June ($t$ in seconds).\n\nWhat the house does not use charges the battery:\n$$ \\frac{dE}{dt} = \\frac{P_{pv} - P_m}{3600} $$\nwith $E$ in kW·h and the powers in kW. The integrator is **limited** between 0 and `Emax`: the battery can be neither more than full nor less than empty.',
-      'La fuente $P_{pv}$ es una **fuente de clima / energía**: la producción de paneles de `Pc` kW en Papeete, calculada desde el 1 de junio ($t$ en segundos).\n\nLo que la casa no consume carga la batería:\n$$ \\frac{dE}{dt} = \\frac{P_{pv} - P_m}{3600} $$\ncon $E$ en kW·h y las potencias en kW. El integrador está **limitado** entre 0 y `Emax`: la batería no puede estar ni más que llena ni menos que vacía.',
+      'La source $P_{pv}$ est une **source météo / énergie** : la production de panneaux de `Pc` kW à Papeete, calculée à partir du 1ᵉʳ juin ($t$ en secondes).\n\nCe que la maison ne consomme pas charge la batterie :\n$$ \\frac{dE}{dt} = P_{pv} - P_m $$\nDans les fils, tout est en SI : des watts et des joules. Bloquitos les affiche dans l\'unité écrite sur chaque bloc, kW et kW·h. L\'intégrateur est **limité** entre 0 et `Emax` : la batterie ne peut être ni plus que pleine, ni moins que vide.',
+      'The source $P_{pv}$ is a **weather / energy source**: the production of panels of `Pc` kW in Papeete, computed from 1 June ($t$ in seconds).\n\nWhat the house does not use charges the battery:\n$$ \\frac{dE}{dt} = P_{pv} - P_m $$\nOn the wires everything is in SI: watts and joules. Bloquitos shows them in the unit written on each block, kW and kW·h. The integrator is **limited** between 0 and `Emax`: the battery can be neither more than full nor less than empty.',
+      'La fuente $P_{pv}$ es una **fuente de clima / energía**: la producción de paneles de `Pc` kW en Papeete, calculada desde el 1 de junio ($t$ en segundos).\n\nLo que la casa no consume carga la batería:\n$$ \\frac{dE}{dt} = P_{pv} - P_m $$\nEn los cables todo está en SI: vatios y julios. Bloquitos los muestra en la unidad escrita en cada bloque, kW y kW·h. El integrador está **limitado** entre 0 y `Emax`: la batería no puede estar ni más que llena ni menos que vacía.',
     ]);
     T(40, 262, 410, TRY, [
       '- Double-cliquez sur la source : sa fenêtre change le site, la date, le ciel — ou la grandeur (vent, température, demande…).\n- « Autre temps » tire d\'autres nuages, avec les mêmes réglages.\n- Avec `Pc = 1.5`, la batterie se vide chaque nuit.\n- Dans cette fenêtre, « 7 jours » règle la durée de la simulation : 604800 s.',
@@ -918,15 +917,14 @@
     const pw = B('env', { q: 'pwind', unit: 'MW', city: 'paris', lat: '49', date: '2026-01-10', hour: '0', seed: '1', mean: '7', rated: '2000' }, 40, 190, { name: 'P_eol', unit: 'MW' });
     const gn = B('gain', { k: 'N' }, 160, 190, { name: 'P_parc', unit: 'MW' });
     const f = B('fn', { f: 'max(u1 - u2, 0)', n: '2' }, 290, 80, { name: 'P_c', unit: 'MW' });
-    const g = B('gain', { k: '1/3600' }, 440, 80);
-    const it = B('integ', { x0: '0' }, 550, 80, { name: 'E_c', unit: 'MW·h' });
-    W(pd, f, 0); W(pw, gn); W(gn, f, 1); W(f, g); W(g, it);
+    const it = B('integ', { x0: '0' }, 460, 80, { name: 'E_c', unit: 'MW·h' });
+    W(pd, f, 0); W(pw, gn); W(gn, f, 1); W(f, it);
     m.plots[0].sigs = [pd.id + ':0', gn.id + ':0', f.id + ':0', it.id + ':0'];
     m.sim.tEnd = '604800';
     T(320, 152, 560, ['Ce que le vent ne couvre pas', 'What the wind does not cover', 'Lo que el viento no cubre'], [
-      'Deux **sources météo / énergie** : la demande d\'une ville (pointe de 5 MW) et la production d\'une éolienne de 2 MW, multipliée par `N`.\n\nLa centrale d\'appoint fournit ce qui manque, jamais moins que zéro :\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\net son énergie s\'accumule : $E_c = \\int P_c\\,dt$, en MW·h ($t$ en secondes, d\'où le gain 1/3600).',
-      'Two **weather / energy sources**: the demand of a town (peak of 5 MW) and the production of a 2 MW wind turbine, multiplied by `N`.\n\nThe backup plant supplies what is missing, never less than zero:\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\nand its energy adds up: $E_c = \\int P_c\\,dt$, in MW·h ($t$ in seconds, hence the gain 1/3600).',
-      'Dos **fuentes de clima / energía**: la demanda de una ciudad (pico de 5 MW) y la producción de un aerogenerador de 2 MW, multiplicada por `N`.\n\nLa central de respaldo entrega lo que falta, nunca menos que cero:\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\ny su energía se acumula: $E_c = \\int P_c\\,dt$, en MW·h ($t$ en segundos, de ahí la ganancia 1/3600).',
+      'Deux **sources météo / énergie** : la demande d\'une ville (pointe de 5 MW) et la production d\'une éolienne de 2 MW, multipliée par `N`.\n\nLa centrale d\'appoint fournit ce qui manque, jamais moins que zéro :\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\net son énergie s\'accumule : $E_c = \\int P_c\\,dt$, calculée en joules et affichée en MW·h.',
+      'Two **weather / energy sources**: the demand of a town (peak of 5 MW) and the production of a 2 MW wind turbine, multiplied by `N`.\n\nThe backup plant supplies what is missing, never less than zero:\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\nand its energy adds up: $E_c = \\int P_c\\,dt$, computed in joules and shown in MW·h.',
+      'Dos **fuentes de clima / energía**: la demanda de una ciudad (pico de 5 MW) y la producción de un aerogenerador de 2 MW, multiplicada por `N`.\n\nLa central de respaldo entrega lo que falta, nunca menos que cero:\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\ny su energía se acumula: $E_c = \\int P_c\\,dt$, calculada en julios y mostrada en MW·h.',
     ]);
     T(40, 262, 260, TRY, [
       '- Balayez `N` de 0 à 6 : l\'énergie d\'appoint baisse, mais de moins en moins — les jours sans vent restent.\n- Double-cliquez sur $P_{eol}$ : un site plus venté (vent moyen 9 m/s), ou « Autre temps ».\n- Dans la fenêtre, « 30 jours » montre un mois entier.',

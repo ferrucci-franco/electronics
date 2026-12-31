@@ -1638,6 +1638,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
     partir de ellos con parámetros queda bien (2 bar × 10 cm² = 200 N).
   - **Interruptor** «Verificar las unidades» (Menú), por esquema (`ui.units`, guardado en archivo y enlace):
     apagado, todo es como antes (la unidad es una etiqueta, nada se deduce ni se convierte).
+    (Desde el 31/12/2026 las señales van siempre en SI: apagado, solo faltan los avisos. Ver «Señales en SI» al final.)
   - **Límites, dichos**: °C es K, sin desplazamiento (no se convierte una temperatura); Hz y rad/s son la
     misma dimensión; no se analizan las ecuaciones de un bloque «Ecuaciones de estado» (sus salidas llevan la
     unidad escrita al lado) ni los puntos de una tabla. Las gráficas agrupan sus ejes por la unidad escrita,
@@ -1848,3 +1849,19 @@ Pedido de Franco: «en los plots, falta la posibilidad de cambiar el display uni
 - Código: `app.unitRatio(base, u)` (null si no es la misma magnitud), `app.plotUnit`, campos `pu`/`pk` en `app.signals()`, `app.view(res, true)` (variante para las gráficas), `plots.inPlot`, `plots.setUnit`.
 - No se convierte entre °C y K (la app no maneja el desfase); una unidad de otra magnitud se rechaza con una frase.
 - Prueba: `tests/ui.check.js` parte 3 («unit in the plots»).
+
+## Señales en SI (31/12/2026)
+
+Franco preguntó qué pasa al dividir por T con T en minutos: «a mi me da confusion incluso. Por lo que entiendo, si decidimos usar unidades, bloquitos convierte todo a SI en las señales, no?». No era así: la unidad de un bloque decía en qué estaban sus números, y por el cable iba el número escrito (5, no 300). Reemplaza lo dicho el 27/12 sobre los números sin unidad de un bloque.
+
+- **Regla.** Toda señal circula en SI. La unidad de un bloque es la unidad en que se escribe y se muestra.
+  - Un número escrito en un campo de un bloque (o un parámetro sin unidad, o `t`) está en la unidad mostrada de esa señal y se convierte al leerlo: valores de las fuentes, valor inicial, límites de la saturación, umbrales, puntos de una tabla. El panel escribe la unidad junto al campo.
+  - Un parámetro con unidad ya está en SI: no se multiplica otra vez.
+  - Sin unidad escrita, se muestra en la que transmite la entrada (suma, saturación, retardo, ganancia sin unidad).
+  - Fórmulas, ganancias y coeficientes de una función de transferencia: todo en SI. `u > 3` con u en l/min compara con 3 m³/s: aviso en amarillo que propone un parámetro (`p = 3 [l/min]`).
+  - °C no se convierte (la app no maneja el desfase).
+- **«Verificar las unidades» apagado** quita los avisos y las propuestas, nunca las conversiones: un interruptor de avisos no debe cambiar un resultado.
+- **Esquemas de antes.** `model.ui.si`: `true` es la regla nueva; `false`, la anterior. Al abrir un esquema que no lo dice, `BQ.dims.matters` mira si la regla cambia algo: si no, pasa a `true` sin decir nada; si sí, queda en `false` con los mismos resultados y una barra arriba ofrece «Pasar a SI» (se deshace) o «Dejar así» (`ui.siKeep`); el menú lo sigue ofreciendo. Vale para archivos, enlaces, pestañas guardadas y el código QR del informe (el QR nuevo dice siempre `si`; uno sin él es de antes).
+- **Ejemplos**: todos con `si: true` y los mismos valores mostrados. «Batería» y «eólica» ya no llevan la ganancia 1/3600.
+- **Código**: `js/dims.js` (regla, `scale`, `unitOf`, `inUnit`, `matters`), `js/engine.js` (`cx.sc`), `js/blocks.js`, `js/bloc.js` (paneles), `js/app.js` (`normalize`, `siBar`, `shorten`).
+- **Pruebas**: `tests/si.test.js`; `tests/dims.test.js` cubre la regla anterior; `tests/ui.check.js` partes 5, 6 y 7.

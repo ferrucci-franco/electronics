@@ -18,6 +18,7 @@
   'use strict';
   const BQ = root.BQ = root.BQ || {};
   if (typeof require !== 'undefined' && !BQ.blocks) { require('./blocks.js'); require('./eig.js'); }
+  if (typeof require !== 'undefined' && !BQ.dims) require('./dims.js');
   const E = BQ.expr;
 
   // ---------------------------------------------------------------------------------------------------
@@ -28,6 +29,8 @@
     const errors = [];
     const pm = o.pm || BQ.params.build(model.params || '');
     const vals = o.vals || pm.vals;
+    // every signal is in SI: what a number written in a block is multiplied by (js/dims.js; 1 in a diagram from before)
+    const units = BQ.dims.isSI(model) ? (o.units && o.units.si ? o.units : BQ.dims.infer(model, pm)) : null;
     const blocks = model.blocks, byId = new Map(blocks.map((b) => [b.id, b]));
     const DEFS = BQ.blocks.DEFS;
     // signals: one per block output
@@ -88,8 +91,9 @@
           const r = BQ.params.evalExpr(b.p[key], vals);
           if (r.err) { errors.push({ block: b.id, param: key, code: r.err.code, args: r.err.args }); return NaN; }
           if (r.v.m) { errors.push({ block: b.id, param: key, code: 'needscalar', args: [] }); return NaN; }
-          return r.v.s;
+          return r.v.s * cx.sc(key, r.ast);
         },
+        si: !!units, sc: (key, ast) => (units ? units.scale(b.id, key, ast) : 1),
         state: (v, name) => { x0.push(v); states.push({ block: b.id, name, idx: x0.length - 1 }); return x0.length - 1; },
         disc: (v) => { d0.push(v); return d0.length - 1; },
         hidden: (name, unit) => { const idx = sig.length + nh++; hiddenSig.push({ block: b.id, name, unit, idx }); return idx; },
@@ -99,7 +103,8 @@
         tev: (next) => tevs.push(next),
         fn: (src, vars, key, collect) => {
           try {
-            const ast = E.parse(String(src));
+            let ast = E.parse(String(src));
+            { const f = cx.sc(key, ast); if (f !== 1) ast = { k: 'bin', op: '*', a: ast, b: { k: 'num', v: f, s: ast.s, e: ast.e }, s: ast.s, e: ast.e }; }
             return E.compile(ast, (name, n) => {
               if (name in vars) return vars[name];
               const v = vals.get(name);

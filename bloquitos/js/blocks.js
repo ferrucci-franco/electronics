@@ -291,13 +291,13 @@
   }
   function envSim(b, cx) {
     const o = cx.outp(0), y = cx.y, q = envQ(b.p);
-    const f = envFn(b.p, (k) => cx.P(k) / envScale(b.p, k, cx.vals), (k, lo, hi) => cx.err('between', [fmtC(lo), fmtC(hi)], k));
+    const f0 = envFn(b.p, (k) => cx.P(k) / envScale(b.p, k, cx.vals), (k, lo, hi) => cx.err('between', [fmtC(lo), fmtC(hi)], k));
     if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(b.p.date || '').trim())) cx.err('envdate', [], 'date');
-    if (!f) return { out: () => {} };
+    if (!f0) return { out: () => {} };
     // what the weather does by itself in a few minutes must not be stepped over (a cloud, a gust), however long
     // the simulation; nor asked of a solver in more detail than the curves will show
     cx.hstep(Math.max(cx.tEnd / 4000, BQ.weather.TAU[q] / 2));
-    const h = BQ.weather.TAU[q] / 200;
+    const h = BQ.weather.TAU[q] / 200, k = cx.si ? BQ.dims.factor(envUnit(b.p)[0]) : 1, f = (t) => k * f0(t);          // (in SI on the wire: kW → W)
     return { out: (c) => { y[o] = f(c.t); }, dif: () => ({ f: (c) => (f(c.t + h) - f(c.t - h)) / (2 * h), deps: [] }) };
   }
 
@@ -704,7 +704,7 @@
       else if (I.m > 0) cx.err('tficnum', [], 'ic');
       else if (L.v.length > n) cx.err('tficlen', [n], 'ic');
       else if (be[0] === 0) cx.err('tficnum', [], 'ic');
-      else x0 = x0.map((_, i) => (L.v[i] || 0) / be[0]);
+      else x0 = x0.map((_, i) => (L.v[i] || 0) * (L.asts[i] ? cx.sc('ic', L.asts[i]) : 1) / be[0]);
     }
     return linSim(cx, { A, B, C, D, n, nin: 1, nout: 1, x0 }, false);
   }
@@ -816,12 +816,14 @@
   // ---------------------------------------------------------------------------------------------------
   // Table 1D
   // ---------------------------------------------------------------------------------------------------
-  function tablePoints(b, vals) {
+  /** The points of a table. sc(key, ast): what the number of a cell (key: 'x' or 'y') is multiplied by to be in SI */
+  function tablePoints(b, vals, sc) {
     const r = BQ.params.evalExpr('[' + b.p.pts + ']', vals);
     if (r.err) return { err: r.err };
     const M = r.v.m ? r.v : null;
     if (!M || M.c !== 2 || M.r < 2) return { err: { code: 'tablefmt', args: [] } };
-    const pts = M.m.map((x) => [x[0], x[1]]).sort((a, b) => a[0] - b[0]);
+    const cells = sc ? E.parse('[' + b.p.pts + ']').rows : null;
+    const pts = M.m.map((x, i) => (cells && cells[i] && cells[i].length === 2 ? [x[0] * sc('x', cells[i][0]), x[1] * sc('y', cells[i][1])] : [x[0], x[1]])).sort((a, b) => a[0] - b[0]);
     for (let i = 1; i < pts.length; i++) if (pts[i][0] === pts[i - 1][0]) return { err: { code: 'tabledup', args: [pts[i][0]] } };
     return { pts };
   }
@@ -1142,9 +1144,9 @@
     },
     table: {
       fam: 'nl', p: { pts: '-2 -1; -1 -0.8; 0 0; 1 0.8; 2 1', extrap: 'const' }, nin: one, nout: one,
-      chr: (b, cx) => { const r = tablePoints(b, cx.vals); if (r.err) { cx.err(r.err.code, r.err.args, 'pts'); return { f: () => 0, kinks: [] }; } return { f: tableFn(r.pts, b.p.extrap), kinks: r.pts.map((p) => p[0]), pts: r.pts }; },
+      chr: (b, cx) => { const r = tablePoints(b, cx.vals, cx.sc); if (r.err) { cx.err(r.err.code, r.err.args, 'pts'); return { f: () => 0, kinks: [] }; } return { f: tableFn(r.pts, b.p.extrap), kinks: r.pts.map((p) => p[0]), pts: r.pts }; },
       sim: (b, cx) => {
-        const i = cx.inp(0), o = cx.outp(0), y = cx.y, r = tablePoints(b, cx.vals);
+        const i = cx.inp(0), o = cx.outp(0), y = cx.y, r = tablePoints(b, cx.vals, cx.sc);
         if (r.err) { cx.err(r.err.code, r.err.args, 'pts'); return { out: () => {} }; }
         const f = tableFn(r.pts, b.p.extrap);
         for (const p of r.pts) cx.zc(() => y[i] - p[0]);

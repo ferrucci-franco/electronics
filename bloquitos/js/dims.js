@@ -1,9 +1,21 @@
 /* Units of the signals: what every wire carries, deduced from the parameters and the blocks.
  *
- *   BQ.dims.infer(model, pm) -> { sig: Map('block:k' -> value), warns: [{ block, code, args, param }], of(blockId) }
+ *   BQ.dims.infer(model, pm) -> { si, sig: Map('block:k' -> value), warns: [{ block, code, args, param }], of(blockId, k),
+ *                                scale(blockId, key, ast), unitOf(blockId, key), inUnit(blockId, i), bare(ast) }
  *
- * Nothing here computes a signal: the simulation works in SI whatever is found. This says what the numbers are.
+ * TWO RULES, by model.ui.si:
+ *   true (every diagram made since 31/12/2026)   EVERY SIGNAL IS IN SI. A number written in a block that shows a unit
+ *        is in that unit, and is converted as it is read: « 5 » in a block in min is 300 s on the wire, shown 5 min.
+ *        So k is always 1; u is the unit the signal is shown in (written on the block, or passed on by a block that
+ *        does not change the quantity: a sum, a saturation, a delay, a gain without unit).
+ *        scale(id, key, ast) is what the engine multiplies a value by. What is converted: a value made of numbers
+ *        and of parameters without unit (bare). What holds a parameter with a unit is in SI already, and so is
+ *        every formula that reads a signal: a number added there to a signal shown in another unit is said (lit).
+ *   not true (a diagram from before)   the numbers of a block go on the wire as they are written, and its unit only
+ *        says what they are (k). Kept so that a saved diagram gives the results it gave: see matters() and
+ *        app.normalize. The rest of this header describes that rule; what is deduced and said is the same in both.
  *
+
  * A value is { d, k, w, s, u }:
  *   d  its SI dimension (7 exponents)                     k  its scale: number × k = the SI value
  *   w  a pure number: written without a unit, it takes the unit of what it is added to or compared with
@@ -38,6 +50,12 @@
   const name = (v) => (!v || v.w ? '' : v.u && !near(v.k, 1) ? v.u : near(v.k, 1) ? U.dimStr(v.d) : (+v.k.toPrecision(4)) + (U.dimStr(v.d) ? '·' + U.dimStr(v.d) : ''));
   /** a·b (sg = 1) or a/b (sg = −1) */
   function mul(a, b, sg) {
+    const r = mul0(a, b, sg);
+    // (twice a pressure shown in bar is shown in bar)
+    if (r && !r.w && near(r.k, 1)) { if (b.w && !b.q && a.u) r.u = a.u; else if (sg > 0 && a.w && !a.q && b.u) r.u = b.u; }
+    return r;
+  }
+  function mul0(a, b, sg) {
     if (!a || !b) return null;
     if (a.w && b.w) return W();
     if ((a.w && plain(b)) || (b.w && plain(a))) return W();
@@ -48,8 +66,15 @@
   const sec = (v, n) => (!v ? null : v.w || !n ? v : { d: v.d.map((x, i) => (i === 2 ? x + n : x)), k: v.k, w: false, s: v.s, p: v.p, n: v.n });
   const pow = (v, n) => (!v ? null : v.w ? W() : { d: v.d.map((x) => x * n), k: Math.pow(v.k, n), w: false, s: v.s, p: v.p, n: v.n });
 
+  /** The fields of a block whose number is in the unit its output is shown in, and those in the unit of an input */
+  const OUT = { src: ['before', 'after', 'C', 'v0', 'slope', 'A', 'off', 'low', 'high', 'H', 'lo', 'hi', 'mean', 'sigma', 'fx'], integ: ['x0', 'lo', 'hi', 'rv'], tdelay: ['y0'], delay: ['y0'], delayn: ['y0'], sat: ['hi', 'lo'], dz: ['hi', 'lo'], relay: ['yh', 'yl'], fric: ['Fs', 'Fc'], table: ['y'], tf: ['ic'], fn: ['f'], ifelse: ['y1', 'y2', 'y3', 'els'] };
+  const IN = { seuil: { s: 0 }, stop: { s: 0 }, commut: { s: 1 }, relay: { uh: 0, ul: 0 }, table: { x: 0 } };
+  const isSI = (model) => !!(model.ui && model.ui.si === true);
+  const factor = (us) => { const u = us ? U.parse(us) : null; return u && !u.err && u.f > 0 ? u.f : 1; };
+
   function infer(model, pm) {
     pm = pm || BQ.params.build(model.params || '');
+    const SI = isSI(model);
     const BL = BQ.blocks, vals = pm.vals, defs = pm.defs || new Map();
     const warns = [], seen = new Set();
     let quiet = true, cur = null;
@@ -63,6 +88,7 @@
       const dimOk = E.dimEq(a.d, b.d), ok = dimOk && near(a.k, b.k);
       const sa = soft(a), sb = soft(b);
       if (ok) return { d: a.d, k: a.k, w: false, s: sa && sb, p: a.p || b.p, n: false, u: a.u || b.u };
+      if (SI && dimOk) return Object.assign({}, sa ? b : a, { u: a.u || b.u });
       if (sa !== sb) return sa ? b : a;
       if (!sa) warn(dimOk ? 'scale' : 'dim', [name(a), name(b)], param);
       return a;
@@ -78,6 +104,13 @@
     };
     const param = (n) => { const v = vals.get(n); if (!v || v.m) return null; return wild(n) ? W() : { d: v.d, k: 1, w: false, s: false, p: true, n: false }; };
     const number = (ast) => { try { const v = E.evalStatic(ast, (n) => { if (!vals.has(n)) throw { code: 'undef' }; return vals.get(n); }); return v.m ? NaN : v.s; } catch (ex) { return NaN; } };
+    /** In a formula the signals are in SI: a number added to one, or compared with it, is in SI too — said when the
+     *  signal is shown in another unit (u in bar: « u > 3 » is 3 Pa) */
+    const lit = (n, a, b) => {
+      if (!SI || !a || !b || a.w === b.w) return;
+      const s = a.w ? b : a, w = a.w ? a : b, x = number(a.w ? n.a : n.b);
+      if (s.u && !w.q && isFinite(x) && x !== 0) warn('lit', [String(+x.toPrecision(6)), U.dimStr(s.d) || '1', s.u]);
+    };
     // --- an expression
     function ev(n, vars) {
       switch (n.k) {
@@ -88,12 +121,12 @@
         case 'bin': {
           const a = ev(n.a, vars), b = ev(n.b, vars);
           switch (n.op) {
-            case '+': case '-': return uni(a, b);
+            case '+': case '-': lit(n, a, b); return uni(a, b);
             case '*': return mul(a, b, 1);
             case '/': return mul(a, b, -1);
             case '^': { if (!a) return null; if (a.w) return W(); const x = number(n.b); return isFinite(x) ? pow(a, x) : plain(a) ? a : null; }
             case '&&': case '||': return W();
-            default: uni(a, b); return W();                              // a comparison: 0 or 1
+            default: lit(n, a, b); uni(a, b); return W();                              // a comparison: 0 or 1
           }
         }
         case 'call': {
@@ -101,6 +134,7 @@
           if (!F || a.some((x) => !x)) return null;
           if (F[2] === 'half') return pow(a[0], 0.5);
           if (F[2] === 'same') return a[0];
+          if (F[2] === 'same2' && n.f !== 'atan2') lit({ a: n.args[0], b: n.args[1] }, a[0], a[1]);
           if (F[2] === 'same2') { const r = uni(a[0], a[1]); return n.f === 'atan2' ? W() : r; }
           if (F[2] === 'sign') return W();
           if (!a[0].w && !soft(a[0]) && !plain(a[0])) warn('fn', [n.f, name(a[0])]);
@@ -112,6 +146,11 @@
     const asts = new Map();
     const parse = (src) => { src = String(src == null ? '' : src); if (!asts.has(src)) { let a = null; try { a = E.parse(src); } catch (ex) { /* said by the engine */ } asts.set(src, a); } return asts.get(src); };
     const evs = (src, vars) => { const a = parse(src); return a ? ev(a, vars || {}) : null; };
+
+    /** An expression made of numbers, of the time and of parameters without unit: its value has no unit of its own */
+    const bare = (ast, b) => !!ast && [...E.idsOf(ast)].every((n) => n === 't' || n in E.CONST || (vals.has(n) && wild(n) && !own(b, n)));
+    /** A name that stands for a signal in the formulas of this block, even when a parameter has the same one */
+    const own = (b, n) => !!b && (((b.type === 'fn' || b.type === 'ifelse') && /^u[1-4]?$/.test(n)) || (b.type === 'integ' && (n === 'x' || n === BL.ownName(b))));
 
     // --- the blocks
     const sig = new Map(), inSrc = new Map();
@@ -144,7 +183,7 @@
         return null;
       },
       // a special source gives numbers: the unit written on the block (set with its quantity) says what they are
-      env: () => W(),
+      env: (b) => { if (!SI) return W(); const us = BL.envUnit(b.p)[0], u = U.parse(us); return { d: u.d, k: 1, w: false, s: false, p: false, n: false, u: near(u.f, 1) ? undefined : us }; },
       sum: (b, cx) => { let v = null; for (let i = 0; i < BL.nin(b); i++) v = uni(v, cx.in(i)); return v; },
       gain: (b, cx) => mul(cx.P('k'), cx.in(0), 1),
       prod: (b, cx) => mul(cx.in(0), cx.in(1), 1),
@@ -188,13 +227,18 @@
     };
     /** a value as a signal: what the next block reads (the guess is made up, the marks of the expression dropped) */
     const fin = (v) => (!v ? null : v.w ? W() : { d: v.d, k: v.k, w: false, s: soft(v), p: false, n: false, u: v.u });
+    /** Is the output made of numbers written in the block (converted as they are read)? */
+    const told = (b) => b.type === 'src' || b.type === 'relay' || b.type === 'table' || (b.type === 'fn' && bare(parse(b.p.f), b))
+      || (b.type === 'ifelse' && (() => { const I = BL.ifOf(b); return I.cases.map((x) => x.y).concat(I.els).every((y) => bare(parse(y), b)); })());
     /** what is written on the block, set against what was found */
-    const label = (us) => { const u = us ? U.parse(us) : null; return !u || u.err ? null : { d: u.d, k: u.f, w: false, s: false, p: false, n: false, u: near(u.f, 1) ? undefined : us }; };
+    const label = (us) => { const u = us ? U.parse(us) : null; return !u || u.err ? null : { d: u.d, k: SI ? 1 : u.f, w: false, s: false, p: false, n: false, u: near(u.f, 1) ? undefined : us }; };
     function settle(b, v) {
       const lab = label(String(b.unit || '').trim());
       if (!lab) return v;
-      if (!v || v.w) return lab;
+      if (!v || v.w) { if (SI && v && lab.u && !told(b)) warn('si', [U.dimStr(lab.d) || '1', lab.u]); return lab; }
       const dimOk = E.dimEq(v.d, lab.d);
+      if (SI && v.s && !dimOk && lab.u) warn('si', [U.dimStr(lab.d) || '1', lab.u]);
+      if (SI && dimOk) return Object.assign({}, v, { s: false, u: lab.u });
       if (v.s) return dimOk && near(v.k, lab.k) ? Object.assign({}, v, { s: false }) : lab;
       // (what is computed from parameters with units is kept: one wrong label is one finding, not one per block after it)
       if (!dimOk) warn('decl', [name(v), String(b.unit).trim()]);
@@ -206,11 +250,11 @@
         if (!BL.DEFS[b.type]) continue;
         cur = b;
         let outs;
-        if (b.type === 'ss') { let R = null; try { R = BL.ssOf({ p: BL.ssMigrate(b.p) }); } catch (ex) { /* said by the engine */ } const n = BL.nout(b); outs = Array.from({ length: n }, (_, k) => (R && R.outputs && R.outputs[k] ? label(String(R.unit[R.outputs[k]] || '').trim()) : null)); }
+        if (b.type === 'ss') { let R = null; try { R = BL.ssOf({ p: BL.ssMigrate(b.p) }); } catch (ex) { /* said by the engine */ } const n = BL.nout(b); outs = Array.from({ length: n }, (_, k) => (R && R.outputs && R.outputs[k] ? label(String(R.unit[R.outputs[k]] || (SI ? b.unit : '') || '').trim()) : null)); }
         else { let v = null; try { v = RULES[b.type] ? RULES[b.type](b, cxOf(b)) : null; } catch (ex) { v = null; } outs = [settle(b, fin(v))]; }
         outs.forEach((v, k) => {
           const key = b.id + ':' + k, old = sig.get(key) || null;
-          const same = (!old && !v) || (old && v && old.w === v.w && old.s === v.s && E.dimEq(old.d, v.d) && near(old.k, v.k));
+          const same = (!old && !v) || (old && v && old.w === v.w && old.s === v.s && old.u === v.u && E.dimEq(old.d, v.d) && near(old.k, v.k));
           if (!same) { moved = true; sig.set(key, v); }
         });
       }
@@ -220,8 +264,8 @@
     quiet = false; pass();
     /** How the output of a block is shown. unit: what is written on it. conv: the SI number × conv is the number
      *  shown. auto: the unit found, for a block where none is written ('' when there is nothing to propose). */
-    const ofMemo = new Map();
-    const of = (id) => { if (!ofMemo.has(id)) ofMemo.set(id, of1(id)); return ofMemo.get(id); };
+    const ofMemo = new Map(), checks = !model.ui || model.ui.units !== false;
+    const of = (id, k) => { if (SI) { const key = id + ':' + (k || 0); if (!ofMemo.has(key)) ofMemo.set(key, ofSI(id, k || 0)); return ofMemo.get(key); } if (!ofMemo.has(id)) ofMemo.set(id, of1(id)); return ofMemo.get(id); };
     const of1 = (id) => {
       const b = model.blocks.find((x) => x.id === id), v = sig.get(id + ':0') || null, us = b ? String(b.unit || '').trim() : '';
       const lab = b && b.type !== 'ss' ? label(us) : null;
@@ -233,7 +277,67 @@
       if (back && !back.err && E.dimEq(back.d, v.d) && near(back.f, v.k)) r.auto = a;
       return r;
     };
-    return { sig, warns, of };
+    const block = (id) => model.blocks.find((x) => x.id === id);
+    /** In SI. The switch « Check the units » turns off what is said and proposed, never a conversion. */
+    function ofSI(id, k) {
+      const b = block(id), v = sig.get(id + ':' + k) || null;
+      let us = b ? String(b.unit || '').trim() : '';
+      if (b && b.type === 'ss') { try { const R = BL.ssOf({ p: BL.ssMigrate(b.p) }); us = String((b.p.mode !== 'lin' && R.outputs && R.unit[R.outputs[k]]) || us).trim(); } catch (ex) { /* said by the engine */ } }
+      const r = { unit: us, conv: 1, auto: '', value: v }, lab = label(us);
+      if (!b || !BL.DEFS[b.type]) return r;
+      if (lab) { if (v && E.dimEq(v.d, lab.d)) r.conv = 1 / factor(us); return r; }
+      if (us || !checks || !v || v.w || (plain(v) && !v.u) || b.type === 'ss' || BL.nout(b) !== 1) return r;
+      const a = v.u || U.dimStr(v.d), back = a ? U.parse(a) : null;
+      if (back && !back.err && E.dimEq(back.d, v.d)) { r.auto = a; r.conv = 1 / back.f; }
+      return r;
+    }
+    const inSig = (id, i) => { const q = inSrc.get(id + ':' + i); return (q && sig.get(q)) || null; };
+    /** The unit a signal is shown in when it is not the SI one, '' otherwise */
+    const shownU = (v) => (v && v.u) || '';
+    const inUnit = (id, i) => { const v = inSig(id, i); return shownU(v) || (v && !v.w ? U.dimStr(v.d) : ''); };
+    /** The value of a field that the unit goes with: the output of the block, or one of its inputs */
+    const fieldSig = (id, key) => { const b = block(id); if (!b) return null; const i = (IN[b.type] || {})[key]; return i != null ? inSig(id, i) : (OUT[b.type] || []).includes(key) ? sig.get(id + ':0') || null : null; };
+    /** What a number written in this field is multiplied by to be in SI. ast: the expression, when it is not the whole field */
+    const scale = (id, key, ast) => {
+      if (!SI) return 1;
+      const f = factor(shownU(fieldSig(id, key)));
+      if (near(f, 1)) return 1;
+      const b = block(id);
+      return bare(ast || parse(b.p[key]), key === 'rv' || b.type !== 'integ' ? b : null) ? f : 1;
+    };
+    /** The unit in which the number of this field is written, '' when it has none (or when it is in SI and nothing is known) */
+    const unitOf = (id, key) => { const v = fieldSig(id, key); return shownU(v) || (v && !v.w ? U.dimStr(v.d) : ''); };
+    return { si: SI, sig, warns: SI && !checks ? [] : warns, of, scale, unitOf, inUnit, bare: (id, key) => { const b = block(id); return !!b && bare(parse(b.p[key]), key === 'rv' || b.type !== 'integ' ? b : null); } };
+  }
+
+  /** Is this field read? A limit left there by an integrator without limits, the high level of a source that is now a constant are not */
+  const inUse = (b, key) => (b.type === 'integ' ? key === 'x0' || (key === 'rv' ? !!b.p.reset && b.p.rby !== 'in' : !!b.p.lim) : b.type === 'src' ? (BQ.blocks.SRC_FIELDS[b.p.kind] || []).some(([k]) => k === key) || key === 'fx' && b.p.kind === 'formule' || b.p.kind === 'bruit' && ['lo', 'hi', 'mean', 'sigma'].includes(key) : !(key === 'lo' && b.p.sym));
+
+  /** A diagram from before the SI rule: would its results, or what is shown of them, be other ones under it? */
+  function matters(model) {
+    const BL = BQ.blocks, ui = model.ui || {}, off = ui.units === false, pm = BQ.params.build(model.params || '');
+    const as = (o) => Object.assign({}, model, { ui: Object.assign({}, ui, { units: true }, o) });
+    const a = infer(as({ si: false }), pm), z = infer(as({ si: true }), pm);
+    for (const v of a.sig.values()) if (v && !near(v.k, 1)) return true;
+    const zero = (x) => /^\s*[-+]?0*\.?0*\s*$/.test(String(x));
+    for (const b of model.blocks) {
+      if (!BL.DEFS[b.type]) continue;
+      if (b.type === 'ss') {
+        let R = null; try { R = b.p.mode === 'lin' ? null : BL.ssOf({ p: BL.ssMigrate(b.p) }); } catch (ex) { /* said by the engine */ }
+        if (near(factor(b.unit), 1) && !(R && Object.values(R.unit).some((u) => !near(factor(u), 1)))) continue;
+        return true;
+      }
+      if (b.type === 'env' && !near(factor(BL.envUnit(b.p)[0]), 1)) return true;
+      // (a block without a unit may now be shown in the unit of what it passes on: the same value, with its unit)
+      if (b.unit && BL.nout(b) === 1 && !near(off ? 1 : a.of(b.id).conv, z.of(b.id).conv)) return true;
+      const keys = (OUT[b.type] || []).concat(Object.keys(IN[b.type] || {}));
+      for (const key of keys) {
+        if (b.type === 'table') { if (!near(factor(z.unitOf(b.id, key)), 1)) return true; continue; }
+        if (b.p[key] == null || zero(b.p[key]) || !inUse(b, key)) continue;
+        if (b.type === 'tf' ? !near(factor(z.unitOf(b.id, key)), 1) && String(b.p.ic).trim() : z.scale(b.id, key) !== 1) return true;
+      }
+    }
+    return false;
   }
 
   /** A finding, in words (i18n.js: un_*) */
@@ -241,6 +345,6 @@
     const none = BQ.tIn('un_none', lang), a = (w.args || []).map((x) => (x === '' ? none : x));
     return (w.param ? BQ.tIn('un_param', lang, /^if_/.test(w.param) ? BQ.tIn(w.param, lang) : w.param) + ' ' : '') + BQ.tIn('un_' + w.code, lang, ...a);
   }
-  BQ.dims = { infer, name, text };
+  BQ.dims = { infer, name, text, isSI, matters, factor };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,8 +10,20 @@
   const app = () => BQ.app, S = () => BQ.app.S;
   const vals = () => { const r = app().run; return r.runs && r.runs[S().hi || 0] ? r.runs[S().hi || 0].vals : r.pm.vals; };
   const errsOf = (b) => app().run.errors.filter((e) => e.block === b.id || (e.blocks && e.blocks.includes(b.id)));
-  const numP = (b, key) => { const r = P.evalExpr(b.p[key], vals()); return r.err || r.v.m ? NaN : r.v.s; };
-  const fakeCx = (b) => ({ vals: vals(), P: (k) => numP(b, k), err: () => {} });
+  // (a value as the engine reads it: in SI, a number written in the unit of the block being converted)
+  const uSI = () => { const r = app().run; return r && r.units && r.units.si ? r.units : null; };
+  const numP = (b, key) => { const r = P.evalExpr(b.p[key], vals()); return r.err || r.v.m ? NaN : r.v.s * app().unitScale(b, key); };
+  const fakeCx = (b) => ({ vals: vals(), P: (k) => numP(b, k), err: () => {}, sc: (k, ast) => (uSI() ? uSI().scale(b.id, k, ast) : 1) });
+  /** What the SI value of a signal is multiplied by to be drawn in the unit it is shown in: of a block, or of its input i */
+  const kOut = (b) => { const u = uSI(); return u ? u.of(b.id).conv : 1; };
+  const kIn = (b, i) => { const w = uSI() && S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === i); return w ? uSI().of(w.from[0], w.from[1]).conv : 1; };
+  const inUn = (b, i) => { const u = uSI(); return u ? u.inUnit(b.id, i) : ''; };
+  /** A small plot computed in SI, drawn in the units shown */
+  const inUnits = (o, kx, ky) => {
+    if (kx === 1 && ky === 1) return o;
+    const pt = (p) => p && [p[0] * kx, p[1] * ky], m = (l, k) => l && l.map((v) => v * k);
+    return Object.assign({}, o, { xr: m(o.xr, kx), yr: m(o.yr, ky), xt: m(o.xt, kx), yt: m(o.yt, ky), paths: (o.paths || []).map((p) => Object.assign({}, p, { pts: p.pts.map(pt) })), marks: (o.marks || []).map((q) => Object.assign({}, q, { x: q.x * kx, y: q.y * ky })), guides: (o.guides || []).map((g) => (g.x != null ? { x: g.x * kx } : { y: g.y * ky })) });
+  };
   const typeName = (b) => t(BL.labelKey(b.type, b.p));
 
   // ---------------------------------------------------------------------------------------------------
@@ -29,11 +41,11 @@
       else if (via) slider = panel.sliderHTML('pl-' + key, L.numVal, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
       if (!err && !num) {
         const r = P.evalExpr(src, vals());
-        if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(src) ? `<span class="swtag">${panel.SW} ${esc(D.dispName(run.sw.key))}</span>` : ''); }
+        if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d) || (uSI() && uSI().bare(b.id, key) ? o.unit || '' : ''); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && new RegExp('(^|[^' + BQ.expr.IDC + '0-9])' + run.sw.key + '($|[^' + BQ.expr.IDC + '0-9])').test(src) ? `<span class="swtag">${panel.SW} ${esc(D.dispName(run.sw.key))}</span>` : ''); }
       }
     }
     if (err) hint = `<span class="e">✕ ${esc(A.errText(err))}</span>` + (err.code === 'undef' && err.args[0] && !run.pm.defs.has(err.args[0]) ? `<button class="fix" data-addparam="${esc(err.args[0])}">${esc(t('fix_add', err.args[0] + ' = 1'))}</button>` : '');
-    return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf">${PP.wrap(`<input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">`, o.unit)}<span class="un">${esc(o.unit || '')}</span></div>${slider}<div class="rhint" data-live="rh-${key}">${hint}</div></div>`;
+    return `<div class="row${err ? ' err' : ''}"><label>${o.label}</label><div class="rf">${PP.wrap(`<input class="fld mono" data-k="bp-${key}" data-bp="${key}" value="${esc(src)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">`, o.unit)}<span class="un">${esc(uSI() && uSI().unitOf(b.id, key) && !uSI().bare(b.id, key) ? '' : o.unit || '')}</span></div>${slider}<div class="rhint" data-live="rh-${key}">${hint}</div></div>`;
   }
   const check = (b, key, label, note) => `<label class="chk row"><input type="checkbox" data-k="bc-${key}" data-bpc="${key}" ${b.p[key] ? 'checked' : ''}><span>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span></label>`;
   let naming = null;                                       // the integrator whose name is being typed, and its formula before that
@@ -109,8 +121,8 @@
     if (kind === 'formule') {
       const E = BQ.expr, vs = vals();
       try {
-        const ast = E.parse(String(b.p.fx)), N = 960;
-        for (let k = 0; k <= N; k++) { const x = te * k / N, v = E.evalStatic(ast, (name) => { if (name === 't') return { s: x, d: E.D0 }; if (!vs.has(name)) throw { code: 'undef' }; return vs.get(name); }, () => {}); pts.push([x, v.m ? NaN : v.s]); }
+        const ast = E.parse(String(b.p.fx)), N = 960, fk = A.unitScale(b, 'fx');
+        for (let k = 0; k <= N; k++) { const x = te * k / N, v = E.evalStatic(ast, (name) => { if (name === 't') return { s: x, d: E.D0 }; if (!vs.has(name)) throw { code: 'undef' }; return vs.get(name); }, () => {}); pts.push([x, v.m ? NaN : v.s * fk]); }
         if (!pts.some((q) => isFinite(q[1]))) pts.length = 0;
       } catch (e) { pts.length = 0; }
     }
@@ -119,7 +131,7 @@
     for (const p of pts) { if (!isFinite(p[1])) continue; if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
     const yr = pad(Math.min(lo, 0), Math.max(hi, 0), 0.12), now = Math.min(S().t, te);
     const cur = pts.length ? (() => { let k = 0; while (k < pts.length - 1 && pts[k + 1][0] <= now) k++; return pts[k][1]; })() : NaN;
-    return { svg: mini({ xr: [0, te], yr, paths: [{ pts, cls: 'mln' }], xt: [0, te / 2, te], yt: [...new Set([lo, hi, 0])], guides: now < te ? [{ x: now }] : [], marks: now < te ? [{ x: now, y: cur }] : [], xl: 't [s]', yl: { svg: D.nameSVG(b.name || 'u') + esc(b.unit ? ' [' + b.unit + ']' : '') } }), breaks };
+    return { svg: mini(inUnits({ xr: [0, te], yr, paths: [{ pts, cls: 'mln' }], xt: [0, te / 2, te], yt: [...new Set([lo, hi, 0])], guides: now < te ? [{ x: now }] : [], marks: now < te ? [{ x: now, y: cur }] : [], xl: 't [s]', yl: { svg: D.nameSVG(b.name || 'u') + esc(b.unit ? ' [' + b.unit + ']' : '') } }, 1, kOut(b))), breaks };
   }
   // ---------------------------------------------------------------------------------------------------
   // The curve of a « Fonction » block. One input runs along x; the others are held at a value. What is not
@@ -189,6 +201,14 @@
     for (const u of [0, 1, -1]) ch.f(u);
     return ch;
   }
+  /** (the curve of a formula is drawn in SI, as the formula is written: its axes say so) */
+  const siOf = (us) => { const u = us ? BQ.units.parse(us) : null; return u && !u.err ? BQ.units.dimStr(u.d) : ''; };
+  const siTag = (us) => (uSI() && siOf(us) ? esc(' [' + siOf(us) + ']') : '');
+  /** The inputs shown in another unit than the SI one: what a formula reads is said */
+  function fxNote(b) {
+    const n = fnN(b), L = uSI() ? Array.from({ length: n }, (_, i) => [n > 1 ? 'u' + (i + 1) : 'u', inUn(b, i)]).filter((q) => q[1] && BQ.dims.factor(q[1]) !== 1) : [];
+    return L.length ? `<p class="muted small fxsi">${esc(t('un_fx', L.map((q) => q[0] + ' [' + (siOf(q[1]) || '1') + ']').join(', ')))}</p>` : '';
+  }
   function fnPlot(b) {
     const A = app(), V = fnView(b), ch = fnChr(b, V);
     if (!ch) return '';
@@ -242,7 +262,7 @@
     const lg = strokes.map(([cls, name]) => `<li><i class="${cls}"></i><span>${esc(name)}${held.length ? ', ' + esc(t('cv_lg_with')) + ' ' + held.join(', ') : ''}${ch.moving ? ', ' + esc(t('cv_lg_at', tNow)) : ''}</span></li>`);
     if (bands) lg.push(`<li><i class="${paths[0].cls === 'mseen' ? 'lg-band' : 'lg-tr'}"></i><span>${esc(t('cv_lg_seen'))}</span></li>`);
     if (marks.length) lg.push(`<li><i class="lg-pt"></i><span>${esc(t('cv_lg_dot', tNow))}</span></li>`);
-    return mini({ h: 190, l: left, xr: [lo, hi], yr, paths, marks, xt, yt, xl: { svg: D.nameSVG(V.n > 1 ? X.name : X.from || 'u') }, yl: { svg: D.nameSVG(b.name || 'y') } })
+    return mini({ h: 190, l: left, xr: [lo, hi], yr, paths, marks, xt, yt, xl: { svg: D.nameSVG(V.n > 1 ? X.name : X.from || 'u') + siTag(uSI() && uSI().inUnit(b.id, X.i)) }, yl: { svg: D.nameSVG(b.name || 'y') + siTag(pUnit(b)) } })
       + `<ul class="fcv-lg">${lg.join('')}</ul>` + (segs ? ifJumps(b, segs, X, y1 - y0) : '');
   }
 
@@ -298,7 +318,7 @@
   }
   /** Where the output jumps along the curve: allowed, and often wanted, but better known than discovered. */
   function ifJumps(b, segs, X, full) {
-    const u = pUnit(b) ? ' ' + pUnit(b) : '', L = [], z0 = (v) => (Math.abs(v) < 1e-6 * full ? 0 : v);   // (read just beside the change: a root that starts there is 0, not 5e-9)
+    const un = uSI() ? siOf(pUnit(b)) : pUnit(b), u = un ? ' ' + un : '', L = [], z0 = (v) => (Math.abs(v) < 1e-6 * full ? 0 : v);   // (read just beside the change: a root that starts there is 0, not 5e-9)
     segs.forEach((g, i) => { const z = segs[i + 1]; if (!z) return; const p = g.pts[g.pts.length - 1], q = z.pts[0]; if (Math.abs(q[1] - p[1]) > 0.005 * full) L.push(t('if_jump', X.name, BQ.fmt(q[0], 3), BQ.fmt(z0(p[1]), 3), BQ.fmt(z0(q[1]), 3) + u)); });
     return L.length ? `<div class="ifjump">${L.slice(0, 4).map((x) => `<div>${esc(x)}</div>`).join('')}<div>${esc(t('if_jumpok'))}</div></div>` : '';
   }
@@ -364,12 +384,13 @@
     const att = 'spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"';
     const inp = (key, ph, label, unit) => PP.wrap(`<input class="fld mono${errOf(key) ? ' bad' : ''}" data-k="bp-${key}" data-bp="${key}" value="${esc(fldGet(b, key))}" placeholder="${esc(ph)}" aria-label="${esc(label)}" ${att}>`, unit);
     const out = `<span class="ifeq">${D.nameHTML(b.name || 'y')} =</span>`;
+    const yu = (key) => (uSI() && !uSI().bare(b.id, key) ? siOf(un) : un);                  // (a number is in the unit shown, a formula in SI)
     const card = (k) => {
       const els = k === I.m, name = ifName(k, I.m), ck = 'c' + (k + 1), yk = els ? 'els' : 'y' + (k + 1), es = (els ? [yk] : [ck, yk]).map(errOf).filter(Boolean);
       const st = es.length ? es.map((e) => `<div>${errHTML(e)}</div>`).join('') : k === act ? `<b class="ifon">${esc(t('if_on'))}</b>` : ever && !ever.has(k) ? `<span class="muted">${esc(t('if_never'))}</span>` : '';
       return `<div class="ifcase ${D.ifCls(k, I.m)}${k === act ? ' on' : ''}" data-k="ifcase-${k}">`
         + `<div class="ifl"><b class="ifkw">${esc(name)}</b>${els ? '' : inp(ck, t('if_ph_c'), name)}${!els && k > 0 ? `<button class="ssx" data-ifdel="${k}" title="${esc(t('if_del'))}" aria-label="${esc(t('if_del'))}">✕</button>` : ''}</div>`
-        + `<div class="ifl">${out}${inp(yk, t('if_ph_y'), name + ' : ' + (b.name || 'y'), un)}${un ? `<span class="un">${esc(un)}</span>` : ''}</div><div class="rhint" data-live="ifs-${k}">${st}</div></div>`;
+        + `<div class="ifl">${out}${inp(yk, t('if_ph_y'), name + ' : ' + (b.name || 'y'), un)}${yu(yk) ? `<span class="un">${esc(yu(yk))}</span>` : ''}</div><div class="rhint" data-live="ifs-${k}">${st}</div></div>`;
     };
     const line = (q, i) => {
       const key = 'pre:' + i, es = [errOf(key + ':n'), errOf(key)].filter(Boolean);
@@ -380,7 +401,7 @@
       .concat([['>', ' > ', ''], ['<', ' < ', ''], [t('if_and'), ' && ', '&&'], [t('if_or'), ' || ', '||']], I.pre.filter((q, i) => q.name && !errOf('pre:' + i + ':n')).map((q) => [q.name, q.name, t('if_pre')]),
         [...A.run.pm.defs.values()].filter((L) => L.name && !(A.run.pm.vals.get(L.name) || {}).m).slice(0, 16).map((L) => [L.name, L.name, t('tab_params')]));
     const tex = F ? ifTeX(b) : null;
-    return seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n'))
+    return seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + fxNote(b)
       + `<div class="ifb" data-k="ifb-${I.pre.length}-${I.m}">` + (I.pre.length ? `<div class="ifpres"><b class="ifh">${esc(t('if_pre'))}</b>${I.pre.map(line).join('')}</div>` : '')
       + (I.pre.length < BL.IF_PRE ? `<button class="ladd" data-bact="ifpadd">＋ ${esc(t('if_padd'))}</button>` : '')
       + I.cases.map((_, k) => card(k)).join('') + (I.m < BL.IF_MAX ? `<button class="ladd" data-bact="ifadd">＋ ${esc(t('if_add'))}</button>` : '') + card(I.m) + '</div>'
@@ -546,7 +567,8 @@
     if (U && S().lay.player) marks.push({ x: A.valueAt(res, ii, S().t), y: A.valueAt(res, oi, S().t) });
     const yr = pad(Math.min(y0, 0), Math.max(y1, 0), 0.14);
     const names = def.ins ? def.ins(b) : [''], src = S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === 0), sb = src && A.block(src.from[0]);
-    return mini({ h: 190, xr: [lo, hi], yr, paths, marks, guides, xt: [...new Set(ks.concat([0]))].slice(0, 5), yt: [...new Set((ch.relay ? [ch.relay.yl, ch.relay.yh] : ch.fric ? [ch.fric.Fs, -ch.fric.Fs, ch.fric.Fc] : ks.map((q) => ch.f(q))).concat([0]))].slice(0, 5), xl: { svg: D.nameSVG(names[0] || (sb && sb.name) || 'u') }, yl: { svg: D.nameSVG(b.name || 'y') } });
+    const sfx = (u) => (uSI() && u ? esc(' [' + u + ']') : '');
+    return mini(inUnits({ h: 190, xr: [lo, hi], yr, paths, marks, guides, xt: [...new Set(ks.concat([0]))].slice(0, 5), yt: [...new Set((ch.relay ? [ch.relay.yl, ch.relay.yh] : ch.fric ? [ch.fric.Fs, -ch.fric.Fs, ch.fric.Fc] : ks.map((q) => ch.f(q))).concat([0]))].slice(0, 5), xl: { svg: D.nameSVG(names[0] || (sb && sb.name) || 'u') + sfx(inUn(b, 0)) }, yl: { svg: D.nameSVG(b.name || 'y') + sfx(pUnit(b)) } }, kIn(b, 0), kOut(b)));
   }
 
   // ---------------------------------------------------------------------------------------------------
@@ -779,6 +801,7 @@
       + `<p class="bdesc kd">${esc(t(filt ? 'der_filt_d' : 'der_exact_d'))}</p>`
       + (filt ? row(b, 'tau', { label: esc(t('lab_tau')), unit: 's' }) : e ? `<button class="fix sec" data-bact="tofilt">${esc(t('der_tofilt'))}</button>` : '');
   };
+  const siUnit = (b) => (uSI() ? pUnit(b) : '');
   const EDIT = {
     src: srcEditor, env: (b) => BQ.envwin.editor(b), sum: sumEditor, ss: ssEditor, tf: tfEditor, deriv: derEditor,
     tdelay: (b) => { const [yN, uN] = ioNames(b).map(BL.nameTeX); return panel.math(yN + '(t) = ' + uN + '(t - \\tau) \\qquad H(s) = \\mathrm{e}^{-\\tau s}', 'y(t) = u(t − τ),  H(s) = e^(−τ·s)') + row(b, 'tau', { label: esc(t('lab_td')), unit: 's' }) + row(b, 'y0', { label: esc(t('lab_td_y0')), unit: pUnit(b) }) + `<p class="muted small">${esc(t('td_note'))}</p>`; },
@@ -789,20 +812,20 @@
     prod: () => '', div: () => '',
     fn: (b) => seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + row(b, 'f', { label: 'f(' + (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + '₁₂₃₄'[i]).join(', ') : 'u') + ') =', expr: true })
       // how the input is called is not guessed: it is said under the field, with buttons that write it at the caret
-      + `<p class="muted small fnin">${esc(t(+b.p.n > 1 ? 'fn_inn' : 'fn_in1'))} <span class="fnvars">${(+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + (i + 1)) : ['u']).concat('t').map((v) => `<button class="fnv" data-fnvar="${v}" title="${esc(t(v === 't' ? 'fx_t' : 'fx_u'))}">${v}</button>`).join('')}</span></p>`
+      + `<p class="muted small fnin">${esc(t(+b.p.n > 1 ? 'fn_inn' : 'fn_in1'))} <span class="fnvars">${(+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + (i + 1)) : ['u']).concat('t').map((v) => `<button class="fnv" data-fnvar="${v}" title="${esc(t(v === 't' ? 'fx_t' : 'fx_u'))}">${v}</button>`).join('')}</span></p>` + fxNote(b)
       + `<button class="btn sm fxbtn" data-fxhelp="f">ƒ ${esc(t('fx_open'))}</button>`,
     ifelse: ifEditor,
-    seuil: (b) => seg(b, 'op', [['>', t('seuil_gt')], ['<', t('seuil_lt')]]) + row(b, 's', { label: esc(t('lab_seuil')) }),
-    commut: (b) => row(b, 's', { label: esc(t('lab_seuil')) }),
-    stop: (b) => seg(b, 'op', [['>', t('stop_gt', inName(b, 0, 'u'))], ['<', t('stop_lt', inName(b, 0, 'u'))]]) + row(b, 's', { label: esc(t('lab_stop')) }),
+    seuil: (b) => seg(b, 'op', [['>', t('seuil_gt')], ['<', t('seuil_lt')]]) + row(b, 's', { label: esc(t('lab_seuil')), unit: inUn(b, 0) }),
+    commut: (b) => row(b, 's', { label: esc(t('lab_seuil')), unit: inUn(b, 1) }),
+    stop: (b) => seg(b, 'op', [['>', t('stop_gt', inName(b, 0, 'u'))], ['<', t('stop_lt', inName(b, 0, 'u'))]]) + row(b, 's', { label: esc(t('lab_stop')), unit: inUn(b, 0) }),
     integ: (b) => row(b, 'x0', { label: panel.tH('lab_x0', D.nameHTML(b.name || 'x')), unit: pUnit(b) })
       + check(b, 'lim', t('integ_lim'), t('integ_lim_note')) + (b.p.lim ? row(b, 'lo', { label: esc(t('lab_lo')), unit: pUnit(b) }) + row(b, 'hi', { label: esc(t('lab_hi')), unit: pUnit(b) }) : '')
       + check(b, 'reset', t('integ_reset'), t('integ_reset_note')) + (b.p.reset ? seg(b, 'rby', [['f', t('rby_f')], ['in', t('rby_in')]], t('lab_rby')) + (b.p.rby === 'in' ? `<p class="muted small">${esc(t('rby_in_note'))}</p>` : row(b, 'rv', { label: panel.tH('lab_rv', D.nameHTML(b.name || 'x')), expr: true }) + rvHelp(b)) : ''),
-    sat: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_lim' : 'lab_hi')) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_lo')) })),
-    dz: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_dzw' : 'lab_dzhi')) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_dzlo')) })),
+    sat: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_lim' : 'lab_hi')), unit: siUnit(b) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_lo')), unit: siUnit(b) })),
+    dz: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_dzw' : 'lab_dzhi')), unit: siUnit(b) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_dzlo')), unit: siUnit(b) })),
     sign: () => '', abs: () => '',
     minmax: (b) => seg(b, 'op', [['min', 'min'], ['max', 'max']]),
-    relay: (b) => row(b, 'uh', { label: esc(t('lab_uh')) }) + row(b, 'ul', { label: esc(t('lab_ul')) }) + row(b, 'yh', { label: esc(t('lab_yh')), unit: pUnit(b) }) + row(b, 'yl', { label: esc(t('lab_yl')), unit: pUnit(b) }) + seg(b, 'init', [['low', t('relay_low')], ['high', t('relay_high')]], t('relay_init')),
+    relay: (b) => row(b, 'uh', { label: esc(t('lab_uh')), unit: inUn(b, 0) }) + row(b, 'ul', { label: esc(t('lab_ul')), unit: inUn(b, 0) }) + row(b, 'yh', { label: esc(t('lab_yh')), unit: pUnit(b) }) + row(b, 'yl', { label: esc(t('lab_yl')), unit: pUnit(b) }) + seg(b, 'init', [['low', t('relay_low')], ['high', t('relay_high')]], t('relay_init')),
     table: (b) => row(b, 'pts', { label: esc(t('lab_pts')), expr: true }) + `<p class="muted small">${esc(t('table_help'))}</p>` + seg(b, 'extrap', [['const', t('table_const')], ['slope', t('table_slope')]], t('table_extrap')),
     fric: (b) => row(b, 'Fs', { label: esc(t('lab_Fs')), unit: pUnit(b) }) + row(b, 'Fc', { label: esc(t('lab_Fc')), unit: pUnit(b) }) + row(b, 'c', { label: esc(t('lab_cv')) }),
   };
@@ -852,15 +875,15 @@
   }
   /** The unit beside a value typed in the block: the one written on it — unless its signal is shown converted
    *  (computed in Pa, shown in bar): what is typed is then in the unit of the computation. */
-  function pUnit(b) { const ui = app().unitInfo(b.id); return ui && ui.conv !== 1 && ui.value ? BQ.dims.name({ d: ui.value.d, k: ui.value.k, u: ui.value.u }) : b.unit || ''; }
+  function pUnit(b) { if (uSI()) { const v = uSI().of(b.id), f = v.value && v.value.u; return f || v.unit || v.auto; } const ui = app().unitInfo(b.id); return ui && ui.conv !== 1 && ui.value ? BQ.dims.name({ d: ui.value.d, k: ui.value.k, u: ui.value.u }) : b.unit || ''; }
   /** Under the unit of a block: what does not agree (yellow), the unit that was found when none is written, with
    *  a button that writes it, and the conversion when the signal is shown in another unit than it is computed in */
   function unitHint(b) {
     const A = app(), uerr = b.unit && BQ.units.parse(b.unit).err, ui = A.unitInfo(b.id);
     let h = uerr ? `<span class="w">⚠ ${esc(t('unit_unknown', b.unit))}</span>` : '';
     for (const w of A.unitWarns(b.id)) h += `<span class="w uwarn">⚠ ${esc(A.unitText(w))}</span>`;
-    if (ui && ui.auto) h += `<span class="uauto">${esc(t('un_auto'))} <b>${esc(ui.auto)}</b></span><button class="lnk" data-ufill="${esc(ui.auto)}">${esc(t('un_fill'))}</button>`;
-    if (ui && ui.conv !== 1 && ui.value) h += `<span class="uconv">${esc(t('un_conv', b.unit, pUnit(b)))}</span>`;
+    if (ui && ui.auto && S().model.ui.units !== false) h += `<span class="uauto">${esc(t('un_auto'))} <b>${esc(ui.auto)}</b></span><button class="lnk" data-ufill="${esc(ui.auto)}">${esc(t('un_fill'))}</button>`;
+    if (ui && ui.conv !== 1 && ui.value) h += `<span class="uconv">${esc(t('un_conv', b.unit || ui.auto, uSI() ? BQ.units.dimStr(ui.value.d) || '1' : pUnit(b)))}</span>`;
     return h;
   }
   function nameUnit(b) {

@@ -39,6 +39,9 @@ function check(BQ, text) {
   const label = (id) => { const b = m.blocks.find((x) => x.id === id); return b ? `block "${id}" (${b.type === 'src' ? 'src ' + b.p.kind : b.type}${b.name ? ', ' + b.name : ''})` : 'the diagram'; };
   const pm = BQ.params.build(m.params || '');
   for (const L of pm.Ls) for (const [list, out] of [[L.errs, errors], [L.warns || [], warnings]]) for (const e of list) out.push(`parameters, line ${L.i + 1} «${L.raw.trim()}»: ${en('err_' + e.code, e.args)}`);
+  // (as app.normalize: a file that does not say « si » follows the rule of today only when that changes nothing of it)
+  m.ui = Object.assign({}, m.ui);
+  if (typeof m.ui.si !== 'boolean') { try { m.ui.si = !BQ.dims.matters(m); } catch (ex) { m.ui.si = false; } if (!m.ui.si) warnings.push('units: "ui" has no "si": true. The numbers written in the blocks are then computed as they are, not converted from the unit of their block. Add "si": true to "ui", and remove any factor written to convert units by hand'); }
   // the units (js/dims.js): what the app shows in yellow — unless the diagram turns the checking off
   if (!(m.ui && m.ui.units === false)) for (const w of BQ.dims.infer(m, pm).warns) warnings.push(`units, ${label(w.block)}: ${BQ.dims.text(w, 'en')}`);
   const sim = Object.assign({ tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, m.sim), tEnd = Number(sim.tEnd);

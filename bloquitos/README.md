@@ -54,7 +54,7 @@ los tests.
 | `js/eqsolve.js`, `js/eqtool.js`, `css/eqtool.css` | «Herramienta de ecuaciones» (botón de Paramètres): el cálculo (sin pantalla) y la ventana. Resuelve ecuaciones e inecuaciones antes de simular; no tiene relación con los métodos del motor |
 | `js/search.js` | Buscador de bloques: el índice (nombres en los tres idiomas, familia, otros nombres como «1/s» o «if», y las funciones de las expresiones —«log», «atan», «sqrt»…—, que llevan a los bloques donde se escriben), la lupa de la paleta y el cuadro rápido del teclado (`/` o Ctrl + F) |
 | `js/keys.js` | Teclado del esquema: espacio (ver todo), una letra por bloque, «?» (la lista); solo cuando se trabaja en el esquema |
-| `js/dims.js` | Unidades de las señales: las deduce de los parámetros y de los bloques, dice lo que no concuerda (amarillo, sin bloquear), propone la unidad donde falta y convierte lo que se muestra (Pa → bar). El cálculo sigue en SI |
+| `js/dims.js` | Unidades de las señales: las deduce de los parámetros y de los bloques, dice lo que no concuerda (amarillo, sin bloquear), propone la unidad donde falta y convierte: lo escrito en un bloque pasa de su unidad a SI, lo que se muestra vuelve a ella (Pa → bar). Toda señal va en SI; un esquema de antes conserva su regla (`ui.si`) |
 | `js/reader.js` | Lectura de un esquema que no escribió la app (a mano o por una IA): completa lo omitido, deja de lado lo que no entiende y lo dice |
 | `llms.txt`, `tools/llms.js`, `tools/llms.template.md` | Guía para asistentes de IA, publicada junto a la app; es lo que copia el botón IA de la barra (ventana «Usar su IA con Bloquitos», en `js/app.js`). **Se genera**: `node tools/llms.js` después de cambiar un bloque (`tests/llms.test.js` falla si no está al día) |
 | `tools/check.js` | Verifica un esquema con el código de la app y da su enlace: `node tools/check.js esquema.json` |
@@ -75,6 +75,7 @@ node tests/physdata.test.js     # datos físicos: cada línea que puede escribir
 node tests/eqsolve.test.js      # herramienta de ecuaciones: soluciones conocidas, unidades, rangos, mensajes, tiempos
 node tests/keys.test.js         # atajos de teclado: qué bloque pone cada letra y cuándo no hacen nada
 node tests/search.test.js       # buscador de bloques: qué encuentra cada texto y en qué orden
+node tests/si.test.js           # señales en SI: lo que se convierte al leer y al mostrar, los esquemas de antes sin cambios
 node tests/dims.test.js         # unidades: lo que se deduce, lo que se avisa, lo que nunca se avisa (números sin unidad), la conversión; los 27 ejemplos sin avisos
 node tests/reader.test.js       # esquema escrito fuera de la app: lo que se completa, lo que se deja de lado y se dice; tools/check.js
 node tests/llms.test.js         # la guía para IA: al día con el código, todos los bloques, sus ejemplos aceptados
