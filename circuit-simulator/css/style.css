@@ -1090,9 +1090,11 @@ html.layout-mobile .side .tabs button.active{background:var(--accent); color:var
 html.layout-mobile .side .pane{padding:4px 10px 12px}
 
 /* large screen (tablet, laptop, monitor): the panel is docked on the right of the circuit, full height,
-   instead of a sheet from the bottom; its left edge changes its width; ⌃ widens it, the chevron hides it */
+   instead of a sheet from the bottom; its left edge changes its width; ⌃ widens it, the chevron hides it.
+   It goes down to the bottom of the window, and so do the plots beside the circuit: the bar of components stops at
+   them, as in Bloquitos (asked by Franco, 30/12/2026: more room for the plots) */
 @media (min-width:900px) and (min-height:521px){
-  html.layout-mobile .app{grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr) auto; grid-template-areas:"head head" "stage side" "pal pal"}
+  html.layout-mobile .app{grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr) auto; grid-template-areas:"head head" "stage side" "pal side"}
   html.layout-mobile .side{position:relative; left:auto; right:auto; bottom:auto; grid-area:side; display:none; width:var(--dock-w, min(400px, 38vw)); height:auto; max-height:none;
     border-radius:14px; transform:none; transition:none; box-shadow:var(--shadow); padding-bottom:0; overflow:visible}
   html.layout-mobile .side.open{display:flex}
@@ -1111,8 +1113,8 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
   html.layout-mobile .side .copyright{padding:6px 12px}
   html.layout-mobile .app-header > .layctl{display:inline-flex}
   /* the plots attached to the window: under the circuit, or beside it; the panel keeps the whole height */
-  html.layout-mobile .app.plot-pinned{grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"head head head" "stage plot side" "pal pal pal"}
-  html.layout-mobile .app.plot-pinned.plot-bottom{grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr) auto auto; grid-template-areas:"head head" "stage side" "plot side" "pal pal"}
+  html.layout-mobile .app.plot-pinned{grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"head head head" "stage plot side" "pal plot side"}
+  html.layout-mobile .app.plot-pinned.plot-bottom{grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr) auto auto; grid-template-areas:"head head" "stage side" "plot side" "pal side"}
   html.layout-mobile .app.plot-pinned .plot-dock{display:flex}
 }
 .plot-dock{grid-area:plot; display:none; position:relative; flex-direction:column; width:var(--plot-w, min(440px, 34vw)); min-height:0; border-radius:14px; box-shadow:var(--shadow); overflow:visible}

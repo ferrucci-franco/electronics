@@ -1405,6 +1405,23 @@ const SCREENS = [
     }
     if (out.length) throw new Error(out.join(' · '));
   }, 'body', async (pg) => { await pg.evaluate(() => { const a = DCS.app; if (a.power() && a.phaseRef() !== 'cos') a.setPhaseRef('cos'); a.LS.set('dcs.sinref', '0'); localStorage.removeItem('dcs.sinref'); a.LS.set('dcs.plotPos', ''); localStorage.removeItem('dcs.plotPos'); }); }],
+  /* a large screen: the panel and the plots beside the circuit go down to the bottom of the window; the bar of
+   * components stops at them (Franco, 30/12/2026: « que la barra lateral tenga precedencia », more room for the plots) */
+  ['the panel and the plots over the bar of components', async (pg) => {
+    await power(pg, RCRL, { f: 60, V: 230, U: 400 }); await settle(pg);
+    const out = [];
+    for (const pos of ['side', 'bottom']) {
+      await pg.evaluate((pos) => { const a = DCS.app; a.LS.set('dcs.plotPos', pos); document.getElementById('side').classList.add('open');
+        a.circuit.sweep = { x: null, t: 1, pv: 't', ys: [{ id: a.circuit.comps.find((c) => c.name === 'R1').id, q: 'v', c: 0 }] }; a.circuitChanged(); a.ui.placePlots(); }, pos);
+      await pg.waitForTimeout(400);
+      const g = await pg.evaluate(() => { if (!DCS.app.ui.isDocked()) return null; const r = (q) => { const e = document.querySelector(q), b = e.getBoundingClientRect(); return e.checkVisibility() ? { l: Math.round(b.left), r: Math.round(b.right), b: Math.round(b.bottom) } : null; };
+        return { H: innerHeight, side: r('#side'), plot: r('#plotDock'), pal: r('.pal-wrap') }; });
+      if (!g) return;                                                             // (a phone: the panel is a sheet)
+      const next = pos === 'side' ? g.plot : g.side;
+      if (!g.side || !g.plot || !g.pal || Math.abs(g.side.b - g.H) > 1 || Math.abs(g.pal.b - g.H) > 1 || Math.abs(g.pal.r - next.l) > 1 || (pos === 'side' && Math.abs(g.plot.b - g.H) > 1)) out.push(pos + ': ' + JSON.stringify(g));
+    }
+    if (out.length) throw new Error(out.join(' · '));
+  }, 'body', async (pg) => { await pg.evaluate(() => { localStorage.removeItem('dcs.plotPos'); }); }],
   /* chained phasors: voltages that do not touch (the one between them is not plotted) are still one chain, each
    * group at the tip of the one before; voltages that all touch keep their true potentials (the mesh closes).
    * Franco, 30/12/2026: « en encadenados, estas tensiones deberían estar encadenadas, no? … no queda bien así » */
