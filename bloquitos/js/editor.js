@@ -121,7 +121,7 @@
     return r.around ? r : null;
   }
   ed.render = () => {
-    const A = app(), s = S(), m = s.model, run = A.run, style = m.ui.style;
+    const A = app(), s = S(), m = s.model, run = A.run, style = m.ui.style, oSel = s.outSel;     // (oSel: one signal of a block, selected in the tree)
     const selB = new Set(s.sel.filter((x) => x.b).map((x) => x.b)), selW = new Set(s.sel.filter((x) => x.w).map((x) => x.w));
     G = new Map(m.blocks.map((b) => [b.id, D.geom(b)]));
     R = new Map();
@@ -193,7 +193,7 @@
       }
       const note = blockNote(b, run);
       if (note || err) hb += `<text class="vtxt${err ? ' err' : ''}${off ? ' off' : ''}" x="${b.x + g.w / 2}" y="${b.y + g.h + 14}">${err ? esc(t('err_short')) : note.svg || esc(note)}</text>`;
-      g.outs.forEach((p, k) => { ho += `<circle class="port out" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="3.1"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y + p.dy * 4}" r="13"/>`; });
+      g.outs.forEach((p, k) => { ho += `<circle class="port out${oSel && oSel.b === b.id && oSel.k === k && s.sel.length === 1 && s.sel[0].b === b.id ? ' pick' : ''}" data-out="${b.id}:${k}" cx="${p.x}" cy="${p.y}" r="3.1"/><circle class="phit" data-out="${b.id}:${k}" cx="${p.x + p.dx * 4}" cy="${p.y + p.dy * 4}" r="13"/>`; });
       g.ins.forEach((p, i) => {
         const used = inUse.has(b.id + ':' + i);
         if (!used) ho += `<circle class="port in" data-in="${b.id}:${i}" cx="${p.x}" cy="${p.y}" r="3.1"/>`;

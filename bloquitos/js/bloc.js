@@ -792,6 +792,11 @@
     else return null;
     return { nl: text() };
   }
+  /** A name of a block of equations changed everywhere in it, from the tree (js/tree.js): that of a state or of a calculation.
+   *  ssRename: false when the new one is not a name, or is taken. */
+  const ssPart = (b, n) => { if (b.p.mode === 'lin') return null; const R = BL.ssOf(b), i = R.states.findIndex((q) => q.name === n), j = R.aux.findIndex((q) => q.name === n); return i >= 0 ? 'sn:' + i : j >= 0 ? 'an:' + j : null; };
+  panel.ssOwnName = (b, n) => !!ssPart(b, n);
+  panel.ssRename = (b, n, v) => { const q = ssPart(b, n), patch = q && ssEdit(b, q, v); return !!patch && ssApply(b, patch); };
   const ssApply = (b, patch, key) => { if (!patch || Object.keys(patch).every((k) => patch[k] === b.p[k])) return false; app().edit(t('act_edit'), () => { Object.assign(b.p, patch); }, key || null, key ? undefined : { hard: true }); return true; };
   /** The name of the signal that enters input i of a block (for the equations written with real names), or a default. */
   const inName = (b, i, dflt) => { const w = S().model.wires.find((x) => x.to[0] === b.id && x.to[1] === i), src = w && app().block(w.from[0]); return src && src.name && BL.nout(src) === 1 ? src.name : dflt; };

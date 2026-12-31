@@ -29,3 +29,6 @@
 @media (max-width:899px) and (orientation:portrait), (max-width:560px){ #tabs button{padding-left:2px; padding-right:2px} }
 @media (max-width:480px){ #tabs button{font-size:12.5px} .ptabs{padding-left:6px; padding-right:6px} }
 @media (max-width:360px){ #tabs button{font-size:11px; letter-spacing:-.02em; padding-left:1px; padding-right:1px} .ptabs{padding-left:3px; padding-right:3px} }
+/* one signal of a block that has several */
+.trs{fill:none; stroke:var(--sym); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.port.out.pick{r:6.5px; fill:var(--sel); stroke:var(--accent-soft); stroke-width:3}

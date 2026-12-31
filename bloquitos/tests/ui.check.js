@@ -1315,6 +1315,18 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('tree: the row of what is selected is brought into view', await seen());
     { const r = await pt.locator('.trsb').boundingBox(); await pt.mouse.click(r.x + 8, r.y + 3); await nap(); ok('tree: its scrollbar is wide and works', r.width >= 14 && await te(() => document.querySelector('.trl').scrollTop) < 5 && !await seen()); }
     await te(() => BQ.app.edit('n', () => { BQ.app.block('b1').name = 'q'; })); await nap(); ok('… a change does not move the list', await te(() => document.querySelector('.trl').scrollTop) < 5);
+    // a block with several output signals: one row each, renamed in its equations; with one, a single row with its name
+    await te(() => { const A = BQ.app, m = A.blank(); m.nid = 10; A.load(m); A.edit('x', () => { const a = A.addBlock('ss', {}, 100, 100), b = A.addBlock('ss', {}, 100, 300), c = A.addBlock('ss', {}, 300, 300); Object.assign(a.p, { mode: 'nl', in: '', out: 'x, v', nl: "x' = v\nv' = -x\nx(0) = 1\nv(0) = 0" }); Object.assign(b.p, { mode: 'nl', in: '', out: 'z', nl: "z' = -z\nz(0) = 1" }); Object.assign(c.p, { mode: 'lin', lin: 'A = [0, 1; -1, 0]\nB = [0; 1]\nC = [1, 0; 0, 1]' }); window.__ss = [a.id, b.id, c.id]; }, null, { hard: true }); A.S.tab = 'tree'; A.refresh(); }); await nap(300);
+    const [sa, sb, sc] = await te(() => window.__ss), txt = (p) => pt.innerText(`[data-trp="${p}"]`), off = () => pt.locator('[data-tract="rename"]').isDisabled();
+    ok('tree: two signals under their block, none under a block that has one', await rowsN() === 8 && /^x\s/.test(await txt(sa + ':0')) && /^v\s+señal de salida/.test(await txt(sa + ':1')) && await pt.innerText(`[data-trp="${sb}"] b`) === 'z' && /^y/.test(await txt(sc + ':1')), await pt.innerText('.trl'));
+    await pt.click(`[data-trp="${sa}"]`); await nap(); ok('… the block itself: which signal to rename is asked', await off() && /elija una/.test(await pt.innerText('.trbar small')));
+    await pt.click(`[data-trp="${sa}:1"]`); await nap(); ok('… a signal: marked alone, its dot stands out on the diagram', await on() === `tree||${sa}:1` && await te(() => [...document.querySelectorAll('#diag .port.pick')].map((e) => e.dataset.out).join()) === sa + ':1', await on());
+    await pt.click('[data-tract="rename"]'); await pt.keyboard.type('vel'); await key('Enter'); await nap();
+    ok('… renamed in the equations and in the curves', await te((i) => { const p = BQ.app.block(i).p; return p.out + '|' + p.nl; }, sa) === "x, vel|x' = vel\nvel' = -x\nx(0) = 1\nvel(0) = 0" && await te(() => !BQ.app.run.errors.filter((e) => e.block === window.__ss[0]).length) && /^vel/.test(await txt(sa + ':1')), await te((i) => BQ.app.block(i).p, sa));
+    await pt.click('[data-tract="rename"]'); await pt.keyboard.type('x'); await key('Enter'); await nap(); ok('… a name that is taken is refused, and said', /^vel/.test(await txt(sa + ':1')) && /ya está en uso/.test(await pt.innerText('#toast')));
+    await pt.click(`[data-trp="${sb}"]`); await pt.click('[data-tract="rename"]'); await pt.keyboard.type('T'); await key('Enter'); await nap(); ok('… the only signal of a block, from the row of the block', await te((i) => BQ.app.block(i).p.out, sb) === 'T');
+    await pt.click(`[data-trp="${sc}:0"]`); await nap(); ok('… of matrices: not renamed here, and it is said', await off() && /matrices/.test(await pt.innerText('.trbar small')));
+    await pt.click(`[data-trt="!${sa}"]`); await nap(); ok('… put away with the arrow', await rowsN() === 6);
     ok('tree: no error in the page, every text translated', !et.length && !(await te(() => [...BQ.missing])).length, et.slice(0, 3));
     await ct.close();
   }

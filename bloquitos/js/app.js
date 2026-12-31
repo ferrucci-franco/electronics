@@ -374,6 +374,7 @@
   /** Something was selected or put down: the panel shows its settings — unless the tree is open, which marks it (js/tree.js). */
   app.toSel = () => { if (S.tab !== 'tree') S.tab = 'bloc'; };
   app.select = (sel, o) => {
+    if (S.outSel && !(sel && sel.b === S.outSel.b && o && o.keepTab)) S.outSel = null;      // (one signal of a block: only the tree selects it)
     S.sel = sel ? [sel] : [];
     if (sel && !(o && o.keepTab)) { if (o && o.open) S.tab = 'bloc'; else app.toSel(); if (S.sheet === 'min' && (o && o.open)) S.sheet = 'half'; }
     app.refresh();
