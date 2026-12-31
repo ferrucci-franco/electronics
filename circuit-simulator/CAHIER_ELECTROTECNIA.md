@@ -254,6 +254,19 @@ diagonal, §7). Con y sin neutro se ve el desplazamiento del punto neutro.
    coincidía); un clic sobre las curvas, girando o en pausa, lleva el instante ahí; con las tensiones
    encadenadas «Girar» no se ofrece (estaba a la vista por un error de CSS y no hacía nada). Corregido de paso:
    el nombre sobre el botón de la referencia perdía su subíndice («V V1»).*
+   *30/12/2026, 21:47 y 21:48 en Tahití (Franco, dos capturas de V1, R1, C1 a tierra, luego A, R3 y R2 hasta B
+   en tierra). (1) Con V1 sin conectar a R1: «dime por qué no me da el triángulo de impedancia. por qué
+   necesita de una fuente?». (2) Con V1 conectada y la flecha de A hacia la fuente: «y por qué aquí no pasiva la
+   fuente de tensión?». Causa: la impedancia de A–B salía solo de lo medido (v_AB sobre la corriente de A), que
+   sin corriente es 0/0 y del lado de la fuente no es una impedancia; nunca se pasivaba nada. Además un error:
+   la fuente desconectada, que solo toca la tierra donde está B, se contaba del lado de A y el cartel decía
+   «contiene fuentes». Hecho: cuando el lado elegido contiene fuentes, o no circula corriente, el triángulo de
+   impedancias es el de la impedancia vista desde A y B con las fuentes pasivadas (tensión: un cable;
+   corriente: abierto), y el título lo dice. En sus capturas: 2 kΩ (R3 + R2) y 936 Ω ∠−20,7° (R1 en paralelo
+   con C1, 60 Hz). Decidido por Claude (sin opinión de Franco todavía): con el lado alimentado y sin fuentes
+   se sigue mostrando lo medido (para una carga no lineal es su punto de trabajo); el triángulo de potencias
+   es siempre el medido, y sin corriente no se dibuja (lo que quedaba eran los µW de las resistencias de 1 GΩ
+   del cálculo); una fuente ideal sola da «cortocircuito: Z = 0»; un lado con diodos, «no es lineal».*
    Vista **«Triángulos»**, con los mismos gestos que «Thévenin y R_eq»:
    - **Selección de uno o varios componentes** (camino principal, sin concepto nuevo): triángulo de
      potencias de la selección, P = ΣP y Q = ΣQ (Boucherot): el triángulo rectángulo del total; con

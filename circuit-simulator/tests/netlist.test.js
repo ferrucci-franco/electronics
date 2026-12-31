@@ -249,5 +249,25 @@ ok('junction dot', n2.junctions.some(([x, y]) => x === 4 && y === -2));
   ok('a star with its neutral, A on a line and B on the neutral: one branch of it', blk('Y', true, true, [10, 3]).one && !blk('Y', true, true, [10, 3]).srcFar);
   ok('a star, A–B on two lines, the third taken away: a part without the neutral, none with it', blk('Y', false, false, L3).one && !blk('Y', false, true, L3).one);
 }
+// a source left unconnected (its + in the air, its − on the ground where B is) is on neither side of A; and the
+// part past A with its sources put out (N.passive): the circuit that gives the impedance seen from A and B
+{
+  // V1, R1 in series, RC to the ground, then A, R3 and R2 to the ground (B). open: the wire from V1 to R1 left out
+  const mk = (open) => ({ comps: [comp('V1', 'vsource', 0, 0, 1, { V: 10 }), comp('R1', 'resistor', 4, -4, 0, { R: 1000 }), comp('RC', 'resistor', 8, 0, 1, { R: 3000 }), comp('R3', 'resistor', 14, -4, 0, { R: 1000 }),
+    comp('R2', 'resistor', 18, 0, 1, { R: 1000 }), comp('G1', 'ground', 0, 6, 0), comp('G2', 'ground', 8, 6, 0), comp('G3', 'ground', 18, 6, 0)],
+    wires: [{ id: 'a', x1: 0, y1: -2, x2: 0, y2: -4 }].concat(open ? [] : [{ id: 'a2', x1: 0, y1: -4, x2: 2, y2: -4 }], [{ id: 'b', x1: 6, y1: -4, x2: 8, y2: -4 }, { id: 'b2', x1: 8, y1: -4, x2: 8, y2: -2 }, { id: 'c', x1: 8, y1: -4, x2: 12, y2: -4 },
+      { id: 'd', x1: 16, y1: -4, x2: 18, y2: -4 }, { id: 'd2', x1: 18, y1: -4, x2: 18, y2: -2 }, { id: 'e', x1: 0, y1: 2, x2: 0, y2: 6 }, { id: 'f', x1: 8, y1: 2, x2: 8, y2: 6 }, { id: 'g', x1: 18, y1: 2, x2: 18, y2: 6 }]) });
+  const pc = { x1: 8, y1: -4, x2: 12, y2: -4 };
+  const con = N.build(mk(false)), opn = N.build(mk(true)), nB = (nn) => nn.nodeOf(18, 4);
+  const pcn = N.onePort(con, pc, nB(con)), pop = N.onePort(opn, pc, nB(opn));
+  ok('the source connected: it is before A, nothing past A', pcn.one && !pcn.srcFar && pcn.srcNear);
+  ok('the source left unconnected: on neither side of A', pop.one && !pop.srcFar && !pop.srcNear);
+  // (1 A through A into the part, its sources put out: the voltage from A to B is its resistance)
+  const seen = (nn, far) => { const q = N.passive(nn, pc, nB(nn), far, () => 1, 1); const r = S.solve(q.ckt); return r.ok ? { z: r.v[q.port] - r.v[q.nB], srcs: q.srcs } : null; };
+  const zf = seen(con, true), zn = seen(con, false), zo = seen(opn, false);
+  ok('seen past A: R3 + R2, no source there', zf && Math.abs(zf.z - 2000) < 1e-6 && zf.srcs === 0);
+  ok('seen before A, the source put out (a wire): R1 in parallel with RC', zn && Math.abs(zn.z - 750) < 1e-6 && zn.srcs === 1);
+  ok('seen before A, the source unconnected: RC alone (R1 leads nowhere)', zo && Math.abs(zo.z - 3000) < 1e-6 && zo.srcs === 0);
+}
 console.log(`${count - fails}/${count} checks passed`);
 process.exit(fails ? 1 : 0);

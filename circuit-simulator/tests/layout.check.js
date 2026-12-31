@@ -1566,7 +1566,7 @@ const SCREENS = [
       await power(pg, spec); await settle(pg);
       await pg.evaluate((B) => { const a = DCS.app; a.select([]); a.setTool('port'); a.portPick([10, -3]); a.portPick(B); document.getElementById('side').classList.remove('open'); }, B);
       await pg.waitForTimeout(300);
-      return pg.evaluate(() => { const r = DCS.app.ui.pw.triBoxes('ab'); return { err: r.err || '', read: r.read, phase: !!r.phase, t: (r.boxes || []).map((b) => (b.sum || b.note || '')) }; });
+      return pg.evaluate(() => { const r = DCS.app.ui.pw.triBoxes('ab'); return { err: r.err || '', read: r.read, phase: !!r.phase, t: (r.boxes || []).map((b) => (b.sum || b.note || '')), tt: (r.boxes || []).map((b) => b.title) }; });
     };
     const num = (x) => parseFloat(String(x).replace(/\s/g, '').replace(',', '.'));
     const Z = (r) => { const m = /Z = ([\d\s.,]+)Ω/.exec(r.t[1] || ''); return m ? num(m[1]) : NaN; };
@@ -1575,11 +1575,61 @@ const SCREENS = [
     r = await ab(star([100, 100, 100], true), [3, 6]);
     if (r.err || !r.phase || Math.abs(Z(r) - 100) > 0.5) throw new Error('a phase to the neutral, balanced: ' + JSON.stringify(r).slice(0, 300));
     r = await ab(star([50, 100, 200], true), [3, 6]);
-    if (r.err || r.phase || r.t.length !== 2 || /Z = /.test(r.t[1])) throw new Error('a phase to the neutral, unbalanced: ' + JSON.stringify(r).slice(0, 300));
+    // (what lies past A holds the two other phases of the source: v_AB over the current of A is no impedance; the
+    // one seen from there with those sources put out, R1 then R2 and R3 in parallel, and the title says so)
+    if (r.err || r.phase || r.t.length !== 2 || !/turned off|passivées|pasivadas/.test(r.tt[1]) || Math.abs(Z(r) - (50 + 200 / 3)) > 0.6) throw new Error('a phase to the neutral, unbalanced: ' + JSON.stringify(r).slice(0, 400));
     r = await ab(star([100, 100, 100], true), [10, 1]);
     if (!r.err || r.t.length || Math.abs(r.read - 800) > 2) throw new Error('two phases, the third connected: ' + JSON.stringify(r).slice(0, 300));
     const shown = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win; return !w.hidden && !w.querySelector('.sw-r').hidden; });
     if (!shown) throw new Error('the triangles view is not shown');
+  }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.clearThevenin(); }); }],
+  // Franco's two sheets of 30/12: « por qué necesita de una fuente? », « por qué aquí no pasiva la fuente de
+  // tensión? ». Past A towards the source, and with the source left unconnected, the impedance is the one seen
+  // from A and B with the sources put out (a wire for a voltage source); the title of the triangle says so.
+  ['power triangles, the impedance seen from A–B with the sources put out', async (pg) => {
+    const mk = (open) => ({ c: [['acv', 'V1', 0, 0, 1, { Vrms: 230 }], ['resistor', 'R1', 4, -4, 0, { R: 1000 }], ['capacitor', 'C1', 8, 0, 1, { C: 1e-6 }], ['resistor', 'R3', 14, -4, 0, { R: 1000 }], ['resistor', 'R2', 18, 0, 1, { R: 1000 }],
+      ['ground', '', 0, 6, 0], ['ground', '', 8, 6, 0], ['ground', '', 18, 6, 0]],
+      w: [open ? [[0, -2], [0, -4]] : [[0, -2], [0, -4], [2, -4]], [[6, -4], [8, -4], [8, -2]], [[8, -4], [12, -4]], [[16, -4], [18, -4], [18, -2]], [[0, 2], [0, 6]], [[8, 2], [8, 6]], [[18, 2], [18, 6]]] });
+    const read = () => pg.evaluate(() => { const a = DCS.app, r = a.ui.pw.triBoxes('ab'), ar = a.ui.pw.abArrow(); return { err: r.err || '', dx: ar ? ar.dx + ',' + ar.dy : '', b: (r.boxes || []).map((b) => [b.k, b.title, b.sum || b.note || '']) }; });
+    const ab = async (spec, A, B) => {
+      await power(pg, spec, { f: 60, V: 230, U: 400 }); await settle(pg);
+      await pg.evaluate(([A, B]) => { const a = DCS.app; a.select([]); a.setTool('port'); a.portPick(A); a.portPick(B); document.getElementById('side').classList.remove('open'); }, [A, B]);
+      await pg.waitForTimeout(300);
+      return read();
+    };
+    // (the button of the other side, with the mouse as a student does)
+    const flip = async () => {
+      const b = await pg.evaluate(() => { const e = DCS.app.ui.sweep.win.querySelector('.sw-tri [data-k=trflip]'); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      if (!b) throw new Error('no button for the other side');
+      await pg.mouse.click(b[0], b[1]); await pg.waitForTimeout(300);
+      return read();
+    };
+    const num = (x) => parseFloat(String(x).replace(/\s/g, '').replace(',', '.').replace('−', '-'));
+    const Z = (t) => { const m = /Z = ([\d\s.,]+)(k?)Ω ∠([−\d.,]+)°/.exec(t || ''); return m ? [num(m[1]) * (m[2] ? 1000 : 1), num(m[3])] : [NaN, NaN]; };
+    const imp = (r) => r.b.find((b) => b[0] === 'z') || ['', '', ''];
+    const PASS = /turned off|passivées|pasivadas/, CALC = /no current flows|aucun courant ne circule|no circula corriente/;
+    const J = (r) => JSON.stringify(r).slice(0, 400);
+    // the source connected. Past A the two resistors, fed: what is read there, as before
+    let r = await ab(mk(false), [10, -4], [18, 4]);
+    if (r.err || r.dx !== '1,0' || r.b.length !== 2 || PASS.test(imp(r)[1]) || CALC.test(imp(r)[1]) || Math.abs(Z(imp(r)[2])[0] - 2000) > 5) throw new Error('past A, the load: ' + J(r));
+    // the other side holds the source: R1 in parallel with C1 (936 Ω at −20,7° at 60 Hz), the source a wire
+    r = await flip();
+    let z = Z(imp(r)[2]);
+    if (r.err || r.dx !== '-1,0' || r.b.length !== 2 || !PASS.test(imp(r)[1]) || Math.abs(z[0] - 935.7) > 2 || Math.abs(z[1] + 20.7) > 0.2) throw new Error('the side of the source, the source put out: ' + J(r));
+    const shown = await pg.evaluate(() => { const w = DCS.app.ui.sweep.win; return !w.hidden && !w.querySelector('.sw-r').hidden; });
+    if (!shown) throw new Error('the triangles view is not shown');
+    // the source left unconnected: no current anywhere, the impedance all the same (and no power of 52 µW drawn);
+    // the source is on neither side
+    r = await ab(mk(true), [10, -4], [18, 4]);
+    z = Z(imp(r)[2]);
+    if (r.err || r.b.length !== 1 || !CALC.test(imp(r)[1]) || PASS.test(imp(r)[1]) || Math.abs(z[0] - 2000) > 5) throw new Error('the source unconnected, past A: ' + J(r));
+    r = await flip();
+    z = Z(imp(r)[2]);
+    if (r.err || r.b.length !== 1 || !CALC.test(imp(r)[1]) || PASS.test(imp(r)[1]) || Math.abs(z[0] - 2653) > 8 || Math.abs(z[1] + 90) > 0.2) throw new Error('the source unconnected, the other side (C1 alone): ' + J(r));
+    // A at the terminal of an ideal source, towards it: a short circuit once the source is a wire, said in words
+    r = await ab(RLAC, [0, -3], [4, 4]);
+    if (r.dx === '0,-1') r = await flip();
+    if (r.err || !PASS.test(imp(r)[1]) || !/Z = 0/.test(imp(r)[2])) throw new Error('an ideal source alone past A: ' + J(r));
   }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.clearThevenin(); }); }],
   // the examples of the star and of the delta open with their phasors drawn (no curve to add first), still
   ['power examples open with their phasors', async (pg) => {

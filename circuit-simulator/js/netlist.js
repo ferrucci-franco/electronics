@@ -517,8 +517,11 @@
    * no impedance, their product is what a wattmeter reads and not the power of a part.
    * What carries no current joins nothing: a voltmeter, an open switch, the inputs of the analyser.
    * → { one, loop, srcFar, srcNear } (loop: the piece belongs to a loop of wires, its current is not defined;
-   * srcFar, srcNear: a source on the side of (x2, y2), of (x1, y1): what holds one is no impedance). */
-  function onePort(net, pc, nB) {
+   * srcFar, srcNear: a source on the side of (x2, y2), of (x1, y1): what holds one is no impedance. A source
+   * that hangs on nB alone, its other terminal in the air, is on neither side).
+   * detail: also { nA, NEAR, far, near (the nodes of each side), side(e, k) (the node of the terminal k of the
+   * element e once the node of A is cut in two) }, for N.passive. */
+  function onePort(net, pc, nB, detail) {
     const k1 = key(pc.x1, pc.y1), k2 = key(pc.x2, pc.y2), nA = net.pointNode.get(k1);
     if (nA == null) return { one: false, loop: false };
     // the wires of the node of A without that piece: what is on the side of its end (x2, y2)
@@ -577,11 +580,41 @@
     const seen = new Set([nA]), st = [nA];
     while (st.length) { const u = st.pop(); for (const v of g.get(u) || []) if (v !== nB && !seen.has(v)) { seen.add(v); st.push(v); } }
     // (a source belongs to the side one of its ends is on; both its ends on nB: to none)
-    const isFar = srcs.map(en => en.some(n => n !== nB && seen.has(n)));
-    return { one: !seen.has(NEAR), loop: false, srcFar: isFar.some(x => x), srcNear: srcs.some((en, k) => !isFar[k] && en.some(n => n !== nB)) };
+    const one = !seen.has(NEAR), isFar = srcs.map(en => en.some(n => n !== nB && seen.has(n)));
+    // (the other side, when the cut makes two: what is reached from the near end of the piece without nB)
+    const near = new Set([NEAR]);
+    if (one) { const sn = [NEAR]; while (sn.length) { const u = sn.pop(); for (const v of g.get(u) || []) if (v !== nB && !near.has(v)) { near.add(v); sn.push(v); } } }
+    const out = { one, loop: false, srcFar: isFar.some(x => x), srcNear: srcs.some((en, k) => !isFar[k] && en.some(n => n !== nB && (!one || near.has(n)))) };
+    if (detail) Object.assign(out, { nA, NEAR, far: seen, near, side: sideNode });
+    return out;
   }
 
-  const api = { build, wireCurrents, clampPiece, onePort, key, motorU };
+  /* What lies past a piece of wire, between that wire and the node nB, alone and with its sources put out: the
+   * circuit that gives the impedance seen from there (Thévenin's: a voltage source becomes a wire, a current
+   * source an open circuit). far: the side of the end (x2, y2) of the piece, or that of (x1, y1). A test current
+   * source « ~zt » (at(t), of period T) goes from nB to the wire: the voltage from port to nB over that current
+   * is the impedance. → { ckt, port, nB, srcs (the sources put out) }, or null when A and B cut no part off. */
+  function passive(net, pc, nB, far, at, T) {
+    const d = onePort(net, pc, nB, true);
+    if (!d.one || d.loop) return null;
+    const set = far ? d.far : d.near, N2 = net.ckt.nodeCount, port = far ? d.nA : N2;
+    const elements = [];
+    let srcs = 0;
+    for (const e of net.ckt.elements) {
+      if (e.type === 'VM' && !e.sw) continue;   // (a voltmeter carries nothing)
+      const n = e.n.map((_, k) => d.side(e, k));
+      if (n.some(x => x === null) || !n.some(x => x !== nB && set.has(x))) continue;
+      const c = Object.assign({}, e, { n: n.map(x => (x === d.NEAR ? N2 : x)) });
+      if (e.type === 'V') { c.V = 0; if (e.at) { c.at = () => 0; c.edges = null; } srcs++; }
+      if (e.type === 'I') { c.I = 0; if (e.at) { c.at = () => 0; c.edges = null; } srcs++; }
+      elements.push(c);
+    }
+    if (!elements.length) return { open: true, srcs: 0 };
+    elements.push({ type: 'I', id: '~zt', n: [nB, port], I: at(0), at, T, edges: null });
+    return { ckt: Object.assign({}, net.ckt, { nodeCount: N2 + 1, elements }), port, nB, srcs };
+  }
+
+  const api = { build, wireCurrents, clampPiece, onePort, passive, key, motorU };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.DCS = root.DCS || {}).netlist = api;
 })(typeof window !== 'undefined' ? window : globalThis);

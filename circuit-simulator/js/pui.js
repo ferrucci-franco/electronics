@@ -810,10 +810,61 @@
       // (what the solver leaves of a reactance that is not there: none)
       if (Math.abs(a.Q) < 1e-6 * a.S) { a.Q = 0; if (a.Z) { a.Z.X = 0; a.Z.R = a.Z.mag; a.Z.ang = 0; } }
       const port = N.onePort(net, pick.p, nB);
-      // (a part with sources in it, the two other phases of the source for one: its powers, but no impedance)
+      // (a part with sources in it, the two other phases of the source for one: its powers, and no impedance
+      // from v_AB and the current of A)
       const active = port.one && (dir > 0 ? port.srcFar : port.srcNear);
       const phase = !port.loop && (!port.one || active) && perPhase(nA, nB);
-      return { a, piece: pick.p, dir, nA, nB, read, one: port.one, loop: port.loop, phase, active };
+      // nothing feeds what lies past A (a source left unconnected...): what is read there is what the solver
+      // leaves (the 1 GΩ that hold every node), no voltage and no current to divide
+      const Vn = netOf(app.circuit).V, dead = a.V1 < 1e-6 * Vn || a.I1 < 5 * Vn / 1e9;
+      // then, and for a part with sources: the impedance seen from A and B with the sources put out (Thévenin's)
+      const zp = port.one && !port.loop && !phase && (active || dead) ? seenZ(pick.p, nB, dir > 0) : null;
+      return { a, piece: pick.p, dir, nA, nB, read, one: port.one, loop: port.loop, phase, active, dead, zp };
+    }
+    /* The impedance of what lies past the piece of A, between A and B, its sources put out: a voltage source
+     * becomes a wire, a current source an open circuit (N.passive), and a test current goes in through A. Solved
+     * as the sheet is (the steady state of one period), twice: with 1 A, then with the current that puts the
+     * voltage of the network across it. The same quotient both times: a linear part, that is its impedance.
+     * → { Z: { R, X, mag, ang }, srcs } | { open } | { short } | { nl } (srcs: the sources put out), or null. */
+    let zc = { pw: null, key: '', r: null };
+    function seenZ(pc, nB, far) {
+      const pw = app.pw, key = [pc.x1, pc.y1, pc.x2, pc.y2, nB, far].join(',');
+      if (zc.pw === pw && zc.key === key) return zc.r;
+      let r = null;
+      try { r = seenZ0(pc, nB, far); } catch (e) { console.error(e); r = null; }
+      zc = { pw, key, r };
+      return r;
+    }
+    function seenZ0(pc, nB, far) {
+      const Tp = app.pw.T, w = 2 * Math.PI / Tp, Vn = netOf(app.circuit).V;
+      const run = (I0) => {
+        const at = (t) => Math.SQRT2 * I0 * Math.cos(w * (t || 0));
+        const q = N.passive(app.net, pc, nB, far, at, Tp);
+        if (!q || q.open) return q;
+        const s = DCS.transient.steadyParts(P.damp(q.ckt, 1 / Tp), Tp, { tempC: app.settings.tempC, table: true, hmax: Tp / 256, until: Date.now() + 2500 });
+        const tab = s && s.ok && s.table ? s.table.filter(x => x.res && x.res.ok) : [];
+        if (tab.length < 2) return null;
+        const v = P.uniform(tab.map(x => ({ t: x.t, x: x.res.v[q.port] - x.res.v[q.nB] })), Tp);
+        const i = new Float64Array(v.length).map((_, k) => at(k * Tp / v.length));
+        return { a: P.analyze(v, i), srcs: q.srcs };
+      };
+      const r1 = run(1);
+      if (!r1) return null;
+      if (r1.open) return { open: true, srcs: 0 };
+      // (a diode in the way: the voltage for a sine of current is no sine)
+      if (r1.a.thdV > 0.01) return { nl: true, srcs: r1.srcs };
+      const m1 = r1.a.V1;   // (|Z|: the voltage for 1 A)
+      if (m1 > 1e8) return { open: true, srcs: r1.srcs };
+      if (m1 < 1e-6) return { short: true, srcs: r1.srcs };
+      const r2 = run(Vn / m1);
+      if (!r2 || !r2.a.Z) return null;
+      const z1 = r1.a.Z, z2 = r2.a.Z;
+      if (r2.a.thdV > 0.01 || !z1 || Math.hypot(z1.R - z2.R, z1.X - z2.X) > 0.01 * z2.mag) return { nl: true, srcs: r1.srcs };
+      // (what the solver leaves of a part that is not there: the small loss of an ideal coil or capacitor)
+      let R = z2.R, X = z2.X;
+      if (Math.abs(X) < 1e-6 * z2.mag) X = 0;
+      if (Math.abs(R) < 3e-4 * z2.mag) R = 0;
+      return { Z: { R, X, mag: Math.hypot(R, X), ang: Math.atan2(X, R) * 180 / Math.PI }, srcs: r1.srcs };
     }
     // a balanced three-phase sheet (three-phase sources alone, their three currents equal and 120° apart), A on a
     // line and B at the potential of the neutral: v_AB and i_A are those of one phase of the equivalent star
@@ -920,9 +971,17 @@
         if (r.loop) return { err: plain(t('pv_tri_loop')), warn: true };
         // (A and B cut no part off: the reading of the wattmeter, and why there are no triangles)
         if (!r.one && !r.phase) return { err: plain(tp('pv_tri_noport', { P: fmt(r.read, 'W') })), warn: true, read: r.read };
-        if (a.S > 0) { const b = powBox([{ P: a.P, Q: a.Q }], a, a.src); if (r.phase) b.title += ' · ' + plain(t('pv_tri_phase')); boxes.push(b); }
+        if (a.S > 0 && !r.dead) { const b = powBox([{ P: a.P, Q: a.Q }], a, a.src); if (r.phase) b.title += ' · ' + plain(t('pv_tri_phase')); boxes.push(b); }
+        // a part with sources, or one that nothing feeds: the impedance seen from A and B with the sources put
+        // out, and the title says so
+        const zp = r.zp;
+        if (zp) {
+          const ttl = impT + ' · ' + plain(t(zp.srcs ? 'pv_tri_pass' : 'pv_tri_calc'));
+          if (zp.Z) boxes.push(impBox([{ R: zp.Z.R, X: zp.Z.X }], ttl));
+          else boxes.push({ title: ttl, note: plain(t(zp.open ? 'pv_tri_open' : zp.short ? 'pv_tri_short' : 'pv_tri_nl')) });
+        }
         // (an impedance only for what absorbs: R ≥ 0)
-        if (r.active && !r.phase) { if (!a.src) boxes.push({ title: impT, note: plain(t('pv_tri_active')) }); }
+        else if (r.active && !r.phase) { if (!a.src) boxes.push({ title: impT, note: plain(t('pv_tri_active')) }); }
         else if (a.Z && !a.src) boxes.push(impBox([{ R: a.Z.R, X: a.Z.X }], impT + (r.phase ? ' · ' + plain(t('pv_tri_phase_z')) : '')));
         return boxes.length ? { boxes, ab: true, phase: r.phase } : { err: plain(t('pv_tri_none')) };
       }
