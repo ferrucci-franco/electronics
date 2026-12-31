@@ -371,9 +371,11 @@
   app.viewed = (o) => { BQ.panel.render(o && o.hard ? {} : { soft: true }); app.renderHeader(); clearTimeout(saveT); saveT = setTimeout(app.store, 300); };
   /** Selection, tab or view changed: nothing to simulate again. */
   app.refresh = (o) => { BQ.editor.render(); BQ.panel.render(o || {}); BQ.plots.render(); app.renderHeader(); };
+  /** Something was selected or put down: the panel shows its settings — unless the tree is open, which marks it (js/tree.js). */
+  app.toSel = () => { if (S.tab !== 'tree') S.tab = 'bloc'; };
   app.select = (sel, o) => {
     S.sel = sel ? [sel] : [];
-    if (sel && !(o && o.keepTab)) { S.tab = 'bloc'; if (S.sheet === 'min' && (o && o.open)) S.sheet = 'half'; }
+    if (sel && !(o && o.keepTab)) { if (o && o.open) S.tab = 'bloc'; else app.toSel(); if (S.sheet === 'min' && (o && o.open)) S.sheet = 'half'; }
     app.refresh();
   };
   /** The phone layout, where the panel is a sheet over the diagram (same condition as in css/style.css). There, a
@@ -385,6 +387,7 @@
   app.settingsShown = () => S.tab === 'bloc' && (app.phone() ? S.sheet !== 'min' : S.lay.panel);
   /** The sheet that comes up takes the lower part of the diagram: the block whose settings it shows is brought back
    *  into what is left, above the blue bar, if it is not there. */
+  app.reveal = reveal;
   function reveal(b) {
     if (!b || S.sheet === 'full') return;
     const r = $('#diag').getBoundingClientRect(), v = BQ.editor.view(), g = BQ.draw.geom(b), c = $('#ctx').getBoundingClientRect(), row = document.querySelector('.statrow').getBoundingClientRect();
@@ -453,7 +456,7 @@
     $('#tabAdd').title = t('m_new');
     document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === BQ.lang));
     document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
-    $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim'].filter((k) => !(k === 'plots' && app.wide())).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
+    $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim', 'tree'].filter((k) => !(k === 'plots' && app.wide())).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
     $('#app').dataset.sheet = S.sheet;
     { const pb = $('#plotsBtn'), show = !app.wide() && !(S.tab === 'plots' && S.sheet !== 'min'); pb.hidden = !show; pb.title = t('plots_show'); $('#app').classList.toggle('haspb', show); }
     { const [dn, up] = document.querySelectorAll('#sheetCtl button'); dn.disabled = S.sheet === 'min'; up.disabled = S.sheet === 'full'; dn.title = t('sheet_down'); up.title = t('sheet_up'); dn.setAttribute('aria-label', t('sheet_down')); up.setAttribute('aria-label', t('sheet_up')); }
@@ -584,7 +587,7 @@
   };
   app.load = (m) => {
     app.setRoot(app.normalize(m), []);
-    { const tb = app.tabs[app.tabIdx]; if (tb) tb.fold = tb.uid = null; }          // (which Text blocks are folded: as the file says)
+    { const tb = app.tabs[app.tabIdx]; if (tb) tb.fold = tb.uid = tb.tree = null; }          // (which Text blocks are folded: as the file says)
     S.sel = []; S.connect = null; S.place = null; S.t = Infinity; S.hi = null; S.playing = false; S.plotTab = S.model.ui.plotTab || 'time'; S.msig = null;
     BQ.plots.resetViews();
     app.lastGood = null;
@@ -1077,7 +1080,7 @@
     app.setRoot(app.tabs[app.tabIdx].model, []);
     S.plotTab = S.model.ui.plotTab || 'time';
     S.sheet = 'half';
-    if (['bloc', 'params', 'plots', 'sim'].includes(q.get('tab'))) S.tab = q.get('tab');
+    if (['bloc', 'params', 'plots', 'sim', 'tree'].includes(q.get('tab'))) S.tab = q.get('tab');
     if (['time', 'phase'].includes(q.get('plot'))) S.plotTab = q.get('plot');
     BQ.editor.init();
     BQ.notes.init();
@@ -1209,7 +1212,7 @@
       };
       const up = (ev) => {
         window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
-        if (made) { S.tab = 'bloc'; app.changed({ hard: true }); if (made.type === 'env') BQ.envwin.open(made.id); return; }
+        if (made) { app.toSel(); app.changed({ hard: true }); if (made.type === 'env') BQ.envwin.open(made.id); return; }
         // (the finger scrolled the palette, or slid away: nothing is added)
         if (ev.type === 'pointercancel' || Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) return;
         // a tap: the block is chosen; it is put down where the user clicks on the diagram (a second tap lets it go)

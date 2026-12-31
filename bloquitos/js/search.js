@@ -185,7 +185,7 @@
     for (let i = 0; i < 30 && s.model.blocks.some((b) => b.x === x && b.y === y); i++) { x += 20; y += 20; }   // (never exactly on another one)
     A.checkpoint(t('act_add'));
     const b = A.addBlock(e.type, e.preset, x, y);
-    s.sel = [{ b: b.id }]; s.tab = 'bloc'; s.place = null; s.connect = null;
+    s.sel = [{ b: b.id }]; A.toSel(); s.place = null; s.connect = null;
     A.renderPalette();
     A.changed({ hard: true });
     if (b.type === 'env') BQ.envwin.open(b.id);          // (a special source is set in its window)

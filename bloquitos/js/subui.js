@@ -105,7 +105,7 @@
       g.ins.forEach((q, i) => m.wires.push(X.wire(A.newId('w'), q.from[0], box.id, i, q.from[1])));
       outs.forEach((q, k) => { for (const to of q.to) m.wires.push(X.wire(A.newId('w'), box.id, to[0], to[1], k)); });
       rekey((k) => { const q = inPage(k); return q && g.set.has(q[2]) ? q[0] + box.id + '/' + q[1] : k; });
-      S().sel = [{ b: box.id }]; S().tab = 'bloc';
+      S().sel = [{ b: box.id }]; A.toSel();
     }, null, { hard: true });
     A.renderPalette(); A.toast(t(runs() ? 'sb_same' : 'sb_done')); BQ.editor.fit();
   }
@@ -234,6 +234,7 @@
   // ---------------------------------------------------------------------------------------------------
   /** The other boxes with the same interior, named: « Tank 2 », « Tank 1 (dans Bassin) » */
   const others = (b) => X.users(b.def).filter((q) => q.b !== b).map((q) => nameOf(q.b) + (q.k && q.k !== app().curDef() ? ' (' + t('sb_within', S().root.defs[q.k].name) + ')' : ''));
+  U.others = others;
   /** The box this one was linked to before the link was broken */
   const kin = (b) => { const rt = S().root, d = X.defOf(b), u = d.was && d.was !== b.def && rt.defs[d.was] ? X.users(d.was) : []; return u.length ? u[0].b : null; };
   const breakIt = (b) => app().edit(t('sb_break'), () => { const rt = S().root, d = copy(rt.defs[b.def]); d.was = b.def; delete d.prev; b.def = X.newDef(rt, d); app().setRoot(rt, S().path); }, null, { hard: true });
@@ -331,7 +332,7 @@
   /** A block put down in the middle of what is in view. it: the block, lib: its address */
   function putItem(it, lib) {
     const A = app(), c = BQ.editor.freeSpot();
-    A.edit(t('act_add'), () => { const rt = S().root, k = X.item(lib) && X.item(lib).v === it.v ? X.take(rt, lib, A.curDef()) : X.unpack(rt, it, lib), b = A.addBlock('sub', { def: k }, c.x, c.y); S().sel = [{ b: b.id }]; S().tab = 'bloc'; }, null, { hard: true });
+    A.edit(t('act_add'), () => { const rt = S().root, k = X.item(lib) && X.item(lib).v === it.v ? X.take(rt, lib, A.curDef()) : X.unpack(rt, it, lib), b = A.addBlock('sub', { def: k }, c.x, c.y); S().sel = [{ b: b.id }]; A.toSel(); }, null, { hard: true });
     A.renderPalette(); BQ.editor.fit();
   }
   /** ?bib=ds46: the link of a library. The palette opens on its first group. */
@@ -384,6 +385,7 @@
   // The panel
   // ---------------------------------------------------------------------------------------------------
   const portName = (s) => String(s || '').trim().replace(/\s+/g, '_').replace(/[/:]/g, '');
+  U.portName = portName;
   /** The name of a box: on one line, or on several once the box under it is ticked (Enter then goes to the next line).
    *  « multi »: the box whose name is allowed several lines and has only one so far. */
   let multi = null;

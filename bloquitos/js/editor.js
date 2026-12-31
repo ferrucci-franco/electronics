@@ -442,7 +442,7 @@
     A.checkpoint(t('act_add'));
     const b = A.addBlock(pl.type, pl.preset, gb.b.x, gb.b.y);
     b.rot = pl.rot; b.flip = pl.flip;
-    s.sel = [{ b: b.id }]; s.tab = 'bloc';
+    s.sel = [{ b: b.id }]; A.toSel();
     if (!keep) s.place = null;
     A.renderPalette();
     A.changed({ hard: true });

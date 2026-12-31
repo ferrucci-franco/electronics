@@ -1909,3 +1909,14 @@ Franco: «no podemos compartir un bloque, porque no podemos hacer subsistemas...
 **Touchpad.** Dos dedos mueven la vista; un movimiento empezado así ya no se toma por la rueda de un ratón (zoom) cuando va derecho hacia arriba o abajo. En Windows, Chromium pide al sistema que mantenga el movimiento de dos dedos en la dirección en que empezó (`RAILS_X`, `RAILS_Y` en direct_manipulation_helper_win.cc): la página recibe `deltaX` o `deltaY` en cero y no puede evitarlo. Para eso, la barra espaciadora mantenida mueve la vista con el puntero, sin apretar ningún botón; sola, sigue mostrando todo el esquema.
 
 **Pruebas**: `tests/sub.test.js`; `tests/ui.check.js` parte 7; pantallas «boxes» de `tests/layout.check.js`.
+
+## Pestaña «Árbol» (31/12/2026)
+
+Franco: la parte derecha se desaprovecha cuando no hay nada seleccionado; quiere ahí el árbol de los componentes, en una pestaña más (no el panel partido en dos: «la mitad del espacio es poco»), donde se siga leyendo que no hay nada seleccionado y se vea dónde está el elemento elegido; con un botón para ir a las propiedades y otro para renombrar.
+
+- `js/tree.js`. Árbol y esquema tienen una sola selección. Clic en el esquema: la fila se marca y se abre su rama. Clic en una fila: el esquema va al bloque (entra en su caja) y el árbol queda. La flecha solo despliega.
+- Con el árbol abierto, seleccionar o colocar un bloque no cambia de pestaña (`app.toSel`); el doble clic, «Ajustes» y un error sí llevan a Bloque.
+- Orden: entradas, bloques en el orden en que se pusieron, salidas, textos. Las ramas abiertas y la posición se guardan con la pestaña del esquema mientras la app está abierta, no en el archivo.
+- Renombrar se hace en la fila (también F2): Intro o salir del campo acepta, Escape deja como estaba. Mismas reglas que el campo «Nombre». Dentro de una caja enlazada el nombre cambia también en las otras, y se dice cuáles; el nombre de la caja es solo suyo. Un bloque que no muestra nombre (Stop, ecuaciones de estado) no se renombra, y se dice.
+
+**Pruebas**: `tests/ui.check.js` parte 4; pantallas «tree» de `tests/layout.check.js`.

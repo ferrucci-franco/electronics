@@ -1,0 +1,29 @@
+/* The « Arbre » tab of the panel (js/tree.js): what is selected on top, the rows under it, their scrollbar at the right, always there. */
+.pbody[data-tab=tree]{padding:0; overflow:hidden; display:flex; flex-direction:column; container:tree / inline-size}
+.trbar{flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; min-height:46px; padding:5px 10px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--soft)}
+.trbar p{flex:1 1 0; min-width:60px; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted)} .trbar p.sel{color:var(--fg); font-weight:700}
+.trbar .btn{flex:none; white-space:nowrap} .trbar small{flex:1 0 100%; font-size:12.5px; line-height:1.35; color:var(--muted)}
+.trbar .sh{display:none}
+@container tree (max-width:440px){ .trbar.none .btn{display:none} .trbar .lg{display:none} .trbar .sh{display:inline} }
+.trw{flex:1 1 0; min-height:0; display:flex}
+.trl{flex:1 1 0; min-width:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; padding:4px 0} .trl::-webkit-scrollbar{display:none}
+.trsb{flex:none; width:16px; position:relative; background:var(--scroll-track); touch-action:none; cursor:pointer}
+.trsb i{position:absolute; left:2px; right:2px; top:0; background:#6f86b0} .trsb.all i{opacity:.35}   /* (nothing is out of sight) */
+.trr{display:flex; align-items:stretch; min-height:34px}
+/* (one thin line for each level, under the arrow of the box it belongs to) */
+.trg{flex:none; width:calc(var(--d) * 20px); background:repeating-linear-gradient(90deg, transparent 0 14px, var(--line) 14px 15px, transparent 15px 20px)}
+.trc{flex:none; width:28px; padding:0; border:0; background:none; display:grid; place-items:center; color:var(--fg)}
+.trc path{fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round} .trc.op svg{transform:rotate(90deg)}
+.trb{flex:1 1 0; min-width:0; display:flex; align-items:center; gap:8px; padding:2px 8px 2px 2px; border:0; background:none; text-align:left}
+.trb b{flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px} .trb > span{flex:1 100 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; color:var(--muted)}
+.tri{flex:none; width:36px; display:grid; place-items:center} .trn svg{width:20px; height:20px; display:block}
+.trb .fld{flex:1 1 0; min-width:0; min-height:30px}
+.trr.here{background:var(--soft)} .trr.on{background:var(--accent-soft); box-shadow:inset 4px 0 0 var(--accent)} .trr.on b{color:var(--accent)}
+.trr.off .tri, .trr.off b, .trr.off .trb > span{opacity:.45}
+.trno{margin:0; padding:8px 10px 8px calc(var(--d) * 20px + 30px); color:var(--muted)}
+@media (hover:hover){ .trr:not(.on):hover{background:var(--soft)} .trc:hover{color:var(--accent)} }
+@media (pointer:coarse){ .trr{min-height:44px} .trc{width:40px} .trbar .btn{min-height:36px} }
+/* (a phone has five tabs, the plots among them: they keep their whole words) */
+@media (max-width:899px) and (orientation:portrait), (max-width:560px){ #tabs button{padding-left:2px; padding-right:2px} }
+@media (max-width:480px){ #tabs button{font-size:12.5px} .ptabs{padding-left:6px; padding-right:6px} }
+@media (max-width:360px){ #tabs button{font-size:11px; letter-spacing:-.02em; padding-left:1px; padding-right:1px} .ptabs{padding-left:3px; padding-right:3px} }

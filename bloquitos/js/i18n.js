@@ -402,6 +402,17 @@
     tab_params: ['Paramètres', 'Parameters', 'Parámetros'],
     tab_plots: ['Tracés', 'Plots', 'Gráficas'],
     tab_sim: ['Simulation', 'Simulation', 'Simulación'],
+    tab_tree: ['Arbre', 'Tree', 'Árbol'],
+    // ----- the tree of the diagram
+    tr_main: ['schéma principal', 'main diagram', 'esquema principal'],
+    tr_props: ['Aller aux propriétés', 'Go to the properties', 'Ir a las propiedades'],
+    tr_props_s: ['Propriétés', 'Properties', 'Propiedades'],
+    tr_open: ['Déplier {0}', 'Open {0}', 'Desplegar {0}'],
+    tr_close: ['Replier {0}', 'Close {0}', 'Plegar {0}'],
+    tr_empty: ['Il n\'y a pas encore de blocs.', 'There are no blocks yet.', 'Todavía no hay bloques.'],
+    tr_emptybox: ['Rien à l\'intérieur.', 'Nothing inside.', 'No hay nada adentro.'],
+    tr_noname: ['Ce bloc ne porte pas de nom.', 'This block carries no name.', 'Este bloque no lleva nombre.'],
+    tr_linked: ['Sous-système lié : le nom change aussi dans {0}.', 'Linked subsystem: the name also changes in {0}.', 'Subsistema enlazado: el nombre también cambia en {0}.'],
     // ---- special sources: the weather and the energy of a site (js/weather.js, js/envwin.js)
     bt_env: ['Source météo / énergie', 'Weather / energy source', 'Fuente de clima / energía'],
     bd_env: ['Une source spéciale : une grandeur de la météo ou de l\'énergie d\'un site, calculée en fonction du temps (t = 0 est la date de début ; t en secondes).', 'A special source: a quantity of the weather or of the energy of a site, computed as a function of time (t = 0 is the start date; t in seconds).', 'Una fuente especial: una magnitud del clima o de la energía de un sitio, calculada en función del tiempo (t = 0 es la fecha de inicio; t en segundos).'],

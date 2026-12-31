@@ -1276,6 +1276,47 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('[data-simhelp]'); await wait(200);
   ok('the window on the computation explains the four methods', await ev(() => document.querySelectorAll('#mbox .shm').length === 4 && /raides/.test(document.querySelector('#mbox').textContent)) === true);
   await pg.keyboard.press('Escape'); await wait(150);
+  // ---- the tree of the diagram (js/tree.js): it follows the diagram, the diagram follows it; its two buttons
+  {
+    const ct = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }), pt = await ct.newPage(), et = [];
+    pt.on('pageerror', (e) => et.push(e.message)); await pt.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await pt.addInitScript(() => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });
+    const te = (f, a) => pt.evaluate(f, a), nap = (ms) => pt.waitForTimeout(ms || 150), key = (k) => pt.keyboard.press(k);
+    const on = () => te(() => [BQ.app.S.tab, BQ.app.S.path.join('/'), [...document.querySelectorAll('.trr.on')].map((e) => e.dataset.tr).join()].join('|')), rowsN = () => pt.locator('.trr').count();
+    await pt.goto(URL + '?lang=es'); await nap(600);
+    await te(() => { const A = BQ.app, X = BQ.sub, m = A.blank(); m.defs = {}; m.nid = 10; A.load(m); const r = A.S.root, d = X.take(r, 'ds46/tank', null);
+      r.blocks.push({ id: 'b1', type: 'src', x: 40, y: 90, name: 'qe', unit: 'm³/s', p: Object.assign({ kind: 'echelon' }, BQ.blocks.SRC_DEF.echelon) }, { id: 'b2', type: 'sub', def: d, x: 190, y: 80, name: 'Tanque 1', unit: '', p: {} }, { id: 'b3', type: 'sub', def: d, x: 410, y: 80, name: 'Tanque 2', unit: '', p: {} }, { id: 'b4', type: 'stop', x: 600, y: 300, name: 'y', unit: '', p: { s: '9', op: '>' } });
+      r.wires.push({ id: 'w1', from: ['b1', 0], to: ['b2', 0] }, { id: 'w2', from: ['b1', 0], to: ['b3', 0] }, { id: 'w3', from: ['b3', 0], to: ['b4', 0] });
+      A.setRoot(r, []); A.changed({ hard: true }); BQ.editor.fit(); });
+    await pt.click('#tabs [data-tab=tree]'); await nap();
+    ok('tree: the blocks, the boxes closed; it says that nothing is selected', await rowsN() === 5 && await pt.innerText('.trbar p') === 'No hay nada seleccionado' && await pt.locator('.trbar .btn:disabled').count() === 2, await rowsN());
+    await te(() => { const r = document.querySelector('[data-b="b1"] .shape').getBoundingClientRect(); window.__c = [r.left + r.width / 2, r.top + r.height / 2]; }); { const c = await te(() => window.__c); await pt.mouse.click(c[0], c[1]); } await nap();
+    ok('tree: a block clicked on the diagram is marked, the tree stays', await on() === 'tree||b1', await on());
+    await pt.click('[data-trt="b3"]'); await nap(); const n1 = await rowsN();
+    ok('tree: the arrow opens a branch and goes nowhere', n1 > 8 && await on() === 'tree||b1', [n1, await on()]);
+    const id = await te(() => 'b3/' + BQ.app.S.root.defs[BQ.app.S.root.blocks[2].def].blocks.find((b) => b.type === 'integ').id);
+    await te(() => { const v = BQ.editor.view(); BQ.editor.view({ x: v.x - 3000, y: v.y, k: v.k }); }); await pt.click(`[data-trp="${id}"]`); await nap(300);
+    ok('tree: a row takes the diagram into the box, to the block', await on() === `tree|b3|${id}` && await te((i) => { const r = document.querySelector('[data-b="' + i + '"] .shape').getBoundingClientRect(), d = document.getElementById('cv').getBoundingClientRect(); return r.left >= d.left && r.right <= d.right && r.top >= d.top && r.bottom <= d.bottom; }, id.split('/')[1]), await on());
+    // the name, in the row; inside a linked box, where else it changes
+    const nm = () => te((i) => BQ.app.block(i).name, id.split('/')[1]), nm0 = await nm();
+    await pt.click('[data-tract="rename"]'); ok('tree: « Renombrar » opens the name in the row, and says which linked box changes too', await te(() => document.activeElement.dataset.trname === '1' && document.activeElement.value === BQ.app.selBlock().name) && /Tanque 1/.test(await pt.innerText('.trbar small')));
+    await pt.keyboard.type('nivel_a'); await key('Escape'); await nap(); ok('… Escape leaves it as it was', await nm() === nm0 && await pt.locator('[data-trname]').count() === 0 && (await on()).endsWith(id));
+    await key('F2'); await pt.keyboard.type('nivel_a'); await key('Enter'); await nap(); ok('… Enter takes it, in both boxes', await nm() === 'nivel_a' && /^nivel/.test(await pt.innerText(`[data-trp="${id}"] b`)) && await te(() => BQ.app.signals().filter((s) => /nivel_a$/.test(s.name)).length) === 2, await nm());
+    await key('Control+z'); await nap(); ok('… undone in one step', await nm() === nm0);
+    await pt.click('[data-trp="b2"]'); await nap(300); ok('tree: a box of the main diagram: out of the other one; its branch stays open', await on() === 'tree||b2' && await rowsN() === n1, [await on(), await rowsN()]);
+    await pt.click('[data-tract="rename"]'); await pt.keyboard.type('Tanque 2'); await pt.click('[data-trp="b1"]'); await nap(300);
+    ok('tree: a name left for another row is kept, with a number when it is taken; the linked box keeps its own', await te(() => BQ.app.S.root.blocks.slice(1, 3).map((b) => b.name).join()) === 'Tanque 3,Tanque 2' && await on() === 'tree||b1', await te(() => BQ.app.S.root.blocks.map((b) => b.name)));
+    await pt.click('[data-trp="b4"]'); await nap(); ok('tree: a block that shows no name cannot be renamed, and it is said', await pt.locator('[data-tract="rename"]').isDisabled() && /no lleva nombre/.test(await pt.innerText('.trbar small')));
+    await pt.click('[data-tract="props"]'); await nap(); ok('tree: « Ir a las propiedades »', await te(() => BQ.app.S.tab) === 'bloc' && await pt.locator('#pbody [data-bp="s"]').count() === 1);
+    // many blocks: the bar of the app, and the row brought into view
+    await te(() => { const A = BQ.app; A.edit('x', () => { for (let i = 0; i < 40; i++) A.addBlock('gain', {}, 100 + 80 * (i % 8), 400 + 60 * Math.floor(i / 8)); }, null, { hard: true }); A.S.tab = 'tree'; A.select({ b: A.S.model.blocks[43].id }); }); await nap(300);
+    const seen = () => te(() => { const l = document.querySelector('.trl').getBoundingClientRect(), r = document.querySelector('.trr.on').getBoundingClientRect(); return r.top >= l.top - 1 && r.bottom <= l.bottom + 1; });
+    ok('tree: the row of what is selected is brought into view', await seen());
+    { const r = await pt.locator('.trsb').boundingBox(); await pt.mouse.click(r.x + 8, r.y + 3); await nap(); ok('tree: its scrollbar is wide and works', r.width >= 14 && await te(() => document.querySelector('.trl').scrollTop) < 5 && !await seen()); }
+    await te(() => BQ.app.edit('n', () => { BQ.app.block('b1').name = 'q'; })); await nap(); ok('… a change does not move the list', await te(() => document.querySelector('.trl').scrollTop) < 5);
+    ok('tree: no error in the page, every text translated', !et.length && !(await te(() => [...BQ.missing])).length, et.slice(0, 3));
+    await ct.close();
+  }
   }
   if (part(5)) {   // ======== part 5 of 9
   // ---- the curves of a sweep as a CSV file: one object per value, all the curves
