@@ -915,15 +915,12 @@
       if (n && T[n - 1] === t) {
         // a second value at the same instant, and a different one: the input has jumped; the jump comes out τ
         // later. (The two sides of an instant where the solver merely stopped differ by a rounding: not a jump.)
-        if (Math.abs(v - V[n - 1]) > 1e-7 * vmax) plan(t, t);
+        if (Math.abs(v - V[n - 1]) > 1e-7 * vmax) { plan(t, t); fill.was = NaN; }
         else return;                                                  // (the same point twice: kept once)
       } else if (n && timed()) {
         // (a signal known in advance that turns here, as the corner of a triangle: without a stop τ later, a step would go over the corner, or over a whole short triangle)
         const d = 1e-6 * (t - T[n - 1]); if (corner(slopeOn(look, t - d), slopeOn(look, t + d), (v - V[n - 1]) / (t - T[n - 1]))) { turns++; plan(t, t); }
-      } else if (n && P.ranged()) {
-        const w = t - T[n - 1]; fill(t, v, look);
-        if (corner(A[n - 1], B[n - 1], (v - V[n - 1]) / w)) { turns++; plan(T[n - 1], t); }
-      }
+      } else if (n && P.ranged()) fill(t, v, look);
       put(t, v);
       if (fill.end === t) A[T.length - 1] = fill.slope;
     });
@@ -945,6 +942,9 @@
           if (!ok) { if (--work < 0 && ++tired === 5) look.warn(b.id); todo.push([m, vm, slope(m)]); continue; }
         }
         todo.pop(); B[B.length - 1] = sp;
+        // (a corner is between two points next to nothing apart, one on each side of the crossing that makes it: the slopes compared are those
+        // of the last stretch before them and of the first one after)
+        if (w > 1e-9 * cx.tEnd) { if (corner(fill.was, sp, (vq - vp) / w)) { turns++; plan(p, t); } fill.was = sq; }
         if (todo.length) { put(q, vq); A[A.length - 1] = sq; } else { fill.end = q; fill.slope = sq; }
         p = q; vp = vq; sp = sq;
       }
@@ -996,7 +996,7 @@
     return {
       nodif: 'dernot', rng: [Object.assign((c) => (c.scan ? out(c.t) : y[o]), { iv: range, deps: P.deps, bend: true })],
       out: (c) => { y[o] = out(c.t); },
-      init: () => { T = []; V = []; A = []; B = []; brk = [tau]; vmax = 0; tired = 0; turns = 0; fill.end = NaN; },
+      init: () => { T = []; V = []; A = []; B = []; brk = [tau]; vmax = 0; tired = 0; turns = 0; fill.end = fill.was = NaN; },
     };
   }
   /* Two blocks that remember what their own output was: the rate limiter and the backlash. The memory is the output at the

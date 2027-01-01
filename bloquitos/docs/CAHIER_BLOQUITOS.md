@@ -1140,7 +1140,9 @@ iguales y hoy quedan 2, que no son un fallo (abajo). Pruebas 19 de `tests/solver
   el cálculo daba 36 756 pasos en vez de 102 buscando la causa. Regla: el rango contiene lo que la operación calcula, hasta la última cifra. La
   prueba 20 lo revisa para todos los operadores y funciones (salvo `mod`); el coseno tenía el mismo defecto.
 - **Quiebres detrás de un retardo.** El retardo trasladaba los saltos de su entrada, no los quiebres: un triángulo de 0,3 ms perdía 10⁻⁴ de su
-  área en automático y casi toda con RK4 de 1 ms (con aviso). Ahora el cálculo se detiene también en ellos (`corner`, `plan`). Dos ecos
+  área en automático y casi toda con RK4 de 1 ms (con aviso). Ahora el cálculo se detiene también en ellos (`corner`, `plan`). Si la
+  señal viene de un estado, el cruce que hace el quiebre queda entre dos puntos separados por 10⁻¹³ s: se comparan las pendientes de los tramos de
+  antes y de después. Una sola prueba pasaba por suerte con una versión de Node y fallaba con otra; ahora son 40 casos. Dos ecos
   combinados multiplican los quiebres: hay un límite de 20 000 por retardo; después decide el error del paso, como antes.
 
 ### 11.3 Tiempo discreto **[F]**

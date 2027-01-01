@@ -352,7 +352,15 @@ const FROM = {
     const s = B('src', { kind: 'fichier', data: TRI, how: 'lin' }), D = taus.map((v) => B('tdelay', { tau: String(v) })), i = B('integ', {}), ch = [s, ...D, i], q = run(ch, ch.slice(1).map((b, k) => W(ch[k], b)), { method, h });
     near(`∫ of a triangle 0.3 ms long, delayed by ${taus.join(' then ')}, ${method}`, q.good ? q.x(i) : NaN, 3e-4, method === 'euler' ? 2e-4 : 1e-9);
   }
-  { const o = K(1), x = B('integ', {}), a = fn('abs(sin(20*u))'), d = B('tdelay', { tau: '0.1234' }), i = B('integ', {}), q = run([o, x, a, d, i], [W(o, x), W(x, a), W(a, d), W(d, i)], { tEnd: 5 }), T = 20 * (5 - 0.1234), n = Math.floor(T / Math.PI); near('∫ of |sin| of a state, delayed', q.good ? q.x(i) : NaN, (2 * n + 1 - Math.cos(T - n * Math.PI)) / 20, 2e-5); }
+// (the corners of a signal of a state, where two points surround each: whatever the last digits say, which are not the same in every version of the machine)
+  {
+    const over = []; let worst = 0;
+    for (let k = 0; k < 40; k++) {
+      const w = 20 * (1 + k * 5e-3) + (k % 7) * 0.37, tau = 0.1234 + k * 5e-4, o = K(1), x = B('integ', {}), a = fn(`abs(sin(${w}*u))`), d = B('tdelay', { tau: String(tau) }), i = B('integ', {}), q = run([o, x, a, d, i], [W(o, x), W(x, a), W(a, d), W(d, i)], { tEnd: 5 });
+      const T = w * (5 - tau), n = Math.floor(T / Math.PI), e = q.good ? Math.abs(q.x(i) - (2 * n + 1 - Math.cos(T - n * Math.PI)) / w) : Infinity; worst = Math.max(worst, e); if (!(e < 2e-5)) over.push([w, tau, e]);
+    }
+    ok('∫ of |sin| of a state, delayed, 40 times', !over.length, [worst, over.slice(0, 4)]);
+  }
   { const s = B('src', { kind: 'trapeze', low: '0', high: '1', t0: '0', tr: '0.5', pw: '0', tf: '0.5', T: '1' }), a = fn('u1+0.5*u2+0.5*u3', 3), d = B('tdelay', { tau: '0.137' }), e = B('tdelay', { tau: '0.1531' }), i = B('integ', {}), q = run([s, a, d, e, i], [W(s, a), W(d, a, 1), W(e, a, 2), W(a, d), W(a, e), W(a, i)], { tEnd: 40 }); ok('two echoes that never fade: the corners they make do not hold the run up', q.good && q.r.stats.steps < 60000, q.good ? q.r.stats : q.code); }
 }
 console.log(fails ? fails + ' FAILED of ' + count : 'solver: ' + count + ' checks passed');
