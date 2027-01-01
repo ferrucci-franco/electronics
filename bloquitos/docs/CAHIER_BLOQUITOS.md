@@ -1051,8 +1051,8 @@ confirmados y corregidos, y uno más encontrado al probarlos. Pruebas en `tests/
   que 1/50 de la duración también frena el paso. Límite: dos conmutaciones a menos de 10⁻¹² de la duración, y las
   fórmulas de las que no se puede probar nada, que se miran en la grilla.
 - **Bloque que salta o dobla solo** (umbral, signo, valor absoluto, saturación; el hallazgo propio): el paso que
-  contenía el salto promediaba los dos lados. Un umbral con un seno de 1 kHz daba 1 % de error en la integral con
-  Automático y 50 % con RK4, sin aviso. El paso se rehace hasta justo antes del salto (`cut`).
+  contenía el salto promediaba los dos lados. La integral de un umbral con un seno, 1 s simulado, RK4: 1 % de error a
+  20 Hz y 10 % a 200 Hz, sin aviso. El paso se rehace hasta justo antes del salto (`cut`).
 - **Reinicios en cadena** (`cascade`): uno que dispara a otro, y a otro, hasta que nada más se dispara, en el mismo
   instante; las acciones de una vuelta leen los valores de antes de esa vuelta. Sin fin → error `evloop`.
 - **Valor que no existe** (infinito, raíz de un negativo): se comprueba después de todo evento, también en el último
