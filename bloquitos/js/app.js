@@ -690,7 +690,7 @@
   const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   async function pipe(bytes, stream) { const r = new Response(new Blob([bytes]).stream().pipeThrough(stream)); return new Uint8Array(await r.arrayBuffer()); }
   // (nor the version of a block one may go back to: it is for the person who updated it)
-  const light = (m) => { m.paper = undefined; for (const d of Object.values(m.defs)) delete d.prev; if (!Object.keys(m.defs).length) m.defs = undefined; return BQ.sub.has(m) ? BQ.sub.tidy(m) : m; };
+  const light = (m) => { m.paper = undefined; if (m.eq && m.eq.kept) { m.eq = Object.assign({}, m.eq, { kept: undefined }); if (!m.eq.text.trim()) m.eq = undefined; } for (const d of Object.values(m.defs)) delete d.prev; if (!Object.keys(m.defs).length) m.defs = undefined; return BQ.sub.has(m) ? BQ.sub.tidy(m) : m; };
   /** The code of anything that goes in a link */
   const pack = app.pack = async (o) => {
     const raw = new TextEncoder().encode(JSON.stringify(o));

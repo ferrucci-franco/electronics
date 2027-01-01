@@ -51,8 +51,10 @@
     si: ['Sans unité, le modèle le lira en unités SI.', 'Without a unit, the model reads it in SI units.', 'Sin unidad, el modelo lo leerá en unidades SI.'],
     tname: ['t est le temps dans le modèle : le nom devient {0}.', 't is the time in the model: the name becomes {0}.', 't es el tiempo en el modelo: el nombre pasa a ser {0}.'],
     act: ['outil équations', 'equation tool', 'herramienta de ecuaciones'],
-    loaded: ['L\'exemple a remplacé la feuille.', 'The example took the place of the sheet.', 'El ejemplo reemplazó la hoja.'],
-    back: ['Annuler', 'Undo', 'Deshacer'],
+    isex: ['Ceci est un exemple. Ce qui était écrit avant est gardé.', 'This is an example. What you had written is kept.', 'Esto es un ejemplo. Lo que habías escrito está guardado.'],
+    exsk: ['Exemples et mes feuilles…', 'Examples and my sheets…', 'Ejemplos y mis hojas…'],
+    mine: ['Mes feuilles', 'My sheets', 'Mis hojas'],
+    back: ['Revenir à ma feuille', 'Back to my sheet', 'Volver a mi hoja'],
     how: ['Comment écrire', 'How to write', 'Cómo se escribe'],
     how1: ['Donnée : {0}. L\'unité est facultative.', 'Data: {0}. The unit is optional.', 'Dato: {0}. La unidad es opcional.'],
     how2: ['Équation : {0}, sans isoler l\'inconnue, dans n\'importe quel ordre.', 'Equation: {0}, without isolating the unknown, in any order.', 'Ecuación: {0}, sin despejar, en cualquier orden.'],
@@ -63,31 +65,40 @@
 
   // [name, text, starting values, units]
   const L = (fr, en, es) => [fr, en, es], ln = (x) => (Array.isArray(x) ? '% ' + tr(x) : x);
+  // (one idea each, a few lines; the lines of comment say it. Only the last one has units)
   const EX = [
-    { id: 'pompe', n: L('Pompe, cuve et orifice', 'Pump, tank and orifice', 'Bomba, tanque y orificio'), unit: { q: 'm³/h', D: 'mm' }, x: [L('Quel orifice garde le niveau', 'Which orifice keeps the level', '¿Qué orificio deja el nivel'), L('entre 0,5 et 1 m ?', 'between 0.5 and 1 m?', 'entre 0,5 y 1 m?'), '', L('Pompe', 'Pump', 'Bomba'), 'H0 = 8.5 [m]', 'a = 0.2917 [m/(m³/h)]', 'b = 0.02083 [m/(m³/h)^2]', L('Tuyau : hauteur et pertes', 'Pipe: height and losses', 'Tubo: altura y pérdidas'), 'z = 3 [m]', 'r = 0.05 [m/(m³/h)^2]', L('Orifice de la cuve', 'Orifice of the tank', 'Orificio del tanque'), 'Cd = 0.6', 'g = 9.81 [m/s²]', '', 'H = H0 - a*q - b*q^2', 'H = z + r*q^2', 'q = Cd*pi*D^2/4*sqrt(2*g*h)', '', '0.5 < h < 1 [m]', 'q > 0', 'D > 0'] },
-    { id: 'cuve', n: L('Durée de remplissage', 'Filling time', 'Tiempo de llenado'), unit: { t: 'min' }, x: [L('En combien de temps la cuve se remplit-elle ?', 'How long does the tank take to fill?', '¿Cuánto tarda en llenarse el tanque?'), 'V = 500 [L]', 'q = 12 [L/min]', '', 'V = q*t'] },
-    { id: 'tube', n: L('Diamètre d\'un tuyau', 'Diameter of a pipe', 'Diámetro de un tubo'), unit: { D: 'mm' }, x: [L('L\'eau : ni trop lente, ni trop rapide', 'The water: neither too slow nor too fast', 'El agua: ni muy lenta ni muy rápida'), 'q = 12 [L/min]', 'v = q/(pi*D^2/4)', '', '0.5 < v < 2 [m/s]', 'D > 0'] },
-    { id: 'fiche', n: L('Coefficients d\'une pompe', 'Coefficients of a pump', 'Coeficientes de una bomba'), x: [L('Trois points de la fiche Pedrollo TOP 2', 'Three points of the Pedrollo TOP 2 sheet', 'Tres puntos de la ficha Pedrollo TOP 2'), 'q1 = 6 [m³/h]', 'q2 = 12 [m³/h]', 'H0 = 8.5 [m]', 'H1 = 6 [m]', 'H2 = 2 [m]', '', 'H1 = H0 - a*q1 - b*q1^2', 'H2 = H0 - a*q2 - b*q2^2'] },
-    { id: 'pendule', n: L('Pendule : deux angles', 'Pendulum: two angles', 'Péndulo: dos ángulos'), start: { θ: 0.2 }, x: [L('Couple constant sur un pendule', 'Constant torque on a pendulum', 'Par constante sobre un péndulo'), 'm = 1 [kg]', 'L = 1 [m]', 'C = 5 [N·m]', 'g = 9.81 [m/s²]', '', 'C = m*g*L*sin(θ)', '', '0 < θ < pi'] },
-    { id: 'plaque', n: L('Plaque qui rayonne', 'Radiating plate', 'Placa que irradia'), start: { T: 300 }, x: [L('Convection et rayonnement', 'Convection and radiation', 'Convección y radiación'), 'P = 60 [W]', 'A = 0.02 [m²]', 'h = 10 [W/(m²·K)]', 'ε = 0.9', 'σ = 5.67e-8 [W/(m²·K⁴)]', 'Ta = 300 [K]', '', 'P = h*A*(T - Ta) + ε*σ*A*(T^4 - Ta^4)', '', 'T > 0 [K]'] },
+    { id: 'cos', n: L('Impossible à isoler', 'Cannot be isolated', 'Imposible de despejar'), x: [L('x est des deux côtés', 'x is on both sides', 'x está de los dos lados'), 'cos(x) = x'] },
+    { id: 'cubic', n: L('Trois solutions', 'Three solutions', 'Tres soluciones'), start: { x: 3 }, x: [L('Estimation initiale : essayer 3, 0 et -3', 'Initial guess: try 3, 0 and -3', 'Estimación inicial: probar 3, 0 y -3'), 'x^3 - 4*x + 1 = 0'] },
+    { id: 'curves', n: L('Un cercle et une exponentielle', 'A circle and an exponential', 'Un círculo y una exponencial'), x: [L('Où les deux courbes se coupent', 'Where the two curves meet', 'Dónde se cortan las dos curvas'), 'x^2 + y^2 = 4', 'y = exp(x)'] },
+    { id: 'three', n: L('Trois inconnues', 'Three unknowns', 'Tres incógnitas'), x: [L('Trois équations, dans n\'importe quel ordre', 'Three equations, in any order', 'Tres ecuaciones, en cualquier orden'), 'x + y + z = 10', 'x*y = z', 'x^2 + y^2 = z^2'] },
+    { id: 'between', n: L('La solution entre 5 et 8', 'The solution between 5 and 8', 'La solución entre 5 y 8'), x: [L('L\'inéquation choisit la solution', 'The inequality picks the solution', 'La inecuación elige la solución'), 'x = 10*sin(x)', '5 < x < 8'] },
+    { id: 'ineq', n: L('Une inéquation', 'An inequality', 'Una inecuación'), x: [L('La solution a deux intervalles', 'The solution has two ranges', 'La solución tiene dos tramos'), 'x^3 - 4*x > 0'] },
+    { id: 'both', n: L('Équation et inéquation', 'Equation and inequality', 'Ecuación e inecuación'), x: [L('Pour quels x la courbe dépasse 0.2', 'For which x the curve is above 0.2', 'Para qué x la curva supera 0.2'), 'y = x*exp(-x)', 'y > 0.2'] },
+    { id: 'can', n: L('Boîte d\'un litre, avec unités', 'One-litre can, with units', 'Lata de un litro, con unidades'), unit: { r: 'cm', h: 'cm' }, x: [L('Rayon et hauteur : volume et surface connus', 'Radius and height: volume and area known', 'Radio y altura: volumen y superficie dados'), 'V = 1 [L]', 'S = 600 [cm²]', 'V = pi*r^2*h', 'S = 2*pi*r^2 + 2*pi*r*h', 'r > 0 [cm]'] },
   ];
   const exText = (x) => x.x.map(ln).join('\n');
+  /** An example as it was given, in any language: nothing of the user's would be lost with it. */
+  const asGiven = (s) => EX.some((x) => [0, 1, 2].some((k) => x.x.map((l) => (Array.isArray(l) ? '% ' + l[k] : l)).join('\n') === s.trim()));
 
   // ---- the sheet of a diagram
   const RE_N = E.RE_NAME, isO = (o) => o && typeof o === 'object' && !Array.isArray(o);
   const names = (o, f) => { const r = {}; if (isO(o)) for (const k of Object.keys(o).slice(0, 200)) if (RE_N.test(k) && (typeof o[k] === 'string' || typeof o[k] === 'number')) r[k] = f(String(o[k]).slice(0, 40)); return r; };
   /** What a file or a link gives, made safe; undefined when there is nothing. */
-  function clean(q) {
-    if (!isO(q) || typeof q.text !== 'string' || !q.text.trim()) return undefined;
-    return { text: q.text.slice(0, 20000), start: names(q.start, (s) => s), unit: names(q.unit, (s) => s), units: q.units !== false, free: (Array.isArray(q.free) ? q.free : []).filter((k) => typeof k === 'string' && RE_N.test(k)).slice(0, 200) };
+  function clean(q, one) {
+    if (!isO(q)) return undefined;
+    const kept = one ? [] : (Array.isArray(q.kept) ? q.kept : []).slice(0, KEPT).map((x) => clean(x, true)).filter(Boolean);
+    if ((typeof q.text !== 'string' || !q.text.trim()) && !kept.length) return undefined;
+    const r = { text: String(typeof q.text === 'string' ? q.text : '').slice(0, 20000), start: names(q.start, (s) => s), unit: names(q.unit, (s) => s), units: q.units !== false, free: (Array.isArray(q.free) ? q.free : []).filter((k) => typeof k === 'string' && RE_N.test(k)).slice(0, 200) };
+    if (kept.length) r.kept = kept;
+    return r;
   }
-  const fresh = () => ({ text: '', start: {}, unit: {}, units: true, free: [] });
+  const KEPT = 10, fresh = () => ({ text: '', start: {}, unit: {}, units: true, free: [] });
 
   // ---- the window
-  let box = null, S = null, M = null, R = null, D = [], all = false, note = null, before = null, timer = 0;
+  let box = null, S = null, M = null, R = null, D = [], all = false, note = null, timer = 0;
   const el = (id) => document.getElementById(id), us = (u) => (u ? ' ' + u : ''), app = () => BQ.app;
   const solve = () => { R = Q.run(Object.assign({}, S, { params: M.params, all, start: names(S.start, (s) => s.replace(',', '.')) })); };
-  function keep() { if (S.text.trim()) M.eq = S; else delete M.eq; app().store(); }
+  function keep() { if (S.text.trim() || S.kept) M.eq = S; else delete M.eq; app().store(); }
   const later = () => { clearTimeout(timer); timer = setTimeout(show, 120); };
   function flush() { if (timer) { clearTimeout(timer); show(); } }
 
@@ -122,7 +133,7 @@
   /** Everything but the field being written in. */
   function show() {
     timer = 0; if (!box) return; if (!el('eqTx')) { keep(); return; }   // (closed just after a key: what was written is kept)
-    solve(); paint(); keep();
+    solve(); paint(); keep(); lists();
     el('eqVa').innerHTML = R.Ls.map((l) => `<div>${gut(l)}</div>`).join('');
     el('eqMs').innerHTML = R.problems.map((q) => msg(esc(t('line', q.i + 1, q.msg)), q.warn ? 'w' : 'e')).join('');
     D = R.Ls.filter((l) => l.def && (E.idsOf(l.b).size || /%\s*(choisi|chosen|elegido)\s*$/.test(l.raw))).map((l) => { const f = S.units && l.unit && E.dimEq(l.unit.d, l.def.d); return { n: l.a.n, shown: l.def.s / (f ? l.unit.f : 1), u: !S.units ? '' : f ? l.unitSrc : BQ.units.dimStr(l.def.d) }; });
@@ -167,11 +178,11 @@
     el('eqPa').innerHTML = R.fromParams.length ? `<p class="muted">${esc(t('known'))}</p><div class="eqx">${R.fromParams.map((p) => `<button class="btn" data-ef="${esc(p.n)}" aria-pressed="${p.free}">${esc(p.free ? t('worked', p.n) : p.n + ' = ' + F(p.s) + us(S.units ? BQ.units.dimStr(p.d) : ''))}</button>`).join('')}</div>` : '';
   }
   function open() {
-    M = app().S.root; S = clean(M.eq) || fresh(); all = false; note = null; before = null; R = null;
+    M = app().S.root; S = clean(M.eq) || fresh(); all = false; note = null; R = null;
     const c = (x) => `<code>${esc(x)}</code>`;
     app().modal(`<div class="mhead"><h2>${esc(t('title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('close'))}">✕</button></div>
       <p class="muted eqsub">${esc(t('sub'))}</p>
-      <div class="eqw"><div class="eql"><div class="eqh"><h3>${esc(t('sheet'))}</h3>${BQ.parampick.button('#eqTx')}<label class="chk" title="${esc(t('units_tip'))}"><input type="checkbox" id="eqOn"${S.units ? ' checked' : ''}><span>${esc(t('units'))}</span></label><select class="fld" id="eqEx" aria-label="${esc(t('exs'))}"><option value="">${esc(t('exs'))}</option>${EX.map((x, i) => `<option value="${i}">${esc(tr(x.n))}</option>`).join('')}</select></div>
+      <div class="eqw"><div class="eql"><div class="eqh"><h3>${esc(t('sheet'))}</h3>${BQ.parampick.button('#eqTx')}<label class="chk" title="${esc(t('units_tip'))}"><input type="checkbox" id="eqOn"${S.units ? ' checked' : ''}><span>${esc(t('units'))}</span></label><select class="fld" id="eqEx" aria-label="${esc(t('exs'))}"></select></div><div id="eqNo" aria-live="polite"></div>
         <div class="eqe"><div class="eqp"><div class="eqi"><pre id="eqHl" aria-hidden="true"></pre><textarea id="eqTx" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="${esc(t('sheet'))}"></textarea></div></div><div class="eqv" id="eqVa"></div></div>
         <div id="eqMs" aria-live="polite"></div>
         <details class="eqd"><summary>${esc(t('how'))}</summary><ul><li>${t('how1', c('q = 12 [L/min]'))}</li><li>${t('how2', c('V = q*t'))}</li><li>${t('how3', c('T > 0'), c('0.5 < v < 2 [m/s]'))}</li><li>${t('how4', c('%'))}</li></ul></details></div>
@@ -180,12 +191,26 @@
     if (matchMedia('(pointer:fine)').matches) el('eqTx').focus();
   }
   function setText(s) { S.text = s; el('eqTx').value = s; all = false; }
+  /** Another sheet takes the place of this one, which is kept in the list (S.kept, the last one first) unless it is empty or an example. */
+  function change(to, rest) {
+    let kept = rest || S.kept || [];
+    if (S.text.trim() && !asGiven(S.text)) { const c = Object.assign({}, S); delete c.kept; kept = [c].concat(kept.filter((k) => k.text.trim() !== c.text.trim())).slice(0, KEPT); }
+    S = to; if (kept.length) S.kept = kept; else delete S.kept;
+    note = null; setText(S.text); el('eqOn').checked = S.units;
+  }
   function example(i) {
-    const x = EX[i]; before = S.text.trim() ? JSON.stringify(S) : null;
-    S = Object.assign(fresh(), { units: true, start: Object.assign({}, x.start), unit: Object.assign({}, x.unit) }); setText(exText(x)); el('eqOn').checked = true;
+    const x = EX[i];
+    change(Object.assign(fresh(), { text: exText(x), start: Object.assign({}, x.start), unit: Object.assign({}, x.unit) }));
     // the names of an example are its own: one that Paramètres has too is worked out here
-    S.free = Q.run({ text: S.text, params: M.params }).fromParams.map((p) => p.n);
-    note = before ? `${esc(t('loaded'))} <button class="btn sm" data-eb="1">${esc(t('back'))}</button>` : null; show();
+    S.free = Q.run({ text: S.text, params: M.params }).fromParams.map((p) => p.n); show();
+  }
+  const mine = (i) => { const k = S.kept && S.kept[i]; if (k) { change(Object.assign({}, k), S.kept.filter((_, j) => j !== i)); show(); } };
+  /** The list of examples, with the sheets kept; and the line that says where the sheet went. */
+  function lists() {
+    const K = S.kept || [], s = el('eqEx'), name = (k) => { const l = k.text.split('\n').map((v) => v.replace(/^[\s%]+/, '').trim()).find(Boolean) || '…'; return l.length > 36 ? l.slice(0, 35) + '…' : l; };
+    const h = `<option value="">${esc(t(K.length ? 'exsk' : 'exs'))}</option>${K.length ? `<optgroup label="${esc(t('mine'))}">${K.map((k, i) => `<option value="k${i}">${esc(name(k))}</option>`).join('')}</optgroup><optgroup label="${esc(t('exs').replace('…', ''))}">` : ''}${EX.map((x, i) => `<option value="${i}">${esc(tr(x.n))}</option>`).join('')}${K.length ? '</optgroup>' : ''}`;
+    if (s.dataset.h !== h) { s.dataset.h = h; s.innerHTML = h; }
+    const n = K.length && asGiven(S.text) ? `${msg(`<span>${esc(t('isex'))}</span> <button class="btn sm" data-eb="1">${esc(t('back'))}</button>`, 'g')}` : ''; if (el('eqNo').innerHTML !== n) el('eqNo').innerHTML = n;
   }
   const TAG = /Outil équations|Equation tool|Herramienta de ecuaciones/;
   /** A value put in Paramètres: its line is added, or takes the place of the one that has its name. */
@@ -222,7 +247,7 @@
         const at = (y, p) => B.names.map((n, j) => String(+(y[j] / R.unknowns.find((v) => v.n === n).f).toPrecision(p))), p = [5, 8, 12].find((q) => !L.some((y, m) => m !== k && at(y, q).join() === at(L[k], q).join())) || 15;   // (short, unless two solutions then read the same)
         at(L[k], p).forEach((s, j) => { S.start[B.names[j]] = s; }); show(); }
       else if (d.ef) { S.free = S.free.includes(d.ef) ? S.free.filter((k) => k !== d.ef) : S.free.concat(d.ef); note = null; show(); }
-      else if (d.eb && before) { S = JSON.parse(before); before = null; note = null; el('eqOn').checked = S.units; setText(S.text); show(); }
+      else if (d.eb) mine(0);
     });
     document.addEventListener('input', (e) => {
       if (!here(e)) return; const d = e.target.dataset;
@@ -234,7 +259,7 @@
     document.addEventListener('change', (e) => {
       if (!here(e)) return;
       if (e.target.id === 'eqOn') { S.units = e.target.checked; all = false; note = null; show(); }
-      else if (e.target.id === 'eqEx' && e.target.value !== '') { const i = +e.target.value; e.target.value = ''; example(i); }
+      else if (e.target.id === 'eqEx' && e.target.value !== '') { const v = e.target.value; e.target.value = ''; if (v[0] === 'k') mine(+v.slice(1)); else example(+v); }
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && here(e) && e.target.dataset.ec) { e.preventDefault(); choose(+e.target.dataset.ec); } });
   }

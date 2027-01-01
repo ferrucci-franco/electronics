@@ -1815,6 +1815,11 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   el resultado es un rango (`a < x < b`, o varios); con dos o más se pide fijar alguno (decidido: no
   implementarlo por ahora). La hoja se guarda con cada esquema (`model.eq`), también en el enlace y en el
   archivo, fuera de «deshacer». `t` es el tiempo: pasa a Paramètres como `t1`.
+  **Ejemplos y hojas guardadas** (Franco, 01/01/2027: «los ejemplos son algo complicados… más generales, donde se
+  muestre la potencia del solver no lineal, y con inecuaciones también»): ocho, de pocas líneas y con una sola idea
+  cada uno, casi todos sin física; `tests/eqsolve.test.js` comprueba lo que da cada uno. Abrir un ejemplo no pierde
+  lo escrito: la hoja queda en `model.eq.kept` (hasta diez, la última primero), un aviso sobre la hoja lo dice con
+  «Volver a mi hoja», y la lista de ejemplos las muestra en «Mis hojas». Las guardadas no van en el enlace para compartir.
 
 - **Lista de los parámetros donde se escribe un valor** (30/12/2026; Franco: «ahora hay que recordar el nombre del
   parámetro»; eligió sobre un mockup el botón en el campo, entre tres opciones). Cada campo que acepta un parámetro

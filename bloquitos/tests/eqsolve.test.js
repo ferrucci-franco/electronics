@@ -1,7 +1,7 @@
 /* « Outil équations » (js/eqsolve.js): values known by hand, units, several solutions, inequalities, faults.
  *   node tests/eqsolve.test.js */
 'use strict';
-for (const f of ['expr', 'units', 'params', 'eqsolve']) require('../js/' + f + '.js');
+for (const f of ['expr', 'units', 'params', 'eqsolve', 'eqtool']) require('../js/' + f + '.js');
 const BQ = globalThis.BQ, S = BQ.eqsolve;
 let n = 0, bad = 0;
 const ok = (name, v, info) => { n++; if (!v) { bad++; console.log('FAIL ' + name + (info === undefined ? '' : '  ' + JSON.stringify(info))); } };
@@ -30,6 +30,13 @@ val('implicit: x = cos x', 'x = cos(x)', { x: 0.7390851332 });
 val('very small and very large', 'C*1e-9 = 3e-12\nK/1e9 = 7', { C: 3e-3, K: 7e9 });
 val('zero on one side, from a zero', '0 = x^2 - 4\nx > 0', { x: 2 }, { start: { x: 0 } });
 val('double root', '0 = (x - 2)^2', { x: 2 });
+// ---- the examples of the window, in the three languages: each one solved, without a word of complaint
+{ const W = { cos: 'x = 0.73909', cubic: 'x = 1.8608', curves: 'x = 0.63926, y = 1.8951', three: 'x = 4.428, y = 1.0265, z = 4.5455', between: 'x = 7.0682', ineq: 'x ]-2 0[ ]2 inf[', both: 'y ]0.2 0.36788], x ]0.25917 2.5426[', can: 'r = 7.1315 cm, h = 6.2587 cm' }, N = { cos: 1, cubic: 3, curves: 2, three: 2, between: 1, can: 2 };
+  for (const l of ['fr', 'en', 'es']) for (const x of BQ.eqtool.EX) { BQ.lang = l; const o = { start: x.start, unit: x.unit }, tx = BQ.eqtool.exText(x), R = run(tx, o), got = R.unknowns.map((v) => (v.ranges ? v.n + ' ' + RG(R, v.n) : `${v.n} = ${S.fmt(v.shown)}${v.u ? ' ' + v.u : ''}`)).join(', ');
+    ok(`example ${x.id} (${l})`, got === W[x.id] && !R.problems.length, [got, R.problems]);
+    if (N[x.id]) ok(`example ${x.id} (${l}): its solutions`, run(tx, Object.assign({ all: true }, o)).blocks[0].sols.length === N[x.id]); }
+  BQ.lang = 'fr';
+  const cu = BQ.eqtool.exText(BQ.eqtool.EX.find((x) => x.id === 'cubic')); ok('example cubic: what its comment says', [3, 0, -3].map((g) => S.fmt(get(run(cu, { start: { x: g } }), 'x').shown)).join() === '1.8608,0.2541,-2.1149'); }
 // ---- the starting value, several solutions, inequalities as conditions
 const PEND = 'm = 1 [kg]\nL = 1 [m]\nC = 5 [N·m]\nC = m*g*L*sin(θ)\n0 < θ < pi', A = Math.asin(5 / 9.81);
 val('pendulum from 0.2', PEND, { θ: A }, { start: { θ: 0.2 } });
