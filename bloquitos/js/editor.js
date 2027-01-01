@@ -287,6 +287,7 @@
     const res = run.res;
     if (run.errors.length) { const e = run.errors[0]; cls = 'err'; txt = (run.errors.length > 1 ? t('st_errors', run.errors.length) + ' · ' : '') + A.errText(e); }
     else if (res && res.error) { cls = 'err'; txt = t('err_run_' + res.error.code, BQ.fmt(res.error.t, 3)); }
+    else if (res && res.warnings.length) { cls = 'warn'; txt = A.warnText(res.warnings[0], null, 'st_w_'); }
     else if (run.pm.nErr) { cls = 'warn'; txt = t('st_perr', run.pm.nErr); }
     else if (res && unstable(res)) { cls = 'warn'; txt = t('st_unstable'); }
     else if (res && res.stopped && res.stopped.why) { cls = 'warn'; txt = t('st_resets', BQ.fmt(res.stopped.t, 3), A.stopName(res.stopped)); }
@@ -302,7 +303,7 @@
     lb.hidden = !Ls.n;
     if (Ls.n) { const on = A.loopsShown(), lt = t((on ? 'loop_hide' : 'loop_show') + (Ls.n > 1 ? 's' : '')); lb.textContent = lt; lb.title = lt; lb.classList.toggle('on', on); lb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     el.className = 'stat ' + cls;
-    if (cls === 'warn' && res && res.stopped && res.stopped.why) el.querySelector('.tx').innerHTML = A.stopHTML(txt, res.stopped); else el.querySelector('.tx').textContent = txt;
+    if (cls === 'warn' && res && !res.warnings.length && res.stopped && res.stopped.why) el.querySelector('.tx').innerHTML = A.stopHTML(txt, res.stopped); else el.querySelector('.tx').textContent = txt;
     el.title = txt;
   }
   /** The amplitude grows: the largest excursion of the last quarter is much larger than that of the first half. */

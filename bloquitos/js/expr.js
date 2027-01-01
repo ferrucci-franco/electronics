@@ -19,15 +19,15 @@
   const dimEq = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-9);
   const isDimless = (d) => d.every((x) => Math.abs(x) < 1e-9);
 
-  // name -> [arity, function, dimension rule, discontinuity]
+  // name -> [arity, function, dimension rule, discontinuity (or the edge of where it has a value: root, logarithm, arcsine)]
   //   dimension rule: 'none' (dimensionless argument), 'same', 'half', 'same2' (two arguments of one dimension)
   const step = (x) => (x >= 0 ? 1 : 0), ramp = (x) => (x > 0 ? x : 0);
   const mod = (a, b) => a - b * Math.floor(a / b);
   const FN = {
-    sqrt: [1, Math.sqrt, 'half'], abs: [1, Math.abs, 'same', 'arg'], exp: [1, Math.exp, 'none'], log: [1, Math.log, 'none'],
-    ln: [1, Math.log, 'none'], log10: [1, Math.log10, 'none'], sin: [1, Math.sin, 'none'], cos: [1, Math.cos, 'none'],
-    tan: [1, Math.tan, 'none'], asin: [1, Math.asin, 'none'], acos: [1, Math.acos, 'none'], atan: [1, Math.atan, 'none'],
-    atan2: [2, Math.atan2, 'same2'], sinh: [1, Math.sinh, 'none'], cosh: [1, Math.cosh, 'none'], tanh: [1, Math.tanh, 'none'],
+    sqrt: [1, Math.sqrt, 'half', 'arg'], abs: [1, Math.abs, 'same', 'arg'], exp: [1, Math.exp, 'none'], log: [1, Math.log, 'none', 'arg'],
+    ln: [1, Math.log, 'none', 'arg'], log10: [1, Math.log10, 'none', 'arg'], sin: [1, Math.sin, 'none'], cos: [1, Math.cos, 'none'],
+    tan: [1, Math.tan, 'none'], asin: [1, Math.asin, 'none', 'unit'], acos: [1, Math.acos, 'none', 'unit'], atan: [1, Math.atan, 'none'],
+    atan2: [2, Math.atan2, 'same2', 'first'], sinh: [1, Math.sinh, 'none'], cosh: [1, Math.cosh, 'none'], tanh: [1, Math.tanh, 'none'],
     sign: [1, Math.sign, 'sign', 'arg'], min: [2, Math.min, 'same2', 'diff'], max: [2, Math.max, 'same2', 'diff'],
     mod: [2, mod, 'same2', 'mod'], floor: [1, Math.floor, 'same', 'int'], ceil: [1, Math.ceil, 'same', 'int'],
     round: [1, Math.round, 'same', 'half'], step: [1, step, 'sign', 'arg'], ramp: [1, ramp, 'same', 'arg'],
@@ -265,16 +265,39 @@
   // ---------------------------------------------------------------------------------------------------
   // Compilation to closures (scalars only)
   // ---------------------------------------------------------------------------------------------------
+  // The derivative in time of an operation, by the rules of calculus and not by difference: a term that reads the same signal
+  // twice, a large constant beside it or an argument next to the edge of its domain take nothing away from it.
+  // Each rule: the partial derivative for each operand, given the values x and y of the operands and v of the result.
+  const RULE = {
+    neg: [() => -1], '+': [() => 1, () => 1], '-': [() => 1, () => -1], '*': [(x, y) => y, (x) => x], '/': [(x, y) => 1 / y, (x, y, v) => -v / y],
+    '^': [(x, y) => y * Math.pow(x, y - 1), (x, y, v) => v * Math.log(x)],
+    sqrt: [(x, y, v) => 0.5 / v], abs: [(x) => Math.sign(x)], exp: [(x, y, v) => v], log: [(x) => 1 / x], ln: [(x) => 1 / x], log10: [(x) => 1 / (x * Math.LN10)],
+    sin: [(x) => Math.cos(x)], cos: [(x) => -Math.sin(x)], tan: [(x, y, v) => 1 + v * v], asin: [(x) => 1 / Math.sqrt(1 - x * x)], acos: [(x) => -1 / Math.sqrt(1 - x * x)],
+    atan: [(x) => 1 / (1 + x * x)], atan2: [(x, y) => y / (x * x + y * y), (x, y) => -x / (x * x + y * y)],
+    sinh: [(x) => Math.cosh(x)], cosh: [(x) => Math.sinh(x)], tanh: [(x, y, v) => 1 - v * v],
+    min: [(x, y) => (x < y ? 1 : x > y ? 0 : 0.5), (x, y) => (x < y ? 0 : x > y ? 1 : 0.5)], max: [(x, y) => (x > y ? 1 : x < y ? 0 : 0.5), (x, y) => (x > y ? 0 : x < y ? 1 : 0.5)],
+    mod: [() => 1, (x, y) => -Math.floor(x / y)], ramp: [(x) => (x > 0 ? 1 : x < 0 ? 0 : 0.5)],
+  };
+  /** The closure of the derivative of f, which does the operation op on `parts`; null when it is zero (a comparison, a
+   *  sign, a floor are constant between their jumps). Throws { code: 'dernot' } when an operand has no derivative. */
+  function derive(op, parts, f) {
+    const R = RULE[op], D = parts.map((p) => { if (!p.dd) throw { code: 'dernot' }; return p.dd(); });
+    if (!R || D.every((d) => !d)) return null;
+    const [a, b] = parts, [da, db] = D, ra = R[0], rb = R[1];
+    // (what does not move adds nothing, whatever its partial derivative: the root of a constant zero)
+    return (c) => { const p = da ? da(c) : 0, q = db ? db(c) : 0; if (p === 0 && q === 0) return 0; const x = a(c), y = b ? b(c) : 0, v = f(c); return (p === 0 ? 0 : p * ra(x, y, v)) + (q === 0 ? 0 : q * rb(x, y, v)); };
+  }
+  /** The switching function of the steps at the whole numbers: sin(π·v), that changes sign there. On a whole number it has the
+   *  sign of the side to which the function gives it (up: 1 for floor, −1 for ceil), where the rounding of π would say either. */
+  const stair = (v, up) => { const n = Math.round(v); return v === n ? up * (n % 2 === 0 ? 1e-300 : -1e-300) : Math.sin(Math.PI * v); };
   /** resolve(name, node) -> a number (constant) or a function c => number; throws for an unknown name.
    *  hooks.zc(g): g is a closure whose sign change marks a corner or a jump of the expression.
-   *  hooks.osc(iv): a sine, a cosine or a tangent of something that depends on t alone; iv: the range function of its argument.
-   *  A closure that depends on nothing but t has its range function, f.iv (js/ranges.js), when the closure given for t has one. */
+   *  A closure has its range function, f.iv (js/ranges.js), when those given by resolve have theirs; and f.dd(), which
+   *  makes the closure of its exact derivative in time (null: it is zero), when they have theirs. */
   function compile(n, resolve, hooks) {
-    const zc = (hooks && hooks.zc) || (() => {}), osc = (hooks && hooks.osc) || null, RG = BQ.ranges;
-    const K = (v) => { const f = () => v; f.k = v; f.iv = RG.constant(v); return f; };
+    const zc = (hooks && hooks.zc) || (() => {}), { on, K } = BQ.ranges;
     const isK = (f) => f.k !== undefined;
-    const on = (f, op, parts) => { if (parts.every((p) => p.iv)) f.iv = RG.make(op, parts.map((p) => p.iv)); return f; };
-    const fold = (f, parts, op) => (parts.every(isK) ? K(f()) : on(f, op, parts));
+    const fold = (f, parts, op) => { if (parts.every(isK)) return K(f()); on(f, op, parts); f.dd = () => derive(op, parts, f); return f; };
     function go(n) {
       switch (n.k) {
         case 'num': return K(n.v);
@@ -312,13 +335,13 @@
           if (n.args.length !== F[0]) throw err('arity', n.s, n.e, n.f, F[0]);
           const A = n.args.map(go), f = F[1], a = A[0], b = A[1];
           if (!A.every(isK)) {
-            const turn = (g) => ({ iv: on(() => 0, '*', [g, K(Math.PI)]).iv });                // (π times it, for the ranges)
-            if (F[3] === 'arg') zc(a);
+            const turn = (g) => on(() => 0, '*', [g, K(Math.PI)]);                // (π times it, for the ranges)
+            if (F[3] === 'arg' || F[3] === 'first') zc(a);
+            else if (F[3] === 'unit') zc(on((c) => 1 - Math.abs(a(c)), '-', [K(1), on(() => 0, 'abs', [a])]));
             else if (F[3] === 'diff') zc(on((c) => a(c) - b(c), '-', A));
-            else if (F[3] === 'mod') zc(on((c) => Math.sin(Math.PI * a(c) / b(c)), 'sin', [turn(on(() => 0, '/', A))]));
-            else if (F[3] === 'int') zc(on((c) => Math.sin(Math.PI * a(c)), 'sin', [turn(a)]));
-            else if (F[3] === 'half') zc(on((c) => Math.cos(Math.PI * a(c)), 'cos', [turn(a)]));
-            if (osc && a.iv && (n.f === 'sin' || n.f === 'cos' || n.f === 'tan')) osc(a.iv);
+            else if (F[3] === 'mod') zc(on((c) => stair(a(c) / b(c), 1), 'sin', [turn(on(() => 0, '/', A))]));
+            else if (F[3] === 'int') zc(on((c) => stair(a(c), n.f === 'ceil' ? -1 : 1), 'sin', [turn(a)]));
+            else if (F[3] === 'half') zc(on((c) => stair(a(c) + 0.5, 1), 'cos', [turn(a)]));
           }
           return fold(F[0] === 1 ? (c) => f(a(c)) : (c) => f(a(c), b(c)), A, n.f);
         }
@@ -330,6 +353,6 @@
     return go(n);
   }
 
-  BQ.expr = { parse, tokenize, evalStatic, compile, idsOf, FN, CONST, SOFT, WORD, wordOf, nameErr, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
+  BQ.expr = { parse, tokenize, evalStatic, compile, derive, idsOf, FN, CONST, SOFT, WORD, wordOf, nameErr, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

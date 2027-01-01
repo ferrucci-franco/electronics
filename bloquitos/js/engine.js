@@ -14,6 +14,8 @@
  *     event is processed (mode change, reset) and the integrator starts again. They are watched inside the step too,
  *     not only at its two ends: a signal may cross zero and come back (see stepEvents);
  *   - two points are recorded at each event (before and after) to draw a vertical jump.
+ *   What happens between two points is not sampled but bounded (js/ranges.js): crossings and short pulses are found wherever
+ *   they are. What could not be proved, or cannot be followed with a fixed step, is said in res.warnings: the run goes to its end.
  *   Methods: 'auto' (Dormand–Prince 5(4), adaptive), 'rk4' and 'euler' (fixed step h). */
 (function (root) {
   'use strict';
@@ -44,8 +46,7 @@
     const inSrc = new Map();                       // 'block:i' -> [source block id, output k]
     for (const w of model.wires) inSrc.set(w.to[0] + ':' + w.to[1], w.from);
     const hiddenSig = [];
-    const x0 = [], d0 = [], zcs = [], tevs = [], states = [], integState = new Map();
-    const looks = [];                                // { block, next(t), every, stop }: where a source of the time alone turns back (see cx.look)
+    const x0 = [], d0 = [], zcs = [], asked = [], known = [], drives = [], unsure = [], tevs = [], states = [], integState = new Map();
     // sampled blocks: one period Ts for the whole diagram (asked by the blocks that need it)
     const smps = [], hists = [], flags = { tevNew: false };      // tevNew: a block has just planned a new instant where to stop
     let Ts = 0, tsAsked = false, hcap = Infinity, hstep = Infinity;
@@ -65,21 +66,72 @@
     // signals they ask for (the states of the « Équations d'état » blocks)
     const y = new Float64Array(sig.length + 32 * blocks.length + 64);
     let nh = 0;
-    const nodes = [], rests = new Map();             // rests: what an integrator does once its resets have become very small
+    const c = { t: 0, x: null, d: null, tlo: 0, thi: Infinity };
+    // What is known of a signal over a whole stretch of time, and not only where it is read (js/ranges.js). Each block gives
+    // for its outputs a closure that reads its inputs by cx.u, with its range (node.rng). A state has the range of the polynomial
+    // of the step just made (poly: its start, its length, 5 coefficients for each state); a block without a range (the
+    // weather, a pure delay) leaves without one all that reads it, which is then looked at in a few points, as well as can be.
+    const poly = { t: 0, h: 1, a: null }, ANY = BQ.ranges.INF4, rngMemo = new Map(), valMemo = new Map(), STATE = new Set([-1]);
+    c.stamp = 0;
+    const provider = (idx) => { const n = nodeOf.get(sig[idx].block); return (!n.loop && n.rng && n.rng[sig[idx].k]) || null; };
+    const rangeOf = (idx) => {
+      let m = rngMemo.get(idx);
+      if (!m) {
+        const g = provider(idx), R = new Float64Array(4);
+        let la = NaN, lb = NaN, ls = -1;                             // (read by several blocks: computed once)
+        m = g && g.iv ? (a, b) => { if (a !== la || b !== lb || ls !== c.stamp) { R.set(g.iv(a, b)); la = a; lb = b; ls = c.stamp; } return R; } : () => ANY;
+        rngMemo.set(idx, m);
+      }
+      return m;
+    };
+    // the signal idx as it stands from a to b: that of a block upstream, where a switch or a limit only lets it through
+    const whoIs = (idx, a, b) => { const g = provider(idx), w = g && g.who ? g.who(a, b) : null; return w == null ? idx : w; };
+    const valueOf = (idx, cc) => {
+      let m = valMemo.get(idx);
+      if (!m) { const g = provider(idx); let lt = NaN, lv = 0; m = (q) => { if (q.t !== lt) { lv = g(q); lt = q.t; } return lv; }; valMemo.set(idx, m); }
+      return m(cc);
+    };
+    /** Does `test` hold for a closure and for all those upstream that it reads? */
+    const allUp = (test, some) => {
+      const memo = new Map();
+      const go = (f) => { if (test(f) === some) return some; if (f.deps) for (const q of f.deps) if (q >= 0 && at(q) === some) return some; return !some; };
+      const at = (q) => { if (!memo.has(q)) { memo.set(q, some === false ? false : !some); const g = provider(q); memo.set(q, g ? go(g) : false); } return memo.get(q); };
+      return go;
+    };
+    const ranged = allUp((f) => !!f.iv, false), timed = allUp((f) => !!f.iv && !(f.deps && f.deps.has(-1)), false), bends = allUp((f) => !!f.bend, true);
+    const stateOf = (i) => {
+      const R = new Float64Array(4);
+      return Object.assign((q) => q.x[i], { deps: STATE, iv: (ta, tb) => {
+        const A = poly.a, k = 5 * i, m = ((ta + tb) / 2 - poly.t) / poly.h, r = (tb - ta) / 2 / poly.h, a1 = A[k + 1], a2 = A[k + 2], a3 = A[k + 3], a4 = A[k + 4];
+        // (the polynomial written around the middle of the stretch)
+        const b0 = A[k] + m * (a1 + m * (a2 + m * (a3 + m * a4))), b1 = a1 + m * (2 * a2 + m * (3 * a3 + m * 4 * a4)), b2 = a2 + m * (3 * a3 + m * 6 * a4), b3 = a3 + 4 * m * a4;
+        const w = r * (2 * Math.abs(b2) + r * (3 * Math.abs(b3) + r * 4 * Math.abs(a4))), lo = b1 - w, hi = b1 + w;
+        if (lo >= 0 || hi <= 0) { const e = b0 + r * r * (b2 + r * r * a4), o = r * (b1 + r * r * b3); R[0] = Math.min(e - o, e + o); R[1] = Math.max(e - o, e + o); } else { const v = r * (Math.abs(b1) + r * (Math.abs(b2) + r * (Math.abs(b3) + r * Math.abs(a4)))); R[0] = b0 - v; R[1] = b0 + v; }
+        R[2] = lo / poly.h; R[3] = hi / poly.h;
+        return R;
+      } });
+    };
+    const nodes = [], nodeOf = new Map(), rests = new Map();             // rests: what an integrator does once its resets have become very small
     for (const b of blocks) {
       const vals = b._v || VALS;                       // (a block taken out of a box has the parameters of its box: js/sub.js)
       const def = DEFS[b.type];
-      const node = { b, ins: [], out: null, der: null, init: null, direct: false, mode: null, dif: null, nodif: null, exact: null, pc: false, alg: false, smp: null, deps: null };
+      const node = { b, ins: [], out: null, der: null, init: null, direct: false, mode: null, dif: null, nodif: null, exact: null, pc: false, alg: false, smp: null, deps: null, rng: null };
       const ni = def.nin(b);
       for (let i = 0; i < ni; i++) {
         const s = inSrc.get(b.id + ':' + i);
         if (!s || !byId.has(s[0]) || outIdx.get(s[0])[s[1]] == null) { errors.push({ block: b.id, code: 'unconnected', args: [i], port: i }); node.ins.push(-1); }
         else node.ins.push(outIdx.get(s[0])[s[1]]);
       }
-      nodes.push(node);
+      nodes.push(node); nodeOf.set(b.id, node);
       if (node.ins.includes(-1)) continue;
       const cx = {
-        y, vals, tEnd: tEndC,
+        y, c, vals, tEnd: tEndC,
+        // an input, a state, an output that only changes at an event, as closures that have their range
+        u: (i) => { const q = node.ins[i]; return Object.assign((z) => (z.scan ? valueOf(q, z) : y[q]), { deps: new Set([q]), iv: (ta, tb) => rangeOf(q)(ta, tb), who: (ta, tb) => whoIs(q, ta, tb) }); },
+        st: (i) => stateOf(i), held: (k) => { const q = outIdx.get(b.id)[k], R = new Float64Array(4); return Object.assign(() => y[q], { deps: STATE, iv: () => { R[0] = R[1] = y[q]; return R; } }); },
+        // what the derivative of the state i follows: a short pulse in it must not be stepped over
+        drive: (f, i) => { const q = f.deps && f.deps.size === 1 ? [...f.deps][0] : -1; drives.push({ f, i, block: q >= 0 ? sig[q].block : b.id }); },          // (block: the one to name, whose signal it is)
+        unsure: () => { unsure.push(b.id); },
         Ts: () => askTs(b.id), smp: (q) => { node.smp = q; },
         // a block that reads the past of a signal: hist(c, t) is called at every point the solver keeps, in the
         // order of time; hcap(v): no step longer than v (what is read must already be known)
@@ -102,52 +154,31 @@
         hidden: (name, unit) => { const idx = sig.length + nh++; hiddenSig.push({ block: b.id, name, unit, idx }); return idx; },
         integ: (xi) => integState.set(b.id, xi),
         integOf: (id) => (integState.has(id) ? integState.get(id) : -1),
-        // a switching function; port: the only input it reads (by default, all those of the block). One that depends on
-        // nothing but the time is known in advance: the instants where it switches are time events.
-        time: Object.assign((c) => c.t, { iv: BQ.ranges.TIME() }),
-        zc: (g, dir, h, port) => {
-          if (!h && g.iv) {
-            const ts = BQ.blocks.scanEvents([g], tEndC);
-            if (ts.many) cx.err('fxfast', []);
-            if (ts.length) tevs.push((t) => BQ.ranges.after(ts, t));
-          } else zcs.push({ g, dir: dir || 0, h: h || null, block: b.id, port: port == null ? -1 : port });
-        },
-        // look(next, every, stop): a source that changes by itself turns back at the instants next(t), `every` seconds
-        // apart or more. What it drives is looked at there, or a fast oscillation would go by between two steps unseen;
-        // stop: the steps end there too (a narrow bump would be stepped over, and its integral with it)
-        look: (next, every, stop) => { looks.push({ block: b.id, next, every, stop: !!stop }); },
-        osc: (iv) => {
-          const A = iv(0, tEndC), w = Math.max(-A[2], A[3]), q = Math.PI / (4 * w);                    // (an eighth of the shortest period)
-          if (w < Infinity && q < tEndC / 400) cx.look((t) => (Math.floor(t / q + 1e-9) + 1) * q, q);
-        },
+        time: Object.assign((z) => z.t, { iv: BQ.ranges.TIME(), dd: () => () => 1 }),
+        // a switching function; port: the only input it reads (by default, all those of the block)
+        zc: (g, dir, h, port) => { asked.push({ g, dir: dir || 0, h: h || null, block: b.id, port: port == null ? -1 : port }); },
         rest: (f) => rests.set(b.id, f),
         tev: (next) => tevs.push(next),
         fn: (src, vars, key, collect) => {
           try {
             let ast = E.parse(String(src));
             { const f = cx.sc(key, ast); if (f !== 1) ast = { k: 'bin', op: '*', a: ast, b: { k: 'num', v: f, s: ast.s, e: ast.e }, s: ast.s, e: ast.e }; }
-            const f = E.compile(ast, (name, n) => {
+            return E.compile(ast, (name, n) => {
               if (name in vars) return vars[name];
               const v = vals.get(name);
               if (!v) throw { code: E.nameErr(name, 'undef'), args: [name], s: n.s, e: n.e };
               if (v.m) throw { code: 'needscalar', args: [name], s: n.s, e: n.e };
               return v.s;
-            }, { zc: collect || ((g) => cx.zc(g)), osc: cx.osc });
-            if (f.iv && f.k === undefined) {
-              const ts = BQ.ranges.turns(f.iv, tEndC, 200), c1 = { t: 0 }, fast = ts ? BQ.ranges.narrow((t) => { c1.t = t; return f(c1); }, ts, tEndC) : [];
-              for (const [q, stop] of [[ts, false], [fast, true]]) if (q && q.length) cx.look((t) => BQ.ranges.after(q, t), tEndC / q.length, stop);
-            }
-            return f;
+            }, { zc: collect || ((g) => cx.zc(g)) });
           } catch (ex) { errors.push({ block: b.id, param: key, code: ex.code || 'syntax', args: ex.args || [], pos: { s: ex.s, e: ex.e } }); return Object.assign(() => NaN, { bad: true }); }
         },
       };
       let r = null;
       try { r = def.sim(b, cx); } catch (ex) { errors.push({ block: b.id, code: ex.code || 'internal', args: ex.args || [String(ex && ex.message || ex)] }); }
-      if (r) { node.out = r.out; node.der = r.der || null; node.init = r.init || null; node.direct = !!r.direct; node.mode = r.mode || null; node.dif = r.dif || null; node.nodif = r.nodif || null; node.exact = r.exact || null; node.pc = !!r.pc; node.alg = !!r.alg; }
+      if (r) { node.out = r.out; node.der = r.der || null; node.init = r.init || null; node.direct = !!r.direct; node.mode = r.mode || null; node.dif = r.dif || null; node.nodif = r.nodif || null; node.exact = r.exact || null; node.pc = !!r.pc; node.alg = !!r.alg; node.rng = r.rng || null; }
     }
     // exact derivatives: each « d/dt » block asks the block upstream for the derivative of its signal, which asks
     // its own inputs in turn (chain rule) until a block that knows it outright (an integrator, a source)
-    const nodeOf = new Map(nodes.map((n) => [n.b.id, n]));
     {
       const memo = new Map(), busy = new Set();
       const diff = (idx) => {
@@ -278,6 +309,24 @@
       loops.push(L);
       for (const n of tr.ord) { n.loop = L; order.push(n); }
     }
+    // A switching function that depends on nothing but the time, whatever the blocks between the source and it, is known in
+    // advance: the instants where it switches are time events. (One that acts when it switches, a reset, stays with the others.)
+    if (!errors.length) for (const q of asked) {
+      const f = q.g.raw || q.g;
+      if (!q.h && timed(f)) {
+        const ts = BQ.blocks.scanEvents([f], tEndC);
+        if (ts.many && !f.deps) errors.push({ block: q.block, code: 'fxfast', args: [] });
+        if (!ts.sure && !ts.many) unsure.push(q.block);
+        if (!ts.many) {
+          // (behind a condition that does not hold there, nothing switches)
+          const z = { t: 0, scan: true }, at = (t) => { z.t = t; return q.g(z); }, L = f === q.g || !f.deps ? ts : ts.filter((t) => at(t - 1e-12 * tEndC) !== 0 || at(t + 1e-12 * tEndC) !== 0);
+          if (L.length) { tevs.push((t) => BQ.ranges.after(L, t)); if (f.deps) known.push({ block: q.block, ts: L }); }
+          continue;
+        }
+      }
+      const from = q.port >= 0 ? nodeOf.get(q.block).ins[q.port] : -1;
+      zcs.push(Object.assign(q, { iv: ranged(f) ? f.iv : null, says: from >= 0 ? sig[from].block : q.block }));
+    }
     if (!blocks.length) errors.push({ block: null, code: 'empty', args: [] });
     // (the loops that would be solved are given even when something else prevents the simulation: the diagram can show them)
     if (errors.length) return { sys: null, errors, pm, loops: loops.map((L) => ({ k: L.k, blocks: L.blocks, wires: L.wires, unknowns: L.zs.length })) };
@@ -301,7 +350,6 @@
     const outs = [];
     for (const n of order) { if (!n.loop) { if (n.out) outs.push(n.out); } else if (n.loop.nodes[0] === n) outs.push(n.loop.solve); }
     const ders = nodes.filter((n) => n.der).map((n) => n.der), inits = nodes.filter((n) => n.init).map((n) => n.init);
-    const c = { t: 0, x: null, d: null, tlo: 0, thi: Infinity };
     const shifts = nodes.filter((n) => n.smp && n.smp.shift).map((n) => n.smp.shift), holds = order.filter((n) => n.smp && n.smp.hold).map((n) => n.smp.hold), grabs = nodes.filter((n) => n.smp && n.smp.grab).map((n) => n.smp.grab);
     /** The blocks upstream of a block: of its input `port`, or of all of them and itself (-1). */
     const upOf = (() => {
@@ -328,13 +376,11 @@
       z.exo = ![...up].some(moves);
       z.sc = z.port >= 0 ? [n.ins[z.port]] : [...new Set(n.ins.concat(outIdx.get(z.block)))];
     }
-    // the sources to look at: those that reach a switching function; those whose steps end at their highest points: that reach a state
-    const seen = looks.filter((l) => zcs.some((z) => upOf(z.block, z.port).has(l.block))), stops = looks.filter((l) => l.stop && nodes.some((n) => n.der && upOf(n.b.id, -1).has(l.block)));
-    const firstOf = (L) => (L.length ? (t) => { let m = Infinity; for (const l of L) { const v = l.next(t); if (v < m) m = v; } return m; } : null);
     const sys = {
       nx: x0.length, x0: Float64Array.from(x0), d0: d0.slice(), ny: sig.length + nh, y, c, signals, states, zcs, order: order.map((n) => n.b.id),
       modes: nodes.filter((n) => n.mode).map((n) => ({ block: n.b.id, f: n.mode })),
-      nextTev: (t) => { let m = Infinity; for (const f of tevs) { const v = f(t); if (v < m) m = v; } return m; },
+      // (two blocks may give the same instant with another last digit: one event)
+      nextTev: (t) => { let m = Infinity, e = Infinity; for (const f of tevs) { const v = f(t); if (v < m) m = v; } for (const f of tevs) { const v = f(t); if (v > m && v - m <= 1e-15 * v) e = e < Infinity ? Math.max(e, v) : v; } return e < Infinity ? e : m; },
       /** outputs of every block at time t for the states x (discrete states as they are in c.d) */
       evalOut: (t, x) => {
         // (never less than a few times the last digit of t: a short pulse late in the run has its two sides too)
@@ -345,8 +391,10 @@
       },
       rhs: (t, x, dx) => { sys.evalOut(t, x); for (let i = 0; i < ders.length; i++) ders[i](c, dx); },
       init: () => { for (const f of inits) f(c); },
-      hcap, hstep, hists, flags, trig, rests, nextLook: firstOf(seen), nextStop: firstOf(stops),
-      looksOver: (T) => seen.find((l) => T / l.every > 3e6) || null,
+      hcap, hstep, hists, flags, trig, rests, poly, unsure,
+      // the blocks that switch at an instant known in advance
+      switched: (t) => known.filter((k) => BQ.ranges.after(k.ts, t * (1 - 1e-14)) <= t * (1 + 1e-14)).map((k) => k.block),
+      drives: drives.filter((d) => bends(d.f) && ranged(d.f)),
       loops: loops.map((L) => ({ k: L.k, blocks: L.blocks, wires: L.wires, unknowns: L.zs.length, state: L })), algStats,
       Ts, sampled: Ts > 0 && shifts.length + holds.length + grabs.length > 0,
       allDisc: x0.length === 0 && signals.every((q) => q.disc),      // nothing changes between two sampling instants
@@ -393,13 +441,28 @@
       const q = zi[0];
       const G = (c, v) => { y[q] = v; for (let i = 0; i < nf; i++) fs[i](c); return y[q] - v; };      // (leaves in y the outputs of the blocks for this value)
       const T = (v) => 1e-12 * (1 + Math.abs(v));
+      // A small residual does not say that the value is right: where the slope sl of the residual is small too (a gain next to 1),
+      // the solution is still ga/sl away. Then Newton goes on, as long as the residual goes down.
+      let slope = 0;
+      const polish = (c, a, ga) => {
+        for (let k = 0; k < 6 && ga !== 0; k++) {
+          if (!slope || k) { const h = 1e-3 * Math.max(1, Math.abs(a)), g1 = G(c, a + h), q = (g1 - ga) / h; if (!(Math.abs(q) > flatness(a, h, g1, ga))) { G(c, a); return; } if (Math.abs(q) < 1e-9 * Math.max(1, Math.abs(q + 1))) L.near = true; slope = q; }
+          const d = -ga / slope;
+          if (!(Math.abs(d) > 1e-10 * Math.abs(a) + 1e-14)) { G(c, a); return; }
+          const g1 = G(c, a + d);
+          if (!(Math.abs(g1) < Math.abs(ga))) { G(c, a); return; }
+          a += d; ga = g1;
+        }
+      };
+      // (the slope that the rounding of the two values can make by itself)
+      const flatness = (a, h, g1, g0) => 4e-15 * (Math.abs(a) + h + Math.abs(g1) + Math.abs(g0)) / h;
       L.free = freeLoop(evalAt, zi, y);
       return (c) => {
         stats.solves++;
-        L.fail = null; L.only = false;
+        L.fail = null; L.only = L.soft = false;
         let a = isFinite(y[q]) ? y[q] : 0, ga = G(c, a), last = a;
         if (!isFinite(ga)) { a = 0; ga = G(c, 0); last = 0; if (!isFinite(ga)) return give(c, 'conv'); }
-        const done = () => { if (last !== a) G(c, a); };
+        const done = () => { if (last !== a) G(c, a); polish(c, a, ga); };
         let b = 0, gb = 0, br = false;
         for (let it = 0; it < 40 && !br; it++) {
           if (Math.abs(ga) <= T(a)) return done();
@@ -410,8 +473,9 @@
           if (Math.abs(g1) <= T(a + h)) { a += h; ga = g1; continue; }
           if ((g1 > 0) !== (ga > 0)) { b = a + h; gb = g1; br = true; break; }
           const sl = (g1 - ga) / h;
-          if (!(Math.abs(sl) > 1e-9 * Math.max(1, Math.abs(sl + 1)))) return give(c, 'sing');
-          L.only = true;
+          if (!(Math.abs(sl) > flatness(a, h, g1, ga))) return give(c, 'sing');
+          if (Math.abs(sl) < 1e-9 * Math.max(1, Math.abs(sl + 1))) L.soft = L.near = true;
+          L.only = true; slope = sl;
           const step = -ga / sl, g00 = Math.abs(ga);
           let lam = 1, ok = false;
           for (let k = 0; k < 40; k++) {
@@ -438,9 +502,9 @@
             }
             if (br || d < 0) break;
           }
-          if (!br && !ok) return give(c, 'conv');
+          if (!br && !ok) return give(c, L.soft ? 'sing' : 'conv');
         }
-        if (!br) { if (Math.abs(ga) <= T(a)) return done(); return give(c, 'conv'); }
+        if (!br) { if (Math.abs(ga) <= T(a)) return done(); return give(c, L.soft ? 'sing' : 'conv'); }
         // the solution is between a and b
         let wa = ga, wb = gb, side = 0;
         for (let it = 0; it < 240; it++) {
@@ -451,7 +515,7 @@
           const gv = G(c, v);
           last = v;
           if (!isFinite(gv)) return give(c, 'conv');
-          if (Math.abs(gv) <= T(v)) return;
+          if (Math.abs(gv) <= T(v)) return polish(c, v, gv);
           if ((gv > 0) === (ga > 0)) { a = v; ga = gv; wa = gv; if (side === 1) wb /= 2; side = 1; }
           else { b = v; gb = gv; wb = gv; if (side === 2) wa /= 2; side = 2; }
         }
@@ -465,11 +529,14 @@
     const tol = (zz) => { let v = 0; for (let i = 0; i < m; i++) v = Math.max(v, Math.abs(zz[i])); return 1e-12 * (1 + v); };
     /** dz such that J·dz = −g, J being the Jacobian of g at z by differences of relative size rel (its sign: the side). false: no inverse. */
     const newton = (c, rel) => {
+      let hmin = Infinity, top = 0;
       for (let j = 0; j < m; j++) {
         const hj = rel * Math.max(1, Math.abs(z[j]));
+        hmin = Math.min(hmin, hj);
         for (let i = 0; i < m; i++) zt[i] = z[i];
         zt[j] += hj;
         evalAt(c, zt, Ft);
+        for (let i = 0; i < m; i++) top = Math.max(top, Math.abs(Ft[i]), Math.abs(zt[i]));
         for (let i = 0; i < m; i++) J[i][j] = (Ft[i] - F0[i]) / hj - (i === j ? 1 : 0);
       }
       for (let i = 0; i < m; i++) J[i][m] = -(F0[i] - z[i]);
@@ -477,24 +544,41 @@
         let p = k, big = 0;
         for (let i = k; i < m; i++) if (Math.abs(J[i][k]) > big) { big = Math.abs(J[i][k]); p = i; }
         let scale = 1; for (let j = k; j < m; j++) scale = Math.max(scale, Math.abs(J[p][j]));
-        if (!(big > 1e-9 * scale)) return false;
+        if (!(big > 4e-15 * m * (scale + top / hmin))) return false;         // (what the rounding can make by itself)
+        if (big < 1e-9 * scale) L.soft = L.near = true;
         if (p !== k) { const tmp = J[p]; J[p] = J[k]; J[k] = tmp; }
         for (let i = k + 1; i < m; i++) { const f = J[i][k] / J[k][k]; if (f) for (let j = k; j <= m; j++) J[i][j] -= f * J[k][j]; }
       }
       for (let i = m - 1; i >= 0; i--) { let v = J[i][m]; for (let j = i + 1; j < m; j++) v -= J[i][j] * dz[j]; dz[i] = v / J[i][i]; }
       return true;
     };
+    let amp = Infinity;                                               // (by how much a residual is multiplied to give the error, the last time)
     L.free = freeLoop(evalAt, zi, y);
     return (c) => {
       stats.solves++;
-      L.fail = null; L.only = false;
+      L.fail = null; L.only = L.soft = false;
       for (let i = 0; i < m; i++) z[i] = isFinite(y[zi[i]]) ? y[zi[i]] : 0;
       evalAt(c, z, F0);
       let gn = norm(F0, z);
       if (!isFinite(gn)) { z.fill(0); evalAt(c, z, F0); gn = norm(F0, z); if (!isFinite(gn)) return give(c, 'conv'); }
       let last = true;                                                // does y hold the outputs for z?
       for (let it = 0; it < 80; it++) {
-        if (gn <= tol(z)) { if (!last) evalAt(c, z, F0); return; }
+        if (gn <= tol(z)) {
+          // (a small residual is not enough next to a loop that has no single solution: see « polish » above)
+          if (gn > 0 && !(gn * amp <= 1e-10 * Math.max(...z.map(Math.abs)) + 1e-14)) for (let k = 0; k < 4 && newton(c, relOf(0)); k++) {
+            last = false; L.only = true;
+            let d = 0; for (let i = 0; i < m; i++) { d = Math.max(d, Math.abs(dz[i])); zt[i] = z[i] + dz[i]; }
+            amp = d / gn;
+            if (!(d > 1e-10 * Math.max(...z.map(Math.abs)) + 1e-14)) break;
+            evalAt(c, zt, Ft);
+            const gt = norm(Ft, zt);
+            if (!(gt < gn)) break;
+            for (let i = 0; i < m; i++) { z[i] = zt[i]; F0[i] = Ft[i]; } gn = gt; last = true;
+            if (gn === 0) break;
+          }
+          if (!last) evalAt(c, z, F0);
+          return;
+        }
         stats.iters++;
         let ok = false;
         for (const side of [1, -1]) {
@@ -510,9 +594,9 @@
           }
           if (ok) break;
         }
-        if (!ok) return give(c, 'conv');
+        if (!ok) return give(c, L.soft ? 'sing' : 'conv');
       }
-      return give(c, 'conv');
+      return give(c, L.soft ? 'sing' : 'conv');
     };
   }
 
@@ -526,13 +610,24 @@
       let sc = 1;
       for (let i = 0; i < m; i++) { z[i] = y[zi[i]]; sc = Math.max(sc, Math.abs(z[i])); }
       const off = (v, d) => { let r = 0; for (let i = 0; i < m; i++) zt[i] = z[i] + d * v[i]; evalAt(c, zt, F); for (let i = 0; i < m; i++) { const q = Math.abs(F[i] - zt[i]); if (!(q <= r)) r = q; } return r; };
+      // Along v, from far to near. Where the residual is lost in the rounding, was it bound to be? It grows as a power of the
+      // distance, known from the last two distances where it was seen: y = y + y⁷ has the single solution 0, though nothing
+      // can be told from 0.001 (10⁻²¹). If it should still be seen and is not, the residual is zero on a whole stretch: a
+      // saturation, however narrow.
       const flat = (v, s) => {
-        const r = [0.3e-3, 0.7e-3, 1e-3].map((q) => off(v, s * q * sc));
-        return r.every((q) => q === 0) || (r.every((q) => q <= 1e-12 * (1 + sc)) && off(v, s * 0.1 * sc) <= 1e-12 * (1 + sc));
+        let d0 = 0, r0 = 0;
+        for (let d = 10 * sc; d > 1e-9 * sc; d /= 10) {
+          const r = off(v, s * d), low = 1e-15 * (1 + sc + d);
+          if (r <= low && !(off(v, 0.37 * s * d) <= low && off(v, 0.1 * s * d) <= low)) continue;      // (another solution, just there)
+          if (r <= low) { if (!d0) return true; const p = Math.log2(off(v, 2 * s * d0) / r0); return !(p > 0 && p < 60) || r0 * Math.pow(d / d0, p) > 20 * low; }
+          if (r < Infinity) { d0 = d; r0 = r; } else d0 = 0;
+        }
+        return false;
       };
+      const col = (d) => (j, out) => { const e = new Float64Array(m); e[j] = 1; off(e, 0); const a = Float64Array.from(F); off(e, d); for (let i = 0; i < m; i++) out[i] = (F[i] - a[i]) / d - (i === j ? 1 : 0); };
       let free = false;
-      for (const side of [1, -1]) {
-        for (const v of nullSpace(m, (j, out) => { const e = new Float64Array(m); e[j] = 1; off(e, 0); const a = Float64Array.from(F), d = side * 1e-3 * sc; off(e, d); for (let i = 0; i < m; i++) out[i] = (F[i] - a[i]) / d - (i === j ? 1 : 0); })) if (flat(v, 1) || flat(v, -1)) { free = true; break; }
+      if (m === 1) { const v = Float64Array.of(1); free = flat(v, 1) || flat(v, -1); } else for (const d of [1e-3, -1e-3, 1e-5, -1e-5, 1e-7, -1e-7]) {
+        for (const v of nullSpace(m, col(d * sc))) if (flat(v, 1) || flat(v, -1)) { free = true; break; }
         if (free) break;
       }
       y.set(kept);
@@ -704,7 +799,10 @@
     c.d = sys.d0.slice(); c.x = x; c.tlo = 0; c.thi = sys.nextTev(0);
     const k1 = new Float64Array(n), k2 = new Float64Array(n), k3 = new Float64Array(n), k4 = new Float64Array(n), k5 = new Float64Array(n), k6 = new Float64Array(n), k7 = new Float64Array(n);
     const xt = new Float64Array(n), xn = new Float64Array(n), xi = new Float64Array(n), rc = [0, 1, 2, 3, 4].map(() => new Float64Array(n));
-    const rhs = (t, xx, dx) => { res.stats.evals++; sys.rhs(t, xx, dx); };
+    // what drives the states (sys.drives): its smallest and largest value where the method reads it, step after step, and over the run
+    const dv = sys.drives, nd = n ? dv.length : 0, dlo = new Float64Array(nd), dhi = new Float64Array(nd), rlo = new Float64Array(nd).fill(Infinity), rhi = new Float64Array(nd).fill(-Infinity), xtop = new Float64Array(n);
+    const note = () => { for (let q = 0; q < nd; q++) { const v = dv[q].f(c); if (v < dlo[q]) dlo[q] = v; if (v > dhi[q]) dhi[q] = v; } };
+    const rhs = (t, xx, dx, lost) => { res.stats.evals++; sys.rhs(t, xx, dx); if (nd && !lost) note(); };      // (lost: a value that weighs nothing in the result)
     const nh = sys.hists.length;
     const record = (t) => {
       res.t.push(t); for (let i = 0; i < ny; i++) res.Y[i].push(y[i]); for (let i = 0; i < sys.modes.length; i++) res.modes[i].push(sys.modes[i].f(c));
@@ -719,6 +817,14 @@
     const resetSigns = () => { readZc(g0); for (let k = 0; k < nz; k++) sg[k] = sgn(g0[k]); };
     const tRes = (t) => 1e-13 * Math.max(t, Math.min(1, tEnd));          // how finely an event is located
     const fail = (code, t, args) => { res.error = { code, t, args: args || [] }; };
+    /** The step has become tiny at t: why? What has no value just after it is named. */
+    const stuck = (bad) => {
+      if (badValue(t) || loopFailed(t, true)) return;
+      if (bad) { const d = 1e-9 * tEnd; for (let i = 0; i < n; i++) xi[i] = x[i] + d * k1[i]; sys.evalOut(t + d, xi); if (badValue(t)) return; }
+      fail(bad ? 'diverge' : 'stepsmall', t);
+    };
+    /** Something the user must know of a run that goes on: said once for each block. */
+    const warn = (code, t, block) => { if (!res.warnings.some((w) => w.code === code && w.block === block)) res.warnings.push({ code, t, block }); };
     // a loop that could not be solved at the point just evaluated: the run stops there, and the loop is named
     const loopFailed = (t, sticky) => {
       const L = sys.loops.find((q) => q.state.fail) || (sticky ? sys.loops.find((q) => q.state.failed) : null);
@@ -729,6 +835,7 @@
     const badValue = (t) => {
       if (loopFailed(t)) return true;
       // a loop solved without having to look for its solution: is there only one?
+      for (const L of sys.loops) if (L.state.near) warn('algsens', t, L.blocks[0]);
       for (const L of sys.loops) if (!L.state.only && L.state.free(c)) { fail('algsing', t, []); res.error.block = L.blocks[0]; res.error.loop = L.k; return true; }
       for (let i = 0; i < ny; i++) if (!isFinite(y[i])) { const s = sys.signals.find((q) => q.idx === i); fail(Math.abs(y[i]) === Infinity ? 'diverge' : 'nan', t, [s ? s.block : null]); res.error.block = s ? s.block : null; return true; }
       for (let i = 0; i < n; i++) if (!isFinite(x[i]) || Math.abs(x[i]) > 1e150) { fail('diverge', t, []); res.error.block = sys.states[i] ? sys.states[i].block : null; return true; }
@@ -737,13 +844,14 @@
 
     // start
     sys.algStats.solves = 0; sys.algStats.iters = 0;
-    for (const L of sys.loops) { L.state.fail = null; L.state.failed = false; }
+    for (const L of sys.loops) { L.state.fail = null; L.state.failed = L.state.near = false; }
     c.halt = null;
     sys.evalOut(0, x); sys.init(); sys.evalOut(0, x);
     if (sys.sampled) { sys.sample(0, x, true); sys.evalOut(0, x); }
     if (badValue(0)) return finish();
     record(0);
-    { const L = sys.looksOver(tEnd); if (L) { fail('toofast', 0, []); res.error.block = L.block; return finish(); } }
+    for (const b of sys.unsure) warn('unsure', 0, b);
+    for (const z of sys.zcs.concat(dv)) z.tired = 0;             // (how many times nothing could be proved of it: after a few it is looked at in points only)
     resetSigns();
     let t = 0, kOut = 1, h = vari ? Math.min(tEnd / 200, 1e-3 * tEnd + 1e-6) : hFix, fsal = false;
     // « Automatique » starts with the explicit method and goes over to the implicit one when the system is stiff
@@ -752,29 +860,29 @@
     if (!n) impl = false;
     let lastEvT = -1, evBurst = 0, nEv = 0;
     // a corner or a jump inside the step: the step is made again and ends just before it (cut: the instant, NaN: none; cuts: how many times in a row)
-    let cut = NaN, cuts = 0;
+    let cut = NaN, cuts = 0, again = 0;
     const evT = new Float64Array(61);                                    // the instants of the last events, nEv of them in all
     const hmax = Math.min(tEnd / 100, sys.hcap, sys.hstep), hmin = 1e-13 * tEnd;
     // continuous extension of the last step: value of the states at t + th·h
     let dense = null;
     const interp5 = (th, out) => { const th1 = 1 - th; for (let i = 0; i < n; i++) out[i] = rc[0][i] + th * (rc[1][i] + th1 * (rc[2][i] + th * (rc[3][i] + th1 * rc[4][i]))); };
     const interpH = (hh) => (th, out) => {                               // cubic Hermite (fixed-step methods)
-      const a = (1 + 2 * th) * (1 - th) * (1 - th), b = th * (1 - th) * (1 - th) * hh, cc = th * th * (3 - 2 * th), d = th * th * (th - 1) * hh;
-      for (let i = 0; i < n; i++) out[i] = a * x[i] + b * k1[i] + cc * xn[i] + d * k7[i];
+      const b = th * (1 - th) * (1 - th) * hh, cc = th * th * (3 - 2 * th), d = th * th * (th - 1) * hh;
+      for (let i = 0; i < n; i++) out[i] = x[i] + b * k1[i] + cc * (xn[i] - x[i]) + d * k7[i];      // (written so that what does not move keeps its last digit)
     };
 
     while (t < tEnd * (1 - 1e-14)) {
       if (c.halt != null) { res.stopped = { t, block: c.halt }; break; }       // a « Stop » block has seen its condition: the run ends here
-      if (res.stats.steps > 4e6) { fail('toomany', t); break; }
+      if (res.stats.steps > 4e6 || res.stats.rejected > 4e6) { fail('toomany', t); break; }
       let hs = vari ? Math.min(h, hmax) : hFix;
+      // (the end is reached a little early rather than by a last step next to nothing; never by more than a tenth of the step: one that
+      // was refused and made shorter would be made as long as before, for ever)
       let toStop = false, tstop = Math.min(tEnd, c.thi), halfway = false;
-      if (cut < tstop - tRes(t)) { tstop = cut; halfway = true; }
-      // the top of a narrow bump: the step ends there, and nothing else happens
-      if (vari && sys.nextStop) { const q = sys.nextStop(t); if (q < tstop - 1e-9 * (tstop - t) && q > t + 1e-9 * hs) { tstop = q; halfway = true; } }
+      if (cut < tstop) { tstop = cut; halfway = true; }
       const toCut = tstop === cut;
-      if (vari && nz && sys.nextLook) { let q = t; for (let k = 0; k < 24 && q < t + hs; k++) q = sys.nextLook(q); if (q < t + hs) hs = q - t; }      // (so many points to look at in one step, no more)
-      if (t + hs >= tstop - 1e-12 * Math.max(1, Math.abs(tstop)) || tstop - (t + hs) < 0.01 * hs) { hs = tstop - t; toStop = true; }
+      if (t + hs >= tstop - Math.min(0.1 * hs, 1e-12 * Math.max(1, Math.abs(tstop))) || tstop - (t + hs) < 0.01 * hs) { hs = tstop - t; toStop = true; }
       if (hs <= 0) { if (advanceTimeEvent()) break; continue; }
+      if (nd) { dlo.fill(Infinity); dhi.fill(-Infinity); if (fsal) { sys.evalOut(t, x); note(); } }
       if (!fsal) rhs(t, x, k1);
       if (impl) {
         const e = rad.step(t, x, k1, hs, xn, atol, rtol);
@@ -783,7 +891,7 @@
           if (e > 1) rad.back();
           h = hs * (e > 1 ? Math.max(0.1, 0.9 * Math.pow(e, -0.25)) : 0.25);
           fsal = true;
-          if (h < hmin) { sys.evalOut(t, x); if (!badValue(t) && !loopFailed(t, true)) fail('stepsmall', t); break; }
+          if (h < hmin) { sys.evalOut(t, x); stuck(false); break; }
           continue;
         }
         rad.keep(); dense = rad.interp;
@@ -796,7 +904,7 @@
         if (method === 'auto') { if (hs * rad.rho() < 1.5) { if (++easyN >= 12) { impl = false; easyN = 0; stiffN = 0; } } else easyN = 0; }
       } else if (vari) {
         for (let i = 0; i < n; i++) xt[i] = x[i] + hs * A21 * k1[i];
-        rhs(t + hs / 5, xt, k2);
+        rhs(t + hs / 5, xt, k2, true);
         for (let i = 0; i < n; i++) xt[i] = x[i] + hs * (A31 * k1[i] + A32 * k2[i]);
         rhs(t + 0.3 * hs, xt, k3);
         for (let i = 0; i < n; i++) xt[i] = x[i] + hs * (A41 * k1[i] + A42 * k2[i] + A43 * k3[i]);
@@ -819,7 +927,7 @@
           res.stats.rejected++;
           h = hs * (bad || !isFinite(errn) ? 0.2 : Math.max(0.2, 0.9 * Math.pow(errn, -0.2)));
           fsal = true;                                       // k1 is still valid
-          if (h < hmin) { sys.evalOut(t, x); if (!badValue(t) && !loopFailed(t, true)) fail(bad ? 'diverge' : 'stepsmall', t); break; }
+          if (h < hmin) { sys.evalOut(t, x); stuck(bad); break; }
           continue;
         }
         h = Math.max(halfway && toStop ? Math.min(h, hmax) : 0, hs * Math.min(5, Math.max(0.2, 0.9 * Math.pow(Math.max(errn, 1e-10), -0.2))));
@@ -855,6 +963,7 @@
         dense = interpH(hs);
       }
       // state events inside the step?
+      if (nd || sys.zcs.some((z) => z.iv)) setPoly(t, hs);
       sys.evalOut(t + hs, xn);
       readZc(g1);
       let fired = stepEvents(t, hs);
@@ -863,12 +972,22 @@
       // both sides, and the estimate of the error does not see all of it. The step is made again, up to there.
       if (n && cuts < 5 && fired.length) {
         const th = Math.min(...fired.map((f) => f.hi)), first = fired.filter((f) => f.hi <= th + 1e-9), lo = Math.min(...first.map((f) => f.lo));
-        if (first.some((f) => !sys.zcs[f.k].h) && lo * hs > 4 * tRes(t)) {
-          cut = t + lo * hs; cuts++; res.stats.rejected++;
+        const to = Math.min(t + lo * hs, tstop - 2 * tRes(t));           // (never on the end of the run itself, where the block has jumped already)
+        if (first.some((f) => !sys.zcs[f.k].h) && to - t > 4 * tRes(t)) {
+          cut = to; cuts++; res.stats.rejected++;
           fsal = vari;
           if (rad) rad.reset();
           continue;
         }
+      }
+      if (nd) {
+        const tp = overlooked(t, hs, hs * fired.reduce((m, f) => Math.min(m, f.lo), 1));
+        if (tp < Infinity) {                                           // the step is made again, and ends there
+          h = tp - t; res.stats.rejected++; fsal = true; again++;
+          if (rad) rad.reset();
+          continue;
+        }
+        again = 0;
       }
       // it has been: the crossing is where it was seen, or a hair further
       if (toCut && toStop) {
@@ -962,8 +1081,10 @@
      *  in the same piece as the first of all.
      *  The two ends are not enough: a signal that crosses and comes back has the same sign at both, and the step is
      *  chosen for the precision of the states, that may not move at all while the signal turns. So the functions are
-     *  read at points in between (a quarter, a half, three quarters, and where the sources turn back: cx.look), and
-     *  where one of them comes nearer to zero and goes away again, its nearest point is looked for.
+     *  looked at over the whole step, by their ranges (js/ranges.js): what remains when each piece of it is proved to hold
+     *  no crossing, or one only, is the first crossing. One that has no range (the weather, a pure delay upstream) is
+     *  read at a quarter, a half and three quarters, and where it comes nearer to zero and goes away again its nearest
+     *  point is looked for.
      *  A value smaller than the error it is known with has no sign there: a state is only known to the tolerance
      *  of the integration. At the end of the step, where the run goes on from, any sign counts.
      *  With a fixed step (Euler, RK4) the curve between two points is not known well enough, and the step is the
@@ -971,29 +1092,27 @@
     function stepEvents(t, hs) {
       if (!nz) return [];
       const TH = [0], G = [g0], SG = [sg];
-      const watch = vari ? null : sys.zcs.map((z) => z.exo), inside = nz && (vari || watch.some(Boolean));
+      const watch = vari ? null : sys.zcs.map((z) => z.exo), plain = [];
+      const noise = (z) => { let sc = 0; for (const i of z.sc) { const q = Math.abs(y[i]); if (q > sc && q < Infinity) sc = q; } return z.exo ? 1e-12 * sc : 0.1 * rtol * sc + atol; };
       const point = (th) => {
         dense(th, xi); sys.evalOut(t + th * hs, xi);
         const g = new Float64Array(nz), s = new Int8Array(nz);
         for (let k = 0; k < nz; k++) {
           const z = sys.zcs[k], v = g[k] = z.g(c);
-          let sc = 0; for (const i of z.sc) { const q = Math.abs(y[i]); if (q > sc && q < Infinity) sc = q; }
-          s[k] = (watch && !watch[k]) || !(Math.abs(v) > (z.exo ? 1e-12 * sc : 0.1 * rtol * sc + atol)) ? 0 : sgn(v);
+          s[k] = (watch && !watch[k]) || !(Math.abs(v) > noise(z)) ? 0 : sgn(v);
         }
         return [g, s];
       };
-      const put = (th, q) => { let j = TH.length; while (TH[j - 1] > th) j--; TH.splice(j, 0, th); G.splice(j, 0, q[0]); SG.splice(j, 0, q[1]); };
-      if (inside) {
-        const ths = [0.25, 0.5, 0.75];
-        if (sys.nextLook) for (let q = sys.nextLook(t); q < t + hs * (1 - 1e-9); q = sys.nextLook(q)) if (q > t + 1e-9 * hs) ths.push((q - t) / hs);
-        ths.sort((a, b) => a - b);
-        for (const th of ths) { TH.push(th); const q = point(th); G.push(q[0]); SG.push(q[1]); }
-      }
+      const put = (th, q) => { if (TH.includes(th)) return; let j = TH.length; while (TH[j - 1] > th) j--; TH.splice(j, 0, th); G.splice(j, 0, q[0]); SG.splice(j, 0, q[1]); };
+      let te = old(t + hs);
+      for (let k = 0; k < nz; k++) if (!watch || watch[k]) { if (!sys.zcs[k].iv || sys.zcs[k].tired > 20 || !proved(k)) plain.push(k); }
+      if (plain.length) for (const th of [0.25, 0.5, 0.75]) put(th, point(th));
+      // with a fixed step, what depends on a state is not looked for inside, but a crossing and its return are said
+      if (watch) for (let k = 0; k < nz; k++) { const z = sys.zcs[k], s = sgn(g1[k]), low = noise(z); if (!watch[k] && z.iv && s && s === sg[k] && z.tired <= 20) { const v = outside({ f: z, block: z.says, tired: 0 }, t, te, s > 0 ? -low : -Infinity, s > 0 ? Infinity : low, hs); if (v < Infinity) warn('coarse', v, z.says); } }
       TH.push(1); G.push(g1); SG.push(Int8Array.from(g1, sgn));
-      if (inside) {
+      if (plain.length) {
         const T0 = TH.slice(), V = G.slice(), m = T0.length - 1;
-        for (let k = 0; k < nz; k++) {
-          if (watch && !watch[k]) continue;
+        for (const k of plain) {
           for (let j = 1; j < m; j++) {
             const s = sgn(V[j][k]), a = s * V[j - 1][k], b = s * V[j][k], d = s * V[j + 1][k];
             if (!s || !(a > 0) || !(d > 0)) continue;
@@ -1005,6 +1124,27 @@
             else if (j === m - 1 && d < b && tv > tb && tv < td) dip(k, s, tb, tv, td, null, tv, d);
           }
         }
+      }
+      // from the left, the first crossing of the function k up to te, where one is already known of: the step is cut in pieces until each
+      // is on one side of zero or goes one way only. Kept as points: the ends of the pieces where the sign has changed. false: too much work
+      function proved(k) {
+        const z = sys.zcs[k], todo = [te], low = noise(z), tiny = Math.max(4 * tRes(t), 1e-12 * hs);
+        let a = t, last = sg[k], work = 2000;
+        while (todo.length) {
+          const b = todo[todo.length - 1], w = b - a, R = z.iv(a, b), r0 = R[0], r1 = R[1];
+          let one = r0 > 0 || r1 < 0 || R[2] >= 0 || R[3] <= 0 || w <= tiny || (r0 >= -low && r1 <= low);
+          if (!one) { const q = Math.max(-R[2], R[3]), V = q < Infinity ? z.iv(a + w / 2, a + w / 2) : null; one = !!V && (V[0] > q * w / 2 || V[1] < -q * w / 2); }
+          if (!one) { if (--work < 0) { z.tired++; warn('unsure', t, z.says); return false; } todo.push(a + w / 2); continue; }
+          todo.pop(); a = b;
+          if (!todo.length && te === old(t + hs)) return true;                  // (the end of the step is read anyway)
+          if ((r0 > 0 && last > 0) || (r1 < 0 && last < 0)) continue;
+          const th = (b - t) / hs, q = point(th), s = q[1][k];
+          if (!s || s === last) continue;
+          put(th, q);
+          if (z.dir > 0 ? s > 0 : z.dir < 0 ? s < 0 : last) { te = b; return true; }
+          last = s;
+        }
+        return true;
       }
       // the lowest point of s·g between ta and td, tb being lower than both: kept as one more point if the sign changes there
       function dip(k, s, ta, tb, td, b, tv, edge) {
@@ -1020,6 +1160,65 @@
         }
       }
       return crossings(t, hs, TH, G, SG, sg, watch);
+    }
+    /** The last instant before b: a source that jumps at b is still on its old side. */
+    function old(b) { return b * (1 - 2.3e-16); }
+    /** The states over the step just made, as polynomials of degree 4 of the fraction of the step (all the methods give one). */
+    function setPoly(t, hs) {
+      const A = sys.poly.a || (sys.poly.a = new Float64Array(5 * n));
+      sys.poly.t = t; sys.poly.h = hs; c.stamp++;
+      if (!vari) { for (let i = 0; i < n; i++) { const k = 5 * i, d = xn[i] - x[i], p = hs * k1[i], q = hs * k7[i]; A[k] = x[i]; A[k + 1] = p; A[k + 2] = 3 * d - 2 * p - q; A[k + 3] = p + q - 2 * d; A[k + 4] = 0; } return; }
+      if (dense === interp5) { for (let i = 0; i < n; i++) { const k = 5 * i, a = rc[2][i], b = rc[3][i], d = rc[4][i]; A[k] = rc[0][i]; A[k + 1] = rc[1][i] + a; A[k + 2] = b + d - a; A[k + 3] = -b - 2 * d; A[k + 4] = d; } return; }
+      for (let q = 0; q < 5; q++) { dense(q / 4, xi); for (let i = 0; i < n; i++) A[5 * i + q] = xi[i]; }
+      for (let i = 0; i < n; i++) {
+        const k = 5 * i, p0 = A[k], d1 = A[k + 1] - p0, d2 = A[k + 2] - p0, d3 = A[k + 3] - p0, d4 = A[k + 4] - p0;
+        A[k + 1] = 16 * d1 - 12 * d2 + 16 / 3 * d3 - d4;
+        A[k + 2] = -208 / 3 * d1 + 76 * d2 - 112 / 3 * d3 + 22 / 3 * d4;
+        A[k + 3] = 96 * d1 - 128 * d2 + 224 / 3 * d3 - 16 * d4;
+        A[k + 4] = -128 / 3 * d1 + 64 * d2 - 128 / 3 * d3 + 32 / 3 * d4;
+      }
+    }
+    /** Did the step (from t, over w) go over something it has not seen? The method reads what drives a state at a few points, and
+     *  its estimate of the error knows nothing else: a pulse between two of them is left out, however high. So the range of
+     *  what drives it is compared with the values that were read. → an instant where it is clearly outside them (Infinity: none).
+     *  « Clearly »: by more than a third of what they span, and enough to count in the state. With a fixed step nothing is made again:
+     *  the largest excursion is kept, and the end of the run says if the step was too long for the signal. */
+    function overlooked(t, hs, w) {
+      const b = old(t + w);
+      let tp = Infinity;
+      // The estimate of the error is a sum of positive and negative terms: a narrow pulse in the right place cancels it. So the slope
+      // of the curve found is compared, at three more points, with what it should follow (where that is known: next to a jump its range is not a point).
+      if (vari && w === hs) for (let q = 0; q < nd; q++) {
+        const d = dv[q], A = sys.poly.a, k = 5 * d.i, sc = atol + rtol * Math.max(Math.abs(x[d.i]), Math.abs(xn[d.i]));
+        for (const th of [0.13, 0.52, 0.67]) { const R = d.f.iv(t + th * hs, t + th * hs), p = A[k + 1] + th * (2 * A[k + 2] + th * (3 * A[k + 3] + th * 4 * A[k + 4])); if (Math.abs(p - hs * (R[0] + R[1]) / 2) > 100 * sc && hs * (R[1] - R[0]) < sc && hs > 1e-9 * tEnd && again < 300) return t + hs / 2; }
+      }
+      for (let q = 0; q < nd; q++) {
+        const d = dv[q];
+        if (d.tired > 20) continue;
+        if (Math.abs(x[d.i]) > xtop[d.i]) xtop[d.i] = Math.abs(x[d.i]);
+        if (dlo[q] < rlo[q]) rlo[q] = dlo[q];
+        if (dhi[q] > rhi[q]) rhi[q] = dhi[q];
+        const m = vari ? 0.35 * (dhi[q] - dlo[q]) + (atol + rtol * xtop[d.i]) / w : Math.max(0.25 * (rhi[q] - rlo[q]), d.out || 0, 100 * (atol + rtol * xtop[d.i]) / w);
+        const v = outside(d, t, Math.min(b, tp), dlo[q] - m, dhi[q] + m, w);
+        if (!(v < Infinity)) continue;
+        if (vari) { if (v - t > 1e-9 * w && v - t > 4 * tRes(t) && v < b - 1e-6 * w) { if (again < 300) tp = v; else warn('unsure', t, d.block); } } else { const R = d.f.iv(v, v), e = Math.max(R[0] - dhi[q], dlo[q] - R[1]); if (e > (d.out || 0)) { d.out = e; d.at = v; } }
+      }
+      return tp;
+    }
+    function outside(d, a, end, lo, hi, w) {
+      const t0 = a, todo = [end], f = d.f, tiny = 1e-9 * w, at = (q) => { const R = f.iv(q, q); return R[0] > hi || R[1] < lo; };
+      let work = 400;
+      while (todo.length) {
+        const b = todo[todo.length - 1], R = f.iv(a, b), l = b - a;
+        if (R[0] >= lo && R[1] <= hi) { todo.pop(); a = b; continue; }
+        if (R[2] >= 0 || R[3] <= 0) { if (at(b)) return b; if (a > t0 && at(a)) return a; todo.pop(); a = b; continue; }      // (one way only: between its two ends)
+        const q = Math.max(-R[2], R[3]), m = a + l / 2, V = f.iv(m, m), v0 = V[0], v1 = V[1];
+        if (v0 > hi || v1 < lo) return m;
+        if ((v0 - q * l / 2 >= lo && v1 + q * l / 2 <= hi) || l <= tiny) { todo.pop(); a = b; continue; }
+        if (--work < 0) { if (++d.tired > 20) warn('unsure', a, d.block); else if (vari) return t0 + w / 4; return Infinity; }        // (nothing proved: a shorter step, a few times)
+        todo.push(m);
+      }
+      return Infinity;
     }
     /** The same just after the end of the step, up to the fraction `to` of it (1 + a little). */
     function beyond(t, hs, to) {
@@ -1060,6 +1259,7 @@
      *  signals as they were before it. → true when it never ends (the error is set) */
     function cascade(before) {
       const crossed = (z, a, b) => (z.dir > 0 ? a <= 0 && b > 0 : z.dir < 0 ? a >= 0 && b < 0 : a * b < 0);
+      const ev0 = res.events.length;
       let last = -1;
       for (let it = 0; it < 1000; it++) {
         sys.evalOut(t, x);
@@ -1070,8 +1270,9 @@
           if (now) before[k] = now;
         }
         if (!list.length) return false;
-        for (const k of list) { sys.zcs[k].h(c); if (it < 50) res.events.push({ t, block: sys.zcs[k].block }); last = k; }
+        for (const k of list) { sys.zcs[k].h(c); res.events.push({ t, block: sys.zcs[k].block }); last = k; }
       }
+      res.events.length = Math.min(res.events.length, ev0 + 50);      // (it turns round: its beginning says it all)
       fail('evloop', t, []); res.error.block = sys.zcs[last].block;
       return true;
     }
@@ -1104,7 +1305,7 @@
     /** An instant known in advance where something jumps. → true when the run ends there (an error, that is set) */
     function advanceTimeEvent() {
       // the sources jump: same instant, new interval, a second point
-      res.events.push({ t, block: null, time: true });
+      { const who = sys.switched(t); for (const block of who.length ? who : [null]) res.events.push({ t, block, time: true }); }
       const before = Int8Array.from(sg);
       for (let k = 0; k < nz; k++) { const s1 = sgn(sys.zcs[k].g(c)); if (s1 !== 0) before[k] = s1; }
       c.tlo = c.thi; c.thi = sys.nextTev(c.tlo);
@@ -1139,6 +1340,7 @@
       res.dt = dtOut;
     }
     function finish() {
+      for (let q = 0; q < nd; q++) { const d = dv[q]; if (!vari && !res.error && d.out > 0.25 * (Math.max(0, rhi[q] - rlo[q]) + d.out)) warn('coarse', d.at, d.block); d.out = 0; }
       const tLast = res.t.length ? res.t[res.t.length - 1] : 0;
       uniform();
       res.xEnd = Float64Array.from(x); res.dEnd = c.d.slice(); res.tEndReached = tLast;

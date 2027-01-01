@@ -7,9 +7,16 @@
  * nothing switches there, whatever happens between two points; where the derivative keeps its sign there is one
  * crossing at most, and the two ends say if there is one. Anything else is cut in two (interval branch and bound).
  *
+ * The same is done during the run, over one step: a state is then known by the polynomial of the step, and a signal
+ * computed from states and from the time has its range as well (js/engine.js). What a step has gone over without seeing it, a
+ * short pulse or a crossing and its return, is found there.
+ *
  * js/expr.js gives each closure it compiles its range function, f.iv(a, b) → [lowest, highest, lowest and highest
  * derivative], when all that it reads has one; the variable t gets TIME. The array returned belongs to the closure:
- * read it before calling again. */
+ * read it before calling again. Beside it (on(), below): f.deps, the signals read (-1: a state; none: the time alone), and
+ * f.bend: it is more than a sum of states, each times a constant (only then can something short hide in it).
+ * f.who(a, b): the signal that it is, as it stands, from a to b, whatever switches and limits are on the way (null: none). The
+ * difference of a signal and itself is 0, which no range can tell: [0, 1] − [0, 1] is [−1, 1]. */
 (function (root) {
   'use strict';
   const BQ = root.BQ = root.BQ || {};
@@ -91,7 +98,15 @@
     },
     asin: (R, A) => mono(R, A, Math.asin, 1, INF), acos: (R, A) => mono(R, A, Math.acos, -INF, -1),
     atan: (R, A) => { const k = (x) => 1 / (1 + x * x), u = k(A[0]), v = k(A[1]); return mono(R, A, Math.atan, Math.min(u, v), A[0] < 0 && A[1] > 0 ? 1 : Math.max(u, v)); },
-    atan2: (R, A, B) => { if (!(B[0] > 0)) return set(R, -Math.PI, Math.PI, -INF, INF); const q = div(new Float64Array(4), A, B); return OPS.atan(R, q); },
+    atan2: (R, A, B) => {
+      const a0 = A[0], a1 = A[1], b0 = B[0], b1 = B[1];
+      if (a0 === a1 && b0 === b1 && !A[2] && !A[3] && !B[2] && !B[3]) return set(R, Math.atan2(a0, b0), Math.atan2(a0, b0), 0, 0);
+      if (!(b0 > 0 || a0 > 0 || a1 < 0)) return set(R, -Math.PI, Math.PI, -INF, INF);        // (the origin may be in it, or the jump from π to −π)
+      const q = [Math.atan2(a0, b0), Math.atan2(a0, b1), Math.atan2(a1, b0), Math.atan2(a1, b1)], lo = Math.min(...q), hi = Math.max(...q);
+      mul(b0, b1, A[2], A[3]); const c = p0, d = p1; mul(a0, a1, B[2], B[3]); const e = c - p1, f = d - p0;             // (b·a' − a·b')/(a² + b²)
+      const sq = (x, y) => (x <= 0 && y >= 0 ? 0 : Math.min(x * x, y * y)), n = sq(a0, a1) + sq(b0, b1), N = Math.max(a0 * a0, a1 * a1) + Math.max(b0 * b0, b1 * b1);
+      mul(e, f, 1 / N, 1 / n); return set(R, lo, hi, p0, p1);
+    },
     sinh: (R, A) => { const u = Math.cosh(A[0]), v = Math.cosh(A[1]); return mono(R, A, Math.sinh, A[0] < 0 && A[1] > 0 ? 1 : Math.min(u, v), Math.max(u, v)); },
     cosh: (R, A) => { const u = Math.cosh(A[0]), v = Math.cosh(A[1]); mul(Math.sinh(A[0]), Math.sinh(A[1]), A[2], A[3]); return set(R, A[0] < 0 && A[1] > 0 ? 1 : Math.min(u, v), Math.max(u, v), p0, p1); },
     tanh: (R, A) => { const k = (x) => { const q = Math.tanh(x); return 1 - q * q; }, u = k(A[0]), v = k(A[1]); return mono(R, A, Math.tanh, Math.min(u, v), A[0] < 0 && A[1] > 0 ? 1 : Math.max(u, v)); },
@@ -110,12 +125,53 @@
   OPS.ln = OPS.log;
   /** The range function of an operation (an operator or a function of js/expr.js) on expressions that have theirs. */
   function make(op, parts) {
-    const F = OPS[op], R = new Float64Array(4), [a, b] = parts;
+    const F = typeof op === 'function' ? op : OPS[op], R = new Float64Array(4), [a, b] = parts;
     if (!F) return undefined;
     // (the two operands may share an array: u·u)
     if (!b) return (t0, t1) => F(R, a(t0, t1));
     const A = new Float64Array(4);
     return (t0, t1) => { A.set(a(t0, t1)); return F(R, A, b(t0, t1)); };
+  }
+  const whoOf = (p, a, b) => (p.who ? p.who(a, b) : null);
+  /** What a comparison of a signal with itself gives. */
+  const SAME = { '-': 0, '>': 0, '<': 0, '!=': 0, '>=': 1, '<=': 1, '==': 1 };
+  /** f, a closure that does the operation op on `parts` (closures too), with its range function and what it reads. */
+  function on(f, op, parts) {
+    let ok = true, line = op === '+' || op === '-' || op === 'neg' || (op === '*' && parts.some((p) => p.k !== undefined)) || (op === '/' && parts[1].k !== undefined);
+    for (const p of parts) { if (!p.iv) ok = false; if (p.bend) line = false; if (p.deps) f.deps = f.deps ? new Set([...f.deps, ...p.deps]) : p.deps; }
+    if (!line) f.bend = true;
+    if (ok) f.iv = make(op, parts.map((p) => p.iv));
+    const [p, q] = parts;
+    if (ok && SAME[op] !== undefined && p.who && q && q.who) {
+      const iv = f.iv, v = constant(SAME[op])();
+      f.iv = (a, b) => { const R = iv(a, b); if (R[0] === R[1] || R[0] > 0 || R[1] < 0) return R; const w = p.who(a, b); return w != null && w === q.who(a, b) ? v : R; };
+    }
+    if (ok && (op === 'abs' || op === 'ramp') && p.who) f.who = (a, b) => (p.iv(a, b)[0] >= 0 ? p.who(a, b) : null);
+    // (the smaller of two, the larger: one of them as it stands, where they do not cross)
+    if (ok && (op === 'min' || op === 'max') && q && (p.who || q.who)) f.who = (a, b) => {
+      const A = p.iv(a, b), a0 = A[0], a1 = A[1], B = q.iv(a, b), s = op === 'min' ? 1 : -1;
+      if (s > 0 ? a1 <= B[0] : a0 >= B[1]) return whoOf(p, a, b);
+      if (s > 0 ? B[1] <= a0 : B[0] >= a1) return whoOf(q, a, b);
+      const w = whoOf(p, a, b); return w === whoOf(q, a, b) ? w : null;
+    };
+    return f;
+  }
+  /** The constant v, as a closure. */
+  const K = (v) => { const f = () => v; f.k = v; f.iv = constant(v); f.dd = () => null; return f; };
+  /** One of several closures, L[which(c)]: R0(a, b) gives the numbers of those that may be the one from a to b. */
+  function pick(f, L, may, deps) {
+    const R = new Float64Array(4);
+    for (const p of L.concat(deps || [])) if (p.deps) f.deps = f.deps ? new Set([...f.deps, ...p.deps]) : p.deps;
+    f.bend = true;
+    if (L.every((p) => p.iv)) f.iv = (a, b) => {
+      const W = may(a, b);
+      if (W.length === 1) { R.set(L[W[0]].iv(a, b)); return R; }
+      let lo = INF, hi = -INF;
+      for (const k of W) { const q = L[k].iv(a, b); if (!(q[0] >= lo)) lo = q[0]; if (!(q[1] <= hi)) hi = q[1]; }
+      return set(R, lo, hi, -INF, INF);
+    };
+    if (f.iv && L.some((p) => p.who)) f.who = (a, b) => { const W = may(a, b), w = whoOf(L[W[0]], a, b); return W.every((k) => whoOf(L[k], a, b) === w) ? w : null; };
+    return f;
   }
   const constant = (v) => { const R = Float64Array.of(v, v, 0, 0); return () => R; };
   const TIME = () => { const R = new Float64Array(4); return (t0, t1) => { R[0] = t0; R[1] = t1; R[2] = R[3] = 1; return R; }; };
@@ -123,7 +179,7 @@
   const sgn = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
   /** The instant written as short as it can be without leaving its last digits: 0.5001 and not 0.50009999999999999. */
   const short = (t) => { for (let p = 1; p < 16; p++) { const q = +t.toPrecision(p); if (Math.abs(q - t) <= 4.5e-16 * Math.abs(t)) return q; } return t; };
-  /** The instants in ]0, T] where f(t) changes sign (or reaches zero, unless o.cross). iv: its range function (without one, it is looked at on a grid).
+  /** The instants in ]0, T] where f(t) changes sign (or reaches zero). iv: its range function (without one, it is looked at on a grid).
    *  → { t, sure, many }. sure: nothing longer than T·10⁻¹² was missed. It is false when the work it would take to
    *  prove it is out of proportion (a formula written so that nothing can be concluded from it): what was left is
    *  looked at on a grid. many: there are more than `max` of them, the list is cut. */
@@ -133,7 +189,7 @@
     let work = (o && o.work) || 20000, a = 0, last = sgn(f(0)), lastT = 0, sure = !!iv;
     const reach = (b) => {
       const s = sgn(f(b));
-      if (last && s !== last && (s || !(o && o.cross))) {
+      if (last && s !== last) {
         let lo = lastT, hi = b;
         for (let k = 0; k < 1100; k++) { const mid = lo + (hi - lo) / 2; if (!(mid > lo && mid < hi)) break; if (sgn(f(mid)) === last) lo = mid; else hi = mid; }
         let te = short(hi); if (Math.abs(te - tEnd) <= near) te = tEnd;
@@ -156,29 +212,9 @@
     if (!sure) { const t0 = a, N = Math.max(50, Math.ceil(4000 * (T - t0) / T)); for (let i = 1; i <= N && out.length <= max; i++) reach(i === N ? T : t0 + (T - t0) * i / N); }
     return { t: out.slice(0, max), sure, many: out.length > max };
   }
-  /** The instants where a smooth piece of f turns back (its highest and lowest points); null when they are too many to list. */
-  function turns(iv, T, max) {
-    const d = (a, b) => { const R = iv(a, b); return R[2] >= 0 || R[3] <= 0 ? [1, 1, 0, 0] : [-1, 1, -INF, INF]; };      // (the derivative keeps its sign: nothing turns there)
-    const at = (t) => { const R = iv(t, t); return R[2] > 0 ? 1 : R[3] < 0 ? -1 : 0; };
-    const r = roots(at, d, T, { max, width: 1e-9, work: 3000, cross: true });
-    return r.sure && !r.many ? r.t : null;
-  }
-  /** Where f moves fast: between two turns (ts, from turns()) it goes one way only; if most of that happens in less than a
-   *  fiftieth of the run, the turn and the slope itself (its middle, 1/16 and a millionth from each end) are given. A step that ended
-   *  before such a bump and another that began after it would leave its area out of an integral. */
-  function narrow(f, ts, T) {
-    const at = [0].concat(ts, ts.length && ts[ts.length - 1] >= T ? [] : [T]), out = new Set();
-    for (let i = 1; i < at.length; i++) {
-      const a = at[i - 1], b = at[i], u = f(a), v = f(b);
-      if (!(Math.abs(v - u) > 0) || !isFinite(v - u)) continue;
-      const q = [1e-6, 1 / 16, 1 / 2, 15 / 16, 1 - 1e-6].map((k) => { let lo = a, hi = b; for (let n = 0; n < 50 && hi - lo > 1e-10 * T; n++) { const m = (lo + hi) / 2; if ((f(m) - u) / (v - u) < k) lo = m; else hi = m; } return hi; });
-      if (q[3] - q[1] < T / 50 && q[3] - q[1] > 1e-9 * T) for (const t of [a, b].concat(q)) if (t > 0 && t < T) out.add(t);
-    }
-    return [...out].sort((x, y) => x - y);
-  }
   /** The first of the sorted instants ts that is after t (Infinity: none). */
   function after(ts, t) { let lo = 0, hi = ts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ts[m] > t) hi = m; else lo = m + 1; } return lo < ts.length ? ts[lo] : INF; }
 
-  BQ.ranges = { make, constant, TIME, roots, turns, narrow, after };
+  BQ.ranges = { make, on, K, pick, truth, constant, TIME, roots, after, INF4: [-INF, INF, -INF, INF] };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

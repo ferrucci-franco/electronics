@@ -1,4 +1,4 @@
-/* What an audit of the solver found on 1 January 2027 (docs/CAHIER_BLOQUITOS.md, §11.2), and around each fault the
+/* What two audits of the solver found on 1 January 2027 (sections 1 to 9: the first; 10 to 15: the second; docs/CAHIER_BLOQUITOS.md, §11.2), and around each fault the
  * cases next to it: results that were wrong and given as good. Every expected value is exact, known without the
  * solver.  Run: node tests/solver.test.js */
 'use strict';
@@ -37,7 +37,8 @@ const sine = (f, phi, off) => B('src', { kind: 'sinus', A: '1', f: String(f), mo
     ok('a sum of two sines above 1.9: as many times as a count by hand', q.good && q.x(n) === w && w > 10, [q.x(n), w]); }
   { const w = 2 * Math.PI * 50, x = B('integ', { x0: '0' }), v = B('integ', { x0: String(w) }), g = B('gain', { k: String(-w * w) }), f = fn('u - 0.9999'), z = K(0), n = B('integ', { reset: true, rv: 'x+1' });
     for (const method of ['auto', 'radau']) { const q = run([x, v, g, f, z, n], [W(v, x), W(x, g), W(g, v), W(x, f), W(f, n, 1), W(z, n)], { method }); ok('an oscillator of 50 Hz (its states are integrated) passes 0.9999 once a period, ' + method, q.good && q.x(n) === 50, q.x(n)); } }
-  ok('a source too fast for the run is said, not simulated anyhow', counter(sine(1e6), null, { tEnd: 10 }) === 'toofast');
+  ok('a source that switches millions of times is said, not simulated anyhow', counter(sine(1e6), null, { tEnd: 10 }) === 'toomanyev');
+  ok('… and it is no error when it never gets to the threshold', counter(sine(1e6, -90, -1.5), null, { tEnd: 10 }) === 0);
   ok('a formula that switches millions of times too', counter(F('sin(2*pi*1e6*t) > 0'), null, { tEnd: 10 }) === 'fxfast');
 }
 // ---- 2. a block that jumps, driven by a fast signal: each step ends at the jump, it does not average both sides
@@ -142,6 +143,113 @@ const sine = (f, phi, off) => B('src', { kind: 'sinus', A: '1', f: String(f), mo
   { const s = step(1, 0, 1), f = fn('u1*u2 + u1', 2); bad('a loop that a step leaves without a solution, at the last instant', [s, f], [W(s, f), W(f, f, 1)], ['algsing', 1, f]); }
   { const s = F('t - 0.5'), z = K(0), i = B('integ', { x0: '1', reset: true, rv: '0' }), f = fn('1/u'); bad('… by a reset', [s, z, i, f], [W(z, i), W(s, i, 1), W(i, f)], ['diverge', 0.5, f]); }
   { const s = F('1 - t'), h = B('zoh', {}), f = fn('1/u'); bad('… by a sampling instant', [s, h, f], [W(s, h), W(h, f)], ['diverge', 1, f], { Ts: '0.25' }); }
+}
+// ---- 10. the same counts when the time comes through other blocks: a ramp, a chain, an integrated state
+const ramp = () => B('src', { kind: 'rampe', t0: '0', v0: '0', slope: '1' });
+// where the u of a formula comes from → [blocks, wires, last block]
+const FROM = {
+  ramp: () => { const s = ramp(); return [[s], [], s]; },
+  'gains and a sum': () => { const s = ramp(), a = B('gain', { k: '3' }), b = B('gain', { k: '-2' }), c = B('sum', { signs: '++' }); return [[c, b, a, s], [W(s, a), W(s, b), W(a, c), W(b, c, 1)], c]; },
+  'a state': () => { const k = K(1), x = B('integ', {}); return [[k, x], [W(k, x)], x]; },
+  'two states': () => { const k = K(0), v = B('integ', { x0: '1' }), x = B('integ', {}); return [[x, v, k], [W(k, v), W(v, x)], x]; },
+};
+{
+  const count = (from, fx, o) => { const [b, w, u] = FROM[from](), f = fn(fx), z = K(0), n = B('integ', { reset: true, rv: 'x+1' }), q = run([...b, f, z, n], [...w, W(u, f), W(f, n, 1), W(z, n)], o); return q.good && !q.r.warnings.length ? q.x(n) : [q.code, q.r && q.r.warnings]; };
+  for (const from in FROM) for (const method of ['auto', 'radau']) for (const f of [100, 1000, 2000]) {
+    if (f === 2000 && from !== 'ramp') continue;
+    const c = count(from, `sin(2*pi*${f}*u - pi/2)`, { method }); ok(`u from ${from}: ${f} crossings (${method})`, c === f, c);
+  }
+  for (const [k, ph] of [[1, 0.3], [1, 1], [1, 2.2], [-1, 0.3], [-1, 1.7], [-1, 2.9]]) for (const from of ['ramp', 'a state']) {
+    const c = count(from, `${k}*sin(2*pi*1000*u - ${ph})`); ok(`… phase ${ph}, sign ${k}, u from ${from}`, c === 1000, c);
+  }
+  // what a fixed step goes over is said
+  const [b, w, u] = FROM['a state'](), f = fn('sin(2*pi*1000*u - pi/2)'), z = K(0), n = B('integ', { reset: true, rv: 'x+1' }), q = run([...b, f, z, n], [...w, W(u, f), W(f, n, 1), W(z, n)], { method: 'rk4' });
+  ok('RK4, one step for each period of a signal made from a state: the result is given with a warning that names it', q.r.warnings.length === 1 && q.r.warnings[0].code === 'coarse' && q.r.warnings[0].block === f.id, q.r.warnings);
+}
+// ---- 11. pulses that an integral must not miss
+{
+  const area = (from, fx, o) => { const [b, w, u] = FROM[from](), f = fn(fx), i = B('integ', {}), q = run([...b, f, i], [...w, W(u, f), W(f, i)], o); return q.good && !q.r.warnings.length ? q.x(i) : NaN; };
+  for (const from in FROM) for (const method of ['auto', 'radau']) for (const [fx, want, tol] of [
+    ['exp(-((u-0.50015)/1e-5)^2)', Math.sqrt(Math.PI) * 1e-5, 1e-8], ['exp(-((u-0.50015)/1e-5)^2) > 0.5', 2 * Math.sqrt(Math.LN2) * 1e-5, 1e-11], ['(u-0.5001)*(u-0.5002) < 0', 1e-4, 1e-10], ['max(0, 1 - abs(u - 0.50015)/0.00005)', 5e-5, 1e-9]]) near(`∫ ${fx}, u from ${from}, ${method}`, area(from, fx, { method }), want, tol);
+  // a train of pulses: for a whole frequency the area does not depend on it (the mean of exp(−10⁴·sin²θ), by quadrature)
+  const mean = 0.0056420368987445514;
+  for (const f of [10, 49, 50, 51, 99, 100]) for (const ph of [0.1, 0.77, 2]) for (const method of ['auto', 'radau']) {
+    if (method === 'radau' && ph !== 0.1) continue;
+    const s = F(`exp(-(sin(2*pi*${f}*t+${ph})/0.01)^2)`), i = B('integ', {}), q = run([s, i], [W(s, i)], { method }); near(`train of ${2 * f} pulses, phase ${ph}, ${method}`, q.x(i), mean, 1e-6);
+  }
+  for (const method of ['rk4', 'euler']) { const s = F('exp(-(sin(2*pi*100*t+0.1)/0.01)^2)'), i = B('integ', {}), q = run([s, i], [W(s, i)], { method }); ok(`… with ${method} and its step: a warning`, q.r.warnings.length === 1 && q.r.warnings[0].code === 'coarse' && q.r.warnings[0].block === s.id, q.r.warnings); }
+  { const s = F('exp(-(sin(2*pi*100*t+0.1)/0.01)^2)'), i = B('integ', {}), q = run([s, i], [W(s, i)], { method: 'rk4', h: 1e-5 }); near('… none with a step short enough', q.r.warnings.length ? NaN : q.x(i), mean, 1e-8); }
+  for (const method of ['rk4', 'euler']) { const s = sine(5), i = B('integ', {}), q = run([s, i], [W(s, i)], { method }); ok('… none for a sine that the step follows, ' + method, !q.r.warnings.length, q.r.warnings); }
+  // a formula from which nothing can be proved: the result, and that it was not proved
+  { const k = K(1), x = B('integ', {}), f = fn('sin(1e5*u)^2 + cos(1e5*u)^2'), i = B('integ', {}), q = run([k, x, f, i], [W(k, x), W(x, f), W(f, i)]); near('nothing can be proved of sin² + cos² so fast: the right area', q.x(i), 1, 1e-6); ok('… and it is said', q.r.warnings.length === 1 && q.r.warnings[0].code === 'unsure' && q.r.warnings[0].block === f.id, q.r.warnings); }
+  for (const e of BQ.examples.list()) { const m = e.build(), c = EN.compile(BQ.sub.flat(m, BQ.params.build(m.params).vals, BQ.params.build(m.params).defs), { tEnd: +m.sim.tEnd }); if (c.sys) for (const method of ['auto', 'rk4']) { const r = EN.simulate(c.sys, { tEnd: +m.sim.tEnd, method }); ok(`example ${e.id}, ${method}: no warning`, r.error || !r.warnings.length, r.warnings); } }
+}
+// ---- 12. jumps of a formula at the whole numbers, at the jump of an angle, at the very end
+{
+  const area = (fx, o) => { const [b, w, u] = FROM['a state'](), f = fn(fx), i = B('integ', {}), q = run([...b, f, i], [...w, W(u, f), W(f, i)], o); return q.good ? q.x(i) : NaN; };
+  for (const method of ['auto', 'radau', 'rk4']) { near('∫ floor(20u), ' + method, area('floor(20*u)', { method }), 9.5, 1e-9); near('∫ ceil(20u), ' + method, area('ceil(20*u)', { method }), 10.5, 1e-9); near('∫ round(20u), ' + method, area('round(20*u)', { method }), 10, 1e-9); near('∫ mod(u, 0.05), ' + method, area('mod(u, 0.05)', { method }), 0.025, 1e-9); }
+  let want = 0; for (let j = 0, N = 2e5; j < N; j++) { const u = (j + 0.5) / N; want += Math.atan2(u - 0.5, u - 0.7) / N; }
+  near('∫ atan2, that jumps from −π to π', area('atan2(u-0.5, u-0.7)'), want, 1e-8);
+}
+// ---- 13. the exact derivative follows the rules of calculus: no digit lost to a constant, no value asked outside the domain
+{
+  const der = (type, src, n) => { const s = ramp(), f = type === 'fn' ? fn(src, n) : B('ifelse', { n: String(n), m: '1', c1: 'u1 > 0.5', y1: src, els: '0' }), d = B('deriv', { mode: 'exact' }), q = run([s, f, d], [...Array.from({ length: n }, (_, i) => W(s, f, i)), W(f, d)]); return q.good ? q.end(d) : q.code; };
+  for (const type of ['fn', 'ifelse']) for (const [src, n, want] of [['u1+u2', 2, 2], ['u1*u2', 2, 2], ['sqrt(1e-9+(u1-u2))', 2, 0], ['sqrt(1e-9+(u1-u2))+u1', 2, 1], ['1e10+u1+u2', 2, 2], ['1e12+u1+u2', 2, 2], ['u1+u2+1e15', 2, 2], ['u1^2-u2^2+u2', 2, 1], ['u1+u2+u3+u4', 4, 4]]) near(`d/dt of ${src} (${type})`, der(type, src, n), want, 1e-14);
+  { const s = F('1e12 + sin(3*t)'), d = B('deriv', { mode: 'exact' }), q = run([s, d], [W(s, d)]); near('… of a source given by a formula', q.end(d), 3 * Math.cos(3), 1e-12); }
+  { const s = ramp(), g = B('gain', { k: '1e-6' }), tb = B('table', { pts: '0, 0; 4e-7, 1; 2e-6, 3' }), d = B('deriv', { mode: 'exact' }), q = run([s, g, tb, d], [W(s, g), W(g, tb), W(tb, d)]); near('… of a table whose points are 10⁻⁷ apart', q.end(d), 1.25, 1e-9); }
+  const E = BQ.expr, one = Object.assign((c) => c.t, { iv: BQ.ranges.TIME(), dd: () => () => 1 });
+  for (const src of ['sin(7*t)', 'cos(3*t+1)', 'tan(t)', 'exp(-t^2)', 'sqrt(t+0.2)', 'ln(t+1)', 'log10(t+1)', 'asin(t/3)', 'acos(t/3)', 'atan(5*(t-1))', 'atan2(t-1, t+0.1)', 'sinh(t-1)', 'cosh(t-1)', 'tanh(4*(t-1))', 'abs(t-1)', 'ramp(t-0.5)', 'min(t, 1-t)', 'max(t^2, 1-t)', 'mod(t, 0.3)', 'mod(3, t+1)', 'floor(3*t)', '1/(t+0.1)', '(t-1)^3', '(t+1)^2.5', '(t+1)^t', '2^t', '-t*(t-1)', '(t > 1)*t', 't*sin(9*t)/(1+t^2)']) {
+    const f = E.compile(E.parse(src), () => one), d = f.dd() || (() => 0); let bad = null;
+    for (const t of [0.123, 0.41, 0.77, 1.234, 1.81]) { const h = 1e-5, v = (f({ t: t + h }) - f({ t: t - h })) / (2 * h); if (!(Math.abs(d({ t }) - v) < 1e-6 * (1 + Math.abs(v)))) bad = [t, d({ t }), v]; }
+    ok('derivative of ' + src, !bad, bad);
+  }
+}
+// ---- 14. algebraic loops: a narrow stretch of solutions, a very flat single one, a gain next to 1
+{
+  const one = (f) => { const a = fn(f), q = run([a], [W(a, a)]); return { v: q.good ? q.end(a) : q.code, w: q.r.warnings.map((x) => x.code).join() }; };
+  for (const f of ['min(max(u, -1e-4), 1e-4)', 'min(max(u, -0.001), 0.001)', 'min(max(u, -1e-6), 1e-6)', 'min(max(u, 2), 2.0001)', '(u + 1) - 1', 'max(u, 0)']) ok(`y = ${f}: a whole stretch of solutions`, one(f).v === 'algsing', one(f));
+  for (const [f, want, tol] of [['u + u^3', 0, 0], ['u + u^7', 0, 0], ['u + u^9', 0, 0], ['u + 1e-10*u^3', 0, 0], ['u + 1e-12*u', 0, 0], ['u - u^2', 0, 0], ['1e-13 + 0.9999999*u', 1e-6, 1e-13], ['1e-9 + 0.99999*u', 1e-4, 1e-12], ['3 + 0.999*u', 3000, 1e-6]]) ok(`y = ${f}: ${want}`, Math.abs(one(f).v - want) <= tol, one(f));
+  { const a = one('1 + (1 - 1e-11)*u'); ok('a gain of 1 − 10⁻¹¹: solved, and said to depend on the last digits', Math.abs(a.v / 1e11 - 1) < 1e-4 && a.w === 'algsens', a); ok('… nothing to say of a gain of 0.999', one('3 + 0.999*u').w === ''); }
+  const g = (k) => { const a = B('gain', { k }), q = run([a], [W(a, a)]); return q.good ? q.end(a) : q.code; };
+  ok('gains: 1 has no single solution, 0.999999999999 has one', g('1') === 'algsing' && g('0.999999999999') === 0, [g('1'), g('0.999999999999')]);
+  const two = (f1, f2) => { const a = fn(f1, 2), b = fn(f2, 2), q = run([a, b], [W(a, a), W(b, a, 1), W(a, b), W(b, b, 1)]); return q.good ? [q.end(a), q.end(b)] : q.code; };
+  ok('two unknowns, a narrow stretch of solutions', two('min(max(u1, -1e-4), 1e-4)', '0.5*u2') === 'algsing', two('min(max(u1, -1e-4), 1e-4)', '0.5*u2'));
+  { const r = two('1e-13 + 0.9999999*u1', '0.5*u2 + 1'); ok('two unknowns, one next to a gain of 1: both right', Math.abs(r[0] - 1e-6) < 1e-12 && Math.abs(r[1] - 2) < 1e-9, r); }
+}
+// ---- 15. every reset of a chain is in the list of events; a domain that is left between two samples
+{
+  const src = step(0.25, -1, 1), z = K(0), I = Array.from({ length: 75 }, () => B('integ', { x0: '-1', reset: true, rv: '1' })), q = run([...I.slice().reverse(), src, z], [W(src, I[0], 1), ...I.map((b) => W(z, b)), ...I.slice(1).map((b, i) => W(I[i], b, 1))]);
+  const ev = q.r.events.filter((e) => e.block).map((e) => e.block); ok('75 resets in a chain: 75 events, one for each', q.good && ev.length === 75 && new Set(ev).size === 75 && I.every((b) => q.x(b) === 1), ev.length);
+  for (const dt of [0.0005, 1e-5, 0.1]) for (const [from, to] of [['ramp', 0.5002], ['gains and a sum', 0.5002], ['a state', 0.505]]) { const [b, w, u] = FROM[from](), f = fn(`sqrt((u-0.5001)*(u-${to}))`), r = run([...b, f], [...w, W(u, f)], { dt }); ok(`a root without a value between 0.5001 and ${to}, u from ${from}, Δt ${dt}: said at 0.5001`, r.code === 'nan' && Math.abs(r.r.error.t - 0.5001) < 1e-9 && r.r.error.block === f.id, r.r.error); }
+  { const [b, w, u] = FROM['a state'](), f = fn('asin(u/0.9)'), i = B('integ', {}), r = run([...b, f, i], [...w, W(u, f), W(f, i)]); ok('an arcsine beyond 1', r.code === 'nan' && Math.abs(r.r.error.t - 0.9) < 1e-8 && r.r.error.block === f.id, r.r.error); }
+  { const [b, w, u] = FROM['a state'](), f = B('ifelse', { n: '1', m: '1', c1: 'u < 0.5', y1: 'sqrt(0.5 - u)', els: '0' }), i = B('integ', {}), r = run([...b, f, i], [...w, W(u, f), W(f, i)]); near('a root behind its condition is no error', r.good ? r.x(i) : NaN, 2 / 3 * Math.pow(0.5, 1.5), 2e-6); }
+}
+// ---- 16. a signal compared with itself, as it is or through a switch or a limit: nothing to prove, and no warning
+{
+  const sin = B('src', { kind: 'sinus', A: '1.2', f: '1', mode: 'f', phi: '20', off: '0.1', t0: '0' }), up = B('src', { kind: 'sinus', A: '1', f: '1', mode: 'f', phi: '0', off: '2', t0: '0' });
+  const mx = () => B('minmax', { op: 'max' }), sat = B('sat', { hi: '5', sym: true }), com = B('commut', { s: '0' }), ab = B('abs', {});
+  const CASES = {
+    'max(a, a)': () => { const m = mx(); return [[sin, m], [W(sin, m), W(sin, m, 1)], m, sin]; },
+    'u1 > u2, the same': () => { const m = fn('u1 > u2', 2); return [[sin, m], [W(sin, m), W(sin, m, 1)], m, K(0)]; },
+    'a limit not reached': () => { const m = mx(); return [[sin, sat, m], [W(sin, sat), W(sat, m), W(sin, m, 1)], m, sin]; },
+    'through a switch': () => { const m = mx(), one = K(1); return [[sin, com, one, m], [W(sin, com), W(one, com, 1), W(sin, com, 2), W(com, m), W(sin, m, 1)], m, sin]; },
+    '|a| and a, a > 0': () => { const m = mx(); return [[up, ab, m], [W(up, ab), W(ab, m), W(up, m, 1)], m, up]; },
+    'a − a in a table': () => { const d = B('sum', { signs: '+-' }), m = B('table', { pts: '-1, -1; 0, 0; 1, 2' }); return [[sin, d, m], [W(sin, d), W(sin, d, 1), W(d, m)], m, K(0)]; },
+  };
+  for (const [name, mk] of Object.entries(CASES)) {
+    const [b, w, out, ref] = mk(), i = B('integ', {}), j = B('integ', {}), q = run([...b, i, j, ...(b.includes(ref) ? [] : [ref])], [...w, W(out, i), W(ref, j)]);
+    ok(`${name}: right and without a warning`, q.good && Math.abs(q.x(i) - q.x(j)) < 1e-9 && !q.r.warnings.length, q.good ? [q.x(i), q.x(j), q.r.warnings] : q.code);
+  }
+}
+// ---- 17. diagrams drawn at random on which the run went on for ever, or nearly: they end, in few steps
+{
+  const IF = () => B('ifelse', { n: '1', m: '1', c1: 'u > 0.2', y1: 'u', els: '0.5*u' }), T = B('src', { kind: 'trapeze', low: '0', high: '1', t0: '1', tr: '0.5', pw: '1', tf: '0.5', T: '4' });
+  const i3 = B('integ', { x0: '-0.32' }), i4 = B('integ', { x0: '-0.87' }), a = IF(), g = fn('atan2(u1,u2)', 2), r1 = EN.compile({ blocks: [T, i3, i4, a, g], wires: [W(T, a), W(a, g), W(i4, g, 1), W(g, i3), W(g, i4)], params: '', sim: { tEnd: 10 } }, { tEnd: 10 }), q = EN.simulate(r1.sys, { tEnd: 10, method: 'auto' });
+  ok('atan2 of a signal that stays at 0, next to its jump: the step is not cut without end', !q.error && Math.abs(q.xEnd[0] - 3.0904135) < 1e-5 && q.stats.steps + q.stats.rejected < 2000, [q.error, q.xEnd, q.stats]);
+  // a step that is refused just before a point where it had to end: made shorter, and not stretched up to it again
+  const S1 = B('src', { kind: 'sinus', A: '2.31', f: '2.85', mode: 'f', phi: '36.57', off: '0.65', t0: '0' }), x3 = B('integ', { x0: '0.36' }), rel = B('relay', { uh: '0.3', ul: '-0.3', yh: '1', yl: '-1' }), tf = B('tf', { num: '1', den: '0.5, 1' }), cm = B('commut', { s: '0' }), dl = B('tdelay', { tau: '0.3' }), su = B('sum', { signs: '--' });
+  const r2 = EN.compile({ blocks: [S1, x3, rel, tf, cm, dl, su], wires: [W(su, x3), W(x3, rel), W(S1, tf), W(tf, cm), W(x3, cm, 1), W(rel, cm, 2), W(rel, dl), W(dl, su), W(cm, su, 1)], params: '', sim: { tEnd: 10 } }, { tEnd: 10 }), q2 = EN.simulate(r2.sys, { tEnd: 10, method: 'auto', rtol: 1e-10, atol: 1e-12 });
+  ok('a refused step next to a cut: the run reaches its end', !q2.error && Math.abs(q2.xEnd[0] - 0.2788637) < 1e-6 && q2.stats.rejected < 5000, [q2.error, q2.xEnd, q2.stats]);
 }
 console.log(fails ? fails + ' FAILED of ' + count : 'solver: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

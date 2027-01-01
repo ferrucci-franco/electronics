@@ -1077,6 +1077,17 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       A.select({ b: s.id }, { open: true }); await new Promise((r2) => setTimeout(r2, 200)); o.seg = [...document.querySelectorAll('#panel [data-bpo]')].map((x) => x.textContent).join('|');
       A.closeTab ? 0 : 0; return o;
     });
+    // a step too long for a signal: the run goes to its end, and the app says that its result may be wrong
+    const coarse = await ev(async () => {
+      const A = BQ.app, nap = () => new Promise((r2) => setTimeout(r2, 700)), k0 = A.tabIdx, stat = () => { const e = document.querySelector('#stat'); return e.className.trim() + '|' + e.textContent.trim(); };
+      A.newTab(); await nap(); const s = A.addBlock('src', { kind: 'formule', fx: 'exp(-(sin(2*pi*100*t+0.1)/0.01)^2)' }, 0, 0), i = A.addBlock('integ', {}, 200, 0); s.name = 'p_1';
+      A.edit('t', () => { const m = A.S.model; m.wires.push({ id: 'zc', from: [s.id, 0], to: [i.id, 0], pts: [] }); m.sim.tEnd = '1'; m.sim.method = 'rk4'; m.sim.h = '0.001'; }); await nap();
+      const o = { stat: stat(), ai: A.aiSays().join() }; A.S.tab = 'sim'; A.refresh(); await nap(); o.row = [...document.querySelectorAll('#panel .errrow')].map((e) => e.className + '|' + e.textContent).join('/');
+      document.querySelector('#stat').click(); await nap(); o.sel = A.S.sel.some((q) => q.b === s.id);
+      A.edit('t', () => { A.S.model.sim.method = 'auto'; }); await nap(); o.auto = stat() + '|' + A.run.res.warnings.length;
+      A.closeTab(A.tabIdx); document.querySelector('#tabCloseOk').click(); await nap(); A.switchTab(k0); await nap(); return o;
+    });
+    ok('a step too long for a signal: an orange notice that names it, and a line in Simulation; none with the automatic method', /^stat warn\|.*p₁/.test(coarse.stat) && /^errrow warn\|⚠ .*p₁/.test(coarse.row) && /warning: The time step is too long/.test(coarse.ai) && coarse.sel && /^stat\|.*\|0$/.test(coarse.auto), coarse);
     // resets that pile up: a notice and not an error; the option of the integrator lets the run go to its end
     const pile = await ev(async () => {
       const A = BQ.app, W = (a, i, b, j) => ({ id: 'z' + a.id + b.id + j, from: [a.id, i], to: [b.id, j], pts: [] }), k0 = A.tabIdx, nap = () => new Promise((r2) => setTimeout(r2, 700));

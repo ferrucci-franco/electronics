@@ -984,11 +984,16 @@ Una derivada exacta **después** de un lazo resuelto tampoco se calcula (`derloo
 lazo); el mensaje propone «Filtrée».
 
 **Lo que falla durante el cálculo** (`res.error`, con `loop` = índice del lazo y el instante):
-- `algsing`: la pendiente del residuo es nula, el lazo tiene ganancia 1 (y = u + y);
+- `algsing`: infinitas soluciones o ninguna; en un lazo lineal, ganancia 1 (y = u + y);
 - `algconv`: no hay valor que satisfaga los bloques (y = y² + 1), o los bloques saltan.
 Un residuo nulo no alcanza (1/1/2027): y = y se cumple con cualquier valor y antes se daba 0 por bueno. En los
 puntos que se guardan, si no hizo falta una pendiente para llegar a la solución, `freeLoop` mira si las incógnitas
 pueden moverse sin que el residuo cambie → `algsing`. Una raíz aislada con pendiente nula (y = y + y³) se acepta.
+`freeLoop` mira a distancias de 10 a 10⁻⁹: donde el residuo se pierde en el redondeo, compara con lo que debería valer
+según cómo crece más lejos; así distingue una saturación de ±10⁻⁴ (tramo de soluciones) de y = y + y⁷ (solo 0).
+Un residuo pequeño tampoco asegura el valor: con ganancia 0,9999999, el error es 10⁷ veces el residuo; `polish` sigue
+con Newton hasta que la corrección es despreciable. La pendiente se da por nula solo si cabe en el redondeo; por debajo de
+10⁻⁹ se resuelve y se avisa (`algsens`).
 Un lazo con varias soluciones (realimentación positiva a través de una saturación) da la que está cerca de la
 anterior, y salta a otra cuando esa desaparece: es un comparador con histéresis.
 
@@ -1041,15 +1046,13 @@ después de un lazo) y `tests/ui.check.js` (píldora, botón, colores, error, te
 **Auditoría del 1/1/2027** **[F]** (otra IA; Franco: «corregir las cosas que sean necesarias»). Siete fallos
 confirmados y corregidos, y uno más encontrado al probarlos. Pruebas en `tests/solver.test.js` (valores exactos).
 - **Cruces dentro del paso** (`stepEvents`): antes se miraban solo los dos extremos, y un seno de 100 Hz que
-  dispara un contador contaba 1 en vez de 100. Ahora las funciones de conmutación se leen también adentro: a ¼, ½ y
-  ¾ del paso, en los máximos y mínimos de las fuentes que llegan a ellas (`cx.look`), y donde una se acerca a cero y
-  se aleja se busca su punto más cercano. Lo que depende de un estado solo cuenta si supera la tolerancia. Con Euler
-  y RK4, adentro del paso solo se mira lo que depende de las fuentes: el resto es el h que eligió el estudiante.
-- **Fórmulas de `t` sola** (`js/ranges.js`): los instantes en que conmutan se buscan antes de simular con aritmética
-  de intervalos (valor y derivada) y no en una grilla de 4000 puntos. Un pulso de 10⁻⁸ s se encuentra. Vale también
-  para una condición de `t` escrita en Función, Si/Sino o Ecuaciones de estado. Una subida o bajada suave más corta
-  que 1/50 de la duración también frena el paso. Límite: dos conmutaciones a menos de 10⁻¹² de la duración, y las
-  fórmulas de las que no se puede probar nada, que se miran en la grilla.
+  dispara un contador contaba 1 en vez de 100. Ahora se busca el primer cruce en todo el paso (ver la segunda
+  auditoría). Lo que depende de un estado solo cuenta si supera la tolerancia. Con Euler y RK4, adentro del paso solo
+  se busca lo que depende de las fuentes: el resto es el h que eligió el estudiante, y se avisa.
+- **Fórmulas de `t`** (`js/ranges.js`): los instantes en que conmutan se buscan antes de simular con aritmética
+  de intervalos (valor y derivada) y no en una grilla de 4000 puntos. Un pulso de 10⁻⁸ s se encuentra. Límite: dos
+  conmutaciones a menos de 10⁻¹² de la duración, y las fórmulas de las que no se puede probar nada, que se miran en la
+  grilla (y se avisa).
 - **Bloque que salta o dobla solo** (umbral, signo, valor absoluto, saturación; el hallazgo propio): el paso que
   contenía el salto promediaba los dos lados. La integral de un umbral con un seno, 1 s simulado, RK4: 1 % de error a
   20 Hz y 10 % a 200 Hz, sin aviso. El paso se rehace hasta justo antes del salto (`cut`).
@@ -1057,10 +1060,40 @@ confirmados y corregidos, y uno más encontrado al probarlos. Pruebas en `tests/
   instante; las acciones de una vuelta leen los valores de antes de esa vuelta. Sin fin → error `evloop`.
 - **Valor que no existe** (infinito, raíz de un negativo): se comprueba después de todo evento, también en el último
   instante, y en cada punto de la curva.
-- Topes de trabajo, cada uno con su mensaje: `toomanyev` (100 000 eventos), `toofast` y `fxfast` (fuente o fórmula
-  que oscila más de lo que se puede seguir en la duración pedida).
-- **Derivada exacta** de una fórmula con dos entradas unidas a la misma señal: se mueve la entrada y no la señal
-  (`formulaInputs`); antes d(u1 + u2)/dt salía el doble. También en Si/Sino.
+- Topes de trabajo, cada uno con su mensaje: `toomanyev` (100 000 eventos) y `fxfast` (fórmula que conmuta más
+  de lo que se puede seguir en la duración pedida).
+
+**Segunda auditoría, del mismo día** **[F]** (la misma IA, sobre la versión corregida). Todo lo que señala se confirmó;
+pruebas 10 a 15 de `tests/solver.test.js`. El defecto común de la primera corrección: valía para una fórmula de `t`, y la
+misma fórmula de `u` detrás de una rampa seguía fallando; los máximos se listaban de antemano, con un tope de 200.
+- **Rango de una señal a través de los bloques.** Cada bloque da, además de su valor, una función con su rango
+  (`node.rng`, hecha con `BQ.ranges.on`; sus entradas se leen con `cx.u(i)`). Un estado tiene el rango del polinomio del paso
+  recién hecho (`poly`, `setPoly`). Así todo el esquema se puede acotar sobre un tramo de tiempo y no solo en puntos.
+  Sin rango: el tiempo y la energía de un lugar (`env`), el retardo puro, un lazo algebraico; lo que pasa por ellos se mira
+  en tres puntos del paso, como antes. Al agregar un bloque: darle su `rng`, y a sus `cx.zc` funciones hechas con `on`.
+- **Conmutaciones que dependen solo del tiempo**, haya los bloques que haya entre la fuente y ellas: eventos de tiempo,
+  conocidos antes de simular. Las demás: `proved` parte el paso hasta que cada trozo está de un lado del cero o va en un
+  solo sentido. Desaparecen `cx.look`, `turns`, `narrow` y el error `toofast`.
+- **Pulsos que el paso no ve** (`overlooked`): lo que alimenta cada estado (`cx.drive`) se acota en todo el paso y se
+  compara con los valores que leyó el método; si sale claramente de ellos, el paso se rehace hasta ahí. Además, la pendiente de la
+  curva hallada se compara en tres puntos con lo que debe seguir: un pulso angosto en el lugar justo anula la estimación del
+  error (en las pruebas, 1 de cada 100 pulsos, con hasta 20 % de error en él). Tren de 200 pulsos: error < 10⁻⁶.
+- **Una señal comparada consigo misma** (`f.who`): `max(a, a)`, o la misma señal detrás de un conmutador o de una saturación que no
+  actúa. Ningún rango puede decir que la diferencia es 0; se sigue de qué señal viene cada valor. Sin eso, el aviso `unsure` salía
+  sin motivo en 27 de 300 esquemas al azar; con eso, en 1 de cada 80, casi siempre por `atan2` cerca del origen.
+- **Esquemas al azar** (1200, contra la versión anterior y contra una tolerancia mucho más fina): ninguno peor. Hallaron dos
+  bucles sin fin: el paso partido una y otra vez al lado de un salto de `atan2`, y un paso rechazado que se volvía a estirar hasta
+  el punto donde debía terminar (este ya estaba antes). Los pasos rechazados cuentan ahora para el tope `toomany`.
+- **Avisos** (`res.warnings`, píldora anaranjada y línea en Simulation; la simulación llega al final): `coarse`, con RK4 y Euler, la
+  señal varía entre dos pasos; `unsure`, no se pudo probar que no falte nada; `algsens`, lazo de ganancia casi 1.
+- **Derivada exacta** de fórmulas: por las reglas del cálculo (`derive` en `js/expr.js`), no por diferencias. Con diferencias,
+  `1e12 + u1 + u2` daba 0 y `sqrt(1e-9 + (u1 - u2))` un error. Vale para Función, Si/Sino, la fuente de fórmula y la Tabla.
+- **Lazos** (§11.1 bis): tramos de soluciones muy cortos, raíces muy planas y ganancias muy cercanas a 1.
+- **Reinicios en cadena**: todos quedan en la lista de eventos (antes, las 50 primeras vueltas).
+- **Dominio** de raíz, logaritmo, arcoseno y arcocoseno: salir de él es un evento, y da error aunque pase entre dos muestras.
+- Dos fallos hallados al probar: `atan2` saltaba de π a −π sin que el paso terminara ahí, y `floor`, `ceil` y `mod` podían
+  tomar el lado equivocado en el último instante por el redondeo de π.
+- Lo que sigue sin verse: en una fórmula de un estado, una excursión menor que la tolerancia con que se conoce ese estado.
 
 ### 11.3 Tiempo discreto **[F]**
 

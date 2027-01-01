@@ -180,7 +180,9 @@ const D = BQ.blocks.DEFS, fam = {
   'fx_*': ['sqrt', 'abs', 'sign', 'exp', 'ln', 'log10', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'min', 'max', 'mod', 'floor', 'ceil', 'round', 'step', 'ramp', 'u', 'un', 't', 'arith', 'pow', 'par', 'cmp', 'logic', 'pi', 'e', 'eps', 'ex1', 'ex2', 'ex3', 'ex4', 'ex5', 'g_var', 'g_op', 'g_const', 'g_fn', 'g_ex'],
   'sh_*': ['steps', 'events', 'loops', 'methods', 'dt', 'auto', 'rk4', 'euler', 'auto_pro', 'rk4_pro', 'euler_pro', 'auto_con', 'rk4_con', 'euler_con'],
   'errs_*': ['undef', 'cycle', 'dup', 'unit', 'novalue', 'comma', 'syntax'],
-  'err_run_*': ['nan', 'diverge', 'toomany', 'stepsmall', 'sameval', 'chatter', 'toomanyev', 'evloop', 'toofast', 'algsing', 'algconv'],
+  'err_run_*': ['nan', 'diverge', 'toomany', 'stepsmall', 'sameval', 'chatter', 'toomanyev', 'evloop', 'algsing', 'algconv'],
+  'warn_run_*': ['coarse', 'unsure', 'algsens'],
+  'st_w_*': ['coarse', 'unsure', 'algsens'],
   'ssq_w_*': ['product', 'division', 'power', 'function', 'logic', 'time', 'affine', 'matrix', 'noinput', 'errors'],
   'err_*': ['char', 'incomplete', 'paren', 'bracket', 'unexpected', 'div0', 'matmul', 'matsize', 'matop', 'fn', 'arity', 'fnmat', 'domain', 'matnest', 'matempty', 'matrow', 'syntax', 'matrun', 'dimsum', 'dimexp', 'dimargs', 'dimfn',
     'namedigit', 'name', 'line', 'reserved', 'novalue', 'bracketextra', 'unitbracket', 'afterunit', 'comma', 'unitnobracket', 'cycle', 'undef', 'undefsug', 'duplicate', 'tparam', 'unitempty', 'unitunknown', 'unitmismatch', 'lookalike',
@@ -193,7 +195,7 @@ for (const u of used) {
 // every error code that the engine can produce has its message
 for (const f of ['expr', 'params', 'blocks', 'engine']) {
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8');
-  for (const q of src.matchAll(/(?:\berr|fail|warn|bad)\((?:'[A-Za-z0-9]+', )?'([a-z0-9]+)'|code: '([a-zA-Z0-9]+)'/g)) { const code = q[1] || q[2]; ok('message for error ' + code + ' (' + f + ')', !!K['err_' + code] || !!K['err_run_' + code], code); }
+  for (const q of src.matchAll(/(?:\berr|fail|warn|bad)\((?:'[A-Za-z0-9]+', )?'([a-z0-9]+)'|code: '([a-zA-Z0-9]+)'/g)) { const code = q[1] || q[2]; ok('message for error ' + code + ' (' + f + ')', !!K['err_' + code] || !!K['err_run_' + code] || !!K['warn_run_' + code], code); }
 }
 console.log(fails ? fails + ' FAILED of ' + count : 'examples and texts: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);
