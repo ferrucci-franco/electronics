@@ -44,7 +44,7 @@
     if (typeof si !== 'boolean') { try { m.ui.si = !BQ.dims.matters(m); } catch (ex) { m.ui.si = false; } }
     if (m.ui.wu !== 'block' && m.ui.wu !== 'si') delete m.ui.wu;                 // the units on the wires (js/wirelab.js): none unless asked
     if (!m.plots || !m.plots.length) m.plots = [{ id: 'p1', type: 'time', sigs: [] }];
-    if (BQ.eqtool) { const q = BQ.eqtool.clean(m.eq); if (q) m.eq = q; else delete m.eq; }   // the sheet of the equation tool (js/eqtool.js)
+    if (BQ.eqtool) { const q = BQ.eqtool.clean(m.eq, m.params); if (q) m.eq = q; else delete m.eq; }   // the sheets of the equation tool (js/eqtool.js)
     if (BQ.paper) m.paper = BQ.paper.clean(m.paper);           // the report as a piece of work to hand in (js/paper.js)
     return m;
   };
@@ -690,7 +690,7 @@
   const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   async function pipe(bytes, stream) { const r = new Response(new Blob([bytes]).stream().pipeThrough(stream)); return new Uint8Array(await r.arrayBuffer()); }
   // (nor the version of a block one may go back to: it is for the person who updated it)
-  const light = (m) => { m.paper = undefined; if (m.eq && m.eq.kept) { m.eq = Object.assign({}, m.eq, { kept: undefined }); if (!m.eq.text.trim()) m.eq = undefined; } for (const d of Object.values(m.defs)) delete d.prev; if (!Object.keys(m.defs).length) m.defs = undefined; return BQ.sub.has(m) ? BQ.sub.tidy(m) : m; };
+  const light = (m) => { m.paper = undefined; for (const d of Object.values(m.defs)) delete d.prev; if (!Object.keys(m.defs).length) m.defs = undefined; return BQ.sub.has(m) ? BQ.sub.tidy(m) : m; };
   /** The code of anything that goes in a link */
   const pack = app.pack = async (o) => {
     const raw = new TextEncoder().encode(JSON.stringify(o));
@@ -735,19 +735,21 @@
     return part(m, r);
   };
   /** The QR code of a diagram, for paper: { svg, n } — n modules on a side — or null when it would be too dense to be read. */
-  app.paperQR = async () => {
+  /** (bare: without the sheets of the equation tool, when they make the code too big to be read) */
+  app.paperQR = async (bare) => {
     if (!root.CompressionStream) return null;
     try {
-      const d = digits(await pipe(new TextEncoder().encode(JSON.stringify(app.shorten(light(app.whole())))), new CompressionStream('deflate-raw')));
+      const m0 = light(app.whole()), eq = m0.eq; if (bare) m0.eq = undefined;
+      const d = digits(await pipe(new TextEncoder().encode(JSON.stringify(app.shorten(m0))), new CompressionStream('deflate-raw')));
       await loadQR();
       const q = root.qrcode(0, 'L');
       q.addData(location.href.split(/[?#]/)[0] + '#m=d', 'Byte'); q.addData(d, 'Numeric'); q.make();
       const n = q.getModuleCount();
-      if (n > 125) return null;
+      if (n > 125) return eq && !bare ? app.paperQR(true) : null;
       let p = '';
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) { let k = c; while (k < n && q.isDark(r, k)) k++; p += `M${c} ${r}h${k - c}v1h${c - k}z`; c = k; }
       return { n, code: 'd' + d, svg: `<svg class="rp-qr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path d="${p}" fill="#000000"/></svg>` };
-    } catch (e) { return null; }
+    } catch (e) { return !bare && (S.root.eq) ? app.paperQR(true) : null; }
   };
   /** The diagram of the code of a link (« z… »: compressed; « j… »: as it is), or null. */
   app.decode = async (code) => {

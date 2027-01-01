@@ -1806,21 +1806,27 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
 - **Herramienta de ecuaciones** (30/12/2026; discutida con Franco sobre un mockup): botón «Outil équations» en
   Paramètres. Es «una super calculadora» para obtener un valor antes de simular; no busca el equilibrio del modelo.
   Nunca se la llama «solveur»: se confunde con el del simulador. Se escriben datos, ecuaciones (también
-  implícitas y no lineales) e inecuaciones; lo que no tiene valor se calcula, sin declararlo. Los nombres de
-  Paramètres se pueden usar, y cada uno se puede calcular en vez de tomar su valor. La unidad del resultado se
+  implícitas y no lineales) e inecuaciones; lo que no tiene valor se calcula, sin declararlo. La hoja no toma
+  nada del modelo por su cuenta (abajo). La unidad del resultado se
   deduce y se puede cambiar; una casilla apaga control y conversión de unidades (los números quedan como están).
   Si el sistema no es lineal se muestra la «Estimación inicial» (nombre elegido por Franco:
   «initial guess») y se da la solución más cercana a ella, sin avisos sobre cómo se la buscó;
   un botón busca otras. Una solución más cercana que no cumple una inecuación se descarta y se dice. Con un solo valor libre
   el resultado es un rango (`a < x < b`, o varios); con dos o más se pide fijar alguno (decidido: no
-  implementarlo por ahora). La hoja se guarda con cada esquema (`model.eq`), también en el enlace y en el
-  archivo, fuera de «deshacer». `t` es el tiempo: pasa a Paramètres como `t1`.
+  implementarlo por ahora). `t` es el tiempo: pasa a Paramètres como `t1`.
   **Ejemplos y hojas guardadas** (Franco, 01/01/2027: «los ejemplos son algo complicados… más generales, donde se
   muestre la potencia del solver no lineal, y con inecuaciones también»): ocho, de pocas líneas y con una sola idea
-  cada uno, casi todos sin física; `tests/eqsolve.test.js` comprueba lo que da cada uno. Abrir un ejemplo no pierde
-  lo escrito: la hoja queda en `model.eq.kept` (hasta diez, la última primero), un aviso sobre la hoja lo dice con
-  «Volver a lo que escribí», y la lista de ejemplos las muestra en «Lo que escribí antes», cada una con su primera
-  ecuación (Franco no entendió «Mis hojas»: no usar «hoja» en la ventana). Las guardadas no van en el enlace para compartir.
+  cada uno, casi todos sin física; `tests/eqsolve.test.js` comprueba lo que da cada uno.
+  **Hojas** (reglas de Franco, 01/01/2027; reemplazan una sola hoja con «Mis hojas»): «cada hoja está asociada a una
+  pestaña… una pestaña puede tener varias… los parámetros no se mezclan entre pestañas… los ejemplos viven en un
+  mundo aparte, el usuario puede modificarlos, pero nada se guarda». Un solo desplegable: las hojas de la pestaña,
+  «+ Nueva hoja» y los ejemplos. La primera hoja lleva el nombre de la pestaña, las otras «(2)», «(3)»…; un lápiz
+  renombra y una papelera borra (con «Deshacer»). Se guardan en `model.eq = { sheets: [{ no, name, text, start, unit,
+  units }], at }`, también en el archivo y en el enlace, fuera de «deshacer»; si el QR del informe queda demasiado
+  grande, va sin ellas. **«Cargar parámetros»** muestra los de la pestaña con casillas, ninguna marcada, y escribe los
+  marcados como líneas de la hoja: un número como está escrito, una fórmula como su valor con la fórmula de comentario.
+  Un nombre que ya está en la hoja no se pisa; una matriz no se puede cargar. Lo guardado antes se convierte al abrir
+  (`clean` en `js/eqtool.js`): cada texto pasa a ser una hoja, con los valores que tomaba de Paramètres escritos en ella.
 
 - **Lista de los parámetros donde se escribe un valor** (30/12/2026; Franco: «ahora hay que recordar el nombre del
   parámetro»; eligió sobre un mockup el botón en el campo, entre tres opciones). Cada campo que acepta un parámetro
