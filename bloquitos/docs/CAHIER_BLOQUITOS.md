@@ -595,6 +595,9 @@ texto por idioma.
   `# Título` (tres niveles), listas con `-` o `1.`, `` `código` ``, `---`, `[texto](https://…)`. Ecuaciones con
   KaTeX: `$…$` en la línea, `$$…$$` centrada. La tarjeta se actualiza mientras se escribe; lo escrito de corrido es
   un solo paso de Deshacer. Escribir no recalcula la simulación.
+- **Clic en la barra de título** (pedido de Franco, 1/1/2027): pliega la nota, como ⤡; arrastrar desde ella la mueve.
+  Mantenerla apretada más de medio segundo sin mover tampoco la pliega. Plegada, un clic en el icono o en su título
+  la despliega. El doble clic que abre el formulario queda en el texto de la nota (en la barra está el lápiz).
 - **Un texto por idioma:** pestañitas FR · EN · ES en el formulario (un punto marca los idiomas escritos). La
   tarjeta muestra el idioma de la interfaz; si ese idioma no tiene texto, el primero escrito.
 - **Se guarda** con el diagrama: archivo, enlace para compartir, pestañas, deshacer/rehacer, duplicar (Ctrl+D),

@@ -1,5 +1,6 @@
 /* Text block (« bloc Texte »): a note written in Markdown, with LaTeX equations, put on a diagram to explain it.
- * It shows as a card (title bar, text) that folds into an icon with its title; a click on the icon unfolds it.
+ * It shows as a card (title bar, text) that folds into an icon with its title; a click on the
+ * title bar folds it, a click on the icon or its title unfolds it, and a press that drags moves it.
  *
  * This file is the same in Bloquitos and in the circuit simulator (bloquitos/tests/textnote.test.js compares the
  * two copies): what is written here knows nothing of either app. An app keeps the notes in its document,
@@ -16,6 +17,7 @@
 (function (root) {
   'use strict';
   const LANGS = ['fr', 'en', 'es'];
+  const HOLD_MS = 500, DBL_MS = 420;   // a press held longer than this is not a click on the title bar; two clicks closer than this are a double click
   const W0 = 260, WMIN = 150, WMAX = 720, MAXTITLE = 80, MAXTEXT = 8000, ICON_MIN = 0.8;
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -31,7 +33,7 @@
       ph_text: 'texte', ph_link: 'lien',
       hint_md: 'Markdown · équations LaTeX entre $…$ (dans la ligne) ou $$…$$ (centrée). Le bloc se met à jour pendant la frappe.',
       open_at_load: 'Déplié à l\'ouverture du fichier', hint_open: 'Sur un téléphone, les blocs Texte sont des étiquettes en haut du schéma, repliées à l\'ouverture.',
-      hint_drag: 'Sur le schéma : glissez le bloc pour le déplacer, son bord droit pour la largeur ; ⤡ le réduit en icône.',
+      hint_drag: 'Sur le schéma : glissez le bloc pour le déplacer, son bord droit pour la largeur ; un clic sur sa barre de titre (ou ⤡) le réduit en icône.',
       edit: 'Modifier', fold: 'Réduire en icône', unfold: 'Déplier le texte', dup: 'Dupliquer', del: 'Supprimer',
       act_add: 'ajout d\'un bloc Texte', act_move: 'déplacement d\'un bloc Texte', act_resize: 'largeur d\'un bloc Texte', act_edit: 'texte d\'un bloc', act_del: 'suppression d\'un bloc Texte', act_dup: 'copie d\'un bloc Texte', act_open: 'ouverture d\'un bloc Texte',
       pal_tip: 'Bloc Texte : une note avec mise en forme et équations, pour expliquer le schéma', empty: 'Bloc vide : écrivez son texte dans le panneau.',
@@ -43,7 +45,7 @@
       ph_text: 'text', ph_link: 'link',
       hint_md: 'Markdown · LaTeX equations between $…$ (in the line) or $$…$$ (centred). The block follows what you type.',
       open_at_load: 'Unfolded when the file opens', hint_open: 'On a phone, Text blocks are labels along the top of the diagram, folded when the file opens.',
-      hint_drag: 'On the diagram: drag the block to move it, its right edge for the width; ⤡ folds it into an icon.',
+      hint_drag: 'On the diagram: drag the block to move it, its right edge for the width; a click on its title bar (or ⤡) folds it into an icon.',
       edit: 'Edit', fold: 'Fold into an icon', unfold: 'Unfold the text', dup: 'Duplicate', del: 'Delete',
       act_add: 'adding a Text block', act_move: 'moving a Text block', act_resize: 'width of a Text block', act_edit: 'text of a block', act_del: 'deleting a Text block', act_dup: 'copy of a Text block', act_open: 'opening of a Text block',
       pal_tip: 'Text block: a note with formatting and equations, to explain the diagram', empty: 'Empty block: write its text in the panel.',
@@ -55,7 +57,7 @@
       ph_text: 'texto', ph_link: 'enlace',
       hint_md: 'Markdown · ecuaciones LaTeX entre $…$ (en la línea) o $$…$$ (centrada). El bloque se actualiza mientras escribe.',
       open_at_load: 'Desplegado al abrir el archivo', hint_open: 'En un teléfono, los bloques Texto son etiquetas arriba del esquema, plegadas al abrir el archivo.',
-      hint_drag: 'En el esquema: arrastre el bloque para moverlo, su borde derecho para el ancho; ⤡ lo reduce a un icono.',
+      hint_drag: 'En el esquema: arrastre el bloque para moverlo, su borde derecho para el ancho; un clic en su barra de título (o ⤡) lo reduce a un icono.',
       edit: 'Editar', fold: 'Reducir a un icono', unfold: 'Desplegar el texto', dup: 'Duplicar', del: 'Eliminar',
       act_add: 'agregar un bloque Texto', act_move: 'mover un bloque Texto', act_resize: 'ancho de un bloque Texto', act_edit: 'texto de un bloque', act_del: 'eliminar un bloque Texto', act_dup: 'copia de un bloque Texto', act_open: 'apertura de un bloque Texto',
       pal_tip: 'Bloque Texto: una nota con formato y ecuaciones, para explicar el esquema', empty: 'Bloque vacío: escriba su texto en el panel.',
@@ -197,7 +199,7 @@
     const title = pick(n.title, o.lang) || tr('untitled', o.ui);
     if (!o.open) return '<button type="button" class="tn-ico" data-tn-act="unfold" title="' + esc(tr('unfold', o.ui)) + '" aria-label="' + esc(tr('unfold', o.ui) + ' — ' + title) + '">' + ICON.doc + '</button><span class="tn-lab">' + mdInline(title) + '</span>';
     const text = pick(n.text, o.lang);
-    return '<div class="tn-h">' + ICON.doc + '<b class="tn-t">' + mdInline(title) + '</b>'
+    return '<div class="tn-h" data-tn-act="bar">' + ICON.doc + '<b class="tn-t">' + mdInline(title) + '</b>'
       + (o.locked ? '' : '<button type="button" data-tn-act="edit" title="' + esc(tr('edit', o.ui)) + '" aria-label="' + esc(tr('edit', o.ui)) + '">' + ICON.pen + '</button>')
       + '<button type="button" data-tn-act="fold" title="' + esc(tr('fold', o.ui)) + '" aria-label="' + esc(tr('fold', o.ui)) + '">' + ICON.fold + '</button></div>'
       + '<div class="tn-b">' + (text.trim() ? md(text) : '<p class="tn-none">' + esc(tr('empty', o.ui)) + '</p>') + '</div>'
@@ -223,7 +225,7 @@
     el.className = 'tn-layer'; sheet.className = 'tn-sheet'; sheet.hidden = true;
     o.host.appendChild(el); o.host.appendChild(sheet);
     const nodes = new Map();
-    let g = null, lastTap = null, sheetHTML = '';
+    let g = null, lastTap = null, flip = null, sheetHTML = '';
     const list = () => o.notes() || [];
     const byId = (id) => list().find((n) => n.id === id);
     const isOpen = (n) => { const f = o.fold(); return f.has(n.id) ? !!f.get(n.id) : !o.phone() && n.open !== false; };
@@ -288,11 +290,11 @@
       if (!n || g) return;
       if (e.button > 0) { if (o.passDown) o.passDown(e); return; }     // (the other buttons move the view: the diagram's business)
       const a = e.target.closest('[data-tn-act]'), inSheet = sheet.contains(e.target);
-      const act = a ? a.dataset.tnAct : e.target.closest('a') ? 'link' : 'body';
+      const act = a ? a.dataset.tnAct : e.target.closest('a') ? 'link' : e.target.closest('.tn-lab') ? 'unfold' : 'body';
       e.stopPropagation();
       if (act === 'link') return;
-      if (!(inSheet && (act === 'body' || act === 'toggle'))) e.preventDefault();   // (the text of the sheet, the row of chips: they scroll under the finger)
-      g = { id: n.id, act, x0: e.clientX, y0: e.clientY, nx: n.x, ny: n.y, w: n.w || W0, mode: null, touch: e.pointerType === 'touch', inSheet, pid: e.pointerId };
+      if (!(inSheet && (act === 'body' || act === 'bar' || act === 'toggle'))) e.preventDefault();   // (the text of the sheet, the row of chips: they scroll under the finger)
+      g = { id: n.id, act, x0: e.clientX, y0: e.clientY, nx: n.x, ny: n.y, w: n.w || W0, mode: null, touch: e.pointerType === 'touch', inSheet, pid: e.pointerId, t0: e.timeStamp };
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
     }
     function move(e) {
@@ -317,14 +319,19 @@
       const q = g; g = null; stop();
       if (q.mode === 'move' || q.mode === 'resize') { o.end(q.mode); return; }
       if (q.mode === 'none') return;
-      act(q.id, q.act, e.timeStamp || Date.now());
+      // (the title bar held without moving: a drag that did not start, not a click)
+      act(q.id, q.act === 'bar' && e.timeStamp - q.t0 > HOLD_MS ? 'body' : q.act, e.timeStamp || Date.now());
     }
     function cancel(e) { if (!g || e.pointerId !== g.pid) return; const q = g; g = null; stop(); if (q.mode === 'move' || q.mode === 'resize') o.end(q.mode); }
     /** A click (or a key) on a part of a note. */
     function act(id, what, now) {
       const locked = !!o.locked();
       if (what === 'toggle') { const n = byId(id); what = n && isOpen(n) && sheet.querySelector('.tn.open[data-tn]') && sheet.querySelector('.tn.open[data-tn]').dataset.tn === id ? 'fold' : 'unfold'; }
-      if (what === 'fold') { setOpen(id, false); return; }
+      // (the second click of a double click falls on what the first one has just put under the pointer: it does not undo it)
+      const again = flip && flip.id === id && now - flip.t < DBL_MS;
+      if (again && (what === 'bar' || (what === 'unfold' && flip.bar))) return;
+      if (what === 'bar' || what === 'fold' || what === 'unfold') flip = { id, t: now, bar: what === 'bar' };
+      if (what === 'bar' || what === 'fold') { setOpen(id, false); return; }
       if (what === 'unfold') { if (!locked && o.selected() !== id) o.select(id); setOpen(id, true); return; }
       if (locked) return;
       if (what === 'edit') { o.select(id); o.edit(id); return; }

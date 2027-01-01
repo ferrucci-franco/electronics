@@ -1685,6 +1685,24 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     c = await card(); await drag([c.x + 14, c.y + 14], [c.x + 14 + 60, c.y + 14 + 30]);
     ok('Text: the icon is dragged too, and a drag does not unfold it', (await card()).cls === 'tn min sel' && (await notes())[0].x !== n1.x);
     await pg.click('#cv .tn [data-tn-act=unfold]'); await wait(100);
+    // the title bar: a click folds, a press that drags or is held does not (asked by Franco, 1/1/2027)
+    const bar = async () => { const r = await ev(() => { const r = document.querySelector('#cv .tn .tn-t').getBoundingClientRect(); return [r.left + 25, r.top + r.height / 2]; }); return r; };
+    const cls = async () => (await card()).cls;
+    await wait(450); await pg.mouse.click(...await bar()); await wait(120);
+    ok('Text: a click on the title bar folds the note', await cls() === 'tn min sel', await cls());
+    await wait(450); await pg.click('#cv .tn .tn-lab'); await wait(120);
+    ok('Text: a click on the title of the icon unfolds it', await cls() === 'tn open sel', await cls());
+    await wait(450); let b = await bar(); const nb = (await notes())[0];
+    await drag(b, [b[0] + 60, b[1] + 40]);
+    ok('Text: a drag by the title bar moves the note and leaves it unfolded', await cls() === 'tn open sel' && (await notes())[0].x !== nb.x, await cls());
+    b = await bar(); await pg.mouse.move(...b); await pg.mouse.down(); await wait(650); await pg.mouse.up(); await wait(100);
+    ok('Text: the title bar held without moving does not fold it', await cls() === 'tn open sel', await cls());
+    await pg.mouse.dblclick(...await bar()); await wait(120);
+    ok('Text: a double click on the title bar folds it once', /^tn min/.test(await cls()), await cls());
+    await wait(450); await pg.dblclick('#cv .tn [data-tn-act=unfold]'); await wait(120);
+    ok('Text: a double click on the icon unfolds it once', await cls() === 'tn open sel', await cls());
+    await pg.click('#cv .tn [data-tn-act=edit]'); await wait(100);
+    ok('Text: the pencil in the title bar still edits', await cls() === 'tn open sel' && await ev(() => document.activeElement.matches('.tnbloc textarea.tn-src')));
     // « unfolded when the file is opened »
     await ev(() => BQ.app.openNote(BQ.app.S.model.notes[0].id)); await wait(100);
     ok('Text: the box « unfolded when the file is opened » is ticked for a new note', await pg.isChecked('.tnbloc [data-tn-f=open]'));
@@ -1745,6 +1763,9 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click('#cv .tn-sheet .tn-chip >> nth=0'); await wait(150);
     await pg.click('#cv .tn-sheet .tn.open [data-tn-act=fold]'); await wait(150);
     ok('Text, phone: and so does the button of the note', await ev(() => !document.querySelector('#cv .tn-sheet .tn.open') && document.querySelectorAll('#cv .tn-sheet .tn-chip').length === 2));
+    await pg.click('#cv .tn-sheet .tn-chip >> nth=0'); await wait(500);
+    await pg.click('#cv .tn-sheet .tn.open .tn-t'); await wait(150);
+    ok('Text, phone: and a tap on its title bar', await ev(() => !document.querySelector('#cv .tn-sheet .tn.open')));
     ok('Text, phone: the note put away, the diagram takes the whole height again', await ev(() => { const d = document.querySelector('#cv .tn-dock').getBoundingClientRect(), cv = document.querySelector('#cv').getBoundingClientRect(), bs = [...document.querySelectorAll('#diag [data-b] .shape')].map((e) => e.getBoundingClientRect()), top = Math.min(...bs.map((b) => b.top)), bot = Math.max(...bs.map((b) => b.bottom)); return top >= d.bottom && Math.abs((top + bot) / 2 - (d.bottom + cv.bottom - 58) / 2) < 60; }));
     // (the panel half-way up with the plots: the diagram is too low for the row and the blocks under it)
     await ev(() => { const S = BQ.app.S; S.tab = 'plots'; S.sheet = 'half'; BQ.app.refresh(); BQ.editor.fit(); }); await wait(300);
