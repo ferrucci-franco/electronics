@@ -34,6 +34,16 @@ is('said as the unit written is: rad/s for tr/min, rad for °, N·m for kN·m, H
 { const R = infer('S = 0.5 [m²]', [['qe', 'src', { C: '30' }, 'l/min'], ['g', 'gain', { k: '1/S' }, '', 'qe']], { si: false });
   is('a diagram from before: never said to be in SI', String(R.wire('qe', 0).block + ' ' + R.wire('qe', 0).si), 'l/min null'); }
 
+// --- °C: a number in °C stays one, whatever passes it on; a difference is in K
+{ const P = 'T0 = 18 [°C]\nTb = 30 [°C]\nTm = (T0 + Tb)/2\nG = 150 [W/K]\nC = 1e6 [J/K]\nτ = 5 [s]\nTk = 290 [K]', bl = [['a', 'src', { C: '20' }, '°C'], ['b', 'src', { C: 'Tb' }]];
+  const u = (rows, id, ui) => { const q = infer(P, bl.concat(rows), ui).of(id, 0); return q.unit || q.auto; }, one = (t, p, ...ins) => u([['x', t, p, '', ...ins]], 'x');
+  is('°C: a delay, a hold, a limit, a switch, a maximum, a filter, a gain 1 keep it', [one('tdelay', { tau: 'τ' }, 'a'), one('zoh', {}, 'a'), one('sat', { hi: '40', lo: '0' }, 'a'), one('commut', { s: '0' }, 'a', 'a', 'b'), one('minmax', {}, 'a', 'b'), one('tf', { num: '1', den: 'τ, 1' }, 'a'), one('gain', { k: '1' }, 'a')].join(' '), '°C °C °C °C °C °C °C');
+  is('°C: a difference is in K, and added to a temperature gives °C again', [one('sum', { signs: '+-' }, 'a', 'b'), one('sum', { signs: '++-' }, 'a', 'b', 'b'), one('fn', { f: 'u - Tb' }, 'a'), one('fn', { f: 'T0 + (u - Tb)' }, 'a')].join(' '), 'K °C K °C');
+  is('°C: the mean of two, written or with blocks; a parameter computed from others', [one('fn', { f: '(u1 + u2)/2', n: '2' }, 'a', 'b'), u([['s', 'sum', { signs: '++' }, '', 'a', 'b'], ['x', 'gain', { k: '0.5' }, '', 's'], ['d', 'sum', { signs: '+-' }, '', 'x', 'b']], 'd'), one('src', { C: 'Tm' })].join(' '), '°C K °C');
+  is('°C: an integrator that starts from one; a parameter in K stays in K; a derivative, a power', [u([['d', 'sum', { signs: '+-' }, '', 'a', 'b'], ['g', 'gain', { k: 'G/C' }, '', 'd'], ['x', 'integ', { x0: 'T0' }, '', 'g']], 'x'), one('src', { C: 'Tk' }), one('deriv', {}, 'a'), u([['d', 'sum', { signs: '+-' }, '', 'a', 'b'], ['x', 'gain', { k: 'G' }, '', 'd']], 'x')].join(' '), '°C K K/s W');
+  is('°C: in a diagram from before too; nothing is converted', [u([['x', 'zoh', {}, '', 'a']], 'x', { si: false }), infer(P, bl.concat([['x', 'zoh', {}, '', 'a']])).of('x', 0).conv, say(infer(P, bl.concat([['x', 'zoh', {}, '', 'a']])), 'x')].join(' '), '°C 1 °C|°C');
+  is('°C: no warning', String(infer(P, bl.concat([['x', 'sum', { signs: '+-' }, '', 'a', 'b'], ['y', 'sat', { hi: 'Tk', lo: 'T0' }, '', 'a']])).warns.length), '0'); }
+
 // --- where they stand
 const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 { const one = (routes, boxes, w, min) => BQ.wirelab.place([{ key: 'a', w: w || 20, min, routes }], boxes || [], routes.flatMap((r) => r.slice(1).map((p, i) => [r[i], p]))).get('a');
