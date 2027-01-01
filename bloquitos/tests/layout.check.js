@@ -250,6 +250,7 @@ const SCREENS = [
   ['window: unditas could not be opened', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const o = window.open; window.open = () => null; BQ.app.action('unditas'); window.open = o; }); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
   ['the palette put away', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.app.setPalette(false)); }, 'body', async (pg) => pg.evaluate(() => BQ.app.setPalette(true))],
   ['window: the keyboard shortcuts', async (pg) => { await pg.evaluate(() => BQ.keys.help()); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
+  ['window: the settings', async (pg) => { await pg.evaluate(() => BQ.app.action('settings')); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
   ['menu, with the page behind', async (pg) => { await pg.evaluate(() => document.querySelector('[data-menu=main]').click()); }, 'body'],
   ['three tabs', async (pg) => { await pg.evaluate(() => { BQ.app.newTab(BQ.examples.list()[7].build()); BQ.app.newTab(BQ.examples.list()[6].build()); }); }, 'body'],
   ['closing a tab', async (pg) => { await pg.evaluate(() => BQ.app.closeTab(BQ.app.tabIdx)); }, '#mbox', async (pg) => pg.evaluate(() => { BQ.app.closeModal(); while (BQ.app.tabs.length > 1) { BQ.app.S.model.blocks = []; BQ.app.S.model.notes = []; BQ.app.closeTab(BQ.app.tabIdx); } BQ.app.load(BQ.examples.list()[0].build()); })],

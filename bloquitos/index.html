@@ -16,8 +16,9 @@
       var mem = function () { var m = {}; return { getItem: function (k) { return k in m ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; }, key: function () { return null; }, length: 0 }; };
       try { Object.defineProperty(window, 'localStorage', { value: mem(), configurable: true }); Object.defineProperty(window, 'sessionStorage', { value: mem(), configurable: true }); } catch (e) {}
       th = (/[?&]theme=(dark|light)/.exec(location.search) || [])[1];
+      if (/[?&]dark=gray\b/.test(location.search)) h.classList.add('gray');
     } else {
-      try { th = localStorage.getItem('bq.theme'); } catch (e) {}
+      try { th = localStorage.getItem('bq.theme'); if (localStorage.getItem('bq.dark') === 'gray') h.classList.add('gray'); } catch (e) {}
     }
     if (th !== 'dark' && th !== 'light') th = 'light';
     h.classList.add(th);

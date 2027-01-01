@@ -713,25 +713,25 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       { const v = await pm.evaluate(() => { const q = (sel) => [...document.querySelectorAll('#menu ' + sel)], box = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
           const tiles = q('.mtile'), rows = q('.mgroup .mit'), all = q('button'), inside = (e) => { const r = e.getBoundingClientRect(), l = e.querySelector('.ml'); return !l || (l.scrollWidth <= l.clientWidth + 1 && l.getBoundingClientRect().bottom <= r.bottom + 0.5); };
           return { tiles: tiles.map((b) => b.dataset.act), rows: rows.map((b) => b.dataset.act), small: all.filter((b) => { const [w, h] = box(b); return w < 40 || h < 40; }).map((b) => (b.dataset.act || b.dataset.lang) + ' ' + box(b)), noicon: tiles.concat(rows).filter((b) => !b.querySelector('.mi')).length, cut: tiles.filter((b) => !inside(b)).map((b) => b.dataset.act),
-            styles: q('[role=menuitemradio]').map((b) => b.dataset.act + '=' + b.getAttribute('aria-checked') + (b.classList.contains('on') ? '!' : '')), cols: new Set(tiles.map((b) => Math.round(b.getBoundingClientRect().left))).size, langs: q('.mslangs [data-lang]').map((b) => b.dataset.lang + (b.classList.contains('on') ? '!' : '')).join(' '), label: document.getElementById('menu').getAttribute('aria-label'), old: q('.mrow, hr').length };
+            cols: new Set(tiles.map((b) => Math.round(b.getBoundingClientRect().left))).size, langs: q('.mslangs [data-lang]').map((b) => b.dataset.lang + (b.classList.contains('on') ? '!' : '')).join(' '), label: document.getElementById('menu').getAttribute('aria-label'), old: q('.mrow, hr').length };
         });
-        ok('phone menu: the nine things done once are tiles, three to a row, then the three styles of blocks', JSON.stringify(v.tiles) === JSON.stringify(['examples', 'tour', 'openfile', 'save', 'rename', 'report', 'share', 'csv', 'unditas', 'style:temporel', 'style:laplace', 'style:din']) && v.cols === 3, v.tiles);
-        ok('phone menu: what is switched on or off is a group of lines', ['toggle:names', 'toggle:values', 'toggle:units', 'player'].every((a) => v.rows.includes(a)), v.rows);
+        ok('phone menu: the nine things done once are tiles, three to a row', JSON.stringify(v.tiles) === JSON.stringify(['examples', 'tour', 'openfile', 'save', 'rename', 'report', 'share', 'csv', 'unditas']) && v.cols === 3, v.tiles);
+        ok('phone menu: what is switched on or off is a group of lines, the settings under them', ['toggle:names', 'toggle:values', 'toggle:units', 'player'].every((a) => v.rows.includes(a)) && v.rows[v.rows.length - 1] === 'settings', v.rows);
         ok('phone menu: every tile and every line has its icon, no label is cut', v.noicon === 0 && v.cut.length === 0, v);
         ok('phone menu: nothing to press is smaller than 40 px', v.small.length === 0, v.small);
-        ok('phone menu: one style is on, and says so', v.styles.filter((x) => /=true!$/.test(x)).length === 1 && v.styles.filter((x) => /=false$/.test(x)).length === 2, v.styles);
         ok('phone menu: the language (the current one marked) and the theme are in its head; nothing left of the list of the desktop', v.langs === 'en fr! es' && v.old === 0 && !!v.label, v); }
       await pm.tap('#menu [data-act="toggle:names"]'); await pm.waitForTimeout(250);
       ok('phone menu: a switch changes the setting and leaves the sheet open', await pm.evaluate(() => BQ.app.S.model.ui.names === false && document.querySelector('#menu [data-act="toggle:names"]').getAttribute('aria-checked') === 'false') && (await m()).open);
       await pm.tap('#menu [data-act="toggle:names"]'); await pm.waitForTimeout(200);
-      await pm.tap('#menu [data-act="style:laplace"]'); await pm.waitForTimeout(250);
-      ok('phone menu: so does a style of blocks', await pm.evaluate(() => BQ.app.S.model.ui.style === 'laplace' && document.querySelector('#menu [data-act="style:laplace"]').classList.contains('on')) && (await m()).open);
-      await pm.tap('#menu [data-act="style:temporel"]'); await pm.waitForTimeout(200);
       await pm.tap('#menu .mslangs [data-lang=es]'); await pm.waitForTimeout(300);
       ok('phone menu: the language changes under the finger, the sheet stays', await pm.evaluate(() => BQ.lang === 'es' && document.querySelector('#menu .mslangs .on').dataset.lang === 'es' && /Ejemplos/.test(document.querySelector('#menu [data-act=examples]').textContent)) && (await m()).sheet);
       await pm.tap('#menu .mslangs [data-lang=fr]'); await pm.waitForTimeout(250);
       await pm.tap('#menu [data-act=closemenu]'); await pm.waitForTimeout(250);
       { const v = await m(); ok('phone menu: the cross closes it, and the page is no longer dimmed', !v.open && !v.back, v); }
+      await open(); await pm.tap('#menu [data-act=settings]'); await pm.waitForTimeout(250);
+      { const v = await pm.evaluate(() => { const b = document.getElementById('mbox').getBoundingClientRect(), o = [...document.querySelectorAll('#mbox .setopt')].map((e) => { const r = e.getBoundingClientRect(), l = e.lastElementChild; return r.width >= 40 && r.height >= 40 && r.left >= b.left && r.right <= b.right && l.scrollWidth <= l.clientWidth + 1; }); return { menu: document.getElementById('menu').hidden, n: o.length, ok: o.every(Boolean), in: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }; });
+        ok('phone: the settings open from the menu, six choices a finger can press, no word cut', v.menu && v.n === 6 && v.ok && v.in, v); }
+      await pm.evaluate(() => BQ.app.closeModal());
       await open(); await pm.touchscreen.tap(195, 30); await pm.waitForTimeout(300);
       { const v = await m(); ok('phone menu: a tap beside it closes it — and does nothing else to the diagram', !v.open && !v.back && await pm.evaluate(() => JSON.stringify([BQ.app.S.model.blocks.length, BQ.app.S.sel])) === before && await pm.evaluate(() => document.getElementById('modal').hidden), v); }
       await open();
@@ -2610,24 +2610,35 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     window._nm = [ne.left, ne.right, wireX, bs.right, ng.left, ng.right, bg.left, bg.right];
     return top >= 0 && ne.left > wireX + 4 && ne.left >= bs.right && ne.bottom <= (bs.top + bs.bottom) / 2 && Math.abs((ng.left + ng.right) / 2 - (bg.left + bg.right) / 2) < 2 && ng.bottom <= bg.top + 1;
   }), await ev(() => window._nm));
-  // ---- the menu stays open when a setting is changed in it (boxes, style, language, theme); an action closes it
+  // ---- the menu stays open when a setting is changed in it (boxes, language, theme); an action closes it
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   await pg.click('[data-menu]'); await wait(250);
-  const mn = () => ev(() => { const el = document.querySelector('#menu'), q = (a) => el.querySelector(`[data-act="${a}"]`); return { open: !el.hidden, top: Math.round(el.getBoundingClientRect().top), names: q('toggle:names') && q('toggle:names').getAttribute('aria-checked'), player: q('player') && q('player').getAttribute('aria-checked'), din: q('style:din') && q('style:din').classList.contains('on'), ui: JSON.stringify([BQ.app.S.model.ui.names, BQ.app.S.lay.player, BQ.app.S.model.ui.style]), lang: BQ.lang, first: el.querySelector('.mit .ml').textContent }; });   // (the first action: on a phone the first button of the sheet is a language)
+  const mn = () => ev(() => { const el = document.querySelector('#menu'), q = (a) => el.querySelector(`[data-act="${a}"]`); return { open: !el.hidden, top: Math.round(el.getBoundingClientRect().top), names: q('toggle:names') && q('toggle:names').getAttribute('aria-checked'), player: q('player') && q('player').getAttribute('aria-checked'), ui: JSON.stringify([BQ.app.S.model.ui.names, BQ.app.S.lay.player, BQ.app.S.model.ui.style]), lang: BQ.lang, first: el.querySelector('.mit .ml').textContent }; });   // (the first action: on a phone the first button of the sheet is a language)
   const M0 = await mn();
   await pg.click('#menu [data-act="toggle:names"]'); await wait(250);
   const M1 = await mn();
   await pg.click('#menu [data-act="player"]'); await wait(250);
   const M2 = await mn();
   ok('ticking a box of the menu changes it and leaves the menu open, where it was, with its mark up to date', M0.open && M1.open && M2.open && M1.names !== M0.names && M2.player !== M0.player && M1.ui !== M0.ui && M2.ui !== M1.ui && M1.top === M0.top && M2.top === M0.top, [M0, M1, M2]);
-  await pg.click('#menu [data-act="style:din"]'); await wait(250);
-  const M3 = await mn();
   await pg.click('#menu [data-lang="es"]'); await wait(300);
   const M4 = await mn();
-  ok('so do the style of the blocks and the language (the menu is rewritten in that language)', M3.open && M3.din && M4.open && M4.lang === 'es' && M4.first !== M0.first, [M3, M4]);
+  ok('so does the language (the menu is rewritten in that language)', M4.open && M4.lang === 'es' && M4.first !== M0.first, M4);
   await pg.click('#menu [data-act="examples"]'); await wait(300);
   ok('an action (here the examples) closes it', await ev(() => document.querySelector('#menu').hidden));
-  await ev(() => { BQ.app.closeModal(); BQ.app.setLang('fr'); BQ.app.setPlayer(false); BQ.app.edit('t', (m) => { m.ui.style = 'temporel'; m.ui.names = true; }); }); await wait(200);
+  await ev(() => { BQ.app.closeModal(); BQ.app.setLang('fr'); BQ.app.setPlayer(false); BQ.app.edit('t', (m) => { m.ui.names = true; }); }); await wait(200);
+  // ---- the settings: the style of the blocks, and the theme (light, dark blue, dark grey as in unditas)
+  await pg.click('[data-menu]'); await wait(200); await pg.click('#menu [data-act="settings"]'); await wait(200);
+  const st = () => ev(() => { const c = document.documentElement.classList, v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return { open: !document.querySelector('#modal').hidden, on: [...document.querySelectorAll('#mbox .setopt.on')].map((b) => b.dataset.act + '/' + b.getAttribute('aria-checked')).join(' '), ui: BQ.app.S.model.ui.style, th: BQ.app.themeOf(), cls: c.contains('dark') !== c.contains('light'), bg: getComputedStyle(document.body).backgroundColor, plot: v('--card'), kept: [localStorage.getItem('bq.theme'), localStorage.getItem('bq.dark')].join() }; });
+  const s0 = await st(); await pg.click('#mbox [data-act="style:din"]'); await wait(200); const s1 = await st();
+  ok('the settings: a style of blocks is applied at once, marked, and the window stays', s0.open && /^style:temporel/.test(s0.on) && s1.open && s1.ui === 'din' && /^style:din\/true/.test(s1.on), [s0, s1]);
+  await pg.click('#mbox [data-act="style:temporel"]'); await wait(150); await pg.click('#mbox [data-act="theme:blue"]'); await wait(200); const s2 = await st();
+  await pg.click('#mbox [data-act="theme:gray"]'); await wait(200); const s3 = await st();
+  ok('the settings: dark blue (as before) or dark grey (the greys of unditas), kept by the browser', s2.th === 'blue' && s2.bg === 'rgb(11, 14, 21)' && s2.kept === 'dark,blue' && s3.th === 'gray' && s3.cls && s3.bg === 'rgb(30, 30, 30)' && s3.plot === '#2d2d2d' && s3.kept === 'dark,gray' && /theme:gray\/true$/.test(s3.on), [s2, s3]);
+  await pg.goto(URL + '?ex=msd'); await wait(700); const s4 = await st(); await ev(() => BQ.app.action('theme')); const s5 = await st(); await ev(() => BQ.app.action('theme')); const s6 = await st();
+  ok('… found again when the app is opened; the button of the theme goes to light and back to the dark chosen', s4.th === 'gray' && s5.th === 'light' && s5.bg === s0.bg && s6.th === 'gray', [s4, s5, s6]);
+  await ev(() => { localStorage.removeItem('bq.dark'); localStorage.setItem('bq.theme', 'dark'); }); await pg.goto(URL + '?ex=msd'); await wait(500);
+  ok('… who had the dark theme before the grey one existed keeps the blue', (await st()).th === 'blue');
+  await ev(() => { BQ.app.setTheme('light'); localStorage.removeItem('bq.dark'); });
   // ---- phone: the plots are found at once (a button on the diagram), and their signals are not behind a scrollbar
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   ok('on a phone a button « Plots » stands on the diagram, clear of the status and of the zoom buttons', await ev(() => { const b = document.querySelector('#plotsBtn'), r = b.getBoundingClientRect(), s = document.querySelector('#stat').getBoundingClientRect(), z = document.querySelector('.zoomb').getBoundingClientRect(), c = document.querySelector('.cv').getBoundingClientRect(); const apart = (p, q) => p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top; return !b.hidden && r.width > 60 && r.height >= 32 && r.right <= c.right && r.top >= c.top && /\S/.test(b.textContent) && apart(r, s) && apart(r, z) && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('#plotsBtn') === b; }));
@@ -2935,7 +2946,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       const a = await sb(); ok('the menu on a low screen: a wide scrollbar, inside it, always there', a && a.w >= 14 && a.thumb >= 32 && a.in && a.over > 0 && a.one, a);
       await pg.mouse.move(a.x, a.y); await pg.mouse.down(); await pg.mouse.move(a.x, a.y + 600, { steps: 4 }); await pg.mouse.up(); await wait(100);
       const z = await sb(); ok('… dragged to its end: the last line of the menu, which stays open', z.open && Math.abs(z.top - z.over) < 2 && Math.abs(z.end) < 2, z);
-      ok('the menu: the style of the blocks is last', await ev(() => [...document.querySelectorAll('#menu > button[data-act]')].slice(-3).every((b) => /^style:/.test(b.dataset.act)))); }
+      ok('the menu: the settings are last', await ev(() => [...document.querySelectorAll('#menu > button[data-act]')].pop().dataset.act === 'settings')); }
     await pg.keyboard.press('Escape'); await wait(100); await pg.setViewportSize(vp0);
     // a diagram from before: its signals are not in SI, and it is not said that they are
     await ev(() => { const m = BQ.examples.list().find((e) => e.id === 'reservoir').build(); m.ui.si = false; m.ui.wu = 'si'; m.blocks.find((b) => b.id === 'b1').unit = 'l/min'; BQ.app.openModel(m); }); await wait(300); await pg.click('[data-menu=main]'); await wait(100);

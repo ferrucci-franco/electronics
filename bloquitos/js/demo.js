@@ -235,7 +235,7 @@
         if (++n > 900) return no(new Error('demo: the app did not start in the frame'));
         setTimeout(look, 50);
       };
-      f.src = `index.html?demo=1&lang=${BQ.lang}&theme=${theme()}&r=${tag}`;
+      f.src = `index.html?demo=1&lang=${BQ.lang}&theme=${theme()}${document.documentElement.classList.contains('gray') ? '&dark=gray' : ''}&r=${tag}`;
       setTimeout(look, 60);
     });
   }

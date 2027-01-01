@@ -3,7 +3,7 @@
 /* the box and its ports on the diagram */
 .subin{fill:none; stroke:var(--sym); stroke-width:.9; opacity:.55}
 .subname{font:700 13.5px var(--sans); fill:var(--fg); pointer-events:none}
-.lkb rect{fill:var(--accent)} .lkb path{fill:none; stroke:var(--accent-fg); stroke-width:1.7; stroke-linecap:round}
+.lkb rect{fill:var(--fill)} .lkb path{fill:none; stroke:var(--fill-fg); stroke-width:1.7; stroke-linecap:round}
 /* the ports: an input is green, an output orange (the word inside says it too) */
 .t-inp{--pc:var(--pin); --pb:var(--pin-bg)} .t-outp{--pc:var(--pout); --pb:var(--pout-bg)}
 .t-inp .shape, .t-outp .shape{fill:var(--pb); stroke:var(--pc)} .t-inp .btxt, .t-outp .btxt{font-size:12.5px}
@@ -65,7 +65,7 @@ textarea.fld[data-subname]{resize:none; line-height:1.4; overflow:hidden}
 .palmore h4{margin:0; padding:9px 14px 3px; font-size:12px; font-weight:600; color:var(--muted)}
 .palmore button{display:flex; width:100%; justify-content:space-between; gap:24px; align-items:center; min-height:36px; padding:0 14px; border:0; background:none; color:var(--fg); font-size:14px; text-align:left}
 .palmore button span{color:var(--muted); font-size:13px} .palmore button:hover, .palmore button:focus-visible{background:var(--accent-soft)}
-.palmore button.on{background:var(--accent); color:var(--accent-fg)} .palmore button.on span{color:inherit}
+.palmore button.on{background:var(--fill); color:var(--fill-fg)} .palmore button.on span{color:inherit}
 .palmore .mman{border-top:1px solid var(--line); margin-top:6px; color:var(--accent); font-weight:600}
 
 @media (max-width:900px){

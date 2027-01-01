@@ -1727,7 +1727,7 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   - cabecera: idioma (EN/FR/ES), tema y la cruz;
   - lo que se hace una vez (ejemplos, visita, nuevo, abrir, guardar, renombrar, compartir, CSV, unditas): nueve
     fichas grandes, tres por fila, con el mismo icono y las mismas palabras que en el escritorio;
-  - el estilo de los bloques: tres fichas, una marcada;
+  - (el estilo de los bloques está en «Ajustes» desde el 1/1/2027: última línea del menú);
   - lo que se prende o apaga: un grupo de líneas con interruptor de tamaño de dedo (44 px).
   Se cierra con la cruz, tocando fuera (sin tocar el esquema) o tirándola hacia abajo por la cabecera. Un ajuste
   (interruptor, estilo, idioma, tema) deja la hoja abierta, como en el escritorio. A 390 × 700 entra entera; en una
@@ -1964,8 +1964,19 @@ Pedido de Franco: «me gustaria buscar una manera que se muestren, además, y co
 
 Franco, sobre la del menú: «es impercreptible, hacerla un poco mas gruesa, y mas oscura». Ya lo había pedido en otras pantallas. Causa: Firefox y Edge en Windows 11 dibujan la suya de 3 px y la esconden, y una página no puede evitarlo. `js/vbar.js` dibuja la barra vertical de la app (14 px, oscura, presente mientras haya algo fuera de la vista) en el menú, el panel, las ventanas, las gráficas y las listas; una zona nueva que se desplace se agrega a su lista `SEL`. El editor de texto de Parámetros y las horizontales usan la del navegador, más gruesa y oscura.
 
-El menú termina con «Estilo de los bloques» (pedido del mismo día).
+El menú termina con «Ajustes» (desde el 1/1/2027; antes, con «Estilo de los bloques»).
 
 ## Constante `eps` en las fórmulas (1/1/2027)
 
 Franco: «y no falta la constante eps?». `eps` vale 2,22·10⁻¹⁶, como `%eps` en Scilab. No es un nombre reservado: un parámetro o una señal que se llame eps (rugosidad, emisividad) tiene prioridad (`SOFT` en `js/expr.js`). En «Outil équations» un eps sin valor sigue siendo una incógnita.
+
+## Ajustes y tema oscuro gris (31/12/2026, Tahití)
+
+Franco: «poner un Settings, y llevar ahí dentro Block Style»; «el dark mode azul no me gusta, pero no quiero eliminarlo», y elegir en Settings entre el azul y «el mismo look de unditas (un gris)».
+
+- **Ventana «Ajustes»** (`settingsWindow`, `js/app.js`): última línea del menú, también en el teléfono. Cada opción lleva un dibujo, se aplica al instante y la ventana queda abierta.
+- **Estilo de los bloques**: como antes, se guarda con el esquema y se deshace.
+- **Tema**: Claro · Oscuro azul · Oscuro gris, una sola elección. Se guarda en el navegador: `bq.theme` (light, dark) y `bq.dark` (blue, gray). El botón 🌗 alterna entre el claro y el último oscuro elegido. Quien ya usaba el oscuro sigue en el azul.
+- **Gris**: clases `dark gray` en `<html>`; colores de `src/styles/base.css` de unditas (#1e1e1e, #252525, #2d2d2d; botones #1976d2 con texto blanco). Las barras de desplazamiento son más claras que las de unditas, para que se vean.
+- **CSS**: lo que se rellena con el color de acento usa `--fill` y `--fill-fg`; `--accent` queda para textos, trazos y bordes. En el claro y el azul son iguales.
+- **Pruebas**: `tests/ui.check.js` (Ajustes); pantalla «window: the settings» de `tests/layout.check.js`.

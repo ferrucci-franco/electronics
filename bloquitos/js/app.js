@@ -796,6 +796,7 @@
     wu: '<path d="M3 17.500h18M17.500 14l3.500 3.500-3.500 3.500"/><path d="M6 12V6.500M6 8.500c1-2.500 4-2.500 4 0V12M10 8.500c1-2.500 4-2.500 4 0V12"/>',
     tosi: '<path d="M4 8h13M13.500 4.500L17 8l-3.500 3.500M20 16H7M10.500 12.500L7 16l3.500 3.500"/>',
     unitfill: '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 12.2l2.7 2.600 5.3-5.3"/>',
+    settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',   // (the one of the circuit simulator)
     player: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.3v7.4l6-3.7z"/>',
     tab_rename: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
     tab_dup: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
@@ -805,7 +806,7 @@
   };
   // A little colour, one per family of commands: to find one's way (a: discover, b: the file, c: send out, d: the look,
   // e: what is shown, f: close). « Open in unditas » carries the logo of unditas itself, the one of its app.
-  const MIHUE = { examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', report: 'c', csv: 'c', 'style:temporel': 'd', 'style:laplace': 'd', 'style:din': 'd',
+  const MIHUE = { examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', report: 'c', csv: 'c', settings: 'd',
     names: 'e', values: 'e', units: 'e', wu: 'e', unitfill: 'e', tosi: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
   const mico = (k) => k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">'
     : `<svg class="mi mi-${MIHUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${MICON[k] || ''}</svg>`;
@@ -822,30 +823,27 @@
     return item('examples', t('examples')) + item('tour', t('m_tour')) + item('keys', t('m_keys')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('report', repLabel()) + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
       + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + wires + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)
-      + sep + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('')
+      + sep + item('settings', t('m_settings'))
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
   }
   /** The menu on a phone: not the list of the desktop in a corner, but a sheet that comes up from the bottom, under
    *  the thumb (asked by Franco, 27/12/2026). What is done once — a diagram, a file, an export — is a grid of large
-   *  tiles; the style of the blocks is three tiles, one of them on; what is switched on or off is a group of lines
-   *  with a switch of the size of a finger; the language and the theme are in the head, beside the cross. The same
+   *  tiles; what is switched on or off is a group of lines with a switch of the size of a finger, and under them the
+   *  settings; the language and the theme are in the head, beside the cross. The same
    *  actions, the same words and the same icons as on the desktop. */
   // (« New diagram » is not among the tiles: the ＋ beside the tabs, always in view, does it — nine tiles, three rows)
   function menuSheet(item, box, wires) {
     const m = S.model, tile = (h) => h.replace('class="mit', 'class="mit mtile');
-    const style = (k) => tile(item('style:' + k, t('style_' + k), m.ui.style === k)).replace('<button ', `<button role="menuitemradio" aria-checked="${m.ui.style === k}" `);
     return `<span class="msgrab" aria-hidden="true"></span>
       <div class="mshead"><div class="mslangs">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div><button class="msth" data-act="theme" aria-label="${esc(t('m_theme'))}">🌗</button><button class="msx" data-act="closemenu" aria-label="${esc(t('tab_close'))}">✕</button></div>
       <div class="msbody">
         <div class="mtiles">${[['examples', t('examples')], ['tour', t('m_tour')], ['openfile', t('m_open')], ['save', t('m_save')], ['rename', t('m_rename')], ['report', repLabel()], ['share', t('m_share')], ['csv', t('m_csv')], ['unditas', t('m_unditas') + '\u00a0↗']].map(([a, l]) => tile(item(a, l))).join('')}</div>
-        <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + wires + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)}</div>
-        <div class="mh">${esc(t('m_style'))}</div>
-        <div class="mtiles" role="group" aria-label="${esc(t('m_style'))}">${['temporel', 'laplace', 'din'].map(style).join('')}</div>
+        <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + wires + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player) + item('settings', t('m_settings'))}</div>
       </div>`;
   }
-  // What only changes a setting (the boxes, the style of the blocks, the theme, the language) leaves the menu open,
+  // What only changes a setting (the boxes, the theme, the language) leaves the menu open,
   // with its marks brought up to date: several can be changed in a row, and the effect is seen behind it.
-  const MENU_STAYS = (act) => /^(toggle:|style:|wu:)/.test(act) || act === 'player' || act === 'theme';
+  const MENU_STAYS = (act) => /^(toggle:|wu:)/.test(act) || act === 'player' || act === 'theme';
   function refillMenu() {
     const el = $('#menu');
     if (el.hidden || !el.querySelector('[data-act="toggle:names"]')) return;
@@ -903,6 +901,30 @@
   // (cls: « blur », what is behind is blurred and not darkened; « sheet », on a phone the window comes up from the bottom)
   app.modal = (html, cls) => { $('#mbox').innerHTML = html; $('#modal').className = 'modal' + (cls ? ' ' + cls : ''); $('#modal').hidden = false; };
   app.closeModal = () => { $('#modal').hidden = true; $('#modal').className = 'modal'; $('#mbox').innerHTML = ''; };
+  /** Light, dark blue or dark grey (the greys of unditas): one choice. The button 🌗 goes from light to the dark last
+   *  chosen and back. Kept by the browser: bq.theme (light, dark) and bq.dark (blue, gray); index.html reads them. */
+  app.themeOf = () => { const c = document.documentElement.classList; return !c.contains('dark') ? 'light' : c.contains('gray') ? 'gray' : 'blue'; };
+  app.setTheme = (k) => {
+    const c = document.documentElement.classList, dark = k !== 'light';
+    c.toggle('dark', dark); c.toggle('light', !dark); LS.set('bq.theme', dark ? 'dark' : 'light');
+    if (dark) { c.toggle('gray', k === 'gray'); LS.set('bq.dark', k); }
+    app.refresh();
+  };
+  /** The settings: the style of the blocks (of the diagram) and the theme (of the app). Each choice is applied at
+   *  once, the window stays open. */
+  function settingsWindow() {
+    const pic = (type, st) => { const b = Object.assign(BQ.blocks.create(type), { x: 0, y: 0, id: 'pal' }), g = BQ.draw.geom(b), sc = Math.min(1, 46 / g.h, 62 / g.w); return `<svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk t-${type}" aria-hidden="true">${BQ.draw.shapeSVG(b, g, st)}${BQ.draw.symbol(b, g, st)}</svg>`; };
+    // (a small screen in the colours of each theme, whatever the one in use: its bar, its diagram, a button)
+    const TH = { light: ['#fbfcff', '#ffffff', '#d9e2f1', '#2b3450', '#2f6fde'], blue: ['#0e1321', '#161e33', '#3a4870', '#a9b6d6', '#6d9cff'], gray: ['#1e1e1e', '#2d2d2d', '#5a5a5a', '#b4b4b4', '#1976d2'] };
+    const scr = ([bg, blk, line, wire, ac]) => `<svg viewBox="0 0 120 54" aria-hidden="true"><rect x="1" y="1" width="118" height="52" rx="6" fill="${bg}" stroke="${line}" stroke-width="1.5"/><path d="M2 14V7a5 5 0 0 1 5-5h106a5 5 0 0 1 5 5v7z" fill="${blk}"/><path d="M2 14h116" stroke="${line}"/><rect x="7" y="5" width="22" height="6" rx="3" fill="${ac}"/><path d="M14 34h92" stroke="${wire}" stroke-width="1.8"/><rect x="28" y="24" width="24" height="20" rx="3" fill="${blk}" stroke="${wire}" stroke-width="1.5"/><rect x="68" y="24" width="24" height="20" rx="3" fill="${blk}" stroke="${wire}" stroke-width="1.5"/></svg>`;
+    const opt = (act, label, on, p, th) => `<button type="button" role="radio" aria-checked="${on}" class="setopt${on ? ' on' : ''}" data-act="${act}"><span class="setpic${th ? ' th' : ''}">${p}</span><span>${esc(label)}</span></button>`;
+    const group = (title, opts, note) => `<section class="setg"><h3>${esc(title)}</h3><div class="setopts" role="radiogroup" aria-label="${esc(title)}">${opts}</div>${note ? `<p>${esc(note)}</p>` : ''}</section>`;
+    app.modal(`<div class="mhead"><h2>${esc(t('m_settings'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('tab_close'))}">✕</button></div>`
+      + group(t('m_style'), ['temporel', 'laplace', 'din'].map((k) => opt('style:' + k, t('style_' + k), S.model.ui.style === k, pic('integ', k) + pic('gain', k))).join(''), t('set_style_note'))
+      + group(t('set_theme'), ['light', 'blue', 'gray'].map((k) => opt('theme:' + k, t('theme_' + k), app.themeOf() === k, scr(TH[k]), true)).join('')), 'lightback');
+  }
+  // (a choice made in the window: its marks are brought up to date, and the focus stays on it)
+  const settingsAgain = (act) => { if (!$('#mbox .setopts')) return; settingsWindow(); const b = $(`#mbox [data-act="${act}"]`); if (b) b.focus({ preventScroll: true }); };
   /** The examples by topic, as in the circuit simulator: a menu of the topics (on a phone, a row that scrolls
    *  sideways), the examples of the chosen one beside it. It opens again on the topic last used. */
   function examplesWindow(id) {
@@ -1052,8 +1074,10 @@
     else if (/^report(go|dl)?$/.test(act)) BQ.report.action(act);
     else if (act === 'unditas') app.unditas();
     else if (act === 'undcsv') { app.closeModal(); app.csv(); }
-    else if (act === 'theme') { const h = document.documentElement, dark = !h.classList.contains('dark'); h.classList.toggle('dark', dark); h.classList.toggle('light', !dark); LS.set('bq.theme', dark ? 'dark' : 'light'); app.refresh(); }
-    else if (act.startsWith('style:')) app.edit(t('m_style'), () => { m.ui.style = act.slice(6); }, null, { hard: true }), app.renderPalette();
+    else if (act === 'settings') settingsWindow();
+    else if (act === 'theme') app.setTheme(app.themeOf() !== 'light' ? 'light' : LS.get('bq.dark') === 'gray' ? 'gray' : 'blue');
+    else if (act.startsWith('theme:')) { app.setTheme(act.slice(6)); settingsAgain(act); }
+    else if (act.startsWith('style:')) app.edit(t('m_style'), () => { m.ui.style = act.slice(6); }, null, { hard: true }), app.renderPalette(), settingsAgain(act);
     else if (act === 'player') app.setPlayer(!S.lay.player);
     // where the plots are a tab of the panel (phone, tablet): one button on the diagram brings them up
     else if (act === 'toggleloops') app.toggleLoops();

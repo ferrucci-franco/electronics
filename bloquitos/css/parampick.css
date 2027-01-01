@@ -4,8 +4,8 @@
 .ppb{flex:none; width:30px; padding:0; border:1px solid var(--line); border-left:0; border-radius:0 8px 8px 0; background:var(--accent-soft); color:var(--accent); display:inline-flex; align-items:center; justify-content:center}
 .ppb svg path, .ppt svg path{fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round}
 .ppt{display:inline-flex; align-items:center; gap:4px}
-.ppb[aria-expanded=true], .btn.ppt[aria-expanded=true], .btn.ppt[aria-expanded=true]:hover{background:var(--accent); color:var(--accent-fg)}
-@media (hover:hover){ .ppb:hover{background:var(--accent); color:var(--accent-fg)} }
+.ppb[aria-expanded=true], .btn.ppt[aria-expanded=true], .btn.ppt[aria-expanded=true]:hover{background:var(--fill); color:var(--fill-fg)}
+@media (hover:hover){ .ppb:hover{background:var(--fill); color:var(--fill-fg)} }
 @media (pointer:coarse){ .ppb{width:36px} }
 .ssg .ppf.ssd{grid-column:2 / 4}
 .fxbtns{display:flex; flex-wrap:wrap; gap:8px}
