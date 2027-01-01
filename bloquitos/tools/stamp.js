@@ -7,6 +7,7 @@
  *   - version.json            {"build": …, "date": …}: what a running page reads to know what is published;
  *   - index.html              <html data-build="…">: what the page is, and ?v=… after each of its own scripts
  *                             and styles, so that a new page never runs with files kept by a cache;
+ *   - plots.html              the same: the plots in a window of their own (js/plotwin.js);
  *   - sw.js                   the name of its cache, so that the offline copy follows the version.
  * The source in the repository is never stamped (data-build="" there: the check for a new version is off).
  * Everything is verified before anything is written; a page that does not look as expected is an error. */
@@ -24,9 +25,14 @@ function stamp(dir, build, date) {
   const files = []; html.replace(RE, (m, a, f) => { files.push(f); return m; });
   if (files.length < 10) throw new Error('stamp: only ' + files.length + ' scripts and styles found in index.html');
   for (const f of files) if (!fs.existsSync(path.join(dir, f))) throw new Error('stamp: index.html names ' + f + ', which is not in the folder');
+  const fPlots = path.join(dir, 'plots.html');
+  let plots = fs.readFileSync(fPlots, 'utf8');
+  if (count(plots, /<html lang="fr" data-build="">/g) !== 1) throw new Error('stamp: plots.html has no <html lang="fr" data-build=""> (already stamped?)');
+  plots.replace(RE, (m, a, f) => { if (!fs.existsSync(path.join(dir, f))) throw new Error('stamp: plots.html names ' + f + ', which is not in the folder'); return m; });
+  plots = plots.replace('<html lang="fr" data-build="">', '<html lang="fr" data-build="' + build + '">').replace(RE, (m, a, f) => a + f + '?v=' + build + '"');
   html = html.replace('<html lang="fr" data-build="">', '<html lang="fr" data-build="' + build + '">').replace(RE, (m, a, f) => a + f + '?v=' + build + '"');
   sw = sw.replace("const CACHE = 'bloquitos-dev';", "const CACHE = 'bloquitos-" + build + "';");
-  fs.writeFileSync(fIndex, html); fs.writeFileSync(fSw, sw);
+  fs.writeFileSync(fIndex, html); fs.writeFileSync(fPlots, plots); fs.writeFileSync(fSw, sw);
   fs.writeFileSync(path.join(dir, 'version.json'), JSON.stringify({ build, date: date || new Date().toISOString() }) + '\n');
   return { build, files };
 }

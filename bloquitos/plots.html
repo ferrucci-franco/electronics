@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr" data-build="">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Bloquitos</title>
+<script>
+  // The plots of Bloquitos in a window of their own (js/plotwin.js, js/plotpage.js). Everything but the plots is the
+  // app's, in the page that opened this one.
+  (function () {
+    var b = null, h = null;
+    try { b = window.opener && !window.opener.closed && window.opener.BQ; if (!(b && b.plotwin && b.plotwin.ready)) b = null; else h = window.opener.document.documentElement; } catch (e) { b = null; }
+    window.BQ_PLOTWIN = true;
+    if (b) { window.BQ = Object.create(b); document.documentElement.className = h.className; } else { window.BQ_LONE = true; window.BQ = { draw: {} }; document.documentElement.className = 'light'; }
+  })();
+</script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="plotwin">
+<div class="app docked" id="app"><div class="dock" id="dock"><div class="plots" id="plots"></div></div></div>
+<div class="lone" id="lone" hidden><div><p lang="fr">Cette fenêtre montre les tracés de Bloquitos : ouvrez-la depuis l'application.</p><p lang="en">This window shows the plots of Bloquitos: open it from the app.</p><p lang="es">Esta ventana muestra las gráficas de Bloquitos: ábrala desde la aplicación.</p><p><a href="./">Bloquitos</a></p></div></div>
+<div class="menu" id="menu" hidden></div>
+<div class="toast" id="toast"></div>
+<script src="js/vendor/plotly-basic.min.js"></script>
+<script src="js/plot-interactions.js"></script>
+<script src="js/fullscreen.js"></script>
+<script src="js/plots.js"></script>
+<script src="js/cursors.js"></script>
+<script src="js/vbar.js"></script>
+<script src="js/nozoom.js"></script>
+<script src="js/plotpage.js"></script>
+</body>
+</html>

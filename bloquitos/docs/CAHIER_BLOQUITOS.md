@@ -2178,3 +2178,23 @@ falta un botón RUN. Cada cambio, hasta mover un bloque o escribir una letra, co
 - `app.run.wait`: `''`, `'busy'` o `'stale'`; entonces `run.res` es null y `app.shown()` da el último resultado.
   CSV y PDF esperan la simulación que falta (`app.upToDate`); unditas pide simular primero (la pestaña se abre con el clic).
 - Pruebas: `window.BQ_SIM = { sync: Infinity }` deja todo en la página, para que no dependan de la máquina.
+
+## Las gráficas en otra ventana (1/1/2027)
+
+Pedido de Franco, para trabajar con dos monitores (o con el proyector en clase). Botón «Otra ventana» en la barra de las
+gráficas, entre «Agrandar» y la cruz. Las propiedades se quedan con el esquema.
+
+- **Cómo está hecho** (`plots.html`, `js/plotwin.js`, `js/plotpage.js`): la ventana nueva carga su propia copia de `plots.js`,
+  `cursors.js` y Plotly, y lee todo lo demás de la página que la abrió (`BQ = Object.create(opener.BQ)`). Hay un solo modelo y
+  un solo historial. Mientras está abierta, `BQ.plots` y `BQ.cursors` de la app **son** los de la otra ventana: quien llama a
+  `BQ.plots.render()` no se entera. No guardar `BQ.plots` en una constante.
+- El zoom, los cursores y las trayectorias agregadas van y vuelven (`plots.handover`, `plots.take`).
+- Vuelven al cerrar la ventana, con «Traer de vuelta» (allá o en la tira bajo el esquema) y con los botones de disposición.
+- Recargar cualquiera de las dos las vuelve a unir; cerrar la app cierra la ventana. Si se publicó otra versión entre tanto, la
+  ventana no se abre y la app muestra su aviso de versión nueva.
+- La animación usa la imagen de la ventana que esté a la vista (`frame` en `plots.js`): una ventana tapada no tiene imágenes.
+- No aparece en pantallas táctiles ni donde las gráficas son una pestaña del panel; desde un archivo (`file://`) no funciona
+  y lo dice. Se recuerda el tamaño y el lugar, pero Chrome no deja abrirla en otro monitor sin un permiso
+  (Window Management API), que no se pide: se arrastra.
+- Corregido de paso: una gráfica agregada con las otras ampliadas mostraba todo el tiempo, y sus números parecían ser los de las otras.
+- Pruebas: `tests/ui.check.js`, parte 6, solo en Chromium.

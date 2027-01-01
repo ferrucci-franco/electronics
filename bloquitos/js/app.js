@@ -229,11 +229,11 @@
   const PLAY = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M7 4.500v15l12.500-7.500z"/></svg>', HALT = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect fill="currentColor" x="5.500" y="5.500" width="13" height="13" rx="1.500"/></svg>';
   /** The state of the simulation beside the diagram and above the plots, and its button. all: also what depends on it there. */
   app.simUI = (all) => {
-    const q = app.simSays(), kind = q ? q.kind : '', bar = $('#simBar'), btn = $('#simBtn'), can = kind === 'stale' || (kind === 'busy' && q.done != null);
+    const q = app.simSays(), kind = q ? q.kind : '', btn = $('#simBtn'), can = kind === 'stale' || (kind === 'busy' && q.done != null);
     const face = `${kind === 'busy' ? HALT : PLAY}<span>${esc(t(kind === 'busy' ? 'sj_stop' : 'sj_run'))}</span>`, act = kind === 'busy' ? 'simstop' : 'simrun';
     const moved = btn && btn.hidden === can;
     if (btn) { btn.hidden = !can; if (btn.dataset.act !== act || !btn.firstChild || btn.dataset.l !== BQ.lang) { btn.innerHTML = face; btn.dataset.act = act; btn.dataset.l = BQ.lang; } btn.className = 'simbtn ' + kind; }
-    if (bar) {
+    for (const bar of [$('#simBar'), BQ.plotwin.el('#simBar')]) if (bar) {
       bar.hidden = !q; bar.className = 'simbar ' + kind;
       const key = act + can + BQ.lang;
       if (bar.dataset.k !== key) { bar.dataset.k = key; bar.innerHTML = `<div class="sbox"><span class="sbt"></span><button class="simbtn ${kind}" data-act="${act}"${can ? '' : ' hidden'}>${face}</button><i class="sbp"></i></div>`; }
@@ -456,7 +456,7 @@
   app.selNote = () => (S.sel.length === 1 && S.sel[0].n ? S.model.notes.find((n) => n.id === S.sel[0].n) : null);
   app.selWire = () => (S.sel.length === 1 && S.sel[0].w ? S.model.wires.find((w) => w.id === S.sel[0].w) : null);
   let toastT = 0;
-  app.toast = (msg) => { const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); };
+  app.toast = (msg) => { if (BQ.plotwin.active()) { BQ.plotwin.say(msg); return; } const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); };
   /** The algebraic loops of the diagram: those that could not be solved (refused when the diagram is read, or
    *  left without solution during the run) and those that are solved at each evaluation. */
   app.loops = () => {
@@ -501,9 +501,9 @@
     $('#tabAdd').title = t('m_new');
     document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === BQ.lang));
     document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
-    $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim', 'tree'].filter((k) => !(k === 'plots' && app.wide())).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
+    $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim', 'tree'].filter((k) => !(k === 'plots' && (app.wide() || BQ.plotwin.on()))).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
     $('#app').dataset.sheet = S.sheet;
-    { const pb = $('#plotsBtn'), show = !app.wide() && !(S.tab === 'plots' && S.sheet !== 'min'); pb.hidden = !show; pb.title = t('plots_show'); $('#app').classList.toggle('haspb', show); }
+    { const pb = $('#plotsBtn'), show = !app.wide() && !BQ.plotwin.on() && !(S.tab === 'plots' && S.sheet !== 'min'); pb.hidden = !show; pb.title = t('plots_show'); $('#app').classList.toggle('haspb', show); }
     { const [dn, up] = document.querySelectorAll('#sheetCtl button'); dn.disabled = S.sheet === 'min'; up.disabled = S.sheet === 'full'; dn.title = t('sheet_down'); up.title = t('sheet_up'); dn.setAttribute('aria-label', t('sheet_down')); up.setAttribute('aria-label', t('sheet_up')); }
     $('#app').dataset.paneltab = S.tab;
     const wide = app.wide();
@@ -511,7 +511,7 @@
     // where the plots stand and whether the panel shows: three buttons of the header, always at the same place
     const lc = $('#layCtl'), cur = S.lay.dock === 'max' ? S.lay.last : S.lay.dock;
     for (const b of lc.children) {
-      const k = b.dataset.lay, on = k === 'panel' ? !!S.lay.panel : wide && cur === k;
+      const k = b.dataset.lay, on = k === 'panel' ? !!S.lay.panel : wide && cur === k && !BQ.plotwin.on();
       b.hidden = k !== 'panel' && !wide;
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.title = k === 'panel' ? t(S.lay.panel ? 'panel_hide' : 'panel_show') : t('dock_' + k) + (on ? ' — ' + t('dock_hide_click') : '');
@@ -525,6 +525,7 @@
     BQ.subui.frame();
     { const b = $('#toolBtn'); if (b) { b.title = t('tools'); b.setAttribute('aria-label', t('tools')); } }
     { const b = $('#aiBtn'); if (b) { if (!b.firstChild) b.innerHTML = aiIcon(21); b.title = t('ai_title'); b.setAttribute('aria-label', t('ai_title')); } }
+    BQ.plotwin.sync();
   };
   /** What the strip of the palette shows: the cells of the family, or — the magnifier — the blocks that answer the
    *  text typed, of every family (js/search.js). A cell: { type, preset } or { note } for the Text block. */
@@ -592,7 +593,7 @@
    *  under it ('bottom'), to its right ('side'), over it ('max') or not at all ('off'). On the other screens
    *  the plots are a tab of the panel. */
   app.wide = () => window.innerWidth >= 1100 && window.innerHeight >= 640;
-  app.docked = () => app.wide() && S.lay.dock !== 'off';
+  app.docked = () => app.wide() && S.lay.dock !== 'off' && !BQ.plotwin.on();         // (in a window of their own: js/plotwin.js)
   app.setDock = (pos) => {
     const L = S.lay;
     if (pos === 'show') pos = L.last || 'bottom';
@@ -1184,6 +1185,7 @@
     app.renderPalette();
     app.changed({ hard: true });
     BQ.editor.fit();
+    BQ.plotwin.ready = true;
     // the very first visit: the animated guide is offered; ?tour=1 (a link for students) starts it
     const first = !app.demo && !LS.get('bq.tabs') && !LS.get('bq.model') && !arrive;
     if (q.get('tour') === '1' && !app.demo) { history.replaceState(null, '', location.pathname); setTimeout(() => BQ.demo.open(), 60); }
@@ -1227,8 +1229,10 @@
       if (a && app.action(a.dataset.act, a)) { if (inMenu) { if (MENU_STAYS(a.dataset.act)) refillMenu(); else closeMenu(); } return; }
       const dp = e.target.closest('[data-dockpos]');
       if (dp) { app.setDock(dp.dataset.dockpos); return; }
+      const pw = e.target.closest('[data-plotwin]');
+      if (pw) { BQ.plotwin[pw.dataset.plotwin](); return; }
       const lb = e.target.closest('#layCtl [data-lay]');
-      if (lb) { const k = lb.dataset.lay; if (k === 'panel') app.action('panel'); else app.setDock(S.lay.dock === k ? 'off' : k); return; }
+      if (lb) { const k = lb.dataset.lay; if (k === 'panel') app.action('panel'); else if (BQ.plotwin.on()) BQ.plotwin.back(k); else app.setDock(S.lay.dock === k ? 'off' : k); return; }
       if (!inMenu) closeMenu();
       if (e.target.id === 'modal') app.closeModal();
     });

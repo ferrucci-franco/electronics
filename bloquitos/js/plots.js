@@ -52,6 +52,7 @@
       P0().sigs = cur; P0().manual = true;
     });
     const tab0 = s.plotTab; s.plotTab = 'time';
+    if (BQ.plotwin && BQ.plotwin.on()) { plots.render(true); if (keep) BQ.plotwin.focus(); return; }
     if (A.wide()) { if (s.lay.dock === 'off') A.setDock('show'); else if (tab0 !== 'time') A.refresh(); }
     else if (s.tab !== 'plots') { s.tab = 'plots'; A.refresh(); }
   };
@@ -82,9 +83,12 @@
   // ---------------------------------------------------------------------------------------------------
   // Frame
   // ---------------------------------------------------------------------------------------------------
+  // the right end of the bar: larger, in another window (js/plotwin.js), put away; in that window, full screen and back
+  const DOCK = root.BQ_PLOTWIN ? '<button id="fsBtn"></button><button data-plotwin="back" data-tt="pw_back_tip"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 5H4.500v14.500H19V14M17.500 12.500h-6V6.500M11.500 12.500l8-8"/></svg><span class="pwl" data-t="pw_back"></span></button>'
+    : '<button data-dockpos="max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19.500 4.500l-6 6M4.500 19.500l6-6"/></svg></button><button data-plotwin="open" data-tt="pw_open_tip"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 5H4.500v14.500H19V14M13.500 4.500h6V10.500M19.500 4.500l-8 8"/></svg><span class="pwl" data-t="pw_open"></span></button><button data-dockpos="off"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>';
   plots.init = () => {
     host = $('#plots');
-    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><button class="chip curbtn" id="curBtn" data-tt="cur_tip" hidden><b class="ab" aria-hidden="true">A|B</b><span class="lg" data-t="cur_btn"></span></button><label class="animck" data-tt="pl_anim_tip"><input type="checkbox" id="plOn"><span class="lg" data-t="pl_anim"></span><span class="sm" aria-hidden="true">▶</span></label><div class="dockctl" id="dockCtl"><button data-dockpos="max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19.500 4.500l-6 6M4.500 19.500l6-6"/></svg></button><button data-dockpos="off"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div></div>
+    host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><button class="chip curbtn" id="curBtn" data-tt="cur_tip" hidden><b class="ab" aria-hidden="true">A|B</b><span class="lg" data-t="cur_btn"></span></button><label class="animck" data-tt="pl_anim_tip"><input type="checkbox" id="plOn"><span class="lg" data-t="pl_anim"></span><span class="sm" aria-hidden="true">▶</span></label><div class="dockctl" id="dockCtl">${DOCK}</div></div>
       <div class="simbar" id="simBar" role="status" hidden></div>
       <div class="pviews">
         <div class="curbox" id="curBox" hidden></div>
@@ -255,7 +259,17 @@
     raf = requestAnimationFrame(() => { raf = 0; drawNow(); });
   };
   plots.resize = () => { if (!host) return; plots.render(true); };
-  function resetView(gd) { if (gd) gd._bqFit = null; }
+  function resetView(gd) { if (gd) gd._bqFit = gd._bqKeep = null; }
+  /** What the reader set on the plots and that is not in the diagram: the zoom of each one, the trajectories added. It goes
+   *  with them to another window and back (js/plotwin.js). */
+  plots.handover = () => ({
+    views: [...gT, gP].map((gd) => { const f = gd._bqFit, fl = gd._fullLayout; return gd._bqKeep || (f && fl && fl.xaxis && fl.yaxis ? { fit: f, x: fl.xaxis.range, y: fl.yaxis.range } : null); }),
+    extra, kx: drawn.kx, km: drawn.km,
+  });
+  plots.take = (q) => {
+    [...gT, gP].forEach((gd, i) => { resetView(gd); gd._bqKeep = (q && q.views[i]) || null; });
+    extra = (q && q.extra) || []; extraRes = []; extraRun = null; drawn.kx = q ? q.kx : undefined; drawn.km = q ? q.km : undefined;
+  };
   /** Two fingers spread on a trackpad arrive as Ctrl + wheel, which the browser takes for a zoom of the whole
    *  page: over a plot they zoom that plot, about the pointer (the time plots follow each other in x). */
   function pinchZoom(gd) {
@@ -276,8 +290,12 @@
   const same = (a, b) => a && b && Math.abs(a[0] - b[0]) <= 1e-9 * (1 + Math.abs(b[0]) + Math.abs(b[1])) && Math.abs(a[1] - b[1]) <= 1e-9 * (1 + Math.abs(b[0]) + Math.abs(b[1]));
   /** Keep the view the reader zoomed to: the new layout takes the current ranges when they are not the last fit. */
   function keepView(gd, lay, fit) {
-    const prev = gd._bqFit, fl = gd._fullLayout;
-    if (prev && fl && fl.xaxis && fl.yaxis && fl.xaxis.type === (lay.xaxis.type || 'linear')) {
+    const prev = gd._bqFit, fl = gd._fullLayout, was = gd._bqKeep;
+    gd._bqKeep = null;
+    if (was) {                                                                 // (the view the same plot had in the other window)
+      if (!same(was.x, was.fit.x)) lay.xaxis.range = was.x;
+      if (!same(was.y, was.fit.y)) lay.yaxis.range = was.y;
+    } else if (prev && fl && fl.xaxis && fl.yaxis && fl.xaxis.type === (lay.xaxis.type || 'linear')) {
       if (!same(fl.xaxis.range, prev.x)) lay.xaxis.range = fl.xaxis.range.slice();
       if (!same(fl.yaxis.range, prev.y)) lay.yaxis.range = fl.yaxis.range.slice();
     }
@@ -377,9 +395,10 @@
       lay.yaxis.title = axTitle(g.sigs.length === 1 ? label(g.sigs[0]) : g.unit ? '[' + g.unit + ']' : '', th);
       lay.shapes = [cursor(s.t * kx, th, s.t < te - 1e-9 || s.playing)];
       lay.legend = legend(xr, yr, corner, false, th, cell);
-      if (kxChanged) gd._bqFit = null;                       // (another axis: a zoom kept from the old one would mean nothing)
+      if (kxChanged) resetView(gd);                       // (another axis: a zoom kept from the old one would mean nothing)
       lay.showlegend = g.sigs.length > 1 || !!runs;
       keepView(gd, lay, { x: xr, y: yr });
+      if (gi) lay.xaxis.range = gT[0]._fullLayout.xaxis.range.slice();               // (one time axis for all: a plot added while the others are zoomed is zoomed as they are)
       root.Plotly.react(gd, data, lay, CFG);
       if (!piT) { piT = root.PlotInteractions.install([gd], { linkX: true, texts, claim: (g2, e) => BQ.cursors.claim(g2, e) }); gd._bqIn = true; hookClick(gd); }
       else if (!gd._bqIn) { piT.add(gd); gd._bqIn = true; hookClick(gd); }
@@ -542,20 +561,26 @@
     if (!light || now - lastTick > 70) { lastTick = now; BQ.editor.render(); if (s.tab === 'bloc') BQ.panel.render({ soft: true }); }
   }
   plots.setT = setT;
+  /** The next image of this window or of the one of the diagram, whichever comes first: a window that is covered has none,
+   *  and the animation goes on in the other. */
+  function frame(f) {
+    const ws = [root]; try { if (root.BQ_PLOTWIN && !root.opener.closed) ws.push(root.opener); } catch (e) { /* this one alone */ }
+    const ids = ws.map((w, i) => w.requestAnimationFrame(() => { ws.forEach((q, k) => { if (k !== i) q.cancelAnimationFrame(ids[k]); }); f(); }));
+  }
   function play() {
     const s = S(), te = tEnd();
     if (s.t >= te - 1e-9) s.t = 0;
     s.playing = true; playT0 = performance.now();
     renderPlayer();
-    const step = (now) => {
+    const step = () => {
       if (!s.playing) return;
-      const dt = (now - playT0) / 1000; playT0 = now;
+      const now = performance.now(), dt = (now - playT0) / 1000; playT0 = now;
       const nt = s.t + dt * te / 8 * (s.speed || 1);
       if (nt >= te) { s.playing = false; setT(te); plots.render(true); return; }
       setT(nt, true);
-      requestAnimationFrame(step);
+      frame(step);
     };
-    requestAnimationFrame(step);
+    frame(step);
   }
   function stop() { const s = S(); if (s.playing) { s.playing = false; renderPlayer(); BQ.editor.render(); if (tab() === 'phase') plots.render(true); } }
   plots.stop = stop;

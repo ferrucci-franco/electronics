@@ -124,6 +124,14 @@ button:disabled{opacity:.4; cursor:default}
 .dockctl svg rect, .dockctl svg path{fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
 .dockctl svg rect.f{fill:currentColor; stroke:none; opacity:.42}
 @media (hover:hover){ .dockctl button:hover{color:var(--accent)} }
+/* the plots in a window of their own (js/plotwin.js): the button, with its words when there is room; the line that says so
+   under the diagram; and that window (plots.html), all of it the plots */
+.dockctl button[data-plotwin]{width:auto; min-width:30px; gap:5px; padding:0 5px; font-size:12.5px; white-space:nowrap} .dockctl .pwl{display:none}
+@container (min-width:900px){ .dockctl .pwl{display:inline} .dockctl button[data-plotwin]{padding:0 9px 0 7px} }
+@media not all and (hover:hover) and (pointer:fine){ .dockctl button[data-plotwin=open]{display:none} }
+.outbar{flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 14px; padding:5px 12px; background:var(--accent-soft); border-top:1px solid var(--line); font-size:13px; line-height:1.3}
+.plotwin .dock{flex:1 1 auto; height:auto; min-height:0; border-top:0} .plotwin .dockctl .pwl{display:inline} .plotwin .dockctl button[data-plotwin]{padding:0 9px 0 7px}
+.lone{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; text-align:center; background:var(--bg)}
 /* header: where the plots stand, whether the panel shows. Each button is a small picture of the window: the
    part it stands for is a patch of its colour: full when it shows, pale when it is put away. */
 .layctl{flex:none; display:inline-flex; gap:4px}

@@ -6,7 +6,7 @@ const { stamp } = require('../tools/stamp.js'), U = require('../js/update.js');
 const ROOT = path.join(__dirname, '..');
 let n = 0, bad = 0;
 const ok = (name, cond, info) => { n++; if (!cond) { bad++; console.log('FAIL ' + name + (info !== undefined ? '  ' + JSON.stringify(info) : '')); } };
-const copy = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bq-stamp-')); for (const f of ['index.html', 'sw.js', 'css', 'js']) fs.cpSync(path.join(ROOT, f), path.join(d, f), { recursive: true }); return d; };
+const copy = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bq-stamp-')); for (const f of ['index.html', 'plots.html', 'sw.js', 'css', 'js']) fs.cpSync(path.join(ROOT, f), path.join(d, f), { recursive: true }); return d; };
 const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
 
 // ---- the source is not stamped: the check is off there
@@ -17,10 +17,12 @@ const scripts = [...src.matchAll(/<script src="(js\/[^"]+)"/g)].map((m) => m[1])
 ok('the page loads update.js last', scripts[scripts.length - 1] === 'js/update.js', scripts.slice(-2));
 const cached = [...swSrc.matchAll(/'((?:js|css)\/[^']+)'/g)].map((m) => m[1]);
 ok('every script and style of the page is in the offline copy', scripts.concat(styles).every((f) => cached.includes(f)), scripts.concat(styles).filter((f) => !cached.includes(f)));
+{ const own = [...read(ROOT, 'plots.html').matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)].map((m) => m[1]); ok('the window of the plots: its page and its files too', own.length > 7 && swSrc.includes("'plots.html'") && own.every((f) => cached.includes(f)), own.filter((f) => !cached.includes(f))); }
 ok('version.json is never kept by the service worker', /version\\\.json/.test(swSrc));
 
 // ---- stamping a copy
 const d = copy(), r = stamp(d, 'abc1234', '2026-12-23T00:00:00Z'), html = read(d, 'index.html');
+{ const w = read(d, 'plots.html'); ok('the window of the plots carries the same version, and so do its files', w.includes('data-build="abc1234"') && w.includes('js/plots.js?v=abc1234"') && !/(src|href)="(js|css)\/[^"?]+"/.test(w)); }
 ok('the page says which version it is', /<html lang="fr" data-build="abc1234">/.test(html));
 ok('each of its scripts and styles is named with that version', scripts.concat(styles).every((f) => html.includes('"' + f + '?v=abc1234"')) && r.files.length === scripts.length + styles.length, r.files.length);
 ok('nothing from elsewhere is touched (counter, icons)', html.includes('src="//gc.zgo.at/count.js"') && html.includes('href="icon.svg"'));

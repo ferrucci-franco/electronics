@@ -42,7 +42,7 @@
     root.classList.toggle('dock-max', docked && s.lay.dock === 'max');
     const dock = document.getElementById('dock');
     if (docked) { if (plots.parentNode !== dock) dock.appendChild(plots); plots.hidden = false; }
-    if (s.tab === 'plots' && wide) s.tab = 'bloc';
+    if (s.tab === 'plots' && (wide || BQ.plotwin.on())) s.tab = 'bloc';
     if (s.tab === 'plots') {
       if (plots.parentNode !== body) { body.innerHTML = ''; body.appendChild(plots); }
       plots.hidden = false; body.dataset.tab = 'plots';

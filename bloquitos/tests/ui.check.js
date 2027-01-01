@@ -2020,6 +2020,52 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.goto(URL + '?lang=es'); await wait(700); ok('equations: the sheet is there after the page is loaded again', await ev(() => { const q = BQ.app.S.root.eq; return q && q.sheets.length === 3 && q.sheets[2].text === 'k*2 = 10 [N/m]'; }));
     ok('equations: a file with a bad sheet opens', await ev(() => { const g = (q) => BQ.app.normalize(Object.assign(BQ.app.blank(), { eq: q })).eq; return g(5) === undefined && g({ text: 3 }) === undefined && g({ sheets: 'x' }) === undefined && g({ sheets: [null, { text: 4 }, { text: 'x = 1', no: -3, name: 7, start: { '<b>': 1, x: {} } }], at: 9 }).sheets.length === 1 && Object.keys(g({ sheets: [{ text: 'x = 1', start: { '<b>': 1, x: {} } }] }).sheets[0].start).length === 0; })); }
   ok('equations: a diagram saved with one sheet, and others kept, opens with all of them; the values it took from Paramètres are written in it', await ev(() => { const q = BQ.app.normalize(Object.assign(BQ.app.blank(), { params: 'k = 40 [N/m]\nm = 2 [kg]\nw = sqrt(k/m)', eq: { text: 'w*y = k + m2', free: ['m'], start: { y: 2 }, kept: [{ text: 'x = 2*m' }, { text: '' }, { text: 'm*2 = 8 [kg]', free: ['m'] }] } })).eq; return q.sheets.map((s) => s.text).join('|') === 'k = 40 [N/m]\nw = 4.472135955 [s⁻¹]\nw*y = k + m2|m = 2 [kg]\nx = 2*m|m*2 = 8 [kg]' && q.sheets.map((s) => s.no).join() === '1,2,3' && q.sheets[0].start.y === '2' && JSON.stringify(BQ.eqtool.clean(q, 'k = 1')) === JSON.stringify(q) ? 1 : 0; }) === 1, await ev(() => BQ.app.normalize(Object.assign(BQ.app.blank(), { params: 'k = 40 [N/m]\nm = 2 [kg]\nw = sqrt(k/m)', eq: { text: 'w*y = k + m2', kept: [{ text: 'x = 2*m' }] } })).eq));
+  // ---- the plots in a window of their own (js/plotwin.js): a page beside the app, with the app's diagram
+  { const cw = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+    await cw.addInitScript(() => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });
+    await cw.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    cw.on('page', (p) => p.on('pageerror', (e) => errors.push('plot window: ' + e.message)));
+    const P = await cw.newPage(); await P.goto(URL + '?ex=msd&lang=en'); await P.waitForFunction(() => BQ.plotwin.ready && document.getElementById('gT0')._fullLayout);
+    const open = async () => { const [w] = await Promise.all([cw.waitForEvent('page'), P.click('#dockCtl [data-plotwin=open]')]); await w.waitForFunction(() => window.BQ_PAGE && BQ.plotwin.on() && document.getElementById('gT0')._fullLayout); await w.waitForTimeout(250); return w; };
+    const range = (p) => p.evaluate(() => [0, 1].map((i) => document.getElementById('gT' + i)._fullLayout.xaxis.range.map((v) => +v.toFixed(6)).join()).join(' ')), home = () => P.evaluate(() => [BQ.plotwin.on(), BQ.app.docked(), document.getElementById('outBar').hidden, document.getElementById('plots').offsetHeight > 100].join());
+    ok('plot window: its button is between « enlarge » and the cross', await P.evaluate(() => [...document.querySelectorAll('#dockCtl button')].map((b) => b.dataset.dockpos || b.dataset.plotwin).join()) === 'max,open,off');
+    await P.evaluate(() => { Plotly.relayout('gT0', { 'xaxis.range[0]': 2, 'xaxis.range[1]': 6 }); BQ.cursors.toggle(true); }); await P.waitForTimeout(250);
+    let w = await open();
+    ok('plot window: the plots are there, with the zoom and the cursors; here, a line says so and the diagram has the room', await range(w) === '2,6 2,6' && await w.evaluate(() => BQ.cursors.state.on && BQ.cursors.state.a === 3 && !document.getElementById('curBox').hidden) && await home() === 'true,false,false,false', [await range(w), await home()]);
+    ok('plot window: every text, in the language of the app', await w.evaluate(() => /^Plots/.test(document.title) && [...document.querySelectorAll('[data-t]')].every((e) => e.textContent) && document.querySelector('[data-plotwin=back]').title !== ''));
+    { const g = await w.evaluate(() => { const gd = document.getElementById('gT0'), r = gd.getBoundingClientRect(), z = gd._fullLayout._size, h = gd._bqHandles[0]; return { h: [r.left + h.x, r.top + h.y], a: [r.left + z.l, r.top + z.t, z.w, z.h] }; });
+      await w.mouse.move(...g.h); await w.mouse.down(); await w.mouse.move(g.h[0] + 60, g.h[1], { steps: 4 }); await w.mouse.up();
+      const c = await w.evaluate(() => BQ.cursors.state.a), at = (x, y) => [g.a[0] + x * g.a[2], g.a[1] + y * g.a[3]];
+      await w.mouse.move(...at(0.55, 0.4)); await w.mouse.down(); await w.mouse.move(...at(0.8, 0.41), { steps: 5 }); await w.mouse.up(); await w.waitForTimeout(350);
+      const r = (await range(w)).split(' '), x = r[0].split(',').map(Number);
+      ok('plot window: a cursor dragged, a zoom drawn with the mouse, which the other plot follows', c > 3.05 && Math.abs(x[0] - 4.2) < 0.05 && Math.abs(x[1] - 5.2) < 0.05 && r[0] === r[1], [c, r]); }
+    const end = () => w.evaluate(() => { const y = document.getElementById('gT0').data[0].y; return y[y.length - 1]; }), e0 = await end();
+    await P.evaluate(() => { const A = BQ.app, s = A.S.model.blocks.find((b) => b.type === 'src'); A.edit('test', () => { for (const k of ['A', 'b', 'after', 'C']) if (k in s.p) s.p[k] = '33'; }); }); await w.waitForTimeout(250);
+    const e1 = await end(); await w.bringToFront(); await w.keyboard.press('Control+z'); await w.waitForTimeout(250); const e2 = await end(); await w.keyboard.press('Control+y'); await w.waitForTimeout(250);
+    ok('plot window: a value changed in the diagram changes the curve; Ctrl + Z and Ctrl + Y from there', Math.abs(e1 - e0) > 0.1 && e2 === e0 && await end() === e1 && await w.evaluate(() => document.getElementById('toast').classList.contains('on')), [e0, e1, e2]);
+    await w.click('[data-addsig]'); await w.click('#menu [data-sig]:not(.on)'); await w.waitForTimeout(350);
+    ok('plot window: a signal added; its plot has the time axis of the others', await w.evaluate(() => [0, 1, 2].map((i) => document.getElementById('gT' + i)._fullLayout.xaxis.range.map((v) => v.toFixed(6)).join()).every((r, i, a) => r === a[0])) && await P.evaluate(() => BQ.app.S.root.plots[0].sigs.length) === 3);
+    await w.keyboard.press('Escape'); await w.click('label.animck'); await w.click('#plPlay'); await w.waitForTimeout(300);
+    const T = () => P.evaluate(() => BQ.app.S.t), t1 = await T(); await P.bringToFront(); await P.waitForTimeout(300); const t2 = await T(); await P.waitForTimeout(300);
+    ok('plot window: the animation moves the diagram, whichever window is in front', t1 > 0 && t2 > t1 && await T() > t2, [t1, t2]);
+    await P.evaluate(() => BQ.app.setTheme('gray')); ok('plot window: it follows the theme', await w.evaluate(() => document.documentElement.classList.contains('gray')));
+    await P.reload(); await P.waitForFunction(() => window.BQ && BQ.plotwin && BQ.plotwin.on(), null, { timeout: 8000 }); ok('plot window: the app reloaded finds its window again', cw.pages().length === 2);
+    await w.waitForFunction(() => window.BQ_PAGE && document.getElementById('gT0')._fullLayout); await P.setViewportSize({ width: 820, height: 900 }); await P.waitForTimeout(200);
+    ok('plot window: the app made narrow has no tab for the plots', await P.evaluate(() => !document.querySelector('#tabs [data-tab=plots]') && document.getElementById('plotsBtn').hidden)); await P.setViewportSize({ width: 1440, height: 900 });
+    await w.evaluate(() => { Plotly.relayout('gT0', { 'xaxis.range[0]': 1, 'xaxis.range[1]': 3 }); }); await w.waitForTimeout(200); await w.close({ runBeforeUnload: true }); await P.waitForTimeout(700);
+    ok('plot window: closed, the plots are back in their place, with the zoom they had', await home() === 'false,true,true,true' && await range(P) === '1,3 1,3', [await home(), await range(P)]);
+    w = await open(); await w.click('[data-plotwin=back]'); await P.waitForTimeout(400); ok('plot window: « Bring back »', await home() === 'false,true,true,true' && cw.pages().length === 1);
+    w = await open(); await P.click('#outBar [data-plotwin=back]'); await P.waitForTimeout(400); ok('… from the line under the diagram too', await home() === 'false,true,true,true' && cw.pages().length === 1);
+    w = await open(); await P.click('#layCtl [data-lay=side]'); await P.waitForTimeout(400); ok('… and from the buttons of the header, where they say', await home() === 'false,true,true,true' && await P.evaluate(() => BQ.app.S.lay.dock) === 'side');
+    await P.evaluate(() => { const o = window.open; window.open = () => null; BQ.plotwin.open(); window.open = o; }); ok('plot window: blocked by the browser, it is said', /pop-ups/.test(await P.textContent('#toast')));
+    // a simulation that waits for « Simulate »: said there, and started from there
+    w = await open(); await P.evaluate(() => { BQ.simjob.limits.sync = 0; BQ.simjob.limits.manual = -1; const A = BQ.app, s = A.S.model.blocks.find((b) => b.type === 'src'); A.edit('test', () => { for (const k of ['A', 'b', 'after', 'C']) if (k in s.p) s.p[k] = '44'; }); }); await w.waitForTimeout(200);
+    const said = await w.evaluate(() => { const b = document.querySelector('#simBar [data-act=simrun]'); return !!b && b.offsetParent !== null && document.getElementById('plots').classList.contains('stale'); }); if (said) await w.click('#simBar [data-act=simrun]');
+    await P.waitForFunction(() => !BQ.app.run.wait, null, { timeout: 5000 }).catch(() => {}); await w.waitForTimeout(200);
+    ok('plot window: « Simulate » is there too', said && await w.evaluate(() => document.getElementById('simBar').hidden && !document.getElementById('plots').classList.contains('stale')), said);
+    await P.close(); await new Promise((r) => setTimeout(r, 900)); ok('plot window: it closes with the app', cw.pages().length === 0, cw.pages().length);
+    await cw.close();
+  }
   }
   if (part(7)) {   // ======== part 7 of 9
   // ---- subsystems (js/sub.js, js/subui.js): group, enter, link, copy into another tab, open out, a library, an update and the way back
