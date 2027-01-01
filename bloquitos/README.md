@@ -5,7 +5,7 @@ physiques» (L2 SPI, UPF). La misma app en teléfono, tableta y computadora, sin
 https://ferrucci-lab.com/bloquitos/
 
 Se arma un esquema con la paleta, se definen los parámetros con nombre y unidad, y la simulación se rehace
-sola con cada cambio: curvas en el tiempo, plano de fase animado, barrido de un parámetro.
+sola con cada cambio (si tarda mucho, con el botón «Simular»): curvas en el tiempo, plano de fase animado, barrido de un parámetro.
 
 - Especificación y estado de la v1: [`docs/CAHIER_BLOQUITOS.md`](docs/CAHIER_BLOQUITOS.md) (el §16 dice qué
   está hecho, qué falta y qué cambió). Los mockups aprobados están en `docs/`.
@@ -27,6 +27,8 @@ los tests.
 | `js/weather.js` | Fuentes especiales: temperatura exterior, irradiancia, producción PV, viento, producción eólica y demanda eléctrica de un sitio, como funciones del instante. Son los modelos del generador de datos de unditas (`timeseries-explorer/src/generator/energy/`), con los mismos números bit a bit (`tests/weather.test.js`) |
 | `js/envwin.js` | La ventana donde se configura una fuente especial (magnitud, ciudad o latitud, fecha de inicio, tamaño de la instalación, vista previa en días, duración de la simulación) y lo que muestra de ella la pestaña Bloc |
 | `js/engine.js` | Compilación del esquema, integración (Dormand–Prince 5(4), Radau IIA 5 para sistemas rígidos, RK4, Euler) con eventos, linealización, medidas |
+| `js/simrun.js` | Una simulación completa, sin pantalla: preparar el esquema, la clave que dice si el cálculo es el mismo (`keyOf`), y las corridas. Lo usan la página y el worker |
+| `js/simjob.js`, `js/simworker.js` | Cuándo y dónde se simula: resultado ya calculado, en la página si es corta, en un Web Worker si no, y a pedido (botón «Simular») si la última tardó más de medio segundo |
 | `js/eig.js` | Valores propios (tomado de `circuit-simulator/js/transient.js`) |
 | `js/i18n.js` | Textos FR · EN · ES y formato de los números |
 | `js/router.js` | Trazado que rodea los bloques, cuando el camino normal de un cable pasaría por debajo de uno |
@@ -90,6 +92,7 @@ node tests/wirelab.test.js      # unidades en los cables: qué dice cada señal 
 node tests/sub.test.js          # subsistemas: mismas curvas con cajas y sin ellas, enlaces, biblioteca contra cálculos a mano, actualizar y volver atrás
 node tests/pid.test.js          # cajas PID: contra soluciones exactas y contra la recurrencia, Ki Kd o Ti Td, límites y anti-windup, unidades
 node tests/xcos.test.js         # limitador de velocidad, juego, cuantificador y señal desde un archivo
+node tests/simrun.test.js       # qué cambio obliga a simular de nuevo y cuál no; una corrida que se abandona
 node tests/reader.test.js       # esquema escrito fuera de la app: lo que se completa, lo que se deja de lado y se dice; tools/check.js
 node tests/llms.test.js         # la guía para IA: al día con el código, todos los bloques, sus ejemplos aceptados
 node tests/stamp.test.js        # versión escrita en la copia publicada, decisión del aviso de versión nueva

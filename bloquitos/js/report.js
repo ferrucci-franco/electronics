@@ -440,6 +440,7 @@
       let pages = [], fig = 0;
       for (let i = 0; i < list.length; i++) {               // (each diagram is shown in turn: its curves are those of the app)
         A.switchTab(list[i]);
+        await A.upToDate();                                  // (a simulation that takes long: its curves are waited for)
         const L = await report.links().catch(() => ({}));
         pages = report.build(Object.assign(L, { more: i > 0, parts: list.length, head: i === 0 ? o.head : null, ans: i === list.length - 1 ? o.ans : '', over: o.head && o.head.title, fig }));
         fig = pages.fig;

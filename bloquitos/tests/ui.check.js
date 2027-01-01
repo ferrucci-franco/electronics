@@ -30,6 +30,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const URL = 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+  // (every simulation in the page and at once, however slow the machine: what a long one does has its own checks, part 8)
+  { const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { window.BQ_SIM = window.BQ_SIM || { sync: Infinity }; }); return c; }; }
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
   await ctx.addInitScript(() => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });      // (the offer of the first visit has its own checks, further on)
   const pg = await ctx.newPage(), errors = [];
@@ -2650,6 +2652,44 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await touch('touchEnd'); await p3.waitForTimeout(250);
     ok('held and lifted, nothing is left behind; held on a block, no rectangle is armed', R3.sel === 0 && !R3.ring && !onBlock, [R3, onBlock]);
     await c3.close();
+  }
+  // ---- a simulation that takes long (js/simjob.js): beside the page, with a button. The limits are lowered, so that a short model does for a long one
+  {
+    const nap = (f) => pl.waitForFunction(f, null, { timeout: 30000 });
+    const cl = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }), pl = await cl.newPage(), el = [];
+    await cl.addInitScript(() => { window.BQ_SIM = { sync: 20, manual: 60, show: 0 }; try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });
+    pl.on('pageerror', (e) => el.push(e.message)); await pl.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await pl.goto(URL); await pl.waitForTimeout(500);
+    // a loop switched 2000 times a second, for 1.5 s: about a second of computation
+    const M = { app: 'bloquitos', v: 1, name: 'long', nid: 99, params: 'k = 50 [1/s]', ui: { si: true }, sim: { tEnd: '1.5' }, plots: [{ id: 'p1', type: 'time', sigs: ['y:0'] }],
+      blocks: [{ id: 'r', type: 'src', x: 40, y: 80, name: 'r', p: { kind: 'creneau', low: '0', high: '1', T: '5e-4', r: '50', t0: '0' } }, { id: 's', type: 'sum', x: 160, y: 80, pos: [180, 270], p: { signs: '+-' } }, { id: 'g', type: 'gain', x: 260, y: 80, p: { k: 'k' } }, { id: 'y', type: 'integ', x: 370, y: 80, name: 'y', p: { x0: '0' } }, { id: 'a', type: 'abs', x: 500, y: 80, name: 'a', p: {} }],
+      wires: [['r', 's', 0], ['s', 'g', 0], ['g', 'y', 0], ['y', 's', 1], ['y', 'a', 0]].map(([a, b, i], n) => ({ id: 'w' + n, from: [a, 0], to: [b, i] })) };
+    const st = () => pl.evaluate(() => ({ w: BQ.app.run.wait, pill: document.querySelector('#stat').textContent, btn: document.querySelector('#simBtn').hidden ? '' : document.querySelector('#simBtn').textContent, bar: !document.querySelector('#simBar').hidden, old: document.querySelector('#diag').classList.contains('old'), stale: document.querySelector('#plots').classList.contains('stale') }));
+    const edit = (f) => pl.evaluate((f) => { const t0 = performance.now(); BQ.app.edit('t', new Function('m', f)); return performance.now() - t0; }, f);
+    await pl.evaluate((m) => { BQ.app.setLang('en'); BQ.app.open(JSON.stringify(m)); }, M);
+    await nap(() => BQ.app.run.wait === 'busy' && !document.querySelector('#simBtn').hidden); let s0 = await st();
+    ok('a long simulation: it runs beside the page, which says so, with a button to stop it', s0.w === 'busy' && /^Simulating… \d+ %$/.test(s0.pill) && s0.btn === 'Stop' && s0.bar, s0);
+    await nap(() => !BQ.app.run.wait); s0 = await st();
+    ok('… then its curves are shown, and there is no button any more', s0.pill === 'Simulation up to date' && !s0.btn && !s0.bar && !s0.stale && await pl.evaluate(() => { const r = BQ.app.run; return r.res.t.length > 2000 && r.ms > 60 && r.sys.signals.length === 5 && document.querySelector('#gT0').data[0].x.length > 1000; }), s0);
+    ok('… the same numbers as in the page', await pl.evaluate(() => { const o = BQ.simrun.compute(BQ.simrun.prepare(BQ.app.S.root))[0].res; return JSON.stringify(o.Y) === JSON.stringify(BQ.app.run.res.Y); }));
+    for (const [what, f] of [['a block moved', 'm.blocks[0].y += 20'], ['a signal plotted', "m.plots[0].sigs.push('r:0')"], ['a signal renamed', "m.blocks[3].name = 'z'"], ['a comment', "m.params += '  % gain'"]]) { await edit(f); ok('… nothing to compute again: ' + what, (await st()).w === ''); }
+    await edit("m.params = m.params.replace('50', '60')"); await nap(() => document.querySelector('#plots').classList.contains('stale')); s0 = await st();      // (the plots are drawn at the next frame)
+    ok('a change that matters: nothing runs by itself, the curves stay and are said to be old, and « Simulate » is there', s0.w === 'stale' && s0.pill === 'Curves from before the last change' && s0.btn === 'Simulate' && s0.bar && s0.old && s0.stale, s0);
+    await edit("m.blocks.push(Object.assign(BQ.blocks.create('gain', { k: '2' }), { id: 'n', x: 500, y: 200, name: 'n' })); m.wires.push({ id: 'wn', from: ['y', 0], to: ['n', 0] }); m.blocks = m.blocks.filter((b) => b.id !== 'a'); m.wires = m.wires.filter((w) => w.to[0] !== 'a')");
+    ok('… also when blocks come and go', (await st()).w === 'stale' && await pl.evaluate(() => document.querySelector('#gT0').data[0].x.length > 1000));
+    await pl.click('#simBtn'); await nap(() => document.querySelector('#simBtn').textContent === 'Stop'); await pl.click('#simBtn'); s0 = await st();
+    ok('« Stop »: it ends there, the curves from before stay', s0.w === 'stale' && s0.btn === 'Simulate', s0);
+    await pl.click('#simBar button'); await nap(() => !BQ.app.run.wait); ok('« Simulate », above the curves: they are those of the diagram', (await st()).pill === 'Simulation up to date' && await pl.evaluate(() => BQ.app.run.sys.signals.some((q) => q.block === 'n')));
+    ok('undone, twice: the curves of then come back at once', await pl.evaluate(() => { BQ.app.undo(); const w = BQ.app.run.wait; BQ.app.undo(); return w === 'stale' && BQ.app.run.wait === ''; }));
+    await edit("m.params = m.params.replace('50', '70')");
+    ok('a CSV asked while the curves are old: the simulation is made first', await pl.evaluate(async () => { const A = BQ.app, w = A.run.wait; const up = await A.upToDate(); return w === 'stale' && up && !A.run.wait && !!A.csvFile(); }));
+    await edit("m.sim.tEnd = '0.001'"); await pl.click('#simBtn'); await nap(() => !BQ.app.run.wait); await pl.evaluate(() => { BQ.simjob.limits.sync = 1e9; }); await edit("m.params = m.params.replace('70', '80')");
+    ok('once it is short again, everything is automatic again', (await st()).w === '' && !(await st()).btn);
+    await pl.evaluate(() => { BQ.simjob.limits.sync = 20; BQ.app.action('new'); }); ok('another diagram: nothing is left of it', (await st()).btn === '');
+    // no worker to be had (the page opened as a file): in the page, and said
+    await pl.evaluate((m) => { window.Worker = undefined; m.params = 'k = 55 [1/s]'; BQ.app.open(JSON.stringify(m)); }, M); await nap(() => BQ.app.run.res && !BQ.app.run.wait); ok('without a worker: computed in the page', (await st()).pill === 'Simulation up to date');
+    ok('a long simulation: every text has its translation, no error', (await pl.evaluate(() => [...BQ.missing])).length === 0 && el.length === 0, el.slice(0, 3));
+    await cl.close();
   }
   }
   if (part(9)) {   // ======== part 9 of 9

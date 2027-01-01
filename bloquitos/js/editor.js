@@ -276,21 +276,25 @@
     svg.classList.toggle('conn-to', !!(s.connect && s.connect.to));
     svg.classList.toggle('placing', !!s.place);
     document.getElementById('empty').innerHTML = m.blocks.length || m.notes.length ? '' : `<div>${esc(t('empty_hint'))}</div>`;
-    renderStatus();
+    A.simUI();
     renderCtx();
     if (BQ.notes) BQ.notes.render();
   };
+  ed.status = renderStatus;
   function renderStatus() {
     const A = app(), run = A.run, el = document.getElementById('stat');
     let cls = '', txt = t('st_ok');
     if (!run) return;
-    const res = run.res;
+    const res = run.res, says = A.simSays();
+    svg.classList.toggle('old', !!says);                                // (the values written on the diagram are those of the curves)
+    if (run.wait && !says) return;                                      // (a simulation that has just begun: nothing is said yet)
     if (run.errors.length) { const e = run.errors[0]; cls = 'err'; txt = (run.errors.length > 1 ? t('st_errors', run.errors.length) + ' · ' : '') + A.errText(e); }
     else if (res && res.error) { cls = 'err'; txt = t('err_run_' + res.error.code, BQ.fmt(res.error.t, 3)); }
     else if (res && res.warnings.length) { cls = 'warn'; txt = A.warnText(res.warnings[0], null, 'st_w_'); }
     else if (run.pm.nErr) { cls = 'warn'; txt = t('st_perr', run.pm.nErr); }
     else if (res && unstable(res)) { cls = 'warn'; txt = t('st_unstable'); }
     else if (res && res.stopped && res.stopped.why) { cls = 'warn'; txt = t('st_resets', BQ.fmt(res.stopped.t, 3), A.stopName(res.stopped)); }
+    else if (says) { cls = says.kind === 'busy' ? 'busy' : 'warn'; txt = says.text; }
     else if (run.sw) txt = t('st_sweep', run.sw.vs.length);
     else if (res && res.stopped) txt = t('st_stopped', BQ.fmt(res.stopped.t, 4));
     // units that do not agree: said, in yellow — the simulation runs all the same

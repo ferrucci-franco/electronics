@@ -958,7 +958,7 @@
     none_6: ['Pour trouver un bloc par son nom : la loupe de la palette. Au clavier, « / » le cherche et le pose sous le pointeur.', 'To find a block by its name: the magnifier of the palette. On a keyboard, “/” looks for it and puts it down under the pointer.', 'Para encontrar un bloque por su nombre: la lupa de la paleta. Con el teclado, «/» lo busca y lo coloca bajo el puntero.'],
     none_2: ['Pour relier : tirez un fil depuis une sortie (le point plein d\'un bloc) jusqu\'à une entrée. Lâcher en chemin fait un coude. Pour une dérivation, tirez depuis un fil.', 'To connect: drag a wire from an output (the solid dot of a block) to an input. Letting go on the way makes a turn. To branch, drag from a wire.', 'Para conectar: arrastre un cable desde una salida (el punto lleno de un bloque) hasta una entrada. Soltar en el camino hace un codo. Para derivar, arrastre desde un cable.'],
     none_3: ['Touchez un bloc pour régler ses valeurs ici. Les valeurs peuvent être des noms définis dans l\'onglet Paramètres.', 'Tap a block to set its values here. Values may be names defined in the Parameters tab.', 'Toque un bloque para ajustar sus valores aquí. Los valores pueden ser nombres definidos en la pestaña Parámetros.'],
-    none_4: ['La simulation se refait toute seule à chaque modification.', 'The simulation runs again by itself after every change.', 'La simulación se rehace sola con cada modificación.'],
+    none_4: ['La simulation se refait toute seule à chaque modification. Si elle est longue, elle attend le bouton « Simuler ».', 'The simulation runs again by itself after every change. When it takes long, it waits for the “Simulate” button.', 'La simulación se rehace sola con cada modificación. Si tarda mucho, espera el botón «Simular».'],
     none_5: ['Pour sélectionner plusieurs blocs : tracez un rectangle sur le fond avec la souris ; avec le doigt, appuyez un instant sur le fond, puis glissez.', 'To select several blocks: draw a rectangle on the background with the mouse; with a finger, hold it on the background for a moment, then drag.', 'Para seleccionar varios bloques: trace un rectángulo sobre el fondo con el ratón; con el dedo, manténgalo un instante sobre el fondo y luego arrastre.'],
     none_7: ['Copier et coller : Ctrl + C et Ctrl + V, ou « Copier » sous le schéma quand un bloc est sélectionné, puis « Coller ici » sur le fond. Aussi d\'un onglet à l\'autre.', 'Copy and paste: Ctrl + C and Ctrl + V, or “Copy” under the diagram when a block is selected, then “Paste here” on the background. From one tab to another too.', 'Copiar y pegar: Ctrl + C y Ctrl + V, o «Copiar» bajo el esquema cuando hay un bloque seleccionado, y luego «Pegar aquí» en el fondo. También de una pestaña a otra.'],
     // ----- diagram
@@ -974,6 +974,16 @@
     pu_bad: ['« {0} » ne mesure pas la même grandeur que {1}.', '"{0}" does not measure the same quantity as {1}.', '«{0}» no mide la misma magnitud que {1}.'],
     pu_note: ['Seuls les graphiques et le rapport changent ; le schéma et le calcul gardent l\'unité du bloc.', 'Only the plots and the report change; the diagram and the computation keep the unit of the block.', 'Solo cambian las gráficas y el informe; el esquema y el cálculo conservan la unidad del bloque.'],
     act_punit: ['Unité d\'un graphique', 'Unit of a plot', 'Unidad de una gráfica'],
+    // a simulation that takes long (js/simjob.js)
+    sj_stale: ['Courbes d\'avant la dernière modification', 'Curves from before the last change', 'Curvas de antes del último cambio'],
+    sj_none: ['Pas encore simulé', 'Not simulated yet', 'Todavía sin simular'],
+    sj_busy: ['Simulation en cours… {0} %', 'Simulating… {0} %', 'Simulando… {0} %'],
+    sj_here: ['Simulation en cours…', 'Simulating…', 'Simulando…'],
+    sj_run: ['Simuler', 'Simulate', 'Simular'],
+    sj_stop: ['Arrêter', 'Stop', 'Detener'],
+    sj_empty: ['Les courbes apparaîtront à la fin de la simulation.', 'The curves will appear when the simulation ends.', 'Las curvas aparecerán al terminar la simulación.'],
+    sj_first: ['Les courbes ne sont pas à jour : attendez la fin de la simulation ou appuyez sur « Simuler ».', 'The curves are not up to date: wait for the simulation to end, or press “Simulate”.', 'Las curvas no están al día: espere a que termine la simulación o pulse «Simular».'],
+    sj_extra: ['Trajectoire trop longue à calculer pour ce modèle.', 'This trajectory takes too long to compute for this model.', 'Esta trayectoria tarda demasiado en calcularse para este modelo.'],
     st_ok: ['Simulation à jour', 'Simulation up to date', 'Simulación al día'],
     // the units of the signals (js/dims.js)
     m_units: ['Vérifier les unités', 'Check the units', 'Verificar las unidades'],

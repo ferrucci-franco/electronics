@@ -85,6 +85,7 @@
   plots.init = () => {
     host = $('#plots');
     host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><button class="chip curbtn" id="curBtn" data-tt="cur_tip" hidden><b class="ab" aria-hidden="true">A|B</b><span class="lg" data-t="cur_btn"></span></button><label class="animck" data-tt="pl_anim_tip"><input type="checkbox" id="plOn"><span class="lg" data-t="pl_anim"></span><span class="sm" aria-hidden="true">▶</span></label><div class="dockctl" id="dockCtl"><button data-dockpos="max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19.500 4.500l-6 6M4.500 19.500l6-6"/></svg></button><button data-dockpos="off"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div></div>
+      <div class="simbar" id="simBar" role="status" hidden></div>
       <div class="pviews">
         <div class="curbox" id="curBox" hidden></div>
         <div class="pview" id="pvTime">${[0, 1, 2].map((i) => `<div class="cell" id="cT${i}"${i ? ' hidden' : ''}><div class="gd" id="gT${i}"></div></div>`).join('')}</div>
@@ -321,8 +322,8 @@
     $('#pvTime').hidden = !(ok && tb === 'time'); $('#pvPhase').hidden = !(ok && tb === 'phase');
     const note = $('#pNote');
     note.hidden = ok;
-    if (!ok) { note.innerHTML = `<div>${esc(t('pl_nothing'))}</div>`; BQ.cursors.sync(); return; }
-    host.classList.toggle('stale', A.run !== run);
+    if (!ok) { note.innerHTML = `<div>${esc(t(A.run && A.run.wait ? 'sj_empty' : 'pl_nothing'))}</div>`; BQ.cursors.sync(); return; }
+    host.classList.toggle('stale', A.run !== run && !(A.run.wait && !A.simSays()));      // (not for the blink of a simulation that ends at once)
     const th = theme();
     if (tb === 'time') drawTime(run, th);
     else drawPhase(run, th);
@@ -427,7 +428,8 @@
     else if (extraRun !== run) {
       extraRun = run; extraRes = [];
       const sys = run.sys, keep = Float64Array.from(sys.x0);
-      for (const p of extra) { sys.x0[ix] = p[0]; sys.x0[iy] = p[1]; const r = BQ.engine.simulate(sys, run.opt); extraRes.push(r); }
+      const t0 = performance.now(), o = Object.assign({ tick: () => performance.now() - t0 > 1500 }, run.opt);      // (made in the page: given up when they take long)
+      for (const p of extra) { sys.x0[ix] = p[0]; sys.x0[iy] = p[1]; const r = BQ.engine.simulate(sys, o); if (r.cut) { extra = []; extraRes = []; app().toast(t('sj_extra')); break; } extraRes.push(r); }
       sys.x0.set(keep);
     }
     for (const r of extraRes) ext(V(r).Y[ph.x.idx], V(r).Y[ph.y.idx]);

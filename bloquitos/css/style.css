@@ -253,6 +253,11 @@ html.dark .loopbtn.on{color:#1b1206} html.dark .loopbtn.on::before{border-color:
 .stat .d{flex:none; width:9px; height:9px; border-radius:50%; background:var(--ok)}
 .stat .tx{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .stat.warn .d{background:var(--warn)} .stat.err .d{background:var(--err)}
+.stat.busy .d{background:var(--accent)}
+.simbtn{flex:none; display:inline-flex; align-items:center; gap:6px; border:0; background:var(--fill); color:var(--fill-fg); border-radius:999px; padding:5px 14px 5px 10px; min-height:30px; font-size:13px; font-weight:700; white-space:nowrap}
+.simbtn[hidden]{display:none} .simbtn.busy{background:var(--panel); color:var(--err); box-shadow:inset 0 0 0 1.5px var(--err)}
+@media (pointer:coarse){ .simbtn{min-height:38px} }
+.diag.old .wval{opacity:.4}
 .stat.err{border-color:var(--err); background:var(--err-bg)} .stat.warn{border-color:var(--warn); background:var(--warn-bg)}
 .ctx{position:absolute; left:8px; right:56px; bottom:10px; margin:0 auto; width:fit-content; z-index:4; display:none; align-items:center; gap:4px; max-width:calc(100% - 64px); background:var(--fill); color:var(--fill-fg); border-radius:12px; padding:4px; box-shadow:0 8px 24px rgba(47,111,222,.35); white-space:nowrap; overflow-x:auto}
 .ctx.on{display:flex}
@@ -754,6 +759,11 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 
 /* ---------- plots ---------- */
 .plots{flex:1 1 auto; min-width:0; min-height:0; display:flex; flex-direction:column; background:var(--card); width:100%; container-type:inline-size; overflow-y:auto}
+.simbar{flex:none; position:relative; z-index:6; height:0; display:flex; justify-content:center; pointer-events:none}   /* the curves are not those of the diagram (js/simjob.js): said over them, so that they do not move */
+.simbar[hidden]{display:none}
+.simbar .sbox{position:absolute; top:46px; display:flex; align-items:center; gap:10px; max-width:calc(100% - 24px); box-sizing:border-box; overflow:hidden; padding:6px 7px 6px 15px; border:1px solid var(--warn); border-radius:999px; background:var(--warn-bg); box-shadow:0 2px 10px rgba(0,0,0,.14); font-size:13px; line-height:1.25; pointer-events:auto}
+.simbar.busy .sbox{border-color:var(--line); background:var(--panel)} .simbar.busy .sbt{min-width:118px; font-variant-numeric:tabular-nums}
+.simbar .sbp{position:absolute; left:0; bottom:0; height:3px; background:var(--accent); transition:width .12s linear}
 .plots.stale .pviews{opacity:.45}
 .pbar{flex:none; display:flex; align-items:center; gap:8px; padding:6px 10px 4px; min-width:0}
 .pbar .seg{flex:none}

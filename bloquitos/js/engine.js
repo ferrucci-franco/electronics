@@ -1077,7 +1077,9 @@
       for (let i = 0; i < n; i++) out[i] = x[i] + b * k1[i] + cc * (xn[i] - x[i]) + d * k7[i];      // (written so that what does not move keeps its last digit)
     };
 
+    let nTick = 0;
     while (t < tEnd * (1 - 1e-14)) {
+      if (o.tick && (++nTick & 7) === 0 && o.tick(t)) { res.cut = true; return res; }      // (whoever asked for the run gives it up: js/simrun.js)
       if (c.halt != null) { res.stopped = { t, block: c.halt }; break; }       // a « Stop » block has seen its condition: the run ends here
       if (res.stats.steps > 4e6 || res.stats.rejected > 4e6) { fail('toomany', t); break; }
       // (half a million attempts for less than a thousandth of what is left: a signal held on a threshold by what it switches, in steps of 10⁻⁸ s.

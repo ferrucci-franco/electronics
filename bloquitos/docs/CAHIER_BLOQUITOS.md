@@ -2158,3 +2158,20 @@ la ventana de compartir lo dice y ofrece guardar el archivo.
 con los bloques de antes, idénticos a la versión publicada; 764 con los nuevos, iguales a una tolerancia muy fina.
 
 `tools/check.js` no cargaba `js/ranges.js` ni las bibliotecas: corregido.
+
+## Simulaciones largas: botón «Simular» y cálculo aparte (1/1/2027)
+
+Pedido de Franco, con una fuente buck síncrona de 100 kHz y su PID (20 ms: unos 8000 eventos, 3 a 4 s): ver si no hace
+falta un botón RUN. Cada cambio, hasta mover un bloque o escribir una letra, congelaba la página. Aprobó las tres partes.
+
+- **No se vuelve a calcular lo que ya está calculado.** `BQ.simrun.keyOf` da un texto con todo lo que entra en el cálculo;
+  lo que solo es aspecto (`LOOKS`: lugar, nombre, giro…) queda afuera. Un campo nuevo de un bloque entra solo en la clave,
+  que es el lado seguro: si es de aspecto, agregarlo a `LOOKS`. Se guardan los 4 últimos resultados (deshacer, cambiar de pestaña).
+- **Límites** (`BQ.simjob.limits`): hasta 200 ms, en la página y en el acto, como antes; pasado ese tiempo se abandona
+  (`tick` de `engine.simulate`) y se rehace en un Web Worker; si la última tardó más de 500 ms, los cambios ya no simulan solos:
+  quedan las curvas de antes, atenuadas, con «Curvas de antes del último cambio» y «Simular». Abrir un esquema sí lo simula.
+- **Worker** (`js/simworker.js`): recibe el esquema, no el sistema compilado (las funciones no se envían), y rehace todo con los
+  mismos archivos. «Detener» lo termina. Abierta como archivo (`file://`) no hay worker: se calcula en la página, sin «Detener».
+- `app.run.wait`: `''`, `'busy'` o `'stale'`; entonces `run.res` es null y `app.shown()` da el último resultado.
+  CSV y PDF esperan la simulación que falta (`app.upToDate`); unditas pide simular primero (la pestaña se abre con el clic).
+- Pruebas: `window.BQ_SIM = { sync: Infinity }` deja todo en la página, para que no dependan de la máquina.

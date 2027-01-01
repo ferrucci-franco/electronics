@@ -173,69 +173,81 @@
   // ---------------------------------------------------------------------------------------------------
   // Simulation
   // ---------------------------------------------------------------------------------------------------
-  app.sweepValues = (sw) => {
-    if (sw.mode === 'liste') return [...new Set(String(sw.txt).split(';').map((x) => parseFloat(x.replace(',', '.'))).filter(isFinite))].sort((a, b) => a - b).slice(0, 20);
-    const n = Math.max(2, Math.min(20, Math.round(+sw.n) || 2)), lg = sw.log && sw.from > 0 && sw.to > 0;
-    return Array.from({ length: n }, (_, i) => +(lg ? sw.from * Math.pow(sw.to / sw.from, i / (n - 1)) : sw.from + (sw.to - sw.from) * i / (n - 1)).toPrecision(4));
-  };
-  app.simOptions = (pm) => {
-    const m = S.root, num = (s, d) => { const r = BQ.params.evalExpr(s, pm.vals); return r.err || r.v.m || !(r.v.s > 0) ? d : r.v.s; };
-    return { tEnd: num(m.sim.tEnd, 10), method: m.sim.method, h: num(m.sim.h, 0.01), dt: num(m.sim.dt || '', 0) };
-  };
-  app.recompute = () => {
-    const m = S.root, t0 = performance.now(), sub = BQ.sub;
-    const pm = BQ.params.build(m.params);
-    const opt = app.simOptions(pm);
-    const run = { pm, gpm: pm, opt, errors: [], sys: null, res: null, runs: null, sw: null, dyn: null, blockErr: new Map() };
-    // the boxes opened (js/sub.js): what is computed is a diagram of one level (without boxes: the diagram itself)
-    const F = run.flat = sub.flat(m, pm.vals, pm.defs);
-    // the units of the signals (js/dims.js): what is found is shown and said, never in the way of the simulation
-    run.units = run.gunits = null; run.unitWarn = new Map();
-    if (m.ui.units !== false || m.ui.si) { try { run.units = run.gunits = BQ.dims.infer(F, pm); if (m.ui.units !== false) run.gunits.warns = F.warns.concat(run.gunits.warns); } catch (ex) { run.units = run.gunits = null; } }
-    const c = BQ.engine.compile(F, { pm, tEnd: opt.tEnd, units: run.gunits });
-    run.errors = sub.errors(F, c.errors); run.loops = c.loops || [];
-    if (c.sys && !F.errs.length) {
-      run.sys = c.sys;
-      const sw = m.sweep, q = sw.on ? sweepOf(run, sw) : null;
-      if (q) {
-        const vs = app.sweepValues(sw), L = q.L;
-        if (vs.length >= 2) {
-          run.sw = { key: q.key, name: sw.key, box: sw.box || '', L, vs };
-          run.runs = vs.map((v) => {
-            const vals = sw.box ? pm.vals : BQ.params.revalue(pm, { [sw.key]: v }), f = F.boxes ? sub.flat(m, vals, pm.defs, sw.box ? { box: sw.box, name: sw.key, v } : null) : F;
-            const cc = f.errs.length ? {} : BQ.engine.compile(f, { pm, vals, tEnd: opt.tEnd, units: run.gunits });
-            return cc.sys ? { v, vals, flat: f, sys: cc.sys, res: BQ.engine.simulate(cc.sys, opt) } : { v, vals, flat: f, sys: null, res: null };
-          });
-          if (S.hi == null || S.hi >= vs.length) { let bi = 0; vs.forEach((v, k) => { if (Math.abs(v - q.at) < Math.abs(vs[bi] - q.at)) bi = k; }); S.hi = bi; }
-          const h = run.runs[S.hi];
-          run.sys = h.sys || c.sys; run.res = h.res;
-        }
-      }
-      if (!run.res) { run.res = BQ.engine.simulate(c.sys, opt); if (!run.sw) S.hi = null; }
-      if (run.res && !run.res.error) run.dyn = dynOf(run);
-      app.lastGood = run; run.shape = shapeOf(F);
-    }
+  // What is computed is in js/simrun.js; when it runs and where, in js/simjob.js.
+  const sweepOf = app.sweepOf = BQ.simrun.sweepOf;
+  app.recompute = (go) => {
+    const t0 = performance.now(), p = BQ.simrun.prepare(S.root), { pm, opt } = p;
+    const run = { pm, gpm: pm, opt, errors: p.errors, loops: p.loops, flat: p.flat, units: p.units, gunits: p.gunits, sys: p.sys, res: null, runs: null, sw: null, dyn: null, wait: '', unitWarn: new Map(), blockErr: new Map(), shape: shapeOf(p.flat) };
+    if (p.sims.length) {
+      const got = BQ.simjob.plan(p, BQ.simrun.keyOf(p), go);
+      if (p.sw) {
+        const vs = p.sw.vs;
+        run.sw = p.sw;
+        if (S.hi == null || S.hi >= vs.length) { let bi = 0; vs.forEach((v, k) => { if (Math.abs(v - p.sw.at) < Math.abs(vs[bi] - p.sw.at)) bi = k; }); S.hi = bi; }
+      } else S.hi = null;
+      if (got.out) {
+        const all = p.sims.map((q, i) => Object.assign({}, q, { res: got.out[i].res, out: got.out[i] }));
+        let h = all[0];
+        if (p.sw) { run.runs = all.filter((q) => !q.base); h = run.runs[S.hi]; if (!h.res) h = all.find((q) => q.base) || h; }
+        run.sys = h.sys || p.sys; run.res = h.res; run.out = h.out; run.ms = got.ms;
+        if (run.res && !run.res.error) run.dyn = dynOf(run);
+        app.lastGood = run;
+      } else run.wait = got.wait;
+    } else BQ.simjob.stop();
     onPage(run);
     for (const e of run.errors) { if (e.block && !run.blockErr.has(e.block)) run.blockErr.set(e.block, e); if (e.blocks) for (const id of e.blocks) if (!run.blockErr.has(id)) run.blockErr.set(id, e); }
     if (run.res && run.res.error && run.res.error.block) run.blockErr.set(run.res.error.block, { code: 'run_' + run.res.error.code, args: [run.res.error.t], block: run.res.error.block });
     if (run.units) for (const w of run.units.warns) if (!run.unitWarn.has(w.block)) run.unitWarn.set(w.block, w);
-    run.ms = performance.now() - t0;
+    if (run.ms === undefined) run.ms = performance.now() - t0;
     app.run = run;
     // without the animation bar, the instant shown is the end of the run, whatever its duration becomes: kept as a
     // number, it would be left in the middle of the curves as soon as the simulation is made longer
     S.t = S.lay.player ? Math.min(S.t, opt.tEnd) : Infinity;
   };
-  /** The parameter that a sweep changes: { L: its line, key: how it is called, at: its value now, in the unit of its
-   *  line }. It is one of the diagram or, sw.box being the ids of the boxes that lead to it, the value of a box. */
-  const sweepOf = app.sweepOf = (run, sw) => {
-    const sc = sw.box ? run.flat.scopes.get(sw.box + '/') : { pm: run.gpm }, L = sc && (sc.ask || sc.pm.defs).get(sw.key), v = L && (sc.at && sc.at.has(sw.key) ? { s: sc.at.get(sw.key) * (L.unit ? L.unit.f : 1) } : sc.pm.vals.get(sw.key));          // (on the box of a PID: what is written on it, Ti for instance)
-    if (!L || !L.isNum || L.errs.length) return null;
-    return { L, key: sw.box ? run.flat.names.get(sw.box + '/') + sw.key : sw.key, at: sw.box && v && !v.m ? v.s / (L.unit ? L.unit.f : 1) : L.numVal };
+  const renderRun = () => { BQ.editor.render(); BQ.panel.render({ soft: true }); BQ.plots.render(); app.renderHeader(); if (BQ.envwin) BQ.envwin.refresh(); };
+  // a simulation made beside the page has ended: if it is the one waited for, it is shown
+  let waiting = [];
+  const settled = () => { const w = waiting; waiting = []; for (const f of w) f(); };
+  BQ.simjob.onEnd(() => { app.recompute(); renderRun(); if (!app.run.wait || app.run.wait === 'stale') settled(); });
+  /** « Simuler »: the diagram as it is now, however long it takes. */
+  app.simulate = () => { app.recompute(true); renderRun(); if (!app.run.wait) settled(); };
+  app.stopSim = () => { BQ.simjob.stop(true); app.recompute(); renderRun(); settled(); };
+  /** Once the curves are those of the diagram: at once, or after the simulation that is missing. → false when it was stopped */
+  app.upToDate = () => {
+    if (!app.run.wait) return Promise.resolve(true);
+    const p = new Promise((r) => waiting.push(r));
+    if (app.run.wait === 'stale') app.simulate();
+    return p.then(() => !app.run.wait);
+  };
+  /** What is said of the simulation while the curves are not those of the diagram: { kind, text }, or null. A short
+   *  one is not announced. */
+  app.simSays = () => {
+    const w = app.run && app.run.wait, j = BQ.simjob.job();
+    if (w === 'stale') return { kind: 'stale', text: t(app.shown() ? 'sj_stale' : 'sj_none') };
+    return w === 'busy' && j && j.seen ? { kind: 'busy', text: j.free ? t('sj_busy', Math.floor(100 * j.done)) : t('sj_here'), done: j.free ? j.done : null } : null;
+  };
+  const PLAY = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M7 4.500v15l12.500-7.500z"/></svg>', HALT = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect fill="currentColor" x="5.500" y="5.500" width="13" height="13" rx="1.500"/></svg>';
+  /** The state of the simulation beside the diagram and above the plots, and its button. all: also what depends on it there. */
+  app.simUI = (all) => {
+    const q = app.simSays(), kind = q ? q.kind : '', bar = $('#simBar'), btn = $('#simBtn'), can = kind === 'stale' || (kind === 'busy' && q.done != null);
+    const face = `${kind === 'busy' ? HALT : PLAY}<span>${esc(t(kind === 'busy' ? 'sj_stop' : 'sj_run'))}</span>`, act = kind === 'busy' ? 'simstop' : 'simrun';
+    const moved = btn && btn.hidden === can;
+    if (btn) { btn.hidden = !can; if (btn.dataset.act !== act || !btn.firstChild || btn.dataset.l !== BQ.lang) { btn.innerHTML = face; btn.dataset.act = act; btn.dataset.l = BQ.lang; } btn.className = 'simbtn ' + kind; }
+    if (bar) {
+      bar.hidden = !q; bar.className = 'simbar ' + kind;
+      const key = act + can + BQ.lang;
+      if (bar.dataset.k !== key) { bar.dataset.k = key; bar.innerHTML = `<div class="sbox"><span class="sbt"></span><button class="simbtn ${kind}" data-act="${act}"${can ? '' : ' hidden'}>${face}</button><i class="sbp"></i></div>`; }
+      if (q) { bar.querySelector('.sbt').textContent = q.text; bar.querySelector('.sbp').style.width = q.done != null ? (100 * q.done).toFixed(1) + '%' : '0'; }
+    }
+    BQ.editor.status();
+    if (moved && BQ.notes) BQ.notes.render();                            // (the folded notes stand under the status)
+    if (all) BQ.plots.render();
   };
   /** Does an expression written on the page use the parameter that the sweep changes? */
   app.swept = (src) => { const w = app.run && app.run.sw, I = BQ.expr.IDC; return !!w && w.box === S.path.join('/') && new RegExp('(^|[^' + I + '0-9])' + w.name + '($|[^' + I + '0-9])').test(src); };
-  /** The states about the equilibrium; those of a block in a box are named with it */
-  const dynOf = (run) => { const d = BQ.engine.dynamics(run.sys, run.res); if (d && d.states && run.flat.boxes) d.states = run.sys.states.map((z) => BQ.sub.full(run.flat, z.block, z.name)); return d; };
+  /** The states about the equilibrium; those of a block in a box are named with it. Computed once for a result (by the
+   *  worker, when it is the one that ran). */
+  const dynOf = (run) => { const o = run.out; if (o.dyn === undefined) o.dyn = BQ.engine.dynamics(o.sys, o.res); return o.dyn && Object.assign({}, o.dyn, { states: run.sys.states.map((z) => (run.flat.boxes ? BQ.sub.full(run.flat, z.block, z.name) : z.name)) }); };
   /** Inside a box, or on a diagram that has some, what the simulation found is told in terms of the blocks of the page:
    *  an error inside a box is on that box. run.pm becomes the parameters of the box one is in, with their values there. */
   function onPage(run) {
@@ -262,19 +274,20 @@
     if (!run || !run.runs) return;
     S.hi = Math.max(0, Math.min(run.runs.length - 1, Math.round(i)));
     const h = run.runs[S.hi];
-    if (h.sys && h.res) { run.sys = h.sys; run.res = h.res; run.dyn = h.res.error ? null : dynOf(run); }
+    if (h.sys && h.res) { run.sys = h.sys; run.res = h.res; run.out = h.out; run.dyn = h.res.error ? null : dynOf(run); }
     BQ.editor.render(); BQ.panel.render({ soft: true }); BQ.plots.render();
   };
   /** The run whose curves are shown: the current one; or, while a value is being typed and does not make sense
-   *  yet, the last valid one of the same diagram. Once blocks or wires changed, old curves are not shown. */
+   *  yet, the last valid one of the same diagram. Once blocks or wires changed, old curves are not shown — unless they
+   *  only wait for a simulation that takes long: the last ones stay then, and are said to be old (app.simSays). */
   const shapeOf = (m) => m.blocks.map((b) => b.id + b.type).join(',') + '|' + m.wires.map((w) => w.from.join(':') + '>' + w.to.join(':')).join(',');
-  app.shown = () => (app.run && app.run.res ? app.run : app.lastGood && app.lastGood.shape === shapeOf(app.run ? app.run.flat : S.root) ? app.lastGood : null);
+  app.shown = () => (app.run && app.run.res ? app.run : app.lastGood && (app.run && app.run.wait) ? app.lastGood : app.lastGood && app.lastGood.shape === shapeOf(app.run ? app.run.flat : S.root) ? app.lastGood : null);
   /** Signals of the diagram: [{ key, name, unit, idx, block }] in the order of the blocks. */
   app.signals = () => {
     const r = app.shown();
     if (!r || !r.sys) return [];
     return r.sys.signals.filter((s) => s.block !== '#0').map((s) => {
-      const b = r.flat.byId.get(s.block), g = app.run && app.run.gunits, si = !!(g && g.si), u = s.hidden ? (si ? { conv: 1 / BQ.dims.factor(s.unit), auto: '' } : null) : si ? g.of(s.block, s.k) : s.k === 0 && g ? g.of(s.block) : null, box = b && b._pre ? r.flat.names.get(b._pre) : '';
+      const b = r.flat.byId.get(s.block), g = (app.run && app.run.wait ? r : app.run || r).gunits, si = !!(g && g.si), u = s.hidden ? (si ? { conv: 1 / BQ.dims.factor(s.unit), auto: '' } : null) : si ? g.of(s.block, s.k) : s.k === 0 && g ? g.of(s.block) : null, box = b && b._pre ? r.flat.names.get(b._pre) : '';
       // (in SI: the outputs of a block of equations have their own units, and a signal shown in another unit than the SI one always says which)
       if (si && !s.hidden) s = Object.assign({}, s, { unit: u.unit || (u.conv !== 1 ? u.auto : '') });
       // conv: the number computed (SI) × conv is the number shown, in the unit written on the block. auto: the unit found
@@ -387,6 +400,7 @@
     app.renderHeader();
     app.siBar();
     if (BQ.envwin) BQ.envwin.refresh();
+    if (app.run.wait !== 'busy') settled();
     clearTimeout(saveT);
     saveT = setTimeout(app.store, 300);
   };
@@ -622,7 +636,7 @@
     { const tb = app.tabs[app.tabIdx]; if (tb) tb.fold = tb.uid = tb.tree = null; }          // (which Text blocks are folded: as the file says)
     S.sel = []; S.connect = null; S.place = null; S.t = Infinity; S.hi = null; S.playing = false; S.plotTab = S.model.ui.plotTab || 'time'; S.msig = null;
     BQ.plots.resetViews();
-    app.lastGood = null;
+    app.lastGood = null; BQ.simjob.reset();
     app.renderPalette();
     app.changed({ hard: true });
     BQ.editor.fit();
@@ -654,7 +668,7 @@
     app.setRoot(tb.model, tb.path); H.undo = tb.undo || []; H.redo = tb.redo || []; H.last = null;
     S.sel = []; S.connect = null; S.place = null; S.hi = null; S.playing = false; S.msig = null;
     S.t = tb.t == null ? Infinity : tb.t; S.plotTab = tb.plotTab || S.model.ui.plotTab || 'time';
-    app.lastGood = null;
+    app.lastGood = null; BQ.simjob.reset();
     BQ.plots.resetViews();
     app.renderPalette();
     app.changed({ hard: true });
@@ -775,9 +789,9 @@
     if (r.runs) { const n = r.runs.filter((q) => q.res).length; note = t('csv_sweep', n, r.sw.key) + (n < r.runs.length ? ' ' + t('csv_sweepmiss', r.runs.length - n) : ''); }
     return { name: fileBase() + (r.runs ? '_' + r.sw.key.replace(/ · |\s/g, '_') : '') + '.csv', text: '\uFEFF' + BQ.csv.text(o), note };
   };
-  app.csv = () => { const f = app.csvFile(); if (!f) return; download(f.name, f.text, 'text/csv'); if (f.note) app.toast(f.note); };
+  app.csv = () => { if (app.run.wait) { app.upToDate().then((ok) => { if (ok) app.csv(); }); return; } const f = app.csvFile(); if (!f) return; download(f.name, f.text, 'text/csv'); if (f.note) app.toast(f.note); };
   /** The same file, opened in unditas.com without a download (js/unditas.js). */
-  app.unditas = () => { const f = app.csvFile(); if (!f) return; if (app.demo) { app.toast(t('und_wait')); return; } BQ.unditas.send(f); };   // (the animated guide opens no tab)
+  app.unditas = () => { if (app.run.wait) { app.toast(t('sj_first')); return; } const f = app.csvFile(); if (!f) return; if (app.demo) { app.toast(t('und_wait')); return; } BQ.unditas.send(f); };   // (the animated guide opens no tab)
 
   // ---------------------------------------------------------------------------------------------------
   // Menus and windows
@@ -1103,6 +1117,8 @@
     else if (act === 'player') app.setPlayer(!S.lay.player);
     // where the plots are a tab of the panel (phone, tablet): one button on the diagram brings them up
     else if (act === 'toggleloops') app.toggleLoops();
+    else if (act === 'simrun') app.simulate();
+    else if (act === 'simstop') app.stopSim();
     else if (act === 'showplots') { S.tab = 'plots'; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); BQ.plots.resize(); }
     else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = k === 'units' ? m.ui.units === false : !m.ui[k]; });
     else if (act.startsWith('wu:')) app.edit(t('m_wu'), () => { if (act === 'wu:') delete S.root.ui.wu; else S.root.ui.wu = act.slice(3); });
@@ -1207,7 +1223,7 @@
       if (e.target.closest('#palQx')) { app.find(false); return; }
       if (fam) { S.family = fam.dataset.fam; if (S.family === 'txt' && S.place) { S.place = null; app.refresh(); } app.renderPalette(); return; }
       if (e.target.closest('[data-palnote]')) { BQ.notes.add(); return; }
-      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #siBar [data-act], #plotsBtn, #loopBtn, #palTog');
+      const a = e.target.closest('.hdr [data-act], #menu [data-act], #modal [data-act], .zoomb [data-act], .ptabs [data-act], .grabrow [data-act], .pbar [data-act], #siBar [data-act], #plotsBtn, #loopBtn, #simBtn, #simBar [data-act], #palTog');
       if (a && app.action(a.dataset.act, a)) { if (inMenu) { if (MENU_STAYS(a.dataset.act)) refillMenu(); else closeMenu(); } return; }
       const dp = e.target.closest('[data-dockpos]');
       if (dp) { app.setDock(dp.dataset.dockpos); return; }
