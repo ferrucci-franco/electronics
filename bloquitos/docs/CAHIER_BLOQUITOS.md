@@ -1130,6 +1130,19 @@ iguales y hoy quedan 2, que no son un fallo (abajo). Pruebas 19 de `tests/solver
 - **Sin cambio:** la integral de la derivada de un arcotangente de 20 µs tiene un error de 1,4·10⁻⁵ con la tolerancia normal, y baja con
   ella (8·10⁻⁸ con 10⁻⁸): es la precisión pedida, el umbral de 10⁻⁵ es de la auditoría.
 
+**Quinta auditoría, del mismo día** **[F]** (misma IA, sobre 726669d). Tres hallazgos, los tres reproducidos y corregidos; pruebas 20 de
+`tests/solver.test.js`. Los 2 casos del arcotangente de la cuarta siguen igual, a propósito.
+- **Cuantificador con decimales.** 0,3 con escalones de 0,1 hacia abajo daba 0,2, porque en la máquina 0,3/0,1 es 2,9999999999999996. Un
+  cociente a menos de 10⁻¹² de un borde está en el borde y pertenece al escalón de arriba; en «al más cercano», 0,15 da 0,2 y −0,15 da −0,1
+  (`edge`, `quantFn`). Valor, curva, rango y detector usan la misma función. Cuando 1/q es entero el resultado es n/(1/q): 0,3, no
+  0,30000000000000004. `floor` y `round` escritos en una fórmula siguen siendo los de la máquina.
+- **Rango de una división.** Se calculaba a·(1/b), que puede diferir de a/b en la última cifra: detrás de un `floor` era un escalón entero, y
+  el cálculo daba 36 756 pasos en vez de 102 buscando la causa. Regla: el rango contiene lo que la operación calcula, hasta la última cifra. La
+  prueba 20 lo revisa para todos los operadores y funciones (salvo `mod`); el coseno tenía el mismo defecto.
+- **Quiebres detrás de un retardo.** El retardo trasladaba los saltos de su entrada, no los quiebres: un triángulo de 0,3 ms perdía 10⁻⁴ de su
+  área en automático y casi toda con RK4 de 1 ms (con aviso). Ahora el cálculo se detiene también en ellos (`corner`, `plan`). Dos ecos
+  combinados multiplican los quiebres: hay un límite de 20 000 por retardo; después decide el error del paso, como antes.
+
 ### 11.3 Tiempo discreto **[F]**
 
 > **Hecho el 24/12/2026 (pedido de Franco), con un cambio respecto de lo previsto abajo: un solo Ts para todo

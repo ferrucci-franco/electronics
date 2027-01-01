@@ -331,6 +331,6 @@
     return go(n);
   }
 
-  BQ.expr = { parse, tokenize, evalStatic, compile, idsOf, FN, CONST, SOFT, WORD, wordOf, nameErr, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
+  BQ.expr = { parse, tokenize, evalStatic, compile, stair, idsOf, FN, CONST, SOFT, WORD, wordOf, nameErr, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

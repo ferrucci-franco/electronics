@@ -24,6 +24,7 @@
   let p0 = 0, p1 = 0;                                          // the last product of two ranges
   const m1 = (a, b) => (a === 0 || b === 0 ? 0 : a * b);      // (0·∞ is 0 here: the bound is never reached)
   const mul = (a, b, c, d) => { const q = m1(a, c), r = m1(a, d), s = m1(b, c), u = m1(b, d); p0 = Math.min(q, r, s, u); p1 = Math.max(q, r, s, u); };
+  const over = (a, b) => (a === 0 || b === INF || b === -INF ? 0 : a / b);
   const set = (R, a, b, c, d) => {
     if (!(a <= b)) { a = -INF; b = INF; }                     // (no value there, as sqrt(−1): nothing is known)
     if (!(c <= d)) { c = -INF; d = INF; }
@@ -38,6 +39,11 @@
     const u = Math.sin(a), v = Math.sin(b), has = (c) => Math.ceil((a - c) / TPI) * TPI + c <= b;
     S[0] = has(-HPI) ? -1 : Math.min(u, v); S[1] = has(HPI) ? 1 : Math.max(u, v);
   };
+  const cosOn = (a, b) => {
+    if (!(b - a < TPI)) { S[0] = -1; S[1] = 1; return; }
+    const u = Math.cos(a), v = Math.cos(b), has = (c) => Math.ceil((a - c) / TPI) * TPI + c <= b;
+    S[0] = has(Math.PI) ? -1 : Math.min(u, v); S[1] = has(0) ? 1 : Math.max(u, v);
+  };
   /** a function that is constant but for its jumps */
   const stairs = (R, A, f, lo, hi) => { const u = f(A[0]), v = f(A[1]); return u === v ? set(R, u, u, 0, 0) : set(R, lo == null ? Math.min(u, v) : lo, hi == null ? Math.max(u, v) : hi, -INF, INF); };
   const truth = (A) => (A[0] > 0 || A[1] < 0 ? 1 : A[0] === 0 && A[1] === 0 ? 0 : -1);          // (−1: it depends)
@@ -45,7 +51,9 @@
   const cmp = (lt, le) => (R, A, B) => bool(R, lt(A, B) ? 1 : le(A, B) ? 0 : -1);
   const div = (R, A, B) => {
     if (!(B[0] > 0 || B[1] < 0)) return any(R);
-    mul(A[0], A[1], 1 / B[1], 1 / B[0]); const lo = p0, hi = p1;
+    // (the quotients themselves, and not a·(1/b), which may differ from them by the last digit: 0.3/0.1 is 2.9999999999999996 and 0.3·(1/0.1) is 3,
+    // one step apart for a floor. What a closure gives must be in its range to the last digit, or the solver looks for a cause that does not exist)
+    const q = over(A[0], B[0]), r = over(A[0], B[1]), s = over(A[1], B[0]), u = over(A[1], B[1]), lo = Math.min(q, r, s, u), hi = Math.max(q, r, s, u);
     mul(lo, hi, B[2], B[3]); const a = A[2] - p1, b = A[3] - p0;            // (a/b)' = (a' − (a/b)·b')/b
     mul(a, b, 1 / B[1], 1 / B[0]);
     return set(R, lo, hi, p0, p1);
@@ -89,8 +97,8 @@
     exp: (R, A) => mono(R, A, Math.exp, Math.exp(A[0]), Math.exp(A[1])),
     log: (R, A) => (A[0] > 0 ? mono(R, A, Math.log, 1 / A[0], 1 / A[1]) : any(R)),
     log10: (R, A) => (A[0] > 0 ? mono(R, A, Math.log10, 1 / (A[0] * Math.LN10), 1 / (A[1] * Math.LN10)) : any(R)),
-    sin: (R, A) => { sinOn(A[0] + HPI, A[1] + HPI); mul(S[0], S[1], A[2], A[3]); const a = p0, b = p1; sinOn(A[0], A[1]); return set(R, S[0], S[1], a, b); },
-    cos: (R, A) => { sinOn(A[0], A[1]); mul(-S[1], -S[0], A[2], A[3]); const a = p0, b = p1; sinOn(A[0] + HPI, A[1] + HPI); return set(R, S[0], S[1], a, b); },
+    sin: (R, A) => { cosOn(A[0], A[1]); mul(S[0], S[1], A[2], A[3]); const a = p0, b = p1; sinOn(A[0], A[1]); return set(R, S[0], S[1], a, b); },
+    cos: (R, A) => { sinOn(A[0], A[1]); mul(-S[1], -S[0], A[2], A[3]); const a = p0, b = p1; cosOn(A[0], A[1]); return set(R, S[0], S[1], a, b); },
     tan: (R, A) => {
       if (!(A[1] - A[0] < Math.PI) || Math.ceil((A[0] - HPI) / Math.PI) * Math.PI + HPI <= A[1]) return any(R);      // (it goes through infinity)
       const u = Math.tan(A[0]), v = Math.tan(A[1]), k = (x) => 1 + x * x;

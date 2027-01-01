@@ -1,4 +1,4 @@
-/* What four audits of the solver found on 1 January 2027 (sections 1 to 9: the first; 10 to 15: the second; 18: the third; 19: the fourth; docs/CAHIER_BLOQUITOS.md, §11.2), and around each fault the
+/* What five audits of the solver found on 1 January 2027 (sections 1 to 9: the first; 10 to 15: the second; 18: the third; 19: the fourth; 20: the fifth; docs/CAHIER_BLOQUITOS.md, §11.2), and around each fault the
  * cases next to it: results that were wrong and given as good. Every expected value is exact, known without the
  * solver.  Run: node tests/solver.test.js */
 'use strict';
@@ -319,6 +319,41 @@ const FROM = {
   { const a = fn('min(u1+1,5+0.1*u2)', 2), b = fn('0.5*u1+0.2*u2', 2), q = run([a, b], [W(a, a), W(b, a, 1), W(a, b), W(b, b, 1)]); near('the same with two unknowns', q.good ? q.end(a) : NaN, 16 / 3, 1e-9); }
   { const y = fn('1+0.999999999999*u'), q = run([y], [W(y, y)]); ok('a gain within 10⁻¹² of 1: a value, and the warning', q.good && Math.abs(q.end(y) / 1e12 - 1) < 1e-3 && q.r.warnings.some((w) => w.code === 'algsens'), q.good ? [q.end(y), q.r.warnings] : q.code); }
   for (const f of ['u+1', 'sqrt(1+u^2)', 'u+1/(1+abs(u))', 'u+1/(1+u^2)^0.25', 'u+exp(-u)', 'abs(u)+exp(-abs(u))']) { const y = fn(f), q = run([y], [W(y, y)]); ok(`y = ${f} has no solution: none is given`, q.code === 'algsing' || q.code === 'algconv', q.good ? q.end(y) : q.code); }
+}
+// ---- 20. fifth audit: steps written as decimals, ranges that hold what is calculated, the corners of a delayed signal
+{
+  // (the edges, counted in thousandths; half a step belongs to the step above)
+  for (const how of ['floor', 'round']) for (const st of [10, 30, 70, 100, 250, 700]) for (const sign of [1, -1]) {
+    const S = [], Q = [], ws = [], want = [];
+    for (let j = 1; j <= 20; j++) for (const off of [0, 1e-6, -1e-6]) { const k = sign * (st * j - (how === 'round' && st % 20 === 10 ? 0 : how === 'round' ? st / 2 : 0)), s = K(String((k + off) / 1000)), q = B('quant', { how, q: String(st / 1000) }); S.push(s); Q.push(q); ws.push(W(s, q)); want.push(Math.floor((k + off + (how === 'round' ? st / 2 : 0)) / st) * st / 1000); }
+    const q = run([...S, ...Q], ws), bad = Q.map((b, i) => [q.end(b), want[i]]).filter(([a, b]) => !(Math.abs(a - b) < 1e-12));
+    ok(`steps of ${st / 1000}, ${how}, ${sign > 0 ? 'above' : 'below'} 0: at an edge and a millionth beside it`, !bad.length, bad.slice(0, 4));
+  }
+  for (const method of ['auto', 'radau', 'rk4']) for (const [u, st, how, want] of [['0.3', '0.1', 'floor', 0.3], ['0.1+0.2', '0.1', 'floor', 0.3], ['-0.07', '0.01', 'floor', -0.07], ['0.15', '0.1', 'round', 0.2], ['0.3-0.1-0.2', '0.1', 'floor', 0]]) {
+    const s = F(u), q = B('quant', { q: st, how }), i = B('integ', {}), r = run([s, q, i], [W(s, q), W(q, i)], { method, h: 0.01 });
+    ok(`∫ of ${u} by steps of ${st}, ${how}, ${method}: right, in few steps, without a warning`, r.good && Math.abs(r.x(i) - want) < 1e-12 && r.end(q) === want && r.r.stats.steps < 300 && !r.r.warnings.length, r.good ? [r.x(i), r.end(q), r.r.stats.steps, r.r.warnings] : r.code);
+  }
+  { const s = F('0.3'), f = fn('floor(u/0.1)'), i = B('integ', {}), q = run([s, f, i], [W(s, f), W(f, i)]); ok('floor in a formula is that of the machine, in few steps', q.good && Math.abs(q.x(i) - Math.floor(0.3 / 0.1)) < 1e-12 && q.r.stats.steps < 300, q.good ? [q.x(i), q.r.stats.steps] : q.code); }
+  // the range of each operation holds what the operation gives, to the last digit
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, E = BQ.expr, num = () => (rnd() < 0.5 ? Math.round(rnd() * 400 - 200) / 10 : rnd() < 0.5 ? Math.round(rnd() * 400 - 200) / 100 : (rnd() - 0.5) * 1000) + 0;
+  const EX = ['u+v', 'u-v', 'u*v', 'u/v', 'u^v', 'u^2', 'u^3', 'u^0.5', 'u^-1', ...Object.keys(E.FN).filter((f) => f !== 'mod').map((f) => f + (E.FN[f][0] === 1 ? '(u)' : '(u,v)'))];
+  for (const src of EX) {
+    let bad = null;
+    for (let k = 0; k < 600 && !bad; k++) {
+      const P = [num(), num()], w = k % 2 ? 0.1 * rnd() : 0, at = { th: 0 }, V = (i) => Object.assign((c) => P[i] + (i ? 0 : c.th * w), { iv: () => Float64Array.of(P[i], P[i] + (i ? 0 : w), i ? 0 : w, i ? 0 : w) });
+      const f = E.compile(E.parse(src), (n) => V(n === 'u' ? 0 : 1), { zc: () => {} }), R = Array.from(f.iv(0, 1));
+      for (const th of [0, 1, rnd()]) { at.th = w ? th : 0; const v = f(at); if (Number.isFinite(v) && !(v >= R[0] && v <= R[1])) bad = [P, w, th, v, R]; }
+    }
+    ok(`the range of ${src} holds its values`, !bad, bad);
+  }
+  // the corners of a signal come out of a delay where they are: a triangle shorter than a step is not gone over
+  const TRI = 't,y\n0,0\n0.24107,0\n0.24127,2\n0.24137,0\n1,0';
+  for (const [method, h] of [['auto'], ['radau'], ['rk4', 0.001], ['euler', 0.0001]]) for (const taus of [[0.125], [0.12345], [0.1, 0.0333]]) {
+    const s = B('src', { kind: 'fichier', data: TRI, how: 'lin' }), D = taus.map((v) => B('tdelay', { tau: String(v) })), i = B('integ', {}), ch = [s, ...D, i], q = run(ch, ch.slice(1).map((b, k) => W(ch[k], b)), { method, h });
+    near(`∫ of a triangle 0.3 ms long, delayed by ${taus.join(' then ')}, ${method}`, q.good ? q.x(i) : NaN, 3e-4, method === 'euler' ? 2e-4 : 1e-9);
+  }
+  { const o = K(1), x = B('integ', {}), a = fn('abs(sin(20*u))'), d = B('tdelay', { tau: '0.1234' }), i = B('integ', {}), q = run([o, x, a, d, i], [W(o, x), W(x, a), W(a, d), W(d, i)], { tEnd: 5 }), T = 20 * (5 - 0.1234), n = Math.floor(T / Math.PI); near('∫ of |sin| of a state, delayed', q.good ? q.x(i) : NaN, (2 * n + 1 - Math.cos(T - n * Math.PI)) / 20, 2e-5); }
+  { const s = B('src', { kind: 'trapeze', low: '0', high: '1', t0: '0', tr: '0.5', pw: '0', tf: '0.5', T: '1' }), a = fn('u1+0.5*u2+0.5*u3', 3), d = B('tdelay', { tau: '0.137' }), e = B('tdelay', { tau: '0.1531' }), i = B('integ', {}), q = run([s, a, d, e, i], [W(s, a), W(d, a, 1), W(e, a, 2), W(a, d), W(a, e), W(a, i)], { tEnd: 40 }); ok('two echoes that never fade: the corners they make do not hold the run up', q.good && q.r.stats.steps < 60000, q.good ? q.r.stats : q.code); }
 }
 console.log(fails ? fails + ' FAILED of ' + count : 'solver: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

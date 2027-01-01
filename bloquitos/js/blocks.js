@@ -900,25 +900,37 @@
     // each point (A: before, B: after; NaN when it has none that is known), and points are added inside a step until a cubic
     // between two of them is the signal, to the tolerance of the run: what the solver steps over, the delay must not lose.
     const P = cx.past(0);
-    let T = [], V = [], A = [], B = [], brk = [tau], vmax = 0, mode = null, tired = 0;
+    let T = [], V = [], A = [], B = [], brk = [tau], vmax = 0, mode = null, tired = 0, turns = 0;
     const put = (t, v) => { T.push(t); V.push(v); A.push(NaN); B.push(NaN); };
-    cx.tev((t) => { for (let q = 0; q < brk.length; q++) if (brk[q] > t * (1 + 1e-12) + 1e-300) return brk[q]; return Infinity; });
+    cx.tev((t) => BQ.ranges.after(brk, t * (1 + 1e-12) + 1e-300));
+    /** Something at the instant s of the input will come out τ later, later than t: the solver is to stop there. */
+    const plan = (s, t) => { const tb = s + tau; if (tb > t * (1 + 1e-12) && tb <= cx.tEnd * (1 + 1e-12) && (!brk.length || tb > brk[brk.length - 1] * (1 + 1e-12))) { brk.push(tb); cx.tevNew(); } };
+    /** A corner: the slopes on both sides of a point differ, beside what the signal does around it (c: its mean slope). Two delays in
+     *  a loop make more of them at each turn: beyond a number, the error of the step alone deals with them, as with any curve. */
+    const corner = (a, b, c) => turns < 20000 && Math.abs(a) < Infinity && Math.abs(b) < Infinity && Math.abs(b - a) > 1e-3 * Math.max(Math.abs(a), Math.abs(b), Math.abs(c));
+    const slopeOn = (look, s) => { const R = look.range(P.q, s, s); return R[3] - R[2] <= 1e-6 * Math.max(Math.abs(R[2]), Math.abs(R[3])) ? (R[2] + R[3]) / 2 : NaN; };
     cx.hist((c, t, look) => {
       const v = y[i], n = T.length;
       if (Math.abs(v) > vmax) vmax = Math.abs(v);
       if (n && T[n - 1] === t) {
         // a second value at the same instant, and a different one: the input has jumped; the jump comes out τ
         // later. (The two sides of an instant where the solver merely stopped differ by a rounding: not a jump.)
-        if (Math.abs(v - V[n - 1]) > 1e-7 * vmax) { const tb = t + tau; if (tb <= cx.tEnd * (1 + 1e-12) && (!brk.length || tb > brk[brk.length - 1] * (1 + 1e-12))) { brk.push(tb); cx.tevNew(); } }
+        if (Math.abs(v - V[n - 1]) > 1e-7 * vmax) plan(t, t);
         else return;                                                  // (the same point twice: kept once)
-      } else if (n && P.ranged() && !timed()) fill(t, v, look);
+      } else if (n && timed()) {
+        // (a signal known in advance that turns here, as the corner of a triangle: without a stop τ later, a step would go over the corner, or over a whole short triangle)
+        const d = 1e-6 * (t - T[n - 1]); if (corner(slopeOn(look, t - d), slopeOn(look, t + d), (v - V[n - 1]) / (t - T[n - 1]))) { turns++; plan(t, t); }
+      } else if (n && P.ranged()) {
+        const w = t - T[n - 1]; fill(t, v, look);
+        if (corner(A[n - 1], B[n - 1], (v - V[n - 1]) / w)) { turns++; plan(T[n - 1], t); }
+      }
       put(t, v);
       if (fill.end === t) A[T.length - 1] = fill.slope;
     });
     const timed = () => { if (mode === null) mode = P.timed(); return mode; };
     /** The points to add between the last one kept and (t, v). */
     function fill(t, v, look) {
-      const slope = (s) => { const R = look.range(P.q, s, s); return R[3] - R[2] <= 1e-6 * Math.max(Math.abs(R[2]), Math.abs(R[3])) ? (R[2] + R[3]) / 2 : NaN; };
+      const slope = (s) => slopeOn(look, s);
       const t0 = T[T.length - 1], d = 1e-6 * (t - t0), todo = [[t, v, slope(t - d)]];      // (an end may be a corner: the slope is taken just inside)
       let p = t0, vp = V[V.length - 1], sp = slope(t0 + d), work = tired > 5 ? 40 : 3000;                 // (after a few failures: as well as can be)
       while (todo.length) {
@@ -984,7 +996,7 @@
     return {
       nodif: 'dernot', rng: [Object.assign((c) => (c.scan ? out(c.t) : y[o]), { iv: range, deps: P.deps, bend: true })],
       out: (c) => { y[o] = out(c.t); },
-      init: () => { T = []; V = []; A = []; B = []; brk = [tau]; vmax = 0; tired = 0; fill.end = NaN; },
+      init: () => { T = []; V = []; A = []; B = []; brk = [tau]; vmax = 0; tired = 0; turns = 0; fill.end = NaN; },
     };
   }
   /* Two blocks that remember what their own output was: the rate limiter and the backlash. The memory is the output at the
@@ -1072,12 +1084,19 @@
       dif: (q, Dd) => { const d = slopeOf(cx, Dd, du); return { f: (c) => { const v = d.f(c), e = 1e-12 * (Math.abs(y[o]) + h); return (v > 0 && y[i] - h >= y[o] - e) || (v < 0 && y[i] + h <= y[o] + e) ? v : 0; }, deps: [i, o, ...d.deps] }; },
     };
   }
-  /** What a sensor with steps of q gives: the nearest step, or the one just below. */
-  const quantFn = (q, how) => (u) => q * (how === 'floor' ? Math.floor(u / q) : Math.round(u / q)) || 0;
+  /* What a sensor with steps of q gives: the nearest step, or the one just below (quantFn). The steps are decimal numbers for the person who writes them, and not for the machine: 0.3/0.1 gives 2.9999999999999996, one step too
+   * low downwards. So a quotient that is within 10⁻¹² of an edge is on it, and belongs to the step above (0.15 by steps of 0.1: 0.2). */
+  const edge = (s) => { const n = Math.round(s); return Math.abs(s - n) <= Math.min(1e-6, 1e-12 * Math.max(1, Math.abs(s))) ? n : s; };
+  const quantFn = (q, how) => { const h = how === 'floor' ? 0 : 0.5, m = Math.round(1 / q), whole = Math.abs(1 / q - m) <= 1e-12 * m; return (u) => { const n = Math.floor(edge(u / q + h)); return (whole ? n / m : n * q) || 0; }; };      // (3/10 is 0.3, 3·0.1 is not)
   function quantSim(b, cx) {
     const i = cx.inp(0), o = cx.outp(0), y = cx.y, q = cx.P('q'), u = cx.u(0);
     if (!(q > 0)) { cx.err('positive', [], 'q'); return { out: () => {} }; }
-    const f = E.compile(E.parse('q*' + (b.p.how === 'floor' ? 'floor' : 'round') + '(u/q)'), (n) => (n === 'q' ? q : u), { zc: (g) => cx.zc(g) }), val = quantFn(q, b.p.how);
+    const val = quantFn(q, b.p.how), h = b.p.how === 'floor' ? 0 : 0.5;
+    // (the quotient, put on its edge as above; its switching function is zero at each whole number)
+    const s = on((c) => edge(u(c) / q + h), (R, A) => { R[0] = edge(A[0] / q + h); R[1] = edge(A[1] / q + h); R[2] = A[2] / q; R[3] = A[3] / q; return R; }, [u]);
+    cx.zc(on((c) => E.stair(s(c), 1), 'sin', [on(() => 0, '*', [s, K(Math.PI)])]));
+    const f = on((c) => val(u(c)), (R, A) => { const lo = val(A[0]), hi = val(A[1]); R[0] = lo; R[1] = hi; R[2] = lo === hi ? 0 : -Infinity; R[3] = lo === hi ? 0 : Infinity; return R; }, [u]);
+    f.dd = () => null;
     return { direct: true, alg: true, nodif: 'derjump', rng: [f], out: () => { y[o] = val(y[i]); } };
   }
   /** y[k] = u[k − N]: a line of N values, one read and one written at each sampling instant. */
