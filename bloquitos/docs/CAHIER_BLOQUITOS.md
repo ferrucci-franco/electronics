@@ -1819,7 +1819,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   muestre la potencia del solver no lineal, y con inecuaciones también»): ocho, de pocas líneas y con una sola idea
   cada uno, casi todos sin física; `tests/eqsolve.test.js` comprueba lo que da cada uno. Abrir un ejemplo no pierde
   lo escrito: la hoja queda en `model.eq.kept` (hasta diez, la última primero), un aviso sobre la hoja lo dice con
-  «Volver a mi hoja», y la lista de ejemplos las muestra en «Mis hojas». Las guardadas no van en el enlace para compartir.
+  «Volver a lo que escribí», y la lista de ejemplos las muestra en «Lo que escribí antes», cada una con su primera
+  ecuación (Franco no entendió «Mis hojas»: no usar «hoja» en la ventana). Las guardadas no van en el enlace para compartir.
 
 - **Lista de los parámetros donde se escribe un valor** (30/12/2026; Franco: «ahora hay que recordar el nombre del
   parámetro»; eligió sobre un mockup el botón en el campo, entre tres opciones). Cada campo que acepta un parámetro

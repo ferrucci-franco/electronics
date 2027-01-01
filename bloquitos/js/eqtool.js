@@ -33,7 +33,7 @@
     allno: ['Une seule solution', 'One solution only', 'Una sola solución'],
     line: ['Ligne {0} : {1}', 'Line {0}: {1}', 'Línea {0}: {1}'],
     holds: ['vrai', 'true', 'se cumple'], fails: ['faux', 'false', 'no se cumple'], err: ['erreur', 'error', 'error'],
-    empty: ['Écrire à gauche, ou partir d\'un exemple :', 'Write in the sheet, or start from an example:', 'Escribir en la hoja, o partir de un ejemplo:'],
+    empty: ['Écrire les équations, ou partir d\'un exemple :', 'Write the equations, or start from an example:', 'Escribir las ecuaciones, o partir de un ejemplo:'],
     nothing: ['Rien à calculer : tout a une valeur.', 'Nothing to work out: everything has a value.', 'No queda nada por calcular: todo tiene un valor.'],
     few: ['Il manque des équations pour trouver {0} (inconnues : {1}, équations : {2}).', 'Equations are missing to find {0} (unknowns: {1}, equations: {2}).', 'Faltan ecuaciones para hallar {0} (incógnitas: {1}, ecuaciones: {2}).'],
     free: ['{1} valeurs restent libres parmi {0}. Un intervalle est donné quand il n\'en reste qu\'une : il faut en fixer.', '{1} values are left free among {0}. A range is given when only one is left: some must be set.', 'Quedan {1} valores libres entre {0}. Se da un rango cuando queda uno solo: hay que fijar alguno.'],
@@ -51,10 +51,10 @@
     si: ['Sans unité, le modèle le lira en unités SI.', 'Without a unit, the model reads it in SI units.', 'Sin unidad, el modelo lo leerá en unidades SI.'],
     tname: ['t est le temps dans le modèle : le nom devient {0}.', 't is the time in the model: the name becomes {0}.', 't es el tiempo en el modelo: el nombre pasa a ser {0}.'],
     act: ['outil équations', 'equation tool', 'herramienta de ecuaciones'],
-    isex: ['Ceci est un exemple. Ce qui était écrit avant est gardé.', 'This is an example. What you had written is kept.', 'Esto es un ejemplo. Lo que habías escrito está guardado.'],
-    exsk: ['Exemples et mes feuilles…', 'Examples and my sheets…', 'Ejemplos y mis hojas…'],
-    mine: ['Mes feuilles', 'My sheets', 'Mis hojas'],
-    back: ['Revenir à ma feuille', 'Back to my sheet', 'Volver a mi hoja'],
+    isex: ['Ceci est un exemple. Ce que j\'avais écrit est gardé.', 'This is an example. What I had written is kept.', 'Esto es un ejemplo. Lo que escribí antes está guardado.'],
+    exsk: ['Exemples et ce que j\'ai écrit avant…', 'Examples and what I wrote before…', 'Ejemplos y lo que escribí antes…'],
+    mine: ['Ce que j\'ai écrit avant', 'What I wrote before', 'Lo que escribí antes'],
+    back: ['Revenir à ce que j\'ai écrit', 'Back to what I wrote', 'Volver a lo que escribí'],
     how: ['Comment écrire', 'How to write', 'Cómo se escribe'],
     how1: ['Donnée : {0}. L\'unité est facultative.', 'Data: {0}. The unit is optional.', 'Dato: {0}. La unidad es opcional.'],
     how2: ['Équation : {0}, sans isoler l\'inconnue, dans n\'importe quel ordre.', 'Equation: {0}, without isolating the unknown, in any order.', 'Ecuación: {0}, sin despejar, en cualquier orden.'],
@@ -207,7 +207,7 @@
   const mine = (i) => { const k = S.kept && S.kept[i]; if (k) { change(Object.assign({}, k), S.kept.filter((_, j) => j !== i)); show(); } };
   /** The list of examples, with the sheets kept; and the line that says where the sheet went. */
   function lists() {
-    const K = S.kept || [], s = el('eqEx'), name = (k) => { const l = k.text.split('\n').map((v) => v.replace(/^[\s%]+/, '').trim()).find(Boolean) || '…'; return l.length > 36 ? l.slice(0, 35) + '…' : l; };
+    const K = S.kept || [], s = el('eqEx'), name = (k) => { const T = k.text.split('\n'), C = T.map((v) => v.replace(/%.*$/, '').trim()).filter(Boolean), l = C.find((v) => !/^[^=<>]+=\s*[-+]?[\d.]+(e[-+]?\d+)?\s*(\[[^\]]*\])?$/i.test(v)) || C[0] || T.map((v) => v.replace(/^[\s%]+/, '').trim()).find(Boolean) || '…';   /* (its first equation; the data, x = 3 [m], say less) */ return l.length > 36 ? l.slice(0, 35) + '…' : l; };
     const h = `<option value="">${esc(t(K.length ? 'exsk' : 'exs'))}</option>${K.length ? `<optgroup label="${esc(t('mine'))}">${K.map((k, i) => `<option value="k${i}">${esc(name(k))}</option>`).join('')}</optgroup><optgroup label="${esc(t('exs').replace('…', ''))}">` : ''}${EX.map((x, i) => `<option value="${i}">${esc(tr(x.n))}</option>`).join('')}${K.length ? '</optgroup>' : ''}`;
     if (s.dataset.h !== h) { s.dataset.h = h; s.innerHTML = h; }
     const n = K.length && asGiven(S.text) ? `${msg(`<span>${esc(t('isex'))}</span> <button class="btn sm" data-eb="1">${esc(t('back'))}</button>`, 'g')}` : ''; if (el('eqNo').innerHTML !== n) el('eqNo').innerHTML = n;
