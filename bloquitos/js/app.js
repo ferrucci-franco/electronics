@@ -815,8 +815,8 @@
     if (phone) return menuSheet(item, box, wires);
     return item('examples', t('examples')) + item('tour', t('m_tour')) + item('keys', t('m_keys')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('report', repLabel()) + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
-      + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
       + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + wires + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)
+      + sep + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('')
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
   }
   /** The menu on a phone: not the list of the desktop in a corner, but a sheet that comes up from the bottom, under
@@ -832,9 +832,9 @@
       <div class="mshead"><div class="mslangs">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div><button class="msth" data-act="theme" aria-label="${esc(t('m_theme'))}">🌗</button><button class="msx" data-act="closemenu" aria-label="${esc(t('tab_close'))}">✕</button></div>
       <div class="msbody">
         <div class="mtiles">${[['examples', t('examples')], ['tour', t('m_tour')], ['openfile', t('m_open')], ['save', t('m_save')], ['rename', t('m_rename')], ['report', repLabel()], ['share', t('m_share')], ['csv', t('m_csv')], ['unditas', t('m_unditas') + '\u00a0↗']].map(([a, l]) => tile(item(a, l))).join('')}</div>
+        <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + wires + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)}</div>
         <div class="mh">${esc(t('m_style'))}</div>
         <div class="mtiles" role="group" aria-label="${esc(t('m_style'))}">${['temporel', 'laplace', 'din'].map(style).join('')}</div>
-        <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + wires + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)}</div>
       </div>`;
   }
   // What only changes a setting (the boxes, the style of the blocks, the theme, the language) leaves the menu open,
@@ -855,6 +855,7 @@
     el.hidden = false;                                                     // (the page behind is dimmed by the style sheet: .msheet + .menuback)
     if (sheet) { el.style.top = el.style.left = ''; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', t('menu')); return; }
     el.removeAttribute('role'); el.removeAttribute('aria-label');
+    el.style.left = el.style.top = '0px'; if (BQ.vbar) BQ.vbar.sync();        // (its scrollbar takes its room before the menu is placed)
     const r = anchor.getBoundingClientRect();
     el.style.top = Math.min(r.bottom + 6, window.innerHeight - el.offsetHeight - 8) + 'px';
     el.style.left = Math.max(8, Math.min(r.right - el.offsetWidth, window.innerWidth - el.offsetWidth - 8)) + 'px';

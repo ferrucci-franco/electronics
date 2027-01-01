@@ -2900,6 +2900,14 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       blocks: [{ id: 'a', type: 'src', x: 40, y: 80, name: 'qe', unit: 'l/min', p: { kind: 'constante', C: '30' } }, { id: 'b', type: 'sub', def: 'd1', x: 200, y: 70, name: 'T1' }, { id: 'c', type: 'gain', x: 340, y: 80, p: { k: '2' } }], wires: [{ id: 'w1', from: ['a', 0], to: ['b', 0] }, { id: 'w2', from: ['b', 0], to: ['c', 0] }] }))); await wait(300);
     const o = [await labs()]; await ev(() => BQ.app.enter('b')); await wait(250); o.push(await labs()); await ev(() => BQ.app.action('wu:si')); await wait(200); o.push(await labs());
     ok('units on the wires: a box shows those of its interior, and the other way round', o.join(' / ') === 'l/min cm / l/min m/s cm / m³/s m/s m', o);
+    // the scrollbars the app draws (js/vbar.js), and the order of the menu
+    await pg.setViewportSize({ width: 1366, height: 650 }); await pg.click('[data-menu=main]'); await wait(200);
+    { const sb = () => ev(() => { const m = document.getElementById('menu'), b = BQ.vbar.of(m), r = b && b.getBoundingClientRect(), q = m.getBoundingClientRect(), i = b && b.firstChild.getBoundingClientRect(); return b && { x: r.left + r.width / 2, y: i.top + i.height / 2, w: r.width, thumb: i.height, in: r.right <= q.right + 1 && r.top >= q.top && r.bottom <= q.bottom, end: i.bottom - r.bottom, top: m.scrollTop, over: m.scrollHeight - m.clientHeight, open: !m.hidden, one: document.querySelector('#menu .mwu .ml').getBoundingClientRect().height < 30 }; });
+      const a = await sb(); ok('the menu on a low screen: a wide scrollbar, inside it, always there', a && a.w >= 14 && a.thumb >= 32 && a.in && a.over > 0 && a.one, a);
+      await pg.mouse.move(a.x, a.y); await pg.mouse.down(); await pg.mouse.move(a.x, a.y + 600, { steps: 4 }); await pg.mouse.up(); await wait(100);
+      const z = await sb(); ok('… dragged to its end: the last line of the menu, which stays open', z.open && Math.abs(z.top - z.over) < 2 && Math.abs(z.end) < 2, z);
+      ok('the menu: the style of the blocks is last', await ev(() => [...document.querySelectorAll('#menu > button[data-act]')].slice(-3).every((b) => /^style:/.test(b.dataset.act)))); }
+    await pg.keyboard.press('Escape'); await wait(100); await pg.setViewportSize(vp0);
     // a diagram from before: its signals are not in SI, and it is not said that they are
     await ev(() => { const m = BQ.examples.list().find((e) => e.id === 'reservoir').build(); m.ui.si = false; m.ui.wu = 'si'; m.blocks.find((b) => b.id === 'b1').unit = 'l/min'; BQ.app.openModel(m); }); await wait(300); await pg.click('[data-menu=main]'); await wait(100);
     ok('units on the wires, a diagram from before: « SI » cannot be chosen, and why is said', /^l\/min/.test(await labs()) && await ev(() => document.querySelector('#menu [data-act="wu:si"]').disabled && /Older diagram/.test(document.querySelector('#menu .mwu small').textContent)), await labs());

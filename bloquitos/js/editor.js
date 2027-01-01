@@ -152,7 +152,7 @@
       if (off(ws[0].from[0])) continue;
       const q = A.wireUnit(ws[0].from); if (!q) continue;
       const u = mode === 'si' ? q.si : q.block, txt = u || (q.bare ? '–' : '?');
-      sigs.push({ key, q, u, txt, id: ws[0].id, w: Math.max(7, textW(txt, '600 11px system-ui,sans-serif')), min: u ? 0 : 25, routes: ws.map((w) => R.get(w.id).pts) });
+      sigs.push({ key, q, u, txt, id: ws[0].id, w: Math.max(7, textW(txt, '700 11.5px system-ui,sans-serif')), min: u ? 0 : 25, routes: ws.map((w) => R.get(w.id).pts) });
     }
     for (const r of R.values()) for (let j = 0; j < r.pts.length - 1; j++) lines.push([r.pts[j], r.pts[j + 1]]);
     // (the longest first would be tidier; the order of the diagram keeps each label where it was when another changes)

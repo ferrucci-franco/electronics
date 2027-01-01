@@ -1932,7 +1932,7 @@ Franco: la parte derecha se desaprovecha cuando no hay nada seleccionado; quiere
 Pedido de Franco: «me gustaria buscar una manera que se muestren, además, y como opcion turn on/off, las unidades de las señales». Entre tres maneras eligió («implementar la 2») un solo control con tres posiciones: **No · Del bloque · SI**.
 
 - **Control**: en el menú, junto a los nombres y los valores. Se guarda en el esquema (`model.ui.wu`: ausente, `block` o `si`), así que viaja con el archivo, el enlace y el QR, y se deshace. Un esquema nuevo empieza en «No».
-- **Etiqueta**: solo la unidad, en azul petróleo (`--wu`; Franco, 31/12: «No me gusta el color negro», «Si azul petróleo»), sin repetir el nombre; una por señal, cerca de su salida, aunque el cable se ramifique. Se ubica sola donde no tapa bloques, nombres, signos ni cables (`js/wirelab.js`).
+- **Etiqueta**: solo la unidad, en verde vivo (`--wu`; Franco no quiso el gris ni el azul petróleo: «algo que sea distinto de la gama "negro"»), sin repetir el nombre; una por señal, cerca de su salida, aunque el cable se ramifique. Se ubica sola donde no tapa bloques, nombres, signos ni cables (`js/wirelab.js`).
 - **Del bloque**: la unidad en que el bloque muestra su señal (escrita o deducida). **SI**: la del número que circula. Se nombra como la escrita: rad/s para tr/min, N·m para kN·m (no J). °C queda °C, porque la app no lo convierte.
 - **°C a través de los bloques** (1/1/2027): antes, un bloque sin unidad escrita que recibía °C se deducía en K. Ahora un retardo, un límite, un filtro o una ganancia 1 conservan °C; una diferencia de dos °C es K; la media de dos °C es °C. En `js/dims.js`, `c` cuenta cuántas veces entra el cero de °C en el número. Cambia solo el nombre de la unidad, nunca un resultado.
 - **«?»**: unidad desconocida. Al tocarlo, un mensaje dice qué bloque mirar: se remonta por los cables hasta el primero que no la tiene. **«–»**: señal sin unidad (un cociente, un seno, 0 o 1, o «1» escrito en el bloque). El panel del cable dice lo mismo, con las dos unidades, también con las etiquetas apagadas.
@@ -1941,3 +1941,9 @@ Pedido de Franco: «me gustaria buscar una manera que se muestren, además, y co
 - **Informe PDF**: el diagrama sale como se ve en pantalla.
 - Elecciones de Claude, sin confirmar por Franco: el dibujo de la etiqueta, «?» y «–», empezar en «No», guardar la elección con el esquema, bloquear «SI» en los esquemas de antes.
 - **Pruebas**: `tests/wirelab.test.js`; `tests/ui.check.js` parte 9.
+
+## Barras de desplazamiento (31/12/2026)
+
+Franco, sobre la del menú: «es impercreptible, hacerla un poco mas gruesa, y mas oscura». Ya lo había pedido en otras pantallas. Causa: Firefox y Edge en Windows 11 dibujan la suya de 3 px y la esconden, y una página no puede evitarlo. `js/vbar.js` dibuja la barra vertical de la app (14 px, oscura, presente mientras haya algo fuera de la vista) en el menú, el panel, las ventanas, las gráficas y las listas; una zona nueva que se desplace se agrega a su lista `SEL`. El editor de texto de Parámetros y las horizontales usan la del navegador, más gruesa y oscura.
+
+El menú termina con «Estilo de los bloques» (pedido del mismo día).

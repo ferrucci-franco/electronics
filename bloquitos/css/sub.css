@@ -41,8 +41,6 @@ textarea.fld[data-subname]{resize:none; line-height:1.4; overflow:hidden}
 .modal.sgm .mbox{width:min(640px, 100%); display:flex; flex-direction:column; overflow:hidden; border-radius:0}
 .sgsc{overflow-y:scroll; min-height:0; padding-right:10px}
 .sgsc h4{margin:16px 0 6px; font-size:14px} .sgsc p{margin:4px 0; line-height:1.45}
-.sgsc, .palmore{scrollbar-width:auto; scrollbar-color:#6f86b0 var(--scroll-track)}
-.sgsc::-webkit-scrollbar, .palmore::-webkit-scrollbar{width:14px} .sgsc::-webkit-scrollbar-thumb, .palmore::-webkit-scrollbar-thumb{background:#6f86b0; border-radius:0}
 .sgf{display:grid; gap:4px; font-weight:600; margin-bottom:10px} .sgf .fld{font-weight:400; width:100%} .sgf textarea.fld{resize:vertical; min-height:56px; font:inherit; font-weight:400; padding:7px 9px}
 .sg2{display:grid; grid-template-columns:1fr 1fr; gap:0 24px}
 .sgp{display:flex; align-items:center; gap:8px; margin-bottom:6px} .sgp .fld{flex:0 1 110px; min-width:0} .sgp span{font-size:12.5px; color:var(--muted)} .sgp input[type=checkbox]{width:18px; height:18px; flex:none}
