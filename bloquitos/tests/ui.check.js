@@ -883,7 +883,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       const phase = (id) => { ex(id); look(id); return [...H.querySelectorAll('h2')].some((h) => h.textContent.includes(BQ.t('rp_phase'))); };
       out.phase = [phase('pendule'), phase('msd')]; ex('chocmur');
       // the link behind one word, and the QR code: short enough to be read on paper, it gives the same diagram back
-      const plain = (m) => { const c = JSON.parse(JSON.stringify(A.normalize(m))); c.notes = []; delete c.nid; c.wires.forEach((w) => delete w.id); if (!c.sweep.on) delete c.sweep; const so = (x) => (Array.isArray(x) ? x.map(so) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, so(x[k])])) : x); return JSON.stringify(so(c)); };
+      const plain = (m) => { const c = JSON.parse(JSON.stringify(A.normalize(m))); c.notes = []; delete c.nid; for (const q of [c].concat(Object.values(c.defs || {}))) q.wires.forEach((w) => delete w.id); if (!c.sweep.on) delete c.sweep; const so = (x) => (Array.isArray(x) ? x.map(so) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, so(x[k])])) : x); return JSON.stringify(so(c)); };
       out.qrBad = [];
       for (const e of BQ.examples.list()) { A.load(e.build()); const q = await A.paperQR(), back = q && await A.decode(q.code); if (!q || q.n > 105 || plain(back) !== plain(A.S.model)) out.qrBad.push(e.id + ' ' + (q && q.n)); }
       ex('chocmur'); const L = await R.links(); R.build(L); { const a = H.querySelector('.rp-link'), u = new URL(a.href), m = await A.decode(u.hash.slice(3)); out.link = [a.textContent, u.search, plain(m) === plain(A.S.model), m.notes.length, !!H.querySelector('.rp-qr path'), H.textContent.includes('#m=')]; }
@@ -1172,7 +1172,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     const st = () => ev(() => ({ topics: document.querySelectorAll('#mbox [data-ext]').length, on: document.querySelector('#mbox [data-ext].on').dataset.ext, cards: [...document.querySelectorAll('#mbox .excard')].map((c) => BQ.examples.list()[+c.dataset.example].id).join() }));
     const a = await st(); await pg.click('#mbox [data-ext=fluid]'); await wait(150); const b = await st();
     ok('the examples are shown by topic: eight topics, the first one open', a.topics === 8 && a.on === 'meca' && a.cards === 'msd,ressort,pendule,frottement,deuxblocs,deuxmasses,choc,chocmur', a);
-    ok('a topic chosen shows its own examples', b.on === 'fluid' && b.cards === 'communicants,reservoir,niveau', b);
+    ok('a topic chosen shows its own examples', b.on === 'fluid' && b.cards === 'communicants,reservoir,niveau,cascade', b);
     await pg.click('#mbox .excard:nth-child(2)'); await wait(700);
     const v = await ev(() => ({ shut: document.getElementById('modal').hidden, name: BQ.app.S.model.name, ok: BQ.app.run.errors.length === 0 && !BQ.app.run.res.error })); ok('an example chosen there opens and runs', v.shut && v.name === 'Réservoir qui se vide' && v.ok, v);
     await ev(() => BQ.app.action('examples')); await wait(150); ok('the window opens again on the topic last used', (await st()).on === 'fluid'); await pg.keyboard.press('Escape'); await wait(150);

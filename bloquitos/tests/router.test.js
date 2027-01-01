@@ -1,7 +1,7 @@
 /* No wire runs under a block (js/router.js, js/draw.js): random diagrams, and the cases Franco showed.
  * node tests/router.test.js */
 'use strict';
-for (const f of ['expr', 'units', 'params', 'blocks', 'i18n', 'router', 'draw', 'examples']) require('../js/' + f + '.js');
+for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'i18n', 'router', 'draw', 'examples']) require('../js/' + f + '.js');
 const D = BQ.draw, BL = BQ.blocks, RT = BQ.router;
 let count = 0, fails = 0;
 const ok = (name, c, info) => { count++; if (!c) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info).slice(0, 700)); } };
@@ -91,7 +91,7 @@ function check(m, tag, st) {
 // ---------------------------------------------------------------- the examples
 {
   const st = { wires: 0, before: 0, after: 0, around: 0, again: 0, changed: 0, ends: [], ortho: [] };
-  for (const e of BQ.examples.list()) for (const style of ['temporel', 'laplace', 'din']) { const m = e.build(); m.ui.style = style; check(m, e.id, st); }
+  for (const e of BQ.examples.list()) for (const style of ['temporel', 'laplace', 'din']) { const m = e.build(); m.ui.style = style; for (const d of [m].concat(Object.values(m.defs || {}))) BQ.sub.within(m, () => check(d, e.id, st)); }
   ok('no wire of an example runs under a block', st.after === 0, st.last);
   console.log('  examples: ' + st.wires + ' wires, ' + st.before + ' ran under a block');
 }

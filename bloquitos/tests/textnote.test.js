@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path');
 globalThis.katex = require('../js/vendor/katex/katex.min.js');
 const TN = require('../js/textnote.js');
-for (const f of ['expr', 'units', 'params', 'blocks', 'eig', 'engine', 'i18n', 'examples']) require('../js/' + f + '.js');
+for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'examples']) require('../js/' + f + '.js');
 const BQ = globalThis.BQ;
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
@@ -93,7 +93,7 @@ for (const l of TN.LANGS) eq('no word of ' + l + ' alone', Object.keys(TN.STR[l]
       ok(ex.id + ' ' + n.id + ' ' + l + ' decimals as the language writes them', l === 'en' ? !/\d\{,\}\d/.test(n.text[l]) : !/\$[^$]*\d\.\d[^$]*\$/.test(n.text[l]), n.text[l]);
     }
     // the simulation does not see them
-    const c1 = BQ.engine.compile(m, {}), c2 = BQ.engine.compile(Object.assign({}, m, { notes: [] }), {});
+    const flat = (q) => { const pm = BQ.params.build(q.params); return BQ.sub.flat(q, pm.vals, pm.defs); }, c1 = BQ.engine.compile(flat(m), {}), c2 = BQ.engine.compile(flat(Object.assign({}, m, { notes: [] })), {});
     ok(ex.id + ' compiles the same with and without its notes', !!c1.sys && !!c2.sys && c1.sys.signals.length === c2.sys.signals.length);
   }
   ok('every example is explained by a note', withNotes === BQ.examples.list().length, withNotes);

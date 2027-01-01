@@ -2,7 +2,7 @@
 // texts exist in the three languages.  Run: node tests/examples.test.js
 'use strict';
 const fs = require('fs'), path = require('path');
-for (const f of ['expr', 'units', 'params', 'blocks', 'eig', 'engine', 'i18n', 'examples']) require('../js/' + f + '.js');
+for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'examples']) require('../js/' + f + '.js');
 const BQ = globalThis.BQ;
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
@@ -15,7 +15,8 @@ for (const lang of ['fr', 'en', 'es']) {
     const pm = BQ.params.build(m.params);
     ok(id + ' params without error', pm.nErr === 0, pm.Ls.filter((L) => L.errs.length).map((L) => [L.raw, L.errs[0].code]));
     ok(id + ' params without warning', pm.nWarn === 0, pm.Ls.filter((L) => L.warns.length).map((L) => [L.raw, L.warns[0].code, L.warns[0].args]));
-    const tEnd = +m.sim.tEnd, c = BQ.engine.compile(m, { pm, tEnd });
+    const tEnd = +m.sim.tEnd, F = BQ.sub.flat(m, pm.vals, pm.defs), c = BQ.engine.compile(F, { pm, tEnd });      // (its boxes opened, as the app does)
+    ok(id + ' boxes without error', F.errs.length === 0, F.errs);
     ok(id + ' compiles', !!c.sys, c.errors);
     if (!c.sys) continue;
     const res = BQ.engine.simulate(c.sys, { tEnd, method: 'auto', h: 0.01 });
@@ -101,6 +102,20 @@ for (const lang of ['fr', 'en', 'es']) {
     const q = go('chocmur', M === 16 ? [] : [['m1  = 16', 'm1  = ' + M]], T), E = (M * q.end('v1') ** 2 + q.end('v2') ** 2) / M;
     ok(M + ' times heavier: ' + N + ' collisions, the energy kept, no mass through the other or the wall', !q.r.error && q.end('N') === N && near(E, 1) && q.Y('x1').every((x, i) => x <= q.Y('x2')[i] + 1e-9) && q.Y('x2').every((x) => x <= 2 + 1e-9), [q.end('N'), E, q.r.error]);
   }
+}
+// the example of the subsystems: two boxes share their interior, the third has its own; each has its values
+{
+  BQ.lang = 'es';
+  const go = (edit) => {
+    const m = BQ.examples.list().find((e) => e.id === 'cascade').build(); if (edit) edit(m);
+    const pm = BQ.params.build(m.params), F = BQ.sub.flat(m, pm.vals, pm.defs), c = BQ.engine.compile(F, { pm, tEnd: 20000 }), r = BQ.engine.simulate(c.sys, { tEnd: 20000, method: 'auto' });
+    return { m, h: m.plots[0].sigs.map((k) => { const Y = r.Y[c.sys.signals.find((s) => s.block + ':' + s.k === k).idx]; return Y[Y.length - 1]; }) };
+  };
+  const near = (a, b) => Math.abs(a - b) < 1e-3, level = (a) => (0.002 / a) ** 2 / 19.62, a = go(), two = (h) => 4e-4 * (Math.sqrt(19.62 * h) + Math.sqrt(19.62 * (h - 0.5)));
+  ok('cascade: the links', JSON.stringify(BQ.sub.within(a.m, () => a.m.blocks.filter((b) => b.type === 'sub').map((b) => BQ.sub.linked(b)))) === '[true,true,false]');
+  ok('cascade: the levels settle where what enters leaves', near(a.h[0], level(5e-4)) && near(a.h[1], level(6e-4)) && near(two(a.h[2]) * 1000, 2), a.h);
+  const b = go((m) => { m.defs.d1.blocks.find((q) => q.name === 'qs' && q.type === 'fn').p.f = '0.6*a*sqrt(2*g*max(u, 0))'; });
+  ok('cascade: one change inside, both linked tanks follow, the third does not (what its first note says)', near(b.h[0], level(3e-4)) && near(b.h[1], level(3.6e-4)) && near(b.h[2], a.h[2]), b.h);
 }
 // the topics of the window of examples: every example in one topic, and only one
 {

@@ -639,6 +639,54 @@
     ], { open: false });
     return done();
   }
+  /** Three tanks, one under the other. The first two are boxes that show the same interior (linked); the third had its
+   *  link broken, then a second hole added: an interior of its own (js/sub.js). */
+  function cascade() {
+    const { m, B, W, T, done } = mk(L('Cascade de réservoirs', 'Cascade of tanks', 'Cascada de tanques'));
+    m.params = al([
+      ['% ' + L('Chaque réservoir a ses propres valeurs : elles sont dans sa boîte', 'Each tank has its own values: they are in its box', 'Cada tanque tiene sus propios valores: están en su caja')],
+      ['Qe = 2 [L/s]', L('débit du robinet', 'flow of the tap', 'caudal de la canilla')],
+    ]);
+    const own = (more) => al([
+      ['S  = 0.2 [m²]', L('section du réservoir', 'section of the tank', 'sección del tanque')],
+      ['a  = 5 [cm²]', more ? L('section de chaque trou', 'section of each hole', 'sección de cada orificio') : L('section du trou', 'section of the hole', 'sección del orificio')],
+      ['h0 = 0 [m]', L('niveau au départ', 'level at the start', 'nivel al inicio')]].concat(more ? [['b  = 0.5 [m]', L('hauteur du second trou', 'height of the second hole', 'altura del segundo orificio')]] : [], [
+      ['g  = 9.81 [m/s²]', L('pesanteur', 'gravity', 'gravedad')]]));
+    /** An interior: its blocks [id, type, p, x, y, extra] and its wires [from, to, input] */
+    const inside = (name, desc, params, rows, wires) => ({ name, desc, icon: 'tank', params, nid: 60, notes: [],
+      blocks: rows.map(([id, type, p, x, y, extra]) => Object.assign(BQ.blocks.create(type, p), { id, x, y, flip: false, name: '', unit: '' }, extra || {})),
+      wires: wires.map(([a, b, i], k) => ({ id: 'i' + (20 + k), from: [a, 0], to: [b, i || 0] })) });
+    const hole = (z) => 'a*sqrt(2*g*max(u' + (z || '') + ', 0))';
+    m.defs = {
+      d1: inside(L('Réservoir', 'Tank', 'Tanque'), L('Niveau d\'un réservoir qui se vide par un trou au fond.', 'Level of a tank that empties through a hole in its bottom.', 'Nivel de un tanque que se vacía por un orificio en el fondo.'), own(false), [
+        ['i1', 'inp', {}, 20, 80, { name: 'qe' }], ['i2', 'sum', { signs: '+-' }, 160, 80, { pos: [180, 270] }], ['i3', 'gain', { k: '1/S' }, 250, 80], ['i4', 'integ', { x0: 'h0' }, 360, 80, { name: 'h', unit: 'm' }],
+        ['i5', 'fn', { f: hole(), n: '1' }, 270, 190, { flip: true, name: 'qs', unit: 'L/s' }], ['i6', 'outp', {}, 500, 80, { name: 'h' }], ['i7', 'outp', {}, 500, 270, { name: 'qs' }],
+      ], [['i1', 'i2'], ['i2', 'i3'], ['i3', 'i4'], ['i4', 'i6'], ['i4', 'i5'], ['i5', 'i2', 1], ['i5', 'i7']]),
+      d2: inside(L('Réservoir à deux trous', 'Tank with two holes', 'Tanque con dos orificios'), L('Le même réservoir, avec un second trou à la hauteur b.', 'The same tank, with a second hole at the height b.', 'El mismo tanque, con un segundo orificio a la altura b.'), own(true), [
+        ['i1', 'inp', {}, 20, 80, { name: 'qe' }], ['i2', 'sum', { signs: '+-' }, 160, 80, { pos: [180, 270] }], ['i3', 'gain', { k: '1/S' }, 250, 80], ['i4', 'integ', { x0: 'h0' }, 360, 80, { name: 'h', unit: 'm' }],
+        ['i5', 'fn', { f: hole(), n: '1' }, 340, 190, { flip: true, name: 'q1', unit: 'L/s' }], ['i8', 'fn', { f: hole(' - b'), n: '1' }, 340, 270, { flip: true, name: 'q2', unit: 'L/s' }],
+        ['i9', 'sum', { signs: '++' }, 220, 190, { flip: true, pos: [180, 270], name: 'qs', unit: 'L/s' }], ['i6', 'outp', {}, 560, 80, { name: 'h' }], ['i7', 'outp', {}, 560, 350, { name: 'qs' }],
+      ], [['i1', 'i2'], ['i2', 'i3'], ['i3', 'i4'], ['i4', 'i6'], ['i4', 'i5'], ['i4', 'i8'], ['i5', 'i9'], ['i8', 'i9', 1], ['i9', 'i2', 1], ['i9', 'i7']]),
+    };
+    m.defs.d2.was = 'd1';                                      // (where it comes from: its panel offers to link it again)
+    const nm = (i) => L('Réservoir ', 'Tank ', 'Tanque ') + i, box = (i, def, p, x, y) => Object.assign(B('sub', {}, x, y, { name: nm(i), def }), { p });
+    const q = B('src', { kind: 'constante', C: 'Qe' }, 40, 60, { name: 'qe', unit: 'L/s' });
+    const t1 = box(1, 'd1', { S: '0.2', a: '5' }, 160, 60), t2 = box(2, 'd1', { S: '0.4', a: '6' }, 320, 170), t3 = box(3, 'd2', { S: '0.3', a: '4', b: '0.5' }, 480, 280);
+    W(q, t1); W(t1, t2, 0, 1); W(t2, t3, 0, 1);
+    m.plots[0].sigs = [t1, t2, t3].map((t) => t.id + '/i4:0');
+    m.sim.tEnd = '1800';
+    T(640, 20, 330, ['Trois boîtes, deux intérieurs', 'Three boxes, two interiors', 'Tres cajas, dos interiores'], [
+      'Le robinet remplit le premier réservoir, qui se vide dans le deuxième, puis dans le troisième. Chaque boîte contient un schéma : un double-clic l\'ouvre.\n\n- Les réservoirs **1 et 2 sont liés** (l\'icône de lien, en bas à gauche) : ils montrent le même intérieur. Ce qu\'on change dans l\'un change dans l\'autre.\n- Le réservoir **3 est indépendant** : il vient du même bloc, mais son lien a été rompu, puis on lui a ajouté un second trou, à 0,5 m du fond.\n\nLiées ou non, les boîtes ont chacune leurs valeurs : $S$ et $a$ sont différents dans les trois.',
+      'The tap fills the first tank, which empties into the second one, then into the third. Each box holds a diagram: a double click opens it.\n\n- Tanks **1 and 2 are linked** (the link icon, at the bottom left): they show the same interior. What is changed in one changes in the other.\n- Tank **3 is independent**: it comes from the same block, but its link was broken, then a second hole was added to it, 0.5 m above the bottom.\n\nLinked or not, each box has its own values: $S$ and $a$ are different in the three of them.',
+      'La canilla llena el primer tanque, que se vacía en el segundo, y luego en el tercero. Cada caja contiene un esquema: un doble clic la abre.\n\n- Los tanques **1 y 2 están enlazados** (el icono de enlace, abajo a la izquierda): muestran el mismo interior. Lo que se cambia en uno cambia en el otro.\n- El tanque **3 es independiente**: viene del mismo bloque, pero se rompió su enlace y luego se le agregó un segundo orificio, a 0,5 m del fondo.\n\nEnlazadas o no, cada caja tiene sus propios valores: $S$ y $a$ son distintos en las tres.',
+    ]);
+    T(40, 320, 330, TRY, [
+      '- Ouvrez le réservoir 1 et, dans le bloc `qs`, écrivez `0.6*` devant la formule (le jet se resserre à la sortie du trou). Sortez : les niveaux 1 et 2 montent tous les deux, avec un seul changement. Le 3 garde son intérieur.\n- Sélectionnez le réservoir 1 et changez `a` dans le panneau : c\'est une valeur de cette boîte, le trou du réservoir 2 ne change pas.\n- Sélectionnez le réservoir 2, appuyez sur « Rompre le lien », puis refaites le premier essai : cette fois, seul le réservoir 1 change.',
+      '- Open tank 1 and, in the block `qs`, write `0.6*` before the formula (the jet narrows as it leaves the hole). Leave the box: levels 1 and 2 both rise, with a single change. Tank 3 keeps its interior.\n- Select tank 1 and change `a` in the panel: it is a value of that box, the hole of tank 2 does not change.\n- Select tank 2, press “Break the link”, then do the first trial again: this time, only tank 1 changes.',
+      '- Abra el tanque 1 y, en el bloque `qs`, escriba `0.6*` delante de la fórmula (el chorro se contrae al salir del orificio). Salga: los niveles 1 y 2 suben los dos, con un solo cambio. El 3 conserva su interior.\n- Seleccione el tanque 1 y cambie `a` en el panel: es un valor de esa caja, el orificio del tanque 2 no cambia.\n- Seleccione el tanque 2, pulse «Romper el enlace» y repita la primera prueba: esta vez solo cambia el tanque 1.',
+    ], { open: false });
+    return done();
+  }
   function communicants() {
     const { m, B, W, T, done } = mk(L('Vases communicants', 'Communicating vessels', 'Vasos comunicantes'));
     m.params = al([
@@ -1113,6 +1161,7 @@
     { id: 'butees', build: butees, title: () => L('Masse entre deux butées : Si / Sinon si / Sinon', 'Mass between two stops: If / Else if / Else', 'Masa entre dos topes: Si / Si no, si / Si no'), desc: () => L('Trois cas : butée de droite, butée de gauche, ou le ressort seul. La masse rebondit, puis oscille sans plus toucher.', 'Three cases: the right stop, the left stop, or the spring alone. The mass bounces, then swings without touching any more.', 'Tres casos: tope derecho, tope izquierdo o el resorte solo. La masa rebota y luego oscila sin volver a tocar.') },
     { id: 'choc', build: choc, title: () => L('Choc de deux masses', 'Collision of two masses', 'Choque de dos masas'), desc: () => L('Un contact instantané : les deux vitesses sautent en même temps, chacune calculée avec les deux d\'avant.', 'An instantaneous contact: the two speeds jump together, each computed from the two before.', 'Un contacto instantáneo: las dos velocidades saltan a la vez, cada una calculada con las dos de antes.') },
     { id: 'chocmur', build: chocMur, title: () => L('Deux masses et un mur : combien de chocs ?', 'Two masses and a wall: how many collisions?', 'Dos masas y una pared: ¿cuántos choques?'), desc: () => L('Une grosse masse pousse une petite contre un mur : elle rebondit entre les deux, de plus en plus vite. Un compteur compte les chocs.', 'A big mass pushes a small one against a wall: it bounces between the two, faster and faster. A counter counts the collisions.', 'Una masa grande empuja a una pequeña contra una pared: rebota entre las dos, cada vez más rápido. Un contador cuenta los choques.') },
+    { id: 'cascade', build: cascade, title: () => L('Cascade de réservoirs : sous-systèmes', 'Cascade of tanks: subsystems', 'Cascada de tanques: subsistemas'), desc: () => L('Trois réservoirs dans des boîtes : deux sont liées et partagent leur intérieur, la troisième est indépendante et a été modifiée.', 'Three tanks in boxes: two are linked and share their interior, the third is independent and was modified.', 'Tres tanques en cajas: dos están enlazadas y comparten su interior, la tercera es independiente y fue modificada.') },
   ];
   /* The examples by topic, in the order of the window (its texts: ext_<id> in js/i18n.js). An example belongs to one
      topic; tests/examples.test.js checks that none is left out. */
@@ -1121,7 +1170,7 @@
     { id: 'elec', icon: '⚡', keys: ['rc', 'diode', 'contrereaction', 'moteur'] },
     { id: 'therm', icon: '🌡️', keys: ['cafe', 'maison', 'thermostat'] },
     { id: 'ener', icon: '☀️', keys: ['batterie', 'chauffage', 'eolien'] },
-    { id: 'fluid', icon: '💧', keys: ['communicants', 'reservoir', 'niveau'] },
+    { id: 'fluid', icon: '💧', keys: ['communicants', 'reservoir', 'niveau', 'cascade'] },
     { id: 'filt', icon: '〰️', keys: ['passebas', 'passebas2', 'passebande', 'bruit'] },
     { id: 'regul', icon: '🎯', keys: ['pi', 'tempsmort', 'echantillonne'] },
     { id: 'eq', icon: '📐', keys: ['ss', 'transfert', 'recurrence', 'proies', 'tropplein', 'butees'] },
