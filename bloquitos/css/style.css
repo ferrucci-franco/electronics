@@ -5,6 +5,7 @@
 :root{
   --bg:#f3f6fb; --panel:#ffffff; --card:#ffffff; --soft:#f1f5fc; --line:#d9e2f1; --grid:#e6ebf3; --fg:#111827; --muted:#5d667a;
   --wu:#109a4b; --mi-e:#0b8d98; --accent:#2f6fde; --accent-fg:#ffffff; --accent-soft:#e4edff; --sel:#0b6cff;
+  --ln-cur:rgba(47,111,222,.1); --ln-dep:rgba(232,113,10,.12);   /* the parameters as text: the line of the cursor, the lines that use its name */
   --fill:var(--accent); --fill-fg:var(--accent-fg); --toast:#1c2333;   /* what is filled with the accent (a button, a tab that is on), and what is written on it */
   --canvas:#fbfcff; --dot:#c5cfe2; --sym:#1b2236; --wire:#2b3450; --blk:#ffffff;
   --neg:#d6336c; --ok:#1f9d55; --warn:#b76e00; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --sw:#8b2be2; --mark:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --pan:#7c3aed; --if2:#0b7f88; --pin:#15803d; --pin-bg:#ddf5e5; --pout:#c2500a; --pout-bg:#ffe6d1; --off:#bfc3cd;
@@ -14,6 +15,7 @@
   --sheet-h:46vh;
 }
 html.dark{
+  --ln-cur:rgba(109,156,255,.2); --ln-dep:rgba(255,169,77,.17);
   --raise:#182036; --raise-line:#46557f; --raise-glow:rgba(125,150,220,.16);   /* a window over the page: lighter, with a clear edge */
   color-scheme:dark;   /* what the browser draws itself: arrows, calendar, open lists, scroll bars */
   --bg:#0b0e15; --panel:#111624; --card:#131a2b; --soft:#18203a; --line:#27324f; --grid:#222c45; --fg:#eaf0ff; --muted:#a3adc4;
@@ -26,6 +28,7 @@ html.dark{
 /* The grey dark theme (js/app.js, settingsWindow): the greys and the blue of unditas, src/styles/base.css there.
    The scroll bars are lighter than those of unditas: they must be seen at a glance. */
 html.dark.gray{
+  --ln-cur:rgba(100,181,246,.22); --ln-dep:rgba(255,169,77,.17);
   --raise:#333333; --raise-line:#666666; --raise-glow:rgba(255,255,255,.07); --toast:#454545;
   --bg:#1e1e1e; --panel:#252525; --card:#2d2d2d; --soft:#353535; --line:#4a4a4a; --grid:#3d3d3d; --fg:#e0e0e0; --muted:#a8a8a8;
   --accent:#64b5f6; --accent-fg:#10202f; --accent-soft:#2c4258; --sel:#64b5f6; --fill:#1976d2; --fill-fg:#ffffff;
@@ -646,8 +649,8 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .hl, .ta{position:absolute; inset:0; margin:0; border:0; padding:8px 10px; font:inherit; line-height:var(--lh); white-space:pre; overflow:auto; tab-size:2; letter-spacing:0}
 .hl{pointer-events:none; overflow:hidden; color:var(--fg)}
 .hl .ln{height:var(--lh); min-width:max-content}
-.hl .ln.cur{background:rgba(47,111,222,.07); margin:0 -10px; padding:0 10px}
-.hl .ln.dep{background:rgba(232,113,10,.1); margin:0 -10px; padding:0 10px}
+.hl .ln.cur{background:var(--ln-cur); margin:0 -10px; padding:0 10px}
+.hl .ln.dep{background:var(--ln-dep); margin:0 -10px; padding:0 10px}
 .ta{background:none; color:transparent; caret-color:var(--fg) !important; resize:none; outline:none; -webkit-text-fill-color:transparent}
 .ta::selection{background:rgba(47,111,222,.3)}
 .measure{position:absolute; visibility:hidden; white-space:pre; font:inherit; left:0; top:0}
