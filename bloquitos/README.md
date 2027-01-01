@@ -20,6 +20,7 @@ los tests.
 | Archivo | Qué contiene |
 |---|---|
 | `js/expr.js` | Expresiones tipo MATLAB: analizador, evaluación con dimensiones, compilación a funciones con detección de conmutaciones |
+| `js/ranges.js` | Qué hace una expresión de `t` sola en todo un intervalo (aritmética de intervalos con derivada): con eso se encuentran antes de simular los instantes en que conmuta una fórmula, por corto que sea el pulso |
 | `js/units.js` | Unidades: analizador de unidades compuestas, catálogo por dominio, buscador |
 | `js/params.js` | El texto de Paramètres: `nom = valeur [unité]  % commentaire`, errores y correcciones |
 | `js/blocks.js` | Catálogo de bloques: parámetros, puertos y comportamiento (`sim`) |

@@ -10,6 +10,7 @@
 (function (root) {
   'use strict';
   const BQ = root.BQ = root.BQ || {};
+  if (typeof require !== 'undefined' && !BQ.ranges) require('./ranges.js');
   const D0 = [0, 0, 0, 0, 0, 0, 0];
   const IDC = 'A-Za-z_\\u0391-\\u03A9\\u03B1-\\u03C9µ';
   const RE_ID = new RegExp('^[' + IDC + '][' + IDC + '0-9]*');
@@ -265,12 +266,15 @@
   // Compilation to closures (scalars only)
   // ---------------------------------------------------------------------------------------------------
   /** resolve(name, node) -> a number (constant) or a function c => number; throws for an unknown name.
-   *  hooks.zc(g): g is a closure whose sign change marks a corner or a jump of the expression. */
+   *  hooks.zc(g): g is a closure whose sign change marks a corner or a jump of the expression.
+   *  hooks.osc(iv): a sine, a cosine or a tangent of something that depends on t alone; iv: the range function of its argument.
+   *  A closure that depends on nothing but t has its range function, f.iv (js/ranges.js), when the closure given for t has one. */
   function compile(n, resolve, hooks) {
-    const zc = (hooks && hooks.zc) || (() => {});
-    const K = (v) => { const f = () => v; f.k = v; return f; };
+    const zc = (hooks && hooks.zc) || (() => {}), osc = (hooks && hooks.osc) || null, RG = BQ.ranges;
+    const K = (v) => { const f = () => v; f.k = v; f.iv = RG.constant(v); return f; };
     const isK = (f) => f.k !== undefined;
-    const fold = (f, parts) => (parts.every(isK) ? K(f()) : f);
+    const on = (f, op, parts) => { if (parts.every((p) => p.iv)) f.iv = RG.make(op, parts.map((p) => p.iv)); return f; };
+    const fold = (f, parts, op) => (parts.every(isK) ? K(f()) : on(f, op, parts));
     function go(n) {
       switch (n.k) {
         case 'num': return K(n.v);
@@ -279,26 +283,26 @@
           const r = softly(n.n, () => resolve(n.n, n), (v) => v);
           return typeof r === 'number' ? K(r) : r;
         }
-        case 'neg': { const a = go(n.a); return fold((c) => -a(c), [a]); }
-        case 'not': { const a = go(n.a); if (!isK(a)) zc((c) => (a(c) !== 0 ? 1 : -1)); return fold((c) => (a(c) === 0 ? 1 : 0), [a]); }
+        case 'neg': { const a = go(n.a); return fold((c) => -a(c), [a], 'neg'); }
+        case 'not': { const a = go(n.a); if (!isK(a)) zc((c) => (a(c) !== 0 ? 1 : -1)); return fold((c) => (a(c) === 0 ? 1 : 0), [a], 'not'); }
         case 'bin': {
           const a = go(n.a), b = go(n.b), P = [a, b];
-          const kink = () => { if (!(isK(a) && isK(b))) zc((c) => a(c) - b(c)); };
+          const kink = () => { if (!(isK(a) && isK(b))) zc(on((c) => a(c) - b(c), '-', P)); };
           switch (n.op) {
-            case '+': return fold((c) => a(c) + b(c), P);
-            case '-': return fold((c) => a(c) - b(c), P);
-            case '*': return fold((c) => a(c) * b(c), P);
-            case '/': return fold((c) => a(c) / b(c), P);
-            case '^': return fold(isK(b) && b.k === 2 ? (c) => { const x = a(c); return x * x; } : (c) => Math.pow(a(c), b(c)), P);
-            case '<': kink(); return fold((c) => (a(c) < b(c) ? 1 : 0), P);
-            case '>': kink(); return fold((c) => (a(c) > b(c) ? 1 : 0), P);
-            case '<=': kink(); return fold((c) => (a(c) <= b(c) ? 1 : 0), P);
-            case '>=': kink(); return fold((c) => (a(c) >= b(c) ? 1 : 0), P);
-            case '==': return fold((c) => (a(c) === b(c) ? 1 : 0), P);
-            case '!=': return fold((c) => (a(c) !== b(c) ? 1 : 0), P);
-            case '&&': return fold((c) => (a(c) !== 0 && b(c) !== 0 ? 1 : 0), P);
-            case '||': return fold((c) => (a(c) !== 0 || b(c) !== 0 ? 1 : 0), P);
-            case 'xor': return fold((c) => ((a(c) !== 0) !== (b(c) !== 0) ? 1 : 0), P);
+            case '+': return fold((c) => a(c) + b(c), P, n.op);
+            case '-': return fold((c) => a(c) - b(c), P, n.op);
+            case '*': return fold((c) => a(c) * b(c), P, n.op);
+            case '/': return fold((c) => a(c) / b(c), P, n.op);
+            case '^': return fold(isK(b) && b.k === 2 ? (c) => { const x = a(c); return x * x; } : (c) => Math.pow(a(c), b(c)), P, n.op);
+            case '<': kink(); return fold((c) => (a(c) < b(c) ? 1 : 0), P, n.op);
+            case '>': kink(); return fold((c) => (a(c) > b(c) ? 1 : 0), P, n.op);
+            case '<=': kink(); return fold((c) => (a(c) <= b(c) ? 1 : 0), P, n.op);
+            case '>=': kink(); return fold((c) => (a(c) >= b(c) ? 1 : 0), P, n.op);
+            case '==': return fold((c) => (a(c) === b(c) ? 1 : 0), P, n.op);
+            case '!=': return fold((c) => (a(c) !== b(c) ? 1 : 0), P, n.op);
+            case '&&': return fold((c) => (a(c) !== 0 && b(c) !== 0 ? 1 : 0), P, n.op);
+            case '||': return fold((c) => (a(c) !== 0 || b(c) !== 0 ? 1 : 0), P, n.op);
+            case 'xor': return fold((c) => ((a(c) !== 0) !== (b(c) !== 0) ? 1 : 0), P, n.op);
           }
           break;
         }
@@ -308,13 +312,15 @@
           if (n.args.length !== F[0]) throw err('arity', n.s, n.e, n.f, F[0]);
           const A = n.args.map(go), f = F[1], a = A[0], b = A[1];
           if (!A.every(isK)) {
+            const turn = (g) => ({ iv: on(() => 0, '*', [g, K(Math.PI)]).iv });                // (π times it, for the ranges)
             if (F[3] === 'arg') zc(a);
-            else if (F[3] === 'diff') zc((c) => a(c) - b(c));
-            else if (F[3] === 'mod') zc((c) => Math.sin(Math.PI * a(c) / b(c)));
-            else if (F[3] === 'int') zc((c) => Math.sin(Math.PI * a(c)));
-            else if (F[3] === 'half') zc((c) => Math.cos(Math.PI * a(c)));
+            else if (F[3] === 'diff') zc(on((c) => a(c) - b(c), '-', A));
+            else if (F[3] === 'mod') zc(on((c) => Math.sin(Math.PI * a(c) / b(c)), 'sin', [turn(on(() => 0, '/', A))]));
+            else if (F[3] === 'int') zc(on((c) => Math.sin(Math.PI * a(c)), 'sin', [turn(a)]));
+            else if (F[3] === 'half') zc(on((c) => Math.cos(Math.PI * a(c)), 'cos', [turn(a)]));
+            if (osc && a.iv && (n.f === 'sin' || n.f === 'cos' || n.f === 'tan')) osc(a.iv);
           }
-          return fold(F[0] === 1 ? (c) => f(a(c)) : (c) => f(a(c), b(c)), A);
+          return fold(F[0] === 1 ? (c) => f(a(c)) : (c) => f(a(c), b(c)), A, n.f);
         }
         case 'tr': return go(n.a);
         case 'mat': throw err('matrun', n.s, n.e);

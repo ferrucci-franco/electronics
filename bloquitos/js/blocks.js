@@ -87,7 +87,9 @@
       case 'sinus': {
         const T = P.per, w = TWO_PI / T, ph = P.phi * Math.PI / 180, t1 = P.t0 + T;
         if (!(T > 0)) return { err: ['period', []] };
-        return { f: (t) => (t < P.t0 || (one && t >= t1) ? P.off : P.off + P.A * Math.sin(w * (t - P.t0) + ph)), df: (t) => (t < P.t0 || (one && t >= t1) ? 0 : P.A * w * Math.cos(w * (t - P.t0) + ph)), jump: Math.abs(P.A * Math.sin(ph)) > 1e-12 * Math.abs(P.A), next: (t) => (t < P.t0 ? P.t0 : one && t < t1 ? t1 : Infinity) };
+        return { f: (t) => (t < P.t0 || (one && t >= t1) ? P.off : P.off + P.A * Math.sin(w * (t - P.t0) + ph)), df: (t) => (t < P.t0 || (one && t >= t1) ? 0 : P.A * w * Math.cos(w * (t - P.t0) + ph)), jump: Math.abs(P.A * Math.sin(ph)) > 1e-12 * Math.abs(P.A),
+          // (its next highest or lowest point after t, and how far apart they are)
+          turn: P.A ? (t) => { const a = Math.PI / 2 - ph, q = (Math.max(w * (t - P.t0), 0) - a) / Math.PI; let k = Math.ceil(q - 1e-9), v = P.t0 + (a + k * Math.PI) / w; while (!(v > t + 1e-9 * T)) v = P.t0 + (a + ++k * Math.PI) / w; return one && v > t1 ? Infinity : v; } : null, turns: T / 2, next: (t) => (t < P.t0 ? P.t0 : one && t < t1 ? t1 : Infinity) };
       }
       case 'creneau': {
         const T = P.T, th = P.r / 100 * T;
@@ -130,27 +132,15 @@
     }
     return { err: ['syntax', []] };
   }
-  /** Times in ]0, tEnd[ where a function of t alone switches (its switching functions g change sign). */
+  /** Times in ]0, tEnd[ where functions of t alone switch (their switching functions g change sign): js/ranges.js. */
   function scanEvents(gs, tEnd) {
-    const out = [], N = 4000, c = { t: 0 };
-    for (const g of gs) {
-      c.t = 0;
-      let prev = g(c);
-      for (let i = 1; i <= N; i++) {
-        const t = tEnd * i / N;
-        c.t = t;
-        const v = g(c);
-        if ((prev < 0 && v >= 0) || (prev > 0 && v <= 0) || (prev === 0 && v !== 0 && i === 1)) {
-          let a = tEnd * (i - 1) / N, b = t;
-          const sa = prev < 0 ? -1 : 1;
-          for (let k = 0; k < 50; k++) { const mid = (a + b) / 2; c.t = mid; const vm = g(c); if (vm !== 0 && (vm < 0 ? -1 : 1) === sa) a = mid; else b = mid; }
-          const te = +b.toPrecision(13);
-          if (te > 1e-12 && te < tEnd && !out.some((x) => Math.abs(x - te) < 1e-9 * Math.max(1, tEnd))) out.push(te);
-        }
-        if (v !== 0) prev = v;
-      }
-    }
-    return out.sort((a, b) => a - b);
+    const out = [], c = { t: 0 };
+    let many = false;
+    for (const g of gs) { const r = BQ.ranges.roots((t) => { c.t = t; return g(c); }, g.iv, tEnd); out.push(...r.t); if (r.many) many = true; }
+    out.sort((a, b) => a - b);
+    const ts = out.filter((t, i) => !i || t - out[i - 1] > 1e-12 * tEnd);
+    ts.many = many;
+    return ts;
   }
   /** d/dt of a function of t alone, by difference inside [lo, hi] (the interval between two events, where it is
    *  smooth): centred when there is room on both sides, else three points on the side that has it. */
@@ -160,6 +150,19 @@
     if (t - 2 * h >= lo) return (3 * g(t) - 4 * g(t - h) + g(t - 2 * h)) / (2 * h);
     const a = Math.max(lo, t - h), z = Math.min(hi, t + h);
     return z > a ? (g(z) - g(a)) / (z - a) : 0;
+  }
+  /** The inputs of a formula as it reads them (ks: their signals in y), and its partial derivatives by difference. One
+   *  input is moved and not the signal: two inputs may be fed by the same one, and each has its own share of the derivative. */
+  function formulaInputs(ks, y) {
+    let q = -1, v = 0;
+    const vars = {};
+    ks.forEach((k, i) => { vars['u' + (i + 1)] = () => (q === i ? v : y[k]); if (!i) vars.u = vars.u1; });
+    const part = (c, f, i) => {
+      const u = y[ks[i]], h = 1e-6 * Math.max(1, Math.abs(u));
+      q = i; v = u + h; const hi = f(c); v = u - h; const lo = f(c); q = -1;
+      return (hi - lo) / (2 * h);
+    };
+    return { vars, part };
   }
   /** A seeded generator (mulberry32): the same seed gives the same sequence, run after run. state → [value in [0, 1[, next state] */
   const rnd = (a) => { a = (a + 0x6D2B79F5) | 0; let q = Math.imul(a ^ (a >>> 15), 1 | a); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return [((q ^ (q >>> 14)) >>> 0) / 4294967296, a]; };
@@ -186,9 +189,10 @@
     }
     if (kind === 'formule') {
       const gs = [];
-      const f = cx.fn(b.p.fx, { t: (c) => c.t }, 'fx', (g) => gs.push(g));
+      const f = cx.fn(b.p.fx, { t: cx.time }, 'fx', (g) => gs.push(g));
       const times = scanEvents(gs, cx.tEnd);
-      cx.tev((t) => { for (const te of times) if (te > t) return te; return Infinity; });
+      if (times.many) cx.err('fxfast', [], 'fx');
+      cx.tev((t) => BQ.ranges.after(times, t));
       // its derivative: by difference of the formula itself (a pure function of t), inside the current interval
       const dif = () => {
         const cc = { t: 0 }, at = (t) => { cc.t = t; return f(cc); }, sc = 1e-6 * Math.max(1, cx.tEnd);
@@ -206,6 +210,7 @@
     const sh = srcShape(kind, P, !!b.p.one);
     if (sh.err) { cx.err(sh.err[0], sh.err[1], sh.key); return { out: () => {} }; }
     cx.tev(sh.next);
+    if (sh.turn) cx.look(sh.turn, sh.turns);
     const f = sh.f, df = sh.df;
     // a kind that jumps (step, square, pulse, a sine that does not start at zero) has no derivative there
     return { pc: kind === 'constante', nodif: 'derjump', out: (c) => { y[o] = f(c.t); }, dif: df && !sh.jump ? () => ({ f: (c) => df(c.t), deps: [] }) : null };
@@ -764,7 +769,7 @@
     }
     const R = ssOf(b);
     if (R.errs.length) { const e = R.errs[0]; cx.err(e.code, e.args, 'nl', e); return { out: () => {} }; }
-    const xi = new Map(), vars = { t: (c) => c.t };
+    const xi = new Map(), vars = { t: cx.time };
     const fail = (code, args, line, ex) => { cx.err(code, args, 'nl', { line, s: ex && ex.s, e: ex && ex.e }); };
     for (const S of R.states) {
       let x0 = 0;
@@ -793,7 +798,7 @@
           if (!v) throw { code: E.nameErr(name, 'undef'), args: [name], s: node.s, e: node.e };
           if (v.m) throw { code: 'needscalar', args: [name], s: node.s, e: node.e };
           return v.s;
-        }, { zc: (g) => cx.zc(g) });
+        }, { zc: (g) => cx.zc(g), osc: cx.osc });
       } catch (ex) { ok = false; fail(ex.code || 'syntax', ex.args || [], line, ex); return null; }
     }
     const eqDep = R.states.map(() => ({ dep: false })), eqs = R.states.map((S, i) => (S.ast ? compileAst(S.ast, S.line, eqDep[i]) : null));
@@ -956,7 +961,7 @@
       state[i] = f.bad ? 'bad' : 'ok';
       if (f.bad) return;
       V[n] = (c) => { if (at[i] !== now) { val[i] = f(c); at[i] = now; } return val[i]; };
-      for (const g of G) zc(fresh(g));                        // (a value that does not exist at this point has no sign: nothing is crossed)
+      for (const g of G) zc(g.iv ? g : fresh(g));             // (a value that does not exist at this point has no sign: nothing is crossed)
     });
     const C = [], Y = [];
     const which = (c) => { let k = 0; while (k < I.m && C[k](c) === 0) k++; return k; };
@@ -966,12 +971,12 @@
       // a condition counts only when those above it do not hold
       const reached = (c) => { for (let j = 0; j < k; j++) if (C[j](c) !== 0) return false; return true; };
       if (!G.length && C[k].k === undefined) G.push((c) => (C[k](c) !== 0 ? 1 : -1));
-      for (const g of G) zc(fresh((c) => (reached(c) ? g(c) : 0)));
+      for (const g of G) zc(g.iv ? g : fresh((c) => (reached(c) ? g(c) : 0)));      // (one of t alone is known before the run: the engine stops there, whatever the case)
     });
     for (let k = 0; k <= I.m; k++) {
       const G = [];
       Y[k] = comp(k < I.m ? I.cases[k].y : I.els, k < I.m ? 'y' + (k + 1) : 'els', (g) => G.push(g));
-      for (const g of G) zc(fresh((c) => (which(c) === k ? g(c) : 0)));
+      for (const g of G) zc(g.iv ? g : fresh((c) => (which(c) === k ? g(c) : 0)));
     }
     const full = fresh((c) => Y[which(c)](c));
     const texts = [I.els].concat(I.pre.map((x) => x.src), ...I.cases.map((x) => [x.c, x.y])), usesT = texts.some((x) => /(^|[^\w.])t([^\w(]|$)/.test(x));
@@ -1007,15 +1012,13 @@
       fam: 'ops', p: { f: 'sin(u)', n: '1' }, nin: (b) => Math.max(1, Math.min(4, +b.p.n || 1)), nout: one,
       ins: (b) => (+b.p.n > 1 ? Array.from({ length: +b.p.n }, (_, i) => 'u' + (i + 1)) : ['']),
       sim: (b, cx) => {
-        const n = Math.max(1, Math.min(4, +b.p.n || 1)), y = cx.y, o = cx.outp(0), vars = { t: (c) => c.t };
-        for (let i = 0; i < n; i++) { const k = cx.inp(i); vars['u' + (i + 1)] = () => y[k]; if (i === 0) vars.u = vars.u1; }
-        const f = cx.fn(b.p.f, vars, 'f'), ks = Array.from({ length: n }, (_, i) => cx.inp(i)), usesT = /(^|[^\w.])t([^\w(]|$)/.test(String(b.p.f));
+        const n = Math.max(1, Math.min(4, +b.p.n || 1)), y = cx.y, o = cx.outp(0), ks = Array.from({ length: n }, (_, i) => cx.inp(i)), In = formulaInputs(ks, y);
+        const f = cx.fn(b.p.f, Object.assign({ t: cx.time }, In.vars), 'f'), usesT = /(^|[^\w.])t([^\w(]|$)/.test(String(b.p.f));
         // chain rule: the partial derivatives of the expression are taken by difference on the expression itself
         const dif = (q, Dd) => {
           const d = ks.map((_, i) => Dd(i));
-          const part = (c, k) => { const v = y[k], h = 1e-6 * Math.max(1, Math.abs(v)); y[k] = v + h; const hi = f(c); y[k] = v - h; const lo = f(c); y[k] = v; return (hi - lo) / (2 * h); };
           const partT = (c) => { const t0 = c.t, h = 1e-6 * Math.max(1, cx.tEnd), v = dtIn((tt) => { c.t = tt; return f(c); }, t0, h, c.tlo, c.thi); c.t = t0; return v; };
-          return { f: (c) => { let s = usesT ? partT(c) : 0; for (let i = 0; i < n; i++) s += part(c, ks[i]) * d[i].f(c); return s; }, deps: [...ks, ...[].concat(...d.map((x) => x.deps))] };
+          return { f: (c) => { let s = usesT ? partT(c) : 0; for (let i = 0; i < n; i++) s += In.part(c, f, i) * d[i].f(c); return s; }, deps: [...ks, ...[].concat(...d.map((x) => x.deps))] };
         };
         return { direct: true, alg: !usesT, out: (c) => { y[o] = f(c); }, dif };
       },
@@ -1024,15 +1027,13 @@
       fam: 'ops', p: { n: '1', pre: '', m: '1', c1: 'u > 0', y1: 'u', c2: '', y2: '', c3: '', y3: '', els: '0' }, nin: (b) => ifOf(b).n, nout: one,
       ins: (b) => { const n = ifOf(b).n; return n > 1 ? Array.from({ length: n }, (_, i) => 'u' + (i + 1)) : ['']; },
       sim: (b, cx) => {
-        const I = ifOf(b), n = I.n, y = cx.y, o = cx.outp(0), ks = Array.from({ length: n }, (_, i) => cx.inp(i)), vars = { t: (c) => c.t };
-        ks.forEach((k, i) => { vars['u' + (i + 1)] = () => y[k]; if (!i) vars.u = vars.u1; });
-        const F = ifMake(b, vars, { vals: cx.vals, name: b.name, fn: cx.fn, err: cx.err, zc: cx.zc });
+        const I = ifOf(b), n = I.n, y = cx.y, o = cx.outp(0), ks = Array.from({ length: n }, (_, i) => cx.inp(i)), In = formulaInputs(ks, y);
+        const F = ifMake(b, Object.assign({ t: cx.time }, In.vars), { vals: cx.vals, name: b.name, fn: cx.fn, err: cx.err, zc: cx.zc });
         // the derivative: that of the active case, held while the inputs are moved a little (see « fn »)
         const dif = (q, Dd) => {
           const d = ks.map((_, i) => Dd(i)), ofs = Array.from({ length: I.m + 1 }, (_, k) => F.of(k));
-          const part = (c, f, k) => { const v = y[k], h = 1e-6 * Math.max(1, Math.abs(v)); y[k] = v + h; const hi = f(c); y[k] = v - h; const lo = f(c); y[k] = v; return (hi - lo) / (2 * h); };
           const partT = (c, f) => { const t0 = c.t, h = 1e-6 * Math.max(1, cx.tEnd), v = dtIn((tt) => { c.t = tt; return f(c); }, t0, h, c.tlo, c.thi); c.t = t0; return v; };
-          return { f: (c) => { const f = ofs[F.which(c)]; let s = F.usesT ? partT(c, f) : 0; for (let i = 0; i < n; i++) s += part(c, f, ks[i]) * d[i].f(c); return s; }, deps: [...ks, ...[].concat(...d.map((x) => x.deps))] };
+          return { f: (c) => { const f = ofs[F.which(c)]; let s = F.usesT ? partT(c, f) : 0; for (let i = 0; i < n; i++) s += In.part(c, f, i) * d[i].f(c); return s; }, deps: [...ks, ...[].concat(...d.map((x) => x.deps))] };
         };
         return { direct: true, alg: !F.usesT, out: (c) => { y[o] = F.val(c); }, dif };
       },
@@ -1087,7 +1088,7 @@
             const old = c.x[xi], now = rv(c);
             c.x[xi] = now; c.jump = now - old; if (di >= 0) c.d[di] = 0;
             if (ri >= 0) { c.d[ri] = 0; p1 = p2; p2 = [old, now]; just = true; }
-          });
+          }, 1);
           if (ri >= 0) {
             cx.zc((c) => (c.d[ri] ? -c.d[ri] * y[u] : -1), 1, (c) => { c.d[ri] = 0; });
             fresh = () => { p1 = p2 = null; just = false; };

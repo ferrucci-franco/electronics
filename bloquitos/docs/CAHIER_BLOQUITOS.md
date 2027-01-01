@@ -887,6 +887,9 @@ detecta `abs`, `sign`, `min`, `max`, comparaciones y condicionales y genera esas
   tienden los reinicios, leído en los dos últimos, hasta que la entrada cambie de signo. Solo si el disparo depende del
   propio integrador (un reloj nunca lo retiene) y si ningún otro integrador se reinicia en el mismo instante.
   Un reinicio al valor que el integrador ya tiene sí es un error, con su mensaje (`sameval`).
+  Que haya muchos eventos juntos no es acumularse (`crowded`, 1/1/2027): hace falta que los intervalos se achiquen y que
+  la suma de los que faltan, si siguen así, sea nada frente a la duración, o que el tiempo ya no avance. Con masas en
+  relación 10⁶, `chocmur` da sus 3141 choques; antes se detenía en 554.
 - **Castañeteo en general**: más de N eventos por segundo simulado → aviso con el bloque responsable.
 - **Linealización**: en una esquina (signo en 0, saturación en el tope) la derivada no existe. La tarjeta
   Dynamique dice qué bloques están en tope o en una esquina en el punto de equilibrio, y que la matriz A
@@ -980,6 +983,9 @@ lazo); el mensaje propone «Filtrée».
 **Lo que falla durante el cálculo** (`res.error`, con `loop` = índice del lazo y el instante):
 - `algsing`: la pendiente del residuo es nula, el lazo tiene ganancia 1 (y = u + y);
 - `algconv`: no hay valor que satisfaga los bloques (y = y² + 1), o los bloques saltan.
+Un residuo nulo no alcanza (1/1/2027): y = y se cumple con cualquier valor y antes se daba 0 por bueno. En los
+puntos que se guardan, si no hizo falta una pendiente para llegar a la solución, `freeLoop` mira si las incógnitas
+pueden moverse sin que el residuo cambie → `algsing`. Una raíz aislada con pendiente nula (y = y + y³) se acepta.
 Un lazo con varias soluciones (realimentación positiva a través de una saturación) da la que está cerca de la
 anterior, y salta a otra cuando esa desaparece: es un comparador con histéresis.
 
@@ -1028,6 +1034,30 @@ después de un lazo) y `tests/ui.check.js` (píldora, botón, colores, error, te
 - El integrador **nunca saltea un evento**: acorta su paso para terminar exactamente en él, se procesa el
   evento (cambio de modo, reinicio, salto) y el integrador **vuelve a arrancar**.
 - En cada salto se guardan **dos puntos** (antes y después) para dibujar el salto vertical.
+
+**Auditoría del 1/1/2027** **[F]** (otra IA; Franco: «corregir las cosas que sean necesarias»). Siete fallos
+confirmados y corregidos, y uno más encontrado al probarlos. Pruebas en `tests/solver.test.js` (valores exactos).
+- **Cruces dentro del paso** (`stepEvents`): antes se miraban solo los dos extremos, y un seno de 100 Hz que
+  dispara un contador contaba 1 en vez de 100. Ahora las funciones de conmutación se leen también adentro: a ¼, ½ y
+  ¾ del paso, en los máximos y mínimos de las fuentes que llegan a ellas (`cx.look`), y donde una se acerca a cero y
+  se aleja se busca su punto más cercano. Lo que depende de un estado solo cuenta si supera la tolerancia. Con Euler
+  y RK4, adentro del paso solo se mira lo que depende de las fuentes: el resto es el h que eligió el estudiante.
+- **Fórmulas de `t` sola** (`js/ranges.js`): los instantes en que conmutan se buscan antes de simular con aritmética
+  de intervalos (valor y derivada) y no en una grilla de 4000 puntos. Un pulso de 10⁻⁸ s se encuentra. Vale también
+  para una condición de `t` escrita en Función, Si/Sino o Ecuaciones de estado. Una subida o bajada suave más corta
+  que 1/50 de la duración también frena el paso. Límite: dos conmutaciones a menos de 10⁻¹² de la duración, y las
+  fórmulas de las que no se puede probar nada, que se miran en la grilla.
+- **Bloque que salta o dobla solo** (umbral, signo, valor absoluto, saturación; el hallazgo propio): el paso que
+  contenía el salto promediaba los dos lados. Un umbral con un seno de 1 kHz daba 1 % de error en la integral con
+  Automático y 50 % con RK4, sin aviso. El paso se rehace hasta justo antes del salto (`cut`).
+- **Reinicios en cadena** (`cascade`): uno que dispara a otro, y a otro, hasta que nada más se dispara, en el mismo
+  instante; las acciones de una vuelta leen los valores de antes de esa vuelta. Sin fin → error `evloop`.
+- **Valor que no existe** (infinito, raíz de un negativo): se comprueba después de todo evento, también en el último
+  instante, y en cada punto de la curva.
+- Topes de trabajo, cada uno con su mensaje: `toomanyev` (100 000 eventos), `toofast` y `fxfast` (fuente o fórmula
+  que oscila más de lo que se puede seguir en la duración pedida).
+- **Derivada exacta** de una fórmula con dos entradas unidas a la misma señal: se mueve la entrada y no la señal
+  (`formulaInputs`); antes d(u1 + u2)/dt salía el doble. También en Si/Sino.
 
 ### 11.3 Tiempo discreto **[F]**
 
