@@ -4,7 +4,7 @@
    phone (portrait): the panel is a sheet at the bottom (three heights). */
 :root{
   --bg:#f3f6fb; --panel:#ffffff; --card:#ffffff; --soft:#f1f5fc; --line:#d9e2f1; --grid:#e6ebf3; --fg:#111827; --muted:#5d667a;
-  --mi-e:#0b8d98; --accent:#2f6fde; --accent-fg:#ffffff; --accent-soft:#e4edff; --sel:#0b6cff;
+  --wu:#0b6b7c; --mi-e:#0b8d98; --accent:#2f6fde; --accent-fg:#ffffff; --accent-soft:#e4edff; --sel:#0b6cff;
   --canvas:#fbfcff; --dot:#c5cfe2; --sym:#1b2236; --wire:#2b3450; --blk:#ffffff;
   --neg:#d6336c; --ok:#1f9d55; --warn:#b76e00; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --sw:#8b2be2; --mark:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --pan:#7c3aed; --if2:#0b7f88; --pin:#15803d; --pin-bg:#ddf5e5; --pout:#c2500a; --pout-bg:#ffe6d1; --off:#bfc3cd;
   --tk-num:#0b63c5; --tk-name:#7c2d92; --tk-unit:#0f7b6c; --tk-com:#7a8499; --tk-fn:#9a5b00; --tk-sec:#374151;
@@ -15,7 +15,7 @@
 html.dark{
   color-scheme:dark;   /* what the browser draws itself: arrows, calendar, open lists, scroll bars */
   --bg:#0b0e15; --panel:#111624; --card:#131a2b; --soft:#18203a; --line:#27324f; --grid:#222c45; --fg:#eaf0ff; --muted:#a3adc4;
-  --mi-e:#3fcfd6; --accent:#6d9cff; --accent-fg:#08101f; --accent-soft:#1c2a4d; --sel:#7fb0ff;
+  --wu:#5cc6d6; --mi-e:#3fcfd6; --accent:#6d9cff; --accent-fg:#08101f; --accent-soft:#1c2a4d; --sel:#7fb0ff;
   --canvas:#0e1321; --dot:#27324c; --sym:#dce4f7; --wire:#a9b6d6; --blk:#161e33;
   --neg:#ff7aa8; --ok:#4ade80; --warn:#fbbf24; --warn-bg:#33270a; --err:#ff7b72; --err-bg:#3a1512; --sw:#cc8cff; --mark:#ffa94d; --loop:#ff8a1f; --loop-bg:#3b2209; --pan:#b79cff; --if2:#3fcfd6; --pin:#4ccf80; --pin-bg:#12331f; --pout:#ff9a4d; --pout-bg:#42230e; --off:#474e5f;
   --tk-num:#7cc0ff; --tk-name:#e0a3f5; --tk-unit:#5fd3bf; --tk-com:#7f8aa6; --tk-fn:#f0c070; --tk-sec:#cfd8ee;
@@ -160,7 +160,7 @@ svg.diag{position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .blk{cursor:grab}
 .bhit{fill:transparent}
 .shape{fill:var(--blk); stroke:var(--sym); stroke-width:1.8; stroke-linejoin:round}
-.wunit{font:600 11px system-ui,sans-serif; fill:var(--muted); text-anchor:middle; pointer-events:none}      /* the unit of a signal, on its wire (js/wirelab.js) */
+.wunit{font:600 11px system-ui,sans-serif; fill:var(--wu); text-anchor:middle; pointer-events:none}      /* the unit of a signal, on its wire (js/wirelab.js) */
 .wuhit{fill:transparent; stroke:none; cursor:help}
 rect.shape{stroke-linejoin:miter}   /* square corners (asked by Franco: no rounded blocks) */
 .blk.sw .shape{stroke:var(--sw)}
@@ -1047,7 +1047,7 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
 @font-face{font-family:RpKx; font-weight:700; src:url(../js/vendor/pagella/pagella-bold.woff2) format('woff2'); unicode-range:U+2C, U+2E, U+30-39, U+41-5A, U+61-7A, U+C0-17F}
 #report{display:none}
 #report.rp-measure, #report.rp-render{display:block; position:absolute; left:-12000px; top:0; width:210mm}
-#report{--navy:#004987; --pin:#15803d; --pin-bg:#ddf5e5; --pout:#c2500a; --pout-bg:#ffe6d1; --off:#b8b8b8; --bg:#fff; --panel:#fff; --card:#fff; --soft:#f2f6f9; --line:#c9d3df; --grid:#e6ebf3; --fg:#000; --muted:#444; --accent:#004987; --accent-soft:#e4edff; --sel:#0b6cff; --canvas:#fff; --sym:#111; --wire:#222; --blk:#fff;
+#report{--wu:#0b6b7c; --navy:#004987; --pin:#15803d; --pin-bg:#ddf5e5; --pout:#c2500a; --pout-bg:#ffe6d1; --off:#b8b8b8; --bg:#fff; --panel:#fff; --card:#fff; --soft:#f2f6f9; --line:#c9d3df; --grid:#e6ebf3; --fg:#000; --muted:#444; --accent:#004987; --accent-soft:#e4edff; --sel:#0b6cff; --canvas:#fff; --sym:#111; --wire:#222; --blk:#fff;
   --neg:#d6336c; --warn:#b76e00; --warn-bg:#fff4dd; --err:#c0271b; --err-bg:#feeceb; --sw:#8b2be2; --mark:#e8710a; --loop:#f76707; --loop-bg:#fff1e3; --if2:#0b7f88; --sans:RpText, RpSym, Palatino, "Palatino Linotype", serif; --tn-line:#c9d3df; --tn-muted:#444; --tn-soft:#e6edf3; --tn-accent:#004987;
   color:var(--fg); background:#fff; font:13.2px/1.42 var(--sans); -webkit-print-color-adjust:exact; print-color-adjust:exact}
 #report .katex{font-family:RpKx, KaTeX_Main, serif; font-size:1.02em; line-height:1.2}
