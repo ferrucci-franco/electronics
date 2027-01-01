@@ -63,7 +63,7 @@
     // signals they ask for (the states of the « Équations d'état » blocks)
     const y = new Float64Array(sig.length + 32 * blocks.length + 64);
     let nh = 0;
-    const nodes = [];
+    const nodes = [], rests = new Map();             // rests: what an integrator does once its resets have become very small
     for (const b of blocks) {
       const vals = b._v || VALS;                       // (a block taken out of a box has the parameters of its box: js/sub.js)
       const def = DEFS[b.type];
@@ -101,6 +101,7 @@
         integ: (xi) => integState.set(b.id, xi),
         integOf: (id) => (integState.has(id) ? integState.get(id) : -1),
         zc: (g, dir, h) => zcs.push({ g, dir: dir || 0, h: h || null, block: b.id }),
+        rest: (f) => rests.set(b.id, f),
         tev: (next) => tevs.push(next),
         fn: (src, vars, key, collect) => {
           try {
@@ -299,7 +300,7 @@
       },
       rhs: (t, x, dx) => { sys.evalOut(t, x); for (let i = 0; i < ders.length; i++) ders[i](c, dx); },
       init: () => { for (const f of inits) f(c); },
-      hcap, hstep, hists, flags, trig,
+      hcap, hstep, hists, flags, trig, rests,
       loops: loops.map((L) => ({ k: L.k, blocks: L.blocks, wires: L.wires, unknowns: L.zs.length, state: L })), algStats,
       Ts, sampled: Ts > 0 && shifts.length + holds.length + grabs.length > 0,
       allDisc: x0.length === 0 && signals.every((q) => q.disc),      // nothing changes between two sampling instants
@@ -788,9 +789,15 @@
         let changed = false;
         if (acts) {
           readZc(g1);
-          const before = Int8Array.from(g1, sgn);
+          const before = Int8Array.from(g1, sgn), ev0 = res.events.length;
           for (const f of event.list) { const z = sys.zcs[f.k]; if (z.h) { z.h(c); changed = true; } res.events.push({ t, block: z.block }); }
           cascade(before);
+          // an integrator reset alone, by a signal that depends on it, may come to rest (two that are reset together
+          // — bodies that hit each other — go on moving together: holding each one would be wrong)
+          if (sys.rests.size) {
+            const ids = new Set(res.events.slice(ev0).map((e) => e.block).filter((b) => sys.trig.has(b))), b = ids.values().next().value, f = ids.size === 1 && sys.rests.get(b);
+            if (f && sys.trig.get(b).has(b)) { sys.evalOut(t, x); f(c); }
+          }
           passCrossing(event, hs);
         } else for (const f of event.list) res.events.push({ t, block: sys.zcs[f.k].block });
         sys.evalOut(t, x);
@@ -802,8 +809,9 @@
         fsal = false;
         if (vari) h = Math.min(h, Math.max(hs * thEnd, 1e-6 * tEnd));
         if (rad) rad.reset();
-        // events piling up (bouncing ball at rest, chattering): stop instead of looping for ever
-        if (t - lastEvT < 1e-7 * tEnd) { if (++evBurst > 60) { fail('zeno', t, []); res.error.block = sys.zcs[event.list[0].k].block; break; } } else evBurst = 0;
+        // events piling up: stop instead of looping for ever. Resets that come closer and closer end there, and that is
+        // no mistake in the diagram (res.stopped); a block that switches on and off is one (res.error)
+        if (t - lastEvT < 1e-7 * tEnd) { if (++evBurst > 60) { piledUp(); break; } } else evBurst = 0;
         lastEvT = t;
         if (res.events.length > 20000) { fail('chatter', t, []); res.error.block = sys.zcs[event.list[0].k].block; break; }
         continue;
@@ -849,6 +857,14 @@
         sys.evalOut(t, x);
         for (let k = 0; k < nz; k++) before[k] = sgn(sys.zcs[k].g(c));
       }
+    }
+    function piledUp() {
+      const ids = [...new Set(res.events.slice(-60).map((e) => e.block))], b = ids.find((id) => sys.trig.has(id));
+      if (b == null) { fail('chatter', t, []); res.error.block = ids[ids.length - 1]; return; }
+      const s = sys.states.find((q) => q.block === b);
+      // (a reset to the value it already has: the event is there again at once, and for ever)
+      if (c.jump === 0) { fail('sameval', t, []); res.error.block = b; return; }
+      res.stopped = { t, block: b, why: 'resets', name: s ? s.name : '' };
     }
     function advanceTimeEvent() {
       // the sources jump: same instant, new interval, a second point

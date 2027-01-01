@@ -839,7 +839,8 @@
     stop: (b) => seg(b, 'op', [['>', t('stop_gt', inName(b, 0, 'u'))], ['<', t('stop_lt', inName(b, 0, 'u'))]]) + row(b, 's', { label: esc(t('lab_stop')), unit: inUn(b, 0) }),
     integ: (b) => row(b, 'x0', { label: panel.tH('lab_x0', D.nameHTML(b.name || 'x')), unit: pUnit(b) })
       + check(b, 'lim', t('integ_lim'), t('integ_lim_note')) + (b.p.lim ? row(b, 'lo', { label: esc(t('lab_lo')), unit: pUnit(b) }) + row(b, 'hi', { label: esc(t('lab_hi')), unit: pUnit(b) }) : '')
-      + check(b, 'reset', t('integ_reset'), t('integ_reset_note')) + (b.p.reset ? seg(b, 'rby', [['f', t('rby_f')], ['in', t('rby_in')]], t('lab_rby')) + (b.p.rby === 'in' ? `<p class="muted small">${esc(t('rby_in_note'))}</p>` : row(b, 'rv', { label: panel.tH('lab_rv', D.nameHTML(b.name || 'x')), expr: true }) + rvHelp(b)) : ''),
+      + check(b, 'reset', t('integ_reset'), t('integ_reset_note')) + (b.p.reset ? seg(b, 'rby', [['f', t('rby_f')], ['in', t('rby_in')]], t('lab_rby')) + (b.p.rby === 'in' ? `<p class="muted small">${esc(t('rby_in_note'))}</p>` : row(b, 'rv', { label: panel.tH('lab_rv', D.nameHTML(b.name || 'x')), expr: true }) + rvHelp(b))
+        + check(b, 'rest', t('integ_rest'), t('integ_rest_note')) + (b.p.rest ? row(b, 'reps', { label: esc(t('lab_reps')), unit: pUnit(b) }) + `<p class="muted small">${esc(t('integ_rest_two'))}</p>` : '') : ''),
     sat: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_lim' : 'lab_hi')), unit: siUnit(b) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_lo')), unit: siUnit(b) })),
     dz: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_dzw' : 'lab_dzhi')), unit: siUnit(b) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_dzlo')), unit: siUnit(b) })),
     sign: () => '', abs: () => '',
@@ -985,12 +986,12 @@
   const FX = [
     ['fx_g_var', [['u', 'u'], ['u1, u2…', 'u1'], ['t', 't']]],
     ['fx_g_op', [['+  −  *  /', ''], ['^', '^'], ['( )', '()'], ['<  <=  >  >=  ==  !=', ''], ['a AND b', ' AND '], ['a OR b', ' OR '], ['a XOR b', ' XOR '], ['NOT (a)', 'NOT ()']]],
-    ['fx_g_const', [['pi', 'pi'], ['e', 'e']]],
+    ['fx_g_const', [['pi', 'pi'], ['e', 'e'], ['eps', 'eps']]],
     ['fx_g_fn', ['sqrt(x)', 'abs(x)', 'sign(x)', 'exp(x)', 'ln(x)', 'log10(x)', 'sin(x)', 'cos(x)', 'tan(x)', 'asin(x)', 'acos(x)', 'atan(x)', 'atan2(y, x)', 'sinh(x)', 'cosh(x)', 'tanh(x)', 'min(a, b)', 'max(a, b)', 'mod(a, b)', 'floor(x)', 'ceil(x)', 'round(x)', 'step(x)', 'ramp(x)'].map((f) => [f, f.replace(/\(.*$/, '()')])],
     ['fx_g_ex', [['u^2', 'u^2'], ['u1*cos(u2)', 'u1*cos(u2)'], ['u*(t > 2)', 'u*(t > 2)'], ['min(max(u, -1), 1)', 'min(max(u, -1), 1)'], ['sign(u)*sqrt(abs(u))', 'sign(u)*sqrt(abs(u))']]],
   ];
   const fxKey = (code) => 'fx_' + (code.replace(/\(.*$/, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'x');
-  const FXK = { 'u': 'fx_u', 'u1, u2…': 'fx_un', 't': 'fx_t', '+  −  *  /': 'fx_arith', '^': 'fx_pow', '( )': 'fx_par', '<  <=  >  >=  ==  !=': 'fx_cmp', 'a AND b': 'fx_and', 'a OR b': 'fx_or', 'a XOR b': 'fx_xor', 'NOT (a)': 'fx_not', 'pi': 'fx_pi', 'e': 'fx_e', 'u^2': 'fx_ex1', 'u1*cos(u2)': 'fx_ex2', 'u*(t > 2)': 'fx_ex3', 'min(max(u, -1), 1)': 'fx_ex4', 'sign(u)*sqrt(abs(u))': 'fx_ex5' };
+  const FXK = { 'u': 'fx_u', 'u1, u2…': 'fx_un', 't': 'fx_t', '+  −  *  /': 'fx_arith', '^': 'fx_pow', '( )': 'fx_par', '<  <=  >  >=  ==  !=': 'fx_cmp', 'a AND b': 'fx_and', 'a OR b': 'fx_or', 'a XOR b': 'fx_xor', 'NOT (a)': 'fx_not', 'pi': 'fx_pi', 'e': 'fx_e', 'eps': 'fx_eps', 'u^2': 'fx_ex1', 'u1*cos(u2)': 'fx_ex2', 'u*(t > 2)': 'fx_ex3', 'min(max(u, -1), 1)': 'fx_ex4', 'sign(u)*sqrt(abs(u))': 'fx_ex5' };
   const FX_VAR = { fn: [['u', 'u'], ['u1, u2…', 'u1'], ['t', 't']], fx: [['t', 't']] };
   const FX_EX = {
     fx: [['2*step(t - 1)', 'fx_exs1'], ['ramp(t - 1) - ramp(t - 3)', 'fx_exs2'], ['sin(2*pi*t)', 'fx_exs3'], ['exp(-t/2)*sin(5*t)', 'fx_exs4'], ['(t > 1)*(t < 3)', 'fx_exs5'], ['mod(t, 2) < 1', 'fx_exs6']],

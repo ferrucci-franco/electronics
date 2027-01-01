@@ -1071,6 +1071,19 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       A.select({ b: s.id }, { open: true }); await new Promise((r2) => setTimeout(r2, 200)); o.seg = [...document.querySelectorAll('#panel [data-bpo]')].map((x) => x.textContent).join('|');
       A.closeTab ? 0 : 0; return o;
     });
+    // resets that pile up: a notice and not an error; the option of the integrator lets the run go to its end
+    const pile = await ev(async () => {
+      const A = BQ.app, W = (a, i, b, j) => ({ id: 'z' + a.id + b.id + j, from: [a.id, i], to: [b.id, j], pts: [] }), k0 = A.tabIdx, nap = () => new Promise((r2) => setTimeout(r2, 700));
+      A.newTab(); await nap(); const g = A.addBlock('src', { kind: 'constante', C: '-9.81' }, 0, 0), v = A.addBlock('integ', { reset: true, rv: '-0.8*x' }, 160, 0), p = A.addBlock('integ', { x0: '0.5' }, 320, 0), c = A.addBlock('ifelse', { c1: 'u<=0', y1: '1', els: '0' }, 320, 160);
+      v.name = 'v_y'; p.name = 'p_y'; A.edit('t', () => { A.S.model.wires.push(W(g, 0, v, 0), W(v, 0, p, 0), W(p, 0, c, 0), W(c, 0, v, 1)); }); await nap();
+      const st = document.querySelector('#stat'), o = { stat: st.textContent, cls: st.className.trim(), red: document.querySelectorAll('.blk.err, .blk.halt').length, err: A.run.errors.length + (A.run.res.error ? 1 : 0) };
+      st.click(); await nap(); o.sel = A.selBlock() === v; document.querySelector('[data-bpc="rest"]').click(); await nap();
+      o.eps = (document.querySelector('[data-k="bp-reps"]') || {}).value; o.end = [!A.run.res.stopped, A.run.res.t[A.run.res.t.length - 1] === +A.S.model.sim.tEnd, st.className.trim()].join();
+      A.closeTab(A.tabIdx); document.querySelector('#tabCloseOk').click(); await nap(); A.switchTab(k0); await nap();
+      return o;
+    });
+    ok('resets that pile up: an orange notice with the name of the signal, nothing red; a click leads to the integrator', /vy/.test(pile.stat) && pile.cls === 'stat warn' && pile.red === 0 && pile.err === 0 && pile.sel, pile);
+    ok('resets that pile up: with the option, the tolerance is shown and the run reaches its end', pile.eps === '1e-3' && pile.end === 'true,true,stat', pile);
     // full screen: Escape cancels what is being placed and the page stays full screen; where the browser leaves anyway, the next click comes back; a print leaves first
     {
       const fst = () => ev(() => [!!document.fullscreenElement, !!(BQ.app.S.place || BQ.app.S.connect)].join());

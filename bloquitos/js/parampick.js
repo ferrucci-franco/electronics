@@ -50,7 +50,7 @@
   }
   /** Names that mean something in the field without being parameters: Enter leaves them as they are typed. */
   function local(f, w) {
-    if (/^(u[1-4]?|t|pi|π|e)$/.test(w) || E.FN[w] || E.wordOf(w)) return true;
+    if (/^(u[1-4]?|t|pi|π|e)$/.test(w) || w in E.SOFT || E.FN[w] || E.wordOf(w)) return true;
     const b = app().selBlock(), BL = BQ.blocks;
     if (!b || !f.closest('#pbody')) return false;
     if (b.type === 'integ') return w === BL.ownName(b);

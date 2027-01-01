@@ -610,7 +610,7 @@
     }
     const errs = run.errors.map((e) => `<button class="errrow" data-sel${e.flat ? 'flat' : 'block'}="${esc(e.flat || e.block || '')}">✕ ${e.block && A.block(e.block) ? '<b>' + esc(panel.blockLabel(A.block(e.block))) + '</b> : ' : ''}${esc(A.errText(e))}</button>`).join('')
       + (res && res.error ? `<button class="errrow" data-sel${res.error.flat ? 'flat' : 'block'}="${esc(res.error.flat || res.error.block || '')}">✕ ${esc(t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4)))}</button>` : '')
-      + (res && res.stopped ? `<button class="errrow info" data-sel${res.stopped.flat ? 'flat' : 'block'}="${esc(res.stopped.flat || res.stopped.block)}">■ ${esc(t('st_stopped_by', BQ.fmt(res.stopped.t, 4)))}</button>` : '');
+      + (res && res.stopped ? `<button class="errrow info" data-sel${res.stopped.flat ? 'flat' : 'block'}="${esc(res.stopped.flat || res.stopped.block)}">■ ${res.stopped.why ? A.stopHTML(t('st_resets_by', BQ.fmt(res.stopped.t, 4), A.stopName(res.stopped)), res.stopped) : esc(t('st_stopped_by', BQ.fmt(res.stopped.t, 4)))}</button>` : '');
     return `<div class="simtab">
       <div data-live="simerr">${errs}</div>
       <div class="row3"><label>${esc(t('sim_tend'))}</label>${BQ.parampick.wrap(`<input class="fld" data-k="sim-tEnd" data-sim="tEnd" value="${esc(m.sim.tEnd)}">`, 's')}<span class="un">s</span></div>

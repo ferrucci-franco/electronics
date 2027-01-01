@@ -28,7 +28,7 @@ const NOTES = {
   stop: [null, 'no output: ends the run at the instant u > s (with `"op": "<"`: u < s)'],
   seuil: [null, '1 if u > s (with `"op": "<"`: if u < s), else 0'],
   commut: [null, 'switch: in1 > s ? in0 : in2 (in1 is the control)'],
-  integ: ['1 > 1; 2 > 1 with `reset`; 3 > 1 with `reset` and `"rby": "in"`', 'integrator, initial value `x0`. `lim: true` stops the state at `lo` and `hi`. `reset: true` adds an input 1: when it crosses zero upwards the state goes to `rv`, a formula of `x` (its own value just before), `t` and the parameters. With `"rby": "in"` the new value is read on input 2 instead, as it was just before the event: this is how two masses that collide exchange their speeds'],
+  integ: ['1 > 1; 2 > 1 with `reset`; 3 > 1 with `reset` and `"rby": "in"`', 'integrator, initial value `x0`. `lim: true` stops the state at `lo` and `hi`. `reset: true` adds an input 1: when it crosses zero upwards the state goes to `rv`, a formula of `x` (its own value just before), `t` and the parameters. With `"rby": "in"` the new value is read on input 2 instead, as it was just before the event: this is how two masses that collide exchange their speeds. Resets that come closer and closer (-0.8*x, again and again) pile up at one instant and the run stops there; with `rest: true` the output is held instead at the value they tend to, once a reset changes it by less than `reps` (`1e-3`), until the input changes sign'],
   ss: ['by its text', 'state equations: see below'],
   deriv: [null, 'derivative; `"mode": "filt"` = s/(τs + 1) (avoid: rule 5)'],
   tf: [null, 'transfer function, coefficients by decreasing power of s, separated by commas; parameters allowed. `ic`: initial values y(0), y′(0)… (only when the numerator is a constant; empty = zero)'],

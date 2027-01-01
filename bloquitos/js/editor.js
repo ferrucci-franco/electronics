@@ -223,7 +223,7 @@
     let hb = '', ho = '';
     for (const b of m.blocks) {
       const g = G.get(b.id), err = run && run.blockErr.get(b.id), uw = run && run.unitWarn && run.unitWarn.has(b.id);
-      const off = b.off || inOff, cls = 'blk' + (off ? ' off' : '') + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : uw ? ' uw' : '') + (swBlocks.has(b.id) ? ' sw' : '') + (run && run.res && run.res.stopped && run.res.stopped.block === b.id ? ' halt' : '') + ' t-' + b.type;   // (halt: the Stop block that ended the run)
+      const off = b.off || inOff, cls = 'blk' + (off ? ' off' : '') + (selB.has(b.id) ? ' sel' : '') + (loopB.has(b.id) ? ' loop' : err ? ' err' : uw ? ' uw' : '') + (swBlocks.has(b.id) ? ' sw' : '') + (run && run.res && run.res.stopped && !run.res.stopped.why && run.res.stopped.block === b.id ? ' halt' : '') + ' t-' + b.type;   // (halt: the Stop block that ended the run)
       hb += `<g class="${cls}" data-b="${b.id}" transform="translate(${b.x} ${b.y})"><rect class="bhit" x="-6" y="-6" width="${g.w + 12}" height="${g.h + 12}" rx="8"/>${D.shapeSVG(b, g, style)}${D.symbol(b, g, style, b.type === 'ifelse' && BQ.panel.ifNow ? BQ.panel.ifNow(b) : null)}</g>`;
       hb += off ? `<g class="plabs off">${D.portLabels(b, g)}</g>` : D.portLabels(b, g);
       // name of the signal (and its value at the instant shown), above the block
@@ -289,6 +289,7 @@
     else if (res && res.error) { cls = 'err'; txt = t('err_run_' + res.error.code, BQ.fmt(res.error.t, 3)); }
     else if (run.pm.nErr) { cls = 'warn'; txt = t('st_perr', run.pm.nErr); }
     else if (res && unstable(res)) { cls = 'warn'; txt = t('st_unstable'); }
+    else if (res && res.stopped && res.stopped.why) { cls = 'warn'; txt = t('st_resets', BQ.fmt(res.stopped.t, 3), A.stopName(res.stopped)); }
     else if (run.sw) txt = t('st_sweep', run.sw.vs.length);
     else if (res && res.stopped) txt = t('st_stopped', BQ.fmt(res.stopped.t, 4));
     // units that do not agree: said, in yellow — the simulation runs all the same
@@ -301,7 +302,7 @@
     lb.hidden = !Ls.n;
     if (Ls.n) { const on = A.loopsShown(), lt = t((on ? 'loop_hide' : 'loop_show') + (Ls.n > 1 ? 's' : '')); lb.textContent = lt; lb.title = lt; lb.classList.toggle('on', on); lb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     el.className = 'stat ' + cls;
-    el.querySelector('.tx').textContent = txt;
+    if (cls === 'warn' && res && res.stopped && res.stopped.why) el.querySelector('.tx').innerHTML = A.stopHTML(txt, res.stopped); else el.querySelector('.tx').textContent = txt;
     el.title = txt;
   }
   /** The amplitude grows: the largest excursion of the last quarter is much larger than that of the first half. */

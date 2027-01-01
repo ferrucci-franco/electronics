@@ -59,6 +59,7 @@ function check(BQ, text) {
     for (const e of c.errors) errors.push(`${label(e.block)}${e.param ? ', parameter "' + e.param + '"' : ''}: ${en('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), e.code === 'unconnected' ? [e.args[0] + 1] : e.via ? [label(e.via)] : e.args)}${e.code === 'unconnected' ? ' (input ' + e.args[0] + ', counted from 0)' : ''}${e.blocks ? ' — loop: ' + e.blocks.join(', ') : ''}`);
     if (c.sys && !c.errors.length) {
       const r = BQ.engine.simulate(c.sys, { tEnd, method: sim.method, h: Number(sim.h) });
+      if (r.stopped && r.stopped.why) warnings.push(en('st_resets_by', [r.stopped.t, r.stopped.name || 'the integrator']));
       if (r.error) errors.push(`simulation stopped at t = ${r.error.t}: ${en('err_run_' + r.error.code, [r.error.t])}${r.error.block ? ' — ' + label(r.error.block) : ''}`);
       for (const w of r.warnings || []) warnings.push('simulation: ' + en('warn_' + w.code, w.args));
       stats = { tEnd: r.t[r.t.length - 1], steps: r.stats.steps, events: r.events.length };

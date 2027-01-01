@@ -163,7 +163,26 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   const t1 = Math.sqrt(2 / 9.81), ev = r.res.events.map((e) => e.t);
   near('ball: first impact', ev[0], t1, 1e-8); near('ball: second impact', ev[1], t1 + 2 * 0.8 * t1, 1e-7);
   near('ball: height of the first bounce', Math.max(...Array.from(r.res.t).map((t, i) => (t > t1 + 0.01 && t < ev[1] ? r.sigOf(x)[i] : 0))), 0.64, 1e-4);
-  M.sim.tEnd = 10; r = run(M); truthy('ball: Zeno detected', r.res.error && r.res.error.code === 'zeno' && Math.abs(r.res.error.t - t1 * (1 + 2 * 0.8 / 0.2)) < 0.01);
+  M.sim.tEnd = 10; r = run(M); const tz = t1 * (1 + 2 * 0.8 / 0.2);
+  truthy('resets that pile up: the run stops there, without an error, and the integrator is named', !r.res.error && r.res.stopped && r.res.stopped.why === 'resets' && r.res.stopped.block === v.id && Math.abs(r.res.stopped.t - tz) < 0.01);
+  // held once the resets are very small: to the end, exactly at the limit, and the same by a wire
+  const at = (q, t) => r.sigOf(q)[Math.round(t / r.res.dt)], k8 = B('gain', { k: '-0.8' });
+  for (const method of ['auto', 'radau', 'rk4']) for (const wired of [false, true]) {
+    v.p.rest = true; v.p.rby = wired ? 'in' : 'f';
+    const Q = wired ? Object.assign({}, M, { blocks: M.blocks.concat(k8), wires: M.wires.concat(W(v, 0, k8, 0), W(k8, 0, v, 2)) }) : M;
+    r = run(Q, { method }); truthy('resets held (' + method + (wired ? ', by a wire' : '') + '): the run reaches its end, at rest', !r.res.error && !r.res.stopped && at(v, 5) === 0 && at(v, 10) === 0 && Math.abs(at(x, 10)) < 1e-6 && at(x, 1) > 0.1);
+  }
+  // it leaves when the input changes sign: −9.81, then +2 from t = 6
+  v.p.rby = 'f'; Object.assign(g.p, { kind: 'echelon', before: '-9.81', after: '2', t0: '6' }); r = run(M);
+  near('resets held: free again when the input changes sign', at(v, 8), 4, 1e-6); near('resets held: and the next integrator follows', at(x, 8), 4, 1e-5);
+  Object.assign(g.p, { kind: 'formule', fx: 'max(-9.81, 5*(t - 8))' }); r = run(M); truthy('resets held: and when the input changes sign little by little', at(v, 7.9) === 0 && Math.abs(at(v, 9) - 2.5) < 1e-5 && Math.abs(at(x, 9) - 2.5 / 3) < 1e-5);
+  // new value 0: at rest from the first event on; a limit that is not zero
+  Object.assign(g.p, { kind: 'constante', C: '-9.81' }); v.p.rv = '0'; r = run(M); truthy('resets held: a reset to 0 stays there', !r.res.stopped && !r.res.error && at(v, 9) === 0 && Math.abs(at(x, 9)) < 1e-6);
+  // a clock that resets is not held, however small the change
+  const clk = B('src', { kind: 'formule', fx: 'sin(2*pi*t)' }), s1 = B('integ', { reset: true, rv: '0', rest: true, reps: '100' });
+  r = run({ blocks: [g, clk, s1], wires: [W(g, 0, s1, 0), W(clk, 0, s1, 1)], params: '', sim: { tEnd: 3.5 } }); near('resets by a clock are never held', r.sigOf(s1)[r.sigOf(s1).length - 1], -9.81 * 0.5, 1e-5);
+  // the value it already has: that is a mistake, and said
+  v.p.rest = false; v.p.rv = 'x'; r = run(M); truthy('a reset to the same value is an error', r.res.error && r.res.error.code === 'sameval' && r.res.error.block === v.id);
 }
 // ---- 7 bis. a reset whose trigger does not depend on it is done once for each crossing; its value from a formula or a wire
 {

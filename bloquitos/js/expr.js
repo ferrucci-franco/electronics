@@ -32,6 +32,10 @@
     round: [1, Math.round, 'same', 'half'], step: [1, step, 'sign', 'arg'], ramp: [1, ramp, 'same', 'arg'],
   };
   const CONST = { pi: Math.PI, 'π': Math.PI, e: Math.E };
+  // eps, as %eps in Scilab: the gap between 1 and the next number. The name is also that of a roughness or an
+  // emissivity: a parameter or a signal called eps comes first, the constant is what is left when there is none.
+  const SOFT = { eps: Number.EPSILON };
+  const softly = (name, get, k) => { if (!(name in SOFT)) return get(); try { return get(); } catch (ex) { if (ex && (ex.code === 'undef' || ex.undef === name)) return k(SOFT[name]); throw ex; } };
 
   function tokenize(src, off) {
     off = off || 0;
@@ -226,7 +230,7 @@
     warn = warn || (() => {});
     switch (n.k) {
       case 'num': return { s: n.v, d: D0 };
-      case 'id': return n.n in CONST ? { s: CONST[n.n], d: D0 } : get(n.n, n);
+      case 'id': return n.n in CONST ? { s: CONST[n.n], d: D0 } : softly(n.n, () => get(n.n, n), (v) => ({ s: v, d: D0 }));
       case 'neg': { const a = evalStatic(n.a, get, warn); return a.m ? mapM(a, (x) => -x) : { s: -a.s, d: a.d }; }
       case 'not': { const a = evalStatic(n.a, get, warn); if (a.m) throw err('matop', n.s, n.e, '!'); return B01(a.s === 0); }
       case 'tr': { const a = evalStatic(n.a, get, warn); return a.m ? { m: a.m[0].map((_, j) => a.m.map((r) => r[j])), r: a.c, c: a.r } : a; }
@@ -272,7 +276,7 @@
         case 'num': return K(n.v);
         case 'id': {
           if (n.n in CONST) return K(CONST[n.n]);
-          const r = resolve(n.n, n);
+          const r = softly(n.n, () => resolve(n.n, n), (v) => v);
           return typeof r === 'number' ? K(r) : r;
         }
         case 'neg': { const a = go(n.a); return fold((c) => -a(c), [a]); }
@@ -320,6 +324,6 @@
     return go(n);
   }
 
-  BQ.expr = { parse, tokenize, evalStatic, compile, idsOf, FN, CONST, WORD, wordOf, nameErr, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
+  BQ.expr = { parse, tokenize, evalStatic, compile, idsOf, FN, CONST, SOFT, WORD, wordOf, nameErr, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

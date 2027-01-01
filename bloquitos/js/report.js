@@ -333,7 +333,7 @@
     };
     if (m.blocks.length) { add(H2(t('rp_diag'))); draw(t('rp_figdiag'), 460); }
     const res = run.res, ok = !!(res && res.t && res.t.length > 1 && run.sys);
-    const errs = run.errors.map((e) => (e.block && A.block(e.block) ? BQ.panel.blockLabel(A.block(e.block)) + ' : ' : '') + A.errText(e)).concat(res && res.error ? [t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4))] : []);
+    const errs = run.errors.map((e) => (e.block && A.block(e.block) ? BQ.panel.blockLabel(A.block(e.block)) + ' : ' : '') + A.errText(e)).concat(res && res.error ? [t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4))] : res && res.stopped && res.stopped.why ? [t('st_resets_by', BQ.fmt(res.stopped.t, 4), A.stopName(res.stopped))] : []);
     if (errs.length || !ok) add({ html: `<div class="rp-err"><b>${esc(t(ok ? 'rp_stopped' : 'rp_nores'))}</b>${errs.slice(0, 5).map((e) => `<br>${esc(e)}`).join('')}</div>` });
     params(run).forEach(add);
     if (m.blocks.length) {

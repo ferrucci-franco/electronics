@@ -878,8 +878,15 @@ detecta `abs`, `sign`, `min`, `max`, comparaciones y condicionales y genera esas
   contador), el cruce se procesa **una sola vez** (`passCrossing` en `engine.js`); antes se repetía y detenía el cálculo.
   Ejemplos en «Mécanique»: `choc` (dos masas) y `chocmur` (dos masas y una pared, con un contador de choques: 3, 31
   y 314 para una masa 1, 100 y 10000 veces mayor). Verificados en `tests/examples.test.js`.
-  **Rebotes infinitos** (Zeno): con un mínimo de tiempo entre eventos, la app detiene la cadena y avisa («la
-  balle s'arrête : rebonds trop rapprochés»).
+  **Reinicios que se acumulan** (Zeno; cambiado el 1/1/2027): la simulación se detiene en ese instante con un aviso
+  naranja, no con un error: el bloque no queda en rojo ni dice «a corregir» (`res.stopped`, `why: 'resets'`). El texto
+  nombra la señal que se reinicia y no supone ningún sistema (Franco: «no me gusta que diga "la pelota", pues no
+  necesariamente es un sistema que rebota»).
+  **Mantener la salida cuando los reinicios se vuelven muy pequeños** (`rest`, `reps`, apagado al empezar): cuando un
+  reinicio cambia la salida menos que `reps` (0,001 en la unidad del bloque), la salida queda en el valor al que
+  tienden los reinicios, leído en los dos últimos, hasta que la entrada cambie de signo. Solo si el disparo depende del
+  propio integrador (un reloj nunca lo retiene) y si ningún otro integrador se reinicia en el mismo instante.
+  Un reinicio al valor que el integrador ya tiene sí es un error, con su mensaje (`sameval`).
 - **Castañeteo en general**: más de N eventos por segundo simulado → aviso con el bloque responsable.
 - **Linealización**: en una esquina (signo en 0, saturación en el tope) la derivada no existe. La tarjeta
   Dynamique dice qué bloques están en tope o en una esquina en el punto de equilibrio, y que la matriz A
@@ -1958,3 +1965,7 @@ Pedido de Franco: «me gustaria buscar una manera que se muestren, además, y co
 Franco, sobre la del menú: «es impercreptible, hacerla un poco mas gruesa, y mas oscura». Ya lo había pedido en otras pantallas. Causa: Firefox y Edge en Windows 11 dibujan la suya de 3 px y la esconden, y una página no puede evitarlo. `js/vbar.js` dibuja la barra vertical de la app (14 px, oscura, presente mientras haya algo fuera de la vista) en el menú, el panel, las ventanas, las gráficas y las listas; una zona nueva que se desplace se agrega a su lista `SEL`. El editor de texto de Parámetros y las horizontales usan la del navegador, más gruesa y oscura.
 
 El menú termina con «Estilo de los bloques» (pedido del mismo día).
+
+## Constante `eps` en las fórmulas (1/1/2027)
+
+Franco: «y no falta la constante eps?». `eps` vale 2,22·10⁻¹⁶, como `%eps` en Scilab. No es un nombre reservado: un parámetro o una señal que se llame eps (rugosidad, emisividad) tiene prioridad (`SOFT` en `js/expr.js`). En «Outil équations» un eps sin valor sigue siendo una incógnita.

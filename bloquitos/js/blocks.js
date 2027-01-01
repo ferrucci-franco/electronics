@@ -1055,7 +1055,7 @@
       sim: (b, cx) => { const s = cx.P('s'), a = cx.inp(0), cc = cx.inp(1), d = cx.inp(2), o = cx.outp(0), y = cx.y; cx.zc(() => y[cc] - s); return { direct: true, alg: true, nodif: 'derjump', out: () => { y[o] = y[cc] > s ? y[a] : y[d]; } }; },
     },
     integ: {
-      fam: 'cont', p: { x0: '0', lim: false, lo: '0', hi: '1', reset: false, rby: 'f', rv: '0' }, nout: one,
+      fam: 'cont', p: { x0: '0', lim: false, lo: '0', hi: '1', reset: false, rby: 'f', rv: '0', rest: false, reps: '1e-3' }, nout: one,
       // the reset adds the input that triggers it and, if the new value comes by a wire (rby: 'in'), a third one
       nin: (b) => (b.p.reset ? (b.p.rby === 'in' ? 3 : 2) : 1), ins: (b) => (b.p.reset ? (b.p.rby === 'in' ? ['', '↺', 'val'] : ['', '↺']) : ['']),
       sim: (b, cx) => {
@@ -1063,6 +1063,7 @@
         let x0 = cx.P('x0'), lo = -Infinity, hi = Infinity;
         if (b.p.lim) { lo = cx.P('lo'); hi = cx.P('hi'); if (!(lo < hi)) cx.err('order', [], 'lo'); x0 = Math.min(hi, Math.max(lo, x0)); }
         const xi = cx.state(x0, b.name || ''), di = b.p.lim ? cx.disc(0) : -1;
+        let ri = -1, fresh = null;
         cx.integ(xi);
         if (b.p.lim) {
           cx.zc((c) => (c.d[di] === 0 ? c.x[xi] - hi : -1), 1, (c) => { c.d[di] = 1; c.x[xi] = hi; });
@@ -1073,13 +1074,42 @@
           // the value on the wire is read as it was just before the event: y is computed again only once every
           // integrator reset at this instant has its new value (two masses that hit each other)
           const tr = cx.inp(1), vi = b.p.rby === 'in' ? cx.inp(2) : -1, rv = vi >= 0 ? () => y[vi] : cx.fn(b.p.rv, ownVars(b, (c) => c.x[xi], (c) => c.t), 'rv');
-          cx.zc(() => y[tr], 1, (c) => { c.x[xi] = rv(c); if (di >= 0) c.d[di] = 0; });
+          // « rest »: resets that come closer and closer have a limit. Once one of them changes the output by less than
+          // reps, the output is held at that limit, until the input changes sign (d: 0 free, else the sign of the input
+          // while held). The limit is read on the last two resets, as if the new value were a straight line of the old
+          // one (-0.8*v: 0): it needs no formula, the value may come by a wire. Asked by the engine (cx.rest), once the
+          // event is over.
+          const eps = b.p.rest ? cx.P('reps') : 0;
+          if (b.p.rest && !(eps > 0) && isFinite(eps)) cx.err('positive', [], 'reps');
+          if (b.p.rest) ri = cx.disc(0);
+          let p1 = null, p2 = null, just = false;         // just: a reset has happened in this event (and not only the end of a hold)
+          cx.zc(() => y[tr], 1, (c) => {
+            const old = c.x[xi], now = rv(c);
+            c.x[xi] = now; c.jump = now - old; if (di >= 0) c.d[di] = 0;
+            if (ri >= 0) { c.d[ri] = 0; p1 = p2; p2 = [old, now]; just = true; }
+          });
+          if (ri >= 0) {
+            cx.zc((c) => (c.d[ri] ? -c.d[ri] * y[u] : -1), 1, (c) => { c.d[ri] = 0; });
+            fresh = () => { p1 = p2 = null; just = false; };
+            cx.rest((c) => {
+              if (!just) return false;
+              just = false;
+              if (!p1 || !(Math.abs(p2[1] - p2[0]) < eps) || !y[u]) return false;
+              const r = p2[1] === p1[1] ? 0 : (p2[1] - p1[1]) / (p2[0] - p1[0]);
+              let lim = (p2[1] - r * p2[0]) / (1 - r);
+              if (!(Math.abs(r) < 1) || !(Math.abs(lim - p2[1]) <= eps)) return false;       // (they lead nowhere)
+              if (Math.abs(lim) < 1e-6 * Math.max(Math.abs(p1[0]), Math.abs(p2[0]))) lim = 0;
+              c.x[xi] = lim; c.d[ri] = y[u] > 0 ? 1 : -1;
+              return true;
+            });
+          }
         }
+        const still = (c) => (di >= 0 && c.d[di] !== 0) || (ri >= 0 && c.d[ri] !== 0), atLim = b.p.lim ? (c) => { if (c.x[xi] >= hi && y[u] > 0) c.d[di] = 1; else if (c.x[xi] <= lo && y[u] < 0) c.d[di] = -1; } : null;
         return {
           out: (c) => { y[o] = c.x[xi]; },
-          der: (c, dx) => { dx[xi] = di >= 0 && c.d[di] !== 0 ? 0 : y[u]; },
-          dif: () => ({ f: (c) => (di >= 0 && c.d[di] !== 0 ? 0 : y[u]), deps: [u] }),      // the derivative of an integral is what is integrated
-          init: b.p.lim ? (c) => { if (c.x[xi] >= hi && y[u] > 0) c.d[di] = 1; else if (c.x[xi] <= lo && y[u] < 0) c.d[di] = -1; } : null,
+          der: (c, dx) => { dx[xi] = still(c) ? 0 : y[u]; },
+          dif: () => ({ f: (c) => (still(c) ? 0 : y[u]), deps: [u] }),      // the derivative of an integral is what is integrated
+          init: atLim || fresh ? (c) => { if (atLim) atLim(c); if (fresh) fresh(); } : null,
         };
       },
     },

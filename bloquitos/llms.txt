@@ -96,7 +96,7 @@ The app does not arrange a diagram: you give every `x` and `y`.
 | `seuil` | 1 > 1 | `s: "0"`, `op: ">"` | 1 if u > s (with `"op": "<"`: if u < s), else 0 |
 | `stop` | 1 > 0 | `s: "0"`, `op: ">"` | no output: ends the run at the instant u > s (with `"op": "<"`: u < s) |
 | `commut` | 3 > 1 | `s: "0.5"` | switch: in1 > s ? in0 : in2 (in1 is the control) |
-| `integ` | 1 > 1; 2 > 1 with `reset`; 3 > 1 with `reset` and `"rby": "in"` | `x0: "0"`, `lim: false`, `lo: "0"`, `hi: "1"`, `reset: false`, `rby: "f"`, `rv: "0"` | integrator, initial value `x0`. `lim: true` stops the state at `lo` and `hi`. `reset: true` adds an input 1: when it crosses zero upwards the state goes to `rv`, a formula of `x` (its own value just before), `t` and the parameters. With `"rby": "in"` the new value is read on input 2 instead, as it was just before the event: this is how two masses that collide exchange their speeds |
+| `integ` | 1 > 1; 2 > 1 with `reset`; 3 > 1 with `reset` and `"rby": "in"` | `x0: "0"`, `lim: false`, `lo: "0"`, `hi: "1"`, `reset: false`, `rby: "f"`, `rv: "0"`, `rest: false`, `reps: "1e-3"` | integrator, initial value `x0`. `lim: true` stops the state at `lo` and `hi`. `reset: true` adds an input 1: when it crosses zero upwards the state goes to `rv`, a formula of `x` (its own value just before), `t` and the parameters. With `"rby": "in"` the new value is read on input 2 instead, as it was just before the event: this is how two masses that collide exchange their speeds. Resets that come closer and closer (-0.8*x, again and again) pile up at one instant and the run stops there; with `rest: true` the output is held instead at the value they tend to, once a reset changes it by less than `reps` (`1e-3`), until the input changes sign |
 | `ss` | by its text | `mode`, `in`, `out`, `nl`, `lin` | state equations: see below |
 | `deriv` | 1 > 1 | `mode: "exact"`, `tau: "0.01"` | derivative; `"mode": "filt"` = s/(τs + 1) (avoid: rule 5) |
 | `tf` | 1 > 1 | `num: "1"`, `den: "1, 0.4, 1"`, `ic: ""` | transfer function, coefficients by decreasing power of s, separated by commas; parameters allowed. `ic`: initial values y(0), y′(0)… (only when the numerator is a constant; empty = zero) |
@@ -230,7 +230,7 @@ Prefer separate blocks when the person wants to *see* the loops, `ss` when the e
 ## Parameters and expressions
 
 - One per line, any order: `name = value [unit]   % comment`. A line with only `% title` is a section. Computed values are allowed: `ω0 = sqrt(k/m) [rad/s]`; the dimension is then checked.
-- Names: Latin or Greek letters, digits, `_`. Reserved: `t`, `pi`, `π`, `e` and function names.
+- Names: Latin or Greek letters, digits, `_`. Reserved: `t`, `pi`, `π`, `e` and function names. `eps` is 2.2e-16 unless a parameter has that name.
 - Units: SI and prefixes, `bar`, `atm`, `L`, `min`, `h`, `°C` (no offset: the same as K), `tr/min`, `rpm`, `%`; compound: `N·s/m`, `J/(kg·K)`, `L/min`.
 - Operators: `+ - * / ^`, comparisons (worth 0 or 1), `AND OR XOR NOT` (`&& || !` mean the same as AND, OR, NOT). From the tightest to the loosest: comparisons, NOT, AND, XOR, OR; `!` binds tighter than comparisons, so write `NOT (u > 3)` or `!(u > 3)`. Written between or before values, not as functions. The `*` is always written: `2*x`.
 - Functions: `sqrt abs exp log ln log10 sin cos tan asin acos atan atan2 sinh cosh tanh sign min max mod floor ceil round step ramp`. `log` is the natural logarithm. Angles in radians.

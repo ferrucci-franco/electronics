@@ -75,7 +75,7 @@
   const pow = (v, n) => (!v ? null : v.w ? W() : { d: v.d.map((x) => x * n), k: Math.pow(v.k, n), w: false, s: v.s, p: v.p, n: v.n });
 
   /** The fields of a block whose number is in the unit its output is shown in, and those in the unit of an input */
-  const OUT = { src: ['before', 'after', 'C', 'v0', 'slope', 'A', 'off', 'low', 'high', 'H', 'lo', 'hi', 'mean', 'sigma', 'fx'], integ: ['x0', 'lo', 'hi', 'rv'], tdelay: ['y0'], delay: ['y0'], delayn: ['y0'], sat: ['hi', 'lo'], dz: ['hi', 'lo'], relay: ['yh', 'yl'], fric: ['Fs', 'Fc'], table: ['y'], tf: ['ic'], fn: ['f'], ifelse: ['y1', 'y2', 'y3', 'els'] };
+  const OUT = { src: ['before', 'after', 'C', 'v0', 'slope', 'A', 'off', 'low', 'high', 'H', 'lo', 'hi', 'mean', 'sigma', 'fx'], integ: ['x0', 'lo', 'hi', 'rv', 'reps'], tdelay: ['y0'], delay: ['y0'], delayn: ['y0'], sat: ['hi', 'lo'], dz: ['hi', 'lo'], relay: ['yh', 'yl'], fric: ['Fs', 'Fc'], table: ['y'], tf: ['ic'], fn: ['f'], ifelse: ['y1', 'y2', 'y3', 'els'] };
   const IN = { seuil: { s: 0 }, stop: { s: 0 }, commut: { s: 1 }, relay: { uh: 0, ul: 0 }, table: { x: 0 } };
   const isSI = (model) => !!(model.ui && model.ui.si === true);
   const factor = (us) => { const u = us ? U.parse(us) : null; return u && !u.err && u.f > 0 ? u.f : 1; };
@@ -138,7 +138,7 @@
     function ev(n, vars) {
       switch (n.k) {
         case 'num': return W();
-        case 'id': return n.n in vars ? vars[n.n] : n.n in E.CONST ? W() : param(n.n);
+        case 'id': return n.n in vars ? vars[n.n] : n.n in E.CONST || (n.n in E.SOFT && !vals.has(n.n)) ? W() : param(n.n);
         case 'neg': { const a = ev(n.a, vars); return a && a.c ? Object.assign({}, a, { c: -a.c }) : a; }
         case 'not': ev(n.a, vars); return W();
         case 'bin': {
@@ -171,7 +171,7 @@
     const evs = (src, vars) => { const a = parse(src); return a ? ev(a, vars || {}) : null; };
 
     /** An expression made of numbers, of the time and of parameters without unit: its value has no unit of its own */
-    const bare = (ast, b) => !!ast && [...E.idsOf(ast)].every((n) => n === 't' || n in E.CONST || (vals.has(n) && wild(n) && !own(b, n)));
+    const bare = (ast, b) => !!ast && [...E.idsOf(ast)].every((n) => n === 't' || n in E.CONST || (n in E.SOFT && !vals.has(n)) || (vals.has(n) && wild(n) && !own(b, n)));
     /** A name that stands for a signal in the formulas of this block, even when a parameter has the same one */
     const own = (b, n) => !!b && (((b.type === 'fn' || b.type === 'ifelse') && /^u[1-4]?$/.test(n)) || (b.type === 'integ' && (n === 'x' || n === BL.ownName(b))));
 
@@ -230,6 +230,7 @@
         let v = uni(sec(cx.in(0), 1), cx.P('x0'), 'x0');
         if (b.p.lim) { v = uni(v, cx.P('lo'), 'lo'); v = uni(v, cx.P('hi'), 'hi'); }
         if (b.p.reset) v = b.p.rby === 'in' ? uni(v, cx.in(2)) : uni(v, evs(b.p.rv, BL.ownVars(b, fin(v), T)), 'rv');
+        if (b.p.reset && b.p.rest) v = uni(v, cx.P('reps'), 'reps');
         return v;
       },
       deriv: (b, cx) => { if (b.p.mode === 'filt') cx.time('tau'); return sec(cx.in(0), -1); },
@@ -400,7 +401,7 @@
   }
 
   /** Is this field read? A limit left there by an integrator without limits, the high level of a source that is now a constant are not */
-  const inUse = (b, key) => (b.type === 'integ' ? key === 'x0' || (key === 'rv' ? !!b.p.reset && b.p.rby !== 'in' : !!b.p.lim) : b.type === 'src' ? (BQ.blocks.SRC_FIELDS[b.p.kind] || []).some(([k]) => k === key) || key === 'fx' && b.p.kind === 'formule' || b.p.kind === 'bruit' && ['lo', 'hi', 'mean', 'sigma'].includes(key) : !(key === 'lo' && b.p.sym));
+  const inUse = (b, key) => (b.type === 'integ' ? key === 'x0' || (key === 'rv' ? !!b.p.reset && b.p.rby !== 'in' : key === 'reps' ? !!b.p.reset && !!b.p.rest : !!b.p.lim) : b.type === 'src' ? (BQ.blocks.SRC_FIELDS[b.p.kind] || []).some(([k]) => k === key) || key === 'fx' && b.p.kind === 'formule' || b.p.kind === 'bruit' && ['lo', 'hi', 'mean', 'sigma'].includes(key) : !(key === 'lo' && b.p.sym));
 
   /** A diagram from before the SI rule: would its results, or what is shown of them, be other ones under it? */
   function matters(model) {

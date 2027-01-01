@@ -464,6 +464,10 @@
   // (the block itself, not the box it is seen through from outside)
   const freeAt = (e) => (e && e.code === 'unconnected' ? e.flat ? BQ.sub.boxAt(S.root, e.flat.split('/')) : e.block ? app.block(e.block) : null : null);
   const boxOf = (e) => { const b = freeAt(e); return b && b.type === 'sub' ? b : null; };
+  /** The signal whose resets pile up, where the run stopped for that */
+  app.stopName = (s) => (s.name ? BQ.draw.dispName(s.name) : t('bt_integ'));
+  /** The same sentence as markup: the name of the signal with its index */
+  app.stopHTML = (txt, s) => (s.name ? esc(txt).replace(esc(app.stopName(s)), () => BQ.draw.nameHTML(s.name)) : esc(txt));
   app.errText = (e) => ((freeAt(e) || {}).type === 'outp' ? inBox(e) + t('sb_outfree', freeAt(e).name || '?') : boxOf(e) ? ((b) => inBox(e) + t('sb_unconn', BQ.sub.within(S.root, () => BQ.blocks.DEFS.sub.ins(b))[e.port] || '?', b.name || t('bt_sub')))(boxOf(e)) : e ? inBox(e) + BQ.t('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])) : '');
 
   app.renderHeader = () => {
@@ -939,6 +943,7 @@
     for (const e of run.errors || []) out.push('error' + (e.block ? ', ' + lab(e.block) : '') + ': ' + BQ.tIn('err_' + e.code + (e.code === 'algloop' && e.why ? '_' + e.why : ''), 'en', ...(e.code === 'unconnected' ? [e.args[0] + 1] : e.via && app.block(e.via) ? [BQ.panel.blockLabel(app.block(e.via))] : e.args || [])));
     if (run.pm && run.pm.nErr) out.push('parameters: ' + BQ.tIn('st_perr', 'en', run.pm.nErr));
     if (!out.length && run.res && run.res.error) out.push('the simulation stopped: ' + BQ.tIn('err_run_' + run.res.error.code, 'en', BQ.fmt(run.res.error.t, 3)));
+    if (!out.length && run.res && run.res.stopped && run.res.stopped.why) out.push('the simulation stopped: ' + BQ.tIn('st_resets_by', 'en', BQ.fmt(run.res.stopped.t, 3), run.res.stopped.name || 'the integrator'));
     if (run.units) for (const w of run.units.warns) out.push('units, ' + lab(w.block) + ': ' + BQ.dims.text(w, 'en'));
     return out;
   };
@@ -1165,7 +1170,7 @@
     });
     $('#tabbar').addEventListener('dblclick', (e) => { const ct = e.target.closest('[data-ctab]'); if (ct && !e.target.closest('.ctab-x, input')) app.renameTab(+ct.dataset.ctab); });
     $('#fileIn').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) f.text().then((txt) => app.open(txt)); e.target.value = ''; });
-    $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const q = e || (app.run && app.run.res && app.run.res.error) || {}, id = q.block; if (q.flat) app.jump(q.flat); else if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } else if (app.run && app.run.units && app.run.units.warns.length) app[app.run.units.warns[0].flat ? 'jump' : 'select'](app.run.units.warns[0].flat || { b: app.run.units.warns[0].block }, { open: true }); else if (app.loops().n) app.toggleLoops(); });
+    $('#stat').addEventListener('click', () => { const e = app.run && app.run.errors[0]; const q = e || (app.run && app.run.res && (app.run.res.error || (app.run.res.stopped && app.run.res.stopped.why && app.run.res.stopped))) || {}, id = q.block; if (q.flat) app.jump(q.flat); else if (id) app.select({ b: id }, { open: true }); else if (app.run && app.run.pm.nErr) { S.tab = 'params'; app.refresh(); } else if (app.run && app.run.units && app.run.units.warns.length) app[app.run.units.warns[0].flat ? 'jump' : 'select'](app.run.units.warns[0].flat || { b: app.run.units.warns[0].block }, { open: true }); else if (app.loops().n) app.toggleLoops(); });
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const inField = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], math-field, .spring');

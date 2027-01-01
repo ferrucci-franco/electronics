@@ -75,7 +75,7 @@
    *  A constant of one letter (« e ») is not looked for: it is the beginning of too many words. */
   const WRITTEN = ['fn', 'ifelse', 'src:formule', 'ss'];
   const language = () => Object.keys(BQ.expr.FN).map((n) => [norm(n), n + '(…)'])   // [the name as it is compared, as it is shown]
-    .concat(Object.keys(BQ.expr.CONST).filter((n) => !/^[a-z]$/i.test(n)).map((n) => [norm(n), n]));
+    .concat(Object.keys(Object.assign({}, BQ.expr.CONST, BQ.expr.SOFT)).filter((n) => !/^[a-z]$/i.test(n)).map((n) => [norm(n), n]));
   /** What a word typed finds of the language, in a block where it is written (`rank`: its place in WRITTEN):
    *  { s: the score, names }. The whole name counts less than another name of a block (70) — « abs », « sign »,
    *  « step » have a block of their own, which comes first — and more than the beginning of one; the beginning
