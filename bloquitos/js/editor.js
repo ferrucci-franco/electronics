@@ -48,6 +48,7 @@
     for (const q of nb) { x1 = Math.min(x1, q[0] - 10); y1 = Math.min(y1, q[1] - 10); x2 = Math.max(x2, q[2] + 10); y2 = Math.max(y2, q[3] + 10); }
     for (const b of m.blocks) { const g = D.geom(b); x1 = Math.min(x1, g.x - 14); y1 = Math.min(y1, nameTop(b, g)); x2 = Math.max(x2, g.x + g.w + 14); y2 = Math.max(y2, g.y + g.h + 20); if (b.type === 'sub') { const h = nameHalf(b), c = g.x + g.w / 2; x1 = Math.min(x1, c - h); x2 = Math.max(x2, c + h); } }
     for (const rr of R.values()) for (const p of rr.pts) { x1 = Math.min(x1, p[0]); y1 = Math.min(y1, p[1]); x2 = Math.max(x2, p[0]); y2 = Math.max(y2, p[1]); }
+    for (const l of labs) { x1 = Math.min(x1, l.r[0]); y1 = Math.min(y1, l.r[1]); x2 = Math.max(x2, l.r[2]); y2 = Math.max(y2, l.r[3]); }
     // (room at the top for the state of the simulation, two lines high on a phone when a loop button is under it)
     const row = document.querySelector('.statrow'), rowH = row ? row.getBoundingClientRect().height : 0;
     // (with Text blocks, the column of zoom buttons on the right is left clear: a card is not read under a button)
@@ -120,6 +121,54 @@
     const r = D.wirePath(gs.outs[w.from[1]], gt.ins[w.to[1]], box(gs), box(gt), w, false, obstacles(w.from, w.to, w.id));
     return r.around ? r : null;
   }
+  // --- the units on the wires (js/wirelab.js)
+  let pen = null, labs = [];
+  const textW = (s, font) => { pen = pen || document.createElement('canvas').getContext('2d'); pen.font = font; return pen.measureText(s).width; };
+  /** What a label must leave readable: the blocks, what is written around them, the signs of the sums, the Text blocks */
+  function covered(m, run) {
+    const out = BQ.notes ? BQ.notes.boxes().slice() : [], F = '600 13px system-ui,sans-serif';
+    for (const b of m.blocks) {
+      const g = G.get(b.id), cx = g.x + g.w / 2, h = D.hitBox(g);
+      out.push([h[0] - 2, h[1] - 2, h[2] + 2, h[3] + 2]);
+      if (b.type === 'sub') { const n = nameHalf(b); out.push([cx - n, nameTop(b, g), cx + n, g.y - 3]); }
+      else if (m.ui.names && b.name && (BQ.blocks.nout(b) === 1 || b.type === 'outp') && b.type !== 'ss') {
+        // (the value beside the name changes while the animation runs: the room of a long one, so that no label moves)
+        const w = textW(D.dispName(b.name), F) + (m.ui.values ? 52 + textW(b.unit || '', F) : 0), o = g.outs[0] || g.ins[0], top = g.ins.concat(g.outs).some((p) => p.dy < -0.5);
+        if (!top) out.push([cx - w / 2, b.y - 18, cx + w / 2, b.y - 2]);
+        else if (BQ.sub.isPort(b) || Math.abs(o.dx) <= 0.5) { const x = BQ.sub.isPort(b) ? b.x + g.w + 6 : o.x + 9, y = BQ.sub.isPort(b) ? b.y + g.h / 2 : o.y + o.dy * 16; out.push([x, y - 8, x + w, y + 8]); }
+        else out.push(o.dx > 0 ? [o.x + 8, o.y - 20, o.x + 8 + w, o.y - 5] : [o.x - 8 - w, o.y - 20, o.x - 8, o.y - 5]);
+      }
+      const note = blockNote(b, run);
+      if (note) { const w = textW(note.svg ? note.svg.replace(/<[^>]*>/g, '') : note, '500 11px system-ui,sans-serif') / 2 + 2; out.push([cx - w, g.y + g.h + 4, cx + w, g.y + g.h + 18]); }
+      if (b.type === 'sum' && g.shape === 'circle') for (const p of g.ins) { const x = p.x + 10 * p.ux - 10 * p.uy, y = p.y + 10 * p.uy + 10 * p.ux; out.push([x - 6, y - 6, x + 6, y + 6]); }
+    }
+    return out;
+  }
+  function wireLabels(m, run, bySrc, off) {
+    const A = app(), mode = A.wireMode(), sigs = [], lines = [];
+    labs = [];
+    if (!mode) return '';
+    for (const [key, ws] of bySrc) {
+      if (off(ws[0].from[0])) continue;
+      const q = A.wireUnit(ws[0].from); if (!q) continue;
+      const u = mode === 'si' ? q.si : q.block, txt = u || (q.bare ? '–' : '?');
+      sigs.push({ key, q, u, txt, id: ws[0].id, w: Math.max(7, textW(txt, '600 11px system-ui,sans-serif')), min: u ? 0 : 25, routes: ws.map((w) => R.get(w.id).pts) });
+    }
+    for (const r of R.values()) for (let j = 0; j < r.pts.length - 1; j++) lines.push([r.pts[j], r.pts[j + 1]]);
+    // (the longest first would be tidier; the order of the diagram keeps each label where it was when another changes)
+    const at = BQ.wirelab.place(sigs, covered(m, run), lines);
+    let h = '';
+    for (const s of sigs) {
+      const p = at.get(s.key); if (!p) continue;
+      const x = (p.r[0] + p.r[2]) / 2, y = p.r[3] - 2.5;
+      labs.push({ key: s.key, text: s.txt, r: p.r, bad: p.bad });
+      // a unit that is not known, or a signal that has none, can be pressed: it says why
+      h += `<text class="wunit${s.u ? '' : ' q'}" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(s.txt)}</text>`
+        + (s.u ? '' : `<circle class="wuhit" data-w="${s.id}" data-wu="${s.key}" cx="${x.toFixed(1)}" cy="${(y - 3).toFixed(1)}" r="10"><title>${esc(s.q.why ? A.wireWhy(s.q) : t('wu_bare'))}</title></circle>`);
+    }
+    return h;
+  }
+  ed.wireLabels = () => labs;      // where they stand, and what they still cover (tests)
   ed.render = () => {
     const A = app(), s = S(), m = s.model, run = A.run, style = m.ui.style, oSel = s.outSel;     // (oSel: one signal of a block, selected in the tree)
     const selB = new Set(s.sel.filter((x) => x.b).map((x) => x.b)), selW = new Set(s.sel.filter((x) => x.w).map((x) => x.w));
@@ -169,7 +218,7 @@
         if (best) hw += `<circle class="jdot${ws.every(dead) ? ' off' : ''}" cx="${best[0]}" cy="${best[1]}" r="3.4"/>`;
       }
     }
-    lw.innerHTML = hl + hw + hh;
+    lw.innerHTML = hl + hw + wireLabels(m, run, bySrc, offB) + hh;
     // blocks
     let hb = '', ho = '';
     for (const b of m.blocks) {
@@ -456,7 +505,7 @@
     if ((q = el.closest('[data-out]'))) { const [b, k] = q.dataset.out.split(':'); return { out: [b, +k] }; }
     if ((q = el.closest('[data-in]'))) { const [b, i] = q.dataset.in.split(':'); return { in: [b, +i] }; }
     if ((q = el.closest('[data-b]'))) return { b: q.dataset.b };
-    if ((q = el.closest('[data-w]'))) return { w: q.dataset.w };
+    if ((q = el.closest('[data-w]'))) return { w: q.dataset.w, wu: q.dataset.wu };
     return {};
   };
   function deleteSel() {
@@ -803,7 +852,11 @@
       }
       return;
     }
-    if (h.w) { A.select({ w: h.w }, { open: false, keepTab: true }); return; }
+    if (h.w) {
+      A.select({ w: h.w }, { open: false, keepTab: true });
+      if (h.wu) { const i = h.wu.lastIndexOf(':'), q = A.wireUnit([h.wu.slice(0, i), +h.wu.slice(i + 1)]); if (q) A.toast(q.why ? A.wireWhy(q) : t('wu_bare')); }
+      return;
+    }
     // the background: a second click or tap at the same place shows the whole diagram
     const now = Date.now();
     if (lastBg && now - lastBg.t < 380 && Math.hypot(e.clientX - lastBg.x, e.clientY - lastBg.y) < 30) { lastBg = null; ed.fit(); return; }

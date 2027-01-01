@@ -1,7 +1,7 @@
 /* Units of the signals: what every wire carries, deduced from the parameters and the blocks.
  *
  *   BQ.dims.infer(model, pm) -> { si, sig: Map('block:k' -> value), warns: [{ block, code, args, param }], of(blockId, k),
- *                                scale(blockId, key, ast), unitOf(blockId, key), inUnit(blockId, i), bare(ast) }
+ *                                wire(blockId, k), scale(blockId, key, ast), unitOf(blockId, key), inUnit(blockId, i), bare(ast) }
  *
  * TWO RULES, by model.ui.si:
  *   true (every diagram made since 31/12/2026)   EVERY SIGNAL IS IN SI. A number written in a block that shows a unit
@@ -295,6 +295,70 @@
       return r;
     }
     const inSig = (id, i) => { const q = inSrc.get(id + ':' + i); return (q && sig.get(q)) || null; };
+    // --- what is written on a wire (js/wirelab.js)
+    /** A number without unit by nature, not for want of one: 0 or 1, a sine, a comparison */
+    const pureAst = (n) => {
+      const num = (x) => x.k === 'num' || (x.k === 'neg' && num(x.a));
+      if (n.k === 'neg' || n.k === 'not') return n.k === 'not' || pureAst(n.a);
+      if (n.k === 'call') { const F = E.FN[n.f], k = F && F[2]; return k === 'same' || k === 'half' ? pureAst(n.args[0]) : k === 'same2' && n.f !== 'atan2' ? n.args.every(pureAst) : !!F; }
+      if (n.k !== 'bin') return false;
+      if (n.op === '+' || n.op === '-') return (pureAst(n.a) && (pureAst(n.b) || num(n.b))) || (num(n.a) && pureAst(n.b));
+      if (n.op === '*' || n.op === '/') return pureAst(n.a) && pureAst(n.b);
+      return n.op === '^' ? pureAst(n.a) : true;
+    };
+    const PASS = { sum: 1, minmax: 1, prod: 1, div: 1, sat: 1, dz: 1, abs: 1, tdelay: 1, delay: 1, delayn: 1, zoh: 1, commut: 1 };
+    const pure = (id, seen) => {
+      const b = block(id);
+      if (!b || b.unit || seen.has(id)) return false;
+      seen.add(id);
+      if (b.type === 'sign' || b.type === 'seuil' || b.type === 'stop') return true;
+      if (b.type === 'fn') { const a = parse(b.p.f); return !!a && pureAst(a); }
+      if (b.type === 'ifelse') { const I = BL.ifOf(b); return I.cases.map((x) => x.y).concat(I.els).every((y) => { const a = parse(y); return !!a && pureAst(a); }); }
+      return !!PASS[b.type] && Array.from({ length: BL.nin(b) }, (_, i) => i).filter((i) => !(b.type === 'commut' && i === 1)).every((i) => { const q = inSrc.get(id + ':' + i); return !!q && pure(q.slice(0, q.lastIndexOf(':')), seen); });
+    };
+    /** Is nothing known of the unit of this signal? */
+    const unknown = (id, k) => { const v = sig.get(id + ':' + k) || null; return !v || (v.w && !pure(id, new Set())) || (plain(v) && v.s && !v.w); };
+    /** The first block, going up the wires, that leaves the unit unknown: { block, nowire: it has an input without wire } */
+    const culprit = (id, k, seen) => {
+      const b = block(id), n = b ? BL.nin(b) : 0, key = id + ':' + k;
+      if (!b || seen.has(key)) return null;
+      seen.add(key);
+      let lost = null;
+      if (b.type !== 'ss' && b.type !== 'table' && b.type !== 'relay') for (let i = 0; i < n; i++) {
+        const q = inSrc.get(id + ':' + i);
+        if (!q) { lost = lost || { block: id, nowire: true }; continue; }
+        const at = q.lastIndexOf(':'), z = q.slice(0, at), kz = +q.slice(at + 1);
+        if (b.type === 'commut' && i === 1) continue;
+        if (unknown(z, kz)) { const c = culprit(z, kz, seen); if (c) return c; }
+      }
+      return lost || { block: id, nowire: false };
+    };
+    /** The SI unit of a signal, said as the unit written on it is: rad/s for tr/min, N·m for kN·m; °C has no other */
+    const siName = (us, d) => {
+      const u = us ? U.parse(us) : null;
+      if (u && !u.err && E.dimEq(u.d, d)) {
+        if (near(u.f, 1)) return us;
+        const s = U.dimStr(d);
+        if (/rpm|tr|rev|rad|deg|°(?!C)/.test(us) && (s === '' || s === 's⁻¹' || s === 's⁻²')) return s === '' ? 'rad' : s === 's⁻¹' ? 'rad/s' : 'rad/s²';
+        if (s === 's⁻¹' && /Hz/.test(us)) return 'Hz';
+        if (s === 'J' && /N[·.*×]?[a-zµ]?m/.test(us)) return 'N·m';
+        return s;
+      }
+      return U.dimStr(d);
+    };
+    /** What a wire says of its signal: { block: the unit the block shows it in, si: the one it travels in, bare: it has
+     *  none (a ratio, 0 or 1), why: when it is not known, the block to look at }. In a diagram from before the SI rule
+     *  the number travels as it is written: si is then null. */
+    const wire = (id, k) => {
+      k = k || 0;
+      const v = sig.get(id + ':' + k) || null, one = /^[1-]$/.test(of(id, k).unit), us = one ? '' : of(id, k).unit, lab = label(us);   // (« 1 » written: no unit, on purpose)
+      const bad = !!us && !lab, nil = !one && unknown(id, k);
+      const shown = us || (nil || one ? '' : SI ? (checks && v.u) || siName('', v.d) : name(v));
+      if (nil && !us) return { block: '', si: SI ? '' : null, bare: false, why: culprit(id, k, new Set()) || { block: id, nowire: false } };
+      if (nil) return { block: us, si: SI ? '' : null, bare: false, why: { block: id, nowire: false, bad } };
+      const si = SI ? (v.w || one ? '' : siName(us || v.u, v.d)) : null;
+      return { block: shown, si, bare: one || v.w || plain(v), why: null };
+    };
     /** The unit a signal is shown in when it is not the SI one, '' otherwise */
     const shownU = (v) => (v && v.u) || '';
     const inUnit = (id, i) => { const v = inSig(id, i); return shownU(v) || (v && !v.w ? U.dimStr(v.d) : ''); };
@@ -310,7 +374,7 @@
     };
     /** The unit in which the number of this field is written, '' when it has none (or when it is in SI and nothing is known) */
     const unitOf = (id, key) => { const v = fieldSig(id, key); return shownU(v) || (v && !v.w ? U.dimStr(v.d) : ''); };
-    return { si: SI, sig, warns: SI && !checks ? [] : warns, of, scale, unitOf, inUnit, bare: (id, key) => { const b = block(id); return !!b && bare(parse(b.p[key]), key === 'rv' || b.type !== 'integ' ? b : null); } };
+    return { si: SI, sig, warns: SI && !checks ? [] : warns, of, wire, scale, unitOf, inUnit, bare: (id, key) => { const b = block(id); return !!b && bare(parse(b.p[key]), key === 'rv' || b.type !== 'integ' ? b : null); } };
   }
 
   /** Is this field read? A limit left there by an integrator without limits, the high level of a source that is now a constant are not */

@@ -2878,6 +2878,33 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('Si / Sinon: a case more, its errors under it, the block one row higher; a case and a calculation removed, undone', r.addFocus && r.addErr === 'ifempty:c2,ifempty:y2' && r.eq.includes(r.T.eq) && r.never === r.T.never && r.rows.split('|').length === 3 && r.h === 60 && r.del.join() === '1,,0' && r.undef.length > 5 && r.undo[1] === 0 && r.undo[0] === r.pre, r);
     ok('Si / Sinon: two inputs', r.n2.join() === '2,2,true', r.n2);
   }
+  // ---- the units on the wires (js/wirelab.js): a control with three positions, one label for each signal
+  await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=reservoir&lang=en'); await wait(700);
+  { const labs = () => ev(() => BQ.editor.wireLabels().map((l) => l.text).join(' ')), pos = async (k) => { await pg.click('#menu [data-act="wu:' + k + '"]'); await wait(250); };
+    await ev(() => BQ.app.edit('test', () => { BQ.app.block('b1').unit = 'l/min'; BQ.app.block('b1').p.after = '30'; })); await wait(200);
+    ok('units on the wires: nothing at first', (await labs()) === '' && await pg.locator('#cv .wunit').count() === 0);
+    await pg.click('[data-menu=main]'); await pos('block');
+    ok('units on the wires, « Block »: as on the blocks, one for each signal; the menu stays open', (await labs()) === 'l/min l/min m/s m m³/s' && await pg.locator('#cv .wunit').count() === 5 && await ev(() => !document.getElementById('menu').hidden && document.querySelector('#menu [data-act="wu:block"]').getAttribute('aria-pressed') === 'true'), await labs());
+    await pos('si'); ok('units on the wires, « SI »: what travels', (await labs()) === 'm³/s m³/s m/s m m³/s', await labs());
+    ok('units on the wires: kept in a link and in the code of the report', await ev(async () => { const A = BQ.app, m = await A.decode((await A.shareLink()).split('#m=')[1]); return m.ui.wu === 'si' && A.lengthen(A.shorten(A.S.root)).ui.wu === 'si'; }));
+    await pos(''); ok('units on the wires, « Off »: nothing left, neither in the file', (await labs()) === '' && await ev(() => !('wu' in BQ.app.S.root.ui)));
+    await pg.keyboard.press('Escape');
+    ok('units on the wires: no label covers a block, a name or a wire, in any example', (await ev(async () => { const bad = []; for (const e of BQ.examples.list()) { const m = e.build(); m.ui.wu = 'block'; BQ.app.openModel(m); await new Promise((r) => setTimeout(r, 40)); for (const l of BQ.editor.wireLabels()) if (l.bad) bad.push(e.id + ' ' + l.key); } return bad; })).length === 0);
+    // one that is not known: pressed, it says which block to look at, and starts no wire
+    await ev(() => { const m = BQ.examples.list().find((e) => e.id === 'tempsmort').build(); m.ui.wu = 'si'; BQ.app.openModel(m); }); await wait(300);
+    const c = await ev(() => { const r = document.querySelector('.wuhit[data-wu="b3:0"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await pg.mouse.click(c[0], c[1]); await wait(150);
+    ok('units on the wires: « ? » pressed', await ev(() => /“r” has no unit/.test(document.querySelector('#toast').textContent) && !BQ.app.S.connect && !!BQ.app.S.sel[0].w), await ev(() => document.querySelector('#toast').textContent));
+    // inside a box and on it
+    await ev(() => BQ.app.open(JSON.stringify({ app: 'bloquitos', v: 1, name: 'box', params: '', nid: 90, ui: { si: true, wu: 'block' }, sim: { tEnd: '10' }, plots: [{ id: 'p1', type: 'time', sigs: [] }],
+      defs: { d1: { name: 'Tank', params: 'S = 2 [m²]', nid: 9, blocks: [{ id: 'i1', type: 'inp', x: 40, y: 80, name: 'q' }, { id: 'i2', type: 'gain', x: 200, y: 80, p: { k: '1/S' } }, { id: 'i3', type: 'integ', x: 320, y: 80, name: 'h', unit: 'cm' }, { id: 'i4', type: 'outp', x: 460, y: 80, name: 'y' }], wires: [{ id: 'w1', from: ['i1', 0], to: ['i2', 0] }, { id: 'w2', from: ['i2', 0], to: ['i3', 0] }, { id: 'w3', from: ['i3', 0], to: ['i4', 0] }] } },
+      blocks: [{ id: 'a', type: 'src', x: 40, y: 80, name: 'qe', unit: 'l/min', p: { kind: 'constante', C: '30' } }, { id: 'b', type: 'sub', def: 'd1', x: 200, y: 70, name: 'T1' }, { id: 'c', type: 'gain', x: 340, y: 80, p: { k: '2' } }], wires: [{ id: 'w1', from: ['a', 0], to: ['b', 0] }, { id: 'w2', from: ['b', 0], to: ['c', 0] }] }))); await wait(300);
+    const o = [await labs()]; await ev(() => BQ.app.enter('b')); await wait(250); o.push(await labs()); await ev(() => BQ.app.action('wu:si')); await wait(200); o.push(await labs());
+    ok('units on the wires: a box shows those of its interior, and the other way round', o.join(' / ') === 'l/min cm / l/min m/s cm / m³/s m/s m', o);
+    // a diagram from before: its signals are not in SI, and it is not said that they are
+    await ev(() => { const m = BQ.examples.list().find((e) => e.id === 'reservoir').build(); m.ui.si = false; m.ui.wu = 'si'; m.blocks.find((b) => b.id === 'b1').unit = 'l/min'; BQ.app.openModel(m); }); await wait(300); await pg.click('[data-menu=main]'); await wait(100);
+    ok('units on the wires, a diagram from before: « SI » cannot be chosen, and why is said', /^l\/min/.test(await labs()) && await ev(() => document.querySelector('#menu [data-act="wu:si"]').disabled && /Older diagram/.test(document.querySelector('#menu .mwu small').textContent)), await labs());
+    await pg.keyboard.press('Escape');
+  }
   }
   ok('every text has its translation', (await ev(() => [...BQ.missing])).length === 0, await ev(() => [...BQ.missing]));
   ok('no error in the page', errors.length === 0, errors.slice(0, 4));

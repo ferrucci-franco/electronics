@@ -98,7 +98,7 @@
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'diag rp-svg'); svg.setAttribute('xmlns', ns);
     svg.innerHTML = `<defs><marker id="rpArw" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0.8L10 5L0 9.2z" class="arwh"/></marker><marker id="rpArwl" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0.8L10 5L0 9.2z" class="arwh loop"/></marker></defs><g>${['lw', 'lb', 'lo'].map((i) => $('#' + i).innerHTML).join('')}</g>`;
-    svg.querySelectorAll('.whit, .phit, .bhit, .wh, .sumport, .rubber, .guide, .holdring, .ghost, .wval, .sgn circle').forEach((e) => e.remove());
+    svg.querySelectorAll('.whit, .wuhit, .phit, .bhit, .wh, .sumport, .rubber, .guide, .holdring, .ghost, .wval, .sgn circle').forEach((e) => e.remove());
     svg.querySelectorAll('.sel, .on').forEach((e) => e.classList.remove('sel', 'on'));
     svg.querySelectorAll('.blk.sw').forEach((e) => e.classList.remove('sw'));
     svg.querySelectorAll('[marker-end]').forEach((e) => e.setAttribute('marker-end', e.classList.contains('loop') ? 'url(#rpArwl)' : 'url(#rpArw)'));

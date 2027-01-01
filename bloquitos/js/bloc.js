@@ -918,6 +918,12 @@
       <div class="f"><label>${esc(t('b_unit'))}</label><input class="fld" data-k="b-unit" data-bunit="1" value="${esc(b.unit || '')}" placeholder="${esc(ui && ui.auto ? ui.auto : t('b_unit_ph'))}" spellcheck="false" autocapitalize="off" autocomplete="off"></div></div>
       <div class="upop${S().ed.unitOpen ? ' on' : ''}" data-live="upop">${unitPop(b)}</div><div class="rhint" data-live="uh">${unitHint(b)}</div></div>`;
   }
+  /** The units of the signal of a wire: the one shown and the one it travels in, or why it is not known */
+  function wireUnits(w) {
+    const A = app(), q = A.wireUnit(w.from); if (!q) return '';
+    const row = (k, u) => `<div class="kv"><span>${esc(t(k))}</span><b>${esc(u || (q.bare ? t('un_none') : '?'))}</b></div>`;
+    return `<div data-wu="">${row('wu_inblock', q.block)}${q.si === null ? '' : row('wu_insi', q.si)}${q.why ? `<p class="muted small">${esc(A.wireWhy(q))}</p>` : ''}</div>`;
+  }
   panel.tabs.bloc = () => {
     const A = app(), s = S(), b = A.selBlock(), w = A.selWire();
     if (s.ed.ssAsk && (!b || s.ed.ssAsk.id !== b.id)) s.ed.ssAsk = null;   // (the question about a state-space block does not outlive a look elsewhere)
@@ -950,7 +956,7 @@
       if (run && run.res && i >= 0) { const R = A.view(run.res), Y = R.Y[i]; let lo = Infinity, hi = -Infinity; for (let k = 0; k < Y.length; k++) { if (Y[k] < lo) lo = Y[k]; if (Y[k] > hi) hi = Y[k]; } v = BQ.fmt(A.valueAt(R, i, s.t)) + un; mm = BQ.fmt(lo) + ' … ' + BQ.fmt(hi) + un; }
       return `<div class="bloc"><div class="bhead"><div><h3>${esc(t('wire_title'))} ${D.nameHTML(sb && sb.name || '')}</h3><span class="muted">${esc(t('wire_from', sb ? panel.blockLabel(sb) : '?', panel.blockLabel(A.block(w.to[0]))))}</span></div></div>
         <div data-live="winfo"><div class="kv"><span>${esc(t('wire_at', BQ.fmt(s.t, 3)))}</span><b>${esc(v || '—')}</b></div><div class="kv"><span>${esc(t('wire_range'))}</span><b>${esc(mm || '—')}</b></div></div>
-        <p class="muted small">${esc(t('wire_hint'))}</p></div>`;
+        ${wireUnits(w)}<p class="muted small">${esc(t('wire_hint'))}</p></div>`;
     }
     if (s.sel.length > 1) return `<div class="bloc"><p class="bdesc">${esc(t('ctx_multi', s.sel.length))}</p><p class="muted small">${esc(t('multi_hint'))}</p></div>`;
     return `<div class="bloc none"><h3>${esc(t('none_title'))}</h3><ul class="hints"><li>${esc(t('none_1'))}</li><li>${esc(t('none_6'))}</li><li>${esc(t('none_2'))}</li><li>${esc(t('none_3'))}</li><li>${esc(t('none_5'))}</li><li>${esc(t('none_7'))}</li><li>${esc(t('none_4'))}</li></ul></div>`;

@@ -1925,3 +1925,17 @@ Franco: la parte derecha se desaprovecha cuando no hay nada seleccionado; quiere
 - Un bloque con varias señales de salida (ecuaciones de estado) las muestra debajo, una fila cada una (Franco: «debería aparecer función y dos elementos abajo»); con una sola, es una fila con su nombre. Elegir una señal (`S.outSel`) selecciona su bloque y resalta su punto en el esquema. Renombrarla la cambia en las ecuaciones; las de matrices (y1, y2) y las derivadas no se cambian desde el árbol.
 
 **Pruebas**: `tests/ui.check.js` parte 4; pantallas «tree» de `tests/layout.check.js`.
+
+## Unidades en los cables (31/12/2026)
+
+Pedido de Franco: «me gustaria buscar una manera que se muestren, además, y como opcion turn on/off, las unidades de las señales». Entre tres maneras eligió («implementar la 2») un solo control con tres posiciones: **No · Del bloque · SI**.
+
+- **Control**: en el menú, junto a los nombres y los valores. Se guarda en el esquema (`model.ui.wu`: ausente, `block` o `si`), así que viaja con el archivo, el enlace y el QR, y se deshace. Un esquema nuevo empieza en «No».
+- **Etiqueta**: solo la unidad, en gris, sin repetir el nombre; una por señal, cerca de su salida, aunque el cable se ramifique. Se ubica sola donde no tapa bloques, nombres, signos ni cables (`js/wirelab.js`).
+- **Del bloque**: la unidad en que el bloque muestra su señal (escrita o deducida). **SI**: la del número que circula. Se nombra como la escrita: rad/s para tr/min, N·m para kN·m (no J). °C queda °C, porque la app no lo convierte.
+- **«?»**: unidad desconocida. Al tocarlo, un mensaje dice qué bloque mirar: se remonta por los cables hasta el primero que no la tiene. **«–»**: señal sin unidad (un cociente, un seno, 0 o 1, o «1» escrito en el bloque). El panel del cable dice lo mismo, con las dos unidades, también con las etiquetas apagadas.
+- **Esquemas de antes** (`ui.si: false`): sus señales no están en SI. La posición «SI» no se puede elegir y el menú dice por qué; si el archivo la pedía, se muestra la del bloque.
+- **Subsistemas**: una caja muestra la unidad del bloque interior de donde sale la señal, y una entrada, la del cable que llega a la caja. Una señal apagada no lleva etiqueta.
+- **Informe PDF**: el diagrama sale como se ve en pantalla.
+- Elecciones de Claude, sin confirmar por Franco: el dibujo de la etiqueta, «?» y «–», empezar en «No», guardar la elección con el esquema, bloquear «SI» en los esquemas de antes.
+- **Pruebas**: `tests/wirelab.test.js`; `tests/ui.check.js` parte 9.

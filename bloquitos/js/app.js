@@ -42,6 +42,7 @@
     // A diagram from before the numbers of the blocks were converted to SI (js/dims.js): it follows the rule of today
     // when that changes nothing of it; otherwise it goes on giving the results it gave, and says so (app.siBar)
     if (typeof si !== 'boolean') { try { m.ui.si = !BQ.dims.matters(m); } catch (ex) { m.ui.si = false; } }
+    if (m.ui.wu !== 'block' && m.ui.wu !== 'si') delete m.ui.wu;                 // the units on the wires (js/wirelab.js): none unless asked
     if (!m.plots || !m.plots.length) m.plots = [{ id: 'p1', type: 'time', sigs: [] }];
     if (BQ.eqtool) { const q = BQ.eqtool.clean(m.eq); if (q) m.eq = q; else delete m.eq; }   // the sheet of the equation tool (js/eqtool.js)
     if (BQ.paper) m.paper = BQ.paper.clean(m.paper);           // the report as a piece of work to hand in (js/paper.js)
@@ -304,6 +305,25 @@
   /** The units of the diagram as it is now (null when « Check the units » is off): of a block, its findings */
   app.unitInfo = (id) => (app.run && app.run.units ? app.run.units.of(id) : null);
   app.unitWarns = (id) => (app.run && app.run.units ? app.run.units.warns.filter((w) => w.block === id) : []);
+  /** What is written on the wires: '' nothing, 'block', 'si'. A diagram from before the SI rule has no signal in SI to show. */
+  app.wireMode = () => { const u = S.root.ui, w = u.wu || ''; return w === 'si' && !u.si ? 'block' : w; };
+  /** The units of the signal [block of the page, output] (js/dims.js, wire); null when nothing can be said of it (switched off, not read) */
+  app.wireUnit = (src) => {
+    const run = app.run, F = run && run.flat; if (!F) return null;
+    // (« Check the units » off, in a diagram from before: nothing was deduced for the simulation; it is here, for this alone)
+    if (!run.gunits && run.wunits === undefined) { try { run.wunits = BQ.dims.infer(F, run.gpm); } catch (ex) { run.wunits = null; } }
+    const g = run.gunits || run.wunits, key = app.gid(src[0]) + ':' + src[1];
+    if (!g || !g.wire) return null;
+    let a = [app.gid(src[0]), src[1]];
+    if (F.alias.has(key)) { a = F.alias.get(key); if (!a) return { block: '', si: g.si ? '' : null, bare: false, why: { block: app.gid(src[0]), nowire: true } }; }
+    const b = F.byId.get(a[0]);
+    return a[0] === '#0' || !b || b.off ? null : g.wire(a[0], a[1]);
+  };
+  /** Why the unit of a wire is not known, in words */
+  app.wireWhy = (q) => {
+    const F = app.run.flat, b = F.byId.get(q.why.block), nm = b ? (b.name ? BQ.sub.full(F, q.why.block, b.name) : viaName(F, q.why.block)) : '?';
+    return q.why.bad ? t('wu_bad', q.block) : q.why.nowire ? t('wu_nowire', nm) : t('wu_none', nm);
+  };
   app.unitText = (w) => BQ.dims.text(w, BQ.lang);
   /** What a number written in a field of a block is multiplied by to be in SI (js/dims.js), and the unit it is written in */
   app.unitScale = (b, key) => (app.run && app.run.units && app.run.units.si ? app.run.units.scale(b.id, key) : 1);
@@ -767,6 +787,7 @@
     names: '<path d="M4 12.3V5.5A1.5 1.5 0 0 1 5.5 4h6.8l8 8a1.5 1.5 0 0 1 0 2.1l-6.2 6.2a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
     values: '<path d="M4 9.5h7M4 14.5h7"/><path d="M15.5 9l2.5-1.5v9M15.5 16.5h5"/>',
     units: '<path d="M3 15.5L15.5 3l5.5 5.5L8.5 21z"/><path d="M7 11.5l2 2M10 8.5l3 3M13 5.5l2 2"/>',
+    wu: '<path d="M3 17.500h18M17.500 14l3.500 3.500-3.500 3.500"/><path d="M6 12V6.500M6 8.500c1-2.500 4-2.500 4 0V12M10 8.500c1-2.500 4-2.500 4 0V12"/>',
     tosi: '<path d="M4 8h13M13.500 4.500L17 8l-3.500 3.500M20 16H7M10.500 12.500L7 16l3.500 3.500"/>',
     unitfill: '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 12.2l2.7 2.600 5.3-5.3"/>',
     player: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.3v7.4l6-3.7z"/>',
@@ -779,7 +800,7 @@
   // A little colour, one per family of commands: to find one's way (a: discover, b: the file, c: send out, d: the look,
   // e: what is shown, f: close). « Open in unditas » carries the logo of unditas itself, the one of its app.
   const MIHUE = { examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', report: 'c', csv: 'c', 'style:temporel': 'd', 'style:laplace': 'd', 'style:din': 'd',
-    names: 'e', values: 'e', units: 'e', unitfill: 'e', tosi: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
+    names: 'e', values: 'e', units: 'e', wu: 'e', unitfill: 'e', tosi: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
   const mico = (k) => k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">'
     : `<svg class="mi mi-${MIHUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${MICON[k] || ''}</svg>`;
   const repLabel = () => t(BQ.report.shares() ? 'm_reportsh' : 'm_report');
@@ -788,12 +809,14 @@
     const item = (act, label, on) => `<button class="mit${on ? ' on' : ''}" data-act="${act}">${mico(act)}<span class="ml">${esc(label)}</span></button>`;
     // a box that is ticked or not: its icon says what it shows, a switch at the end of the line whether it is on
     const box = (act, label, on) => `<button class="mit${on ? ' tgon' : ''}" data-act="${act}" role="menuitemcheckbox" aria-checked="${on ? 'true' : 'false'}">${mico(act.replace('toggle:', ''))}<span class="ml">${esc(label)}</span><span class="msw" aria-hidden="true"></span></button>`;
+    // the units on the wires: one control, three positions (a diagram from before the SI rule has no signal in SI to show)
+    const wires = `<div class="mit mwu${app.wireMode() ? ' tgon' : ''}" role="group" aria-label="${esc(t('m_wu'))}">${mico('wu')}<span class="ml">${esc(t('m_wu'))}</span><span class="seg">${['', 'block', 'si'].map((k) => `<button type="button" data-act="wu:${k}" class="${app.wireMode() === k ? 'on' : ''}" aria-pressed="${app.wireMode() === k}"${k === 'si' && !m.ui.si ? ` disabled title="${esc(t('wu_old'))}"` : ''}>${esc(t('wu_' + (k || 'off')))}</button>`).join('')}</span>${m.ui.si ? '' : `<small>${esc(t('wu_old'))}</small>`}</div>`;
     const sep = '<hr>';
-    if (phone) return menuSheet(item, box);
+    if (phone) return menuSheet(item, box, wires);
     return item('examples', t('examples')) + item('tour', t('m_tour')) + item('keys', t('m_keys')) + sep + item('new', t('m_new')) + item('openfile', t('m_open')) + item('save', t('m_save')) + item('rename', t('m_rename')) + sep
       + item('report', repLabel()) + item('share', t('m_share')) + item('csv', t('m_csv')) + item('unditas', t('m_unditas') + ' ↗') + sep
       + `<div class="mh">${esc(t('m_style'))}</div>` + ['temporel', 'laplace', 'din'].map((k) => item('style:' + k, t('style_' + k), m.ui.style === k)).join('') + sep
-      + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)
+      + box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + wires + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)
       + `<div class="mrow onlynarrow">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}<button data-act="theme">🌗</button></div>`;
   }
   /** The menu on a phone: not the list of the desktop in a corner, but a sheet that comes up from the bottom, under
@@ -802,7 +825,7 @@
    *  with a switch of the size of a finger; the language and the theme are in the head, beside the cross. The same
    *  actions, the same words and the same icons as on the desktop. */
   // (« New diagram » is not among the tiles: the ＋ beside the tabs, always in view, does it — nine tiles, three rows)
-  function menuSheet(item, box) {
+  function menuSheet(item, box, wires) {
     const m = S.model, tile = (h) => h.replace('class="mit', 'class="mit mtile');
     const style = (k) => tile(item('style:' + k, t('style_' + k), m.ui.style === k)).replace('<button ', `<button role="menuitemradio" aria-checked="${m.ui.style === k}" `);
     return `<span class="msgrab" aria-hidden="true"></span>
@@ -811,12 +834,12 @@
         <div class="mtiles">${[['examples', t('examples')], ['tour', t('m_tour')], ['openfile', t('m_open')], ['save', t('m_save')], ['rename', t('m_rename')], ['report', repLabel()], ['share', t('m_share')], ['csv', t('m_csv')], ['unditas', t('m_unditas') + '\u00a0↗']].map(([a, l]) => tile(item(a, l))).join('')}</div>
         <div class="mh">${esc(t('m_style'))}</div>
         <div class="mtiles" role="group" aria-label="${esc(t('m_style'))}">${['temporel', 'laplace', 'din'].map(style).join('')}</div>
-        <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)}</div>
+        <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + wires + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player)}</div>
       </div>`;
   }
   // What only changes a setting (the boxes, the style of the blocks, the theme, the language) leaves the menu open,
   // with its marks brought up to date: several can be changed in a row, and the effect is seen behind it.
-  const MENU_STAYS = (act) => /^(toggle:|style:)/.test(act) || act === 'player' || act === 'theme';
+  const MENU_STAYS = (act) => /^(toggle:|style:|wu:)/.test(act) || act === 'player' || act === 'theme';
   function refillMenu() {
     const el = $('#menu');
     if (el.hidden || !el.querySelector('[data-act="toggle:names"]')) return;
@@ -1028,6 +1051,7 @@
     else if (act === 'toggleloops') app.toggleLoops();
     else if (act === 'showplots') { S.tab = 'plots'; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); BQ.plots.resize(); }
     else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = k === 'units' ? m.ui.units === false : !m.ui[k]; });
+    else if (act.startsWith('wu:')) app.edit(t('m_wu'), () => { if (act === 'wu:') delete S.root.ui.wu; else S.root.ui.wu = act.slice(3); });
     else if (act === 'tosi') { app.edit(t('si_menu'), () => { m.ui.si = true; delete m.ui.siKeep; }, null, { hard: true }); app.toast(t('si_done')); }
     else if (act === 'keepsi') app.edit(t('si_keep'), () => { m.ui.siKeep = true; });
     else if (act === 'unitfill') { const L = app.unitFills(); if (L.length) { app.edit(t('act_unit'), () => { for (const [b, u] of L) b.unit = u; }, null, { hard: true }); app.toast(L.length === 1 ? t('un_filled1') : t('un_filled', L.length)); } }

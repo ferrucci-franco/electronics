@@ -68,7 +68,7 @@ The person gets this guide from the app (the AI button > Copy the instructions).
 - `plots[0].sigs`: signals to draw, `"block:output"`. One vertical axis per unit, three at most. Phase plane: add `"px": "id:0", "py": "id:0"`. Use only `plots[0]`.
 - `sim.tEnd`: a plain number of seconds, as text. `method`: `auto` (use this), `radau` (stiff systems), `rk4`, `euler` (these two use the step `h`). `Ts`: period of the sampled blocks.
 - `nid`: any number larger than those used in your ids.
-- `ui.style`: `temporel` (∫), `laplace` (1/s) or `din`. `"si": true`: rule 1, always. `"units": false` in `ui` turns the checking of units off (not the conversions).
+- `ui.style`: `temporel` (∫), `laplace` (1/s) or `din`. `"si": true`: rule 1, always. `"units": false` in `ui` turns the checking of units off (not the conversions). `"wu"` writes the unit of each signal on its wire: `"block"` (as the block shows it) or `"si"` (as it travels); leave it out for none.
 
 ## Placing the blocks
 
