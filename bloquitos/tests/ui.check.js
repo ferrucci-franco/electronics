@@ -2877,6 +2877,16 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('Si / Sinon: the active case, on the block and on its card, at the instant shown', /^[^*]+\|[^*]+\*$/.test(r.at1[0]) && r.at1[1] === 1 && r.at1[3] === r.T.on && /^[^*]+\*\|[^*]+$/.test(r.at9[0]), r);
     ok('Si / Sinon: a case more, its errors under it, the block one row higher; a case and a calculation removed, undone', r.addFocus && r.addErr === 'ifempty:c2,ifempty:y2' && r.eq.includes(r.T.eq) && r.never === r.T.never && r.rows.split('|').length === 3 && r.h === 60 && r.del.join() === '1,,0' && r.undef.length > 5 && r.undo[1] === 0 && r.undo[0] === r.pre, r);
     ok('Si / Sinon: two inputs', r.n2.join() === '2,2,true', r.n2);
+    // AND, OR, XOR, NOT in the list of a condition, with a real mouse and a real keyboard
+    const C = '#pbody [data-k="bp-c1"]', op = async (w) => { await pg.click(C + ' + .ppb'); await wait(80); await pg.click('#paramPop .ppop[data-name="' + w + '"]'); await wait(150); };
+    await ev(() => { document.querySelector('#pbody [data-bpo="n:1"]').click(); }); await wait(200);
+    await pg.fill(C, 'u > 1'); await pg.press(C, 'End'); await op('AND'); await pg.keyboard.type('u < 3'); await wait(150);
+    const c1 = await pg.inputValue(C);
+    await op('OR'); await op('NOT'); await pg.keyboard.type('t < 9'); await wait(250);
+    const c2 = await pg.inputValue(C), e = await ev(() => ({ n: BQ.app.run.errors.length, c: BQ.app.selBlock().p.c1, tex: (document.querySelector('#pbody [data-live="iftex"]') || {}).textContent }));
+    await pg.click('#pbody [data-k="bp-y1"] + .ppb'); await wait(80);
+    const inY = await pg.locator('#paramPop .ppop').count(); await ev(() => BQ.parampick.close());
+    ok('Si / Sinon: the operators are in the list of a condition, written with their spaces, the caret where one goes on', c1 === 'u > 1 AND u < 3' && c2 === 'u > 1 AND u < 3 OR NOT (t < 9)' && e.c === c2 && e.n === 0 && inY === 0, [c1, c2, e, inY]);
   }
   // ---- the units on the wires (js/wirelab.js): a control with three positions, one label for each signal
   await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=reservoir&lang=en'); await wait(700);

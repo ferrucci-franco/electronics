@@ -373,8 +373,8 @@
   function ifTeX(b) {
     const E = BQ.expr, I = BL.ifOf(b), w = (key) => '\\text{' + t(key).replace(/[\\{}$&#%^~_]/g, '') + '}';
     try {
-      const x = (src) => BL.exprTeX(E.parse(src)), c = (src) => x(src).replace(/\\land(?![a-z])/g, w('if_and')).replace(/\\lor(?![a-z])/g, w('if_or'));
-      const main = BL.nameTeX(b.name || 'y') + ' = \\begin{cases}' + I.cases.map((q) => x(q.y) + ' & ' + w('if_if') + '\\ ' + c(q.c)).concat([x(I.els) + ' & ' + w('if_else')]).join(' \\\\[4pt] ') + '\\end{cases}';
+      const x = (src) => BL.exprTeX(E.parse(src));
+      const main = BL.nameTeX(b.name || 'y') + ' = \\begin{cases}' + I.cases.map((q) => x(q.y) + ' & ' + w('if_if') + '\\ ' + x(q.c)).concat([x(I.els) + ' & ' + w('if_else')]).join(' \\\\[4pt] ') + '\\end{cases}';
       return [main].concat(I.pre.length ? ['\\begin{array}{l}' + I.pre.map((q, k) => (k ? '\\phantom{' + w('cv_lg_with') + '}' : w('cv_lg_with')) + '\\ ' + BL.nameTeX(q.name) + ' = ' + x(q.src)).join(' \\\\[6pt] ') + '\\end{array}'] : []);
     } catch (ex) { return null; }
   }
@@ -403,7 +403,7 @@
       const els = k === I.m, name = ifName(k, I.m), ck = 'c' + (k + 1), yk = els ? 'els' : 'y' + (k + 1), es = (els ? [yk] : [ck, yk]).map(errOf).filter(Boolean);
       const st = es.length ? es.map((e) => `<div>${errHTML(e)}</div>`).join('') : k === act ? `<b class="ifon">${esc(t('if_on'))}</b>` : ever && !ever.has(k) ? `<span class="muted">${esc(t('if_never'))}</span>` : '';
       return `<div class="ifcase ${D.ifCls(k, I.m)}${k === act ? ' on' : ''}" data-k="ifcase-${k}">`
-        + `<div class="ifl"><b class="ifkw">${esc(name)}</b>${els ? '' : inp(ck, t('if_ph_c'), name)}${!els && k > 0 ? `<button class="ssx" data-ifdel="${k}" title="${esc(t('if_del'))}" aria-label="${esc(t('if_del'))}">✕</button>` : ''}</div>`
+        + `<div class="ifl"><b class="ifkw">${esc(name)}</b>${els ? '' : inp(ck, t('if_ph_c'), name).replace('data-ppb="1"', `data-ppb="1" data-ppo="${n > 1 ? 'u1' : 'u'}"`)}${!els && k > 0 ? `<button class="ssx" data-ifdel="${k}" title="${esc(t('if_del'))}" aria-label="${esc(t('if_del'))}">✕</button>` : ''}</div>`
         + `<div class="ifl">${out}${inp(yk, t('if_ph_y'), name + ' : ' + (b.name || 'y'), un)}${yu(yk) ? `<span class="un">${esc(yu(yk))}</span>` : ''}</div><div class="rhint" data-live="ifs-${k}">${st}</div></div>`;
     };
     const line = (q, i) => {
@@ -412,7 +412,7 @@
       return `<div class="ifpre"><div class="ifl"><input class="fld mono ifn${errOf(key + ':n') ? ' bad' : ''}" data-k="bp-${key}:n" data-bp="${key}:n" value="${esc(q.name)}" placeholder="${esc(t('if_ph_n'))}" aria-label="${esc(t('if_ph_n'))}" maxlength="16" ${att}><span class="ifeq">=</span>${inp(key, t('if_ph_x'), t('if_pre'))}<button class="ssx" data-ifpdel="${i}" title="${esc(t('if_pdel'))}" aria-label="${esc(t('if_pdel'))}">✕</button></div><div class="rhint" data-live="ifp-${i}">${st}</div></div>`;
     };
     const ins = (n > 1 ? Array.from({ length: n }, (_, i) => 'u' + (i + 1)) : ['u']).concat('t').map((v) => [v, v, t(v === 't' ? 'fx_t' : 'fx_u')])
-      .concat([['>', ' > ', ''], ['<', ' < ', ''], [t('if_and'), ' && ', '&&'], [t('if_or'), ' || ', '||']], I.pre.filter((q, i) => q.name && !errOf('pre:' + i + ':n')).map((q) => [q.name, q.name, t('if_pre')]),
+      .concat([['>', ' > ', ''], ['<', ' < ', ''], ['AND', ' AND ', t('fx_and')], ['OR', ' OR ', t('fx_or')], ['XOR', ' XOR ', t('fx_xor')], ['NOT', 'NOT ()', t('fx_not')]], I.pre.filter((q, i) => q.name && !errOf('pre:' + i + ':n')).map((q) => [q.name, q.name, t('if_pre')]),
         [...A.run.pm.defs.values()].filter((L) => L.name && !(A.run.pm.vals.get(L.name) || {}).m).slice(0, 16).map((L) => [L.name, L.name, t('tab_params')]));
     const tex = F ? ifTeX(b) : null;
     return seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + fxNote(b)
@@ -984,13 +984,13 @@
   // Everything an expression may hold, in a window; a click on a line writes it in the field, at the caret.
   const FX = [
     ['fx_g_var', [['u', 'u'], ['u1, u2…', 'u1'], ['t', 't']]],
-    ['fx_g_op', [['+  −  *  /', ''], ['^', '^'], ['( )', '()'], ['<  <=  >  >=  ==  !=', ''], ['&&  ||  !', '']]],
+    ['fx_g_op', [['+  −  *  /', ''], ['^', '^'], ['( )', '()'], ['<  <=  >  >=  ==  !=', ''], ['a AND b', ' AND '], ['a OR b', ' OR '], ['a XOR b', ' XOR '], ['NOT (a)', 'NOT ()']]],
     ['fx_g_const', [['pi', 'pi'], ['e', 'e']]],
     ['fx_g_fn', ['sqrt(x)', 'abs(x)', 'sign(x)', 'exp(x)', 'ln(x)', 'log10(x)', 'sin(x)', 'cos(x)', 'tan(x)', 'asin(x)', 'acos(x)', 'atan(x)', 'atan2(y, x)', 'sinh(x)', 'cosh(x)', 'tanh(x)', 'min(a, b)', 'max(a, b)', 'mod(a, b)', 'floor(x)', 'ceil(x)', 'round(x)', 'step(x)', 'ramp(x)'].map((f) => [f, f.replace(/\(.*$/, '()')])],
     ['fx_g_ex', [['u^2', 'u^2'], ['u1*cos(u2)', 'u1*cos(u2)'], ['u*(t > 2)', 'u*(t > 2)'], ['min(max(u, -1), 1)', 'min(max(u, -1), 1)'], ['sign(u)*sqrt(abs(u))', 'sign(u)*sqrt(abs(u))']]],
   ];
   const fxKey = (code) => 'fx_' + (code.replace(/\(.*$/, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'x');
-  const FXK = { 'u': 'fx_u', 'u1, u2…': 'fx_un', 't': 'fx_t', '+  −  *  /': 'fx_arith', '^': 'fx_pow', '( )': 'fx_par', '<  <=  >  >=  ==  !=': 'fx_cmp', '&&  ||  !': 'fx_logic', 'pi': 'fx_pi', 'e': 'fx_e', 'u^2': 'fx_ex1', 'u1*cos(u2)': 'fx_ex2', 'u*(t > 2)': 'fx_ex3', 'min(max(u, -1), 1)': 'fx_ex4', 'sign(u)*sqrt(abs(u))': 'fx_ex5' };
+  const FXK = { 'u': 'fx_u', 'u1, u2…': 'fx_un', 't': 'fx_t', '+  −  *  /': 'fx_arith', '^': 'fx_pow', '( )': 'fx_par', '<  <=  >  >=  ==  !=': 'fx_cmp', 'a AND b': 'fx_and', 'a OR b': 'fx_or', 'a XOR b': 'fx_xor', 'NOT (a)': 'fx_not', 'pi': 'fx_pi', 'e': 'fx_e', 'u^2': 'fx_ex1', 'u1*cos(u2)': 'fx_ex2', 'u*(t > 2)': 'fx_ex3', 'min(max(u, -1), 1)': 'fx_ex4', 'sign(u)*sqrt(abs(u))': 'fx_ex5' };
   const FX_VAR = { fn: [['u', 'u'], ['u1, u2…', 'u1'], ['t', 't']], fx: [['t', 't']] };
   const FX_EX = {
     fx: [['2*step(t - 1)', 'fx_exs1'], ['ramp(t - 1) - ramp(t - 3)', 'fx_exs2'], ['sin(2*pi*t)', 'fx_exs3'], ['exp(-t/2)*sin(5*t)', 'fx_exs4'], ['(t > 1)*(t < 3)', 'fx_exs5'], ['mod(t, 2) < 1', 'fx_exs6']],
@@ -1022,6 +1022,7 @@
     const A = app(), b = A.selBlock(), fx = S().ed.fx;
     if (!b || !fx) return;
     const v = fldGet(b, fx.key), a = fx.pos == null ? v.length : Math.min(fx.pos, v.length), z = fx.end == null ? a : Math.min(Math.max(fx.end, a), v.length);
+    if (!isRep && /^ /.test(ins) && (!a || v[a - 1] === ' ')) ins = ins.slice(1);           // (« AND » after a space already typed)
     const call = !isRep && /\(\)$/.test(ins) && ins.length > 2, sel = v.slice(a, z);
     // (a function of two arguments is written with both: u1, u2 with several inputs, else the variable and a 1)
     const two = call && (BQ.expr.FN[ins.slice(0, -2)] || [])[0] === 2, v1 = fx.key === 'fx' ? 't' : written(b) ? (+b.p.n > 1 ? 'u1' : 'u') : '';

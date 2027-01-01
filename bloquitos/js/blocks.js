@@ -430,11 +430,12 @@
   };
   const nDiv = (a, b) => { if (isN(a, 0)) return nNum(0); if (isN(b, 1)) return a; const q = pull(a); return q.neg ? nNeg(nDiv(q.n, b)) : { k: 'bin', op: '/', a, b }; };
   const nAdd = (a, b) => { if (!a || isN(a, 0)) return b || nNum(0); if (!b || isN(b, 0)) return a; if (isN(a) && isN(b)) return nNum(a.v + b.v); const q = pull(b); return q.neg ? { k: 'bin', op: '-', a, b: q.n } : { k: 'bin', op: '+', a, b }; };
-  const PREC = { '||': 1, '&&': 2, '+': 4, '-': 4, '*': 5, '/': 5, '^': 7 };
+  const PREC = { '||': 1, xor: 1.5, '&&': 2, '+': 4, '-': 4, '*': 5, '/': 5, '^': 7 };
   const precOf = (n) => (n.k === 'bin' ? PREC[n.op] || 3 : n.k === 'neg' || n.k === 'not' ? 6 : isN(n) && n.v < 0 ? 6 : 9);
   /** An expression tree written back as text. sp: spaces around + and − (an equation); without, it can stand
    *  as one element of a matrix, where a space starts the next element. */
   function exprText(n, sp) {
+    const OPW = { '&&': 'AND', '||': 'OR', xor: 'XOR' };
     const w = (x, min, strict) => { const q = exprText(x, sp), pr = precOf(x); return pr < min || (strict && pr === min) ? '(' + exprText(x, true) + ')' : q; };
     switch (n.k) {
       case 'num': return String(+(+n.v).toPrecision(12));
@@ -443,7 +444,7 @@
       case 'not': return '!' + w(n.a, 6);
       case 'tr': return w(n.a, 9) + "'";
       case 'call': return n.f + '(' + n.args.map((x) => exprText(x, true)).join(', ') + ')';
-      case 'bin': { const pr = precOf(n), o = n.op, tight = o === '*' || o === '/' || o === '^' || (!sp && (o === '+' || o === '-')); return w(n.a, pr, o === '^') + (tight ? o : ' ' + o + ' ') + w(n.b, o === '^' ? 6 : pr, o === '-' || o === '/'); }
+      case 'bin': { const pr = precOf(n), o = n.op, tight = o === '*' || o === '/' || o === '^' || (!sp && (o === '+' || o === '-')); return w(n.a, pr, o === '^') + (tight ? o : ' ' + (OPW[o] || o) + ' ') + w(n.b, o === '^' ? 6 : pr, o === '-' || o === '/'); }
       default: return '?';
     }
   }
@@ -590,7 +591,7 @@
     if (!vals) return { asts, v: null };
     const v = [];
     for (const a of asts) {
-      try { const r = E.evalStatic(a, (name) => { if (!vals.has(name)) throw { code: 'undef', args: [name] }; return vals.get(name); }, () => {}); if (r.m) throw { code: 'needscalar', args: [] }; v.push(r.s); }
+      try { const r = E.evalStatic(a, (name) => { if (!vals.has(name)) throw { code: E.nameErr(name, 'undef'), args: [name] }; return vals.get(name); }, () => {}); if (r.m) throw { code: 'needscalar', args: [] }; v.push(r.s); }
       catch (ex) { return { asts, v: [], err: { code: ex.code || 'syntax', args: ex.args || [] } }; }
     }
     return { asts, v };
@@ -640,6 +641,8 @@
     return one(base) + (idx ? '_{' + (/^[\d,]+$/.test(idx) || [...idx].length === 1 ? safe(idx) : '\\mathrm{' + safe(idx) + '}') + '}' : '');
   }
   const TEXFN = { sin: '\\sin', cos: '\\cos', tan: '\\tan', asin: '\\arcsin', acos: '\\arccos', atan: '\\arctan', sinh: '\\sinh', cosh: '\\cosh', tanh: '\\tanh', ln: '\\ln', log: '\\ln', log10: '\\log_{10}', min: '\\min', max: '\\max' };
+  /** The logical operators are written with words, in the language shown (the signs when there is no text, in the tests). */
+  const logTeX = (k, sign) => (BQ.t ? '\\ \\text{' + BQ.t(k) + '}\\ ' : sign);
   /** An expression tree in LaTeX: fractions as fractions, products by a thin space, functions by their names. */
   function exprTeX(n) {
     const par = (x) => '\\left(' + exprTeX(x) + '\\right)', w = (x, min) => (precOf(x) < min ? par(x) : exprTeX(x));
@@ -647,7 +650,7 @@
       case 'num': { const t = String(+(+n.v).toPrecision(12)), e = /^(-?[\d.]+)e([+-]?\d+)$/.exec(t); return e ? e[1] + '\\times 10^{' + (+e[2]) + '}' : t; }
       case 'id': return n.n === 'pi' ? '\\pi' : nameTeX(n.n);
       case 'neg': return '-' + w(n.a, 5);
-      case 'not': return '\\lnot ' + w(n.a, 6);
+      case 'not': return '\\text{NOT}\\ ' + w(n.a, 6);      // (translated, « si non (u > 3) » would read as the « sinon » of the block)
       case 'call': {
         const a = n.args;
         if (n.f === 'sqrt' && a.length === 1) return '\\sqrt{' + exprTeX(a[0]) + '}';
@@ -662,7 +665,7 @@
         if (o === '*') return w(n.a, 5) + (isN(n.a) && isN(n.b) ? '\\cdot ' : '\\,') + w(n.b, 5);
         if (o === '+') return w(n.a, 4) + ' + ' + w(n.b, 4);
         if (o === '-') return w(n.a, 4) + ' - ' + w(n.b, 5);
-        const rel = { '<=': '\\le', '>=': '\\ge', '==': '=', '!=': '\\ne', '&&': '\\land', '||': '\\lor' }[o] || o;
+        const rel = { '<=': '\\le', '>=': '\\ge', '==': '=', '!=': '\\ne', '&&': logTeX('if_and', '\\land'), '||': logTeX('if_or', '\\lor'), xor: logTeX('if_xor', '\\oplus') }[o] || o;
         return w(n.a, 4) + ' ' + rel + ' ' + w(n.b, 4);
       }
       default: return '?';
@@ -787,7 +790,7 @@
             return auxFn.get(name);
           }
           const v = cx.vals.get(name);
-          if (!v) throw { code: 'undef', args: [name], s: node.s, e: node.e };
+          if (!v) throw { code: E.nameErr(name, 'undef'), args: [name], s: node.s, e: node.e };
           if (v.m) throw { code: 'needscalar', args: [name], s: node.s, e: node.e };
           return v.s;
         }, { zc: (g) => cx.zc(g) });

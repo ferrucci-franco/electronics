@@ -109,7 +109,7 @@
             return E.compile(ast, (name, n) => {
               if (name in vars) return vars[name];
               const v = vals.get(name);
-              if (!v) throw { code: 'undef', args: [name], s: n.s, e: n.e };
+              if (!v) throw { code: E.nameErr(name, 'undef'), args: [name], s: n.s, e: n.e };
               if (v.m) throw { code: 'needscalar', args: [name], s: n.s, e: n.e };
               return v.s;
             }, { zc: collect || ((g) => zcs.push({ g, dir: 0, h: null, block: b.id })) });

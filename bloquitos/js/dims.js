@@ -148,7 +148,7 @@
             case '*': return mul(a, b, 1, a && a.w && b && b.c ? number(n.a) : undefined, b && b.w && a && a.c ? number(n.b) : undefined);
             case '/': return mul(a, b, -1, undefined, b && b.w && a && a.c ? number(n.b) : undefined);
             case '^': { if (!a) return null; if (a.w) return W(); const x = number(n.b); return isFinite(x) ? pow(a, x) : plain(a) ? a : null; }
-            case '&&': case '||': return W();
+            case '&&': case '||': case 'xor': return W();
             default: lit(n, a, b); uni(a, b); return W();                              // a comparison: 0 or 1
           }
         }

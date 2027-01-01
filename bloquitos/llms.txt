@@ -92,7 +92,7 @@ The app does not arrange a diagram: you give every `x` and `y`.
 | `prod` | 2 > 1 | — | y = in0 · in1 |
 | `div` | 2 > 1 | — | y = in0 / in1 |
 | `fn` | n > 1, n = 1 to 4 | `f: "sin(u)"`, `n: "1"` | expression of `u` (with `"n": "2"` or more: `u1`, `u2`…), of `t` and of the parameters |
-| `ifelse` | n > 1, n = 1 to 4 | `n: "1"`, `pre: ""`, `m: "1"`, `c1: "u > 0"`, `y1: "u"`, `c2: ""`, `y2: ""`, `c3: ""`, `y3: ""`, `els: "0"` | a function by cases: `m` conditions (1 to 3), read from top to bottom; the first one that holds gives the output: `c1` ? `y1` : `c2` ? `y2` : `c3` ? `y3` : `els`. Expressions of `u` (or `u1`, `u2`…), of `t` and of the parameters; comparisons `<  <=  >  >=  ==  !=`, `&&`, `||`. `pre`: up to 6 intermediate values, one line each (`"pre": "Re = rho*u*D/mu\nf0 = 64/Re"`), each may use those above it, computed only when the case that holds needs them; their names must differ from the parameters and from the name of the output. Prefer it to products of comparisons |
+| `ifelse` | n > 1, n = 1 to 4 | `n: "1"`, `pre: ""`, `m: "1"`, `c1: "u > 0"`, `y1: "u"`, `c2: ""`, `y2: ""`, `c3: ""`, `y3: ""`, `els: "0"` | a function by cases: `m` conditions (1 to 3), read from top to bottom; the first one that holds gives the output: `c1` ? `y1` : `c2` ? `y2` : `c3` ? `y3` : `els`. Expressions of `u` (or `u1`, `u2`…), of `t` and of the parameters; comparisons `<  <=  >  >=  ==  !=`, AND, OR, XOR, NOT. `pre`: up to 6 intermediate values, one line each (`"pre": "Re = rho*u*D/mu\nf0 = 64/Re"`), each may use those above it, computed only when the case that holds needs them; their names must differ from the parameters and from the name of the output. Prefer it to products of comparisons |
 | `seuil` | 1 > 1 | `s: "0"`, `op: ">"` | 1 if u > s (with `"op": "<"`: if u < s), else 0 |
 | `stop` | 1 > 0 | `s: "0"`, `op: ">"` | no output: ends the run at the instant u > s (with `"op": "<"`: u < s) |
 | `commut` | 3 > 1 | `s: "0.5"` | switch: in1 > s ? in0 : in2 (in1 is the control) |
@@ -232,7 +232,7 @@ Prefer separate blocks when the person wants to *see* the loops, `ss` when the e
 - One per line, any order: `name = value [unit]   % comment`. A line with only `% title` is a section. Computed values are allowed: `ω0 = sqrt(k/m) [rad/s]`; the dimension is then checked.
 - Names: Latin or Greek letters, digits, `_`. Reserved: `t`, `pi`, `π`, `e` and function names.
 - Units: SI and prefixes, `bar`, `atm`, `L`, `min`, `h`, `°C` (no offset: the same as K), `tr/min`, `rpm`, `%`; compound: `N·s/m`, `J/(kg·K)`, `L/min`.
-- Operators: `+ - * / ^`, comparisons (worth 0 or 1), `&& || !`. The `*` is always written: `2*x`.
+- Operators: `+ - * / ^`, comparisons (worth 0 or 1), `AND OR XOR NOT` (`&& || !` mean the same as AND, OR, NOT). From the tightest to the loosest: comparisons, NOT, AND, XOR, OR; `!` binds tighter than comparisons, so write `NOT (u > 3)` or `!(u > 3)`. Written between or before values, not as functions. The `*` is always written: `2*x`.
 - Functions: `sqrt abs exp log ln log10 sin cos tan asin acos atan atan2 sinh cosh tanh sign min max mod floor ceil round step ramp`. `log` is the natural logarithm. Angles in radians.
 - Protect square roots: `sqrt(max(u, 0))`.
 

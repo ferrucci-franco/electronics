@@ -192,7 +192,7 @@
     if (s.rep || !used.has(base)) return base;
     for (let i = 2; ; i++) if (!used.has(base + (/\d$/.test(base) ? '_' : '') + i)) return base + (/\d$/.test(base) ? '_' : '') + i;
   }
-  const badName = (n) => !BQ.expr.RE_NAME.test(n) || BQ.params.RESERVED[n] || BQ.expr.FN[n];
+  const badName = (n) => !BQ.expr.RE_NAME.test(n) || BQ.params.RESERVED[n] || BQ.expr.FN[n] || BQ.expr.wordOf(n);
   function note(s) {
     const n = nameOf(s), base = lineOf(s.key).name;
     if (badName(n)) return { bad: 1, h: esc(t('bad')) };

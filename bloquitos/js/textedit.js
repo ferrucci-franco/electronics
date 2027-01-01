@@ -32,7 +32,7 @@
     let toks = null;
     try { toks = E.tokenize(src, off); } catch (e) { toks = null; }
     if (!toks) { let mm; const re = /\d+(?:[.,]\d+)?/g; while ((mm = re.exec(src))) set(off + mm.index, off + mm.index + mm[0].length, 't-num'); return; }
-    for (const tk of toks) set(tk.s, tk.e, tk.t === 'num' ? 't-num' : tk.t === 'id' ? (E.FN[tk.v] ? 't-fn' : tk.v in E.CONST ? 't-cst' : !names || names.has(tk.v) ? 't-par' : 't-unk') : '[];'.includes(tk.t) ? 't-br' : 't-op');
+    for (const tk of toks) set(tk.s, tk.e, tk.t === 'num' ? 't-num' : tk.t === 'id' && !tk.w ? (E.FN[tk.v] ? 't-fn' : tk.v in E.CONST ? 't-cst' : !names || names.has(tk.v) ? 't-par' : 't-unk') : '[];'.includes(tk.t) ? 't-br' : 't-op');
   }
   /** One line of the parameters text, coloured. quiet: no underline (the line is being typed). */
   function paramLineHTML(L, names, quiet) {

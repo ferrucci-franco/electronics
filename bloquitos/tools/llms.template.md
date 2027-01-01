@@ -160,7 +160,7 @@ Prefer separate blocks when the person wants to *see* the loops, `ss` when the e
 - One per line, any order: `name = value [unit]   % comment`. A line with only `% title` is a section. Computed values are allowed: `ω0 = sqrt(k/m) [rad/s]`; the dimension is then checked.
 - Names: Latin or Greek letters, digits, `_`. Reserved: `t`, `pi`, `π`, `e` and function names.
 - Units: SI and prefixes, `bar`, `atm`, `L`, `min`, `h`, `°C` (no offset: the same as K), `tr/min`, `rpm`, `%`; compound: `N·s/m`, `J/(kg·K)`, `L/min`.
-- Operators: `+ - * / ^`, comparisons (worth 0 or 1), `&& || !`. The `*` is always written: `2*x`.
+- Operators: `+ - * / ^`, comparisons (worth 0 or 1), `AND OR XOR NOT` (`&& || !` mean the same as AND, OR, NOT). From the tightest to the loosest: comparisons, NOT, AND, XOR, OR; `!` binds tighter than comparisons, so write `NOT (u > 3)` or `!(u > 3)`. Written between or before values, not as functions. The `*` is always written: `2*x`.
 - Functions: {{FUNCTIONS}}. `log` is the natural logarithm. Angles in radians.
 - Protect square roots: `sqrt(max(u, 0))`.
 

@@ -719,7 +719,7 @@ usuario completa adentro; más cálculos intermedios antes del «si». Se hizo p
   **Derivada exacta**: la del caso activo. **Unidades**: los valores de los casos deben ser una misma magnitud.
 - **Dibujo**: una llave con las palabras «si / sinon si / sinon» en el idioma de la página, una fila por caso.
 - **Editor**: una tarjeta de color por caso, los errores bajo su campo, botones para insertar entradas, `t`,
-  `>`, `<`, «et», «ou», cálculos y parámetros; la fórmula compuesta con KaTeX; la curva por tramos, cada uno
+  `>`, `<`, `AND`, `OR`, `XOR`, `NOT`, cálculos y parámetros; la fórmula compuesta con KaTeX; la curva por tramos, cada uno
   del color de su caso, con los mismos ajustes que la de Fonction; un aviso si la salida salta (permitido); una
   franja que dice qué caso estuvo activo a lo largo del tiempo. «Jamais utilisé» en un caso que no se usó.
   El caso activo se marca en el bloque y en su tarjeta **solo con la barra de animación** (sin ella no hay
@@ -727,6 +727,17 @@ usuario completa adentro; más cálculos intermedios antes del «si». Se hizo p
 - **Dos ejemplos** (pedido de Franco, 28/12), en «Équations»: `tropplein`, un tanque con rebosadero (Si / Sinon), y
   `butees`, una masa entre dos topes (Si / Sinon si / Sinon). Verificados en `tests/examples.test.js` contra la
   solución exacta y contra un Runge-Kutta de paso fino.
+- **AND, OR, XOR, NOT** (31/12/2026, pedido de Franco: «¿no sería bueno poder usar AND, OR, NOT, XOR?»; aprobó el
+  operador y no la función `OR(a, b)`, y aceptar las dos formas). Valen en todo el lenguaje de fórmulas, en mayúsculas o
+  minúsculas; `&&`, `||` y `!` siguen igual. Orden, de lo que une más a lo que une menos: comparaciones, NOT, AND,
+  XOR, OR. `NOT u > 3` niega la comparación; `!u > 3` sigue siendo `(!u) > 3`, como antes. Dentro de un cálculo, NOT
+  pide paréntesis. **No son nombres reservados**: son operadores por el lugar donde están (entre dos valores, o delante
+  de uno), donde un nombre era un error; un esquema guardado con un parámetro `or` se lee igual, y Paramètres avisa que
+  conviene otro nombre. En una fila de matriz sin comas, `[a or b]` son tres elementos: ahí van entre paréntesis.
+  La ecuación compuesta los escribe con palabras en el idioma de la página, salvo NOT, que queda así: «si non (u > 3)»
+  se confunde con «sinon» (y en español «si no» con el «Si no» del bloque). Dónde se explican: en la flecha de los
+  campos «Si» (arriba de los parámetros, con un ejemplo y su signo) y en «ƒ Fonctions et opérateurs…».
+  `tests/logic.test.js`.
 - Probado en `tests/newblocks.test.js` (soluciones exactas), `dims`, `reader`, `search` y `tests/ui.check.js`.
 
 ## 9. Bloque «Équations d'état» **[F]**

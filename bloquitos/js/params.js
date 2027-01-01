@@ -57,6 +57,7 @@
     L.name = m[2].replace(/µ/g, 'μ');
     L.nameS = m[1].length; L.nameE = L.nameS + m[2].length;
     if (RESERVED[L.name] || E.FN[L.name]) L.errs.push({ code: 'reserved', args: [L.name], s: L.nameS, e: L.nameE });
+    else if (E.wordOf(L.name)) L.warns.push({ code: 'wordname', args: [L.name, E.wordOf(L.name)], s: L.nameS, e: L.nameE });   // (it works: see expr.js)
     const restS = m[0].length, restT = code.slice(restS).replace(/\s+$/, ''), restE = restS + restT.length;
     L.exprS = restS; L.exprE = restE;
     if (!restT) { L.errs.push({ code: 'novalue', args: [L.name], s: Math.max(0, restS - 2), e: restS }); return L; }
@@ -176,7 +177,7 @@
           if (!quiet) {
             const names = [...defs.keys()].concat(parent ? [...parent.keys()] : []);
             const sg = suggest(ex.undef, names);
-            L.errs.push({ code: sg ? 'undefsug' : 'undef', args: [ex.undef, sg], s: ex.node.s, e: ex.node.e,
+            L.errs.push({ code: sg ? 'undefsug' : E.nameErr(ex.undef, 'undef'), args: [ex.undef, sg], s: ex.node.s, e: ex.node.e,
               fix: sg ? { kind: 'line', label: sg, newLine: L.raw.slice(0, ex.node.s) + sg + L.raw.slice(ex.node.e) } : { kind: 'insert', label: ex.undef + ' = 1', line: ex.undef + ' = 1' } });
           }
         } else if (ex.dep) { if (!quiet) L.pending = ex.dep; }
@@ -243,7 +244,7 @@
       const ast = E.parse(String(src));
       const v = E.evalStatic(ast, (name, node) => {
         if (extra && name in extra) return extra[name];
-        if (!vals.has(name)) throw { code: 'undef', args: [name], s: node.s, e: node.e };
+        if (!vals.has(name)) throw { code: E.nameErr(name, 'undef'), args: [name], s: node.s, e: node.e };
         return vals.get(name);
       });
       return { v, ast };

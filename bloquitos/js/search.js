@@ -45,7 +45,7 @@
     fn: 'function f(u) expression expresion formula formule math racine raiz carre cuadrado',
     stop: 'stop arret arreter parar detener terminar terminate halt',
     seuil: 'threshold umbral comparator comparador comparateur > < detector detecteur zero',
-    ifelse: 'if else elseif si sinon sino condition condicion case cases cas casos piecewise tramos morceaux seuil threshold umbral',
+    ifelse: 'and or xor if else elseif si sinon sino condition condicion case cases cas casos piecewise tramos morceaux seuil threshold umbral',
     commut: 'switch if si selector selecteur selection multiplexer mux llave interrupteur interruptor conmutar',
     integ: 'integrator 1/s integral integrale accumulateur acumulador pid',
     deriv: 'derivative d/dt du/dt derivar deriver differentiate pid',

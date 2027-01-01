@@ -1,5 +1,5 @@
 /* Expressions: one MATLAB-like syntax for the whole app (parameters, Fonction, sources f(t), state equations).
- *   + - * / ^   comparisons (< > <= >= == !=, worth 0 or 1)   && || !   [a, b; c, d]   '   functions   pi, π, e
+ *   + - * / ^   comparisons (< > <= >= == !=, worth 0 or 1)   AND OR XOR NOT (&& || !)   [a, b; c, d]   '   functions   pi, π, e
  * Two ways to use a parsed expression:
  *   - evalStatic(ast, get, warn): a value with its dimension, { s, d } (scalar, SI dimension vector) or
  *     { m, r, c } (matrix); used for the parameters;
@@ -50,6 +50,25 @@
       else throw err('char', off + i, off + i + 1, ch);
     }
     for (let k = 0; k < T.length; k++) T[k].wa = T[k + 1] ? T[k + 1].ws : false;
+    return words(T);
+  }
+  // AND, OR, XOR, NOT (capitals or not; && || ! are the same). They are operators by their PLACE, not reserved names: between
+  // two values for the first three, before a value for NOT — places where a name was an error until then, so a diagram
+  // that has a parameter or a signal called « or » is read as before. (Between the spaces of a matrix row without commas,
+  // « [a or b] » has always been three elements, and stays so.)
+  const WORD = { AND: '&&', OR: '||', XOR: 'xor', NOT: '!' };
+  const wordOf = (n) => { const w = String(n).toUpperCase(); return WORD.hasOwnProperty(w) ? w : null; };
+  /** The code of the error of a name that means nothing: one of these words, put where it is no operator, has its own. */
+  const nameErr = (n, code) => { const w = wordOf(n); return !w ? code : w === 'NOT' ? 'wordnot' : 'wordop'; };
+  /** Marks (w) the tokens that are written as names and are operators. */
+  function words(T) {
+    let val = false;                                           // does a value end just before?
+    T.forEach((t, k) => {
+      const n = T[k + 1], w = t.t === 'id' ? wordOf(t.v) : null;
+      if (w && w !== 'NOT' && val) { t.w = w; val = false; return; }
+      if (w === 'NOT' && !val && n && (n.t === 'num' || n.t === '(' || n.t === '[' || n.t === '!' || (n.t === 'id' && (!wordOf(n.v) || wordOf(n.v) === 'NOT')))) { t.w = w; return; }
+      val = t.t === 'num' || t.t === 'id' || t.t === ')' || t.t === ']' || t.t === "'";
+    });
     return T;
   }
   const tokTxt = (t) => (t.t === 'num' || t.t === 'id' || t.t === 'op' ? String(t.v) : t.t);
@@ -75,8 +94,13 @@
     const endPos = () => (T.length ? T[T.length - 1].e : (off || 0));
     const fail = (code, tok, ...a) => { throw err(code, tok ? tok.s : endPos(), tok ? tok.e : endPos() + 1, ...a); };
     const bin = (op, a, b) => ({ k: 'bin', op, a, b, s: a.s, e: b.e });
-    function orx() { let a = andx(); while (peek() && peek().t === 'op' && peek().v === '||') { next(); a = bin('||', a, andx()); } return a; }
-    function andx() { let a = cmp(); while (peek() && peek().t === 'op' && peek().v === '&&') { next(); a = bin('&&', a, cmp()); } return a; }
+    // from the loosest to the tightest: OR, XOR, AND, NOT, the comparisons. (« ! » is tighter than all: « !a > b » is « (!a) > b »)
+    const isOp = (w) => { const t = peek(); return !!t && (t.t === 'op' ? t.v === WORD[w] : t.w === w && !inMat()); };
+    const isNot = () => { const t = peek(); return !!t && t.w === 'NOT' && !(inMat() && T[p + 1].ws); };
+    function orx() { let a = xorx(); while (isOp('OR')) { next(); a = bin('||', a, xorx()); } return a; }
+    function xorx() { let a = andx(); while (isOp('XOR')) { next(); a = bin('xor', a, andx()); } return a; }
+    function andx() { let a = notx(); while (isOp('AND')) { next(); a = bin('&&', a, notx()); } return a; }
+    function notx() { if (!isNot()) return cmp(); const t = next(), a = notx(); return { k: 'not', a, s: t.s, e: a.e }; }
     function cmp() {
       let a = add();
       while (peek() && peek().t === 'op' && peek().v !== '&&' && peek().v !== '||') { const op = next().v; a = bin(op, a, add()); }
@@ -96,6 +120,8 @@
     function unary() {
       const t = peek();
       if (t && (t.t === '-' || t.t === '+')) { next(); const a = unary(); return t.t === '-' ? { k: 'neg', a, s: t.s, e: a.e } : a; }
+      // (inside a calculation, « 2*NOT u > 3 » would not say what it negates: parentheses are asked for)
+      if (isNot()) { if (T[p + 1].t !== '(') fail('wordnot', t, t.v); next(); const a = primary(); return { k: 'not', a, s: t.s, e: a.e }; }
       if (t && t.t === '!') { next(); const a = unary(); return { k: 'not', a, s: t.s, e: a.e }; }
       return power();
     }
@@ -117,7 +143,7 @@
         }
         return { k: 'id', n: t.v, s: t.s, e: t.e };
       }
-      if (t.t === '(') { ctx.push('par'); const a = orx(); const c = next(); ctx.pop(); if (!c || c.t !== ')') fail('paren', c || t); a.s = t.s; a.e = c.e; return a; }
+      if (t.t === '(') { if (peek() && peek().t === ')') fail('incomplete', peek()); ctx.push('par'); const a = orx(); const c = next(); ctx.pop(); if (!c || c.t !== ')') fail('paren', c || t); a.s = t.s; a.e = c.e; return a; }
       if (t.t === '[') {
         ctx.push(rowCtx());
         const rows = [[]];
@@ -138,6 +164,8 @@
       fail('unexpected', t, tokTxt(t));
     }
     const a = orx();
+    if (p < T.length && p && T[p - 1].t === 'id' && wordOf(T[p - 1].v) && T[p].t !== ')') fail(nameErr(T[p - 1].v), T[p - 1], T[p - 1].v);
+    if (p < T.length && wordOf(T[p].v) === 'NOT') fail('wordnot', T[p], T[p].v);
     if (p < T.length) { const e2 = err('unexpected', T[p].s, T[p].e, tokTxt(T[p])); e2.extra = T[p]; throw e2; }
     return a;
   }
@@ -172,6 +200,7 @@
         case '<=': return B01(a.s <= b.s); case '>=': return B01(a.s >= b.s);
         case '==': return B01(a.s === b.s); case '!=': return B01(a.s !== b.s);
         case '&&': return B01(a.s !== 0 && b.s !== 0); case '||': return B01(a.s !== 0 || b.s !== 0);
+        case 'xor': return B01((a.s !== 0) !== (b.s !== 0));
       }
     }
     if (op === '*') {
@@ -204,7 +233,7 @@
       case 'bin': return binop(n.op, evalStatic(n.a, get, warn), evalStatic(n.b, get, warn), n, warn);
       case 'call': {
         const F = FN[n.f];
-        if (!F) throw err('fn', n.s, n.s + n.f.length, n.f);
+        if (!F) throw err(nameErr(n.f, 'fn'), n.s, n.s + n.f.length, n.f);
         if (n.args.length !== F[0]) throw err('arity', n.s, n.e, n.f, F[0]);
         const a = n.args.map((x) => evalStatic(x, get, warn));
         if (a.some((x) => x.m)) throw err('fnmat', n.s, n.e, n.f);
@@ -265,12 +294,13 @@
             case '!=': return fold((c) => (a(c) !== b(c) ? 1 : 0), P);
             case '&&': return fold((c) => (a(c) !== 0 && b(c) !== 0 ? 1 : 0), P);
             case '||': return fold((c) => (a(c) !== 0 || b(c) !== 0 ? 1 : 0), P);
+            case 'xor': return fold((c) => ((a(c) !== 0) !== (b(c) !== 0) ? 1 : 0), P);
           }
           break;
         }
         case 'call': {
           const F = FN[n.f];
-          if (!F) throw err('fn', n.s, n.s + n.f.length, n.f);
+          if (!F) throw err(nameErr(n.f, 'fn'), n.s, n.s + n.f.length, n.f);
           if (n.args.length !== F[0]) throw err('arity', n.s, n.e, n.f, F[0]);
           const A = n.args.map(go), f = F[1], a = A[0], b = A[1];
           if (!A.every(isK)) {
@@ -290,6 +320,6 @@
     return go(n);
   }
 
-  BQ.expr = { parse, tokenize, evalStatic, compile, idsOf, FN, CONST, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
+  BQ.expr = { parse, tokenize, evalStatic, compile, idsOf, FN, CONST, WORD, wordOf, nameErr, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);
