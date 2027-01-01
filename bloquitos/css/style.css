@@ -132,7 +132,7 @@ button:disabled{opacity:.4; cursor:default}
 .layctl svg .gl{fill:none; stroke:var(--c); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
 .layctl button.on svg .fr{stroke:var(--c)}
 .layctl button.on svg .rg{fill:var(--c)}
-.layctl button.on svg .gl{stroke:var(--fill-fg)}
+.layctl button.on svg .gl{stroke:var(--accent-fg)}
 @media (hover:hover){ .layctl button:hover{border-color:var(--c)} }
 .app.nopanel .panel{display:none}
 .panel{flex:none; width:var(--panel-w, clamp(390px, 33vw, 520px)); max-width:60vw; position:relative; display:flex; flex-direction:column; background:var(--panel); border-left:1px solid var(--line); min-height:0}

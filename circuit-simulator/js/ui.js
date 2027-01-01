@@ -211,12 +211,17 @@
       if (ui.menu) ui.menu.refresh();
     }
     ui.setLang = setLang;
-    ui.toggleTheme = function () {
-      const h = document.documentElement;
-      const dark = h.classList.contains('dark');
-      h.classList.toggle('dark', !dark); h.classList.toggle('light', dark);
+    // Light, dark blue or dark grey (the greys of unditas): one choice, as in Bloquitos. The button 🌗 goes from light
+    // to the dark last chosen and back. Kept by the browser: dcs.theme (light, dark) and dcs.dark (blue, gray);
+    // index.html reads them (with no choice made, the hour decides between light and dark).
+    ui.themeOf = () => { const c = document.documentElement.classList; return !c.contains('dark') ? 'light' : c.contains('gray') ? 'gray' : 'blue'; };
+    ui.setTheme = function (k) {
+      const c = document.documentElement.classList, dark = k !== 'light';
+      c.toggle('dark', dark); c.toggle('light', !dark); app.LS.set('dcs.theme', dark ? 'dark' : 'light');
+      if (dark) { c.toggle('gray', k === 'gray'); app.LS.set('dcs.dark', k); }
       R.readColors(); drawPalette(); app.requestRender(); ui.update();
     };
+    ui.toggleTheme = () => ui.setTheme(ui.themeOf() !== 'light' ? 'light' : app.LS.get('dcs.dark') === 'gray' ? 'gray' : 'blue');
     $('themeBtn').addEventListener('click', ui.toggleTheme);
     // full screen (button, F11) with an exit pill on the top edge instead of the browser's bar (fullscreen.js);
     // hidden where the page cannot go full screen (iPhone, the guide's demo frame)
@@ -450,6 +455,21 @@
     ui.quiz = DCS.quiz.create(app);
     ui.menu = DCS.menu(app, ui, act);
 
+    /** The theme: three small screens in the colours of each, whatever the one in use. Applied at once, the window stays. */
+    function themeChoice() {
+      const TH = { light: ['#fbfcff', '#ffffff', '#d9e2f1', '#2b3450', '#2f6fde'], blue: ['#0e1321', '#151d30', '#3a4870', '#a9b6d6', '#6d9cff'], gray: ['#1e1e1e', '#2d2d2d', '#5a5a5a', '#b4b4b4', '#1976d2'] };
+      const scr = ([bg, bar, line, wire, ac]) => `<svg viewBox="0 0 120 54" aria-hidden="true"><rect x="1" y="1" width="118" height="52" rx="6" fill="${bg}" stroke="${line}" stroke-width="1.5"/><path d="M2 14V7a5 5 0 0 1 5-5h106a5 5 0 0 1 5 5v7z" fill="${bar}"/><path d="M2 14h116" stroke="${line}"/><rect x="7" y="5" width="22" height="6" rx="3" fill="${ac}"/><path d="M36 46V22h15l2-4 4 8 4-8 4 8 4-8 2 4h13v24M36 46h48" fill="none" stroke="${wire}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="36" cy="34" r="6" fill="${bg}" stroke="${wire}" stroke-width="1.6"/><path d="M84 46v3M79 49h10" stroke="${wire}" stroke-width="1.6"/></svg>`;
+      const box = el('div', { class: 'setg' }), g = el('div', { class: 'setopts', role: 'radiogroup', 'aria-label': t('set_theme') });
+      box.appendChild(el('h4', null, t('set_theme'))); box.appendChild(g);
+      const mark = () => g.querySelectorAll('.setopt').forEach((b) => { const on = b.dataset.theme === ui.themeOf(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      for (const k of ['light', 'blue', 'gray']) {
+        const b = el('button', { type: 'button', role: 'radio', class: 'setopt', 'data-theme': k }, scr(TH[k]) + `<span>${t('theme_' + k)}</span>`);
+        b.addEventListener('click', () => { ui.setTheme(k); mark(); });
+        g.appendChild(b);
+      }
+      mark();
+      return box;
+    }
     function settingsForm() {
       const s = app.settings;
       const f = el('div', { class: 'card set-form' });
@@ -457,6 +477,7 @@
       const row = (label, input) => { const r = el('div', { class: 'field' + (input.type === 'checkbox' ? '' : ' wide') }); const l = el('label', null, label); r.appendChild(l); r.appendChild(input); f.appendChild(r); return input; };
       const select = (opts, val) => { const e = el('select'); for (const [v, l] of opts) { const o = el('option', { value: v }, l); if (String(v) === String(val)) o.selected = true; e.appendChild(o); } return e; };
       const check = (val) => { const e = el('input', { type: 'checkbox' }); e.checked = !!val; return e; };
+      f.appendChild(themeChoice());
       const sym = row(t('symbols'), select([['us', t('sym_us')], ['iec', t('sym_iec')]], s.style));
       sym.addEventListener('change', () => { s.style = sym.value; changed(); });
       const wd = row(t('wheel_dir'), select([['auto', t('wheel_auto')], ['normal', t('wheel_normal')], ['inverted', t('wheel_inverted')]], s.wheelDir || 'auto'));

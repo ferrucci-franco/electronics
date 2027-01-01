@@ -1,5 +1,6 @@
 :root{
   --accent-fg:#ffffff;
+  --fill:var(--accent); --fill-fg:var(--accent-fg);      /* what is filled with the accent (a button, a tab that is on), and what is written on it */
   --bg:#ffffff; --fg:#0f1222; --muted:#5a6275; --card:#eef4ff; --border:#d9e2f1; --link:#0b6cff; --accent:#2f6fde;
   --paper:#ffffff; --panel:#ffffff; --btn:#ffffff; --btn-hover:#e6eefc;
   --mi-a:#7c3aed; --mi-c:#15934b; --mi-d:#c2680a;      /* the icons of the menus, by family (learning, sharing, tools) */
@@ -14,6 +15,7 @@
 }
 html.dark{
   --accent-fg:#08101f;
+  --raise:#182036; --raise-line:#46557f; --raise-rule:#36436a; --raise-glow:rgba(125,150,220,.16);      /* a window over the page: lighter, with a clear edge */
   --bg:#0b0e15; --fg:#eaf0ff; --muted:#a9b1c6; --card:#151d30; --border:#27324f; --link:#8ab4ff; --accent:#6d9cff;
   --paper:#111624; --panel:#111624; --btn:#151d30; --btn-hover:#1d2742;
   --mi-a:#b79bff; --mi-c:#4ade80; --mi-d:#f6a94a;
@@ -26,6 +28,20 @@ html.dark{
   --mi-e:#5cc8de; --mi-f:#ff8fab; --pan:#b79bff;
   --shadow:0 10px 30px rgba(0,0,0,.45);
 }
+/* The grey dark theme (Settings, js/ui.js): the greys and the blue of unditas, as in Bloquitos (html.dark.gray there).
+   The scroll bars are lighter than those of unditas: they must be seen at a glance. */
+html.dark.gray{
+  --accent:#64b5f6; --accent-fg:#10202f; --fill:#1976d2; --fill-fg:#ffffff; --link:#64b5f6; --sel:#64b5f6; --hover:#64b5f6;
+  --raise:#333333; --raise-line:#666666; --raise-rule:#4f4f4f; --raise-glow:rgba(255,255,255,.07);
+  --bg:#1e1e1e; --fg:#e0e0e0; --muted:#a8a8a8; --card:#2d2d2d; --border:#4a4a4a;
+  --paper:#252525; --panel:#252525; --btn:#2d2d2d; --btn-hover:#3d3d3d;
+  --canvas:#1e1e1e; --grid-dot:#404040; --sym:#e0e0e0; --wire:#b4b4b4; --tag-bg:#2d2d2d; --meter-bg:#111111;
+  --c-L2:#ececec; --c-L3:#999999;
+  --scroll-track:#333333; --scroll-thumb:#929292;
+  --selbar-bg:#1976d2; --selbar-border:#4a9be8; --selbar-shadow:0 8px 26px rgba(25,118,210,.4), 0 2px 8px rgba(0,0,0,.4);
+  --tour-bezel:#666666; --tour-halo:rgba(100,181,246,.12);
+}
+html.dark.gray .modal-backdrop, html.dark.gray .dlg-backdrop{background:rgba(0,0,0,.4)} html.dark.gray .menuback, html.dark.gray .modal-backdrop.ai-back, html.dark.gray #bqModal{background:rgba(0,0,0,.55)}
 
 *{box-sizing:border-box}
 html, body{height:100%}
@@ -80,7 +96,7 @@ canvas:focus{outline:none}
 #tabMenu button.on{font-weight:700; color:var(--accent)}
 .ctabs::-webkit-scrollbar{display:none}
 .app-header .ctab{flex:none; display:inline-flex; align-items:center; gap:2px; max-width:260px; min-height:34px; padding:4px 6px 4px 14px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--fg); font-size:14px; font-weight:600; cursor:pointer}
-.app-header .ctab.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.app-header .ctab.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 .ctab-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .app-header .ctab-x{border:0; background:transparent; color:inherit; padding:0; min-height:0; width:20px; height:20px; border-radius:6px; font-size:15px; line-height:1; opacity:.6; display:grid; place-items:center}
 .app-header .ctab-x:hover{opacity:1; background:rgba(127,127,127,.25); filter:none}
@@ -93,7 +109,7 @@ canvas:focus{outline:none}
 .seg{display:flex; border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--card)}
 .app-header .seg button, .seg button{border:0; border-radius:0; background:transparent; color:var(--muted); padding:6px 10px; font-size:13px; font-weight:600; min-height:32px; cursor:pointer}
 .seg button + button{border-left:1px solid var(--border)}
-.seg button.active{background:var(--accent); color:var(--accent-fg)}
+.seg button.active{background:var(--fill); color:var(--fill-fg)}
 #themeBtn{font-size:16px; line-height:1}
 
 /* palette */
@@ -144,7 +160,7 @@ html.dark{--wave-run:#69db7c; --wave-run-bg:#13301d; --wave-stop:#ffb347; --wave
 .sim-reset:hover, .sim-speed:hover{color:var(--fg)}
 .sim-mode{padding:2px; gap:2px; cursor:default}
 .sim-mode button{border:0; background:none; font:inherit; color:inherit; cursor:pointer; padding:4px 10px; border-radius:999px; min-height:26px}
-.sim-mode button.on{background:var(--accent); color:var(--accent-fg)}
+.sim-mode button.on{background:var(--fill); color:var(--fill-fg)}
 .sim-speed{min-width:44px; justify-content:center; font-variant-numeric:tabular-nums}
 .sim-time{cursor:default; font-variant-numeric:tabular-nums; font-weight:500; color:var(--fg); min-width:104px; justify-content:center}
 html.layout-mobile .sim-mode button{padding:5px 9px; min-height:28px}
@@ -214,7 +230,7 @@ select option{color:var(--fg); background:var(--bg)}
 .btnrow{display:flex; gap:6px; flex-wrap:wrap}
 .btn{border:1px solid var(--border); background:var(--card); border-radius:10px; padding:7px 10px; font-size:13.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; min-height:36px}
 .btn:hover{filter:brightness(.96)}
-.btn.primary{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
+.btn.primary{background:var(--fill); color:var(--fill-fg); border-color:var(--accent)}
 .btn.warn{color:var(--c-err)}
 table.res{width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums}
 table.res th{font-weight:600; color:var(--muted); text-align:right; padding:4px 4px; border-bottom:1px solid var(--border)}
@@ -264,14 +280,14 @@ table.res .v{color:var(--c-volt)} table.res .i{color:var(--c-cur)} table.res .pa
 .mmenu .ml{flex:1 1 auto; min-width:0}
 .mmenu .msw{flex:none; width:28px; height:16px; border-radius:9px; background:var(--border); position:relative; margin-left:6px; transition:background .12s}
 .mmenu .msw::after{content:''; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:var(--paper); box-shadow:0 0 0 1px rgba(0,0,0,.12); transition:left .12s}
-.mmenu .mit.tgon .msw{background:var(--accent)} .mmenu .mit.tgon .msw::after{left:14px}
+.mmenu .mit.tgon .msw{background:var(--fill)} .mmenu .mit.tgon .msw::after{left:14px}
 .mmenu hr{border:0; border-top:1px solid var(--border); margin:4px 0; width:100%}
 .mmenu .mh{padding:5px 12px 2px; font-size:11.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em}
 .mmenu .mpair{display:grid; grid-template-columns:1fr 1fr}
 .mmenu .mpair .mi{width:26px}
 .mmenu .mrow{display:flex; gap:4px; padding:4px}
 .mmenu .mrow button{flex:1 1 0; justify-content:center; padding:8px 4px; border:1px solid var(--border)}
-.mmenu .mrow button.on{background:var(--accent); color:var(--accent-fg)}
+.mmenu .mrow button.on{background:var(--fill); color:var(--fill-fg)}
 @media (min-width:1100px) and (min-height:521px){ .mmenu .onlynarrow{display:none} }
 @media (hover:none){ .mmenu.tabm .mit{min-height:44px} }
 /* a phone held upright: a sheet that comes up from the bottom, large tiles under the thumb; the page behind dimmed */
@@ -279,7 +295,7 @@ table.res .v{color:var(--c-volt)} table.res .i{color:var(--c-cur)} table.res .pa
 html.dark .menuback{background:rgba(2,4,10,.55)}
 #mainMenu.msheet:not([hidden]) + .menuback{display:block}
 .mmenu.msheet{left:0; right:0; top:auto; bottom:0; width:100%; min-width:0; max-width:none; max-height:94vh; max-height:min(94dvh, calc(100dvh - 24px)); overflow:hidden; padding:0 0 env(safe-area-inset-bottom); border-width:1px 0 0; border-radius:22px 22px 0 0; box-shadow:0 -12px 40px rgba(0,0,0,.3); animation:msup .2s ease-out; transition:transform .16s ease-out}
-html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
+html.dark .mmenu.msheet{background:var(--raise); border-color:var(--raise-line)}
 @keyframes msup{from{transform:translateY(40%); opacity:.3} to{transform:none; opacity:1}}
 @media (prefers-reduced-motion:reduce){ .mmenu.msheet{animation:none; transition:none} }
 .msheet .msgrab{flex:none; align-self:center; width:40px; height:4px; border-radius:2px; background:var(--border); margin:7px 0 0; touch-action:none}
@@ -288,7 +304,7 @@ html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
 .msheet .mslangs button{min-width:50px; min-height:40px; padding:0 10px; border-radius:0; justify-content:center; font-weight:600}
 .msheet .mslangs button + button{border-left:1px solid var(--border)}
 @media (max-width:359px){ .msheet .mshead{gap:5px; padding-left:8px; padding-right:8px} .msheet .mslangs button{min-width:42px; padding:0 6px} }
-.msheet .mslangs button.on{background:var(--accent); color:var(--accent-fg)}
+.msheet .mslangs button.on{background:var(--fill); color:var(--fill-fg)}
 .msheet .msth, .msheet .msx{min-width:44px; min-height:40px; padding:0; border:1px solid var(--border); border-radius:11px; justify-content:center}
 .msheet .msx{margin-left:auto; font-size:16px; color:var(--muted)}
 .msheet .msbody{flex:1 1 auto; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; display:flex; flex-direction:column; gap:7px; padding:1px 12px 10px}
@@ -308,7 +324,7 @@ html.dark .mmenu.msheet{background:#182036; border-color:#46557f}
 .msheet .msw{width:44px; height:26px; border-radius:13px}
 .msheet .msw::after{top:3px; left:3px; width:20px; height:20px}
 .msheet .mit.tgon .msw::after{left:21px}
-@media (hover:none){ .mmenu .mit:hover{background:transparent} .msheet .mtile:hover, .msheet .mgroup .mit:hover{background:var(--card)} .msheet .mtile.on:hover{background:color-mix(in srgb, var(--accent) 14%, var(--card))} .msheet .mslangs button.on:hover{background:var(--accent)} }
+@media (hover:none){ .mmenu .mit:hover{background:transparent} .msheet .mtile:hover, .msheet .mgroup .mit:hover{background:var(--card)} .msheet .mtile.on:hover{background:color-mix(in srgb, var(--accent) 14%, var(--card))} .msheet .mslangs button.on:hover{background:var(--fill)} }
 /* the header: where the plots stand, whether the panel shows. Each button is a small picture of the window; the part it
    stands for is a patch of its colour, full when it shows, pale when it is put away. */
 .layctl{flex:none; display:inline-flex; gap:4px}
@@ -355,7 +371,7 @@ kbd{display:inline-block; min-width:24px; padding:2px 7px; border:1px solid var(
 .ex-nav{display:flex; flex-direction:column; gap:3px; overflow:auto; min-height:0; padding-right:12px; border-right:1px solid var(--border)}
 .ex-nav button{display:flex; align-items:center; gap:9px; text-align:left; border:0; background:transparent; color:var(--fg); border-radius:10px; padding:8px 10px; font:inherit; font-size:14px; cursor:pointer; min-height:38px}
 .ex-nav button:hover{background:var(--btn-hover)}
-.ex-nav button.on{background:var(--accent); color:var(--accent-fg); font-weight:650}
+.ex-nav button.on{background:var(--fill); color:var(--fill-fg); font-weight:650}
 .ex-ico{flex:none; width:22px; text-align:center; font-size:16px; line-height:1}
 .ex-lbl{flex:1; min-width:0}
 .ex-n{flex:none; font-size:12px; color:var(--muted); background:var(--panel); border-radius:999px; padding:1px 7px; font-variant-numeric:tabular-nums}
@@ -408,7 +424,7 @@ html.layout-mobile .app-header{flex-wrap:nowrap; position:relative; z-index:45}
 html.layout-mobile .app-header > button{flex:none}
 html.layout-mobile .app-header > .hset, html.layout-mobile .app-header > #examplesBtn, html.layout-mobile .app-header > #clearBtn, html.layout-mobile .app-header > .layctl{display:none}
 .app-header #menuBtn svg{width:21px; height:21px; stroke-width:2}
-.app-header #menuBtn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.app-header #menuBtn.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 /* the tabs with a finger: no mouse, no tooltip, so the name is never cut there. It takes the width it needs, and a
    second line past the width of the strip */
 @media (hover:none), (max-width:820px){
@@ -439,8 +455,8 @@ html.layout-mobile .palette.own{scrollbar-width:none; padding-bottom:18px} html.
 .sbar{position:absolute; bottom:4px; height:10px; border-radius:5px; background:var(--scroll-track); touch-action:none; cursor:pointer}
 .sbar::before{content:''; position:absolute; inset:-4px 0}                        /* (easier to catch than to see) */
 .sbar i{position:absolute; top:0; height:100%; border-radius:5px; background:var(--muted); cursor:grab}
-.sbar.drag i{background:var(--accent); cursor:grabbing}
-@media (hover:hover){ .sbar:hover i{background:var(--accent)} }
+.sbar.drag i{background:var(--fill); cursor:grabbing}
+@media (hover:hover){ .sbar:hover i{background:var(--fill)} }
 @media (pointer:coarse){ html.layout-mobile .palette.own{padding-bottom:13px} .sbar{height:6px} }
 .pal-wrap.off .sbar{display:none}
 /* the same up and down, for whatever scrolls (js/sbar.js): wide, with contrast, there as long as something is out
@@ -450,7 +466,7 @@ html.layout-mobile .palette.own{scrollbar-width:none; padding-bottom:18px} html.
 .sbar.v{bottom:auto; width:11px; border-radius:6px; z-index:7; box-shadow:inset 0 0 0 1px var(--border)}
 .sbar.v::before{inset:0 0 0 -7px}                                              /* (wider to catch, towards the inside only: nothing sticks out of the page) */
 .sbar.v i{left:0; width:100%; border-radius:6px; background:var(--scroll-thumb)}
-.sbar.v.drag i{background:var(--accent)}
+.sbar.v.drag i{background:var(--fill)}
 @media (pointer:coarse){ .sbar.v{width:6px} }
 .sw-legend.has-v, .sw-plots.has-v, .sw-eq.has-v, .q-list.has-v, .ex-pane.has-v, .rd-list.has-v{padding-right:16px}
 .plot-dock > .monitor.has-v{padding-right:18px}
@@ -535,6 +551,11 @@ html.layout-mobile .field input[type=text], html.layout-mobile .field select{fon
 .modal .field{grid-template-columns:minmax(0,1fr) minmax(150px, 300px)}
 /* Settings: one grid for all the rows, the column of the controls as wide as the longest choice of its
    drop-downs needs (up to about half the window), so that they are not cut short when there is room */
+/* the theme, each choice shown by a picture (the same window as in Bloquitos) */
+.setg h4{margin:0 0 7px; font-size:14px; font-weight:600} .setopts{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px}
+.setopt{display:flex; flex-direction:column; align-items:center; gap:7px; min-width:0; padding:8px 6px; border:2px solid var(--border); border-radius:11px; background:var(--btn); color:var(--fg); font:inherit; font-size:13px; line-height:1.25; text-align:center; cursor:pointer}
+.setopt:hover{border-color:var(--accent)} .setopt.on{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 20%, var(--btn)); font-weight:700}
+.setopt svg{display:block; stroke:none; width:100%; max-width:120px; height:54px}
 .set-form{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 16px; align-items:center}
 .set-form > .field{display:contents}
 .set-form > :not(.field){grid-column:1 / -1}
@@ -626,9 +647,9 @@ html.dark{--selbar-bg:#3d6fe0; --selbar-border:#5b88f0; --selbar-shadow:0 8px 26
 .spring{position:relative; height:40px; touch-action:none; cursor:ew-resize; user-select:none; -webkit-user-select:none; outline:none; border-radius:10px}
 .spring:focus-visible{box-shadow:0 0 0 2px var(--accent)}
 .spring .sp-trk{position:absolute; left:14px; right:14px; top:50%; height:6px; margin-top:-3px; border-radius:3px; background:var(--border)}
-.spring .sp-fill{position:absolute; top:50%; height:6px; margin-top:-3px; border-radius:3px; background:var(--accent)}
+.spring .sp-fill{position:absolute; top:50%; height:6px; margin-top:-3px; border-radius:3px; background:var(--fill)}
 .spring .sp-mid{position:absolute; left:50%; top:50%; width:2px; height:18px; margin:-9px 0 0 -1px; border-radius:1px; background:var(--muted)}
-.spring .sp-knob{position:absolute; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; background:var(--accent); border:2px solid var(--panel); box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.spring .sp-knob{position:absolute; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; background:var(--fill); border:2px solid var(--panel); box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .qslider .spring{height:38px; margin-top:0}
 @media (pointer:coarse){ .spring{height:48px} }
 .mon2{left:calc(min(380px, 100% - 80px) + 16px)}
@@ -723,7 +744,7 @@ html.layout-mobile .mon2{left:6px; top:auto; bottom:6px}
 .quiz-head .quiz-x{padding:2px 10px; min-height:28px}
 .quiz-pos{font-size:13px; color:var(--muted)}
 .quiz-bar{height:6px; border-radius:3px; background:var(--border); overflow:hidden}
-.quiz-bar span{display:block; height:100%; background:var(--accent); transition:width .3s}
+.quiz-bar span{display:block; height:100%; background:var(--fill); transition:width .3s}
 .quiz-text{font-size:15px; line-height:1.55}
 .quiz-choices{display:flex; flex-direction:column; gap:6px}
 .quiz-choices .btn{justify-content:flex-start; text-align:left; min-height:42px; font-size:15px}
@@ -775,7 +796,7 @@ html.layout-mobile .monitor.swmon{left:6px; right:6px; width:auto; top:auto; bot
 .sw-lab{color:var(--muted)}
 .sw-ask{color:var(--accent); font-weight:600}
 .sw-x .btn{padding:2px 8px; min-height:26px; cursor:pointer}
-.sw-x .btn.on{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
+.sw-x .btn.on{background:var(--fill); color:var(--fill-fg); border-color:var(--accent)}
 .sw-comp{font-weight:700}
 .sw-in, .sw-key{padding:3px 6px; font:inherit; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--fg); min-height:26px}
 .sw-in{width:78px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
@@ -865,10 +886,10 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .sw-views button svg{flex:0 0 auto; width:18px; height:18px}
 .sw-views button span{overflow:hidden; text-overflow:ellipsis}
 .sw-views button:hover{color:var(--fg)}
-.sw-views button.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.sw-views button.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 .sw-ck{flex:0 0 auto; position:relative; width:14px; height:14px; box-sizing:border-box; border:1.5px solid currentColor; border-radius:3px; opacity:.75}
-.sw-views button.on .sw-ck{opacity:1; background:var(--accent-fg); border-color:var(--accent-fg)}
-.sw-views button.on .sw-ck::after{content:''; position:absolute; left:3px; top:0; width:4px; height:8px; border:solid var(--accent); border-width:0 2px 2px 0; transform:rotate(45deg)}
+.sw-views button.on .sw-ck{opacity:1; background:var(--fill-fg); border-color:var(--fill-fg)}
+.sw-views button.on .sw-ck::after{content:''; position:absolute; left:3px; top:0; width:4px; height:8px; border:solid var(--fill); border-width:0 2px 2px 0; transform:rotate(45deg)}
 /* (a phone: one view at a time, the three buttons are one choice) */
 .sw-views.solo{gap:0}
 .sw-views.solo .sw-ck{display:none}
@@ -888,7 +909,7 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .sw-tstrip .seg.sw-units button{padding:1px 9px; min-height:24px; font-size:12px}
 .sw-tstrip .btn{padding:1px 8px; min-height:24px; cursor:pointer}
 .sw-tstrip .btn[hidden]{display:none}
-.sw-tstrip .btn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.sw-tstrip .btn.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 .sw-plots.ts > .sw-t{border-radius:0 0 8px 8px}
 .sw-plots.ts > .sw-t ~ .sw-t{border-radius:8px}
 .sw-legend.sigs{align-items:flex-start; gap:2px 8px}
@@ -954,7 +975,7 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .sw-popt > *, .sw-tri > *{min-width:0; max-width:100%}
 .sw-chk.sw-ref{flex-wrap:wrap; white-space:normal; row-gap:3px}
 .sw-refb{max-width:100%; min-width:0; overflow:hidden; white-space:nowrap}
-.swmenu .btn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.swmenu .btn.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 /* the curves against time of an electrotechnics sheet: read and zoomed with the pointer (zoomOn, js/sweep.js) */
 .swmon.pviews .sw-t .sw-cv{cursor:crosshair}
 .swmon.pviews .sw-t.panning .sw-cv{cursor:grabbing}
@@ -994,11 +1015,11 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .sw-two > span{grid-area:1 / 1; white-space:nowrap}
 .sw-two > span[hidden]{display:block; visibility:hidden}
 .sw-popt .sw-stop:disabled{opacity:.45; cursor:default}
-.sw-popt .sw-spin.on{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
+.sw-popt .sw-spin.on{background:var(--fill); color:var(--fill-fg); border-color:var(--accent)}
 .sw-tri .sw-lab{white-space:nowrap}
 .sw-chip{border:1px solid var(--border); background:var(--card); color:var(--muted); border-radius:6px; font:inherit; font-size:12px; font-weight:600; padding:1px 8px; min-height:24px; cursor:pointer; white-space:nowrap}
 .sw-chip:hover{color:var(--fg)}
-.sw-chip.on{background:var(--accent); color:var(--accent-fg); border-color:var(--accent)}
+.sw-chip.on{background:var(--fill); color:var(--fill-fg); border-color:var(--accent)}
 .sw-chip.src{border-style:dashed}
 .sw-tri .sw-sep{flex:0 0 1px; align-self:stretch; background:var(--border); margin:2px 2px}
 .sw-tri .sw-hint{flex:1 1 100%; color:var(--muted); font-size:12px}
@@ -1027,13 +1048,13 @@ html.layout-mobile .sw-read{font-size:12px; gap:0 7px}
 .eq-others{margin-top:6px; font-style:italic}
 .btn.sw-eqb{font-family:Georgia, 'Times New Roman', serif; font-weight:600}
 .btn.sw-eqb i{font-style:italic}
-.btn.sw-eqb.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.btn.sw-eqb.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 .btn.sw-lvb{display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600}
 .btn.sw-lvb svg{flex:0 0 auto; width:19px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; opacity:.8}
 .btn.sw-lvb svg .lv{stroke-width:2.2; opacity:1}
 .btn.sw-lvb .sw-lvt:empty{display:none}
 @media (max-width:699px), (max-height:559px){ .swmon:not(.pviews) .btn.sw-lvb .sw-lvt{display:none} }
-.btn.sw-lvb.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.btn.sw-lvb.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 .eq-card .eqn + .eqn{margin-top:8px; padding-top:8px; border-top:1px dashed var(--border)}
 .eq-card .eq-f{font-size:14px}
 .eq-card > summary{list-style:none; cursor:pointer; display:flex; align-items:center; gap:6px}
@@ -1073,20 +1094,20 @@ html.layout-mobile .dlg-in{font-size:16px}
 .quiz-nav .btn:only-child{margin-left:auto}
 .quiz-nav .quiz-skip{color:var(--muted)}
 /* the 📌 of an I–V card, pressed while its plot is pinned over the circuit */
-.btn.iv-pin.on{background:var(--accent); border-color:var(--accent); box-shadow:inset 0 1px 3px rgba(0,0,0,.25)}
+.btn.iv-pin.on{background:var(--fill); border-color:var(--accent); box-shadow:inset 0 1px 3px rgba(0,0,0,.25)}
 /* floating plot windows made see-through (◐): the circuit shows behind; full again under the pointer */
 .monitor.ghost{opacity:.42; transition:opacity .15s}
 .monitor.ghost:hover{opacity:.9}
-.mon-head .btn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.mon-head .btn.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 .ivhead > .hint{flex:1; min-width:0}
-.btn.thev-pin.on{background:var(--accent); border-color:var(--accent); box-shadow:inset 0 1px 3px rgba(0,0,0,.25)}
+.btn.thev-pin.on{background:var(--fill); border-color:var(--accent); box-shadow:inset 0 1px 3px rgba(0,0,0,.25)}
 
 /* ===== touch layout: the panel ===== */
 .dock-handle{display:none}
 /* the tabs as a segmented control (not the desktop folder tabs) */
 html.layout-mobile .side .tabs{margin:2px 10px 6px; padding:3px; gap:3px; border:1px solid var(--border); border-radius:12px; background:var(--btn); border-bottom:1px solid var(--border)}
 html.layout-mobile .side .tabs button{border:0; margin:0; border-radius:9px; padding:8px 6px; font-size:13.5px; color:var(--muted); transition:background .15s, color .15s}
-html.layout-mobile .side .tabs button.active{background:var(--accent); color:var(--accent-fg); margin:0; box-shadow:0 1px 3px rgba(0,0,0,.18)}
+html.layout-mobile .side .tabs button.active{background:var(--fill); color:var(--fill-fg); margin:0; box-shadow:0 1px 3px rgba(0,0,0,.18)}
 html.layout-mobile .side .pane{padding:4px 10px 12px}
 
 /* large screen (tablet, laptop, monitor): the panel is docked on the right of the circuit, full height,
@@ -1101,7 +1122,7 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
   html.layout-mobile .side.maxed{width:var(--dock-w)}
   html.layout-mobile .dock-handle{display:flex; align-items:center; justify-content:center; position:absolute; left:-11px; top:0; bottom:0; width:20px; cursor:ew-resize; touch-action:none; z-index:3}
   html.layout-mobile .dock-handle span{width:6px; height:52px; border-radius:3px; background:var(--muted); opacity:.45}
-  html.layout-mobile .dock-handle:hover span, html.layout-mobile .side.dragging .dock-handle span{opacity:.85; background:var(--accent)}
+  html.layout-mobile .dock-handle:hover span, html.layout-mobile .side.dragging .dock-handle span{opacity:.85; background:var(--fill)}
   /* one row at the top of the panel: the tab control and the cross that closes it, as in Bloquitos (its left edge makes it wider) */
   html.layout-mobile .sheet-grip{position:absolute; top:0; right:0; width:0; height:0; min-height:0; padding:0; cursor:default}
   html.layout-mobile .sheet-grip > span, html.layout-mobile .sheet-max, html.layout-mobile .sheet-btn{display:none}
@@ -1140,7 +1161,7 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
 .stage.plots-fixed > .monitor:not(.max) > .rs-h, .stage.plots-fixed > .monitor:not(.max) > .mon-grip{display:none}
 .stage.plots-fixed > .monitor:not(.max) .mon-head{cursor:default; touch-action:auto}
 .plot-dock .mon-head{cursor:default}
-.plot-dock.dragging .dock-handle span{opacity:.85; background:var(--accent)}
+.plot-dock.dragging .dock-handle span{opacity:.85; background:var(--fill)}
 #sheetClose .i-x{display:none}
 /* wide screen: the examples, the languages, the theme and the full screen in the header itself; the names of the
    buttons and of the tools */
@@ -1183,7 +1204,7 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
 .tour-group{padding:12px 10px 4px; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
 .tour-item{display:flex; align-items:center; gap:10px; width:100%; padding:7px 10px; border:0; border-radius:9px; background:transparent; color:var(--fg); font-size:14px; line-height:1.25; text-align:left; cursor:pointer}
 .tour-item:hover{background:var(--btn-hover); filter:none}
-.tour-item.on{background:var(--accent); color:var(--accent-fg)}
+.tour-item.on{background:var(--fill); color:var(--fill-fg)}
 .tour-ico{flex:none; width:22px; text-align:center; font-size:15px; line-height:1}
 .tour-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:12px; padding:14px 16px 14px}
 .tour-stagewrap{flex:1 1 0; min-height:0; min-width:0; overflow:hidden; overflow:clip; display:flex; align-items:center; justify-content:center; padding:10px}
@@ -1204,7 +1225,7 @@ html.dark{--tour-bezel:#4a5c86; --tour-ring:rgba(0,0,0,.5); --tour-halo:rgba(109
 .tour-keys kbd.out{opacity:0; transform:translateY(-8px)}
 @keyframes tkey{from{transform:scale(.6); opacity:0}}
 .tour-prog{position:absolute; left:0; right:0; bottom:0; height:3px; background:rgba(127,127,127,.18); pointer-events:none}
-.tour-prog i{display:block; width:0; height:100%; background:var(--accent)}
+.tour-prog i{display:block; width:0; height:100%; background:var(--fill)}
 .tour-foot{flex:none; display:flex; align-items:center; gap:12px}
 .tour-info{flex:1; min-width:0}
 .tour-info h3{margin:0 0 3px; font-size:16.5px; font-weight:700}
@@ -1213,7 +1234,7 @@ html.dark{--tour-bezel:#4a5c86; --tour-ring:rgba(0,0,0,.5); --tour-halo:rgba(109
 .tour-info p b{color:var(--fg)}
 .tour-nav{flex:none; width:44px; height:44px; display:grid; place-items:center; padding:0; border:1px solid var(--border); border-radius:50%; background:var(--btn); color:var(--fg); cursor:pointer}
 .tour-nav svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.3; stroke-linecap:round; stroke-linejoin:round}
-.tour-next{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.tour-next{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 .tour-pp .i-play{display:none}
 .tour-pp.paused .i-play{display:block}
 .tour-pp.paused .i-pause{display:none}
@@ -1243,7 +1264,7 @@ html.demo .toast{bottom:auto; top:18%}   /* (the captions of the guide go at the
 html.demo .app-header > .hset{display:none !important}
 /* the guide not opened yet: a small pulsing dot on ☰, and on its line in the menu */
 html.tour-new #menuBtn{position:relative}
-html.tour-new #menuBtn::after, html.tour-new .mmenu [data-act=tour]::after{content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--paper); animation:tnew 1.8s ease-in-out infinite; flex:none}
+html.tour-new #menuBtn::after, html.tour-new .mmenu [data-act=tour]::after{content:""; width:9px; height:9px; border-radius:50%; background:var(--fill); box-shadow:0 0 0 2px var(--paper); animation:tnew 1.8s ease-in-out infinite; flex:none}
 html.tour-new #menuBtn::after{position:absolute; top:3px; right:3px}
 html.tour-new .mmenu .mtile{position:relative}
 html.tour-new .mmenu .mtile[data-act=tour]::after{position:absolute; top:8px; right:10px}
@@ -1262,7 +1283,7 @@ html.tour-new .mmenu .mtile[data-act=tour]::after{position:absolute; top:8px; ri
 .kp-disp{display:flex; align-items:baseline; justify-content:flex-end; gap:8px; padding:8px 12px; min-height:52px; border:1px solid var(--border); border-radius:12px; background:var(--paper);
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; transition:border-color .15s, box-shadow .15s}
 .kp-val{font-size:26px; font-weight:600; color:var(--fg); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.kp-val:not(.fresh)::after{content:""; display:inline-block; width:2px; height:.95em; margin-left:2px; vertical-align:-0.1em; background:var(--accent); animation:kpcaret 1s steps(1) infinite}
+.kp-val:not(.fresh)::after{content:""; display:inline-block; width:2px; height:.95em; margin-left:2px; vertical-align:-0.1em; background:var(--fill); animation:kpcaret 1s steps(1) infinite}
 .kp-val.fresh{color:var(--muted)}
 @keyframes kpcaret{50%{opacity:0}}
 .kp-unit{font-size:17px; color:var(--accent); font-weight:600; min-width:1ch}
@@ -1278,16 +1299,16 @@ html.tour-new .mmenu .mtile[data-act=tour]::after{position:absolute; top:8px; ri
 .kp-k:active{background:var(--btn-hover); transform:scale(.96)}
 .kp-k.fn{background:var(--card); color:var(--muted); font-size:19px}
 .kp-k.wide{grid-column:span 2}
-.kp-k.ok{background:var(--accent); border-color:var(--accent); color:var(--accent-fg); font-size:17px; font-weight:700}
+.kp-k.ok{background:var(--fill); border-color:var(--accent); color:var(--fill-fg); font-size:17px; font-weight:700}
 .kp-k.unit{font-size:16px; font-weight:600; min-height:46px; color:var(--accent); background:var(--card)}
 .kp-k.unit.on{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
 .kp-gap{display:block}
-@media (hover:hover) and (pointer:fine){ .kp-k:hover{background:var(--btn-hover)} .kp-k.ok:hover{filter:brightness(1.08); background:var(--accent)} }
+@media (hover:hover) and (pointer:fine){ .kp-k:hover{background:var(--btn-hover)} .kp-k.ok:hover{filter:brightness(1.08); background:var(--fill)} }
 /* the value of a quick slider: a click (mouse) types it in place, a tap (touch) opens the keypad */
 /* it looks like a field that can be typed in: a box with a small pencil, always (also on touch, no hover) */
 .qs-head .qs-val{display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:var(--paper); color:inherit; font-weight:700; font-size:14px;
   padding:3px 8px 3px 7px; border-radius:8px; cursor:text; min-height:28px; box-shadow:inset 0 1px 2px rgba(20,30,60,.08); transition:border-color .15s, box-shadow .15s}
-.qs-head .qs-val::before{content:''; flex:none; width:13px; height:13px; background:var(--accent); opacity:.85;
+.qs-head .qs-val::before{content:''; flex:none; width:13px; height:13px; background:var(--fill); opacity:.85;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='m13.5 6.5 4 4'/%3E%3C/svg%3E") center / contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='m13.5 6.5 4 4'/%3E%3C/svg%3E") center / contain no-repeat}
 .qs-head .qs-val:hover, .qs-head .qs-val:focus-visible{border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); outline:none}
@@ -1356,7 +1377,7 @@ body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [da
 .dtab.romtab th{width:34%}
 .romcard .seg{display:inline-flex; gap:2px; padding:2px; border:1px solid var(--border); border-radius:999px; margin-bottom:8px}
 .romcard .seg button{border:0; background:none; font:inherit; font-size:13px; color:var(--muted); cursor:pointer; padding:3px 12px; border-radius:999px; min-height:26px}
-.romcard .seg button.on{background:var(--accent); color:var(--accent-fg)}
+.romcard .seg button.on{background:var(--fill); color:var(--fill-fg)}
 .bitrow{display:flex; gap:4px; flex-wrap:wrap; margin:2px 0 8px}
 .bitrow .bit{width:30px; height:32px; border:1px solid var(--border); border-radius:7px; background:var(--btn); color:var(--fg); font:600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; cursor:pointer}
 .bitrow .bit.on{background:color-mix(in srgb, var(--d-hi) 30%, var(--btn)); border-color:var(--d-hi)}
@@ -1371,7 +1392,7 @@ body.digital #viewbar [data-show], body.digital #simMode, body.digital .tabs [da
 .pal-kind button{display:flex; align-items:center; justify-content:flex-start; gap:4px; flex:none; min-width:0; min-height:19px; padding:1px 7px; border:0; border-radius:7px; line-height:1.15; background:transparent; color:var(--muted); font-size:10.5px; font-weight:600; cursor:pointer; white-space:nowrap; touch-action:pan-x}
 .pal-kind button svg{display:none; width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .pal-kind button:hover{background:var(--btn-hover)}
-.pal-kind button.active{background:var(--accent); color:var(--accent-fg)}
+.pal-kind button.active{background:var(--fill); color:var(--fill-fg)}
 .pal-kind .kl{display:none}
 @media (min-width:1100px) and (min-height:521px){
   .pal-kind button{font-size:11.5px}
@@ -1393,7 +1414,7 @@ table.pwph td.v{color:var(--c-volt)} table.pwph td.i{color:var(--c-cur)}
 /* the screen of the analyser: its tabs, its channels */
 .ancard .seg{display:inline-flex; flex-wrap:wrap; gap:2px; padding:2px; border:1px solid var(--border); border-radius:14px; margin:6px 0 4px}
 .ancard .seg button{border:0; background:none; font:inherit; font-size:12.5px; color:var(--muted); cursor:pointer; padding:3px 10px; border-radius:999px; min-height:26px}
-.ancard .seg button.on{background:var(--accent); color:var(--accent-fg)}
+.ancard .seg button.on{background:var(--fill); color:var(--fill-fg)}
 .ancard .issue{margin:4px 0}
 .ancard .tri-box{max-width:320px}
 
@@ -1455,14 +1476,14 @@ html.demo #aiBtn{display:none}
 .modal.ai-modal{width:min(480px, 100%); border-radius:20px; background:var(--paper); box-shadow:0 18px 60px rgba(10,16,40,.35); gap:8px}
 .modal.ai-modal.rd-modal{width:min(560px, 100%)}
 html.dark .modal-backdrop.ai-back{background:rgba(2,4,10,.55)}
-html.dark .modal.ai-modal{background:#182036; border-color:#46557f; box-shadow:0 0 0 1px rgba(125,150,220,.16), 0 22px 70px rgba(0,0,0,.65)}
+html.dark .modal.ai-modal{background:var(--raise); border-color:var(--raise-line); box-shadow:0 0 0 1px var(--raise-glow), 0 22px 70px rgba(0,0,0,.65)}
 .modal.ai-modal .modal-header h3{display:flex; align-items:center; gap:9px; min-width:0; font-size:18px; line-height:1.25}
 .modal.ai-modal .modal-body{gap:0}
 .ai-sub, .ai-muted{color:var(--muted); font-size:14px; line-height:1.4; margin:0 2px 12px}
 .ai-stp{display:flex; gap:12px; padding:13px 0 4px; border-top:1px solid var(--border)}
-html.dark .ai-stp{border-top-color:#36436a}
+html.dark .ai-stp{border-top-color:var(--raise-rule)}
 .ai-stp .ai-n{flex:none; width:28px; height:28px; border-radius:50%; background:color-mix(in srgb, var(--accent) 16%, var(--paper)); color:var(--accent); font-weight:800; display:flex; align-items:center; justify-content:center; font-size:15px}
-.ai-stp.now .ai-n{background:var(--accent); color:var(--accent-fg)}
+.ai-stp.now .ai-n{background:var(--fill); color:var(--fill-fg)}
 .ai-stp.done .ai-n{background:color-mix(in srgb, #1f9d57 18%, var(--paper)); color:#178347}
 html.dark .ai-stp.done .ai-n{color:#5fd393}
 .ai-stp .ai-bd{flex:1 1 auto; min-width:0}
@@ -1473,19 +1494,19 @@ html.dark .ai-stp p.ai-ok{color:#5fd393}
 .ai-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:9px}
 /* (side by side where both fit, one under the other where not: nothing here depends on a text just fitting) */
 .ai-row .btn{flex:1 1 auto; justify-content:center; min-height:42px; border-radius:12px; font-weight:600; font-size:14.5px; padding:7px 10px; white-space:nowrap; background:var(--btn)}
-.ai-row .btn.primary{background:var(--accent)}
+.ai-row .btn.primary{background:var(--fill)}
 .ai-row .btn:disabled{opacity:.5; cursor:default}
 .ai-row .btn.did{background:color-mix(in srgb, #1f9d57 16%, var(--paper)); border-color:color-mix(in srgb, #1f9d57 45%, var(--border)); color:#178347}
 html.dark .ai-row .btn.did{color:#5fd393}
 .ai-stp p.ai-short{display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:13px}
 .ai-short a{border:1px solid var(--border); background:var(--btn); border-radius:999px; padding:5px 11px; font-size:13.5px; font-weight:600; color:var(--fg); text-decoration:none}
-html.dark .ai-short a{border-color:#46557f}
+html.dark .ai-short a{border-color:var(--raise-line)}
 .ai-short a::after{content:' ↗'; color:var(--muted); font-weight:400}
 .ai-box{width:100%; min-height:110px; resize:vertical; border:1px solid var(--border); border-radius:12px; background:var(--bg); color:var(--fg); padding:9px 10px; font:13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; caret-color:auto; -webkit-user-select:text; user-select:text}
-html.dark .ai-box{border-color:#46557f}
+html.dark .ai-box{border-color:var(--raise-line)}
 .ai-end{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:12px}
 .ai-end .btn{min-height:40px; padding:7px 14px; border-radius:11px; font-size:14.5px; background:var(--btn)}
-.ai-end .btn.primary{background:var(--accent)}
+.ai-end .btn.primary{background:var(--fill)}
 .rd-list{margin:0; padding-left:20px; max-height:46vh; overflow:auto}
 .rd-list li{margin:5px 0; overflow-wrap:anywhere}
 @media (max-width:640px) and (orientation:portrait){
@@ -1533,7 +1554,7 @@ body.cur-dragging, body.cur-dragging *, .sw-pane.cur-near, .sw-pane.cur-near can
 #mbox .mhead{display:flex; align-items:center; gap:10px} #mbox h2{margin:0; font-size:18px; flex:1}
 #mbox .muted{color:var(--muted); font-size:13.5px}
 #mbox .mrow2, #mbox .btnrow{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:14px}
-#mbox .btn.pri{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+#mbox .btn.pri{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 #mbox .hbtn{border:1px solid var(--border); background:var(--card); color:var(--fg); border-radius:9px; min-height:34px; padding:4px 10px; font:inherit; font-size:14px; cursor:pointer}
 #mbox .hbtn.ico{min-width:34px; padding:4px 7px}
 
@@ -1543,7 +1564,7 @@ body.cur-dragging, body.cur-dragging *, .sw-pane.cur-near, .sw-pane.cur-near can
 html.layout-mobile .app{gap:0; padding:0}
 .app > .panel, html.layout-mobile .pal-wrap, html.layout-mobile .palette{border:0; border-radius:0; box-shadow:none}
 html.layout-mobile .app-header{border-bottom:1px solid var(--border); padding:6px 10px; padding-left:max(10px, env(safe-area-inset-left)); padding-right:max(10px, env(safe-area-inset-right))}
-html.layout-mobile .app-header .ctab{color:var(--muted); font-size:13.5px} html.layout-mobile .app-header .ctab.on{color:var(--accent-fg)}
+html.layout-mobile .app-header .ctab{color:var(--muted); font-size:13.5px} html.layout-mobile .app-header .ctab.on{color:var(--fill-fg)}
 .app-header button, .app-header .seg{border-radius:9px} .app-header button:not(.on):not(.active), .app-header .seg, .app-header .layctl button:not(.on){background:var(--btn)} .app-header .ctab-x, .app-header .ctab-add{background:transparent !important}
 /* the tabs of the panel: one box cut in cells */
 html.layout-mobile .side .tabs{padding:0; gap:0; border-radius:10px; overflow:hidden; overflow-x:auto}
