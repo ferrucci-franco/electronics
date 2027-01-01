@@ -893,7 +893,7 @@
   function tdelaySim(b, cx) {
     const i = cx.inp(0), o = cx.outp(0), y = cx.y, tau = cx.P('tau'), y0 = cx.P('y0');
     if (!(tau >= 0)) { cx.err('positive0', [], 'tau'); return { out: () => {} }; }
-    if (tau === 0) return { direct: true, out: () => { y[o] = y[i]; }, dif: (k, Dd) => Dd(0) };
+    if (tau === 0) return { direct: true, rng: [cx.u(0)], out: () => { y[o] = y[i]; }, dif: (k, Dd) => Dd(0) };      // (a wire)
     if (cx.tEnd / tau > 200000) { cx.err('tdsmall', [], 'tau'); return { out: () => {} }; }
     cx.hcap(tau);
     // An input that depends on the time alone is not kept but computed again τ earlier. Any other is kept with its slope on both sides of
@@ -927,7 +927,8 @@
         if (!ok) {
           const vm = look.at(P.q, m), tol = look.atol + look.rtol * vmax;
           if (Math.abs(vm) > vmax) vmax = Math.abs(vm);
-          ok = Math.abs(vm - ((vp + vq) / 2 + w / 8 * (sp - sq))) <= tol;
+          // (at the middle, and at a point beside it: an error that changes sign there, as that of a sine around one of its zeros, is nothing at the middle)
+          ok = Math.abs(vm - ((vp + vq) / 2 + w / 8 * (sp - sq))) <= tol && Math.abs(look.at(P.q, p + 0.276 * w) - (0.813521152 * vp + 0.186478848 * vq + w * (0.144672576 * sp - 0.055151424 * sq))) <= tol;
           if (ok) { const R = look.range(P.q, p, q), lo = Math.min(vp, vm, vq), hi = Math.max(vp, vm, vq), e = 0.35 * (hi - lo) + tol * Math.max(30, 0.1 * cx.tEnd / w); ok = R[0] >= lo - e && R[1] <= hi + e; }
           if (!ok) { if (--work < 0 && ++tired === 5) look.warn(b.id); todo.push([m, vm, slope(m)]); continue; }
         }

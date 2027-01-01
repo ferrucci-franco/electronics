@@ -1112,6 +1112,24 @@ mirar en puntos. La integral de la derivada de un escalón suave daba 0 en vez d
 - **Potencia de exponente no entero**: su base tiene el mismo borde que una raíz.
 - Medio millón de intentos para menos de una milésima de lo que falta → `toomany` enseguida, y no un minuto después.
 
+**Cuarta auditoría, del mismo día** **[F]** (misma IA, sobre f2424bf). De sus 129 casos nuevos, 12 quedaban fuera; se reprodujeron
+iguales y hoy quedan 2, que no son un fallo (abajo). Pruebas 19 de `tests/solver.test.js`.
+- **Retardo puro con τ = 0.** Devolvía la entrada sin su rango, y un pulso o cientos de cruces detrás de él se perdían sin aviso. Un bloque
+  que en algún ajuste deja pasar su entrada es un cable: la prueba 19 compara todos ellos con un cable; agregar ahí los nuevos.
+- **Historia de un retardo.** El cúbico entre dos puntos se probaba solo en el medio, donde el error de una curva impar se anula (0,7 % en
+  una sinusoide de 1 kHz). Se prueba también en 0,276 del tramo, donde ese error es máximo. Costo medido: nada con una fuente temporal;
+  15 % con un retardo de un estado; 50 % en el caso peor visto, 20 retardos en lazo (0,14 s → 0,21 s de cálculo).
+- **Derivada de u⁰**: 0 en todas partes, también en u = 0 (daba NaN).
+- **Lazos.** Donde el residuo no cambia alrededor del punto de partida se busca un cambio de signo más lejos (`beyond`) antes de decir que no
+  hay solución única: `y = min(y + 1, 5)` da 5, `y = 1 + 0,999999999999·y` da 10¹² con el aviso de ganancia casi 1. El mensaje de error
+  dice ahora que el lazo también puede estar demasiado cerca de ese caso. Al revés, un residuo que se apaga sin llegar a cero
+  (`y = √(1 + y²)`, sin solución) daba un número grande cualquiera: ahora es un error.
+- **Encontrado con esquemas al azar, no por la auditoría:** integral → ganancia (o suma) → derivador exacto → zona muerta, saturación u otro
+  bloque con umbral cortaba la simulación con un error interno, cuando esa derivada depende solo del tiempo. La derivada leía también los
+  operandos que no usa (`needs` en ranges.js).
+- **Sin cambio:** la integral de la derivada de un arcotangente de 20 µs tiene un error de 1,4·10⁻⁵ con la tolerancia normal, y baja con
+  ella (8·10⁻⁸ con 10⁻⁸): es la precisión pedida, el umbral de 10⁻⁵ es de la auditoría.
+
 ### 11.3 Tiempo discreto **[F]**
 
 > **Hecho el 24/12/2026 (pedido de Franco), con un cambio respecto de lo previsto abajo: un solo Ts para todo

@@ -1,4 +1,4 @@
-/* What two audits of the solver found on 1 January 2027 (sections 1 to 9: the first; 10 to 15: the second; docs/CAHIER_BLOQUITOS.md, §11.2), and around each fault the
+/* What four audits of the solver found on 1 January 2027 (sections 1 to 9: the first; 10 to 15: the second; 18: the third; 19: the fourth; docs/CAHIER_BLOQUITOS.md, §11.2), and around each fault the
  * cases next to it: results that were wrong and given as good. Every expected value is exact, known without the
  * solver.  Run: node tests/solver.test.js */
 'use strict';
@@ -284,6 +284,41 @@ const FROM = {
   { const r = ramp(), a = fn('(u-0.5)^3'), q = run([r, a], [W(r, a)]); ok('a whole power has none', q.good && Math.abs(q.end(a) - 0.125) < 1e-15, q.code); }
   // a loop whose solution is 0 and not ±10⁻¹⁷: a threshold at 0 does not see it cross
   { const s = F('-1 - t'), m = B('minmax', { op: 'max' }), g = fn('-1*u'), z = K(1), i = I({ reset: true, rv: 'x+1' }), q = run([s, m, g, z, i], [W(g, m), W(s, m, 1), W(m, g), W(z, i), W(m, i, 1)]); ok('a loop that stays at 0', q.good && Math.abs(q.x(i) - 1) < 1e-12 && q.r.events.length === 0, q.good ? [q.x(i), q.r.events.length] : q.code); }
+}
+// ---- 19. fourth audit: a block that only passes its input on is a wire; a delayed curve; the slope of what depends on the time alone; loops next to having no solution
+{
+  const ramp = () => B('src', { kind: 'rampe', t0: '0', v0: '0', slope: '1' }), dv = () => B('deriv', { mode: 'exact' }), dl = (tau) => B('tdelay', { tau: String(tau) }), I = (p) => B('integ', p || {});
+  // (a block added to the library that lets its input through unchanged in some setting belongs in this list)
+  const PASS = {
+    'a wire': null, 'a gain of 1': () => B('gain', { k: '1' }), 'a delay of 0': () => dl(0), 'f(u) = u': () => fn('u'), 'a limit not reached': () => B('sat', { hi: '5', sym: true }),
+    'a dead zone of 0 to 0, or nearly': () => B('dz', { hi: '1e-300', sym: true }), 'a transfer function 1/1': () => B('tf', { num: '1', den: '1' }), 'an identity table': () => B('table', { pts: '-9, -9; 9, 9' }),
+    'an « If / Else » that gives its input': () => B('ifelse', { n: '1', m: '1', c1: 'u > 99', y1: '0', els: 'u' }), '|u|': () => B('abs', {}), 'a sum of one': () => B('sum', { signs: '+' }),
+    'a rate limit not reached': () => B('rate', { up: '9', dn: '9' }), 'a backlash of 0': () => B('play', { gap: '0' }),
+  };
+  for (const method of ['auto', 'radau']) for (const [name, mk] of Object.entries(PASS)) {
+    const mk2 = (f) => { const r = ramp(), p = mk && mk(), g = fn(f); return [[r, ...(p ? [p] : []), g], p ? [W(r, p), W(p, g)] : [W(r, g)], g]; };
+    { const [b, w, g] = mk2('exp(-((u-0.34715)/2e-5)^2)'), i = I(), q = run([...b, i], [...w, W(g, i)], { method }); near(`a pulse behind ${name}, ${method}`, q.good ? q.x(i) : NaN, Math.sqrt(Math.PI) * 2e-5, 1e-8); }
+    { const [b, w, g] = mk2('sin(2*pi*400*u-pi/2)'), z = K(0), i = I({ reset: true, rv: 'x+1' }), q = run([...b, z, i], [...w, W(z, i), W(g, i, 1)], { method }); ok(`400 crossings behind ${name}, ${method}`, q.good && q.x(i) === 400, q.good ? q.x(i) : q.code); }
+  }
+  // the history of a delay between two points far apart: the cubic is right at the middle by symmetry, and wrong beside it
+  for (const method of ['auto', 'radau']) for (const [freq, phi, tau] of [[1000, 'pi/2', 0.12345], [1000, '0', 0.12345], [500, '0.3', 0.1111]]) {
+    const o = K(1), x = I(), g = fn(`sin(2*pi*${freq}*u+${phi})`), d = dl(tau), q = run([o, x, g, d], [W(o, x), W(x, g), W(g, d)], { method }), ph = phi === 'pi/2' ? Math.PI / 2 : +phi;
+    let e = q.good ? 0 : NaN; if (q.good) { const Y = q.sig(d); q.r.t.forEach((t, j) => { if (t > tau + 1e-9) e = Math.max(e, Math.abs(Y[j] - Math.sin(2 * Math.PI * freq * (t - tau) + ph))); }); }
+    ok(`${freq} Hz of a state, phase ${phi}, delayed by ${tau}, ${method}: right to 10⁻⁶`, e < 1e-6, e);
+  }
+  // d/dt of a signal made of a state, when that slope depends on the time alone: a dead zone asked for it at other instants, and the run broke off
+  for (const [f, want] of [['2*u', (t) => 2 * Math.cos(9 * t)], ['u+t', (t) => Math.cos(9 * t) + 1], ['-u/4', (t) => -Math.cos(9 * t) / 4], ['mod(u,5)', (t) => Math.cos(9 * t)], ['sin(u)', (t) => Math.cos(9 * t) * Math.cos(Math.sin(9 * t) / 9)]]) {
+    const s = F('cos(9*t)'), x = I(), g = fn(f), d = dv(), z = B('dz', { hi: '0.1', sym: true }), i = I(); let q; try { q = run([s, x, g, d, z, i], [W(s, x), W(x, g), W(g, d), W(d, z), W(z, i)]); } catch (e) { q = { code: String(e) }; }
+    let e = q.good ? 0 : NaN; if (q.good) { const Y = q.sig(z); q.r.t.forEach((t, j) => { const v = want(t); e = Math.max(e, Math.abs(Y[j] - (v > 0.1 ? v - 0.1 : v < -0.1 ? v + 0.1 : 0))); }); }
+    ok(`d/dt of ${f}, u the integral of cos 9t, in a dead zone`, e < 1e-8, q.good ? e : q.code);
+  }
+  // u⁰ is 1, at u = 0 too: its slope is 0
+  for (const f of ['(u-0.5)^0', '(u-0.5)^(2-2)']) { const r = ramp(), g = fn(f), d = dv(), q = run([r, g, d], [W(r, g), W(g, d)]); ok(`d/dt of ${f} is 0 everywhere`, q.good && q.sig(d).every((v) => v === 0), q.code); }
+  // loops: a solution far from a place where nothing changes; one that only seems to be there
+  for (const [f, want] of [['min(u+1,5)', 5], ['max(u-1,-5)', -5], ['min(u+1,5e6)', 5e6]]) { const y = fn(f), q = run([y], [W(y, y)]); ok(`y = ${f}: ${want}`, q.good && Math.abs(q.end(y) - want) < 1e-9 * Math.abs(want) && !q.r.warnings.length, q.good ? q.end(y) : q.code); }
+  { const a = fn('min(u1+1,5+0.1*u2)', 2), b = fn('0.5*u1+0.2*u2', 2), q = run([a, b], [W(a, a), W(b, a, 1), W(a, b), W(b, b, 1)]); near('the same with two unknowns', q.good ? q.end(a) : NaN, 16 / 3, 1e-9); }
+  { const y = fn('1+0.999999999999*u'), q = run([y], [W(y, y)]); ok('a gain within 10⁻¹² of 1: a value, and the warning', q.good && Math.abs(q.end(y) / 1e12 - 1) < 1e-3 && q.r.warnings.some((w) => w.code === 'algsens'), q.good ? [q.end(y), q.r.warnings] : q.code); }
+  for (const f of ['u+1', 'sqrt(1+u^2)', 'u+1/(1+abs(u))', 'u+1/(1+u^2)^0.25', 'u+exp(-u)', 'abs(u)+exp(-abs(u))']) { const y = fn(f), q = run([y], [W(y, y)]); ok(`y = ${f} has no solution: none is given`, q.code === 'algsing' || q.code === 'algconv', q.good ? q.end(y) : q.code); }
 }
 console.log(fails ? fails + ' FAILED of ' + count : 'solver: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

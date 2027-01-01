@@ -181,7 +181,7 @@
   // Each rule: the partial derivative for each operand, given the values x and y of the operands and v of the result.
   const RULE = {
     neg: [() => -1], '+': [() => 1, () => 1], '-': [() => 1, () => -1], '*': [(x, y) => y, (x) => x], '/': [(x, y) => 1 / y, (x, y, v) => -v / y],
-    '^': [(x, y) => y * Math.pow(x, y - 1), (x, y, v) => v * Math.log(x)],
+    '^': [(x, y) => (y === 0 ? 0 : y * Math.pow(x, y - 1)), (x, y, v) => (v === 0 ? 0 : v * Math.log(x))],
     sqrt: [(x, y, v) => 0.5 / v], abs: [(x) => Math.sign(x)], exp: [(x, y, v) => v], log: [(x) => 1 / x], ln: [(x) => 1 / x], log10: [(x) => 1 / (x * Math.LN10)],
     sin: [(x) => Math.cos(x)], cos: [(x) => -Math.sin(x)], tan: [(x, y, v) => 1 + v * v], asin: [(x) => 1 / Math.sqrt(1 - x * x)], acos: [(x) => -1 / Math.sqrt(1 - x * x)],
     atan: [(x) => 1 / (1 + x * x)], atan2: [(x, y) => y / (x * x + y * y), (x, y) => -x / (x * x + y * y)],
@@ -196,8 +196,12 @@
     const R = RULE[op], D = parts.map((p) => { if (!p.dd) throw { code: 'dernot' }; return p.dd(); });
     if (!R || D.every((d) => !d)) return null;
     const [a, b] = parts, [da, db] = D, ra = R[0], rb = R[1];
+    if (op === '^' && b.k === 0) return null;                               // (u⁰ is 1 everywhere, at u = 0 too)
+    // (an operand that the partial derivatives do not use is not read: the slope of 2·x, with x the integral of sin t, depends on the time
+    // alone and is computed at any instant, where x is known at the current one only)
+    const N = needs(op, !!da, !!db);
     // (what does not move adds nothing, whatever its partial derivative: the root of a constant zero)
-    const g = (c) => { const p = da ? da(c) : 0, q = db ? db(c) : 0; if (p === 0 && q === 0) return 0; const x = a(c), y = b ? b(c) : 0, v = f(c); return (p === 0 ? 0 : p * ra(x, y, v)) + (q === 0 ? 0 : q * rb(x, y, v)); };
+    const g = (c) => { const p = da ? da(c) : 0, q = db ? db(c) : 0; if (p === 0 && q === 0) return 0; const x = N.x ? a(c) : 0, y = N.y && b ? b(c) : 0, v = N.v ? f(c) : 0; return (p === 0 ? 0 : p * ra(x, y, v)) + (q === 0 ? 0 : q * rb(x, y, v)); };
     if (op === 'min' || op === 'max') {
       // (the slope of the one that is given; of a signal and itself, its own)
       const d = on(() => 0, '-', [a, b]), m = op === 'min' ? 1 : 0, same = (t0, t1) => { const s = whoOf(a, t0, t1); return s != null && s === whoOf(b, t0, t1); };
@@ -220,6 +224,13 @@
     atan2: [(x, y) => w('/', y, w('+', sq(x), sq(y))), (x, y) => w('neg', w('/', x, w('+', sq(x), sq(y))))],
     sinh: [(x) => w('cosh', x)], cosh: [(x) => w('sinh', x)], tanh: [(x, y, v) => w('-', num(1), sq(v))],
     mod: [() => num(1), (x, y) => w('neg', w('floor', w('/', x, y)))], ramp: [(x) => w('>', x, num(0))],
+  };
+  /** What the partial derivatives of an operation read: its operands x and y, its result v. */
+  const needs = (op, da, db) => {
+    if (op === 'min' || op === 'max' || !WRITE[op]) return { x: true, y: true, v: true };
+    const P = ['x', 'y', 'v'].map((n) => Object.assign(() => 0, { deps: new Set([n]) })), out = { x: false, y: false, v: false };
+    for (const k of [da && 0, db && 1]) if (k !== false) for (const n of WRITE[op][k](...P).deps || []) out[n] = true;
+    return out;
   };
   const constant = (v) => { const R = Float64Array.of(v, v, 0, 0); return () => R; };
   const TIME = () => { const R = new Float64Array(4); return (t0, t1) => { R[0] = t0; R[1] = t1; R[2] = R[3] = 1; return R; }; };

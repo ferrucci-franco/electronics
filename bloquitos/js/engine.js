@@ -499,14 +499,31 @@
       // the solution is still ga/sl away. Then Newton goes on, as long as the residual goes down.
       let slope = 0;
       const polish = (c, a, ga) => {
-        for (let k = 0; k < 6 && ga !== 0; k++) {
-          if (!slope || k) { const h = 1e-3 * Math.max(1, Math.abs(a)), g1 = G(c, a + h), q = (g1 - ga) / h; if (!(Math.abs(q) > flatness(a, h, g1, ga))) { G(c, a); return; } if (Math.abs(q) < 1e-9 * Math.max(1, Math.abs(q + 1))) L.near = true; slope = q; }
-          const d = -ga / slope;
+        for (let k = 0, d = 0; k < 6 && ga !== 0; k++) {
+          if (!slope || k) { slope = slopeAt(c, a, ga); if (!slope) { if (far(d, a)) { give(c, 'conv'); return; } G(c, a); return; } if (Math.abs(slope) < 1e-9 * Math.max(1, Math.abs(slope + 1))) L.near = true; }
+          d = -ga / slope;
           if (!(Math.abs(d) > 2e-16 * Math.abs(a))) { G(c, a); return; }
           const g1 = G(c, a + d);
-          if (!(Math.abs(g1) < Math.abs(ga))) { G(c, a); return; }
+          if (!(Math.abs(g1) < Math.abs(ga))) {
+            if (far(d, a) || Math.abs(ga) > 1e-14 * (1 + Math.abs(a))) { slope = slopeAt(c, a, ga); if (slope && far(ga / slope, a)) { slope = 0; give(c, 'conv'); return; } }
+            G(c, a); return;
+          }
           a += d; ga = g1;
+          if (k === 5 && far(d, a)) { slope = 0; give(c, 'conv'); }
         }
+      };
+      // A residual that fades away without ever being zero (y = √(1 + y²)): the last correction d is as large as the value itself, and a is no solution.
+      const far = (d, a) => Math.abs(d) > 0.01 * (1 + Math.abs(a));
+      /** The slope of the residual around a, measured over a longer distance when the rounding hides it; 0 when nothing shows. */
+      const slopeAt = (c, a, ga) => {
+        for (const w of [1e-3, 1]) { const h = w * Math.max(1, Math.abs(a)), g1 = G(c, a + h), sl = (g1 - ga) / h; if (Math.abs(sl) > flatness(a, h, g1, ga)) return sl; }
+        return 0;
+      };
+      // Where the residual does not change around a (y = min(y + 1, 5) from 0), is there a change of sign farther away, on one side or the other?
+      // A change that the rounding of such large values could make by itself does not count (y = y + 1).
+      const beyond = (c, a, ga) => {
+        for (let d = Math.max(1, Math.abs(a)), k = 0; k < 15; k++, d *= 10) for (const v of [a + d, a - d]) { const g = G(c, v); if (isFinite(g) && (g > 0) !== (ga > 0) && Math.abs(g) > 8e-15 * (Math.abs(v) + Math.abs(ga))) return [v, g]; }
+        return null;
       };
       // (the slope that the rounding of the two values can make by itself)
       const flatness = (a, h, g1, g0) => 4e-15 * (Math.abs(a) + h + Math.abs(g1) + Math.abs(g0)) / h;
@@ -527,7 +544,7 @@
           if (Math.abs(g1) <= T(a + h)) { a += h; ga = g1; continue; }
           if ((g1 > 0) !== (ga > 0)) { b = a + h; gb = g1; br = true; break; }
           const sl = (g1 - ga) / h;
-          if (!(Math.abs(sl) > flatness(a, h, g1, ga))) return give(c, 'sing');
+          if (!(Math.abs(sl) > flatness(a, h, g1, ga))) { const B = beyond(c, a, ga); if (!B) return give(c, 'sing'); b = last = B[0]; gb = B[1]; br = true; if (Math.abs(gb - ga) < 1e-9 * Math.abs(b - a)) L.near = true; break; }
           if (Math.abs(sl) < 1e-9 * Math.max(1, Math.abs(sl + 1))) L.soft = L.near = true;
           L.only = true; slope = sl;
           const step = -ga / sl, g00 = Math.abs(ga);
@@ -623,6 +640,7 @@
             last = false; L.only = true;
             let d = 0; for (let i = 0; i < m; i++) { d = Math.max(d, Math.abs(dz[i])); zt[i] = z[i] + dz[i]; }
             amp = d / gn;
+            if (k === 3 && d > 0.01 * (1 + Math.max(...z.map(Math.abs)))) return give(c, 'conv');       // (see « far » above)
             if (!(d > 1e-10 * Math.max(...z.map(Math.abs)) + 1e-14)) break;
             evalAt(c, zt, Ft);
             const gt = norm(Ft, zt);
@@ -636,14 +654,16 @@
         stats.iters++;
         let ok = false;
         for (const side of [1, -1]) {
-          if (!newton(c, side * relOf(it))) { if (side === 1) return give(c, 'sing'); break; }
+          // (no slope in some direction: is there one farther away?)
+          let wide = false;
+          if (!newton(c, side * relOf(it))) { if (side !== 1) break; L.soft = wide = true; if (![10, -10, 1e3, -1e3, 1e5, -1e5].some((r) => newton(c, r))) return give(c, 'sing'); }
           last = false; L.only = true;
           let lam = 1;
           for (let k = 0; k < 30; k++) {
             for (let i = 0; i < m; i++) zt[i] = z[i] + lam * dz[i];
             evalAt(c, zt, Ft);
             const gt = norm(Ft, zt);
-            if (gt < gn || gt <= tol(zt)) { for (let i = 0; i < m; i++) { z[i] = zt[i]; F0[i] = Ft[i]; } gn = gt; ok = true; last = true; break; }
+            if (gt < gn || gt <= tol(zt) || (wide && !k && gt <= gn * (1 + 1e-12))) { for (let i = 0; i < m; i++) { z[i] = zt[i]; F0[i] = Ft[i]; } gn = gt; ok = true; last = true; break; }
             lam /= 2;
           }
           if (ok) break;
