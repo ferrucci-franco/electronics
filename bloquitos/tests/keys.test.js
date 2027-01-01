@@ -37,7 +37,7 @@ ok('no letter more, none twice', K.BLOCKS.length === Object.keys(WANT).length &&
 const all = SE.entries();
 ok('every letter gives a block of the palette', K.BLOCKS.every(([, ty, p]) => all.some((e) => (ty ? e.type === ty && (ty !== 'src' || e.preset.kind === p.kind) : e.note))));
 for (const e of all) { const w = Object.keys(WANT).find((k) => WANT[k] === (e.note ? 'note' : e.type === 'src' ? 'src:' + e.preset.kind : e.type)) || ''; ok(`the palette says « ${w} » for ${e.key}`, K.of(e) === w, K.of(e)); }
-for (const k of 'rfahjkmovwxyz0123456789'.split('')) ok(`« ${k} » is left alone (R and F turn and flip a block)`, key(k) === 'free ', key(k));
+for (const k of 'rfahjkmovwxyz0123456789'.split('')) ok(`« ${k} » is left alone (R turns a block, F is the full screen)`, key(k) === 'free ', key(k));
 
 // --- the space bar and the list
 ok('the space bar shows the whole diagram', key(' ') === 'used fit');
@@ -61,7 +61,7 @@ go('pointerdown', '#cv'); ok('… until the next click', key(' ') === 'used fit'
 
 // --- the texts of the list
 BQ.missing.clear();
-for (const l of ['fr', 'en', 'es']) { BQ.lang = l; for (const k of ['m_keys', 'k_note', 'k_blocks', 'k_diag', 'k_tip', 'key_space', 'key_del', 'key_esc', 'k_fit', 'k_find', 'k_rot', 'k_flip', 'k_del', 'k_move', 'k_dup', 'k_copy', 'k_all', 'k_undo', 'k_esc', 'k_help']) BQ.t(k, 'I'); }
+for (const l of ['fr', 'en', 'es']) { BQ.lang = l; for (const k of ['m_keys', 'k_note', 'k_blocks', 'k_diag', 'k_tip', 'key_space', 'key_del', 'key_esc', 'k_fit', 'k_find', 'k_rot', 'k_flip', 'k_full', 'k_del', 'k_move', 'k_dup', 'k_copy', 'k_all', 'k_undo', 'k_esc', 'k_help']) BQ.t(k, 'I'); }
 ok('every text exists in the three languages', BQ.missing.size === 0, [...BQ.missing]);
 BQ.lang = 'es'; ok('« atajo: I » in the palette', K.tip({ type: 'integ', preset: {} }) === ' (atajo: I)' && K.tip({ type: 'abs', preset: {} }) === '');
 

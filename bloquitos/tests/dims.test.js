@@ -148,5 +148,14 @@ for (const [w, n] of [['1/Ω', 'S'], ['A/V', 'S'], ['1/F', 'F⁻¹'], ['1/H', 'H
   ok('a condition that compares a speed and a force', I({ c1: 'u > F', y1: '1', els: '0' }).codes.length === 1);
 }
 
+// --- bool: the unit of a logic signal, written on a block
+for (const si of [true, false]) {
+  const m = model('F = 10 [N]', [['t', 'src', { kind: 'rampe', slope: '1' }], ['s', 'seuil', { s: '0.5' }, 'bool', 't'], ['f', 'src', { C: 'F' }], ['p', 'prod', {}, '', 's', 'f'], ['n', 'fn', { f: 'NOT u AND u < 1' }, 'bool', 's'], ['bad', 'sum', { signs: '++' }, '', 's', 'f']]);
+  m.ui.si = si;
+  const R = BQ.dims.infer(m, BQ.params.build(m.params)), c = R.warns.map((w) => w.block + ':' + w.code);
+  ok('bool, si ' + si + ': shown on its wire, no conversion, and a force times it is a force', R.wire('s').block === 'bool' && R.of('s').conv === 1 && R.wire('n').block === 'bool' && R.wire('p').block === 'N' && (!si || R.wire('s').si === 'bool'), [R.wire('s'), R.wire('n'), R.wire('p')]);
+  ok('bool, si ' + si + ': only its sum with a force is said', c.join() === 'bad:dim', c);
+}
+
 console.log(fails ? `${fails} FAILED of ${count}` : `units of the signals: ${count} checks passed`);
 process.exit(fails ? 1 : 0);
