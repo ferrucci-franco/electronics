@@ -144,7 +144,7 @@
   }
   const { on, K, pick, truth } = BQ.ranges;
   /** f where cond(c) holds, the number alt elsewhere: a switching function that is watched in one mode of its block. */
-  const gate = (cx, cond, f, alt) => { const g = pick((c) => (cond(c) ? f(c) : alt), [f, K(alt)], () => (cond(cx.c) ? [0] : [1]), [{ deps: new Set([-1]) }]); return g; };
+  const gate = (cx, cond, f, alt) => { const g = pick((c) => (cond(c) ? 0 : 1), [f, K(alt)], () => (cond(cx.c) ? [0] : [1]), [{ deps: new Set([-1]) }]); return g; };
   /** A sum of closures, each times its number: [[number, closure], …]. */
   function lin(terms) {
     const T = terms.filter(([k]) => k !== 0).sort((a, b) => (b[0] === 1) - (a[0] === 1)), one = ([k, f]) => (k === 1 ? f : on((c) => k * f(c), '*', [K(k), f]));
@@ -152,8 +152,8 @@
   }
   /** The inputs of a formula as it reads them: u (or u1), u2… D: how to get their derivatives, once they are asked for. */
   function formulaInputs(cx, n) {
-    const vars = { t: cx.time }, d = [];
-    for (let i = 0; i < n; i++) { const u = cx.u(i), f = Object.assign((c) => u(c), { iv: u.iv, deps: u.deps, who: u.who, dd: () => d[i].f }); vars['u' + (i + 1)] = f; if (!i) vars.u = f; }
+    const vars = { t: cx.time }, d = [], up = (u, i) => { try { return u.dd(); } catch (ex) { if (!d[i]) throw ex; return d[i].f; } };      // (with its range; without one where a signal has none, as the weather)
+    for (let i = 0; i < n; i++) { const u = cx.u(i), f = Object.assign((c) => u(c), { iv: u.iv, deps: u.deps, who: u.who, dd: () => up(u, i) }); vars['u' + (i + 1)] = f; if (!i) vars.u = f; }
     return { vars, derive: (Dd, make) => { for (let i = 0; i < n; i++) d[i] = Dd(i); return { f: make() || (() => 0), deps: [...Array.from({ length: n }, (_, i) => cx.inp(i)), ...[].concat(...d.map((x) => x.deps))] }; } };
   }
   /** A seeded generator (mulberry32): the same seed gives the same sequence, run after run. state → [value in [0, 1[, next state] */
@@ -740,7 +740,7 @@
     const direct = D.some((r) => r.some((v) => v !== 0));
     const dxi = (c, i) => { let s = 0; for (let j = 0; j < n; j++) s += A[i][j] * c.x[xi[j]]; for (let j = 0; j < m; j++) s += B[i][j] * y[ins[j]]; return s; };
     const X = xi.map((i) => cx.st(i)), U = ins.map((_, j) => cx.u(j)), of = (P, Q) => lin(P.map((v, i) => [v, X[i]]).concat(Q.map((v, j) => [v, U[j]])));
-    for (let i = 0; i < n; i++) if (B[i].some((v) => v !== 0)) cx.drive(of(A[i], B[i]), xi[i]);
+    for (let i = 0; i < n; i++) { const r = of(A[i], B[i]); if (B[i].some((v) => v !== 0)) cx.drive(r, xi[i]); else cx.rate(r, xi[i]); }
     return {
       direct, xi, rng: outs.map((_, k) => of(C[k], D[k])),
       out: (c) => {
@@ -852,6 +852,7 @@
     const seg = (u) => { let i = 0; while (i < n && pts[i][0] < u) i++; return i; };
     const f = tableFn(pts, extrap);
     return {
+      slopes: (R, A) => { let s0 = Infinity, s1 = -Infinity; for (let i = seg(A[0]); ; i++) { s0 = Math.min(s0, S[i]); s1 = Math.max(s1, S[i]); if (!(i < n && pts[i][0] <= A[1])) break; } R[0] = s0; R[1] = s1; R[2] = s0 === s1 ? 0 : -Infinity; R[3] = s0 === s1 ? 0 : Infinity; return R; },
       at: (u) => { const i = seg(u); return i < n && pts[i][0] === u ? (S[i] + S[i + 1]) / 2 : S[i]; },
       range: (R, A) => {
         let i = seg(A[0]), lo = Math.min(f(A[0]), f(A[1])), hi = Math.max(f(A[0]), f(A[1])), s0 = S[i], s1 = S[i];
@@ -883,9 +884,14 @@
     if (tau === 0) return { direct: true, out: () => { y[o] = y[i]; }, dif: (k, Dd) => Dd(0) };
     if (cx.tEnd / tau > 200000) { cx.err('tdsmall', [], 'tau'); return { out: () => {} }; }
     cx.hcap(tau);
-    let T = [], V = [], brk = [tau], vmax = 0;
+    // An input that depends on the time alone is not kept but computed again τ earlier. Any other is kept with its slope on both sides of
+    // each point (A: before, B: after; NaN when it has none that is known), and points are added inside a step until a cubic
+    // between two of them is the signal, to the tolerance of the run: what the solver steps over, the delay must not lose.
+    const P = cx.past(0);
+    let T = [], V = [], A = [], B = [], brk = [tau], vmax = 0, mode = null, tired = 0;
+    const put = (t, v) => { T.push(t); V.push(v); A.push(NaN); B.push(NaN); };
     cx.tev((t) => { for (let q = 0; q < brk.length; q++) if (brk[q] > t * (1 + 1e-12) + 1e-300) return brk[q]; return Infinity; });
-    cx.hist((c, t) => {
+    cx.hist((c, t, look) => {
       const v = y[i], n = T.length;
       if (Math.abs(v) > vmax) vmax = Math.abs(v);
       if (n && T[n - 1] === t) {
@@ -893,16 +899,40 @@
         // later. (The two sides of an instant where the solver merely stopped differ by a rounding: not a jump.)
         if (Math.abs(v - V[n - 1]) > 1e-7 * vmax) { const tb = t + tau; if (tb <= cx.tEnd * (1 + 1e-12) && (!brk.length || tb > brk[brk.length - 1] * (1 + 1e-12))) { brk.push(tb); cx.tevNew(); } }
         else return;                                                  // (the same point twice: kept once)
-      }
-      T.push(t); V.push(v);
+      } else if (n && P.ranged() && !timed()) fill(t, v, look);
+      put(t, v);
+      if (fill.end === t) A[T.length - 1] = fill.slope;
     });
+    const timed = () => { if (mode === null) mode = P.timed(); return mode; };
+    /** The points to add between the last one kept and (t, v). */
+    function fill(t, v, look) {
+      const slope = (s) => { const R = look.range(P.q, s, s); return R[3] - R[2] <= 1e-6 * Math.max(Math.abs(R[2]), Math.abs(R[3])) ? (R[2] + R[3]) / 2 : NaN; };
+      const t0 = T[T.length - 1], d = 1e-6 * (t - t0), todo = [[t, v, slope(t - d)]];      // (an end may be a corner: the slope is taken just inside)
+      let p = t0, vp = V[V.length - 1], sp = slope(t0 + d), work = tired > 5 ? 40 : 3000;                 // (after a few failures: as well as can be)
+      while (todo.length) {
+        const [q, vq, sq] = todo[todo.length - 1], w = q - p, m = p + w / 2;
+        let ok = w <= look.tiny || work < 0;
+        if (!ok) {
+          const vm = look.at(P.q, m), tol = look.atol + look.rtol * vmax;
+          if (Math.abs(vm) > vmax) vmax = Math.abs(vm);
+          ok = Math.abs(vm - ((vp + vq) / 2 + w / 8 * (sp - sq))) <= tol;
+          if (ok) { const R = look.range(P.q, p, q), lo = Math.min(vp, vm, vq), hi = Math.max(vp, vm, vq), e = 0.35 * (hi - lo) + tol * Math.max(30, 0.1 * cx.tEnd / w); ok = R[0] >= lo - e && R[1] <= hi + e; }
+          if (!ok) { if (--work < 0 && ++tired === 5) look.warn(b.id); todo.push([m, vm, slope(m)]); continue; }
+        }
+        todo.pop(); B[B.length - 1] = sp;
+        if (todo.length) { put(q, vq); A[A.length - 1] = sq; } else { fill.end = q; fill.slope = sq; }
+        p = q; vp = vq; sp = sq;
+      }
+    }
+    const cellAt = (s) => { let lo = 0, hi = T.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= s) lo = m; else hi = m; } return lo; };      // the last point at or before s (after a jump: its new side)
+    const cubic = (a, Q) => { const w = T[a + 1] - T[a], d = V[a + 1] - V[a], p = w * B[a], q = w * A[a + 1]; Q[0] = V[a]; Q[1] = p; Q[2] = 3 * d - 2 * p - q; Q[3] = p + q - 2 * d; return w; };
+    const C4 = new Float64Array(5), R4 = new Float64Array(4), RR = new Float64Array(4);
     const at = (s) => {
       const n = T.length;
       if (!n) return y0;
       if (s >= T[n - 1]) return V[n - 1];
-      let lo = 0, hi = n - 1;                                   // the last point at or before s (after a jump: its new side)
-      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= s) lo = m; else hi = m; }
-      const a = lo, z = lo + 1, t0 = T[a], t1 = T[z];
+      const a = cellAt(s), z = a + 1, t0 = T[a], t1 = T[z];
+      if (B[a] === B[a] && A[z] === A[z]) { const th = (s - t0) / cubic(a, C4); return C4[0] + th * (C4[1] + th * (C4[2] + th * C4[3])); }
       // through the neighbours too when they are on the same smooth piece (not across a jump)
       // (a neighbour almost on top of an end of the interval adds nothing: the next one is taken instead)
       const near = 0.2 * (t1 - t0), P = [];
@@ -915,10 +945,33 @@
       for (let p = 0; p < P.length; p++) { let w = 1; for (let q = 0; q < P.length; q++) if (q !== p) w *= (s - T[P[q]]) / (T[P[p]] - T[P[q]]); r += w * V[P[p]]; }
       return r;
     };
+    const out = (t) => { const s = t - tau; return s < 0 ? y0 : timed() ? P.at(s) : at(s); };
+    /** The range of the output from ta to tb: that of the input τ earlier. */
+    const range = (ta, tb) => {
+      let a = ta - tau, b = tb - tau;
+      if (b < 0 || (b === 0 && a < b)) { RR[0] = RR[1] = y0; RR[2] = RR[3] = 0; return RR; }
+      { const e = 2e-15 * (Math.abs(ta) + tau); if (b - a > 10 * e) { a += e; b -= e; } }       // (not the other side of a jump, for the rounding of t − τ)
+      const early = a < 0; if (early) a = 0;
+      if (timed()) RR.set(P.range(a, b)); else {
+        const n = T.length;
+        if (!n) return BQ.ranges.INF4;
+        RR[0] = RR[2] = Infinity; RR[1] = RR[3] = -Infinity;
+        const join = (lo, hi, c, d) => { if (lo < RR[0]) RR[0] = lo; if (hi > RR[1]) RR[1] = hi; if (c < RR[2]) RR[2] = c; if (d > RR[3]) RR[3] = d; };
+        if (b >= T[n - 1] || n < 2) join(V[n - 1], V[n - 1], 0, 0);
+        if (a < T[n - 1]) for (let k = cellAt(a); k < n - 1 && (T[k] < b || a === b); k++) {
+          const w = T[k + 1] - T[k];
+          if (!(w > 0)) { join(V[k], V[k], -Infinity, Infinity); continue; }
+          if (B[k] === B[k] && A[k + 1] === A[k + 1]) { cubic(k, C4); const p = Math.max(0, (a - T[k]) / w), q = Math.min(1, (b - T[k]) / w); BQ.ranges.poly4(R4, C4, 0, (p + q) / 2, (q - p) / 2, w); join(R4[0], R4[1], R4[2], R4[3]); } else { const d = Math.abs(V[k + 1] - V[k]); join(Math.min(V[k], V[k + 1]) - d, Math.max(V[k], V[k + 1]) + d, -Infinity, Infinity); }
+          if (a === b) break;
+        }
+      }
+      if (early) { RR[0] = Math.min(RR[0], y0); RR[1] = Math.max(RR[1], y0); RR[2] = -Infinity; RR[3] = Infinity; }
+      return RR;
+    };
     return {
-      nodif: 'dernot',
-      out: (c) => { const s = c.t - tau; y[o] = s < 0 ? y0 : at(s); },
-      init: () => { T = []; V = []; brk = [tau]; vmax = 0; },
+      nodif: 'dernot', rng: [Object.assign((c) => (c.scan ? out(c.t) : y[o]), { iv: range, deps: P.deps, bend: true })],
+      out: (c) => { y[o] = out(c.t); },
+      init: () => { T = []; V = []; A = []; B = []; brk = [tau]; vmax = 0; tired = 0; fill.end = NaN; },
     };
   }
   /** y[k] = u[k − N]: a line of N values, one read and one written at each sampling instant. */
@@ -952,7 +1005,7 @@
     const E = BQ.expr, I = ifOf(b), np = I.pre.length, V = Object.assign({}, vars), zc = o.zc || (() => {});
     const val = new Float64Array(np), at = new Float64Array(np).fill(-1), state = I.pre.map(() => 'later');
     let now = 0;                                              // the number of the evaluation: a value is computed once in each
-    const fresh = (f) => (c) => { now++; return f(c); };
+    const fresh = (f) => Object.assign((c) => { now++; return f(c); }, f);
     const none = (code, args, key) => { o.err(code, args, key); return Object.assign(() => NaN, { bad: true }); };
     /** compiles, after looking for the intermediate values that cannot be used here */
     const comp = (src, key, collect) => {
@@ -993,12 +1046,12 @@
       Y[k] = comp(k < I.m ? I.cases[k].y : I.els, k < I.m ? 'y' + (k + 1) : 'els', (g) => G.push(g));
       for (const g of G) zc(Object.assign(fresh((c) => (which(c) === k ? g(c) : 0)), { raw: g }));
     }
-    const full = fresh((c) => Y[which(c)](c));
     // the cases that may be the active one over a range of time
-    pick(full, Y, (a, b) => { const L = []; for (let k = 0; k < I.m; k++) { const v = truth(C[k].iv(a, b)); if (v !== 0) L.push(k); if (v === 1) return L; } L.push(I.m); return L; }, C);
-    if (!C.every((f) => f.iv)) delete full.iv;
+    const P = pick(which, Y, (a, b) => { const L = []; for (let k = 0; k < I.m; k++) { const v = truth(C[k].iv(a, b)); if (v !== 0) L.push(k); if (v === 1) return L; } L.push(I.m); return L; }, C);
+    if (!C.every((f) => f.iv)) delete P.iv;
+    const full = Object.assign(fresh(P), { dd: () => { const d = P.dd(); return d && fresh(d); } });
     const texts = [I.els].concat(I.pre.map((x) => x.src), ...I.cases.map((x) => [x.c, x.y])), usesT = texts.some((x) => /(^|[^\w.])t([^\w(]|$)/.test(x));
-    return { I, usesT, which: fresh(which), val: full, of: (k) => fresh(Y[k]), der: (k) => { const d = Y[k].dd(); return d ? fresh(d) : () => 0; }, used: (c) => { full(c); return I.pre.map((_, i) => (at[i] === now ? val[i] : null)); } };
+    return { I, usesT, which: fresh(which), val: full, of: (k) => fresh(Y[k]), used: (c) => { full(c); return I.pre.map((_, i) => (at[i] === now ? val[i] : null)); } };
   }
 
   // The new value of an integrator that is reset may depend on its own output, called by the name of the block (v1).
@@ -1042,7 +1095,7 @@
         const I = ifOf(b), n = I.n, y = cx.y, o = cx.outp(0), In = formulaInputs(cx, n);
         const F = ifMake(b, In.vars, { vals: cx.vals, name: b.name, fn: cx.fn, err: cx.err, zc: cx.zc });
         // the derivative: that of the active case
-        const dif = (q, Dd) => In.derive(Dd, () => { const D = Array.from({ length: I.m + 1 }, (_, k) => F.der(k)); return (c) => D[F.which(c)](c); });
+        const dif = (q, Dd) => In.derive(Dd, () => F.val.dd());
         return { direct: true, alg: !F.usesT, rng: [F.val], out: (c) => { y[o] = F.val(c); }, dif };
       },
     },
@@ -1061,7 +1114,7 @@
     },
     commut: {
       fam: 'ops', p: { s: '0.5' }, nin: () => 3, nout: one, ins: () => ['1', 'c', '0'],
-      sim: (b, cx) => { const s = cx.P('s'), a = cx.inp(0), cc = cx.inp(1), d = cx.inp(2), o = cx.outp(0), y = cx.y; const u = cx.u(0), v = cx.u(1), w = cx.u(2), C = on((c) => (v(c) > s ? 1 : 0), '>', [v, K(s)]); cx.zc(on((c) => v(c) - s, '-', [v, K(s)])); return { direct: true, alg: true, nodif: 'derjump', rng: [pick((c) => (v(c) > s ? u(c) : w(c)), [u, w], (p, q) => { const k = truth(C.iv(p, q)); return k < 0 ? [0, 1] : k ? [0] : [1]; }, [C])], out: () => { y[o] = y[cc] > s ? y[a] : y[d]; } }; },
+      sim: (b, cx) => { const s = cx.P('s'), a = cx.inp(0), cc = cx.inp(1), d = cx.inp(2), o = cx.outp(0), y = cx.y; const u = cx.u(0), v = cx.u(1), w = cx.u(2), C = on((c) => (v(c) > s ? 1 : 0), '>', [v, K(s)]); cx.zc(on((c) => v(c) - s, '-', [v, K(s)])); return { direct: true, alg: true, nodif: 'derjump', rng: [pick((c) => (v(c) > s ? 0 : 1), [u, w], (p, q) => { const k = truth(C.iv(p, q)); return k < 0 ? [0, 1] : k ? [0] : [1]; }, [C])], out: () => { y[o] = y[cc] > s ? y[a] : y[d]; } }; },
     },
     integ: {
       fam: 'cont', p: { x0: '0', lim: false, lo: '0', hi: '1', reset: false, rby: 'f', rv: '0', rest: false, reps: '1e-3' }, nout: one,
@@ -1200,7 +1253,7 @@
         const f = tableFn(r.pts, b.p.extrap);
         const u = cx.u(0), S = tableSlope(r.pts, b.p.extrap), slope = S.at;
         for (const p of r.pts) cx.zc(on((c) => u(c) - p[0], '-', [u, K(p[0])]));
-        return { direct: true, alg: true, rng: [on((c) => f(u(c)), S.range, [u])], out: () => { y[o] = f(y[i]); }, dif: (q, Dd) => { const d = Dd(0); return { f: (c) => slope(y[i]) * d.f(c), deps: [i, ...d.deps] }; } };
+        return { direct: true, alg: true, rng: [Object.assign(on((c) => f(u(c)), S.range, [u]), { dd: () => { const d = u.dd(), s = on((c) => slope(u(c)), S.slopes, [u]); return d && on((c) => s(c) * d(c), '*', [s, d]); } })], out: () => { y[o] = f(y[i]); }, dif: (q, Dd) => { const d = Dd(0); return { f: (c) => slope(y[i]) * d.f(c), deps: [i, ...d.deps] }; } };
       },
     },
     fric: {
@@ -1222,7 +1275,7 @@
         cx.zc(gate(cx, (c) => c.d[di] === 0, on((c) => A(c) - Fs, '-', [A, K(Fs)]), -1), 1, (c) => { c.d[di] = Math.sign(y[iF]) || 1; });
         return {
           direct: true, mode: (c) => c.d[di],
-          rng: [pick((c) => (c.d[di] === 0 ? M(c) : c.d[di] > 0 ? right(c) : left(c)), [M, right, left], () => [cx.c.d[di] === 0 ? 0 : cx.c.d[di] > 0 ? 1 : 2], [cx.held(0)])],
+          rng: [pick((c) => (c.d[di] === 0 ? 0 : c.d[di] > 0 ? 1 : 2), [M, right, left], () => [cx.c.d[di] === 0 ? 0 : cx.c.d[di] > 0 ? 1 : 2], [cx.held(0)])],
           out: (c) => { const d = c.d[di]; y[o] = d === 0 ? y[iF] : Fc * d + cv * y[iv]; },
           init: (c) => { const v = y[iv]; c.d[di] = v !== 0 ? Math.sign(v) : Math.abs(y[iF]) <= Fs ? 0 : Math.sign(y[iF]); },
         };

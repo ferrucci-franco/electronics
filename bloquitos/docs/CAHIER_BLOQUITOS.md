@@ -1069,8 +1069,7 @@ misma fórmula de `u` detrás de una rampa seguía fallando; los máximos se lis
 - **Rango de una señal a través de los bloques.** Cada bloque da, además de su valor, una función con su rango
   (`node.rng`, hecha con `BQ.ranges.on`; sus entradas se leen con `cx.u(i)`). Un estado tiene el rango del polinomio del paso
   recién hecho (`poly`, `setPoly`). Así todo el esquema se puede acotar sobre un tramo de tiempo y no solo en puntos.
-  Sin rango: el tiempo y la energía de un lugar (`env`), el retardo puro, un lazo algebraico; lo que pasa por ellos se mira
-  en tres puntos del paso, como antes. Al agregar un bloque: darle su `rng`, y a sus `cx.zc` funciones hechas con `on`.
+  Sin rango: el tiempo y la energía de un lugar (`env`); lo que pasa por ellos se mira en tres puntos del paso, como antes. Al agregar un bloque: darle su `rng`, y a sus `cx.zc` funciones hechas con `on`.
 - **Conmutaciones que dependen solo del tiempo**, haya los bloques que haya entre la fuente y ellas: eventos de tiempo,
   conocidos antes de simular. Las demás: `proved` parte el paso hasta que cada trozo está de un lado del cero o va en un
   solo sentido. Desaparecen `cx.look`, `turns`, `narrow` y el error `toofast`.
@@ -1094,6 +1093,24 @@ misma fórmula de `u` detrás de una rampa seguía fallando; los máximos se lis
 - Dos fallos hallados al probar: `atan2` saltaba de π a −π sin que el paso terminara ahí, y `floor`, `ceil` y `mod` podían
   tomar el lado equivocado en el último instante por el redondeo de π.
 - Lo que sigue sin verse: en una fórmula de un estado, una excursión menor que la tolerancia con que se conoce ese estado.
+
+**Tercera auditoría, del mismo día** **[F]** (misma IA, sobre 092ae57a). Sus 38 casos se reprodujeron iguales (21 fallaban) y pasan;
+pruebas 18 de `tests/solver.test.js`. El defecto común: tres bloques cortaban la cadena de rangos, y lo que había detrás se volvía a
+mirar en puntos. La integral de la derivada de un escalón suave daba 0 en vez de 2, sin aviso.
+- **Derivador exacto.** `BQ.ranges.derive` escribe la derivada con operaciones que tienen rango (`WRITE`), así que tiene el suyo y el de su
+  propia derivada. Toda función hecha con `on` o `pick` tiene su `dd()`; la de un estado es lo que lo alimenta (`cx.drive`, o `cx.rate` si no
+  tiene entradas). Al agregar un bloque derivable, su `rng` debe tener `dd()`.
+- **Lazos algebraicos** (`loopRange`, hasta 6 incógnitas): la solución se encierra en una caja sobre todo el tramo con el operador de
+  Krawczyk, que prueba que está ahí; su derivada sale del mismo sistema.
+- **Retardo puro.** Si la entrada depende solo del tiempo, se vuelve a calcular τ antes, exacta. Si no, el historial guarda valor y pendiente, y se le agregan
+  puntos dentro del paso hasta que una cúbica entre dos de ellos sea la señal (con la tolerancia de la simulación): un pulso que solo entra en un
+  retardo no le da al solver ninguna razón para detenerse. Solo el tiempo y la energía de un lugar quedan sin rango.
+- **Tramos de soluciones** (`level`): se mira el rango de la pendiente sobre una caja y no el residuo en unos puntos, así que no
+  depende de dónde está el tramo ni de su ancho. Una solución aislada con un tramo de soluciones más lejos también es `algsing`.
+- **Cero de un lazo**: una incógnita que es nada al lado de las otras señales del lazo se da como 0 si 0 también es solución; su signo, de
+  puro redondeo, cruzaba un umbral una y otra vez. Y `polish` llega al último dígito (un conteo se detenía por eso).
+- **Potencia de exponente no entero**: su base tiene el mismo borde que una raíz.
+- Medio millón de intentos para menos de una milésima de lo que falta → `toomany` enseguida, y no un minuto después.
 
 ### 11.3 Tiempo discreto **[F]**
 

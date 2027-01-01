@@ -265,28 +265,6 @@
   // ---------------------------------------------------------------------------------------------------
   // Compilation to closures (scalars only)
   // ---------------------------------------------------------------------------------------------------
-  // The derivative in time of an operation, by the rules of calculus and not by difference: a term that reads the same signal
-  // twice, a large constant beside it or an argument next to the edge of its domain take nothing away from it.
-  // Each rule: the partial derivative for each operand, given the values x and y of the operands and v of the result.
-  const RULE = {
-    neg: [() => -1], '+': [() => 1, () => 1], '-': [() => 1, () => -1], '*': [(x, y) => y, (x) => x], '/': [(x, y) => 1 / y, (x, y, v) => -v / y],
-    '^': [(x, y) => y * Math.pow(x, y - 1), (x, y, v) => v * Math.log(x)],
-    sqrt: [(x, y, v) => 0.5 / v], abs: [(x) => Math.sign(x)], exp: [(x, y, v) => v], log: [(x) => 1 / x], ln: [(x) => 1 / x], log10: [(x) => 1 / (x * Math.LN10)],
-    sin: [(x) => Math.cos(x)], cos: [(x) => -Math.sin(x)], tan: [(x, y, v) => 1 + v * v], asin: [(x) => 1 / Math.sqrt(1 - x * x)], acos: [(x) => -1 / Math.sqrt(1 - x * x)],
-    atan: [(x) => 1 / (1 + x * x)], atan2: [(x, y) => y / (x * x + y * y), (x, y) => -x / (x * x + y * y)],
-    sinh: [(x) => Math.cosh(x)], cosh: [(x) => Math.sinh(x)], tanh: [(x, y, v) => 1 - v * v],
-    min: [(x, y) => (x < y ? 1 : x > y ? 0 : 0.5), (x, y) => (x < y ? 0 : x > y ? 1 : 0.5)], max: [(x, y) => (x > y ? 1 : x < y ? 0 : 0.5), (x, y) => (x > y ? 0 : x < y ? 1 : 0.5)],
-    mod: [() => 1, (x, y) => -Math.floor(x / y)], ramp: [(x) => (x > 0 ? 1 : x < 0 ? 0 : 0.5)],
-  };
-  /** The closure of the derivative of f, which does the operation op on `parts`; null when it is zero (a comparison, a
-   *  sign, a floor are constant between their jumps). Throws { code: 'dernot' } when an operand has no derivative. */
-  function derive(op, parts, f) {
-    const R = RULE[op], D = parts.map((p) => { if (!p.dd) throw { code: 'dernot' }; return p.dd(); });
-    if (!R || D.every((d) => !d)) return null;
-    const [a, b] = parts, [da, db] = D, ra = R[0], rb = R[1];
-    // (what does not move adds nothing, whatever its partial derivative: the root of a constant zero)
-    return (c) => { const p = da ? da(c) : 0, q = db ? db(c) : 0; if (p === 0 && q === 0) return 0; const x = a(c), y = b ? b(c) : 0, v = f(c); return (p === 0 ? 0 : p * ra(x, y, v)) + (q === 0 ? 0 : q * rb(x, y, v)); };
-  }
   /** The switching function of the steps at the whole numbers: sin(π·v), that changes sign there. On a whole number it has the
    *  sign of the side to which the function gives it (up: 1 for floor, −1 for ceil), where the rounding of π would say either. */
   const stair = (v, up) => { const n = Math.round(v); return v === n ? up * (n % 2 === 0 ? 1e-300 : -1e-300) : Math.sin(Math.PI * v); };
@@ -297,7 +275,7 @@
   function compile(n, resolve, hooks) {
     const zc = (hooks && hooks.zc) || (() => {}), { on, K } = BQ.ranges;
     const isK = (f) => f.k !== undefined;
-    const fold = (f, parts, op) => { if (parts.every(isK)) return K(f()); on(f, op, parts); f.dd = () => derive(op, parts, f); return f; };
+    const fold = (f, parts, op) => { if (parts.every(isK)) return K(f()); return on(f, op, parts); };
     function go(n) {
       switch (n.k) {
         case 'num': return K(n.v);
@@ -316,7 +294,7 @@
             case '-': return fold((c) => a(c) - b(c), P, n.op);
             case '*': return fold((c) => a(c) * b(c), P, n.op);
             case '/': return fold((c) => a(c) / b(c), P, n.op);
-            case '^': return fold(isK(b) && b.k === 2 ? (c) => { const x = a(c); return x * x; } : (c) => Math.pow(a(c), b(c)), P, n.op);
+            case '^': if (!isK(a) && !(isK(b) && Number.isInteger(b.k))) zc(a); return fold(isK(b) && b.k === 2 ? (c) => { const x = a(c); return x * x; } : (c) => Math.pow(a(c), b(c)), P, n.op);
             case '<': kink(); return fold((c) => (a(c) < b(c) ? 1 : 0), P, n.op);
             case '>': kink(); return fold((c) => (a(c) > b(c) ? 1 : 0), P, n.op);
             case '<=': kink(); return fold((c) => (a(c) <= b(c) ? 1 : 0), P, n.op);
@@ -353,6 +331,6 @@
     return go(n);
   }
 
-  BQ.expr = { parse, tokenize, evalStatic, compile, derive, idsOf, FN, CONST, SOFT, WORD, wordOf, nameErr, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
+  BQ.expr = { parse, tokenize, evalStatic, compile, idsOf, FN, CONST, SOFT, WORD, wordOf, nameErr, D0, IDC, RE_NAME, dimEq, isDimless, err, tokTxt };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

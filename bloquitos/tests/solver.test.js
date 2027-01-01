@@ -251,5 +251,39 @@ const FROM = {
   const r2 = EN.compile({ blocks: [S1, x3, rel, tf, cm, dl, su], wires: [W(su, x3), W(x3, rel), W(S1, tf), W(tf, cm), W(x3, cm, 1), W(rel, cm, 2), W(rel, dl), W(dl, su), W(cm, su, 1)], params: '', sim: { tEnd: 10 } }, { tEnd: 10 }), q2 = EN.simulate(r2.sys, { tEnd: 10, method: 'auto', rtol: 1e-10, atol: 1e-12 });
   ok('a refused step next to a cut: the run reaches its end', !q2.error && Math.abs(q2.xEnd[0] - 0.2788637) < 1e-6 && q2.stats.rejected < 5000, [q2.error, q2.xEnd, q2.stats]);
 }
+// ---- 18. third audit: what hides between two points, behind a derivative, a loop or a delay
+{
+  const ramp = () => B('src', { kind: 'rampe', t0: '0', v0: '0', slope: '1' }), dv = () => B('deriv', { mode: 'exact' }), dl = (tau) => B('tdelay', { tau: String(tau) }), I = (p) => B('integ', p || {}), area = Math.sqrt(Math.PI) * 1e-5;
+  const SRC = {
+    'the derivative of t²/2': () => { const a = F('0.5*t^2'), d = dv(); return [[a, d], [W(a, d)], d]; },
+    'a loop u = t/2 + u/2': () => { const r = ramp(), a = fn('0.5*u1+0.5*u2', 2); return [[r, a], [W(r, a), W(a, a, 1)], a]; },
+    'a ramp delayed by 0.1': () => { const r = ramp(), a = dl(0.1); return [[r, a], [W(r, a)], a]; },
+    'a state delayed by 0.1': () => { const o = K(1), x = I(), a = dl(0.1); return [[o, x, a], [W(o, x), W(x, a)], a]; },
+  };
+  for (const method of ['auto', 'radau']) {
+    for (const [name, mk] of Object.entries(SRC)) {
+      { const [b, w, u] = mk(), f = fn('exp(-((u-0.50015)/1e-5)^2)'), i = I(), q = run([...b, f, i], [...w, W(u, f), W(f, i)], { method }); near(`a pulse 10⁻⁵ long of ${name}, ${method}`, q.good ? q.x(i) : NaN, area, 1e-8); }
+      { const [b, w, u] = mk(), f = fn('sin(2*pi*1000*u-pi/2)'), z = K(0), i = I({ reset: true, rv: 'x+1' }), q = run([...b, f, z, i], [...w, W(u, f), W(z, i), W(f, i, 1)], { method }), want = /delayed/.test(name) ? 900 : 1000; ok(`${want} crossings of ${name}, ${method}`, q.good && q.x(i) === want, q.good ? q.x(i) : q.code); }
+    }
+    for (const dt of [0.0005, 1e-5]) { const s = F('tanh((t-0.50015)/1e-5)'), d = dv(), i = I(), q = run([s, d, i], [W(s, d), W(d, i)], { method, dt }); near(`∫ of the derivative of a steep step, ${method}, Δt ${dt}`, q.good ? q.x(i) : NaN, 2, 1e-5); }
+    { const o = K(1), x = I(), g = fn('tanh((u-0.50015)/1e-5)'), d = dv(), i = I(), q = run([o, x, g, d, i], [W(o, x), W(x, g), W(g, d), W(d, i)], { method }); near(`the same of a state, ${method}`, q.good ? q.x(i) : NaN, 2, 1e-5); }
+    { const s = ramp(), g = B('table', { pts: '0, 0; 0.50015, 0; 0.50017, 3; 1, 3' }), d = dv(), i = I(), q = run([s, g, d, i], [W(s, g), W(g, d), W(d, i)], { method }); near(`the same of a table, ${method}`, q.good ? q.x(i) : NaN, 3, 1e-9); }
+    { const s = ramp(), g = B('ifelse', { n: '1', m: '1', c1: 'u < 0.2', y1: 'u^2', els: '1.04 + tanh((u-0.50015)/1e-5)' }), d = dv(), i = I(), q = run([s, g, d, i], [W(s, g), W(g, d), W(d, i)], { method }); near(`the same of an « If / Else », ${method}`, q.good ? q.x(i) : NaN, 2.04, 1e-5); }
+    // a pulse of a state that enters a delay and that nothing else integrates: the solver has no reason to stop for it
+    { const o = K(1), x = I(), g = fn('exp(-((u-0.30015)/1e-5)^2)'), d = dl(0.1), i = I(), q = run([o, x, g, d, i], [W(o, x), W(x, g), W(g, d), W(d, i)], { method }); near(`a pulse that goes through a delay, ${method}`, q.good ? q.x(i) : NaN, area, 1e-8); }
+    { const s = F('sin(3*t)'), g = fn('u1+0.5*u2', 2), d = dl(0.25), q = run([s, g, d], [W(s, g), W(g, d), W(d, g, 1)], { method, tEnd: 5 }); let v = 0; for (let k = 0; k <= 20; k++) v += Math.pow(0.5, k) * Math.sin(3 * (5 - 0.25 * k)); near(`an echo, y = u + y(t − τ)/2, ${method}`, q.good ? q.end(g) : NaN, v, 1e-6); }
+    { const s = F('sin(t)'), g = fn('cos(0.5*u2)+0.1*u1', 2), f = fn('exp(-((u-0.95)/1e-5)^2)'), i = I(), q = run([s, g, f, i], [W(s, g), W(g, g, 1), W(g, f), W(f, i)], { method, tEnd: 3 }), S = 10 * (0.95 - Math.cos(0.475)), slope = 0.1 * Math.cos(Math.asin(S)) / (1 + 0.5 * Math.sin(0.475)); near(`a pulse of a loop that is not linear, ${method}`, q.good ? q.x(i) : NaN, 2 * area / slope, 1e-7); }
+    { const s = F('sin(t)'), a = fn('0.3*u1+u2', 2), b = fn('0.4*u1-0.2*u2', 2), f = fn('sin(200*u)'), z = K(0), i = I({ reset: true, rv: 'x+1' }), q = run([s, a, b, f, z, i], [W(b, a), W(s, a, 1), W(a, b), W(b, b, 1), W(a, f), W(z, i), W(f, i, 1)], { method, tEnd: 1.5 }); ok(`crossings of a loop with two unknowns, ${method}`, q.good && q.x(i) === 35, q.good ? q.x(i) : q.code); }
+  }
+  // the same stretch of solutions, wherever it is and whatever its width
+  for (const [a, b] of [[0, 10], [2, 12], [10, 20], [10, 11], [10, 10.1], [100, 100.1], [1000, 1000.0001], [-20, -10], [1e6, 1e6 + 1], [1e-6, 2e-6]]) { const y = fn(`min(max(u,${a}),${b})`), q = run([y], [W(y, y)]); ok(`y = y between ${a} and ${b}: no single solution`, q.code === 'algsing', q.good ? q.end(y) : q.code); }
+  { const y = B('ifelse', { n: '1', m: '1', c1: 'u > 0.2', y1: 'u', els: '0.5*u' }), q = run([y], [W(y, y)]); ok('a solution at 0, and a stretch of them further on', q.code === 'algsing', q.code); }
+  for (const f of ['u + u^11', 'u + u^61', '0.999999999999*u', 'u*(1+1e-13)', 'u + sin(u)']) { const y = fn(f), q = run([y], [W(y, y)]); ok(`y = ${f}: 0, and no other next to it`, q.good && q.end(y) === 0, q.good ? q.end(y) : q.code); }
+  // a power that is not whole has the edge of a root
+  for (const dt of [5e-4, 1e-5]) for (const f of ['((u-0.5001)*(u-0.5002))^0.5', '((u-0.5001)*(u-0.5002))^-1.5']) { const r = ramp(), a = fn(f), q = run([r, a], [W(r, a)], { dt }); ok(`${f}, Δt ${dt}: without a value from 0.5001 on`, !!q.r.error && Math.abs(q.r.error.t - 0.5001) < 1e-9, q.r.error); }
+  { const r = ramp(), a = fn('(u-0.5)^3'), q = run([r, a], [W(r, a)]); ok('a whole power has none', q.good && Math.abs(q.end(a) - 0.125) < 1e-15, q.code); }
+  // a loop whose solution is 0 and not ±10⁻¹⁷: a threshold at 0 does not see it cross
+  { const s = F('-1 - t'), m = B('minmax', { op: 'max' }), g = fn('-1*u'), z = K(1), i = I({ reset: true, rv: 'x+1' }), q = run([s, m, g, z, i], [W(g, m), W(s, m, 1), W(m, g), W(z, i), W(m, i, 1)]); ok('a loop that stays at 0', q.good && Math.abs(q.x(i) - 1) < 1e-12 && q.r.events.length === 0, q.good ? [q.x(i), q.r.events.length] : q.code); }
+}
 console.log(fails ? fails + ' FAILED of ' + count : 'solver: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

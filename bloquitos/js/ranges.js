@@ -135,8 +135,9 @@
   const whoOf = (p, a, b) => (p.who ? p.who(a, b) : null);
   /** What a comparison of a signal with itself gives. */
   const SAME = { '-': 0, '>': 0, '<': 0, '!=': 0, '>=': 1, '<=': 1, '==': 1 };
-  /** f, a closure that does the operation op on `parts` (closures too), with its range function and what it reads. */
+  /** f, a closure that does the operation op on `parts` (closures too), with its range function, what it reads and its derivative. */
   function on(f, op, parts) {
+    if (typeof op === 'string') f.dd = () => derive(op, parts, f);
     let ok = true, line = op === '+' || op === '-' || op === 'neg' || (op === '*' && parts.some((p) => p.k !== undefined)) || (op === '/' && parts[1].k !== undefined);
     for (const p of parts) { if (!p.iv) ok = false; if (p.bend) line = false; if (p.deps) f.deps = f.deps ? new Set([...f.deps, ...p.deps]) : p.deps; }
     if (!line) f.bend = true;
@@ -158,8 +159,10 @@
   }
   /** The constant v, as a closure. */
   const K = (v) => { const f = () => v; f.k = v; f.iv = constant(v); f.dd = () => null; return f; };
-  /** One of several closures, L[which(c)]: R0(a, b) gives the numbers of those that may be the one from a to b. */
-  function pick(f, L, may, deps) {
+  /** One of several closures, L[which(c)]: may(a, b) gives the numbers of those that may be the one from a to b. */
+  function pick(which, L, may, deps) {
+    const f = (c) => L[which(c)](c);
+    f.dd = () => { const D = L.map((p) => { if (!p.dd) throw { code: 'dernot' }; return p.dd(); }); return D.every((d) => !d) ? null : pick(which, D.map((d) => d || K(0)), may, deps); };
     const R = new Float64Array(4);
     for (const p of L.concat(deps || [])) if (p.deps) f.deps = f.deps ? new Set([...f.deps, ...p.deps]) : p.deps;
     f.bend = true;
@@ -173,8 +176,65 @@
     if (f.iv && L.some((p) => p.who)) f.who = (a, b) => { const W = may(a, b), w = whoOf(L[W[0]], a, b); return W.every((k) => whoOf(L[k], a, b) === w) ? w : null; };
     return f;
   }
+  // The derivative in time of an operation, by the rules of calculus and not by difference: a term that reads the same signal
+  // twice, a large constant beside it or an argument next to the edge of its domain take nothing away from it.
+  // Each rule: the partial derivative for each operand, given the values x and y of the operands and v of the result.
+  const RULE = {
+    neg: [() => -1], '+': [() => 1, () => 1], '-': [() => 1, () => -1], '*': [(x, y) => y, (x) => x], '/': [(x, y) => 1 / y, (x, y, v) => -v / y],
+    '^': [(x, y) => y * Math.pow(x, y - 1), (x, y, v) => v * Math.log(x)],
+    sqrt: [(x, y, v) => 0.5 / v], abs: [(x) => Math.sign(x)], exp: [(x, y, v) => v], log: [(x) => 1 / x], ln: [(x) => 1 / x], log10: [(x) => 1 / (x * Math.LN10)],
+    sin: [(x) => Math.cos(x)], cos: [(x) => -Math.sin(x)], tan: [(x, y, v) => 1 + v * v], asin: [(x) => 1 / Math.sqrt(1 - x * x)], acos: [(x) => -1 / Math.sqrt(1 - x * x)],
+    atan: [(x) => 1 / (1 + x * x)], atan2: [(x, y) => y / (x * x + y * y), (x, y) => -x / (x * x + y * y)],
+    sinh: [(x) => Math.cosh(x)], cosh: [(x) => Math.sinh(x)], tanh: [(x, y, v) => 1 - v * v],
+    min: [(x, y) => (x < y ? 1 : x > y ? 0 : 0.5), (x, y) => (x < y ? 0 : x > y ? 1 : 0.5)], max: [(x, y) => (x > y ? 1 : x < y ? 0 : 0.5), (x, y) => (x > y ? 0 : x < y ? 1 : 0.5)],
+    mod: [() => 1, (x, y) => -Math.floor(x / y)], ramp: [(x) => (x > 0 ? 1 : x < 0 ? 0 : 0.5)],
+  };
+  /** The closure of the derivative of f, which does the operation op on `parts`; null when it is zero (a comparison, a
+   *  sign, a floor are constant between their jumps). Throws { code: 'dernot' } when an operand has no derivative.
+   *  It has its own range, and with it that of the second derivative: written once more with operations that have theirs (WRITE). */
+  function derive(op, parts, f) {
+    const R = RULE[op], D = parts.map((p) => { if (!p.dd) throw { code: 'dernot' }; return p.dd(); });
+    if (!R || D.every((d) => !d)) return null;
+    const [a, b] = parts, [da, db] = D, ra = R[0], rb = R[1];
+    // (what does not move adds nothing, whatever its partial derivative: the root of a constant zero)
+    const g = (c) => { const p = da ? da(c) : 0, q = db ? db(c) : 0; if (p === 0 && q === 0) return 0; const x = a(c), y = b ? b(c) : 0, v = f(c); return (p === 0 ? 0 : p * ra(x, y, v)) + (q === 0 ? 0 : q * rb(x, y, v)); };
+    if (op === 'min' || op === 'max') {
+      // (the slope of the one that is given; of a signal and itself, its own)
+      const d = on(() => 0, '-', [a, b]), m = op === 'min' ? 1 : 0, same = (t0, t1) => { const s = whoOf(a, t0, t1); return s != null && s === whoOf(b, t0, t1); };
+      const z = pick(() => 0, [da || K(0), db || K(0)], (t0, t1) => { const Q = d.iv(t0, t1); return Q[0] > 0 ? [m] : Q[1] < 0 ? [1 - m] : same(t0, t1) ? [0] : [0, 1]; }, [d]);
+      if (d.iv) g.iv = z.iv; g.deps = z.deps; g.bend = true;
+      return g;
+    }
+    const W = WRITE[op] || WRITE.ln, p = da && W[0](a, b, f), q = db && W[1](a, b, f), z = da && db ? w('+', w('*', p, da), w('*', q, db)) : da ? w('*', p, da) : w('*', q, db);
+    g.iv = z.iv; g.deps = z.deps; g.bend = true;
+    return g;
+  }
+  // the partial derivatives of RULE, as closures of which only the range is used (x, y: the operands, v: the result)
+  const w = (op, ...P) => on(() => 0, op, P), num = (v) => K(v), sq = (x) => w('^', x, num(2));
+  const WRITE = {
+    neg: [() => num(-1)], '+': [() => num(1), () => num(1)], '-': [() => num(1), () => num(-1)], '*': [(x, y) => y, (x) => x], '/': [(x, y) => w('/', num(1), y), (x, y, v) => w('neg', w('/', v, y))],
+    '^': [(x, y) => w('*', y, w('^', x, y.k !== undefined ? num(y.k - 1) : w('-', y, num(1)))), (x, y, v) => w('*', v, w('log', x))],
+    sqrt: [(x, y, v) => w('/', num(0.5), v)], abs: [(x) => w('sign', x)], exp: [(x, y, v) => v], log: [(x) => w('/', num(1), x)], ln: [(x) => w('/', num(1), x)], log10: [(x) => w('/', num(1 / Math.LN10), x)],
+    sin: [(x) => w('cos', x)], cos: [(x) => w('neg', w('sin', x))], tan: [(x, y, v) => w('+', num(1), sq(v))],
+    asin: [(x) => w('/', num(1), w('sqrt', w('-', num(1), sq(x))))], acos: [(x) => w('/', num(-1), w('sqrt', w('-', num(1), sq(x))))], atan: [(x) => w('/', num(1), w('+', num(1), sq(x)))],
+    atan2: [(x, y) => w('/', y, w('+', sq(x), sq(y))), (x, y) => w('neg', w('/', x, w('+', sq(x), sq(y))))],
+    sinh: [(x) => w('cosh', x)], cosh: [(x) => w('sinh', x)], tanh: [(x, y, v) => w('-', num(1), sq(v))],
+    mod: [() => num(1), (x, y) => w('neg', w('floor', w('/', x, y)))], ramp: [(x) => w('>', x, num(0))],
+  };
   const constant = (v) => { const R = Float64Array.of(v, v, 0, 0); return () => R; };
   const TIME = () => { const R = new Float64Array(4); return (t0, t1) => { R[0] = t0; R[1] = t1; R[2] = R[3] = 1; return R; }; };
+
+  /** The range of a polynomial of degree 4 (coefficients A[k]…A[k + 4], its variable counted from 0 to 1 over a length h) for a
+   *  variable within r of m, and that of its derivative. */
+  function poly4(R, A, k, m, r, h) {
+    const a1 = A[k + 1], a2 = A[k + 2], a3 = A[k + 3], a4 = A[k + 4];
+    // (written around the middle of the stretch)
+    const b0 = A[k] + m * (a1 + m * (a2 + m * (a3 + m * a4))), b1 = a1 + m * (2 * a2 + m * (3 * a3 + m * 4 * a4)), b2 = a2 + m * (3 * a3 + m * 6 * a4), b3 = a3 + 4 * m * a4;
+    const w = r * (2 * Math.abs(b2) + r * (3 * Math.abs(b3) + r * 4 * Math.abs(a4))), lo = b1 - w, hi = b1 + w;
+    if (lo >= 0 || hi <= 0) { const e = b0 + r * r * (b2 + r * r * a4), o = r * (b1 + r * r * b3); R[0] = Math.min(e - o, e + o); R[1] = Math.max(e - o, e + o); } else { const v = r * (Math.abs(b1) + r * (Math.abs(b2) + r * (Math.abs(b3) + r * Math.abs(a4)))); R[0] = b0 - v; R[1] = b0 + v; }
+    R[2] = lo / h; R[3] = hi / h;
+    return R;
+  }
 
   const sgn = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
   /** The instant written as short as it can be without leaving its last digits: 0.5001 and not 0.50009999999999999. */
@@ -215,6 +275,6 @@
   /** The first of the sorted instants ts that is after t (Infinity: none). */
   function after(ts, t) { let lo = 0, hi = ts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ts[m] > t) hi = m; else lo = m + 1; } return lo < ts.length ? ts[lo] : INF; }
 
-  BQ.ranges = { make, on, K, pick, truth, constant, TIME, roots, after, INF4: [-INF, INF, -INF, INF] };
+  BQ.ranges = { make, on, derive, K, pick, truth, constant, TIME, poly4, roots, after, INF4: [-INF, INF, -INF, INF] };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);
