@@ -37,6 +37,9 @@
     // ----- general
     untitled: ['Sans titre', 'Untitled', 'Sin título'],
     menu: ['Menu', 'Menu', 'Menú'],
+    tools: ['Outils', 'Tools', 'Herramientas'],
+    tools_data: ['Propriétés des solides et des fluides, constantes', 'Properties of solids and fluids, constants', 'Propiedades de sólidos y fluidos, constantes'],
+    tools_eq: ['Résoudre des équations avant de simuler', 'Solve equations before simulating', 'Resolver ecuaciones antes de simular'],
     m_rename: ['Renommer ce schéma…', 'Rename this diagram…', 'Renombrar este esquema…'],
     tab_tip: ['Double clic : renommer', 'Double click: rename', 'Doble clic: renombrar'],
     tab_close: ['Fermer', 'Close', 'Cerrar'],

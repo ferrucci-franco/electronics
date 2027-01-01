@@ -274,7 +274,7 @@
   }
   function insert() {
     const app = BQ.app, n = st.sel.length;
-    app.S.tab = 'params'; if (app.S.sheet === 'min') app.S.sheet = 'half';
+    app.S.tab = 'params'; if (!app.S.lay.panel) app.action('panel'); if (app.S.sheet === 'min') app.S.sheet = 'half';
     app.edit(t('act'), (m) => {
       const ls = m.params.replace(/\s+$/, '').split('\n'), add = [];
       for (const s of st.sel) { const L = lineOf(s.key), nm = nameOf(s), line = `${nm} = ${L.val}${L.unit ? ' [' + L.unit + ']' : ''}  % ${L.com}`, old = defs().get(nm); if (old) ls[old.i] = old.cs > 0 ? line.slice(0, line.indexOf('%')).trimEnd().padEnd(old.cs - 2) + '  ' + line.slice(line.indexOf('%')) : line; else add.push(line); }
@@ -333,5 +333,5 @@
     window.addEventListener('resize', () => { if (box && box.querySelector('.dplot')) plot(); });
   }
 
-  BQ.physdata = { IT, D, K, open, lineOf, limits, state: () => st, setRange: (k, v) => { st.r[k] = v; }, button: () => `<button class="tbtn dbtn" data-datos="1"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5.500a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2ZM4 20.500a2 2 0 0 0 2 2h13M8.500 8h6.500M8.500 12h4.500"/></svg>${esc(t('btn'))}</button>` };
+  BQ.physdata = { IT, D, K, open, title: () => t('title'), lineOf, limits, state: () => st, setRange: (k, v) => { st.r[k] = v; }, button: () => `<button class="tbtn dbtn" data-datos="1"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5.500a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2ZM4 20.500a2 2 0 0 0 2 2h13M8.500 8h6.500M8.500 12h4.500"/></svg>${esc(t('btn'))}</button>` };
 })();

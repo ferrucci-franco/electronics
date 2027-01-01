@@ -1980,3 +1980,13 @@ Franco: «poner un Settings, y llevar ahí dentro Block Style»; «el dark mode 
 - **Gris**: clases `dark gray` en `<html>`; colores de `src/styles/base.css` de unditas (#1e1e1e, #252525, #2d2d2d; botones #1976d2 con texto blanco). Las barras de desplazamiento son más claras que las de unditas, para que se vean.
 - **CSS**: lo que se rellena con el color de acento usa `--fill` y `--fill-fg`; `--accent` queda para textos, trazos y bordes. En el claro y el azul son iguales.
 - **Pruebas**: `tests/ui.check.js` (Ajustes); pantalla «window: the settings» de `tests/layout.check.js`.
+
+## Menú «Herramientas» (1/1/2027)
+
+Franco, sobre la herramienta de ecuaciones: «es una herramienta muy buena, y está escondida»; propuso un menú
+desplegable con el icono de una herramienta en la barra superior, y sacar el botón de ejemplos, «pues ya está dentro
+del menú». Hecho: botón con una llave (`#toolBtn`, `data-menu="tools"`) junto al menú, con su texto si hay lugar y
+solo el icono en teléfono y tableta. Abre «Datos físicos» y «Herramienta de ecuaciones», cada una con una línea que
+dice para qué sirve (`toolsHTML` en `js/app.js`); en un teléfono es también una lista corta, no la hoja del menú.
+Los botones de Paramètres siguen. Los datos se pueden insertar con el panel cerrado: se abre en Paramètres.
+Los ejemplos están en el menú ☰; la guía animada los abre desde ahí (su frase y su voz no cambian).

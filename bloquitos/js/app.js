@@ -505,6 +505,7 @@
     { const pc = $('#panelClose'); if (pc) { pc.title = t('panel_close'); pc.setAttribute('aria-label', t('panel_hide')); } }
     document.querySelectorAll('[data-tt]').forEach((e) => { e.title = t(e.dataset.tt); });
     BQ.subui.frame();
+    { const b = $('#toolBtn'); if (b) { b.title = t('tools'); b.setAttribute('aria-label', t('tools')); } }
     { const b = $('#aiBtn'); if (b) { if (!b.firstChild) b.innerHTML = aiIcon(21); b.title = t('ai_title'); b.setAttribute('aria-label', t('ai_title')); } }
   };
   /** What the strip of the palette shows: the cells of the family, or — the magnifier — the blocks that answer the
@@ -797,6 +798,8 @@
     tosi: '<path d="M4 8h13M13.500 4.500L17 8l-3.500 3.500M20 16H7M10.500 12.500L7 16l3.500 3.500"/>',
     unitfill: '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 12.2l2.7 2.600 5.3-5.3"/>',
     settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',   // (the one of the circuit simulator)
+    physdata: '<path d="M4 5.500a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2ZM4 20.500a2 2 0 0 0 2 2h13M8.500 8h6.500M8.500 12h4.500"/>',   // (the two tools: the icons of their buttons in Paramètres)
+    eqtool: '<rect x="5" y="3" width="14" height="18" rx="1.500"/><path d="M8.500 7h7M8.500 12h7M8.500 15.500h7"/>',
     player: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.3v7.4l6-3.7z"/>',
     tab_rename: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
     tab_dup: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
@@ -806,7 +809,7 @@
   };
   // A little colour, one per family of commands: to find one's way (a: discover, b: the file, c: send out, d: the look,
   // e: what is shown, f: close). « Open in unditas » carries the logo of unditas itself, the one of its app.
-  const MIHUE = { examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', report: 'c', csv: 'c', settings: 'd',
+  const MIHUE = { physdata: 'c', eqtool: 'b', examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', report: 'c', csv: 'c', settings: 'd',
     names: 'e', values: 'e', units: 'e', wu: 'e', unitfill: 'e', tosi: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
   const mico = (k) => k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">'
     : `<svg class="mi mi-${MIHUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${MICON[k] || ''}</svg>`;
@@ -851,10 +854,14 @@
     el.innerHTML = menuHTML(sheet);
     if (sheet) el.querySelector('.msbody').scrollTop = top;               // (the sheet stays where it was read)
   }
+  /** The tools (the button with the wrench, asked by Franco, 1/1/2027: « está escondida »): what helps to prepare a
+   *  model, each with a line that says what it is for. A small list on a phone too. */
+  const toolsHTML = () => [['physdata', BQ.physdata.title(), t('tools_data')], ['eqtool', BQ.eqtool.title(), t('tools_eq')]]
+    .map(([a, l, s]) => `<button class="mit" data-act="${a}">${mico(a)}<span class="ml">${esc(l)}<small>${esc(s)}</small></span></button>`).join('');
   function openMenu(kind, anchor) {
-    const el = $('#menu'), sheet = app.phone();
-    el.classList.toggle('msheet', sheet); el.classList.remove('tabm');
-    el.innerHTML = menuHTML(sheet);
+    const el = $('#menu'), tools = kind === 'tools', sheet = !tools && app.phone();
+    el.classList.toggle('msheet', sheet); el.classList.remove('tabm'); el.classList.toggle('toolm', tools);
+    el.innerHTML = tools ? toolsHTML() : menuHTML(sheet);
     el.style.transform = '';
     el.hidden = false;                                                     // (the page behind is dimmed by the style sheet: .msheet + .menuback)
     if (sheet) { el.style.top = el.style.left = ''; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', t('menu')); return; }
@@ -867,7 +874,7 @@
   /** Right click on the tab of a diagram. */
   function tabMenu(k, x, y) {
     const el = $('#menu'), n = app.tabs.length;
-    el.classList.remove('msheet'); el.classList.add('tabm'); el.style.transform = '';
+    el.classList.remove('msheet', 'toolm'); el.classList.add('tabm'); el.style.transform = '';
     const item = (act, label, off) => `<button class="mit" data-tabact="${act}:${k}"${off ? ' disabled' : ''}>${mico('tab_' + act)}<span class="ml">${esc(label)}</span></button>`;
     el.innerHTML = item('rename', t('tab_rename')) + item('dup', t('tab_dup')) + '<hr>' + item('close', t('tab_close')) + item('others', t('tab_close_others'), n < 2) + item('all', t('tab_close_all'));
     el.hidden = false;
@@ -890,7 +897,7 @@
   };
   app.dupTab = (k) => { keepTab(); const m = JSON.parse(JSON.stringify(app.tabs[k].model)); m.name = (m.name || t('untitled')) + ' ' + t('tab_copy'); app.newTab(m); };
   // (#menu is also the list of a tab and the list of the signals of a plot, js/plots.js: it does not stay a sheet)
-  const closeMenu = () => { const el = $('#menu'); el.hidden = true; el.classList.remove('msheet'); el.style.transform = ''; };
+  const closeMenu = () => { const el = $('#menu'); el.hidden = true; el.classList.remove('msheet', 'toolm'); el.style.transform = ''; };
   PHONE.addEventListener('change', closeMenu);                            // (the phone turned: the other menu is the right one)
   // The sheet of a phone is also sent away as it came: pulled down by its head.
   { const el = $('#menu'); let drag = null;
@@ -1051,6 +1058,8 @@
     else if (act === 'undo') app.undo();
     else if (act === 'redo') app.redo();
     else if (act === 'examples') examplesWindow();
+    else if (act === 'physdata') BQ.physdata.open();
+    else if (act === 'eqtool') BQ.eqtool.open();
     else if (act === 'closemodal') app.closeModal();
     else if (act === 'tour') BQ.demo.open();
     else if (act === 'keys') BQ.keys.help();

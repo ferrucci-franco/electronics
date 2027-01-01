@@ -245,6 +245,7 @@ const SCREENS = [
   ['several blocks selected', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = BQ.app.S.model.blocks.slice(0, 3).map((b) => ({ b: b.id })); BQ.app.S.tab = 'bloc'; BQ.app.refresh(); }); }, 'body'],
   ['connecting', async (pg) => { await pg.evaluate(() => { BQ.app.S.sel = []; BQ.app.S.connect = { from: ['b5', 0] }; BQ.app.refresh(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.connect = null; BQ.app.refresh(); })],
   ['unit search', async (pg) => { await sel(pg, 'b4'); await pg.evaluate(() => { BQ.app.S.ed.unitOpen = true; BQ.app.S.ed.unitQ = 'pres'; BQ.panel.render(); }); }, panelRoot, async (pg) => pg.evaluate(() => { BQ.app.S.ed.unitOpen = false; })],
+  ['the tools', async (pg) => { await pg.evaluate(() => document.getElementById('toolBtn').click()); }, 'body'],
   ['menu', async (pg) => { await pg.evaluate(() => document.querySelector('[data-menu=main]').click()); }, '#menu'],
   ['window: the curves are in the tab of unditas already open', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.unditas.elsewhere('Masse_ressort_amortisseur_k.csv')); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
   ['window: unditas could not be opened', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const o = window.open; window.open = () => null; BQ.app.action('unditas'); window.open = o; }); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],

@@ -252,7 +252,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg2.close();
   // tabs: an example opens in a tab of its own; the first diagram is still there
   const nt = await ev(() => BQ.app.tabs.length);
-  await pg.click('.hdr [data-act=examples]'); await wait(120); await pg.click('[data-ext=therm]'); await wait(120); await pg.click('[data-example="4"]'); await wait(300);
+  await pg.click('[data-menu=main]'); await wait(80); await pg.click('#menu [data-act=examples]'); await wait(120); await pg.click('[data-ext=therm]'); await wait(120); await pg.click('[data-example="4"]'); await wait(300);
   ok('an example opens in a new tab', await ev(() => BQ.app.S.model.blocks.length === 8 && !BQ.app.run.errors.length) && await ev(() => BQ.app.tabs.length) === nt + 1);
   await pg.click('#tabbar [data-ctab="' + (nt - 1) + '"]'); await wait(200);
   ok('back to the first tab: its diagram and its history', await ev(() => BQ.app.S.model.blocks.length === 4 && BQ.app.hist.undo.length > 5));
@@ -1722,7 +1722,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     // the clipboard of the test: what the page copies is kept, and given back when it reads
     await ev(() => { window._clip = ''; window._clipNo = false; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (x) => { window._clip = x; }, readText: async () => { if (window._clipNo) throw new Error('no'); return window._clip; } } }); });
     const aiOpen = async () => { await ev(() => BQ.app.closeModal()); await pg.click('#aiBtn'); await pg.waitForFunction(() => { const b = document.querySelector('#mbox [data-act="aicopy:new"]'); return b && !b.disabled; }, null, { timeout: 5000 }).catch(() => {}); };
-    ok('AI: not in the menu, but a button of its own in the bar, with the two sparkles of unditas', await (async () => { await pg.click('[data-menu]'); await wait(80); const r = await ev(() => { const acts = [...document.querySelectorAll('#menu [data-act]')].map((b) => b.dataset.act), b = document.querySelector('#aiBtn'), g = b.querySelector('svg'), q = b.getBoundingClientRect(), mb = document.querySelector('.menub').getBoundingClientRect(); return !acts.includes('ai') && !acts.includes('paste') && acts.includes('share') && g.querySelectorAll('path').length === 2 && g.querySelectorAll('stop').length === 3 && /^url\(#aiGrad\d+\)$/.test(g.querySelector('path').getAttribute('fill')) && q.width >= 34 && q.right <= mb.left && b.getAttribute('aria-label') === 'Use your AI with Bloquitos'; }); await pg.keyboard.press('Escape'); return r; })());
+    ok('AI: not in the menu, but a button of its own in the bar, with the two sparkles of unditas', await (async () => { await pg.click('[data-menu=main]'); await wait(80); const r = await ev(() => { const acts = [...document.querySelectorAll('#menu [data-act]')].map((b) => b.dataset.act), b = document.querySelector('#aiBtn'), g = b.querySelector('svg'), q = b.getBoundingClientRect(), mb = document.querySelector('.menub').getBoundingClientRect(); return !acts.includes('ai') && !acts.includes('paste') && acts.includes('share') && g.querySelectorAll('path').length === 2 && g.querySelectorAll('stop').length === 3 && /^url\(#aiGrad\d+\)$/.test(g.querySelector('path').getAttribute('fill')) && q.width >= 34 && q.right <= mb.left && b.getAttribute('aria-label') === 'Use your AI with Bloquitos'; }); await pg.keyboard.press('Escape'); return r; })());
     await aiOpen();
     const w0 = await ev(() => { const M = document.getElementById('modal'), S = [...document.querySelectorAll('#mbox .aistp')]; return { open: !M.hidden, blur: M.classList.contains('blur') && /blur/.test(getComputedStyle(M).backdropFilter || getComputedStyle(M).webkitBackdropFilter || ''), title: document.querySelector('#mbox h2').textContent, sub: document.querySelector('#mbox .aisub').textContent, steps: S.map((x) => x.querySelector('h3').textContent), now: S.map((x) => x.classList.contains('now')), copy: [...document.querySelectorAll('#mbox [data-act^="aicopy:"]')].map((b) => b.textContent + (b.disabled ? '!' : '')), back: [...S[1].querySelectorAll('button')].map((b) => b.textContent), links: document.querySelectorAll('#mbox .aishort a').length, box: !!document.querySelector('#mbox textarea, #mbox input') }; });
     ok('AI: the window, over the diagram blurred — it says that the AI is the person\'s own, and has two steps: copy the instructions, bring back the answer', w0.open && w0.blur && w0.title === 'Use your AI with Bloquitos' && /^Bloquitos has no AI of its own, but it gives yours the instructions/.test(w0.sub) && JSON.stringify(w0.steps) === '["Copy the instructions","Bring back its answer"]' && w0.now[0] && !w0.now[1], w0);
@@ -1847,7 +1847,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await ev(() => BQ.app.undo()); await wait(250);
     ok('units, « Fill in »: undone in one step', await ev(() => BQ.app.block('g').unit === '' && document.querySelectorAll('#cv .wname .wauto').length === 3));
     // the menu: all at once, and the switch
-    const menuItems = async () => { await pg.click('[data-menu]'); await wait(100); const r = await ev(() => [...document.querySelectorAll('#menu button')].map((b) => b.textContent)); return r; };
+    const menuItems = async () => { await pg.click('[data-menu=main]'); await wait(100); const r = await ev(() => [...document.querySelectorAll('#menu button')].map((b) => b.textContent)); return r; };
     const mi = await menuItems();
     ok('units, menu: « ☑ Check the units » and « Fill in the units (3) »', mi.includes('Check the units') && mi.includes('Fill in the units (3)') && await ev(() => document.querySelector('#menu [data-act="toggle:units"]').getAttribute('aria-checked')) === 'true', mi);
     await pg.click('#menu [data-act="unitfill"]'); await wait(350);
@@ -1894,6 +1894,20 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('data: replaced, no line more', await ev(() => BQ.app.run.pm.defs.size) === n0 + 4);
     await ev(() => BQ.app.undo()); await ev(() => BQ.app.undo()); await wait(100); ok('data: undone as one step', await ev(() => BQ.app.run.pm.defs.size) === n0);
     await pg.click('[data-datos]'); await pg.keyboard.press('Escape'); ok('data: Escape closes', await ev(() => document.getElementById('modal').hidden)); }
+  // ---- the tools, from the bar (the button with the wrench): both open from any tab, whatever the panel
+  { const shown = () => ev(() => { const m = document.getElementById('modal'); return m.hidden ? '' : m.className; }), menu = () => ev(() => { const el = document.getElementById('menu'); return el.hidden ? null : [...el.querySelectorAll('.mit')].map((b) => b.dataset.act + (b.querySelector('.mi').children.length && b.querySelector('small').textContent ? '' : '!')).join(); });
+    await ev(() => { BQ.app.S.tab = 'bloc'; BQ.app.refresh(); });
+    await pg.click('#toolBtn'); await wait(80);
+    ok('tools: the button of the bar lists the two tools, each with its icon and what it is for', await menu() === 'physdata,eqtool', await menu());
+    await pg.click('[data-menu=main]'); await wait(80); ok('tools: the main menu takes its place, with the examples, which have no button in the bar any more', await ev(() => !!document.querySelector('#menu [data-act=examples]') && !document.querySelector('.hdr [data-act=examples]') && !document.querySelector('#menu.toolm')));
+    await pg.click('#toolBtn'); await wait(80); await pg.click('#toolBtn'); await wait(80); ok('tools: pressed again, it closes', await menu() === null);
+    await pg.click('#toolBtn'); await wait(80); await pg.click('#menu [data-act=eqtool]'); await wait(150);
+    ok('tools: the equation tool opens, the list is gone', /eqt/.test(await shown()) && await menu() === null); await pg.keyboard.press('Escape');
+    await ev(() => { if (BQ.app.S.lay.panel) BQ.app.action('panel'); });
+    await pg.click('#toolBtn'); await wait(80); await pg.click('#menu [data-act=physdata]'); await wait(150); ok('tools: the physical data open', /datos/.test(await shown()));
+    await ev(() => document.querySelector('[data-di=cd]').click()); await pg.click('label[for=dc-v]'); await pg.click('[data-dgo]'); await wait(200);
+    ok('tools: data inserted with the panel put away: it comes back on Paramètres, where the line is', await ev(() => BQ.app.S.lay.panel && BQ.app.S.tab === 'params' && document.getElementById('panel').offsetWidth > 0 && /Cd_vivo/.test(BQ.app.S.model.params)));
+    await ev(() => BQ.app.undo()); await wait(100); }
   // ---- the equation tool (js/eqtool.js): a sheet solved for what has no value, put in Paramètres
   { const res = () => ev(() => { BQ.eqtool.flush(); return [...document.querySelectorAll('#eqUs output')].map((o) => o.innerText.replace(/\s+/g, ' ').trim()); }), par = () => ev(() => BQ.app.S.model.params), n0 = await ev(() => BQ.app.run.pm.defs.size), P0 = await par();
     await pg.click('[data-eqtool]');
@@ -2285,7 +2299,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click('#siBar [data-act="keepsi"]'); await wait(300);
     const k = await st();
     ok('SI, « Leave it as it is »: the bar goes, nothing is converted, the menu still offers it', !k.bar && k.T === 5 && await ev(() => BQ.app.S.model.ui.siKeep === true), k);
-    await pg.click('[data-menu]'); await pg.click('#menu [data-act="tosi"]'); await wait(500); await pg.keyboard.press('Escape');
+    await pg.click('[data-menu=main]'); await pg.click('#menu [data-act="tosi"]'); await wait(500); await pg.keyboard.press('Escape');
     const b = await st();
     ok('SI, converted: 5 min are 300 s on the wire, 1/T = 1/300, V/T is in m³/s; the plots show 5 min and 4 l/min', b.si === true && !b.bar && near(b.T, 300) && near(b.i, 1 / 300) && near(b.q, 0.02 / 300) && near(b.pl['T [min]'], 5) && near(b.pl['q [l/min]'], 4), b);
     await ev(() => BQ.plots.setUnit('q:0', 'm³/h')); await wait(400);
@@ -2612,7 +2626,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   }), await ev(() => window._nm));
   // ---- the menu stays open when a setting is changed in it (boxes, language, theme); an action closes it
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
-  await pg.click('[data-menu]'); await wait(250);
+  await pg.click('[data-menu=main]'); await wait(250);
   const mn = () => ev(() => { const el = document.querySelector('#menu'), q = (a) => el.querySelector(`[data-act="${a}"]`); return { open: !el.hidden, top: Math.round(el.getBoundingClientRect().top), names: q('toggle:names') && q('toggle:names').getAttribute('aria-checked'), player: q('player') && q('player').getAttribute('aria-checked'), ui: JSON.stringify([BQ.app.S.model.ui.names, BQ.app.S.lay.player, BQ.app.S.model.ui.style]), lang: BQ.lang, first: el.querySelector('.mit .ml').textContent }; });   // (the first action: on a phone the first button of the sheet is a language)
   const M0 = await mn();
   await pg.click('#menu [data-act="toggle:names"]'); await wait(250);
@@ -2627,7 +2641,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('an action (here the examples) closes it', await ev(() => document.querySelector('#menu').hidden));
   await ev(() => { BQ.app.closeModal(); BQ.app.setLang('fr'); BQ.app.setPlayer(false); BQ.app.edit('t', (m) => { m.ui.names = true; }); }); await wait(200);
   // ---- the settings: the style of the blocks, and the theme (light, dark blue, dark grey as in unditas)
-  await pg.click('[data-menu]'); await wait(200); await pg.click('#menu [data-act="settings"]'); await wait(200);
+  await pg.click('[data-menu=main]'); await wait(200); await pg.click('#menu [data-act="settings"]'); await wait(200);
   const st = () => ev(() => { const c = document.documentElement.classList, v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return { open: !document.querySelector('#modal').hidden, on: [...document.querySelectorAll('#mbox .setopt.on')].map((b) => b.dataset.act + '/' + b.getAttribute('aria-checked')).join(' '), ui: BQ.app.S.model.ui.style, th: BQ.app.themeOf(), cls: c.contains('dark') !== c.contains('light'), bg: getComputedStyle(document.body).backgroundColor, plot: v('--card'), kept: [localStorage.getItem('bq.theme'), localStorage.getItem('bq.dark')].join() }; });
   const s0 = await st(); await pg.click('#mbox [data-act="style:din"]'); await wait(200); const s1 = await st();
   ok('the settings: a style of blocks is applied at once, marked, and the window stays', s0.open && /^style:temporel/.test(s0.on) && s1.open && s1.ui === 'din' && /^style:din\/true/.test(s1.on), [s0, s1]);

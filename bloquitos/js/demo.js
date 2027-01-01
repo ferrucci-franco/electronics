@@ -138,7 +138,7 @@
       await d.step('a5', async () => { await d.to('#pvTime', 800); });
     } },
     { id: 'c2', setup: (d) => { first(d); addSrc(d); addInt(d); wire(d); }, play: async (d) => {
-      await d.step('b1', async () => { await d.click('.hdr [data-act=examples]'); await d.wait(700); await d.click('#mbox [data-example="0"]'); });
+      await d.step('b1', async () => { await d.click('.menub'); await d.click('#menu [data-act=examples]'); await d.wait(700); await d.click('#mbox [data-example="0"]'); });
       await d.step('b2', async () => {
         const B = d.A.S.model.blocks, v = B.find((b) => b.name === 'v'), x = B.find((b) => b.name === 'x'), g = B.filter((b) => b.type === 'gain');
         await d.to(() => d.block(v)); await d.wait(900); await d.to(() => d.block(x)); await d.wait(1300);
