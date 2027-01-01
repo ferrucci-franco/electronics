@@ -58,9 +58,11 @@ los tests.
 | `js/dims.js` | Unidades de las señales: las deduce de los parámetros y de los bloques, dice lo que no concuerda (amarillo, sin bloquear), propone la unidad donde falta y convierte: lo escrito en un bloque pasa de su unidad a SI, lo que se muestra vuelve a ella (Pa → bar). Toda señal va en SI; un esquema de antes conserva su regla (`ui.si`) |
 | `js/wirelab.js` | Unidades en los cables: dónde va la etiqueta de cada señal (`model.ui.wu`: sin nada, `block` o `si`). Qué unidad dice, lo da `js/dims.js` (`wire`); el dibujo está en `js/editor.js` |
 | `js/vbar.js` | Barras de desplazamiento verticales dibujadas por la app: anchas, oscuras, siempre presentes. Una zona nueva que se desplace se agrega a `SEL` |
+| `js/filesrc.js` | Fuente «Archivo»: lee el CSV (separador, coma decimal, columnas y unidades del encabezado) y da el valor en cada instante |
 | `js/sub.js` | Subsistemas (cajas), sin pantalla: `X.flat` abre las cajas y da el esquema de un solo nivel que se simula; originales y enlaces, valores, bibliotecas, «Actualizar» y volver atrás |
 | `js/subui.js`, `css/sub.css` | Subsistemas, la pantalla: agrupar, entrar y salir, desarrollar, enlace, copiar y pegar, «Más» de la paleta, «Mis bloques», bloques por enlace y archivo |
 | `js/tree.js`, `css/tree.css` | Pestaña «Árbol»: todos los bloques, con el interior de las cajas; misma selección que el esquema, ir a un bloque, renombrar en la fila |
+| `library/std.js` | Las cajas de la app: PID continuo y PID digital (biblioteca oculta; se colocan desde la paleta) |
 | `library/ds46.js`, `tools/lib.js` | Biblioteca del curso, publicada con la app (enlace: `…/bloquitos/?bib=ds46`). Agregar o actualizar un bloque: `node tools/lib.js add archivo.bloquitos.json --group hidr`; `node tools/lib.js` la verifica |
 | `js/reader.js` | Lectura de un esquema que no escribió la app (a mano o por una IA): completa lo omitido, deja de lado lo que no entiende y lo dice |
 | `llms.txt`, `tools/llms.js`, `tools/llms.template.md` | Guía para asistentes de IA, publicada junto a la app; es lo que copia el botón IA de la barra (ventana «Usar su IA con Bloquitos», en `js/app.js`). **Se genera**: `node tools/llms.js` después de cambiar un bloque (`tests/llms.test.js` falla si no está al día) |
@@ -86,6 +88,8 @@ node tests/si.test.js           # señales en SI: lo que se convierte al leer y 
 node tests/dims.test.js         # unidades: lo que se deduce, lo que se avisa, lo que nunca se avisa (números sin unidad), la conversión; los 27 ejemplos sin avisos
 node tests/wirelab.test.js      # unidades en los cables: qué dice cada señal (del bloque, SI, desconocida) y dónde va la etiqueta
 node tests/sub.test.js          # subsistemas: mismas curvas con cajas y sin ellas, enlaces, biblioteca contra cálculos a mano, actualizar y volver atrás
+node tests/pid.test.js          # cajas PID: contra soluciones exactas y contra la recurrencia, Ki Kd o Ti Td, límites y anti-windup, unidades
+node tests/xcos.test.js         # limitador de velocidad, juego, cuantificador y señal desde un archivo
 node tests/reader.test.js       # esquema escrito fuera de la app: lo que se completa, lo que se deja de lado y se dice; tools/check.js
 node tests/llms.test.js         # la guía para IA: al día con el código, todos los bloques, sus ejemplos aceptados
 node tests/stamp.test.js        # versión escrita en la copia publicada, decisión del aviso de versión nueva

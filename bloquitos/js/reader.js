@@ -47,6 +47,7 @@
     if (b.name == null) b.name = '';
     if (b.type !== 'sub' || typeof b.nl !== 'string') delete b.nl; else b.nl = b.nl.slice(0, 200);   // (the name of a box, cut into lines)
     if (b.unit == null) b.unit = '';
+    if (b.pid !== undefined) { const q = {}; if (b.type === 'sub' && isObj(b.pid)) for (const k of ['T', 'P', 'I', 'D', 'lim', 'aw']) if (typeof b.pid[k] === 'boolean') q[k] = b.pid[k]; if (Object.keys(q).length) b.pid = q; else delete b.pid; }   // (the choices of the box of a PID: js/sub.js)
     b.flip = !!b.flip;
     if (b.off === true) b.off = true; else delete b.off;                                        // (switched off: not computed)
     return badKind;
@@ -58,6 +59,14 @@
     if (!BQ.sub) { part(m, m, '', add, 1); part(m, m, '', add, 2); } else {
       // the interiors of the boxes first: the ports and the values of a box are those of its interior
       const D = m.defs = isObj(m.defs) ? m.defs : {};
+      // (a box may name a block of a library of the app instead of an original of its own: { type: 'sub', lib: 'std/pid' })
+      const got = {};
+      for (const c of [m, ...Object.values(D)]) for (const b of isObj(c) && Array.isArray(c.blocks) ? c.blocks : []) {
+        if (!isObj(b) || b.type !== 'sub' || D[b.def] || typeof b.lib !== 'string' || b.lib === 'new' || !BQ.sub.item(b.lib)) continue;
+        b.def = got[b.lib] || (got[b.lib] = BQ.sub.unpack(m, BQ.sub.item(b.lib), b.lib));
+        if (!b.name) b.name = D[b.def].name;
+        delete b.lib;
+      }
       for (const k of Object.keys(D)) if (!isObj(D[k]) || !Array.isArray(D[k].blocks)) { add('rd_def', k); delete D[k]; }
       for (const k of Object.keys(D)) { if (D[k].params != null && typeof D[k].params !== 'string') { add('rd_params'); D[k].params = ''; } D[k].params = D[k].params || ''; if (typeof D[k].name !== 'string') D[k].name = D[k].name == null ? k : String(D[k].name); D[k].blocks = D[k].blocks.filter(isObj); }
       const all = [[m, ''], ...Object.keys(D).map((k) => [D[k], k])];

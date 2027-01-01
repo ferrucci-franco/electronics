@@ -48,7 +48,7 @@
     const hiddenSig = [];
     const x0 = [], d0 = [], zcs = [], asked = [], known = [], drives = [], unsure = [], tevs = [], states = [], integState = new Map();
     // sampled blocks: one period Ts for the whole diagram (asked by the blocks that need it)
-    const smps = [], hists = [], flags = { tevNew: false };      // tevNew: a block has just planned a new instant where to stop
+    const smps = [], hists = [], keeps = [], flags = { tevNew: false };      // tevNew: a block has just planned a new instant where to stop
     let Ts = 0, tsAsked = false, hcap = Infinity, hstep = Infinity;
     const tEndC = o.tEnd || (model.sim && +model.sim.tEnd) || 10;
     const askTs = (blockId) => {
@@ -126,6 +126,7 @@
       const R = new Float64Array(4);
       return Object.assign((q) => q.x[i], { deps: STATE, dd: () => { if (!rates.has(i)) throw { code: 'dernot' }; return rates.get(i); }, iv: (ta, tb) => {
         if (now.still === 2) return atRest(R, c.x[i], c.x[i]);
+        if (!poly.a) return ANY;                                   // (no step has been made yet)
         BQ.ranges.poly4(R, poly.a, 5 * i, ((ta + tb) / 2 - poly.t) / poly.h, (tb - ta) / 2 / poly.h, poly.h);
         return now.still ? atRest(R, R[0], R[1]) : R;
       } });
@@ -158,6 +159,9 @@
         // a block that reads the past of a signal: hist(c, t) is called at every point the solver keeps, in the
         // order of time; hcap(v): no step longer than v (what is read must already be known)
         hist: (f) => { hists.push(f); },
+        // a block whose output depends on its own past: at the same points, what it remembers — once those of hist have read
+        // the step that ends there, with the memory it was made with
+        keep: (f) => { keeps.push(f); },
         // an input at another instant than now. timed: it depends on the time alone, and is known at any of them; ranged: see rangeOf
         past: (i) => { const q = node.ins[i], f = { iv: () => ANY, deps: new Set([q]) }, z = { t: 0, scan: true }; return { q, deps: f.deps, timed: () => timed(f), ranged: () => ranged(f), at: (t) => { z.t = t; return valueOf(q, z); }, range: (ta, tb) => rangeOf(q)(ta, tb) }; }, hcap: (v) => { if (v > 0 && v < hcap) hcap = v; },
         // hstep(v): no step longer than v either, for a source that changes by itself faster than the solver would
@@ -182,6 +186,7 @@
         // a switching function; port: the only input it reads (by default, all those of the block)
         zc: (g, dir, h, port) => { asked.push({ g, dir: dir || 0, h: h || null, block: b.id, port: port == null ? -1 : port }); },
         rest: (f) => rests.set(b.id, f),
+        timed: (f) => timed(f),                                           // (once every block is built: in `dif`)
         tev: (next) => tevs.push(next),
         fn: (src, vars, key, collect) => {
           try {
@@ -199,7 +204,7 @@
       };
       let r = null;
       try { r = def.sim(b, cx); } catch (ex) { errors.push({ block: b.id, code: ex.code || 'internal', args: ex.args || [String(ex && ex.message || ex)] }); }
-      if (r) { node.out = r.out; node.der = r.der || null; node.init = r.init || null; node.direct = !!r.direct; node.mode = r.mode || null; node.dif = r.dif || null; node.nodif = r.nodif || null; node.exact = r.exact || null; node.pc = !!r.pc; node.alg = !!r.alg; node.rng = r.rng || null; }
+      if (r) { node.out = r.out; node.der = r.der || null; node.init = r.init || null; node.direct = !!r.direct; node.mode = r.mode || null; node.dif = r.dif || null; node.nodif = r.nodif || null; node.exact = r.exact || null; node.pc = !!r.pc; node.alg = !!r.alg; node.mem = !!r.mem; node.rng = r.rng || null; }
     }
     // exact derivatives: each « d/dt » block asks the block upstream for the derivative of its signal, which asks
     // its own inputs in turn (chain rule) until a block that knows it outright (an integrator, a source)
@@ -330,8 +335,8 @@
       const d = describe(comp);
       // what cannot be in a loop that is solved: an output that jumps, a block that changes only at k·Ts, an exact derivative
       const inComp = nodes.filter((n) => comp.includes(n));
-      const bad = inComp.find((n) => n.exact) || inComp.find((n) => n.smp || n.nodif === 'derdisc') || inComp.find((n) => n.mode || n.nodif === 'derjump');
-      if (bad) { errors.push({ block: d.blocks[0], code: 'algloop', why: bad.exact ? 'der' : bad.smp || bad.nodif === 'derdisc' ? 'smp' : 'jump', via: bad.b.id, args: [], blocks: d.blocks, wires: d.wires }); for (const n of inComp) order.push(n); continue; }
+      const bad = inComp.find((n) => n.exact) || inComp.find((n) => n.smp || n.nodif === 'derdisc') || inComp.find((n) => n.mode || n.mem || n.nodif === 'derjump');
+      if (bad) { errors.push({ block: d.blocks[0], code: 'algloop', why: bad.exact ? 'der' : bad.smp || bad.nodif === 'derdisc' ? 'smp' : bad.mem ? 'mem' : 'jump', via: bad.b.id, args: [], blocks: d.blocks, wires: d.wires }); for (const n of inComp) order.push(n); continue; }
       const tr = tearOf(comp);
       const L = { k: loops.length, blocks: d.blocks, wires: d.wires, nodes: tr.ord, zs: tr.zs, fail: null, failed: false, solve: null };
       loops.push(L);
@@ -346,7 +351,7 @@
       if (!q.h && timed(f)) {
         const ts = BQ.blocks.scanEvents([f], tEndC);
         if (ts.many && !f.deps) errors.push({ block: q.block, code: 'fxfast', args: [] });
-        if (!ts.sure && !ts.many) unsure.push(q.block);
+        if (!ts.sure && !ts.many && !f.slope) unsure.push(q.block);
         if (!ts.many) {
           // (behind a condition that does not hold there, nothing switches)
           const z = { t: 0, scan: true }, at = (t) => { z.t = t; return q.g(z); }, L = f === q.g || !f.deps ? ts : ts.filter((t) => at(t - 1e-12 * tEndC) !== 0 || at(t + 1e-12 * tEndC) !== 0);
@@ -355,7 +360,7 @@
         }
       }
       const from = q.port >= 0 ? nodeOf.get(q.block).ins[q.port] : -1;
-      zcs.push(Object.assign(q, { iv: ranged(f) ? f.iv : null, says: from >= 0 ? sig[from].block : q.block }));
+      zcs.push(Object.assign(q, { iv: ranged(f) && !f.slope ? f.iv : null, says: from >= 0 ? sig[from].block : q.block }));
     }
     if (!blocks.length) errors.push({ block: null, code: 'empty', args: [] });
     // (the loops that would be solved are given even when something else prevents the simulation: the diagram can show them)
@@ -440,7 +445,7 @@
       },
       rhs: (t, x, dx) => { sys.evalOut(t, x); for (let i = 0; i < ders.length; i++) ders[i](c, dx); },
       init: () => { for (const f of inits) f(c); },
-      hcap, hstep, hists, flags, trig, rests, poly, unsure, rangeOf,
+      hcap, hstep, hists: hists.concat(keeps), flags, trig, rests, poly, unsure, rangeOf,
       // the blocks that switch at an instant known in advance
       switched: (t) => known.filter((k) => BQ.ranges.after(k.ts, t * (1 - 1e-14)) <= t * (1 + 1e-14)).map((k) => k.block),
       drives: drives.filter((d) => bends(d.f) && ranged(d.f)),
@@ -868,11 +873,12 @@
   }
   /** One step of Radau IIA for x' = f(t, x). step(t, x, k1, h, xn, sc) → the size of the error (≤ 1: accepted), or
    *  NaN when Newton does not converge (the caller makes h smaller). interp gives x inside the last step. */
-  function radau(n, rhs, stats) {
+  function radau(n, rhs, stats, lin) {
     const J = Array.from({ length: n }, () => new Float64Array(n)), z = [0, 1, 2].map(() => new Float64Array(n)), f = [0, 1, 2].map(() => new Float64Array(n));
     const xt = new Float64Array(n), fp = new Float64Array(n), b = new Float64Array(3 * n), er = new Float64Array(n), x0 = new Float64Array(n);
     let M = null, piv = null, E = null, pivE = null, hLU = 0, okJ = false, fresh = false, h0 = 0, had = false, rate = 0;
     const jac = (t, x, k1) => {
+      if (lin) lin(true);
       for (let j = 0; j < n; j++) xt[j] = x[j];
       for (let j = 0; j < n; j++) {
         const d = Math.sqrt(2.2e-16 * Math.max(1e-5, Math.abs(x[j])));
@@ -881,6 +887,7 @@
         for (let i = 0; i < n; i++) J[i][j] = (fp[i] - k1[i]) / dd;
         xt[j] = x[j];
       }
+      if (lin) lin(false);
       stats.jacs = (stats.jacs || 0) + 1; okJ = true; fresh = true;
     };
     const factor = (h) => {
@@ -1035,7 +1042,7 @@
     let t = 0, kOut = 1, h = vari ? Math.min(tEnd / 200, 1e-3 * tEnd + 1e-6) : hFix, fsal = false;
     // « Automatique » starts with the explicit method and goes over to the implicit one when the system is stiff
     let impl = method === 'radau', stiffN = 0, easyN = 0, after = 0;
-    const rad = vari && n ? radau(n, rhs, res.stats) : null;
+    const rad = vari && n ? radau(n, rhs, res.stats, (on) => { c.lin = on; }) : null;
     if (!n) impl = false;
     let lastEvT = -1, evBurst = 0, nEv = 0;
     // a corner or a jump inside the step: the step is made again and ends just before it (cut: the instant, NaN: none; cuts: how many times in a row)
@@ -1145,7 +1152,7 @@
         dense = interpH(hs);
       }
       // state events inside the step?
-      if (nd || nh || sys.zcs.some((z) => z.iv)) setPoly(t, hs);
+      if (nd || nh || sys.zcs.some((z) => z.iv || z.g.slope)) setPoly(t, hs);
       sys.evalOut(t + hs, xn);
       readZc(g1);
       let fired = stepEvents(t, hs);
@@ -1537,6 +1544,7 @@
   // ---------------------------------------------------------------------------------------------------
   function jacobian(sys, t, x) {
     const n = sys.nx, f0 = new Float64Array(n), f1 = new Float64Array(n), xp = Float64Array.from(x), A = Array.from({ length: n }, () => new Array(n).fill(0));
+    sys.c.lin = true;                                                  // (a block that remembers its output: js/blocks.js, rateSim)
     sys.rhs(t, x, f0);
     for (let j = 0; j < n; j++) {
       const dxj = 1e-6 * Math.max(1e-3, Math.abs(x[j]));
@@ -1546,6 +1554,7 @@
       for (let i = 0; i < n; i++) A[i][j] = (fp[i] - f1[i]) / (2 * dxj);
       xp[j] = x[j];
     }
+    sys.c.lin = false;
     return { A, f0 };
   }
   function solveLin(A, b) {

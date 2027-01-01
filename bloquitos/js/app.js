@@ -150,6 +150,7 @@
     if (key && H.last && H.last.key === key && now - H.last.t < 1500) { H.last.t = now; return; }
     H.undo.push({ m: JSON.stringify(S.root), label });
     if (H.undo.length > 200) H.undo.shift();
+    for (let n = H.undo.reduce((a, q) => a + q.m.length, 0); n > 4e7 && H.undo.length > 1;) n -= H.undo.shift().m.length;     // (a diagram with a long table of data in it: the oldest steps go first)
     H.redo.length = 0;
     H.last = key ? { key, t: now } : null;
   };
@@ -227,7 +228,7 @@
   /** The parameter that a sweep changes: { L: its line, key: how it is called, at: its value now, in the unit of its
    *  line }. It is one of the diagram or, sw.box being the ids of the boxes that lead to it, the value of a box. */
   const sweepOf = app.sweepOf = (run, sw) => {
-    const sc = sw.box ? run.flat.scopes.get(sw.box + '/') : { pm: run.gpm }, L = sc && sc.pm.defs.get(sw.key), v = L && sc.pm.vals.get(sw.key);
+    const sc = sw.box ? run.flat.scopes.get(sw.box + '/') : { pm: run.gpm }, L = sc && (sc.ask || sc.pm.defs).get(sw.key), v = L && (sc.at && sc.at.has(sw.key) ? { s: sc.at.get(sw.key) * (L.unit ? L.unit.f : 1) } : sc.pm.vals.get(sw.key));          // (on the box of a PID: what is written on it, Ti for instance)
     if (!L || !L.isNum || L.errs.length) return null;
     return { L, key: sw.box ? run.flat.names.get(sw.box + '/') + sw.key : sw.key, at: sw.box && v && !v.m ? v.s / (L.unit ? L.unit.f : 1) : L.numVal };
   };
@@ -994,7 +995,7 @@
     const m = app.whole(), says = app.aiSays();
     delete m.paper;
     if (!Object.keys(m.defs).length) delete m.defs;
-    for (const c of [m, ...Object.values(m.defs || {})]) for (const b of c.blocks) delete b.kinds;                    // (the kinds of source tried before: of no use to a reader)
+    for (const c of [m, ...Object.values(m.defs || {})]) for (const b of c.blocks) { delete b.kinds; if (b.type === 'src' && String(b.p.data || '').length > 20000) { const all = b.p.data.split('\n'), cut = b.p.data.slice(0, 20000).split('\n').slice(0, -1); b.p.data = cut.join('\n'); says.push(`${b.name || b.id}: the table of this source is shortened here to its first ${cut.length - 1} rows of ${all.length - 1}`); } }                    // (the kinds of source tried before: of no use to a reader)
     return g + '\n\n---\n\n## The diagram I am working on\n\n```json\n' + JSON.stringify(m) + '\n```\n\n## What the app reports about it\n\n'
       + (says.length ? says.map((l) => '- ' + l).join('\n') : 'No error and no warning: it runs.') + '\n\n## What I ask\n\n' + t('ai_req_mine') + ' ';
   };
@@ -1048,6 +1049,12 @@
   app.shareWindow = shareWindow;
   async function shareWindow(o) {
     const url = o ? o.url : await app.shareLink();
+    // (the table of a source that reads a file is in the diagram: it does not go in a link, and the file is what to share)
+    const data = !o && [S.root, ...Object.values(S.root.defs)].some((c) => c.blocks.some((b) => b.type === 'src' && b.p.kind === 'fichier'));
+    if (!o && url.length > (data ? 8000 : 32000)) {
+      app.modal(`<div class="mhead"><h2>${esc(t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div><p>${esc(t(data ? 'share_bigdata' : 'share_big'))}</p><div class="mrow2"><button class="btn pri" data-act="save">${esc(t('m_save'))}</button></div>`);
+      return;
+    }
     app.modal(`<div class="mhead"><h2>${esc(o ? o.title : t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
       <p class="muted">${esc(o ? o.note : t('share_note'))}</p><textarea class="sharebox" readonly rows="3">${esc(url)}</textarea>
       <div class="mrow2"><button class="btn pri" data-act="copylink">${esc(t('share_copy'))}</button><span class="muted">${url.length} ${esc(t('chars'))}</span></div><div class="qr" id="qr"></div>`);

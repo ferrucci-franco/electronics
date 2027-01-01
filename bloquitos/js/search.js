@@ -21,7 +21,7 @@
   const norm = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
 
   /** The other names of a block: what somebody who does not know its name here would type. Keys: the type of the
-   *  block, « src:kind » for a source, « note » for the Text block. (No PID block: its name leads to its parts.) */
+   *  block, « src:kind » for a source, « note » for the Text block. (« std/… »: a box of the library of the app, in the palette.) */
   const ALIAS = {
     'src:echelon': 'step escalon echelon heaviside marche salto consigne consigna setpoint',
     'src:constante': 'constant const dc valeur valor value fixe fijo',
@@ -38,6 +38,12 @@
     'env:wind': 'wind vent viento speed vitesse velocidad weibull meteo weather clima',
     'env:pwind': 'wind vent viento turbine eolienne eolica aerogenerador aerogenerateur production produccion energy energie energia',
     'env:demand': 'demand demande demanda load charge carga consumption consommation consumo electricity electricite electricidad city ville ciudad country pays pais grid reseau red',
+    'std/pid': 'pid pi pd p.i.d. controller controlador control correcteur corrector regulateur regulator regulador ki kd ti td anti-windup antiwindup windup continu continuo continuous analog analogico analogique',
+    'std/pidz': 'pid pi pd controller controlador control correcteur corrector regulateur regulator regulador ki kd ti td anti-windup antiwindup windup digital numerique discret discreto discrete sampled muestreado arduino',
+    rate: 'rate limiter slew pente slope pendiente vitesse speed velocidad limit limitador limiteur limite',
+    play: 'backlash play jeu juego huelgo holgura engranaje engrenage gear hysteresis histeresis mecanico mecanique',
+    quant: 'quantizer quantize cuantificador cuantizador quantificateur adc can convertisseur conversor escalon palier resolution resolucion arrondi round redondeo digital numerique capteur sensor',
+    'src:fichier': 'file fichier archivo csv data datos donnees table tabla mesure medicion medida measurement excel import importar importer arduino releve registro',
     sum: 'sum suma somme add adder addition adicion + - soustraction resta subtract comparateur comparador comparator erreur error sigma',
     gain: 'gain k multiplier multiplicador multiplicateur amplificateur amplificador amplifier coefficient coeficiente proportionnel proporcional pid',
     prod: 'product multiplication multiplicar multiplier multiply x * times',
@@ -92,7 +98,7 @@
    *  the blocks of the libraries (js/sub.js; a port, only inside a box). */
   search.entries = () => {
     const out = [];
-    for (const fam of BQ.blocks.FAMILIES) for (const [type, preset] of BQ.blocks.PALETTE[fam]) out.push({ key: type === 'src' ? 'src:' + preset.kind : type === 'env' ? 'env:' + preset.q : type, type, preset, fam, name: BQ.blocks.labelKey(type, preset) });
+    for (const fam of BQ.blocks.FAMILIES) for (const [type, preset] of BQ.blocks.PALETTE[fam]) out.push({ key: type === 'src' ? 'src:' + preset.kind : type === 'env' ? 'env:' + preset.q : type === 'sub' ? preset.lib : type, type, preset, fam, name: BQ.blocks.labelKey(type, preset) });
     out.push({ key: 'note', note: true, fam: 'txt' });
     if (BQ.sub) {
       const cell = (type, preset, fam) => out.push({ key: type, type, preset, fam });
@@ -111,7 +117,7 @@
   search.reset = () => { INDEX = null; };                         // (a block saved in « Mes blocs », a box one enters)
   const index = () => INDEX || (INDEX = search.entries().map((e) => ({
     e, names: LANGS.map((l) => norm(search.label(e, l))), fams: LANGS.map((l) => norm(search.famOf(e, l))),
-    alias: norm(e.type === 'sub' && e.preset.lib !== 'new' ? '' : ALIAS[e.key] || '').split(' ').filter(Boolean), rank: WRITTEN.indexOf(e.key),
+    alias: norm(e.key === 'sub' && e.preset.lib !== 'new' ? '' : ALIAS[e.key] || '').split(' ').filter(Boolean), rank: WRITTEN.indexOf(e.key),
   })));
   /** How well a word typed answers an entry: 0 = not at all. The name in the language of the page counts most. */
   function score(ix, w, li) {

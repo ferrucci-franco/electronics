@@ -2086,3 +2086,42 @@ solo el icono en teléfono y tableta. Abre «Datos físicos» y «Herramienta de
 dice para qué sirve (`toolsHTML` en `js/app.js`); en un teléfono es también una lista corta, no la hoja del menú.
 Los botones de Paramètres siguen. Los datos se pueden insertar con el panel cerrado: se abre en Paramètres.
 Los ejemplos están en el menú ☰; la guía animada los abre desde ahí (su frase y su voz no cambian).
+
+## PID, limitador de velocidad, juego, cuantificador y señal desde un archivo (1/1/2027)
+
+Franco eligió estos bloques de la lista de Xcos. Sobre el PID: «me gustaría que sea un subsistema así se pueden ver
+las tripas hechas con bloques» y «el usuario debe poder elegir Ki Kd o Ti Td».
+
+**PID** (`library/std.js`, `X.pid…` en `js/sub.js`, `pidEd` en `js/subui.js`)
+- Dos cajas, en «Dinámica» (`std/pid`) y «Discreto» (`std/pidz`), con una entrada, el error `e`. «Entrar» muestra los
+  bloques; se pueden modificar, como los de cualquier caja. La biblioteca `std` está oculta (`hidden`): las cajas se
+  colocan desde la paleta, y en un archivo se escriben `{type: 'sub', lib: 'std/pid'}`.
+- Continuo: derivada filtrada con integrador y resta (1/Tf). Digital: entrada bloqueada en k·Ts, retardos z⁻¹, Euler
+  hacia atrás; Ts es el de la simulación.
+- **Ki, Kd o Ti, Td**: las tripas usan siempre Ki y Kd; con `b.pid.form = 'T'` el panel muestra Ki = Kp/Ti y
+  Kd = Kp·Td. Cambiar de forma convierte los valores sin cambiar el resultado.
+- Casillas P, I, D; límites umin y umax; anti-windup por retorno (lo que el límite recorta vuelve a la integral con
+  ganancia 1/Tt). Sin límites el anti-windup no interviene.
+- Valores por defecto (elección de Claude): Kp = 1, Ki = 1, Kd = 0,1, Tf = 0,01 s (0 en el digital), ±10, Tt = 1 s.
+- Unidades: Ki se toma en [Kp]/s y Kd en [Kp]·s solo como suposición (`guess` en `js/dims.js`): si no concuerda con lo
+  escrito, no hay aviso.
+
+**Bloques con memoria** (`rate`, `play` en `js/blocks.js`, `mem: true`)
+- Limitador: una velocidad para subir y otra para bajar; parte del valor de la entrada en t = 0. Juego: la salida sigue
+  a la entrada a medio juego de distancia.
+- La memoria se fija al final de cada paso con `cx.keep`, después de los historiales: así un retardo que lee dentro
+  del paso ve todavía la memoria anterior.
+- `moded(all, L, which)` da el rango de un bloque que es ahora una señal, ahora otra (§11.2).
+- Un lazo algebraico que pasa por uno de ellos se rechaza (`err_algloop_mem`): la salida depende de sí misma en el
+  mismo instante y el número de eventos no tiene fin. Un integrador o un retardo en el lazo lo resuelve.
+
+**Cuantificador**: escalones iguales, al más cercano o hacia abajo; cada cambio de escalón es un evento.
+
+**Archivo** (clase `fichier` de la fuente, `js/filesrc.js`): CSV con tiempo y valores; el usuario elige las columnas y
+la unidad; entre dos puntos, recta o escalón. Los datos viajan dentro del esquema. Si no entran en un enlace o un QR,
+la ventana de compartir lo dice y ofrece guardar el archivo.
+
+**Pruebas**: `tests/pid.test.js`, `tests/xcos.test.js`, `tests/ui.check.js` (parte 3). Además, esquemas al azar: 2700
+con los bloques de antes, idénticos a la versión publicada; 764 con los nuevos, iguales a una tolerancia muy fina.
+
+`tools/check.js` no cargaba `js/ranges.js` ni las bibliotecas: corregido.

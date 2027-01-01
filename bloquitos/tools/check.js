@@ -12,14 +12,14 @@
  * the site into a temporary folder (BLOQUITOS_URL to take them elsewhere). */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
-const NEED = ['expr', 'units', 'params', 'weather', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'reader', 'dims'];
+const NEED = ['ranges', 'expr', 'units', 'params', 'weather', 'filesrc', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'reader', 'dims', '../library/std'];
 const SITE = (process.env.BLOQUITOS_URL || 'https://ferrucci-lab.com/bloquitos/').replace(/\/?$/, '/');
 
 async function appFolder() {
   const here = path.join(__dirname, '..', 'js');
   if (NEED.every((f) => fs.existsSync(path.join(here, f + '.js')))) return here;
-  const dir = path.join(os.tmpdir(), 'bloquitos-check-js');
-  fs.mkdirSync(dir, { recursive: true });
+  const dir = path.join(os.tmpdir(), 'bloquitos-check', 'js');
+  for (const d of [dir, path.join(dir, '..', 'library')]) fs.mkdirSync(d, { recursive: true });
   for (const f of NEED) {
     const r = await fetch(SITE + 'js/' + f + '.js');
     if (!r.ok) throw new Error('cannot download ' + SITE + 'js/' + f + '.js (' + r.status + ')');

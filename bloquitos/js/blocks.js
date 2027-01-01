@@ -9,6 +9,7 @@
   const BQ = root.BQ = root.BQ || {};
   if (typeof require !== 'undefined' && !BQ.params) require('./params.js');
   if (typeof require !== 'undefined' && !BQ.weather) require('./weather.js');
+  if (typeof require !== 'undefined' && !BQ.filesrc) require('./filesrc.js');
   const E = BQ.expr;
   const TWO_PI = 2 * Math.PI;
   const firstAfter = (a, T, t) => (t < a - 1e-12 * Math.max(1, Math.abs(a)) ? a : a + (Math.floor((t - a) / T + 1e-9) + 1) * T);
@@ -16,7 +17,7 @@
   // ---------------------------------------------------------------------------------------------------
   // Sources
   // ---------------------------------------------------------------------------------------------------
-  const SRC_KINDS = ['echelon', 'constante', 'rampe', 'sinus', 'creneau', 'trapeze', 'impulsion', 'bruit', 'formule'];
+  const SRC_KINDS = ['echelon', 'constante', 'rampe', 'sinus', 'creneau', 'trapeze', 'impulsion', 'bruit', 'fichier', 'formule'];
   const SRC_DEF = {
     echelon: { t0: '1', before: '0', after: '1' },
     rampe: { t0: '1', v0: '0', slope: '1' },
@@ -26,6 +27,7 @@
     impulsion: { H: '1', t0: '1', d: '0.5' },
     constante: { C: '1' },
     bruit: { law: 'gauss', mean: '0', sigma: '1', lo: '-1', hi: '1', seed: '1' },
+    fichier: { file: '', data: '', ct: '1', cv: '2', tu: 's', how: 'lin', zero: false },
     formule: { fx: 'step(t - 1)' },
   };
   // fields of each kind: [key, unit kind]  ('U' = the unit of the signal, 'U/s', or a fixed unit)
@@ -38,6 +40,7 @@
     impulsion: [['H', 'U'], ['t0', 's'], ['d', 's']],
     constante: [['C', 'U']],
     bruit: [],                 // (its fields depend on the law: see srcEditor)
+    fichier: [],               // (a table: js/filesrc.js)
     formule: [],
   };
   const isNum = (s) => /^\s*-?\d+(\.\d+)?\s*$/.test(String(s));
@@ -166,6 +169,8 @@
   const seedOf = (v) => (Math.round(Math.abs(v)) * 2654435761 + 12345) | 0;
   /** The first n values of a noise (for the preview of the source). */
   function noiseSeq(law, P, seed, n) { const d = noiseDraw(law, P), out = []; let st = seedOf(seed); for (let i = 0; i < n; i++) { const [v, s1] = d(st); out.push(v); st = s1; } return out; }
+  /** The signal of a source that reads a file, in SI. sc: what a number written in the block is multiplied by. */
+  const fileShape = (b, sc) => BQ.filesrc.shape(b.p, BQ.filesrc.UNITS[b.p.tu] || 1, sc ? sc('data', { k: 'num', v: 1 }) : 1);
   function srcSim(b, cx) {
     const kind = b.p.kind, o = cx.outp(0), y = cx.y;
     if (kind === 'bruit') {
@@ -178,6 +183,13 @@
       const dv = cx.disc(0), ds = cx.disc(0), draw = noiseDraw(law, P), next = (c) => { const [v, s1] = draw(c.d[ds]); c.d[dv] = v; c.d[ds] = s1; };
       cx.smp({ shift: next });
       return { pc: true, nodif: 'derdisc', rng: [cx.held(0)], out: (c) => { y[o] = c.d[dv]; }, init: (c) => { c.d[ds] = seedOf(seed); next(c); } };
+    }
+    if (kind === 'fichier') {
+      // (a number in the file is in the unit of the block, as one typed in it)
+      const S = fileShape(b, cx.sc), R4 = new Float64Array(4);
+      if (S.err) { cx.err(S.err, S.args, 'data'); return { out: () => {} }; }
+      cx.tev(S.next);
+      return { nodif: 'derjump', rng: [Object.assign((c) => S.f(c.t), { iv: S.iv, dd: () => { if (S.jump) throw { code: 'derjump' }; return Object.assign((c) => S.df(c.t), { iv: (a, b) => { const q = S.iv(a, b); R4[0] = q[2]; R4[1] = q[3]; R4[2] = q[2] === q[3] ? 0 : -Infinity; R4[3] = q[2] === q[3] ? 0 : Infinity; return R4; } }); } })], out: (c) => { y[o] = S.f(c.t); }, dif: S.jump ? null : () => ({ f: (c) => S.df(c.t), deps: [] }) };
     }
     if (kind === 'formule') {
       const gs = [];
@@ -974,6 +986,99 @@
       init: () => { T = []; V = []; A = []; B = []; brk = [tau]; vmax = 0; tired = 0; fill.end = NaN; },
     };
   }
+  /* Two blocks that remember what their own output was: the rate limiter and the backlash. The memory is the output at the
+   * last point the solver has kept (cx.hist), from which the next one follows, so nothing has to be integrated and the
+   * result does not depend on the step: on a stretch where the input goes one way only (backlash), or stays on one side of
+   * the limit by its slope (limiter), the formula below is exact. The solver therefore stops where the slope of the input
+   * goes through the limit (or through zero), and where the output catches the input up again. */
+  /** The slope of the input at a point, from its range there (js/ranges.js); NaN where it is not known. A switching function
+   *  that compares it with r: a source alone gives all its instants before the run, a state is read at the points of a step. */
+  function slopeCross(cx, r) {
+    const u = cx.u(0), du = (c) => { const R = u.iv(c.t, c.t); return (R[2] + R[3]) / 2; }, still = cx.tEnd / 100;
+    const low = (c) => (1e-9 + 1e-6 * Math.abs(u(c))) / still + 1e-9 * Math.abs(r);          // (slower than that, it is the rounding that moves)
+    const R4 = new Float64Array(4);
+    const g = (c) => { const v = du(c) - r; return Math.abs(v) < Infinity && Math.abs(v) > low(c) ? v : 0; };
+    g.iv = (a, b) => {
+      const R = u.iv(a, b), eps = (1e-9 + 1e-6 * Math.min(Math.abs(R[0]), Math.abs(R[1]))) / still + 1e-9 * Math.abs(r), lo = R[2] - r, hi = R[3] - r, no = lo >= -eps && hi <= eps;
+      R4[0] = no ? 0 : lo; R4[1] = no ? 0 : hi; R4[2] = no || lo === hi ? 0 : -Infinity; R4[3] = no || lo === hi ? 0 : Infinity;
+      return R4;
+    };
+    g.deps = u.deps; g.bend = true; g.slope = true;
+    cx.zc(g);
+    return du;
+  }
+  /** The range of a block that is now one signal, now another: L[which(a, b)] when it is known that it is that one from a to b,
+   *  otherwise that of `all`, which holds them all. The same for its derivative. */
+  const moded = (all, L, which) => {
+    const k = (f, D) => Object.assign((c) => f(c), { deps: f.deps, bend: true, iv: (a, b) => { const q = which(a, b), g = q == null ? null : D[q]; return (g ? g : f).iv(a, b); } });
+    const f = k(all, L);
+    f.dd = () => { const d = all.dd() || K(0); return k(d, L.map((g) => g.dd() || K(0))); };
+    return f;
+  };
+  /** The derivative of the input of one of these two blocks: a signal of the time alone that jumps has one between its jumps. */
+  const slopeOf = (cx, Dd, du) => { try { return Dd(0); } catch (ex) { if (!ex || !ex.code || !cx.timed(cx.u(0))) throw ex; return { f: (c) => { const v = du(c); return Math.abs(v) < Infinity ? v : 0; }, deps: [cx.inp(0)] }; } };
+  /** The output follows the input without ever rising by more than `up` per second, nor going down by more than `dn`. */
+  function rateSim(b, cx) {
+    const i = cx.inp(0), o = cx.outp(0), y = cx.y, up = cx.P('up'), dn = cx.P('dn');
+    if (!(up >= 0)) cx.err('positive0', [], 'up');
+    if (!(dn >= 0)) cx.err('positive0', [], 'dn');
+    const u = cx.u(0), d0 = cx.disc(0), dt = cx.disc(-1), dm = cx.disc(0);                  // the output and the instant of the last point (-1: none yet), 1 or −1 while it is limited
+    /** The line the output cannot go beyond, drawn from the last point. */
+    const line = (k) => { const R = new Float64Array(4), at = (c) => c.d[d0] + k * Math.max(0, c.t - c.d[dt]); return Object.assign(at, { deps: new Set([-1]), dd: () => K(k), iv: (a, z) => { const d = cx.c.d, p = d[d0] + k * Math.max(0, a - d[dt]), q = d[d0] + k * Math.max(0, z - d[dt]); R[0] = Math.min(p, q); R[1] = Math.max(p, q); R[2] = R[3] = k; return R; } }); };
+    const hi = line(up), lo = line(-dn), f = (c, v) => { if (c.d[dt] < 0) return v; const a = hi(c), z = lo(c); return v > a ? a : v < z ? z : v; };
+    const du = slopeCross(cx, up); slopeCross(cx, -dn);
+    cx.zc(gate(cx, (c) => c.d[dm] === 1, on((c) => u(c) - hi(c), '-', [u, hi]), -1), -1);
+    cx.zc(gate(cx, (c) => c.d[dm] === -1, on((c) => lo(c) - u(c), '-', [lo, u]), -1), -1);
+    cx.keep((c) => { const v = y[o]; c.d[dm] = Math.abs(y[i] - v) <= 1e-12 * Math.abs(v) ? 0 : y[i] > v ? 1 : -1; c.d[d0] = v; c.d[dt] = c.t; });
+    const m = on((c) => Math.max(lo(c), u(c)), 'max', [lo, u]), e1 = 1e-6 * Math.abs(up), e2 = 1e-6 * Math.abs(dn);
+    // (from the last point on: behind its line as long as the input is beyond it; otherwise on its input, or leaving it by a line)
+    const which = (a, b) => {
+      const d = cx.c.d, s = d[dm]; if (d[dt] < 0 || a < d[dt] - 1e-12 * cx.tEnd) return null;
+      const U = u.iv(a, b), s0 = U[2], s1 = U[3];
+      if (s === 0) return s0 >= -dn - e2 && s1 <= up + e1 ? 0 : s0 >= up - e1 ? 1 : s1 <= -dn + e2 ? 2 : null;
+      const A = (s > 0 ? hi : lo).iv(a, b); return s > 0 ? (U[0] >= A[1] || s0 >= up - e1 ? 1 : null) : U[1] <= A[0] || s1 <= -dn + e2 ? 2 : null;
+    };
+    return {
+      direct: true, mem: true, rng: [moded(on((c) => Math.min(hi(c), m(c)), 'min', [hi, m]), [u, hi, lo], which)],
+      // (c.lin: the solver asks how the output moves with the input, and not what it is)
+      out: (c) => { y[o] = c.lin ? (c.d[dm] ? c.d[d0] : y[i]) : f(c, y[i]); },
+      dif: (q, Dd) => { const d = slopeOf(cx, Dd, du); return { f: (c) => (c.d[dt] >= 0 && (c.d[dm] === 1 || y[i] > hi(c)) && y[i] > y[o] ? up : c.d[dt] >= 0 && y[i] < y[o] ? -dn : Math.max(-dn, Math.min(up, d.f(c)))), deps: [i, o, ...d.deps] }; },
+    };
+  }
+  /** Backlash: the input pushes the output once it has crossed the gap; going back, it must cross the gap again first. */
+  function playSim(b, cx) {
+    const i = cx.inp(0), o = cx.outp(0), y = cx.y, h = cx.P('gap') / 2, y0 = cx.P('y0');
+    if (!(h >= 0)) cx.err('positive0', [], 'gap');
+    const u = cx.u(0);
+    if (h === 0) return { direct: true, alg: true, rng: [u], out: () => { y[o] = y[i]; }, dif: (q, Dd) => Dd(0) };
+    const d0 = cx.disc(y0), dm = cx.disc(0), R = new Float64Array(4);                    // the output at the last point; 1: pushed upwards, −1: downwards, 0: in the gap
+    const mem = Object.assign((c) => c.d[d0], { deps: new Set([-1]), dd: () => null, iv: () => { R[0] = R[1] = cx.c.d[d0]; return R; } });
+    const du = slopeCross(cx, 0), bot = on((c) => u(c) - h, '-', [u, K(h)]), top = on((c) => u(c) + h, '+', [u, K(h)]);
+    cx.zc(gate(cx, (c) => c.d[dm] !== 1, on((c) => bot(c) - mem(c), '-', [bot, mem]), 0), 1);
+    cx.zc(gate(cx, (c) => c.d[dm] !== -1, on((c) => mem(c) - top(c), '-', [mem, top]), 0), 1);
+    cx.keep((c) => { const v = y[o], e = 1e-12 * (Math.abs(v) + h); c.d[dm] = y[i] - h >= v - e ? 1 : y[i] + h <= v + e ? -1 : 0; c.d[d0] = v; });
+    const m = on((c) => Math.max(mem(c), bot(c)), 'max', [mem, bot]);
+    // (pushed as long as the input goes on the same way; at rest as long as it stays in the gap)
+    const which = (a, b) => {
+      const d = cx.c.d, s = d[dm], k = d[d0], U = u.iv(a, b), e = 1e-9 * (Math.abs(k) + h), sl = 1e-9 * h / cx.tEnd;
+      if (s > 0 && U[2] >= -sl) return 0;
+      if (s < 0 && U[3] <= sl) return 1;
+      return U[0] >= k - h - e && U[1] <= k + h + e ? 2 : null;
+    };
+    return {
+      direct: true, mem: true, rng: [moded(on((c) => Math.min(m(c), top(c)), 'min', [m, top]), [bot, top, mem], which)],
+      out: (c) => { const v = y[i], k = c.d[d0]; y[o] = c.lin && c.d[dm] ? v - c.d[dm] * h : Math.min(v + h, Math.max(v - h, k)); },
+      dif: (q, Dd) => { const d = slopeOf(cx, Dd, du); return { f: (c) => { const v = d.f(c), e = 1e-12 * (Math.abs(y[o]) + h); return (v > 0 && y[i] - h >= y[o] - e) || (v < 0 && y[i] + h <= y[o] + e) ? v : 0; }, deps: [i, o, ...d.deps] }; },
+    };
+  }
+  /** What a sensor with steps of q gives: the nearest step, or the one just below. */
+  const quantFn = (q, how) => (u) => q * (how === 'floor' ? Math.floor(u / q) : Math.round(u / q)) || 0;
+  function quantSim(b, cx) {
+    const i = cx.inp(0), o = cx.outp(0), y = cx.y, q = cx.P('q'), u = cx.u(0);
+    if (!(q > 0)) { cx.err('positive', [], 'q'); return { out: () => {} }; }
+    const f = E.compile(E.parse('q*' + (b.p.how === 'floor' ? 'floor' : 'round') + '(u/q)'), (n) => (n === 'q' ? q : u), { zc: (g) => cx.zc(g) }), val = quantFn(q, b.p.how);
+    return { direct: true, alg: true, nodif: 'derjump', rng: [f], out: () => { y[o] = val(y[i]); } };
+  }
   /** y[k] = u[k − N]: a line of N values, one read and one written at each sampling instant. */
   function delaySim(b, cx, fixed) {
     const i = cx.inp(0), o = cx.outp(0), y = cx.y, y0 = cx.P('y0'), N = fixed || cx.P('n');
@@ -1225,6 +1330,12 @@
       chr: (b, cx) => { const [lo, hi] = satLim(b, cx); return { f: (u) => (u > hi ? u - hi : u < lo ? u - lo : 0), kinks: [lo, hi] }; },
       sim: (b, cx) => { const [lo, hi] = satLim(b, cx), i = cx.inp(0), o = cx.outp(0), y = cx.y; const v = cx.u(0), up = on((c) => v(c) - hi, '-', [v, K(hi)]), dn = on((c) => v(c) - lo, '-', [v, K(lo)]), p = on((c) => Math.max(0, up(c)), 'ramp', [up]), q = on((c) => Math.min(0, dn(c)), 'min', [K(0), dn]); cx.zc(up); cx.zc(dn); return { direct: true, alg: true, rng: [on((c) => p(c) + q(c), '+', [p, q])], out: () => { const u = y[i]; y[o] = u > hi ? u - hi : u < lo ? u - lo : 0; }, dif: (q, Dd) => { const d = Dd(0); return { f: (c) => (y[i] > hi || y[i] < lo ? d.f(c) : 0), deps: [i, ...d.deps] }; } }; },
     },
+    rate: { fam: 'nl', p: { up: '1', dn: '1' }, nin: one, nout: one, sim: rateSim },
+    play: { fam: 'nl', p: { gap: '1', y0: '0' }, nin: one, nout: one, sim: playSim },
+    quant: {
+      fam: 'nl', p: { q: '0.1', how: 'round' }, nin: one, nout: one, sim: quantSim,
+      chr: (b, cx) => { const q = cx.P('q'); if (!(q > 0)) { cx.err('positive', [], 'q'); return { f: () => 0, kinks: [] }; } return { f: quantFn(q, b.p.how), kinks: [], stairs: q, from: b.p.how === 'floor' ? 0 : 0.5 }; },
+    },
     sign: { fam: 'nl', p: {}, nin: one, nout: one, chr: () => ({ f: Math.sign, kinks: [0] }), sim: (b, cx) => { const i = cx.inp(0), o = cx.outp(0), y = cx.y; const u = cx.u(0); cx.zc(u); return { direct: true, alg: true, nodif: 'derjump', rng: [on((c) => Math.sign(u(c)), 'sign', [u])], out: () => { y[o] = Math.sign(y[i]); } }; } },
     abs: { fam: 'nl', p: {}, nin: one, nout: one, chr: () => ({ f: Math.abs, kinks: [0] }), sim: (b, cx) => { const i = cx.inp(0), o = cx.outp(0), y = cx.y; const u = cx.u(0); cx.zc(u); return { direct: true, alg: true, rng: [on((c) => Math.abs(u(c)), 'abs', [u])], out: () => { y[o] = Math.abs(y[i]); }, dif: (q, Dd) => { const d = Dd(0); return { f: (c) => Math.sign(y[i]) * d.f(c), deps: [i, ...d.deps] }; } }; } },
     minmax: {
@@ -1287,9 +1398,9 @@
   const PALETTE = {
     src: SRC_KINDS.map((k) => ['src', { kind: k }]).concat(ENV_Q.map((q) => ['env', { q }])),
     ops: [['sum', {}], ['gain', {}], ['prod', {}], ['div', {}], ['fn', {}], ['ifelse', {}], ['seuil', {}], ['commut', {}], ['stop', {}]],
-    cont: [['integ', {}], ['deriv', {}], ['tf', {}], ['tdelay', {}], ['ss', {}]],
-    disc: [['delay', {}], ['delayn', {}], ['zoh', {}]],
-    nl: [['sat', {}], ['dz', {}], ['relay', {}], ['fric', {}], ['table', {}], ['sign', {}], ['abs', {}], ['minmax', {}]],
+    cont: [['integ', {}], ['deriv', {}], ['tf', {}], ['sub', { lib: 'std/pid' }], ['tdelay', {}], ['ss', {}]],             // (the PID are boxes: library/std.js)
+    disc: [['delay', {}], ['delayn', {}], ['zoh', {}], ['sub', { lib: 'std/pidz' }]],
+    nl: [['sat', {}], ['dz', {}], ['rate', {}], ['play', {}], ['quant', {}], ['relay', {}], ['fric', {}], ['table', {}], ['sign', {}], ['abs', {}], ['minmax', {}]],
   };
   function create(type, preset) {
     const def = DEFS[type], p = Object.assign({}, def.p, type === 'ss' ? ssMigrate(Object.assign({}, preset)) : preset || {});
@@ -1300,7 +1411,7 @@
   function setSrcKind(b, kind) {
     const old = b.p, amp = { echelon: old.after, creneau: old.high, trapeze: old.high, impulsion: old.H, constante: old.C, sinus: old.A }[old.kind];
     const keep = b.kinds = b.kinds || {};
-    keep[old.kind] = old;
+    if (old.kind !== 'fichier' || String(old.data).length < 2000) keep[old.kind] = old;          // (a long table is not kept behind another kind: « Undo » brings it back)
     const p = keep[kind] || Object.assign({ kind }, JSON.parse(JSON.stringify(SRC_DEF[kind])));
     if (!keep[kind] && amp != null && !isNum(amp)) { for (const k of ['after', 'high', 'H', 'C', 'A']) if (k in p) p[k] = amp; }
     if (kind === 'formule' && !keep[kind]) p.fx = srcFormula(old.kind, old) || SRC_DEF.formule.fx;
@@ -1328,6 +1439,6 @@
 
   /** The key of the text that names a block: a source by its kind, a special source by its quantity. */
   const labelKey = (type, p) => (type === 'src' ? 'src_' + p.kind : type === 'env' ? 'env_' + envQ(p) : 'bt_' + type);
-  BQ.blocks = { ownName, ownVars, ownRename, DEFS, FAMILIES, PALETTE, labelKey, ENV_Q, ENV_DEF, ENV_UNITS, ENV_NAME, ENV_SITE, ENV_FIELDS, ENV_OPT, envQ, envUnit, envCity, envSky, envOptions, envFn, envUnitTyped, envFieldUnit, envScale, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, ifOf, ifMake, ifPreText, IF_MAX, IF_PRE, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  BQ.blocks = { fileShape, ownName, ownVars, ownRename, DEFS, FAMILIES, PALETTE, labelKey, ENV_Q, ENV_DEF, ENV_UNITS, ENV_NAME, ENV_SITE, ENV_FIELDS, ENV_OPT, envQ, envUnit, envCity, envSky, envOptions, envFn, envUnitTyped, envFieldUnit, envScale, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, ifOf, ifMake, ifPreText, IF_MAX, IF_PRE, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

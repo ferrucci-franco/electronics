@@ -172,7 +172,8 @@ for (const f of ['app', 'editor', 'panel', 'bloc', 'plots', 'textedit']) {
 const D = BQ.blocks.DEFS, fam = {
   'rv_ex*': ['0', '1', '2', 's'], 'bt_*': Object.keys(D), 'bd_*': Object.keys(D).filter((x) => x !== 'src'), 'src_*': BQ.blocks.SRC_KINDS, 'env_*': BQ.blocks.ENV_Q, 'srcd_*': BQ.blocks.SRC_KINDS, 'fam_*': BQ.blocks.FAMILIES,
   'tab_*': ['bloc', 'params', 'plots', 'sim'], 'style_*': ['temporel', 'laplace', 'din'], 'theme_*': ['light', 'blue', 'gray'], 'meth_*': ['auto', 'rk4', 'euler'], 'dom_*': ['all'].concat(BQ.units.DOMAINS),
-  'sf_*': [...new Set(Object.values(BQ.blocks.SRC_FIELDS).flat().map((x) => x[0]).filter((x) => x !== 'fT'))].concat(['f', 'T']),
+  'sf_*': [...new Set(Object.values(BQ.blocks.SRC_FIELDS).flat().map((x) => x[0]).filter((x) => x !== 'fT'))].concat(['f', 'T', 'file', 'tcol', 'vcol', 'how']),
+  'fs_*': ['empty', 'notable', 'toobig'], 'fs_u_*': Object.keys(BQ.filesrc.UNITS),
   'dock_*': ['bottom', 'side'],
   'wu_*': ['off', 'block', 'si'],
   'ai_for_*': ['new', 'mine'],
@@ -193,7 +194,7 @@ for (const u of used) {
   else ok('i18n key ' + u, !!K[u]);
 }
 // every error code that the engine can produce has its message
-for (const f of ['expr', 'params', 'blocks', 'engine']) {
+for (const f of ['expr', 'params', 'filesrc', 'blocks', 'engine']) {
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8');
   for (const q of src.matchAll(/(?:\berr|fail|warn|bad)\((?:'[A-Za-z0-9]+', )?'([a-z0-9]+)'|code: '([a-zA-Z0-9]+)'/g)) { const code = q[1] || q[2]; ok('message for error ' + code + ' (' + f + ')', !!K['err_' + code] || !!K['err_run_' + code] || !!K['warn_run_' + code], code); }
 }

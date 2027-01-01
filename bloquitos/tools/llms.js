@@ -41,6 +41,9 @@ const NOTES = {
   sign: [null, '−1, 0 or 1'],
   abs: [null, 'absolute value'],
   minmax: [null, 'the smaller of its two inputs (`"op": "max"`: the larger)'],
+  rate: [null, 'rate limiter: the output follows the input but rises at most at `up` and falls at most at `dn` (both positive, per second)'],
+  play: [null, 'backlash of total width `gap`: when the input reverses, the output waits until the gap is taken up; `y0`: output at the start'],
+  quant: [null, 'quantizer: rounds to multiples of `q`; `how`: "round" or "floor"'],
   relay: [null, 'hysteresis: the output is `yh` once u > `uh`, `yl` once u < `ul`; `init`: `low` or `high`'],
   table: [null, 'linear interpolation between points `x, y; x, y; …`; outside: `const` (last value) or `slope`'],
   sub: ['those of its interior', 'a box: it holds the diagram `defs[def]`; see « Boxes » below'],
@@ -57,6 +60,7 @@ const SRC_NOTES = {
   trapeze: 'rise `tr`, plateau `pw`, fall `tf`, period `T`; `one: true`: one only',
   impulsion: 'pulse of height `H` from `t0`, lasting `d`',
   bruit: 'noise, one value per period `Ts`; `law`: `gauss` (`mean`, `sigma`) or `unif` (`lo`, `hi`)',
+  fichier: 'a table of data: `data` holds the text of a CSV (a line of names, then `time,value` rows, numbers with a point), `ct` and `cv` the columns of the time and of the value (from 1), `tu` the unit of the times ("ms", "s", "min", "h", "d"), `how`: "lin" or "hold" between two points, `zero`: true to start at t = 0',
   formule: 'any expression of `t`',
 };
 const val = (v) => (typeof v === 'string' ? JSON.stringify(v) : String(v));

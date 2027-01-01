@@ -118,7 +118,7 @@
     const d = X.defOf(b), pm = P.build(d.params), out = app().run.pm, taken = new Set(out.defs.keys()), map = new Map(), rows = [], tag = (String(nameOf(b)).normalize('NFD').replace(/[^A-Za-z0-9]/g, '')) || 'b';
     const free = (n) => { let r = n; for (let i = 1; taken.has(r); i++) r = n + '_' + tag + (i > 1 ? i : ''); taken.add(r); return r; };
     for (const L of pm.defs.values()) {
-      const src = L.isNum ? X.valSrc(b, L) : '', o = out.defs.get(L.name), key = src.replace(/µ/g, 'μ');
+      const src = L.isNum ? X.inSrc(b, d, L, out.vals) : '', o = out.defs.get(L.name), key = src.replace(/µ/g, 'μ');
       if (L.isNum && out.defs.has(key)) { map.set(L.name, key); rows.push({ n: L.name, to: key, how: t('sb_h_same') }); continue; }
       const ov = o && out.vals.get(L.name), nv = L.isNum && BL.isNum(src) ? +src * (L.unit ? L.unit.f : 1) : NaN;
       if (ov && o.isNum && !ov.m && Math.abs(ov.s - nv) <= 1e-9 * Math.abs(nv) && String(o.unitSrc || '') === String(L.unitSrc || '')) { map.set(L.name, L.name); rows.push({ n: L.name, to: L.name, how: t('sb_h_eq') }); continue; }
@@ -352,7 +352,7 @@
       ${ids.map((k) => { const it = X.mine[k], a = ` data-id="${esc(k)}"`; return `<div class="bkrow"><span class="bkpic">${pic(it)}</span><div class="bktx"><b>${esc(X.pick(it.name))}</b>${it.desc ? `<p>${esc(X.pick(it.desc))}</p>` : ''}${it.author ? `<small>${esc(t('sb_by', it.author))}</small>` : ''}</div><div class="btnrow">${btn('putmine', '', 'sb_put', false, a)}${btn('linkmine', '', 'sb_link', false, a)}${btn('filemine', '', 'sb_file', false, a)}${btn('delmine', '', ask === k ? 'sb_delsure' : 'sb_del', false, a)}</div></div>`; }).join('') || `<p class="muted">${esc(t('sb_mine0'))}</p>`}
       <div class="btnrow">${ids.length ? btn('fileall', '', 'sb_fileall') : ''}${btn('openblocks', '', 'sb_openfile')}</div>
       <p class="muted small">${esc(t('sb_mine_note'))}</p>
-      ${Object.entries(BQ.library).map(([k, L]) => `<h4>${esc(X.pick(L.name))}</h4><div class="bkrow"><div class="bktx"><p>${esc(X.all().filter((l) => l.startsWith(k + '/')).map((l) => X.pick(X.item(l).name)).join(', '))}</p><small>${esc(t('sb_lib_note'))}</small></div><div class="btnrow">${btn('linklib', '', 'sb_liblink', false, ` data-id="${esc(k)}"`)}</div></div>`).join('')}</div>`, 'sgm');
+      ${Object.entries(BQ.library).filter(([, L]) => !L.hidden).map(([k, L]) => `<h4>${esc(X.pick(L.name))}</h4><div class="bkrow"><div class="bktx"><p>${esc(X.all().filter((l) => l.startsWith(k + '/')).map((l) => X.pick(X.item(l).name)).join(', '))}</p><small>${esc(t('sb_lib_note'))}</small></div><div class="btnrow">${btn('linklib', '', 'sb_liblink', false, ` data-id="${esc(k)}"`)}</div></div>`).join('')}</div>`, 'sgm');
   }
 
   // ---------------------------------------------------------------------------------------------------
@@ -402,15 +402,34 @@
   };
   panel.EDIT.inp = (b) => portEd(b, 'sb_inname');
   panel.EDIT.outp = (b) => portEd(b, 'sb_outname');
+  /** The values of a PID (js/sub.js, X.pidOf): its law, the two ways of writing it, its parts, its limits. */
+  function pidEd(b, d, fs, row) {
+    const o = X.pidOf(b), z = d.kind === 'pidz', has = (n) => fs.find((L) => L.name === n), r = (...l) => l.map((n) => (has(n) ? row(has(n)) : '')).join('');
+    const ck = (k, key, on, note) => `<label class="chk row"><input type="checkbox" data-k="pid-${k}" data-pidc="${k}"${on ? ' checked' : ''}><span>${esc(t(key))}${note ? `<small>${esc(t(note))}</small>` : ''}</span></label>`;
+    const e = z ? 'e_k' : 'e(t)', I = z ? 'T_s \\sum_{i \\le k} e_i' : '\\int_0^t e\\,\\mathrm{d}t', De = z ? '\\dfrac{e_k - e_{k-1}}{T_s}' : '\\dfrac{\\mathrm{d}e}{\\mathrm{d}t}';
+    const It = z ? 'Ts·Σe' : '∫e dt', Dt = z ? '(e[k] − e[k−1])/Ts' : 'de/dt', et = z ? 'e[k]' : 'e';
+    let tex, txt;
+    const on = [o.P, o.I, o.D];
+    if (o.T && (o.I || o.D)) {
+      tex = 'K_p \\left( ' + [e, '\\dfrac{1}{T_i} ' + I, 'T_d ' + De].filter((_, i) => on[i]).join(' + ') + ' \\right)';
+      txt = 'Kp·(' + [et, It + '/Ti', 'Td·' + Dt].filter((_, i) => on[i]).join(' + ') + ')';
+    } else { tex = ['K_p\\, ' + e, 'K_i ' + I, 'K_d ' + De].filter((_, i) => on[i]).join(' + ') || '0'; txt = ['Kp·' + et, 'Ki·' + It, 'Kd·' + Dt].filter((_, i) => on[i]).join(' + ') || '0'; }
+    const known = new Set(['Kp', 'Ki', 'Ti', 'Kd', 'Td', 'Tf', 'umin', 'umax', 'Tt']), more = fs.filter((L) => !known.has(L.name));
+    return `<div data-live="pidlaw">${panel.math((z ? 'u_k' : 'u(t)') + ' = ' + tex, (z ? 'u[k]' : 'u') + ' = ' + txt)}</div>
+      <div class="row seg-row"><label>${esc(t('pid_form'))}</label><div class="seg sm" data-live="sg-pid">${[[0, 'K<sub>i</sub>, K<sub>d</sub>'], [1, 'T<sub>i</sub>, T<sub>d</sub>']].map(([v, l]) => `<button type="button" data-pidt="${v}" class="${o.T === !!v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      ${ck('P', 'pid_P', o.P)}${r('Kp')}${ck('I', 'pid_I', o.I)}${r('Ki', 'Ti')}${ck('D', 'pid_D', o.D)}${r('Kd', 'Td', 'Tf')}
+      ${ck('lim', 'pid_lim', o.lim)}${r('umin', 'umax')}${o.lim && o.I ? ck('aw', 'pid_aw', o.aw, 'pid_aw_note') + r('Tt') : ''}${z ? panel.tsRow() : ''}${more.map(row).join('')}`;
+  }
   panel.EDIT.sub = (b) => {
-    const rt = S().root, d = X.defOf(b), fs = X.fields(d), o = others(b), kn = kin(b), it = d.lib && X.item(d.lib), run = app().run, box = app().gid(b.id), sw = run.sw && run.sw.box === box ? run.sw : null;
+    const rt = S().root, d = X.defOf(b), fs = X.fields(d, b), o = others(b), kn = kin(b), it = d.lib && X.item(d.lib), run = app().run, box = app().gid(b.id), sw = run.sw && run.sw.box === box ? run.sw : null;
     const q = Object.assign({}, b, { p: Object.fromEntries(fs.map((L) => [L.name, X.valSrc(b, L)])) }), nm = it ? X.pick(it.name) : d.name, home = d.lib ? X.home(d.lib) : '', my = /^my\//.test(d.lib || '');
     const st = o.length ? tH('sb_st_linked', esc(list(o))) + ' ' + esc(t(o.length > 1 ? 'sb_st_all' : 'sb_st_both')) : tH('sb_st_alone');
     const touched = X.touched(rt, b.def), nw = X.news(rt, b.def);
     const lb = !d.lib ? t('sb_l_no') : !it ? t('sb_l_away', nm) : nw ? t('sb_l_new', nm, home) : touched ? t('sb_l_mod', nm, home) : t('sb_l_ok', nm, home);
-    const row = (L) => panel.row(q, L.name, { label: `<b class="mono">${D.nameHTML(L.name)}</b> <span class="subd">${esc(L.comment)}</span>`, unit: L.unitSrc || '', more: `<button type="button" class="swbtn${sw && sw.name === L.name ? ' on' : ''}" data-sweep="${esc(L.name)}" data-swbox="${esc(box)}" title="${esc(t(sw && sw.name === L.name ? 'sw_stop' : 'sw_sweep', L.name))}">${panel.SW}</button>` }) + (sw && sw.name === L.name ? panel.swCard(run, true) : '');
+    const sym = (n) => (X.isPid(d) && /^(K[pid]|T[idft]|umin|umax)$/.test(n) ? `<b class="psym">${n[0]}<sub>${n.slice(1)}</sub></b>` : `<b class="mono">${D.nameHTML(n)}</b>`);
+    const row = (L) => panel.row(q, L.name, { label: `${sym(L.name)} <span class="subd">${esc(L.comment)}</span>`, unit: L.unitSrc || '', more: `<button type="button" class="swbtn${sw && sw.name === L.name ? ' on' : ''}" data-sweep="${esc(L.name)}" data-swbox="${esc(box)}" title="${esc(t(sw && sw.name === L.name ? 'sw_stop' : 'sw_sweep', L.name))}">${panel.SW}</button>` }) + (sw && sw.name === L.name ? panel.swCard(run, true) : '');
     return `${boxName(b)}
-      <div class="fsec"><h4>${esc(t('sb_values'))}</h4></div>${fs.map(row).join('') || `<p class="muted small">${esc(t('sb_novalues'))}</p>`}
+      ${X.isPid(d) ? pidEd(b, d, fs, row) : `<div class="fsec"><h4>${esc(t('sb_values'))}</h4></div>`}${X.isPid(d) ? '' : fs.map(row).join('') || `<p class="muted small">${esc(t('sb_novalues'))}</p>`}
       <div class="fsec"><h4>${esc(t('sb_inside'))}</h4></div><div class="subst${o.length ? ' on' : ''}" data-live="subst">${ico(o.length ? 'link' : 'cut')}<p>${st}</p></div>
       <div class="btnrow">${btn('enter', 'enter', 'sb_enter', true)}${o.length ? btn('break', 'cut', 'sb_break') : kn ? `<button type="button" class="btn sm" data-sub="relink">${ico('link')} ${esc(t('sb_relink', nameOf(kn)))}</button>` : ''}${btn('expand', 'expand', 'sb_expand')}</div>
       <div class="fsec"><h4>${esc(t('sb_lib'))}</h4></div><p class="muted small">${esc(lb)}${d.author ? ' ' + esc(t('sb_by', d.author)) + '.' : ''}</p>
@@ -538,8 +557,23 @@
     if (e.target.rows) e.target.rows = v.split('\n').length;
     return true;
   });
+  panel.on('click', (e) => {
+    const k = e.target.closest('[data-pidt]'), b = k && sel();
+    if (!b) return false;
+    const T = k.dataset.pidt === '1';
+    if (T === X.pidOf(b).T) return true;
+    const r = X.pidForm(b, X.defOf(b), app().run.pm.vals, T);
+    if (!r) { app().toast(t('pid_noform')); return true; }
+    app().edit(t('pid_form'), () => { Object.assign(b.p, r.p); b.pid = r.pid; if (!Object.keys(b.pid).length) delete b.pid; }, null, { hard: true });
+    return true;
+  });
   // (two ports, or two boxes, of the same name: the second one gets a number once the name is written)
   panel.on('change', (e) => {
+    if (e.target.dataset.pidc) {
+      const b = sel(), k = e.target.dataset.pidc, v = e.target.checked;
+      if (b) app().edit(t('act_edit'), () => { b.pid = Object.assign({}, b.pid, { [k]: v }); if (v === (k !== 'lim')) delete b.pid[k]; if (!Object.keys(b.pid).length) delete b.pid; }, null, { hard: true });
+      return true;
+    }
     if (e.target.dataset.submulti) {
       const b = sel(), on = e.target.checked;
       if (!b) return true;

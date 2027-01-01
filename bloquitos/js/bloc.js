@@ -119,7 +119,17 @@
         sq.forEach((v, k) => { pts.push([k * Ts, v]); pts.push([Math.min(te, (k + 1) * Ts), v]); });
       }
     }
-    if (kind !== 'formule' && kind !== 'bruit') {
+    if (kind === 'fichier') {
+      const sh = BL.fileShape(b, fakeCx(b).sc);
+      if (!sh.err) {
+        for (let tt = sh.next(0); tt < te && breaks.length < 2000; tt = sh.next(tt)) breaks.push(tt);
+        const ts = new Set(breaks.length < 2000 ? breaks.flatMap((q) => [Math.max(0, q - 1e-9 * te), q]) : []);
+        for (let k = 0; k <= 480; k++) ts.add(te * k / 480);
+        for (const x of [...ts].sort((a, c) => a - c)) pts.push([x, sh.f(x)]);
+        if (breaks.length > 40) breaks = [];
+      }
+    }
+    if (kind !== 'formule' && kind !== 'bruit' && kind !== 'fichier') {
       const Pn = {};
       for (const [k] of BL.SRC_FIELDS[kind]) { if (k === 'one') continue; if (k === 'fT') Pn.per = b.p.mode === 'T' ? numP(b, 'T') : 1 / numP(b, 'f'); else Pn[k] = numP(b, k); }
       const sh = Object.values(Pn).every(isFinite) ? BL.srcShape(kind, Pn, !!b.p.one) : { err: 1 };
@@ -501,7 +511,7 @@
     if (written(b)) return fnPlot(b);
     const ch = def.chr(b, fakeCx(b));
     if (!ch) return '';
-    const ks = (ch.kinks || []).filter(isFinite);
+    const ks = ch.stairs ? [-5 * ch.stairs, 5 * ch.stairs] : (ch.kinks || []).filter(isFinite);
     const ii = inIdx(b, 0), oi = sigIdx(b, 0), res = run && run.res;
     let a = ks.length ? Math.min(...ks) : -1, z = ks.length ? Math.max(...ks) : 1;
     const flat = !(z - a > 0), w = flat ? Math.max(Math.abs(a), 1) * 1.5 : Math.max(z - a, Math.abs(a), Math.abs(z)) * 0.7;
@@ -551,6 +561,10 @@
       const xs = new Set();
       for (let k = 0; k <= 240; k++) xs.add(lo + (hi - lo) * k / 240);
       for (const q of ks) { xs.add(q); xs.add(q - 1e-9 * (hi - lo)); xs.add(q + 1e-9 * (hi - lo)); }
+      if (ch.stairs) {                                            // (the edges of the steps, when they can be told apart)
+        const q = ch.stairs, k0 = Math.ceil(lo / q - ch.from), k1 = Math.floor(hi / q - ch.from);
+        if (k1 - k0 < 400) { xs.clear(); xs.add(lo); xs.add(hi); for (let k = k0; k <= k1; k++) { const e = (k + ch.from) * q, d = 1e-7 * q; xs.add(Math.max(lo, e - d)); xs.add(Math.min(hi, e + d)); } }
+      }
       const pts = [...xs].sort((p, q) => p - q).map((u) => [u, ch.f(u)]);
       if (ch.fric) {
         const { Fs } = ch.fric;
@@ -597,6 +611,51 @@
     const hint = e || !isFinite(v) ? `<span class="e">✕ ${esc(t(e ? 'err_' + e.code : 'err_tsbad'))}</span>` : !BL.isNum(src || '0.1') ? `<span>= ${esc(BQ.fmt(v))} s</span>` : '';
     return `<div class="row${e || !isFinite(v) ? ' err' : ''}"><label>${esc(t('ts_lab'))}</label><div class="rf">${PP.wrap(`<input class="fld mono" data-k="sim-Ts" data-sim="Ts" value="${esc(src)}" placeholder="0.1" spellcheck="false" autocapitalize="off" autocomplete="off">`, 's')}<span class="un">s</span></div><div class="rhint" data-live="rh-Ts">${hint}</div></div><p class="muted small">${esc(t('ts_note'))}</p>`;
   }
+  const FSRC = BQ.filesrc, fnum = (v) => BQ.fmt(v, 5);
+  /** What the shape of a file source is in the unit its times are written in: { n, t0, t1, tu } or { err } */
+  const fileOf = (b) => { const sh = BL.fileShape(b), k = FSRC.UNITS[b.p.tu] || 1; return sh.err ? sh : { n: sh.n, t0: sh.t0 / k, t1: sh.t1 / k, s1: sh.t1 }; };
+  const LINKMAX = 6000;                                          // (a table longer than this goes neither in a link nor in a QR code)
+  /** A signal that comes from a file: the file, its two columns, the unit of its times, what is between two points. */
+  function fileEditor(b) {
+    const p = b.p, has = String(p.data).trim() !== '', err = errsOf(b).find((e) => e.param === 'data'), fe = S().ed.fileErr && S().ed.fileErr.id === b.id ? S().ed.fileErr : null;
+    const pick = `<div class="row"><label>${esc(t('sf_file'))}</label><div class="btnrow"><button type="button" class="btn sm${has ? '' : ' pri'}" data-filepick="1">${esc(t(has ? 'fs_change' : 'fs_pick'))}</button><input type="file" accept=".csv,.txt,.tsv,.dat,text/csv,text/plain" data-filein="1" hidden></div>`
+      + `<div class="rhint" data-live="rh-data">${fe && fe.err ? `<span class="e">✕ ${esc(t('fs_' + (fe.err === 'big' ? 'toobig' : fe.err), ...(fe.args || [])))}</span>` : err && has ? `<span class="e">✕ ${esc(app().errText(err))}</span>` : ''}${fe && fe.cut ? `<span class="w">⚠ ${esc(t('fs_cut', fe.cut))}</span>` : ''}</div></div>`;
+    if (!has) return pick + `<p class="muted small">${esc(t('fs_intro'))}</p>`;
+    const q = fileOf(b), C = FSRC.cols(p.data), at = FSRC.chosen(p);
+    const sel = (key, label, list, on) => `<div class="row"><label>${esc(label)}</label><select class="fld" data-k="bs-${key}" data-bpsel="${key}">${list.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(on) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+    const cols = C.map((c, i) => [i + 1, c.name || t('fs_coln', i + 1)]), te = app().run.opt.tEnd;
+    const info = q.err ? '' : `<div data-live="fsinfo"><div class="kv"><span>${esc(t('fs_points'))}</span><b>${q.n}</b></div><div class="kv"><span>${esc(t('fs_span'))}</span><b>${esc(t('fs_fromto', fnum(q.t0), fnum(q.t1) + ' ' + p.tu))}</b></div></div>`
+      + (q.s1 > 0 && Math.abs(q.s1 - te) > 1e-6 * q.s1 ? `<button type="button" class="btn sm" data-filefit="1">${esc(t('fs_fit', fnum(q.s1)))}</button>` : '');
+    return pick + (p.file ? `<div class="kv"><span>${esc(t('fs_name'))}</span><b class="fsname">${esc(p.file)}</b></div>` : '') + info
+      + sel('ct', t('sf_tcol'), cols, at[0] + 1) + sel('tu', t('fs_tu'), Object.keys(FSRC.UNITS).map((u) => [u, u + ' (' + t('fs_u_' + u) + ')']), p.tu) + sel('cv', t('sf_vcol'), cols, at[1] + 1)
+      + seg(b, 'how', [['lin', t('fs_lin')], ['hold', t('fs_hold')]], t('sf_how')) + check(b, 'zero', t('fs_zero'))
+      + `<p class="muted small">${esc(t('fs_out'))}</p>` + (String(p.data).length > LINKMAX ? `<p class="muted small">${esc(t('fs_big'))}</p>` : '');
+  }
+  /** The unit that a column writes in its name becomes that of the signal; that of the times, the unit of the times */
+  function fileUnits(b) {
+    const C = FSRC.cols(b.p.data), [a, v] = FSRC.chosen(b.p), tu = ((C[a] || {}).unit || '').trim(), vu = ((C[v] || {}).unit || '').trim();
+    const T = { ms: 'ms', s: 's', sec: 's', min: 'min', mn: 'min', h: 'h', hr: 'h', d: 'd', j: 'd', day: 'd', days: 'd' }[tu.toLowerCase()];
+    if (T) b.p.tu = T;
+    if (vu && !BQ.units.parse(vu).err) b.unit = vu;
+  }
+  async function fileLoad(b, file) {
+    const A = app(), no = (q) => { S().ed.fileErr = Object.assign({ id: b.id }, q); panel.render(); };
+    if (!file) return;
+    if (file.size > 3e7) { no({ err: 'heavy' }); return; }
+    const buf = await file.arrayBuffer();
+    let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (ex) { text = new TextDecoder('windows-1252').decode(buf); }
+    const r = FSRC.pack(text);
+    if (r.err) { no(r); return; }
+    const z = A.block(b.id);                                     // (the file took time to be read: the block may be gone)
+    if (!z || z.type !== 'src' || z.p.kind !== 'fichier') return;
+    S().ed.fileErr = r.cut ? { id: b.id, cut: r.cut, err: null } : null;
+    A.edit(t('fs_act'), () => {
+      Object.assign(z.p, { data: r.data, file: String(file.name || '').slice(0, 120), ct: '1', cv: '2', zero: false });
+      if (r.dates) z.p.tu = 's'; 
+      fileUnits(z);
+      const q = fileOf(z); if (!q.err && q.t0 !== 0) z.p.zero = true;             // (a log that starts at 08:00, or at a date: its first point is t = 0)
+    }, null, { hard: true });
+  }
   function srcEditor(b) {
     const kind = b.p.kind, U = pUnit(b);
     const chips = `<div class="kinds">${BL.SRC_KINDS.map((k) => `<button data-kind="${k}" class="${k === kind ? 'on' : ''}" title="${esc(t('src_' + k))}">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="30" height="20"><path d="${D.ICON[k]}"/></svg>`}<span>${esc(t('src_' + k))}</span></button>`).join('')}</div>`;
@@ -614,7 +673,8 @@
       rows = seg(b, 'law', [['gauss', t('noise_gauss')], ['unif', t('noise_unif')]])
         + (un ? row(b, 'lo', { label: esc(t('sf_lo')), unit: U }) + row(b, 'hi', { label: esc(t('sf_hi')), unit: U }) : row(b, 'mean', { label: esc(t('sf_mean')), unit: U }) + row(b, 'sigma', { label: esc(t('sf_sigma')), unit: U }))
         + row(b, 'seed', { label: esc(t('sf_seed')), expr: true }) + `<p class="muted small">${esc(t('noise_seed_note'))}</p>` + tsRow() + `<p class="muted small">${esc(t('noise_ts_note'))}</p>`;
-    } else {
+    } else if (kind === 'fichier') rows = fileEditor(b);
+    else {
       for (const [k, u] of BL.SRC_FIELDS[kind]) {
         const unit = u === 'U' ? U : u === 'U/s' ? (U ? U + '/s' : '') : u;
         if (k === 'one') rows += check(b, 'one', t('sf_one'), t('sf_one_note'));
@@ -623,18 +683,18 @@
         else rows += row(b, k, { label: esc(t('sf_' + k)), unit, range: SRC_RANGE[k] });
       }
     }
-    const pv = srcPreview(b), fm = kind === 'formule' || kind === 'bruit' ? '' : BL.srcFormula(kind, b.p);
+    const pv = srcPreview(b), fm = kind === 'formule' || kind === 'bruit' || kind === 'fichier' ? '' : BL.srcFormula(kind, b.p);
     // the kind of signal and what it is; then what is set; then the curve that results
     const curve = `<div class="fsec"><h4>${esc(t('src_curve'))}</h4></div><div data-live="srcpv">${pv.svg}</div>`;
     // a formula is written, then its curve is read; values tuned with sliders keep the curve just above them, in view while a slider moves
     return `<div class="fsec"><h4>${esc(t('src_kind'))}</h4><button class="qm" data-srchelp="1" title="${esc(t('srch_title'))}" aria-label="${esc(t('srch_title'))}">?</button></div>
-      ${chips}<p class="bdesc kd" data-live="srckd">${esc(t('srcd_' + kind))}</p>${kind === 'formule' ? rows + curve : curve + `<div class="fsec"><h4>${esc(t('src_values'))}</h4></div>` + rows}`
+      ${chips}<p class="bdesc kd" data-live="srckd">${esc(t('srcd_' + kind))}</p>${kind === 'formule' || kind === 'fichier' ? rows + (kind === 'fichier' && !String(b.p.data).trim() ? '' : curve) : curve + `<div class="fsec"><h4>${esc(t('src_values'))}</h4></div>` + rows}`
       + (fm ? `<div class="formula"><div data-live="srcfm"><span class="muted">${esc(t('src_equiv'))}</span><code>${D.nameHTML(b.name || 'u')}(t) = ${esc(fm)}</code></div><button class="fix sec" data-bact="toformula">${esc(t('src_toformula'))}</button></div>` : '');
   }
   /** The eight kinds of source, each with its drawing, what it is and what is set. */
   function srcHelp() {
     app().modal(`<div class="mhead"><h2>${esc(t('srch_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
-      <div class="shelp"><p>${esc(t('srch_intro'))}</p>${BL.SRC_KINDS.map((k) => `<div class="shm srck"><div class="srci">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="44" height="29"><path d="${D.ICON[k]}"/></svg>`}</div><div><b>${esc(t('src_' + k))}</b><p>${esc(t('srcd_' + k))}</p>${k === 'formule' ? '' : `<p class="muted">${esc(t('srch_set'))} ${(k === 'bruit' ? ['mean', 'sigma', 'lo', 'hi', 'seed'].map((f) => [f]) : BL.SRC_FIELDS[k]).filter(([f]) => f !== 'one').map(([f]) => esc(f === 'fT' ? t('sf_f') + ' / ' + t('sf_T') : t('sf_' + f))).join(' · ')}${k === 'bruit' ? ' · Ts' : ''}</p>`}</div></div>`).join('')}
+      <div class="shelp"><p>${esc(t('srch_intro'))}</p>${BL.SRC_KINDS.map((k) => `<div class="shm srck"><div class="srci">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="44" height="29"><path d="${D.ICON[k]}"/></svg>`}</div><div><b>${esc(t('src_' + k))}</b><p>${esc(t('srcd_' + k))}</p>${k === 'formule' ? '' : `<p class="muted">${esc(t('srch_set'))} ${(k === 'bruit' ? ['mean', 'sigma', 'lo', 'hi', 'seed'].map((f) => [f]) : k === 'fichier' ? ['file', 'tcol', 'vcol', 'how'].map((f) => [f]) : BL.SRC_FIELDS[k]).filter(([f]) => f !== 'one').map(([f]) => esc(f === 'fT' ? t('sf_f') + ' / ' + t('sf_T') : t('sf_' + f))).join(' · ')}${k === 'bruit' ? ' · Ts' : ''}</p>`}</div></div>`).join('')}
       <p>${esc(t('srch_more'))}</p></div>`);
   }
   function sumEditor(b) {
@@ -821,6 +881,7 @@
       + (filt ? row(b, 'tau', { label: esc(t('lab_tau')), unit: 's' }) : e ? `<button class="fix sec" data-bact="tofilt">${esc(t('der_tofilt'))}</button>` : '');
   };
   const siUnit = (b) => (uSI() ? pUnit(b) : '');
+  const perS = (u) => (u ? (/[/·*]/.test(u) ? '(' + u + ')' : u) + '/s' : '');
   const EDIT = {
     src: srcEditor, env: (b) => BQ.envwin.editor(b), sum: sumEditor, ss: ssEditor, tf: tfEditor, deriv: derEditor,
     tdelay: (b) => { const [yN, uN] = ioNames(b).map(BL.nameTeX); return panel.math(yN + '(t) = ' + uN + '(t - \\tau) \\qquad H(s) = \\mathrm{e}^{-\\tau s}', 'y(t) = u(t − τ),  H(s) = e^(−τ·s)') + row(b, 'tau', { label: esc(t('lab_td')), unit: 's' }) + row(b, 'y0', { label: esc(t('lab_td_y0')), unit: pUnit(b) }) + `<p class="muted small">${esc(t('td_note'))}</p>`; },
@@ -845,6 +906,9 @@
     dz: (b) => check(b, 'sym', t('lab_sym')) + row(b, 'hi', { label: esc(t(b.p.sym ? 'lab_dzw' : 'lab_dzhi')), unit: siUnit(b) }) + (b.p.sym ? '' : row(b, 'lo', { label: esc(t('lab_dzlo')), unit: siUnit(b) })),
     sign: () => '', abs: () => '',
     minmax: (b) => seg(b, 'op', [['min', 'min'], ['max', 'max']]),
+    rate: (b) => row(b, 'up', { label: esc(t('lab_up')), unit: perS(siUnit(b)) }) + row(b, 'dn', { label: esc(t('lab_dn2')), unit: perS(siUnit(b)) }) + `<p class="muted small">${esc(t('rate_note'))}</p>`,
+    play: (b) => row(b, 'gap', { label: esc(t('lab_gap')), unit: siUnit(b) }) + row(b, 'y0', { label: esc(t('lab_play0')), unit: siUnit(b) }) + `<p class="muted small">${esc(t('play_note'))}</p>`,
+    quant: (b) => row(b, 'q', { label: esc(t('lab_q')), unit: siUnit(b) }) + seg(b, 'how', [['round', t('quant_round')], ['floor', t('quant_floor')]], t('quant_how')) + `<p class="muted small">${esc(t('quant_note'))}</p>`,
     relay: (b) => row(b, 'uh', { label: esc(t('lab_uh')), unit: inUn(b, 0) }) + row(b, 'ul', { label: esc(t('lab_ul')), unit: inUn(b, 0) }) + row(b, 'yh', { label: esc(t('lab_yh')), unit: pUnit(b) }) + row(b, 'yl', { label: esc(t('lab_yl')), unit: pUnit(b) }) + seg(b, 'init', [['low', t('relay_low')], ['high', t('relay_high')]], t('relay_init')),
     table: (b) => row(b, 'pts', { label: esc(t('lab_pts')), expr: true }) + `<p class="muted small">${esc(t('table_help'))}</p>` + seg(b, 'extrap', [['const', t('table_const')], ['slope', t('table_slope')]], t('table_extrap')),
     fric: (b) => row(b, 'Fs', { label: esc(t('lab_Fs')), unit: pUnit(b) }) + row(b, 'Fc', { label: esc(t('lab_Fc')), unit: pUnit(b) }) + row(b, 'c', { label: esc(t('lab_cv')) }),
@@ -852,7 +916,7 @@
   /** What is set in a block, for the report (js/report.js): a list of { tex } (an equation), { html } or
    *  { label (markup), text, value, unit, calc, expr }, read from the fields of its own editor, so that a block
    *  added later is in the report too. expr: the value is an expression, written as an equation is. */
-  panel.EDIT = EDIT; panel.row = row;                           // (js/subui.js adds the editors of the boxes and of their ports)
+  panel.EDIT = EDIT; panel.row = row; panel.tsRow = tsRow;                           // (js/subui.js adds the editors of the boxes and of their ports)
   panel.blockFields = (b) => {
     const p = b.p, E = BQ.expr, x = (src) => '\\displaystyle ' + BL.exprTeX(E.parse(String(src))), nm = BL.nameTeX, code = (s) => ({ html: `<pre>${esc(String(s).replace(/\s+$/, ''))}</pre>` });
     try {
@@ -868,11 +932,15 @@
         const ini = R.states.filter((q) => q.x0 != null).map((q) => nm(q.name) + '(0) = ' + BL.exprTeX(E.parse(q.x0)));
         return R.aux.map((q) => ({ tex: nm(q.name) + ' = ' + x(q.src) })).concat(R.states.map((q) => ({ tex: '\\dfrac{\\mathrm{d}' + nm(q.name) + '}{\\mathrm{d}t} = ' + x(q.src) })), ini.length ? [{ tex: ini.join(' \\qquad ') }] : []);
       }
+      if (b.type === 'src' && p.kind === 'fichier') {
+        const f = (k, value) => ({ label: esc(t(k)), text: t(k), value }), C = FSRC.cols(p.data), at = FSRC.chosen(p), q = fileOf(b);
+        return q.err ? [f('sf_file', p.file || '—')] : [f('sf_file', p.file || '—'), f('fs_points', String(q.n)), f('fs_span', t('fs_fromto', fnum(q.t0), fnum(q.t1) + ' ' + p.tu)), f('sf_vcol', C[at[1]].name || t('fs_coln', at[1] + 1)), f('sf_how', t(p.how === 'hold' ? 'fs_hold' : 'fs_lin'))];
+      }
       if (b.type === 'src' && p.kind === 'formule') return [{ tex: nm(b.name || 'u') + '(t) = ' + x(p.fx) }];
       if (b.type === 'fn') return [{ tex: 'f(' + (+p.n > 1 ? Array.from({ length: +p.n }, (_, i) => 'u_{' + (i + 1) + '}').join(',\\,') : 'u') + ') = ' + x(p.f) }];
     } catch (ex) { return [code((p.mode === 'lin' ? p.lin : p.nl) || p.fx || p.f || '')]; }
     if (b.type === 'env') return BQ.envwin.fields(b);
-    if (b.type === 'sub') return BQ.sub.fields(BQ.sub.defOf(b)).map((L) => ({ label: BQ.draw.nameHTML(L.name), text: L.name, value: BQ.sub.valSrc(b, L), unit: L.unitSrc || '', expr: true }));   // (its values)
+    if (b.type === 'sub') return BQ.sub.fields(BQ.sub.defOf(b), b).map((L) => ({ label: BQ.draw.nameHTML(L.name), text: L.name, value: BQ.sub.valSrc(b, L), unit: L.unitSrc || '', expr: true }));   // (its values)
     if (BQ.sub.isPort(b)) return [];
     if (/^(sum|prod|div|sign|abs|minmax|seuil)$/.test(b.type)) return [];     // (nothing is set, or the drawing says it)
     if (b.type === 'deriv' && p.mode !== 'filt') return [];
@@ -907,7 +975,7 @@
     for (const w of A.unitWarns(b.id)) h += `<span class="w uwarn">⚠ ${esc(A.unitText(w))}</span>`;
     if (ui && ui.auto && S().model.ui.units !== false) h += `<span class="uauto">${esc(t('un_auto'))} <b>${esc(ui.auto)}</b></span><button class="lnk" data-ufill="${esc(ui.auto)}">${esc(t('un_fill'))}</button>`;
     // (none found because nothing comes in: said, rather than nothing)
-    if (!b.unit && !(ui && ui.auto) && S().model.ui.units !== false && !(b.type === 'gain' && BL.isNum(b.p.k)) && /^(gain|integ|sum|prod|div|deriv|tf|tdelay|delay|delayn|zoh|sat|dz|abs|minmax|fn)$/.test(b.type)) { const n = Array.from({ length: BL.nin(b) }, (_, i) => i).filter((i) => !S().model.wires.some((w) => w.to[0] === b.id && w.to[1] === i)).length; if (n) h += `<span class="uauto">${esc(t(n > 1 ? 'un_nowires' : 'un_nowire'))}</span>`; }
+    if (!b.unit && !(ui && ui.auto) && S().model.ui.units !== false && !(b.type === 'gain' && BL.isNum(b.p.k)) && /^(gain|integ|sum|prod|div|deriv|tf|tdelay|delay|delayn|zoh|sat|dz|rate|play|quant|abs|minmax|fn)$/.test(b.type)) { const n = Array.from({ length: BL.nin(b) }, (_, i) => i).filter((i) => !S().model.wires.some((w) => w.to[0] === b.id && w.to[1] === i)).length; if (n) h += `<span class="uauto">${esc(t(n > 1 ? 'un_nowires' : 'un_nowire'))}</span>`; }
     if (ui && ui.conv !== 1 && ui.value) h += `<span class="uconv">${esc(t('un_conv', b.unit || ui.auto, uSI() ? BQ.units.dimStr(ui.value.d) || '1' : pUnit(b)))}</span>`;
     return h;
   }
@@ -1049,6 +1117,7 @@
   panel.on('click', (e) => {
     { const fh = e.target.closest('[data-fxhelp]'); if (fh) { fxWindow(fh.dataset.fxhelp === '*' ? ifHere(app().selBlock()) : fh.dataset.fxhelp); return true; } }
     if (e.target.closest('[data-srchelp]')) { srcHelp(); return true; }
+    if (e.target.closest('[data-filepick]')) { e.target.closest('.row').querySelector('[data-filein]').click(); return true; }
     { const sv = e.target.closest('[data-ssview]'); if (sv) { S().ed.ssView = sv.dataset.ssview; S().ed.comp = null; panel.render(); return true; } }
     { const sa = e.target.closest('[data-ssact]'), b = app().selBlock(); if (sa && b && b.type === 'ss') { ssApply(b, ssEdit(b, sa.dataset.ssact, '')); return true; } }
     { const sx = e.target.closest('[data-ssex]'), b = app().selBlock(); if (sx && b) { const k = sx.dataset.ssex; app().edit(t('act_edit'), () => { Object.assign(b.p, ssExample(k)); }, null, { hard: true }); return true; } }
@@ -1057,6 +1126,7 @@
     let el;
     if ((el = q('[data-cvx]')) && written(b)) { const i = +el.dataset.cvx; cvEdit(b, null, (v) => { v.x = i; }); return true; }
     if ((el = q('[data-cvreset]')) && written(b)) { cvPushStop(); cvHold = null; const [what, i] = el.dataset.cvreset.split(':'); cvEdit(b, null, (v) => { delete v[what][i]; }); return true; }
+    if (q('[data-filefit]')) { const f = fileOf(b); if (!f.err) A.edit(t('act_edit'), () => { s.root.sim.tEnd = String(+f.s1.toPrecision(10)); }, null, { hard: true }); return true; }
     if ((el = q('[data-kind]'))) { if (el.dataset.kind !== b.p.kind) A.edit(t('act_kind'), () => BL.setSrcKind(b, el.dataset.kind), null, { hard: true }); return true; }
     if ((el = q('[data-ssask]'))) {
       const ask = s.ed.ssAsk; s.ed.ssAsk = null;
@@ -1186,6 +1256,12 @@
       const [w, i] = el.dataset.ssn.split(':'), patch = ssEdit(b, (w === 's' ? 'sn' : 'an') + ':' + i, el.value);
       if (patch) ssApply(b, patch);
       else { const R = BL.ssOf(b), q = (w === 's' ? R.states : R.aux)[+i]; if (q) el.value = q.name; panel.render(); }
+      return true;
+    }
+    if (el.dataset.filein) { fileLoad(b, el.files[0]); el.value = ''; return true; }
+    if (el.dataset.bpsel) {
+      const key = el.dataset.bpsel;
+      A.edit(t('act_edit'), () => { b.p[key] = el.value; if (key === 'cv' || key === 'ct') fileUnits(b); }, null, { hard: true });
       return true;
     }
     if (el.dataset.bpc) {

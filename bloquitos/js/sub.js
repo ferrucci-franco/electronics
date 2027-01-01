@@ -107,9 +107,103 @@
   // ---------------------------------------------------------------------------------------------------
   // The values of a box
   // ---------------------------------------------------------------------------------------------------
-  /** The lines of an original that are asked for outside: those that are a number. */
-  X.fields = (d) => [...P.build(d.params).defs.values()].filter((L) => L.isNum && !L.errs.length);
+  const numLines = (d) => [...P.build(d.params).defs.values()].filter((L) => L.isNum && !L.errs.length);
+  /** The lines of an original that are asked for outside: those that are a number. For a PID (below) also Ti and Td;
+   *  given the box b too, only those in use on that box. */
+  X.fields = (d, b) => {
+    const L = numLines(d);
+    if (!X.isPid(d, L)) return L;
+    const out = [];
+    for (const q of L) { if (q.name === 'Ts') continue; out.push(q); if (q.name === 'Ki') out.push(TIMES().get('Ti')); if (q.name === 'Kd') out.push(TIMES().get('Td')); }
+    return b ? out.filter((q) => X.pidShows(X.pidOf(b), q.name)) : out;
+  };
   const lit = X.lit = (L) => L.raw.slice(L.numS, L.numE).replace(/\s+/g, '');
+  // ---- The box of a PID (library/std.js). Inside, blocks that anybody may change, and always Kp, Ki, Kd; outside, the
+  // choices of this box, b.pid = { T: with Ti and Td instead of Ki and Kd; P, I, D: false when switched off; lim: limits
+  // on the output; aw: false without anti-windup }. flat() turns them into the numbers of the interior.
+  const PIDL = ['Kp', 'Ki', 'Kd'];
+  X.isPid = (d, L) => !!d && (d.kind === 'pid' || d.kind === 'pidz') && PIDL.every((n) => (L || numLines(d)).some((q) => q.name === n));
+  X.pidOf = (b) => { const q = isObj(b.pid) ? b.pid : {}; return { T: q.T === true, P: q.P !== false, I: q.I !== false, D: q.D !== false, lim: q.lim === true, aw: q.aw !== false }; };
+  X.pidShows = (o, n) => {
+    switch (n) {
+      case 'Kp': return o.P || (o.T && (o.I || o.D));
+      case 'Ki': return o.I && !o.T;
+      case 'Ti': return o.I && o.T;
+      case 'Kd': return o.D && !o.T;
+      case 'Td': return o.D && o.T;
+      case 'Tf': return o.D;
+      case 'umin': case 'umax': return o.lim;
+      case 'Tt': return o.lim && o.aw && o.I;
+      default: return true;
+    }
+  };
+  /** Ti and Td as lines of parameters: they exist on the box only. */
+  const timesMemo = {};
+  const TIMES = () => timesMemo[BQ.lang] || (timesMemo[BQ.lang] = P.build('Ti = 1 [s]  % ' + tr('pid_Ti') + '\nTd = 0.1 [s]  % ' + tr('pid_Td')).defs);
+  const NOLIMIT = 1e30;
+  /** The values of a PID: from what is written on its box, in `got` (name → the answer of X.value, or a number for a value
+   *  that is swept), those of its interior: { ov, dims, bad: [name, code] or null }. Ts: the sampling period, in s. */
+  const pidValues = (b, d, got, Ts) => {
+    const o = X.pidOf(b), ov = {}, dims = new Map(), num = (n) => (got[n] && !got[n].err ? got[n].ov : NaN), Kp = num('Kp');
+    for (const n in got) { ov[n] = num(n); if (got[n].dim) dims.set(n, got[n].dim); }
+    let bad = null;
+    const need = (n, ok, code) => { if (!bad && X.pidShows(o, n) && got[n] && !got[n].err && !ok(num(n))) bad = [n, code]; };
+    need('Ti', (v) => v > 0, 'positive'); need('Td', (v) => v >= 0, 'positive0'); need('Tt', (v) => v > 0, 'positive');
+    if (d.kind === 'pid') need('Tf', (v) => v > 0, 'positive'); else need('Tf', (v) => v >= 0, 'positive0');
+    if (o.T) {
+      const kd = dims.get('Kp');
+      for (const [n, q, e] of [['Ki', 'Ti', 'Kp/T'], ['Kd', 'Td', 'Kp*T']]) {
+        ov[n] = n === 'Ki' ? Kp / num(q) : Kp * num(q); dims.delete(n);
+        // (with a unit on Kp, the two others have theirs)
+        if (kd) { const r = P.evalExpr(e, new Map([['Kp', kd], ['T', { s: num(q), d: TIMES().get(q).unit.d }]])); if (!r.err) dims.set(n, r.v); }
+      }
+    }
+    // Ki and Kd written as numbers alone: they are per second and seconds beside Kp, as far as the units of the signals go
+    // (js/dims.js) — a guess, that any unit written in the diagram replaces
+    const k0 = dims.get('Kp');
+    for (const [n, s] of [['Ki', -1], ['Kd', 1]]) if (!dims.has(n)) dims.set(n, { s: ov[n], d: (k0 ? k0.d : BQ.expr.D0).map((v, i) => (i === 2 ? v + s : v)), guess: true });
+    const off = (n) => { ov[n] = 0; if (!(dims.get(n) || {}).guess) dims.delete(n); else dims.get(n).s = 0; };
+    if (!o.P) off('Kp');
+    if (!o.I) off('Ki');
+    if (!o.D) off('Kd');
+    if (d.kind === 'pid' && !o.D) ov.Tf = 1;
+    if (!o.lim) { ov.umin = -NOLIMIT; ov.umax = NOLIMIT; dims.delete('umin'); dims.delete('umax'); }
+    if (!X.pidShows(o, 'Tt')) ov.Tt = NOLIMIT;
+    if (Ts > 0) ov.Ts = Ts;
+    delete ov.Ti; delete ov.Td;
+    return { ov, dims, bad };
+  };
+  const tsOf = (rt, vals) => { const s = rt.sim && rt.sim.Ts, r = P.evalExpr(s != null && String(s).trim() !== '' ? String(s) : '0.1', vals); return r.err || r.v.m ? NaN : r.v.s; };
+  /** The number that a line of the interior really has on this box, as a text: of a PID, whatever its form and its choices. */
+  X.inSrc = (b, d, L, vs) => {
+    if (!X.isPid(d) || (X.pidShows(X.pidOf(b), L.name) && L.name !== 'Ts')) return X.valSrc(b, L);
+    const got = {}; for (const q of X.fields(d, b)) got[q.name] = X.value(q, X.valSrc(b, q), vs);
+    const v = pidValues(b, d, got, tsOf(rootOf(), vs)).ov[L.name];
+    return isFinite(v) ? String(+v.toPrecision(12)) : X.valSrc(b, L);
+  };
+  /** What to write on the box of a PID to pass from Ki, Kd to Ti, Td (T) or back, the controller staying the same:
+   *  { p, pid }, or null when the other form cannot say it (without a proportional gain there is no Ti). */
+  X.pidForm = (b, d, vs, T) => {
+    const F = new Map(X.fields(d).map((L) => [L.name, L])), src = (n) => X.valSrc(b, F.get(n)), o = X.pidOf(b), p = {}, pid = Object.assign({}, b.pid, { T });
+    const at = (s, n) => { const r = X.value(F.get(n), s, vs); return r.err ? NaN : r.ov; }, Kp = at(src('Kp'), 'Kp');
+    if (!T) delete pid.T;
+    if (!(Kp !== 0) && (o.I || o.D)) return null;
+    const br = (s) => (/^[\w.μµ]+$/.test(s) ? s : '(' + s + ')');
+    const put = (n, v, e) => {
+      if (isFinite(v) && Math.abs(at(src(n), n) - v) <= 1e-9 * Math.abs(v)) return;              // (what was written there before still says it)
+      const r = +v.toPrecision(6), all = e.every((s) => /^[-+*/()\d.\s]+$/.test(s));
+      p[n] = isFinite(v) && Math.abs(r - v) <= 1e-12 * Math.abs(v) && all ? String(r) : br(e[0]) + e[2] + br(e[1]);
+    };
+    e1: {
+      const a = T ? 'Ki' : 'Ti', z = T ? 'Ti' : 'Ki', v = at(src(a), a);
+      if (!o.I) break e1;
+      if (v === 0 && T) { pid.I = false; break e1; }
+      if (!(v !== 0) || isNaN(v)) return null;
+      put(z, Kp / v, [src('Kp'), src(a), '/']);
+    }
+    if (o.D) { const a = T ? 'Kd' : 'Td', z = T ? 'Td' : 'Kd', v = at(src(a), a); if (isNaN(v)) return null; if (T) put(z, v / Kp, [src(a), src('Kp'), '/']); else put(z, Kp * v, [src('Kp'), src(a), '*']); }
+    return { p, pid };
+  };
   X.valSrc = (b, L) => (b.p[L.name] == null || String(b.p[L.name]).trim() === '' ? lit(L) : String(b.p[L.name]).trim());
   /** The value written on a box for a line L of its interior, read with the parameters `vs` of the diagram the box is
    *  in: { ov: the number in the unit of the line, dim: the whole value when the line has no unit, bad: [unit wanted,
@@ -157,20 +251,27 @@
         const d = b.type === 'sub' ? rt.defs[b.def] : null;
         const no = off || !!b.off;
         if (!d || depth >= MAX) { if (b.type === 'sub' && !no) F.errs.push({ block: pre + b.id, code: 'subdeep', args: [] }); continue; }
-        const pm = P.build(d.params), ov = {}, dims = new Map(), p2 = pre + b.id + '/';
-        for (const L of pm.defs.values()) {
+        const pm = P.build(d.params), p2 = pre + b.id + '/', pid = X.isPid(d), got = {}, ask = pid ? X.fields(d, b) : null;
+        let ov = {}, dims = new Map();
+        for (const L of ask || pm.defs.values()) {
           if (!L.isNum || L.errs.length) continue;
-          if (sweep && sweep.name === L.name && sweep.box + '/' === p2) { ov[L.name] = sweep.v; continue; }
+          if (sweep && sweep.name === L.name && sweep.box + '/' === p2) { ov[L.name] = sweep.v; got[L.name] = { ov: sweep.v }; continue; }
           const r = X.value(L, X.valSrc(b, L), vs);
           if (r.err) { if (!no) F.errs.push({ block: pre + b.id, param: L.name, code: r.err.code, args: r.err.args || [] }); continue; }
-          ov[L.name] = r.ov;
+          ov[L.name] = r.ov; got[L.name] = r;
           if (r.dim) dims.set(L.name, r.dim);
           if (r.bad && !no) F.warns.push({ block: pre + b.id, code: 'box', args: r.bad, param: L.name });
         }
+        let at = null;
+        if (pid) {
+          at = new Map(Object.entries(ov));
+          const q = pidValues(b, d, got, tsOf(rt, vals)); ov = q.ov; dims = q.dims;
+          if (q.bad && !no) F.errs.push({ block: pre + b.id, param: q.bad[0], code: q.bad[1], args: [] });
+        }
         const v2 = P.revalue(pm, ov), d2 = new Map(pm.defs);
-        for (const [n, q] of dims) { v2.set(n, q); d2.set(n, Object.assign({}, pm.defs.get(n), { unit: {} })); }        // (known, for js/dims.js)
+        for (const [n, q] of dims) { v2.set(n, q); d2.set(n, Object.assign({}, pm.defs.get(n), { unit: {} }, q.guess ? { guess: true } : {})); }        // (known, for js/dims.js)
         F.names.set(p2, F.names.get(pre) + (b.name || d.name || '') + ' · ');
-        F.scopes.set(p2, { vals: v2, defs: d2, pm: Object.assign({}, pm, { vals: v2 }) });
+        F.scopes.set(p2, { vals: v2, defs: d2, pm: Object.assign({}, pm, { vals: v2 }), ask: ask && new Map(ask.map((L) => [L.name, L])), at });
         x.sub.set(b.id, build(d, p2, x, b.id, v2, d2, depth + 1, no));
       }
       return x;
@@ -228,24 +329,26 @@
   /** A text of a library: one for all languages, or { fr, en, es } */
   X.pick = (s, lang) => (isObj(s) ? s[lang || BQ.lang] || s.fr || s.en || s.es || '' : s == null ? '' : String(s));
   /** The groups that have no button of their own in the palette: [[heading, [[family, name]]]] */
-  X.groups = (lang) => [['', [['txt', tr('fam_txt')], ['sub', tr('fam_sub')]]]].concat(Object.entries(BQ.library).map(([k, L]) => [X.pick(L.name, lang), L.groups.filter(([g]) => X.of('lib:' + k + ':' + g).length).map(([g, n]) => ['lib:' + k + ':' + g, X.pick(n, lang)])]));
+  /** (hidden: what the palette shows among the blocks of the app, the PID) */
+  const shown = () => Object.entries(BQ.library).filter(([, L]) => !L.hidden);
+  X.groups = (lang) => [['', [['txt', tr('fam_txt')], ['sub', tr('fam_sub')]]]].concat(shown().map(([k, L]) => [X.pick(L.name, lang), L.groups.filter(([g]) => X.of('lib:' + k + ':' + g).length).map(([g, n]) => ['lib:' + k + ':' + g, X.pick(n, lang)])]));
   X.groupName = (f, lang) => { for (const [, l] of X.groups(lang)) for (const g of l) if (g[0] === f) return g[1]; return ''; };
   /** The blocks of a group: addresses */
   X.of = (f) => { if (f === 'sub') return Object.keys(X.mine).sort((a, b) => X.pick(X.mine[a].name).localeCompare(X.pick(X.mine[b].name))).map((k) => 'my/' + k); const [, l, g] = f.split(':'); return Object.keys((BQ.library[l] || { blocks: {} }).blocks).filter((k) => BQ.library[l].blocks[k].grp === g).map((k) => l + '/' + k); };
-  X.all = () => X.of('sub').concat(...Object.entries(BQ.library).map(([k, L]) => Object.keys(L.blocks).map((i) => k + '/' + i)));
-  X.family = (lib) => { const it = X.item(lib), a = String(lib).split('/')[0]; return it && it.grp && a !== 'my' ? 'lib:' + a + ':' + it.grp : 'sub'; };
+  X.all = () => X.of('sub').concat(...shown().map(([k, L]) => Object.keys(L.blocks).map((i) => k + '/' + i)));
+  X.family = (lib) => { const it = X.item(lib), a = String(lib).split('/')[0]; return it && it.grp && a !== 'my' ? (BQ.library[a].hidden ? it.grp : 'lib:' + a + ':' + it.grp) : 'sub'; };
   /** Where a block of a library is found, in words: « Mes blocs », « Bibliothèque DS 4.6 » */
   X.home = (lib) => { const a = String(lib).split('/')[0]; return a === 'my' || !has(BQ.library, a) ? tr('fam_sub') : X.pick(BQ.library[a].name); };
 
   /** What makes two interiors the same, whatever the keys of their originals and what is left at its default. */
   const sign = (d, defs, n) => [d.params || '', d.blocks.map((b) => {
     const D = BL.DEFS[b.type] ? (b.type === 'src' ? BL.SRC_DEF[b.p.kind] || {} : BL.DEFS[b.type].p) : {}, p = Object.keys(b.p || {}).filter((k) => JSON.stringify(b.p[k]) !== JSON.stringify(D[k])).sort().map((k) => [k, b.p[k]]);
-    return [b.type, b.id, b.x, b.y, !!b.flip, b.rot || 0, b.nl && X.lines(b).length > 1 ? X.lines(b).join('\n') : b.name || '', b.unit || '', p, b.pos || 0, b.type === 'sub' && defs[b.def] && n < MAX ? [defs[b.def].name, sign(defs[b.def], defs, n + 1)] : 0].concat(b.off ? 'off' : []);
+    return [b.type, b.id, b.x, b.y, !!b.flip, b.rot || 0, b.nl && X.lines(b).length > 1 ? X.lines(b).join('\n') : b.name || '', b.unit || '', p, b.pos || 0, b.type === 'sub' && defs[b.def] && n < MAX ? [defs[b.def].name, sign(defs[b.def], defs, n + 1)] : 0].concat(b.off ? 'off' : [], b.pid && Object.keys(b.pid).length ? { pid: b.pid } : []);
   }), d.wires.map((w) => [w.from, w.to, w.via || 0])];
   /** The version of an interior: a short text, the same for two interiors that are the same */
   X.ver = (d, defs) => { const s = JSON.stringify(sign(d, defs || {}, 0)); let h = 5381, g = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = (h * 33 ^ c) >>> 0; g = (g * 31 + c) >>> 0; } return h.toString(36) + g.toString(36); };
 
-  const OWN = ['name', 'desc', 'icon', 'author', 'params', 'notes', 'blocks', 'wires', 'nid'];
+  const OWN = ['name', 'desc', 'icon', 'author', 'params', 'notes', 'blocks', 'wires', 'nid', 'kind'];
   /** An original taken out of the diagram, alone with those it is made of: a block for a library, a file, a link */
   X.pack = (rt, k) => {
     const out = {}, d = rt.defs[k], defs = {}, map = new Map();

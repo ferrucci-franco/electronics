@@ -6,6 +6,7 @@ const path = require('path'), fs = require('fs'), os = require('os'), cp = requi
 globalThis.katex = require('../js/vendor/katex/katex.min.js');
 globalThis.TextNote = require('../js/textnote.js');
 for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'examples', 'reader', 'dims']) require('../js/' + f + '.js');
+require('../library/std.js');
 const BQ = globalThis.BQ, RD = BQ.reader, { check } = require('../tools/check.js');
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
@@ -21,7 +22,7 @@ for (const ex of BQ.examples.list()) {
   ok(`example ${ex.id}: the next id is not one of its ids`, !r.model.blocks.concat(r.model.wires).some((x) => x.id === 'b' + r.model.nid || x.id === 'w' + r.model.nid));
 }
 { const all = []; let k = 0;
-  for (const fam of BQ.blocks.FAMILIES) for (const [type, preset] of BQ.blocks.PALETTE[fam]) all.push(Object.assign(BQ.blocks.create(type, preset), { id: 'b' + (++k), x: 10 * k, y: 0, name: '', unit: '', flip: false }));
+  for (const fam of BQ.blocks.FAMILIES) for (const [type, preset] of BQ.blocks.PALETTE[fam]) all.push(Object.assign(BQ.blocks.create(type, preset), { id: 'b' + (++k), x: 10 * k, y: 0, name: '', unit: '', flip: false }, type === 'sub' ? { lib: preset.lib, p: {} } : {}));
   const r = RD.read(base(clone(all)));
   ok('every block of the palette, as the app makes it: nothing to say', r.finds.length === 0 && r.model.blocks.length === all.length, r.finds);
   for (const kind of BQ.blocks.SRC_KINDS) { const b = Object.assign(BQ.blocks.create('src', { kind: 'echelon' }), { id: 's' }); for (const k2 of BQ.blocks.SRC_KINDS) BQ.blocks.setSrcKind(b, k2); BQ.blocks.setSrcKind(b, kind); ok(`a source turned into every kind, then ${kind}: nothing to say`, codes(base([Object.assign({ x: 0, y: 0 }, clone(b))])).length === 0, codes(base([Object.assign({ x: 0, y: 0 }, clone(b))]))); }

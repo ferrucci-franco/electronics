@@ -41,6 +41,8 @@
     trapeze: 'M2 14H5L9 3H15L19 14H24', impulsion: 'M2 14H9V3H14V14H24', constante: 'M2 8H24',
     bruit: 'M2 9H4V4H6V12H8V6H10V15H12V8H14V2H16V11H18V5H20V13H22V8H24', zoh: 'M2 15H6V11H10V8H14V5H18V3H24',
     sat: 'M2 14H7L19 3H24', dz: 'M2 15L8 8.5H18L24 2', relay: 'M2 14H16V3H24M24 3H10V14', sign: 'M2 14H13V3H24', abs: 'M3 3L13 14L23 3',
+    rate: 'M2 14H6L18 3H24M6 14V3H13', play: 'M5 14H17L24 3H12Z', quant: 'M2 15H6V12H10V9H14V6H18V3H24',
+    fichier: 'M2 15L6 9L10 12L14 4L18 7L24 2M4.700 9A1.300 1.300 0 1 0 7.300 9A1.300 1.300 0 1 0 4.700 9M12.700 4A1.300 1.300 0 1 0 15.300 4A1.300 1.300 0 1 0 12.700 4',
     table: 'M2 14L8 11L13 5L19 3L24 3', fric: 'M2 15L13 11V6L24 2', integDin: 'M3 14H9L22 3', gainDin: 'M3 14H9V5H23',
   };
   const exprLabel = (s) => { s = String(s).trim(); return s.length <= 11 ? s : '…'; };
@@ -120,6 +122,7 @@
   /** A box (js/sub.js): the picture of its subject and, when another box shows the same interior, a link at its corner; its ports. */
   const SUBICO = {
     '': 'M2 3H10V8H2ZM16 9H24V14H16ZM10 5.500H20V9', tank: 'M4 2V15.500H22V2M4 7C7 5.500 10 8.500 13 7S19 5.500 22 7', pipe: 'M1 4.500H25M1 12.500H25M6 8.500H18M15 6L18 8.500L15 11',
+    pid: 'M1.500 14.500V2.500H5A3.200 3.200 0 0 1 5 9H1.500M12 2.500V14.500M17 2.500V14.500H19.500A6 6 0 0 0 19.500 2.500Z', pidz: 'M1.500 13.500V3.500H4A2.600 2.600 0 0 1 4 8.800H1.500M9 3.500V13.500M12 3.500V13.500H13.500A5 5 0 0 0 13.500 3.500ZM21 9H25.500L21 14.500H25.500',
     house: 'M4 8.500V16H22V8.500M1.500 9.500L13 1L24.500 9.500M10.500 16V11H15.500V16', spring: 'M1 2V15M1 8.500H3L4.500 5L7.500 12L10.500 5L13.500 12L15 8.500H17M17 4H25V13H17Z', rc: 'M1 8.500H4L5 6L7 11L9 6L11 11L12 8.500H16M16 4V13M19 4V13M19 8.500H25',
   };
   function subSymbol(b, g) {
@@ -202,11 +205,11 @@
         return `<g transform="translate(${w / 2 - 13 * 1.5} ${h / 2 - 8.5 * 1.5}) scale(1.5)"><path class="ico" style="opacity:.45" stroke-dasharray="2 2" d="M2 14H7V4H24"/><path class="ico" d="M2 14H15V4H24"/><path class="thin" d="M8 9.5H13.5M11.5 7.5L13.5 9.5L11.5 11.5"/></g>`;
       case 'delay': return txt('z⁻¹', 'btxt');
       case 'delayn': { const n = String(b.p.n).trim(); return txt('z⁻' + (/^\d{1,3}$/.test(n) ? n.replace(/\d/g, (c) => SUPM[c]) : 'ᴺ'), 'btxt'); }
-      case 'zoh': return icon(ICON.zoh, w, h, 1.5);
+      case 'zoh': case 'rate': return icon(ICON[b.type], w, h, 1.5);
       // (the friction has two inputs with their names, « v » and « Fm », written inside at the ports: its characteristic
       // is drawn a little smaller and away from them, on whichever side they are)
       case 'fric': { const p = g.ins[0], ox = -p.dx * 7, oy = -p.dy * 7; return `<path class="axis" d="M${cx + ox} ${cy + oy - 11}V${cy + oy + 11}M${cx + ox - 15} ${cy + oy}H${cx + ox + 15}"/><g transform="translate(${ox} ${oy})">${icon(ICON.fric, w, h, 1.2)}</g>`; }
-      case 'sat': case 'dz': case 'relay': case 'sign': case 'abs': case 'table':
+      case 'sat': case 'dz': case 'play': case 'quant': case 'relay': case 'sign': case 'abs': case 'table':
         return `<path class="axis" d="M${cx} ${cy - 13}V${cy + 13}M${cx - 20} ${cy}H${cx + 20}"/>` + icon(ICON[b.type], w, h, 1.5);
     }
     return '';

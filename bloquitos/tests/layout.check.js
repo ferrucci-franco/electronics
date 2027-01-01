@@ -354,7 +354,7 @@ const SCREENS = [
   ['a function by cases, badly written', async (pg) => { await pg.evaluate(() => { const A = BQ.app; A.load(Object.assign(A.blank(), { params: 'h_max = 1.2 [m]\nk = 2' })); const s = A.addBlock('src', { kind: 'rampe' }, 40, 80), b = A.addBlock('ifelse', { pre: 'a = b\nb = u\nu = 3', m: '3', c1: 'u = 3', y1: 'something', c2: '', y2: '', c3: 'a > ', y3: '1', els: '' }, 200, 80); A.S.model.wires.push({ id: 'wl', from: [s.id, 0], to: [b.id, 0] }); A.S.lay.player = true; A.changed({ hard: true }); A.S.t = 1; A.select({ b: b.id }, { open: true }); A.refresh(); }); await pg.waitForTimeout(200); }, panelRoot, (pg) => pg.evaluate(() => { BQ.app.S.lay.player = false; BQ.app.refresh(); })],
 ];
 /* the editor of every block of the palette */
-const NBLOCKS = 41;
+const NBLOCKS = 47;
 for (let i = 0; i < NBLOCKS; i++) SCREENS.push(['block editor ' + i, async (pg) => {
   if (i === 0 || !pg._ids) pg._ids = await allBlocks(pg);
   if (pg._ids.length !== NBLOCKS) throw new Error('the palette has ' + pg._ids.length + ' blocks: update NBLOCKS');

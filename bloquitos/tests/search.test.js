@@ -2,17 +2,17 @@
 // Run: node tests/search.test.js
 'use strict';
 for (const f of ['expr', 'units', 'params', 'blocks', 'sub', 'eig', 'engine', 'i18n']) require('../js/' + f + '.js');
-require('../library/ds46.js');
+require('../library/ds46.js'); require('../library/std.js');
 globalThis.TextNote = require('../js/textnote.js');
 const SE = require('../js/search.js'), BQ = globalThis.BQ;
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
-const own = (e) => e.type !== 'sub' || e.preset.lib === 'new';      // (not a block of a library: they are tried apart)
+const own = (e) => e.key !== 'sub' || e.preset.lib === 'new';      // (not a block of a library: they are tried apart)
 const keys = (q, lang) => SE.find(q, lang).filter(own).map((e) => e.key);
 const first = (q, lang) => keys(q, lang)[0];
 
 // --- the index
-const whole = SE.entries(), libs = whole.filter((e) => e.type === 'sub' && e.preset.lib !== 'new'), all = whole.filter((e) => !libs.includes(e)), n = BQ.blocks.FAMILIES.reduce((s, f) => s + BQ.blocks.PALETTE[f].length, 0);
+const whole = SE.entries(), libs = whole.filter((e) => e.key === 'sub' && e.preset.lib !== 'new'), all = whole.filter((e) => !libs.includes(e)), n = BQ.blocks.FAMILIES.reduce((s, f) => s + BQ.blocks.PALETTE[f].length, 0);
 ok('every cell of the palette can be found, the Text block and the empty box', all.length === n + 2 && all[n].note === true && all[n + 1].type === 'sub', [all.length, n]);
 ok('and every block of the libraries, by its name in the three languages and by the name of its group', libs.length >= 5 && libs.every((e) => ['fr', 'en', 'es'].every((l) => SE.find(SE.label(e, l), 'fr').some((x) => x.preset === undefined ? false : JSON.stringify(x.preset) === JSON.stringify(e.preset)))) && SE.find('hidraulica', 'es').length === 2, libs.map((e) => SE.label(e, 'es')));
 ok('the ports of a box are found only inside one', !all.some((e) => e.type === 'inp'));
@@ -38,9 +38,10 @@ ok('the beginning of a word inside a name', keys('transf', 'es').includes('tf') 
 ok('« retard »: the three delays, the pure one first', JSON.stringify(keys('retard', 'fr').slice(0, 3)) === JSON.stringify(['tdelay', 'delay', 'delayn']), keys('retard', 'fr'));
 ok('« delay » on a page in Spanish finds them too', ['tdelay', 'delay', 'delayn'].every((k) => keys('delay', 'es').includes(k)), keys('delay', 'es'));
 // --- the other names
-for (const [q, k] of [['1/s', 'integ'], ['if', 'ifelse'], ['sinon', 'ifelse'], ['piecewise', 'ifelse'], ['limit', 'sat'], ['pwm', 'src:creneau'], ['dirac', 'src:impulsion'], ['zoh', 'zoh'], ['z^-1', 'delay'], ['lookup', 'table'], ['clamp', 'sat'], ['schmitt', 'relay'], ['coulomb', 'fric'], ['mux', 'commut'], ['d/dt', 'deriv'], ['latex', 'note'], ['nota', 'note'], ['+', 'sum'], ['abcd', 'ss'], ['tiempo muerto', 'tdelay'], ['dead time', 'tdelay'], ['temps mort', 'tdelay'], ['random', 'src:bruit'], ['setpoint', 'src:echelon']])
+for (const [q, k] of [['1/s', 'integ'], ['if', 'ifelse'], ['sinon', 'ifelse'], ['piecewise', 'ifelse'], ['rate limiter', 'rate'], ['backlash', 'play'], ['adc', 'quant'], ['csv', 'src:fichier'], ['controller', 'std/pid'], ['windup', 'std/pid'], ['pwm', 'src:creneau'], ['dirac', 'src:impulsion'], ['zoh', 'zoh'], ['z^-1', 'delay'], ['lookup', 'table'], ['clamp', 'sat'], ['schmitt', 'relay'], ['coulomb', 'fric'], ['mux', 'commut'], ['d/dt', 'deriv'], ['latex', 'note'], ['nota', 'note'], ['+', 'sum'], ['abcd', 'ss'], ['tiempo muerto', 'tdelay'], ['dead time', 'tdelay'], ['temps mort', 'tdelay'], ['random', 'src:bruit'], ['setpoint', 'src:echelon']])
   ok(`« ${q} » finds ${k} first`, first(q, 'en') === k, keys(q, 'en').slice(0, 4));
-ok('there is no PID block: its name leads to what it is made of', ['gain', 'integ', 'deriv'].every((k) => keys('pid', 'es').includes(k)), keys('pid', 'es'));
+ok('« limit »: the two blocks that limit', JSON.stringify(keys('limit', 'en').slice(0, 2).sort()) === JSON.stringify(['rate', 'sat']), keys('limit', 'en'));
+ok('« pid »: the two PID first, then what one is made of', JSON.stringify(keys('pid', 'es').slice(0, 2)) === JSON.stringify(['std/pid', 'std/pidz']) && ['gain', 'integ', 'deriv'].every((k) => keys('pid', 'es').includes(k)), keys('pid', 'es'));
 ok('the name of a family lists its blocks', JSON.stringify(keys('fuentes', 'es')) === JSON.stringify(all.filter((e) => e.fam === 'src').map((e) => e.key)) && keys('discret', 'fr').length === BQ.blocks.PALETTE.disc.length, [keys('fuentes', 'es'), keys('discret', 'fr')]);
 ok('the name of the page comes before the same word of another language', first('constante', 'es') === 'src:constante' && first('sign', 'en') === 'sign');
 // --- a function of the expressions (js/expr.js) is no block: its name leads to the blocks in which it is written
@@ -79,14 +80,14 @@ ok('what a result says of a function is in the three languages', BQ.missing.size
 ok('a block found by its own name says nothing more', why('funcion', 'es').every((x) => x === '') && why('retardo', 'es').every((x) => x === '') && SE.find('', 'es').every((e) => SE.why(e, 'es') === ''));
 ok('« exp »: the function before what merely begins so (« explicación »)', JSON.stringify(keys('exp', 'es').slice(0, W.length)) === JSON.stringify(W) && keys('exp', 'es').includes('note'), keys('exp', 'es'));
 ok('the beginning of the name of a function, from two letters, after every block that answers otherwise', JSON.stringify(keys('lo', 'es')) === JSON.stringify(['env:demand', 'table'].concat(W)) && why('lo', 'es')[2] === 'se escribe aquí: log(…), log10(…)' && JSON.stringify(keys('sqr', 'en')) === JSON.stringify(W) && (() => { const r = keys('ta', 'es'), n = r.length - W.length; return n > 0 && JSON.stringify(r.slice(n)) === JSON.stringify(W) && why('ta', 'es').slice(0, n).every((x) => x === ''); })(), [keys('lo', 'es'), keys('ta', 'es')]);
-ok('one letter is not the beginning of a function', ['l', 'a', 'c', 't', 'f', 'r', 'm'].every((q) => SE.find(q, 'es').every((e) => SE.why(e, 'es') === '')) && keys('l', 'es').length === 0);
+ok('one letter is not the beginning of a function', ['l', 'a', 'c', 't', 'f', 'r', 'm'].every((q) => SE.find(q, 'es').every((e) => SE.why(e, 'es') === '')) && !keys('l', 'es').some((k) => W.includes(k)));
 ok('typed as it is written — « log( », « sqrt(u) », « LOG10(U) » — it is the same word', ['log(', 'log()', 'atan2(u,1)', 'LOG10(U)', 'sqrt(u)'].every((q) => JSON.stringify(keys(q, 'es')) === JSON.stringify(W)) && keys('f(u)', 'es')[0] === 'fn' && why('f(u)', 'es')[0] === '' && keys('zz(u)', 'es').length === 0, ['log(', 'atan2(u,1)', 'f(u)'].map((q) => keys(q, 'es')));
 ok('a function with another word: both must be found', JSON.stringify(keys('log funcion', 'es')) === JSON.stringify(['fn']) && why('log funcion', 'es')[0] === 'se escribe aquí: log(…)' && keys('log zzz', 'es').length === 0, keys('log funcion', 'es'));
-ok('« pi », a constant of the language, leads there too; « e », one letter, is not looked for', JSON.stringify(keys('pi', 'es').slice(0, W.length)) === JSON.stringify(W) && why('pi', 'es')[0] === 'se escribe aquí: pi' && JSON.stringify(keys('π', 'es')) === JSON.stringify(W) && ['gain', 'integ', 'deriv'].every((k) => keys('pi', 'es').includes(k)) && SE.find('e', 'es').every((e) => SE.why(e, 'es') === '') && Object.keys(BQ.expr.CONST).includes('e'), [keys('pi', 'es'), keys('e', 'es')]);
+ok('« pi », a constant of the language, leads there too; « e », one letter, is not looked for', JSON.stringify(keys('pi', 'es').filter((k) => W.includes(k))) === JSON.stringify(W) && why('pi', 'es').find(Boolean) === 'se escribe aquí: pi' && JSON.stringify(keys('π', 'es')) === JSON.stringify(W) && ['gain', 'integ', 'deriv'].every((k) => keys('pi', 'es').includes(k)) && SE.find('e', 'es').every((e) => SE.why(e, 'es') === '') && Object.keys(BQ.expr.CONST).includes('e'), [keys('pi', 'es'), keys('e', 'es')]);
 ok('a word that is no function and no block still finds nothing', ['logx', 'tangente', 'arctan', 'foo', 'sqrtt', 'log100'].every((q) => keys(q, 'es').length === 0), ['logx', 'tangente', 'arctan', 'foo', 'sqrtt', 'log100'].map((q) => keys(q, 'es')));
 // --- every word must be found; nothing found is said
 ok('two words: both must be found', JSON.stringify(keys('retardo puro', 'es')) === JSON.stringify(['tdelay']) && keys('retardo zzz', 'es').length === 0, keys('retardo puro', 'es'));
-ok('nothing answers nonsense', keys('xyzzy', 'en').length === 0 && keys('q', 'en').length === 0);
+ok('nothing answers nonsense', keys('xyzzy', 'en').length === 0 && keys('qq', 'en').length === 0);
 ok('one letter finds only what begins with it or is called so', keys('k', 'en')[0] === 'gain' && keys('s', 'es').every((k) => /^s/.test(SE.norm(SE.label(all.find((e) => e.key === k), 'es'))) || ['fr', 'en'].some((l) => SE.norm(SE.label(all.find((e) => e.key === k), l)).split(/[\s/]+/).some((w) => w.startsWith('s')))), keys('s', 'es'));
 
 // --- the special sources (weather and energy)

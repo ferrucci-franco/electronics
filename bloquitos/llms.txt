@@ -106,6 +106,9 @@ The app does not arrange a diagram: you give every `x` and `y`.
 | `zoh` | 1 > 1 | — | sample and hold, every `Ts` |
 | `sat` | 1 > 1 | `hi: "1"`, `lo: "-1"`, `sym: true` | saturation between `lo` and `hi` (see `sym` below) |
 | `dz` | 1 > 1 | `hi: "0.5"`, `lo: "-0.5"`, `sym: true` | dead zone between `lo` and `hi` (see `sym` below) |
+| `rate` | 1 > 1 | `up: "1"`, `dn: "1"` | rate limiter: the output follows the input but rises at most at `up` and falls at most at `dn` (both positive, per second) |
+| `play` | 1 > 1 | `gap: "1"`, `y0: "0"` | backlash of total width `gap`: when the input reverses, the output waits until the gap is taken up; `y0`: output at the start |
+| `quant` | 1 > 1 | `q: "0.1"`, `how: "round"` | quantizer: rounds to multiples of `q`; `how`: "round" or "floor" |
 | `sign` | 1 > 1 | — | −1, 0 or 1 |
 | `abs` | 1 > 1 | — | absolute value |
 | `minmax` | 2 > 1 | `op: "min"` | the smaller of its two inputs (`"op": "max"`: the larger) |
@@ -130,6 +133,7 @@ Sources (`"type": "src"`), by `kind`. Every field of the kind has a default:
 | `trapeze` | `low: "0"`, `high: "1"`, `t0: "1"`, `tr: "0.5"`, `pw: "1"`, `tf: "0.5"`, `T: "4"`, `one: false` | rise `tr`, plateau `pw`, fall `tf`, period `T`; `one: true`: one only |
 | `impulsion` | `H: "1"`, `t0: "1"`, `d: "0.5"` | pulse of height `H` from `t0`, lasting `d` |
 | `bruit` | `law: "gauss"`, `mean: "0"`, `sigma: "1"`, `lo: "-1"`, `hi: "1"`, `seed: "1"` | noise, one value per period `Ts`; `law`: `gauss` (`mean`, `sigma`) or `unif` (`lo`, `hi`) |
+| `fichier` | `file: ""`, `data: ""`, `ct: "1"`, `cv: "2"`, `tu: "s"`, `how: "lin"`, `zero: false` | a table of data: `data` holds the text of a CSV (a line of names, then `time,value` rows, numbers with a point), `ct` and `cv` the columns of the time and of the value (from 1), `tu` the unit of the times ("ms", "s", "min", "h", "d"), `how`: "lin" or "hold" between two points, `zero`: true to start at t = 0 |
 | `formule` | `fx: "step(t - 1)"` | any expression of `t` |
 
 Weather and energy of a site (`"type": "env"`), by `q`: synthetic series, realistic but not measurements, computed from the instant. `t = 0` is the day `date` (`"2026-06-01"`: year-month-day) at the hour `hour`, in local solar time, and `t` is in seconds: give `sim.tEnd` in seconds (one day is 86400, a week 604800). Two `env` blocks with the same `lat`, `cloud`, `date`, `hour` and `seed` live the same weather (the PV production follows the irradiance, the demand follows the temperature). `city` is only a label of the window (`papeete`, `singapore`, `capeTown`, `buenosAires`, `montreal`, `paris`, `stockholm`, or `""`): the site is `lat`, `cloud` and the climate. The `"unit"` written on the block is the unit of the output: the first of its list when you write none, and the numbers follow when you write another one of the list (`"unit": "MW"` on a `pv` shows megawatts; on the wire the power is in W). The sizes (`peak`, `rated`, `dem`) stay in the unit of their line below. `sens` (demand) is what follows the temperature: `"heating"`, `"cooling"`, `"both"` or `"mild"`; `hol: true` adds public holidays. A field takes a number, a parameter or an expression, like every value.
@@ -213,6 +217,18 @@ Use boxes only when the person asks for them, or when the same group of blocks i
 - Every line of its `params` that is a number (not an expression) is a value of the box, given in `p` under the same name: a number, in the unit of that line, or an expression of the parameters of the diagram the box is in. Left out: the number of the line.
 - Boxes with the same `def` share their interior. A def may hold other boxes, never itself.
 - A signal inside a box, in `plots`: `"b2/i5:0"`.
+
+### PID controllers
+
+There is no need to draw a PID: two boxes of the app hold one. Name them with `lib` instead of `def`, without anything in `defs`:
+
+```json
+{"id": "b3", "type": "sub", "lib": "std/pid", "x": 300, "y": 80, "name": "PID", "p": {"Kp": "2", "Ki": "1", "Kd": "0.1", "Tf": "0.01"}}
+```
+
+- `std/pid` is continuous, `std/pidz` digital (it samples its input at the period `Ts` of the simulation). Input 0: the error e = setpoint − measurement (a `sum` with signs `+-` before it). Output 0: the command u.
+- `p`: `Kp`, `Ki`, `Kd`, and `Tf`, the time constant of the filter of the derivative (more than 0 in the continuous one).
+- `pid`, beside `p`, holds its choices, all optional: `{"T": true}` to give `Ti` and `Td` in `p` instead of `Ki` and `Kd`; `"P"`, `"I"`, `"D"`: false to switch a part off; `"lim": true` to limit the output between `umin` and `umax` of `p`, with an anti-windup of time `Tt` (`"aw": false` without it).
 
 ### State equations in one block (`ss`)
 

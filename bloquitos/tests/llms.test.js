@@ -7,6 +7,7 @@ globalThis.katex = require('../js/vendor/katex/katex.min.js');
 globalThis.TextNote = require('../js/textnote.js');
 const L = require('../tools/llms.js');
 for (const f of ['i18n', 'reader', 'dims']) require('../js/' + f + '.js');
+require('../library/std.js');
 const BQ = globalThis.BQ, { check } = require('../tools/check.js');
 let fails = 0, count = 0;
 const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };

@@ -75,7 +75,7 @@
   const pow = (v, n) => (!v ? null : v.w ? W() : { d: v.d.map((x) => x * n), k: Math.pow(v.k, n), w: false, s: v.s, p: v.p, n: v.n });
 
   /** The fields of a block whose number is in the unit its output is shown in, and those in the unit of an input */
-  const OUT = { src: ['before', 'after', 'C', 'v0', 'slope', 'A', 'off', 'low', 'high', 'H', 'lo', 'hi', 'mean', 'sigma', 'fx'], integ: ['x0', 'lo', 'hi', 'rv', 'reps'], tdelay: ['y0'], delay: ['y0'], delayn: ['y0'], sat: ['hi', 'lo'], dz: ['hi', 'lo'], relay: ['yh', 'yl'], fric: ['Fs', 'Fc'], table: ['y'], tf: ['ic'], fn: ['f'], ifelse: ['y1', 'y2', 'y3', 'els'] };
+  const OUT = { src: ['before', 'after', 'C', 'v0', 'slope', 'A', 'off', 'low', 'high', 'H', 'lo', 'hi', 'mean', 'sigma', 'fx', 'data'], integ: ['x0', 'lo', 'hi', 'rv', 'reps'], tdelay: ['y0'], delay: ['y0'], delayn: ['y0'], sat: ['hi', 'lo'], dz: ['hi', 'lo'], rate: ['up', 'dn'], play: ['gap', 'y0'], quant: ['q'], relay: ['yh', 'yl'], fric: ['Fs', 'Fc'], table: ['y'], tf: ['ic'], fn: ['f'], ifelse: ['y1', 'y2', 'y3', 'els'] };
   const IN = { seuil: { s: 0 }, stop: { s: 0 }, commut: { s: 1 }, relay: { uh: 0, ul: 0 }, table: { x: 0 } };
   const isSI = (model) => !!(model.ui && model.ui.si === true);
   const factor = (us) => { const u = us ? U.parse(us) : null; return u && !u.err && u.f > 0 ? u.f : 1; };
@@ -125,7 +125,7 @@
       M.set(n, c);
       return c;
     };
-    const param = (n) => { const v = vals.get(n); if (!v || v.m) return null; return wild(n) ? W() : { d: v.d, k: 1, w: false, s: false, p: true, n: false, c: E.dimEq(v.d, KEL) ? celsius(n) : 0 }; };
+    const param = (n) => { const v = vals.get(n); if (!v || v.m) return null; if ((defs.get(n) || {}).guess) return { d: v.d, k: 1, w: false, s: true, p: false, n: true }; return wild(n) ? W() : { d: v.d, k: 1, w: false, s: false, p: true, n: false, c: E.dimEq(v.d, KEL) ? celsius(n) : 0 }; };
     const number = (ast) => { try { const v = E.evalStatic(ast, (n) => { if (!vals.has(n)) throw { code: 'undef' }; return vals.get(n); }); return v.m ? NaN : v.s; } catch (ex) { return NaN; } };
     /** In a formula the signals are in SI: a number added to one, or compared with it, is in SI too — said when the
      *  signal is shown in another unit (u in bar: « u > 3 » is 3 Pa) */
@@ -203,6 +203,7 @@
           case 'trapeze': for (const q of ['t0', 'tr', 'pw', 'tf']) cx.time(q); if (!p.one) cx.time('T'); return uni(P('low'), P('high'), 'high');
           case 'impulsion': cx.time('t0'); cx.time('d'); return P('H');
           case 'bruit': return p.law === 'unif' ? uni(P('lo'), P('hi'), 'hi') : uni(P('mean'), P('sigma'), 'sigma');
+          case 'fichier': return W();
           case 'formule': return evs(p.fx, { t: T });
         }
         return null;
@@ -244,6 +245,9 @@
       zoh: (b, cx) => cx.in(0),
       sat: (b, cx) => { let v = uni(cx.in(0), cx.P('hi'), 'hi'); if (!b.p.sym) v = uni(v, cx.P('lo'), 'lo'); return v; },
       dz: (b, cx) => { let v = uni(cx.in(0), cx.P('hi'), 'hi'); if (!b.p.sym) v = uni(v, cx.P('lo'), 'lo'); return v; },
+      rate: (b, cx) => uni(uni(cx.in(0), sec(cx.P('up'), 1), 'up'), sec(cx.P('dn'), 1), 'dn'),
+      play: (b, cx) => uni(uni(cx.in(0), cx.P('gap'), 'gap'), cx.P('y0'), 'y0'),
+      quant: (b, cx) => uni(cx.in(0), cx.P('q'), 'q'),
       sign: () => W(),
       abs: (b, cx) => cx.in(0),
       minmax: (b, cx) => uni(cx.in(0), cx.in(1)),
@@ -401,7 +405,7 @@
   }
 
   /** Is this field read? A limit left there by an integrator without limits, the high level of a source that is now a constant are not */
-  const inUse = (b, key) => (b.type === 'integ' ? key === 'x0' || (key === 'rv' ? !!b.p.reset && b.p.rby !== 'in' : key === 'reps' ? !!b.p.reset && !!b.p.rest : !!b.p.lim) : b.type === 'src' ? (BQ.blocks.SRC_FIELDS[b.p.kind] || []).some(([k]) => k === key) || key === 'fx' && b.p.kind === 'formule' || b.p.kind === 'bruit' && ['lo', 'hi', 'mean', 'sigma'].includes(key) : !(key === 'lo' && b.p.sym));
+  const inUse = (b, key) => (b.type === 'integ' ? key === 'x0' || (key === 'rv' ? !!b.p.reset && b.p.rby !== 'in' : key === 'reps' ? !!b.p.reset && !!b.p.rest : !!b.p.lim) : b.type === 'src' ? (BQ.blocks.SRC_FIELDS[b.p.kind] || []).some(([k]) => k === key) || key === 'fx' && b.p.kind === 'formule' || key === 'data' && b.p.kind === 'fichier' || b.p.kind === 'bruit' && ['lo', 'hi', 'mean', 'sigma'].includes(key) : !(key === 'lo' && b.p.sym));
 
   /** A diagram from before the SI rule: would its results, or what is shown of them, be other ones under it? */
   function matters(model) {

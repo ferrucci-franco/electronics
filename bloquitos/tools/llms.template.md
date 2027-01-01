@@ -142,6 +142,18 @@ Use boxes only when the person asks for them, or when the same group of blocks i
 - Boxes with the same `def` share their interior. A def may hold other boxes, never itself.
 - A signal inside a box, in `plots`: `"b2/i5:0"`.
 
+### PID controllers
+
+There is no need to draw a PID: two boxes of the app hold one. Name them with `lib` instead of `def`, without anything in `defs`:
+
+```json
+{"id": "b3", "type": "sub", "lib": "std/pid", "x": 300, "y": 80, "name": "PID", "p": {"Kp": "2", "Ki": "1", "Kd": "0.1", "Tf": "0.01"}}
+```
+
+- `std/pid` is continuous, `std/pidz` digital (it samples its input at the period `Ts` of the simulation). Input 0: the error e = setpoint − measurement (a `sum` with signs `+-` before it). Output 0: the command u.
+- `p`: `Kp`, `Ki`, `Kd`, and `Tf`, the time constant of the filter of the derivative (more than 0 in the continuous one).
+- `pid`, beside `p`, holds its choices, all optional: `{"T": true}` to give `Ti` and `Td` in `p` instead of `Ki` and `Kd`; `"P"`, `"I"`, `"D"`: false to switch a part off; `"lim": true` to limit the output between `umin` and `umax` of `p`, with an anti-windup of time `Tt` (`"aw": false` without it).
+
 ### State equations in one block (`ss`)
 
 The quickest way to write a whole non-linear system. Inputs and outputs are the ports, in the order written.
