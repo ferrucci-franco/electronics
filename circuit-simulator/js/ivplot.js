@@ -489,7 +489,7 @@
     let lastR = -1e9;   // a value that would touch the previous one is left out
     for (const v of xt) {
       const x = Math.round(X(v)) + 0.5;
-      ctx.strokeStyle = col.grid; ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
+      ctx.strokeStyle = col.plotGrid; ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
       const txt = fmt(v, spec.xu, lg ? 3 : digs(sx, w.v0, w.v1)), half = ctx.measureText(txt).width / 2;
       if (x + half > xlabLeft || x - half < 2 || x - half < lastR + 6) continue;
       lastR = x + half;
@@ -498,7 +498,7 @@
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     for (let i = Math.ceil(w.i0 / sy) * sy; i <= w.i1 + 1e-18; i += sy) {
       const y = Math.round(Y(i)) + 0.5;
-      ctx.strokeStyle = col.grid; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
+      ctx.strokeStyle = col.plotGrid; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
       if (spec.yflip && y > H - B - 8) continue;   // (axis growing downwards: no value on the row of the x values)
       ctx.fillStyle = col.muted; ctx.fillText(fmt(Math.abs(i) < sy * 1e-6 ? 0 : i, spec.yu, digs(sy, w.i0, w.i1)), L - 5, y);
     }

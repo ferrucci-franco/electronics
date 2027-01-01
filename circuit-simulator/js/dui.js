@@ -376,7 +376,7 @@
       const GUT = Math.min(90, Math.max(34, 10 + Math.max(0, ...sg.map(s => g.measureText(s.name).width))));
       const X = (tt) => GUT + (tt - t0) / span * (W - GUT - 6);
       // a line at every rising edge of the fastest clock, the instants under it
-      g.strokeStyle = col.grid; g.fillStyle = col.muted; g.lineWidth = 1; g.textAlign = 'center'; g.textBaseline = 'top';
+      g.strokeStyle = col.plotGrid; g.fillStyle = col.muted; g.lineWidth = 1; g.textAlign = 'center'; g.textBaseline = 'top';
       const every = Math.max(1, Math.ceil(span / T / (W < 420 ? 4 : 6)));
       for (let k = Math.ceil((t0 - T / 2) / T); T / 2 + k * T <= t1 + 1e-9; k++) {
         const te = T / 2 + k * T;

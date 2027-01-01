@@ -238,7 +238,9 @@
     ctx.lineWidth = 1; ctx.strokeStyle = col.grid || col.muted;
     ctx.globalAlpha = col.grid ? 1 : 0.3;
     if (!topo) {
+      ctx.strokeStyle = col.plotGrid || ctx.strokeStyle;       // (the circles are faint like the grid of the curves; the axes and their marks less so)
       for (const r of [1, 0.5]) { ctx.beginPath(); ctx.arc(X(0), Y(0), r * k, 0, 2 * Math.PI); ctx.stroke(); }
+      ctx.strokeStyle = col.grid || col.muted;
       for (let d = 0; d < 360; d += 30) { const a = d / DEG; line(ctx, X(0) + (k - 4) * Math.cos(a), Y(0) - (k - 4) * Math.sin(a), X(0) + (k + 4) * Math.cos(a), Y(0) - (k + 4) * Math.sin(a)); }
       line(ctx, X(0) - k - 8, Y(0), X(0) + k + 8, Y(0)); line(ctx, X(0), Y(0) - k - 8, X(0), Y(0) + k + 8);
     } else {

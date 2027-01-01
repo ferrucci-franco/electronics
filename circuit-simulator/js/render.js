@@ -9,7 +9,7 @@
     const cs = getComputedStyle(document.documentElement);
     const g = (n) => cs.getPropertyValue(n).trim();
     col = {
-      bg: g('--canvas'), grid: g('--grid-dot'), fg: g('--sym'), wire: g('--wire'), muted: g('--muted'),
+      bg: g('--canvas'), grid: g('--grid-dot'), plotGrid: g('--plot-grid'), fg: g('--sym'), wire: g('--wire'), muted: g('--muted'),
       accent: g('--accent'), sel: g('--sel'), volt: g('--c-volt'), cur: g('--c-cur'), pabs: g('--c-pabs'),
       pgen: g('--c-pgen'), tagBg: g('--tag-bg'), port: g('--c-port'), dot: g('--c-dot'), vpos: g('--c-vpos'),
       vneg: g('--c-vneg'), meterBg: g('--meter-bg'), meterFg: g('--meter-fg'), err: g('--c-err'), hover: g('--hover'),
