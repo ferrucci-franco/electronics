@@ -18,10 +18,10 @@
     Wb: { d: dim([2, 1, -2, -1]), f: 1 }, K: { d: dim([0, 0, 0, 0, 1]), f: 1 }, '°C': { d: dim([0, 0, 0, 0, 1]), f: 1 }, mol: { d: dim([0, 0, 0, 0, 0, 1]), f: 1 },
     cd: { d: dim([0, 0, 0, 0, 0, 0, 1]), f: 1 }, rad: { d: D0, f: 1 }, '°': { d: D0, f: Math.PI / 180 }, deg: { d: D0, f: Math.PI / 180 },
     tr: { d: D0, f: 2 * Math.PI }, rev: { d: D0, f: 2 * Math.PI }, rpm: { d: dim([0, 0, -1]), f: 2 * Math.PI / 60 }, '%': { d: D0, f: 0.01 },
-    dB: { d: D0, f: 1 }, l: { d: dim([3]), f: 1e-3 }, L: { d: dim([3]), f: 1e-3 },
+    dB: { d: D0, f: 1 }, bool: { d: D0, f: 1 }, l: { d: dim([3]), f: 1e-3 }, L: { d: dim([3]), f: 1e-3 },
   };
   const PREF = { 'µ': 1e-6, 'μ': 1e-6, u: 1e-6, n: 1e-9, p: 1e-12, m: 1e-3, c: 1e-2, d: 1e-1, h: 1e2, k: 1e3, M: 1e6, G: 1e9 };
-  const NOPREF = new Set(['min', 'h', 'j', '°C', '°', 'deg', 'tr', 'rev', 'rpm', '%', 'dB', 'kg', 't', 'atm', 'mmHg', 'cal', 'rad']);
+  const NOPREF = new Set(['min', 'h', 'j', '°C', '°', 'deg', 'tr', 'rev', 'rpm', '%', 'dB', 'kg', 't', 'atm', 'mmHg', 'cal', 'rad', 'bool']);
   function lookup(tok) {
     if (BASE[tok]) return BASE[tok];
     for (const p in PREF) {
@@ -98,6 +98,7 @@ m|mètre|metre|metro|longueur, position|length, position|longitud, posición|mec
 mm|millimètre|millimetre|milímetro|longueur|length|longitud|meca
 cm|centimètre|centimetre|centímetro|longueur|length|longitud|meca
 km|kilomètre|kilometre|kilómetro|longueur|length|longitud|meca
+µm|micromètre|micrometre|micrómetro|longueur|length|longitud|meca
 m/s|mètre par seconde|metre per second|metro por segundo|vitesse|speed, velocity|velocidad|meca
 km/h|kilomètre par heure|kilometre per hour|kilómetro por hora|vitesse|speed|velocidad|meca
 m/s²|mètre par seconde carrée|metre per second squared|metro por segundo al cuadrado|accélération|acceleration|aceleración|meca
@@ -140,9 +141,11 @@ W/m²|watt par mètre carré|watt per square metre|vatio por metro cuadrado|flux
 K/s|kelvin par seconde|kelvin per second|kelvin por segundo|vitesse de chauffe|heating rate|velocidad de calentamiento|therm
 V|volt||voltio|tension|voltage|tensión|elec
 mV|millivolt||milivoltio|tension|voltage|tensión|elec
+µV|microvolt||microvoltio|tension|voltage|tensión|elec
 kV|kilovolt||kilovoltio|tension|voltage|tensión|elec
 A|ampère|ampere|amperio|courant|current|corriente|elec
 mA|milliampère|milliampere|miliamperio|courant|current|corriente|elec
+µA|microampère|microampere|microamperio|courant|current|corriente|elec
 Ω|ohm||ohmio|résistance|resistance|resistencia|elec
 kΩ|kilohm||kiloohmio|résistance|resistance|resistencia|elec
 MΩ|mégohm|megohm|megaohmio|résistance|resistance|resistencia|elec
@@ -189,6 +192,7 @@ Hz|hertz||hercio|fréquence|frequency|frecuencia|time
 kHz|kilohertz||kilohercio|fréquence|frequency|frecuencia|time
 1/s|par seconde|per second|por segundo|inverse d'un temps, taux|inverse time, rate|inverso de un tiempo, tasa|time
 %|pour cent|percent|por ciento|sans dimension|dimensionless|sin dimensión|sans
+bool|booléen|boolean|booleano|signal logique (0 ou 1)|logic signal (0 or 1)|señal lógica (0 o 1)|sans
 1|sans unité|no unit|sin unidad|sans dimension, rapport|dimensionless, ratio|sin dimensión, relación|sans
 mol|mole||mol|quantité de matière|amount of substance|cantidad de sustancia|sans
 mol/m³|mole par mètre cube|mole per cubic metre|mol por metro cúbico|concentration|concentration|concentración|sans
@@ -200,7 +204,8 @@ mol/m³|mole par mètre cube|mole per cubic metre|mol por metro cúbico|concentr
   });
   const DOMAINS = ['meca', 'rot', 'therm', 'elec', 'fluid', 'time', 'sans'];
   const ALIAS = { ohm: 'Ω', ohms: 'Ω', micro: 'µ', celsius: '°C', degre: '°', degree: '°', grado: '°', rpm: 'tr/min', litre: 'l', liter: 'l', litro: 'l' };
-  const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.*×]/g, '·').replace(/\s/g, '').replace(/2/g, '²').replace(/3/g, '³');
+  // (the sign µ, and the Greek μ, are typed « u »: uF finds µF)
+  const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[µμ]/g, 'u').replace(/[.*×]/g, '·').replace(/\s/g, '').replace(/2/g, '²').replace(/3/g, '³');
   function lev1(a, b) {
     if (Math.abs(a.length - b.length) > 1) return false;
     let i = 0, j = 0, e = 0;

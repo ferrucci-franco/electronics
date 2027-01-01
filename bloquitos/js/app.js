@@ -301,6 +301,7 @@
   app.unitRatio = (base, u) => {
     if (!u || !base || u === base) return null;
     const a = BQ.units.parse(base), b = BQ.units.parse(u);
+    if (/bool/.test(base) !== /bool/.test(u)) return null;                // (0 or 1 is not an angle, nor a percentage)
     if (a.err || b.err || a.d.some((x, i) => Math.abs(x - b.d[i]) > 1e-9) || !(b.f > 0) || /°C/.test(base) !== /°C/.test(u)) return null;
     return { unit: u, k: a.f / b.f };
   };
@@ -1215,6 +1216,8 @@
       if (e.key === 'Escape') { if (BQ.search.isOpen()) BQ.search.close(); else if (!$('#modal').hidden) app.closeModal(); else if (!$('#menu').hidden) closeMenu(); else if (BQ.editor.cancel()) { /* placing or wiring stopped */ } else if (e.target.id === 'palQ') app.find(false); else if (inField) e.target.blur(); else if (S.family === 'find') app.find(false); else if (S.sel.length) app.select(null); else if (app.wide() && S.lay.dock === 'max') app.setDock('max'); else if (S.path.length) app.go(S.path.slice(0, -1)); return; }
       // (a box or a slider clicked in the panel keeps the keyboard; back over the diagram, the keys are for the diagram)
       const quiet = inField && e.target.matches('input[type=checkbox], input[type=range]') && !/^(Arrow|Home|End|Page|Tab)/.test(e.key) && BQ.keys.onDiagram();
+      // F: full screen, wherever the mouse is, but never while one writes (asked by Franco, 1/1/2027; Shift + F flips a block)
+      if (k === 'f' && !mod && !e.altKey && !e.shiftKey && (!inField || e.target.matches('input[type=checkbox], input[type=range]'))) { e.preventDefault(); if (!e.repeat) $('#fsBtn').click(); return; }
       if (inField && !quiet) return;
       // « / » (or Ctrl + F): the quick search of a block, under the pointer (js/search.js)
       if (((e.key === '/' && !mod && !e.altKey) || (mod && k === 'f' && !e.shiftKey && !e.altKey)) && $('#modal').hidden && $('#menu').hidden) { e.preventDefault(); app.quickFind(); return; }
@@ -1262,7 +1265,7 @@
       if (ct && !e.target.closest('input')) { e.preventDefault(); clearTimeout(holdT); if (!held) tabMenu(+ct.dataset.ctab, e.clientX, e.clientY); return; }
       if (!(e.target.closest && e.target.closest('input:not([type=range]):not([type=checkbox]), textarea, [contenteditable], math-field'))) e.preventDefault();
     });
-    if (root.AppFullscreen) app.fs = root.AppFullscreen.install({ holdEscape: () => !!(S.place || S.connect), onEscape: () => BQ.editor.cancel(), button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen'), exitFullscreen: t('exit_fullscreen'), exitPill: t('exit_pill') }) });
+    if (root.AppFullscreen) app.fs = root.AppFullscreen.install({ holdEscape: () => !!(S.place || S.connect), onEscape: () => BQ.editor.cancel(), button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen') + ' (F)', exitFullscreen: t('exit_fullscreen') + ' (F)', exitPill: t('exit_pill') }) });
     // palette: a tap adds the block in the middle of the view; dragging it out of the palette places it
     $('#pal').addEventListener('pointerdown', (e) => {
       const it = e.target.closest('[data-pal]');

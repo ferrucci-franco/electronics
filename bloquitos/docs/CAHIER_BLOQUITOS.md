@@ -360,6 +360,9 @@ Analizador para `N·s/m`, `N.s/m`, `W/(m²·K)`, `W/(m2.K)`, `J/(kg·K)`, `m3/h`
 - Un solo campo, resultados al tipear, sin demora perceptible en un teléfono.
 - Busca por símbolo, nombre en los tres idiomas, magnitud y alias («ohm» → Ω, «micro» → µ, «pression» → Pa,
   bar, mmHg; «conductivité» → W/(m·K), S/m). Tolera acentos y mayúsculas, y errores de una letra.
+- La `u` del teclado vale `µ` (1/1/2027): «uF» propone µF.
+- `bool` (1/1/2027, pedido por Franco): señal lógica, 0 o 1. Sin dimensión y sin prefijos; se escribe en el bloque, no
+  se deduce. En las gráficas no se convierte a rad ni a %. Se encuentra también por «logic», «logique», «lógica».
 - Orden: símbolo exacto > prefijo del símbolo > nombre > magnitud > aproximado; recientes primero.
 - Botones de dominio para filtrar. Cada resultado: `Pa — pascal — pression — kg·m⁻¹·s⁻²`.
 - Una unidad compuesta escrita a mano se valida en vivo: «N·s/m ✓ = kg/s».
@@ -1587,8 +1590,9 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   el bloque bajo el puntero (I integrador, G ganancia, S suma, P producto, C constante, E escalón, U función, B Si/Si no,
   D derivada, L saturación, T función de transferencia, Q ecuaciones de estado, N texto), iguales en los tres idiomas;
   «?» o el menú muestran la lista, y la paleta dice la letra en el nombre emergente. Solo valen cuando el ratón está
-  sobre el esquema (o fue lo último que se tocó): nunca al escribir en un campo, sobre los trazados o el panel. R y F
-  siguen girando y volteando el bloque elegido.
+  sobre el esquema (o fue lo último que se tocó): nunca al escribir en un campo, sobre los trazados o el panel. R gira el
+  bloque elegido y Mayús + F lo voltea. **F** entra y sale de pantalla completa en toda la app, salvo al escribir en un
+  campo (1/1/2027, pedido por Franco; antes F volteaba el bloque, y Mayús + F es elección de Claude).
 - **El buscador encuentra las funciones** (pedido de Franco el 27/12/2026: «Buscar: si escribimos "log", no
   aparece nada. Lo mismo si escribo cualquier otra función: tan, atan, cos, log10, exp, etc.»). Una función de
   las expresiones no es un bloque: su nombre lleva ahora a los bloques **en los que se escribe** — Función

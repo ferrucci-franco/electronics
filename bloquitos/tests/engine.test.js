@@ -71,6 +71,10 @@ const exact = (t, F, m, c, k) => { const w0 = Math.sqrt(k / m), xi = c / (2 * Ma
   truthy('search pression', U.search('pression').some((u) => u.sym === 'Pa')); truthy('search ohm', U.search('ohm')[0].sym === 'Ω');
   truthy('search W/(m2', U.search('W/(m2').some((u) => u.sym === 'W/(m²·K)')); truthy('search stiffness (EN)', U.search('stiff', { lang: 1 })[0].sym === 'N/m');
   truthy('search rigidez (ES)', U.search('rigidez', { lang: 2 }).some((u) => u.sym === 'N/m')); truthy('search with a typo', U.search('presion').some((u) => u.sym === 'Pa'));
+  for (const [q, s] of [['uF', 'µF'], ['uf', 'µF'], ['µF', 'µF'], ['μF', 'µF'], ['uH', 'µH'], ['us', 'µs'], ['uA', 'µA'], ['uV', 'µV'], ['um', 'µm'], ['mF', 'mF']]) truthy('search ' + q + ' gives ' + s + ' first', U.search(q)[0].sym === s);
+  truthy('search u gives the micro units', U.search('u').some((u) => u.sym === 'µF'));
+  for (const q of ['bool', 'logic', 'logique', 'lógica', 'booleano']) truthy('search ' + q + ' gives bool first', U.search(q)[0].sym === 'bool');
+  truthy('bool: a unit without dimension, and without prefix', !U.parse('bool').err && U.parse('bool').f === 1 && U.dimStr(U.parse('bool').d) === '' && U.parse('kbool').err === 'unknown');
 }
 // ---- 3. parameters
 {

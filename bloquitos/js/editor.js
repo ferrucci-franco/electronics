@@ -1,6 +1,6 @@
 /* The diagram: drawing (SVG) and editing with a mouse or a finger (cahier §5.4, §8.2).
  *   - a block chosen in the palette follows the pointer and is put down where the user clicks (R turns it,
- *     F flips it); or it is dragged out of the palette;
+ *     Shift + F flips it); or it is dragged out of the palette;
  *   - a wire is drawn: drag from an output (or from any point of a wire, to branch) to an input; letting go
  *     on the way makes a turn there and the wire goes on, click by click. A tap on an output then on a block
  *     connects them too, and the app chooses the turns;
@@ -322,7 +322,7 @@
     const btn = (act, label, title) => `<button data-ctx="${act}" title="${esc(title || label)}">${label}</button>`;
     // a sign and a word; on a phone the sign alone, so that the whole bar is in view (title, aria-label: the word)
     const ib = (act, sign, key, tip) => `<button data-ctx="${act}" title="${esc(t(key) + (tip || ''))}" aria-label="${esc(t(key))}">${sign}<i class="lb"> ${esc(t(key))}</i></button>`;
-    const turn = ib('rot', '⟳', 'ctx_rot', ' (R)') + ib('flip', '⇋', 'ctx_flip', ' (F)'), cp = ib('copy', BQ.subui.ico('copy'), 'ctx_copy', ' (Ctrl + C)'), dup = ib('dup', BQ.subui.ico('dup'), 'ctx_dup', ' (Ctrl + D)'), del = ib('del', '🗑', 'ctx_del');
+    const turn = ib('rot', '⟳', 'ctx_rot', ' (R)') + ib('flip', '⇋', 'ctx_flip', ' (' + t('key_shift') + ' + F)'), cp = ib('copy', BQ.subui.ico('copy'), 'ctx_copy', ' (Ctrl + C)'), dup = ib('dup', BQ.subui.ico('dup'), 'ctx_dup', ' (Ctrl + D)'), del = ib('del', '🗑', 'ctx_del');
     const sb = s.sel.map((x) => x.b && A.block(x.b)).filter(Boolean), onoff = ib('off', BQ.subui.ico('power'), sb.length && sb.every((b) => b.off) ? 'ctx_on' : 'ctx_off', ' (Ctrl + ' + t('key_shift') + ' + X)');
     const set = A.settingsShown() ? '' : btn('set', '⚙<i class="ls"> ' + esc(t('ctx_set')) + '</i>', t('ctx_set'));
     if (s.place) h = `<span>${esc(t('ctx_place', BQ.search.label(s.place, BQ.lang)))}</span>` + turn + btn('cancel', '✕', t('cancel'));
@@ -592,7 +592,7 @@
     if (mod && k === 'd') { pasteClip(clipOf(s.sel.filter((x) => x.b).map((x) => x.b)), 30); return true; }
     if (mod && k === 'a') { s.sel = s.model.blocks.map((b) => ({ b: b.id })); A.refresh(); return true; }
     if (!mod && k === 'r' && (s.place || s.sel.some((x) => x.b))) { turnSel(false); return true; }
-    if (!mod && k === 'f' && (s.place || s.sel.some((x) => x.b))) { turnSel(true); return true; }
+    if (!mod && k === 'f' && e.shiftKey && (s.place || s.sel.some((x) => x.b))) { turnSel(true); return true; }
     if (/^Arrow/.test(e.key) && s.sel.some((x) => x.b || x.n)) {
       const d = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
       A.edit(t('act_move'), (m) => { for (const x of s.sel) { const b = x.b ? A.block(x.b) : x.n ? m.notes.find((n) => n.id === x.n) : null; if (b) { b.x += d[0]; b.y += d[1]; } } }, 'arrows');

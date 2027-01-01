@@ -60,12 +60,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   const ids = await ev(() => BQ.app.S.model.blocks.map((b) => b.id));
   ok('four blocks put down', ids.length === 4 && !(await ev(() => BQ.app.S.place)));
   for (let i = 0; i < 4; i++) { const c = await center(ids[i]); ok('block ' + i + ' is where the click was', Math.abs(c[0] - where[i][0]) < 12 && Math.abs(c[1] - where[i][1]) < 12, c); }
-  // R turns the selected block, F flips it
+  // R turns the selected block, Shift + F flips it
   await pg.keyboard.press('r'); await wait(40);
   ok('R turns the selected block', await ev((id) => BQ.app.block(id).rot, ids[3]) === 1);
-  await pg.keyboard.press('r'); await pg.keyboard.press('r'); await pg.keyboard.press('r'); await pg.keyboard.press('f'); await wait(40);
-  ok('three more turns bring it back; F flips it', await ev((id) => (BQ.app.block(id).rot || 0) === 0 && BQ.app.block(id).flip === true, ids[3]));
-  await pg.keyboard.press('f'); await wait(40);
+  await pg.keyboard.press('r'); await pg.keyboard.press('r'); await pg.keyboard.press('r'); await pg.keyboard.press('Shift+F'); await wait(40);
+  ok('three more turns bring it back; Shift + F flips it', await ev((id) => (BQ.app.block(id).rot || 0) === 0 && BQ.app.block(id).flip === true, ids[3]));
+  await pg.keyboard.press('Shift+F'); await wait(40);
   await drag(await port('out', ids[0], 0), await port('in', ids[1], 0));
   await drag(await port('out', ids[1], 0), await port('in', ids[2], 0));
   let p = await port('out', ids[2], 0); await pg.mouse.click(p[0], p[1]); await wait(50);
@@ -1094,6 +1094,14 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     {
       const fst = () => ev(() => [!!document.fullscreenElement, !!(BQ.app.S.place || BQ.app.S.connect)].join());
       const placing = () => ev(() => { BQ.app.S.place = { type: 'gain', preset: {}, rot: 0, flip: false }; BQ.app.refresh(); document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
+      // F, out of a field: in and out of full screen, with a block selected too, which it does not flip (Franco, 1/1/2027)
+      {
+        const press = async (key) => { await pg.keyboard.press(key); await pg.waitForTimeout(400); return ev(() => !!document.fullscreenElement); };
+        await ev(() => { document.activeElement.blur(); BQ.app.closeModal(); BQ.app.select({ b: BQ.app.S.model.blocks[0].id }, { open: true }); }); await pg.waitForTimeout(300);
+        const flip = () => ev(() => !!BQ.app.S.model.blocks[0].flip), f0 = await flip(), r = [await press('f'), await press('f')], f1 = await flip();
+        await pg.click('#panel [data-bname]'); r.push(await press('f')); await ev(() => document.activeElement.blur()); await pg.waitForTimeout(200); await ev(() => BQ.app.undo());
+        ok('keys: F enters full screen and leaves it, flips nothing, and is a letter in a field', r.join() === 'true,false,false' && f0 === f1, [r, f0, f1]);
+      }
       await pg.click('#fsBtn'); await pg.waitForTimeout(400); const f = [await fst()];
       if (f[0] === 'true,false') {
         await placing(); await pg.waitForTimeout(100); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); f.push(await fst());
@@ -2290,6 +2298,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.keyboard.press('Escape'); await wait(300);
   ok('Escape leaves the unit as it was', /\[N·m\]/.test(await qline()) && await ev(() => !document.querySelector('#pbody .lupop.on')));
   await ev(() => { BQ.app.S.ed.unitDom = null; });
+  for (const [typed, sym] of [['uF', 'µF'], ['logic', 'bool']]) {      // (Franco, 1/1/2027)
+    await pg.click(`#pbody [data-lf="unit:${qi}"]`); await pg.keyboard.press('Control+A'); await pg.keyboard.type(typed); await wait(300);
+    const first = await ev(() => { const b = document.querySelector('#pbody .lupop.on [data-usym]'); return b && b.dataset.usym; });
+    ok(`« ${typed} » typed: ${sym} is the first proposed`, first === sym, first);
+    await pg.keyboard.press('Escape'); await wait(300);
+  }
   // ---- the derivative of a state as an output of the state-space block: it can be plotted and wired
   await pg.goto(URL + '?ex=ss'); await wait(900);
   await ev(() => { const b = BQ.app.S.model.blocks.find((x) => x.type === 'ss' && x.p.mode === 'nl'); BQ.app.S.ed.ssView = 'form'; BQ.app.select({ b: b.id }, { open: true }); }); await wait(300);
@@ -2404,7 +2418,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await press('i');
     const r1 = await ev(([x, y]) => { const A = BQ.app, b = A.S.model.blocks[A.S.model.blocks.length - 1], g = BQ.draw.geom(b), p = BQ.editor.toWorld(x, y); return { type: b.type, sel: A.S.sel.length === 1 && A.S.sel[0].b === b.id, d: Math.hypot(b.x + g.w / 2 - p.x, b.y + g.h / 2 - p.y) }; }, at);
     ok('keys: I puts an integrator down under the pointer, selected', await nb() === n0 + 1 && r1.type === 'integ' && r1.sel && r1.d < 12, r1);
-    await press('r'); await press('f'); ok('keys: R and F still turn and flip it', await nb() === n0 + 1 && await ev(() => { const b = BQ.app.S.model.blocks.slice(-1)[0]; return b.rot === 1 && b.flip === true; }));
+    await press('r'); await press('Shift+F'); ok('keys: R and Shift + F turn and flip it', await nb() === n0 + 1 && await ev(() => { const b = BQ.app.S.model.blocks.slice(-1)[0]; return b.rot === 1 && b.flip === true; }));
     await ev(() => { BQ.app.undo(); BQ.app.undo(); BQ.app.undo(); }); await wait(150); ok('keys: undone', await nb() === n0);
     const got = []; for (const [k] of await ev(() => BQ.keys.BLOCKS.filter((q) => q[1]).map((q) => [q[0]]))) { await press(k); got.push(await ev((k) => { const b = BQ.app.S.model.blocks.slice(-1)[0], e = BQ.keys.BLOCKS.find((q) => q[0] === k); return b.type === e[1] && (b.type !== 'src' || b.p.kind === e[2].kind); }, k)); await ev(() => BQ.app.undo()); }
     ok('keys: every letter gives its block; none is R or F, none is there twice', got.length === 12 && got.every(Boolean) && await nb() === n0 && await ev(() => { const L = BQ.keys.BLOCKS.map((q) => q[0]); return new Set(L).size === L.length && !L.includes('r') && !L.includes('f'); }), got);
