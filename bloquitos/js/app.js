@@ -220,7 +220,9 @@
     if (run.units) for (const w of run.units.warns) if (!run.unitWarn.has(w.block)) run.unitWarn.set(w.block, w);
     run.ms = performance.now() - t0;
     app.run = run;
-    if (S.t > opt.tEnd) S.t = opt.tEnd;
+    // without the animation bar, the instant shown is the end of the run, whatever its duration becomes: kept as a
+    // number, it would be left in the middle of the curves as soon as the simulation is made longer
+    S.t = S.lay.player ? Math.min(S.t, opt.tEnd) : Infinity;
   };
   /** The parameter that a sweep changes: { L: its line, key: how it is called, at: its value now, in the unit of its
    *  line }. It is one of the diagram or, sw.box being the ids of the boxes that lead to it, the value of a box. */

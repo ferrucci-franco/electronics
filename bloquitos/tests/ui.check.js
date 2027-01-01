@@ -217,6 +217,12 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.mouse.click(gd.x + gd.width / 2, gd.y + gd.height / 2); await wait(200);
   ok('a click in a plot does not leave its tab', await ev(() => BQ.app.S.plotTab) === 'time');
   ok('the animation bar is put away at first, and the click in the plot did not move the instant shown', await ev(() => document.getElementById('plPlay').offsetWidth === 0 && !(BQ.app.S.t < BQ.app.run.opt.tEnd)), await ev(() => [document.getElementById('plPlay').offsetWidth, BQ.app.S.t]));
+  { // the end of the simulation, changed without the animation: the instant shown stays the end (reported on 31/12: a dashed line left at the former end)
+    const LT = await ev(async () => { const A = BQ.app, was = A.S.root.sim.tEnd, nap = () => new Promise((r) => setTimeout(r, 300)), out = [];
+      const seen = () => { const q = document.querySelector('#gT0').layout.shapes[0]; out.push([A.S.t < A.shown().opt.tEnd, q.opacity]); };
+      for (const te of ['4', '7', was]) { A.S.root.sim.tEnd = te; A.changed({ hard: true }); await nap(); seen(); }
+      A.setPlayer(true); await nap(); BQ.plots.setT(2); await nap(); seen(); A.setPlayer(false); await nap(); seen(); return out; });
+    ok('without the animation, no dashed line at an instant when the duration changes; with it, there is one', JSON.stringify(LT) === '[[false,0],[false,0],[false,0],[true,0.55],[false,0]]', LT); }
   await pg.click('#plOn'); await wait(200);
   ok('its box in the bar of the plots brings it', await ev(() => !document.getElementById('player').hidden && BQ.app.S.lay.player && document.getElementById('plPlay').offsetWidth > 0));
   await pg.click('#plPlay'); await wait(600);

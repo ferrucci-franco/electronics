@@ -956,7 +956,7 @@
       const au = sb && !sb.unit && A.unitInfo(sb.id) ? A.unitInfo(sb.id).auto : '', un = sb && (sb.unit || au) ? ' ' + (sb.unit || au) : '';
       if (run && run.res && i >= 0) { const R = A.view(run.res), Y = R.Y[i]; let lo = Infinity, hi = -Infinity; for (let k = 0; k < Y.length; k++) { if (Y[k] < lo) lo = Y[k]; if (Y[k] > hi) hi = Y[k]; } v = BQ.fmt(A.valueAt(R, i, s.t)) + un; mm = BQ.fmt(lo) + ' … ' + BQ.fmt(hi) + un; }
       return `<div class="bloc"><div class="bhead"><div><h3>${esc(t('wire_title'))} ${D.nameHTML(sb && sb.name || '')}</h3><span class="muted">${esc(t('wire_from', sb ? panel.blockLabel(sb) : '?', panel.blockLabel(A.block(w.to[0]))))}</span></div></div>
-        <div data-live="winfo"><div class="kv"><span>${esc(t('wire_at', BQ.fmt(s.t, 3)))}</span><b>${esc(v || '—')}</b></div><div class="kv"><span>${esc(t('wire_range'))}</span><b>${esc(mm || '—')}</b></div></div>
+        <div data-live="winfo"><div class="kv"><span>${esc(t('wire_at', BQ.fmt(Math.min(s.t, run ? run.opt.tEnd : 0), 3)))}</span><b>${esc(v || '—')}</b></div><div class="kv"><span>${esc(t('wire_range'))}</span><b>${esc(mm || '—')}</b></div></div>
         ${wireUnits(w)}<p class="muted small">${esc(t('wire_hint'))}</p></div>`;
     }
     if (s.sel.length > 1) return `<div class="bloc"><p class="bdesc">${esc(t('ctx_multi', s.sel.length))}</p><p class="muted small">${esc(t('multi_hint'))}</p></div>`;
