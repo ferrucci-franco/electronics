@@ -1225,10 +1225,10 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     // the bar of the plots: one line for the view, the cursors and the animation, in the three languages
     {
       const bad = [], was = await p.evaluate(() => [BQ.app.S.tab, BQ.lang]);
-      for (const w of [430, 393, 390, 375, 360, 320]) { await p.setViewportSize({ width: w, height: 700 }); for (const l of ['fr', 'en', 'es']) { await p.evaluate((l) => { document.querySelector('[data-lang=' + l + ']').click(); BQ.app.S.tab = 'plots'; BQ.app.refresh(); BQ.plots.resize(); }, l); await p.waitForTimeout(150);
+      for (const font of ['', 'DejaVu Sans, Verdana']) for (const w of [430, 393, 390, 375, 360, 320]) { if (font && w === 430) await p.addStyleTag({ content: `.pbar *{font-family:${font} !important}` }); await p.setViewportSize({ width: w, height: 700 }); for (const l of ['fr', 'en', 'es']) { await p.evaluate((l) => { document.querySelector('[data-lang=' + l + ']').click(); BQ.app.S.tab = 'plots'; BQ.app.refresh(); BQ.plots.resize(); }, l); await p.waitForTimeout(150);
         const r = await p.evaluate(() => { const R = ['#pTabs', '#curBtn', '.animck'].map((q) => document.querySelector(q).getBoundingClientRect()), mid = (e) => e.top + e.height / 2; return { line: R.every((e) => e.width > 0 && Math.abs(mid(e) - mid(R[0])) < 4), apart: R[0].right <= R[1].left && R[1].right <= R[2].left, room: Math.round(innerWidth - R[2].right) }; });
-        if (!r.line || !r.apart || r.room < 5) bad.push([w, l, r]); } }
-      ok('phone: « Animation » is on the line of « Temps / Plan de phase » and « Curseurs », from 320 to 430 px', !bad.length, bad);
+        if (!r.line || !r.apart || r.room < 5) bad.push([font, w, l, r]); } }
+      ok('phone: « Animation » is on the line of « Temps / Plan de phase » and « Curseurs », from 320 to 430 px, with a wider font too', !bad.length, bad);
       await p.setViewportSize({ width: 390, height: 700 }); await p.evaluate(([tab, l]) => { document.querySelector('[data-lang=' + l + ']').click(); BQ.app.S.tab = tab; BQ.app.refresh(); }, was); await p.waitForTimeout(200);
     }
     // the heights of the sheet: the last one takes the whole screen, over the header

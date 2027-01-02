@@ -2262,7 +2262,8 @@ Franco, con una captura del iPhone: «¿por qué no se maximiza hasta arriba de 
 - Se llega con ⌃ o arrastrando la barra; un arrastre largo va de una punta a la otra (la altura más cercana al dedo). Para volver:
   ⌄, resaltado en azul, arrastrar hacia abajo, o un toque en la barra.
 - «Animación» va en la línea de «Tiempo / Plano de fase» y «Cursores» (Franco: «ocupa una línea muy preciosa para el espacio de un
-  iPhone»): los tres, más apretados por debajo de 430 px, entran desde 360 px en los tres idiomas; más angosto, quedan los signos.
+  iPhone»): los tres, más apretados por debajo de 430 px, entran desde 360 px en los tres idiomas; más angosto, quedan los signos. Con una letra más ancha
+  cede la palabra «Cursores» y queda «A|B».
 - Pruebas: `tests/ui.check.js` («the heights of the sheet») y `tests/layout.check.js` («sheet: whole screen»). Sin probar en Safari real.
 
 ## Varias páginas abiertas, y el teléfono que cierra una (1/1/2027)

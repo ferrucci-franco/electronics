@@ -854,11 +854,13 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 /* (a phone: the three hold on one line, tighter — a line of their own for the animation is a line less for the curves) */
 @container (max-width:430px){
   .pbody .pbar{column-gap:5px} .pbody .pbar .seg button{padding-left:7px; padding-right:7px}
-  .pbody .curbtn{padding:2px 7px; gap:4px} .pbody .animck{padding-left:2px; padding-right:0; gap:4px}
+  /* (a wider font: the word of the cursors gives way, « A|B » stays — it goes to a second row, which is not seen) */
+  .pbody .curbtn{flex:1 1 42px; max-width:max-content; height:28px; flex-wrap:wrap; justify-content:center; align-content:flex-start; overflow:hidden; padding:0 7px; gap:4px} .pbody .curbtn > *{line-height:26px}
+  .pbody .animck{padding-left:2px; padding-right:0; gap:4px}
 }
 @container (max-width:385px){
   .pbody .pbar{column-gap:4px} .pbody .pbar .seg button{padding-left:5px; padding-right:5px; font-size:12px}
-  .pbody .curbtn{padding:2px 6px; gap:3px; font-size:12px} .pbody .animck{font-size:12px; gap:3px}
+  .pbody .curbtn{padding:0 6px; gap:3px; font-size:12px} .pbody .animck{font-size:12px; gap:3px}
 }
 /* phase plane: what the animation draws */
 .phopts{flex:none; display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card)}
