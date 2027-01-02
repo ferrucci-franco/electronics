@@ -241,7 +241,7 @@ const SCREENS = [
       if (m.hidden) return 'the menu does not open';
       if (m.classList.contains('msheet') !== want) return 'the sheet is for a phone held upright';
       const lines = [...m.querySelectorAll('[data-act]')].filter(shown), acts = lines.map((b) => b.dataset.act);
-      for (const k of ['examples', 'quiz', 'tour', 'open', 'save', 'rename', 'qr', 'scan', 'link', 'png', 'sym:us', 'sym:iec', 'tg:showNames', 'settings']) if (!acts.includes(k)) return 'no line « ' + k + ' »';
+      for (const k of ['examples', 'quiz', 'tour', 'eqtool', 'open', 'save', 'rename', 'qr', 'scan', 'link', 'png', 'sym:us', 'sym:iec', 'tg:showNames', 'settings']) if (!acts.includes(k)) return 'no line « ' + k + ' »';
       if (document.querySelector('.app-header [data-act=quiz], #quizBtn, #settingsBtn, #helpBtn')) return 'the quiz, the settings and the help are in the menu, not in the header';
       for (const b of lines.filter((b) => b.classList.contains('mit'))) {
         const sv = b.querySelector('.mi'), sp = b.querySelector('.ml');
@@ -406,17 +406,17 @@ const SCREENS = [
   ['clear a sheet', async (pg) => {
     if (await pg.evaluate(() => !!document.querySelector('#clearBtn, #examplesBtn'))) throw new Error('« Clear » or « Examples » in the header');
     await load(pg, scope([['C1', 'v']]));
-    await pg.evaluate(() => { const a = DCS.app; a.tabs[a.tabIdx].paper = { title: 'T' }; window._k = a.tabIdx; window._n = [a.tabs.length, a.circuit.comps.length]; a.newTab(); a.ui.menu.tab(window._k + 1, 60, 60); });
+    await pg.evaluate(() => { const a = DCS.app; a.tabs[a.tabIdx].paper = { title: 'T' }; a.tabs[a.tabIdx].eq = { sheets: [{ text: 'x = 1' }], at: 0 }; window._k = a.tabIdx; window._n = [a.tabs.length, a.circuit.comps.length]; a.newTab(); a.ui.menu.tab(window._k + 1, 60, 60); });
     if (!await pg.evaluate(() => document.querySelector('#mainMenu [data-tabact^="clear"]').disabled)) throw new Error('an empty sheet can be cleared');
     await pg.evaluate(() => DCS.app.ui.menu.tab(window._k, 60, 60));
     await click(pg, '#mainMenu [data-tabact^="clear"]'); await pg.waitForTimeout(200);
   }, '.dlg-backdrop', async (pg) => {
     await pg.evaluate(() => [...document.querySelectorAll('.dlg-backdrop button')].pop().click()); await pg.waitForTimeout(200);
     const r = await pg.evaluate(() => {
-      const a = DCS.app, look = () => [a.tabs.length - window._n[0], a.tabIdx - window._k, a.circuit.comps.length, a.tabs[a.tabIdx].paper ? 1 : 0].join(), out = [look()];
+      const a = DCS.app, look = () => [a.tabs.length - window._n[0], a.tabIdx - window._k, a.circuit.comps.length, (a.tabs[a.tabIdx].paper ? 1 : 0) + (a.tabs[a.tabIdx].eq ? 1 : 0)].join(), out = [look()];
       a.undo(); out.push(look()); a.redo(); out.push(look()); a.undo(); out.push(look());
       a.closeTab(window._k + 1);   // (the empty one)
-      return [out.join(' '), `1,0,0,0 1,0,${window._n[1]},1 1,0,0,0 1,0,${window._n[1]},1`];
+      return [out.join(' '), `1,0,0,0 1,0,${window._n[1]},2 1,0,0,0 1,0,${window._n[1]},2`];
     });
     if (r[0] !== r[1]) throw new Error('cleared, undone, done again, undone: ' + r[0] + ' instead of ' + r[1]);
   }],
@@ -1047,6 +1047,37 @@ const SCREENS = [
     const r = await pg.evaluate(() => [DCS.app.circuit.comps.length, /rv d</.test(BQ.app.S.model.paper.html), DCS.app.tool]);
     if (r[0] !== n || !r[1] || r[2] !== 'select') throw new Error('what is typed in the notes reaches the circuit, or is not kept: ' + r);
   }, '#mbox'],
+  /* The equation tool (js/eqhost.js; the window is the one of Bloquitos): empty, with its examples; the values of a circuit
+   * to load, a result put in a component, undone with the circuit; a range; kept with its tab, in its file and in a copy. */
+  ['equations: empty', async (pg) => {
+    await example(pg, 'divider'); await pg.evaluate(() => { BQ.app.S.model.eq = undefined; BQ.eqtool.open(); }); await pg.waitForTimeout(200);
+    if (await pg.locator('#eqUs [data-eqx]').count() !== 8) throw new Error('not the eight examples of circuits');
+  }, '#mbox'],
+  ['equations: the values to load', async (pg) => { await example(pg, 'bjtclip'); await pg.evaluate(() => { BQ.app.S.model.eq = { sheets: [{ text: 'RC = 1 [kΩ]', name: 'Polarisation du transistor et choix des résistances' }], at: 0 }; BQ.eqtool.open(); document.getElementById('eqLb').click(); }); await pg.waitForTimeout(200); }, '#mbox', async (pg) => { await pg.evaluate(() => { BQ.app.S.model.eq = undefined; }); }],
+  ['equations: results, one put in the circuit', async (pg) => {
+    await example(pg, 'divider');
+    await pg.evaluate(() => { BQ.app.S.model.eq = { sheets: [{ text: 'k = 11\nk = 1 + R2/R1\nR1 + R2 = 110 [kΩ]\nRx = 3*R1\nC9 = 1/(2*pi*R1*1000) ', unit: { R1: 'kΩ' } }], at: 0 }; BQ.eqtool.open(); }); await pg.waitForTimeout(250);
+    const bad = await pg.evaluate(async () => {
+      const a = DCS.app, R = (n) => a.circuit.comps.find((c) => c.name === n).props.R, was = R('R2'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const b = [...document.querySelectorAll('#eqUs button')].find((x) => /R2$/.test(x.textContent)); if (!b) return 'no button for R2';
+      b.click(); if (Math.abs(R('R2') - 1e5) > 1) return 'R2 was not changed: ' + R('R2');
+      if (!/100 kΩ/.test(document.getElementById('eqBs').textContent)) return 'the change is not said';
+      a.undo(); if (R('R2') !== was) return 'undo did not bring R2 back';
+      const s = document.querySelector('#eqUs select.eqto'); if (!s) return 'no list for Rx';
+      s.value = 'R1'; s.dispatchEvent(new Event('change', { bubbles: true })); if (Math.abs(R('R1') - 3e4) > 1) return 'Rx was not put in R1: ' + R('R1');
+      // typed, undone with the keyboard; what is written is kept with the tab
+      const f = document.getElementById('eqTx'), t0 = f.value; f.focus(); f.value = t0 + '\nz = 2'; f.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' })); await wait(160);
+      if (!/z = 2/.test(a.tabs[a.tabIdx].eq.sheets[0].text) || !/z = 2/.test(localStorage.getItem('dcs.tabs'))) return 'the sheet is not kept';
+      f.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })); await wait(160); if (f.value !== t0) return 'Ctrl+Z in the sheet';
+      // a copy of the tab has the sheet; the file too
+      const k = a.tabIdx, n = a.tabs.length; a.dupTab(k); const e = a.tabs[a.tabIdx].eq; if (!e || e === a.tabs[k].eq || e.sheets[0].text !== t0) return 'the copy of the tab has not the sheet';
+      let file = null; const dl = a.deliver; a.deliver = (x) => { file = x; }; a.saveFile(); a.deliver = dl; const o = JSON.parse(await file.text()); if (!o.eq || o.eq.sheets[0].text !== t0) return 'the file has not the sheet';
+      a.tabs[a.tabIdx].eq = undefined; a.loadCircuit({ comps: [], wires: [] }); await a.closeTab(a.tabIdx); a.switchTab(k); if (a.tabs.length !== n) return 'the copy is not closed';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+  }, '#mbox'],
+  ['equations: an example with a range', async (pg) => { await example(pg, 'divider'); await pg.evaluate(() => { BQ.app.S.model.eq = undefined; BQ.eqtool.open(); document.querySelector('[data-eqx="2"]').click(); document.querySelector('.eqd').open = true; }); await pg.waitForTimeout(250); }, '#mbox'],
   ['notes of the report, an equation', async (pg) => { await pg.evaluate(() => BQ.paper.edit()); await pg.waitForTimeout(200); await pg.click('#ppEq'); await pg.waitForFunction(() => !document.querySelector('#ppEqp').hidden && document.querySelector('#ppPal .katex'), null, { timeout: 8000 }); await pg.waitForTimeout(700); }, '#ppEqp'],
   ['report, its pages', async (pg) => {
     await aiTabs(pg); await example(pg, 'rlc'); await notes(pg);

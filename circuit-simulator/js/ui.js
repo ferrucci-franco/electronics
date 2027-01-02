@@ -242,6 +242,7 @@
       settings: () => openModal(t('set_title'), settingsForm())
     };
     act.report = () => root.BQ.paper.open();
+    act.eqtool = () => root.BQ.eqtool.open();     // (the button of the header has data-eqtool, which js/eqtool.js listens to)
     DCS.export.init(app, ui);
     act.csv = () => ui.exportCurves();
     // « Open in unditas »: the same curves, sent to a tab of unditas (js/unditas.js); those of a sweep are one signal
@@ -2469,7 +2470,7 @@
     ui.extraWins = [];   // other windows that the arrangement places like the plots (the chronogram of a digital sheet)
     ui.sweep = DCS.sweep.init(app, ui);
     // whatever scrolls up and down has a bar one can see (js/sbar.js)
-    if (DCS.sbar) DCS.sbar.watch('.swmon .sw-plots, .swmon .sw-legend, .plot-dock > .monitor, .pane, .modal, #mbox, .ex-pane, .ex-nav, .q-list, .rd-list, .sw-eq, .mmenu, #tabMenu, .swmenu-sc');
+    if (DCS.sbar) DCS.sbar.watch('.swmon .sw-plots, .swmon .sw-legend, .plot-dock > .monitor, .pane, .modal, #mbox, .eql, .eqs, .eqll, .ex-pane, .ex-nav, .q-list, .rd-list, .sw-eq, .mmenu, #tabMenu, .swmenu-sc');
     // the floating windows stay inside the circuit area when it gets narrower (side panel shown again, window
     // resized): a window that would be covered slides back in
     /* The plot windows (DC sweep, pinned I–V plots) are arranged so that they cover neither each other nor the

@@ -2,7 +2,9 @@
  * inequalities; what has no value is worked out (js/eqsolve.js) and put in Paramètres as a line. Asked by Franco,
  * 29/12/2026: « una super calculadora », to use before the model; never called « solveur » (that word is the one of the
  * simulation). The sheet belongs to the diagram: model.eq = { text, start, unit, units, free }, saved and shared with
- * it, and out of its undo history as the report is. */
+ * it, and out of its undo history as the report is.
+ * The circuit simulator opens this very file (../circuit-simulator/js/eqhost.js): what differs there is given in
+ * BQ.eqhost = { TX, EX, how, model(), lines(units), put: { html(v, attribute), go(v, chosen) }, pretty(value, unit) }. */
 (function (root) {
   'use strict';
   const BQ = root.BQ = root.BQ || {};
@@ -70,7 +72,8 @@
     how3: ['Inéquation : {0} ou {1}.', 'Inequality: {0} or {1}.', 'Inecuación: {0} o {1}.'],
     how4: ['Commentaire : après {0}.', 'Comment: after {0}.', 'Comentario: después de {0}.'],
   };
-  const t = (k, ...a) => tr(TX[k]).replace(/\{(\d)\}/g, (m, i) => a[i]);
+  const H = () => BQ.eqhost || null;
+  const t = (k, ...a) => tr((H() && H().TX[k]) || TX[k]).replace(/\{(\d)\}/g, (m, i) => a[i]);
 
   // [name, text, starting values, units]
   const L = (fr, en, es) => [fr, en, es], ln = (x) => (Array.isArray(x) ? '% ' + tr(x) : x);
@@ -85,6 +88,7 @@
     { id: 'both', n: L('Équation et inéquation', 'Equation and inequality', 'Ecuación e inecuación'), x: [L('Pour quels x la courbe dépasse 0.2', 'For which x the curve is above 0.2', 'Para qué x la curva supera 0.2'), 'y = x*exp(-x)', 'y > 0.2'] },
     { id: 'can', n: L('Boîte d\'un litre, avec unités', 'One-litre can, with units', 'Lata de un litro, con unidades'), unit: { r: 'cm', h: 'cm' }, x: [L('Rayon et hauteur : volume et surface connus', 'Radius and height: volume and area known', 'Radio y altura: volumen y superficie dados'), 'V = 1 [L]', 'S = 600 [cm²]', 'V = pi*r^2*h', 'S = 2*pi*r^2 + 2*pi*r*h', 'r > 0 [cm]'] },
   ];
+  const EXS = () => (H() ? H().EX : EX);
   const exText = (x) => x.x.map(ln).join('\n');
 
   // ---- the sheet of a diagram
@@ -125,6 +129,11 @@
     return sheets.length ? { sheets, at } : undefined;
   }
 
+  // ---- what the sheet takes from the tab and gives back to it: the parameters, or the components of a circuit
+  const linesOf = (units) => (H() ? H().lines(units) : paramLines(M.params, units));
+  const putBtn = (v, a) => (H() ? H().put.html(v, a) : `<button class="btn" ${a}>${esc(t('put'))}</button>`);
+  const pretty = (x, u) => { const s = H() && S.units && isFinite(x) ? H().pretty(x, u) : ''; return s ? `<small>${esc(s)}</small>` : ''; };
+
   // ---- the window
   // S: the sheet on show, one of `sheets` (ex < 0), or the copy of an example, which nothing saves
   let sheets = [], cur = 0, ex = -1, gone = null, load = null, box = null, S = null, M = null, R = null, D = [], all = false, note = null, timer = 0;
@@ -132,7 +141,7 @@
   const solve = () => { R = Q.run(Object.assign({}, S, { params: '', all, start: names(S.start, (s) => s.replace(',', '.')) })); };
   function keep() {
     const out = sheets.filter((s) => s.text.trim() || s.name), at = out.indexOf(sheets[cur]);
-    if (out.length) M.eq = { sheets: out.map((s) => Object.assign({}, s, { start: Object.assign({}, s.start), unit: Object.assign({}, s.unit) })), at: Math.max(0, at) }; else delete M.eq;
+    if (out.length) M.eq = { sheets: out.map((s) => Object.assign({}, s, { start: Object.assign({}, s.start), unit: Object.assign({}, s.unit) })), at: Math.max(0, at) }; else if (H()) M.eq = undefined; else delete M.eq;
     app().store();
   }
   const later = () => { clearTimeout(timer); timer = setTimeout(show, 120); };
@@ -174,29 +183,29 @@
     solve(); paint(); keep(); lists();
     el('eqVa').innerHTML = R.Ls.map((l) => `<div>${gut(l)}</div>`).join('');
     el('eqMs').innerHTML = R.problems.map((q) => msg(esc(t('line', q.i + 1, q.msg)), q.warn ? 'w' : 'e')).join('');
-    D = R.Ls.filter((l) => l.def && (!plain(l.b) || /%\s*(choisi|chosen|elegido)\s*$/.test(l.raw))).map((l) => { const f = S.units && l.unit && E.dimEq(l.unit.d, l.def.d); return { n: l.a.n, shown: l.def.s / (f ? l.unit.f : 1), u: !S.units ? '' : f ? l.unitSrc : BQ.units.dimStr(l.def.d) }; });
-    const list = el('eqUs'), key = JSON.stringify([S.units, R.unknowns.map((v) => [v.n, v.ranges ? v.ranges.length : -1, v.echo]), D.map((d) => d.n), R.problems.some((q) => !q.warn)]), blank = !S.text.trim();
+    D = R.Ls.filter((l) => l.def && (!plain(l.b) || /%\s*(choisi|chosen|elegido)\s*$/.test(l.raw))).map((l) => { const f = S.units && l.unit && E.dimEq(l.unit.d, l.def.d); return { n: l.a.n, x: l.def.s, d: l.def.d, shown: l.def.s / (f ? l.unit.f : 1), u: !S.units ? '' : f ? l.unitSrc : BQ.units.dimStr(l.def.d) }; });
+    const list = el('eqUs'), key = JSON.stringify([S.units, R.unknowns.map((v) => [v.n, v.ranges ? v.ranges.length : -1, v.echo]), D.map((d) => d.n), H() ? R.unknowns.concat(D).map((v) => v.d) : 0, R.problems.some((q) => !q.warn)]), blank = !S.text.trim();
     if (list.dataset.k !== key + blank) {
       list.dataset.k = key + blank;
-      list.innerHTML = blank ? `<p class="muted">${esc(t('empty'))}</p><div class="eqx">${EX.map((x, i) => `<button class="btn" data-eqx="${i}">${esc(tr(x.n))}</button>`).join('')}</div>`
+      list.innerHTML = blank ? `<p class="muted">${esc(t('empty'))}</p><div class="eqx">${EXS().map((x, i) => `<button class="btn" data-eqx="${i}">${esc(tr(x.n))}</button>`).join('')}</div>`
         : R.unknowns.map((v, i) => `<div class="eqr"><div class="eqo"><output id="eqO${i}"></output>${S.units ? `<input class="fld" id="eqU${i}" data-eu="${esc(v.n)}" aria-label="${esc(t('unitof', v.n))}" title="${esc(t('unitof', v.n))}" autocomplete="off" autocapitalize="off" spellcheck="false">` : ''}</div>
-          ${v.ranges ? '' : `<button class="btn" data-ep="${i}">${esc(t('put'))}</button>`}
+          ${v.ranges ? '' : putBtn(v, `data-ep="${i}"`)}
           ${v.ranges && v.ranges.length && !v.echo ? `<div class="eqf"><label for="eqP${i}">${esc(t('choose'))}</label><input class="fld" id="eqP${i}" data-ec="${i}" autocomplete="off" inputmode="decimal"><button class="btn" data-eg="${i}">${esc(t('use'))}</button></div>` : ''}
           <div class="eqf" id="eqF${i}"><label for="eqS${i}" title="${esc(t('from_tip'))}">${esc(t('from'))}</label><input class="fld" id="eqS${i}" data-es="${esc(v.n)}" autocomplete="off"></div></div>`).join('')
-        + D.map((d, i) => `<div class="eqr"><div class="eqo"><output id="eqC${i}"></output></div><button class="btn" data-ed="${i}">${esc(t('put'))}</button></div>`).join('')
+        + D.map((d, i) => `<div class="eqr"><div class="eqo"><output id="eqC${i}"></output></div>${putBtn(d, `data-ed="${i}"`)}</div>`).join('')
         || (R.problems.some((q) => !q.warn) ? '' : `<p class="muted">${esc(t('nothing'))}</p>`);
     }
     const act = document.activeElement;
     if (!blank) R.unknowns.forEach((v, i) => {
       const b = R.blocks.find((q) => q.names.includes(v.n)), o = el('eqO' + i), u = el('eqU' + i), s = el('eqS' + i), p = box.querySelector(`[data-ep="${i}"]`);
-      o.innerHTML = v.ranges ? v.ranges.map((r) => `<span>${esc(rg(r, v.n))}</span>`).join('') || `<span>${esc(v.n + ' : ' + t('none'))}</span>` : `<span>${esc(v.n)} = ${F(v.shown)}</span>`;
+      o.innerHTML = v.ranges ? v.ranges.map((r) => `<span>${esc(rg(r, v.n))}</span>`).join('') || `<span>${esc(v.n + ' : ' + t('none'))}</span>` : `<span>${esc(v.n)} = ${F(v.shown)}${pretty(v.x, S.unit[v.n] || v.auto)}</span>`;
       o.className = b.state === 'viol' ? 'no' : '';
       if (u) { if (act !== u) u.value = S.unit[v.n] || v.auto; u.hidden = !v.auto && !S.unit[v.n]; u.classList.toggle('bad', !!v.uerr); }
       if (act !== s) s.value = S.start[v.n] === undefined ? v.start : S.start[v.n];
       el('eqF' + i).hidden = !!b.linear || !/^(ok|viol|none)$/.test(b.state);
       if (p) p.disabled = b.state !== 'ok';
     });
-    D.forEach((d, i) => { const o = el('eqC' + i); if (o) o.innerHTML = `<span>${esc(d.n)} = ${F(d.shown)}${esc(us(d.u))}</span>`; });
+    D.forEach((d, i) => { const o = el('eqC' + i); if (o) o.innerHTML = `<span>${esc(d.n)} = ${F(d.shown)}${esc(us(d.u))}${pretty(d.x, d.u)}</span>`; });
     let h = '';
     R.blocks.forEach((b, bi) => {
       const n = esc(b.names.join(', ')), V = b.names.map((k) => R.unknowns.find((v) => v.n === k)), k = b.names.length, conds = R.conds.some((c) => b.names.some((q) => c.ids.has(q)));
@@ -215,15 +224,15 @@
     el('eqBs').innerHTML = h;
   }
   function open() {
-    M = app().S.root; const q = clean(M.eq, M.params); sheets = q ? q.sheets : [fresh()]; cur = q ? q.at : 0; S = sheets[cur]; ex = -1; gone = null; load = null; all = false; note = null; R = null;
-    const c = (x) => `<code>${esc(x)}</code>`;
+    M = H() ? H().model() : app().S.root; const q = clean(M.eq, M.params); sheets = q ? q.sheets : [fresh()]; cur = q ? q.at : 0; S = sheets[cur]; ex = -1; gone = null; load = null; all = false; note = null; R = null;
+    const c = (x) => `<code>${esc(x)}</code>`, how = H() ? H().how : ['q = 12 [L/min]', 'V = q*t', 'T > 0', '0.5 < v < 2 [m/s]'];
     app().modal(`<div class="mhead"><h2>${esc(t('title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('close'))}">✕</button></div>
       <p class="muted eqsub">${esc(t('sub'))}</p>
       <div class="eqw"><div class="eql"><div class="eqh"><h3>${esc(t('sheet'))}</h3><label class="chk" title="${esc(t('units_tip'))}"><input type="checkbox" id="eqOn"${S.units ? ' checked' : ''}><span>${esc(t('units'))}</span></label></div>
         <div class="eqh"><div class="eqk"><select class="fld" id="eqEx" aria-label="${esc(t('which'))}"></select><button class="hbtn ico" data-ern="1" title="${esc(t('ren'))}" aria-label="${esc(t('ren'))}">${ICO.ren}</button><button class="hbtn ico" data-edl="1" title="${esc(t('del'))}" aria-label="${esc(t('del'))}">${ICO.del}</button></div><button class="btn" id="eqLb" data-elo="1" aria-controls="eqLo">${esc(t('load'))}</button></div><div id="eqLo"></div><div id="eqNo" aria-live="polite"></div>
         <div class="eqe"><div class="eqp"><div class="eqi"><pre id="eqHl" aria-hidden="true"></pre><textarea id="eqTx" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="${esc(t('sheet'))}"></textarea></div></div><div class="eqv" id="eqVa"></div></div>
         <div id="eqMs" aria-live="polite"></div>
-        <details class="eqd"><summary>${esc(t('how'))}</summary><ul><li>${t('how1', c('q = 12 [L/min]'))}</li><li>${t('how2', c('V = q*t'))}</li><li>${t('how3', c('T > 0'), c('0.5 < v < 2 [m/s]'))}</li><li>${t('how4', c('%'))}</li></ul></details></div>
+        <details class="eqd"><summary>${esc(t('how'))}</summary><ul><li>${t('how1', c(how[0]))}</li><li>${t('how2', c(how[1]))}</li><li>${t('how3', c(how[2]), c(how[3]))}</li><li>${t('how4', c('%'))}</li></ul></details></div>
       <div class="eqs"><h3>${esc(t('res'))}</h3><div id="eqUs"></div><div id="eqBs" aria-live="polite"></div></div></div>`, 'eqt');
     box = el('mbox'); el('eqTx').value = S.text; show();
     if (matchMedia('(pointer:fine)').matches) el('eqTx').focus();
@@ -256,7 +265,7 @@
     if (i < 0) { let no = 1; while (sheets.some((s) => s.no === no)) no++; i = sheets.push(fresh(no)) - 1; }
     go(i); el('eqTx').focus();
   }
-  function example(i) { const x = EX[i]; on(Object.assign(fresh(), { text: exText(x), start: Object.assign({}, x.start), unit: Object.assign({}, x.unit) }), i); }
+  function example(i) { const x = EXS()[i]; on(Object.assign(fresh(), { text: exText(x), start: Object.assign({}, x.start), unit: Object.assign({}, x.unit) }), i); }
   function remove() {
     const i = cur, s = sheets[i]; sheets.splice(i, 1); if (!sheets.some((k) => k.text.trim() || k.name)) sheets = [fresh()];
     go(Math.min(i, sheets.length - 1)); gone = { s, i }; show();
@@ -270,7 +279,7 @@
   let renamed = null;
   function rename() {
     const s = S, sel = el('eqEx'), f = document.createElement('input');
-    f.className = 'fld'; f.id = 'eqNm'; f.value = nameOf(s); f.maxLength = 60; f.spellcheck = false; f.setAttribute('aria-label', t('ren'));
+    f.className = 'fld'; f.id = 'eqNm'; f.value = nameOf(s); f.maxLength = 60; f.spellcheck = false; f.setAttribute('aria-label', t('ren')); f.dataset.ownesc = '1';
     sel.hidden = true; sel.after(f); f.focus(); f.select();
     let over = false;     // (taken out, it loses the focus: that is not a second answer)
     const done = (yes) => { if (over) return; over = true; const v = f.value.trim(); f.remove(); sel.hidden = false; if (yes && v !== nameOf(s)) { if (v) s.name = v; else delete s.name; } if (el('eqTx')) show(); };
@@ -279,7 +288,7 @@ renamed = (yes) => { done(yes); sel.focus(); };
   }
   function lists() {
     const s = el('eqEx'), own = ex < 0;
-    const h = `<optgroup label="${esc(t('sheets'))}">${sheets.map((k, i) => `<option value="s${i}">${esc(nameOf(k))}</option>`).join('')}<option value="new">${esc(t('newsheet'))}</option></optgroup><optgroup label="${esc(t('exsno'))}">${EX.map((x, i) => `<option value="e${i}">${esc(tr(x.n))}</option>`).join('')}</optgroup>`;
+    const h = `<optgroup label="${esc(t('sheets'))}">${sheets.map((k, i) => `<option value="s${i}">${esc(nameOf(k))}</option>`).join('')}<option value="new">${esc(t('newsheet'))}</option></optgroup><optgroup label="${esc(t('exsno'))}">${EXS().map((x, i) => `<option value="e${i}">${esc(tr(x.n))}</option>`).join('')}</optgroup>`;
     if (s.dataset.h !== h) { s.dataset.h = h; s.innerHTML = h; }
     s.value = own ? 's' + cur : 'e' + ex;
     box.querySelector('[data-ern]').hidden = !own; box.querySelector('[data-edl]').hidden = !own || (sheets.length === 1 && !S.text.trim() && !S.name);
@@ -311,7 +320,8 @@ renamed = (yes) => { done(yes); sel.focus(); };
 
   const TAG = /Outil équations|Equation tool|Herramienta de ecuaciones/;
   /** A value put in Paramètres: its line is added, or takes the place of the one that has its name. */
-  function put(v) {
+  function put(v, chosen) {
+    if (H()) { note = H().put.go(v, chosen); if (note) { note = esc(note); el('eqUs').dataset.k = ''; } show(); return; }
     let n = v.n; const pm = BQ.params.build(M.params), res = !!BQ.params.RESERVED[n];
     if (res) for (let k = 1; ; k++) { n = v.n + k; const o = pm.defs.get(n); if (!o || TAG.test(o.comment)) break; }
     const u = S.units ? v.u : '', body = `${n} = ${+v.shown.toPrecision(6)}${u ? ` [${u}]` : ''}`, old = pm.defs.get(n), ls = M.params.replace(/\s+$/, '').split('\n');
@@ -328,7 +338,7 @@ renamed = (yes) => { done(yes); sel.focus(); };
 
   if (typeof document !== 'undefined') listen();
   function listen() {
-    const here = (e) => box && e.target.closest && e.target.closest('.modal.eqt');
+    const here = (e) => box && e.target.closest && e.target.closest('.eqt');
     document.addEventListener('click', (e) => {
       if (e.target.closest('[data-eqtool]')) { open(); return; }
       if (!here(e)) return;
@@ -345,7 +355,7 @@ renamed = (yes) => { done(yes); sel.focus(); };
       else if (d.eb) restore();
       else if (d.ern) rename();
       else if (d.edl) remove();
-      else if (d.elo) { load = load ? null : { P: paramLines(M.params, S.units), on: new Set() }; loader(); }
+      else if (d.elo) { load = load ? null : { P: linesOf(S.units), on: new Set() }; loader(); }
       else if (d.elg) loadNow();
     });
     document.addEventListener('input', (e) => {
@@ -358,16 +368,17 @@ renamed = (yes) => { done(yes); sel.focus(); };
     document.addEventListener('change', (e) => {
       if (!here(e)) return;
       const d = e.target.dataset;
-      if (e.target.id === 'eqOn') { S.units = e.target.checked; all = false; note = null; if (load) load.P = paramLines(M.params, S.units); show(); }
+      if (e.target.tagName === 'SELECT' && (d.ep || d.ed)) { const c = e.target.value; flush(); put(d.ep ? R.unknowns[+d.ep] : D[+d.ed], c); return; }
+      if (e.target.id === 'eqOn') { S.units = e.target.checked; all = false; note = null; if (load) load.P = linesOf(S.units); show(); }
       else if (d.ela) { load.on = new Set(e.target.checked ? load.P.filter((p) => !p.no).map((p) => p.n) : []); loader(); }
       else if (d.elp) { const n = load.P[+d.elp].n; if (e.target.checked) load.on.add(n); else load.on.delete(n); loader(); }
       else if (e.target.id === 'eqEx' && e.target.value !== '') { const v = e.target.value; flush(); if (v === 'new') add(); else if (v[0] === 's') go(+v.slice(1)); else example(+v.slice(1)); }
     });
-    document.addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (e.target.id !== 'eqTx' || !(e.ctrlKey || e.metaKey) || e.altKey || (k !== 'z' && k !== 'y')) return; e.preventDefault(); step(k === 'z' && !e.shiftKey); });
+    document.addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (e.target.id !== 'eqTx' || !(e.ctrlKey || e.metaKey) || e.altKey || (k !== 'z' && k !== 'y')) return; e.preventDefault(); step(k === 'z' && !e.shiftKey); }, true);   // (caught on the way in: the window of the simulator keeps its keys to itself)
     document.addEventListener('beforeinput', (e) => { if (e.target.id === 'eqTx' && /^history/.test(e.inputType)) { e.preventDefault(); step(e.inputType === 'historyUndo'); } });     // (from the menu of the browser)
     // (caught before the app, for which Escape closes the window)
     document.addEventListener('keydown', (e) => { if (e.target.id !== 'eqNm') return; e.stopImmediatePropagation(); if (e.key === 'Enter' && !e.isComposing) renamed(true); else if (e.key === 'Escape') { e.preventDefault(); renamed(false); } }, true);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && here(e) && e.target.dataset.ec) { e.preventDefault(); choose(+e.target.dataset.ec); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && here(e) && e.target.dataset.ec) { e.preventDefault(); choose(+e.target.dataset.ec); } }, true);
   }
   BQ.eqtool = { open, title: () => t('title'), clean, EX, exText, TX, flush, state: () => S, button: () => `<button class="tbtn dbtn" data-eqtool="1"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6.500 3h11A1.500 1.500 0 0 1 19 4.500v15a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19.500v-15A1.500 1.500 0 0 1 6.500 3ZM8.500 7h7M8.500 12h7M8.500 15.500h7" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>${esc(t('title'))}</button>` };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;

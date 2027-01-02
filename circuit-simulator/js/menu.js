@@ -22,6 +22,7 @@
     quiz: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/><path d="M22 9v6"/>',
     tour: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
     keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8"/>',
+    eqtool: '<rect x="5" y="3" width="14" height="18" rx="1.500"/><path d="M8.500 7h7M8.500 12h7M8.500 15.500h7"/>',
     new: DOC + '<path d="M13.5 3.5v5h5M12 12v5M9.5 14.5h5"/>',
     clear: BROOM,
     open: '<path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h7A1.5 1.5 0 0 1 19.5 9v1.5"/><path d="M3.5 18l2.3-6.5a1.5 1.5 0 0 1 1.4-1h12.3a1 1 0 0 1 .95 1.3L18.5 18a1.5 1.5 0 0 1-1.4 1H4.5a1 1 0 0 1-1-1z"/>',
@@ -71,19 +72,19 @@
     const has = (k) => !!act[k];
     const lines = () => {
       const sep = '<hr>', L = (ks) => ks.filter(has).map((k) => item(k, t(LABEL[k]) + (k === 'unditas' ? NBSP + '↗' : ''))).join('');
-      return L(['examples', 'quiz', 'tour', 'keys']) + sep + L(['new', 'open', 'save', 'rename', 'clear']) + sep + L(['report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas']) + sep
+      return L(['examples', 'quiz', 'tour', 'keys']) + sep + L(['eqtool']) + sep + L(['new', 'open', 'save', 'rename', 'clear']) + sep + L(['report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas']) + sep
         + `<div class="mh">${esc(t('m_sym'))}</div><div class="mpair" role="group">${syms()}</div>` + ticks() + sep + L(['settings'])
         + `<div class="mrow onlynarrow">${langs()}<button type="button" data-act="theme" aria-label="${esc(t('theme'))}">🌗</button>${document.fullscreenEnabled ? `<button type="button" data-act="full" aria-label="${esc(t('fullscreen'))}">⛶</button>` : ''}</div>`;
     };
-    const LABEL = { examples: 'examples', quiz: 'quiz', tour: 'm_tour', keys: 'm_keys', new: 'm_new', open: 'm_open', save: 'm_save', clear: 'clear', rename: 'm_rename', report: 'm_report', qr: 'm_qr', scan: 'm_scan', link: 'm_link', png: 'm_png', csv: 'm_csv', unditas: 'm_unditas', settings: 'settings' };
+    const LABEL = { examples: 'examples', quiz: 'quiz', tour: 'm_tour', keys: 'm_keys', eqtool: 'eqtool', new: 'm_new', open: 'm_open', save: 'm_save', clear: 'clear', rename: 'm_rename', report: 'm_report', qr: 'm_qr', scan: 'm_scan', link: 'm_link', png: 'm_png', csv: 'm_csv', unditas: 'm_unditas', settings: 'settings' };
     // (the list of the keys is not among the tiles either: a phone has no keyboard, and « ? » opens it on one that has)
-    // (« New circuit » is not among the tiles: the + beside the tabs, always in view, does it)
+    // (« New circuit » is not among the tiles: the + beside the tabs, always in view, does it; nor « Clear », in the menu of the tab)
     const sheet = () => {
       const tile = (h) => h.replace(/class="mit/g, 'class="mit mtile');
       return `<span class="msgrab" aria-hidden="true"></span>
       <div class="mshead"><div class="mslangs">${langs()}</div><button type="button" class="msth" data-act="theme" aria-label="${esc(t('theme'))}">🌗</button>${document.fullscreenEnabled ? `<button type="button" class="msth" data-act="full" aria-label="${esc(t('fullscreen'))}">⛶</button>` : ''}<button type="button" class="msx" data-act="closemenu" aria-label="${esc(t('close'))}">${DCS.X}</button></div>
       <div class="msbody">
-        <div class="mtiles">${['examples', 'quiz', 'tour', 'open', 'save', 'rename', 'report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas', 'clear', 'settings'].filter(has).map((k) => tile(item(k, t(LABEL[k]) + (k === 'unditas' ? NBSP + '↗' : '')))).join('')}</div>
+        <div class="mtiles">${['examples', 'quiz', 'tour', 'eqtool', 'open', 'save', 'rename', 'report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas', 'settings'].filter(has).map((k) => tile(item(k, t(k === 'eqtool' ? 'eqtool_s' : LABEL[k]) + (k === 'unditas' ? NBSP + '↗' : '')))).join('')}</div>
         <div class="mh">${esc(t('m_sym'))}</div>
         <div class="mtiles two" role="group" aria-label="${esc(t('m_sym'))}">${tile(syms())}</div>
         <div class="mgroup">${ticks()}</div>
