@@ -51,7 +51,7 @@
     if (p.sigs) p.sigs = p.sigs.map(f);
     for (const k of ['px', 'py']) if (p[k]) p[k] = f(p[k]);
     if (p.du) p.du = Object.fromEntries(Object.entries(p.du).map(([k, v]) => [f(k), v]));
-    if (w && w.box) w.box = f(w.box + '/x').replace(/\/x$/, '');
+    for (const q of w ? [w].concat(w.more || []) : []) if (q.box) q.box = f(q.box + '/x').replace(/\/x$/, '');
   }
   const inPage = (k) => { const p = X.pfx(S().path); return k.startsWith(p) ? [p, k.slice(p.length), k.slice(p.length).split(/[:/]/)[0]] : null; };
 
@@ -170,8 +170,10 @@
       const L = pl.rows.filter((q) => q.line).map((q) => q.line);
       if (L.length) m.params = m.params.replace(/\s*$/, '') + (m.params.trim() ? '\n' : '') + '% ' + nameOf(b) + '\n' + L.join('\n');
       rekey((k) => { const q = inPage(k); if (!q || !q[1].startsWith(b.id + '/')) return k; const r = q[1].slice(b.id.length + 1), id = r.split(/[:/]/)[0]; return ids.has(id) ? q[0] + ids.get(id) + r.slice(id.length) : k; });
-      const w = S().root.sweep, q = w && w.box ? inPage(w.box) : null;             // (the value that was swept is now a parameter of the page)
-      if (q && q[1] === b.id) { w.key = pl.map.get(w.key) || w.key; if (S().path.length) w.box = S().path.join('/'); else delete w.box; }
+      for (const w of S().root.sweep ? [S().root.sweep].concat(S().root.sweep.more || []) : []) {                 // (the value that was swept is now a parameter of the page)
+        const q = w.box ? inPage(w.box) : null;
+        if (q && q[1] === b.id) { w.key = pl.map.get(w.key) || w.key; if (S().path.length) w.box = S().path.join('/'); else delete w.box; }
+      }
       S().sel = [...ids.values()].map((id) => ({ b: id }));
     }, null, { hard: true });
     A.renderPalette(); A.toast(t(runs() ? 'sb_same' : 'sb_done')); BQ.editor.fit();
@@ -421,13 +423,13 @@
       ${ck('lim', 'pid_lim', o.lim)}${r('umin', 'umax')}${o.lim && o.I ? ck('aw', 'pid_aw', o.aw, 'pid_aw_note') + r('Tt') : ''}${z ? panel.tsRow() : ''}${more.map(row).join('')}`;
   }
   panel.EDIT.sub = (b) => {
-    const rt = S().root, d = X.defOf(b), fs = X.fields(d, b), o = others(b), kn = kin(b), it = d.lib && X.item(d.lib), run = app().run, box = app().gid(b.id), sw = run.sw && run.sw.box === box ? run.sw : null;
+    const rt = S().root, d = X.defOf(b), fs = X.fields(d, b), o = others(b), kn = kin(b), it = d.lib && X.item(d.lib), run = app().run, box = app().gid(b.id), full = BQ.simrun.sweepList(rt).length >= BQ.simrun.MAXP, swOf = (n) => (run.sws || []).find((w) => w.box === box && w.name === n) || null;
     const q = Object.assign({}, b, { p: Object.fromEntries(fs.map((L) => [L.name, X.valSrc(b, L)])) }), nm = it ? X.pick(it.name) : d.name, home = d.lib ? X.home(d.lib) : '', my = /^my\//.test(d.lib || '');
     const st = o.length ? tH('sb_st_linked', esc(list(o))) + ' ' + esc(t(o.length > 1 ? 'sb_st_all' : 'sb_st_both')) : tH('sb_st_alone');
     const touched = X.touched(rt, b.def), nw = X.news(rt, b.def);
     const lb = !d.lib ? t('sb_l_no') : !it ? t('sb_l_away', nm) : nw ? t('sb_l_new', nm, home) : touched ? t('sb_l_mod', nm, home) : t('sb_l_ok', nm, home);
     const sym = (n) => (X.isPid(d) && /^(K[pid]|T[idft]|umin|umax)$/.test(n) ? `<b class="psym">${n[0]}<sub>${n.slice(1)}</sub></b>` : `<b class="mono">${D.nameHTML(n)}</b>`);
-    const row = (L) => panel.row(q, L.name, { label: `${sym(L.name)} <span class="subd">${esc(L.comment)}</span>`, unit: L.unitSrc || '', more: `<button type="button" class="swbtn${sw && sw.name === L.name ? ' on' : ''}" data-sweep="${esc(L.name)}" data-swbox="${esc(box)}" title="${esc(t(sw && sw.name === L.name ? 'sw_stop' : 'sw_sweep', L.name))}">${panel.SW}</button>` }) + (sw && sw.name === L.name ? panel.swCard(run, true) : '');
+    const row = (L) => panel.row(q, L.name, { label: `${sym(L.name)} <span class="subd">${esc(L.comment)}</span>`, unit: L.unitSrc || '', more: `<button type="button" class="swbtn${swOf(L.name) ? ' on' : full ? ' full' : ''}" data-sweep="${esc(L.name)}" data-swbox="${esc(box)}" title="${esc(swOf(L.name) ? t(run.sws.length > 1 ? 'sw_drop' : 'sw_stop') : full ? t('sw_max', BQ.simrun.MAXP) : t(run.sws ? 'sw_add' : 'sw_sweep', L.name))}">${panel.SW}</button>` }) + (swOf(L.name) ? panel.swCard(run, swOf(L.name), 'box') : '');
     return `${boxName(b)}
       ${X.isPid(d) ? pidEd(b, d, fs, row) : `<div class="fsec"><h4>${esc(t('sb_values'))}</h4></div>`}${X.isPid(d) ? '' : fs.map(row).join('') || `<p class="muted small">${esc(t('sb_novalues'))}</p>`}
       <div class="fsec"><h4>${esc(t('sb_inside'))}</h4></div><div class="subst${o.length ? ' on' : ''}" data-live="subst">${ico(o.length ? 'link' : 'cut')}<p>${st}</p></div>

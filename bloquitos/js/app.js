@@ -177,20 +177,27 @@
   // Simulation
   // ---------------------------------------------------------------------------------------------------
   // What is computed is in js/simrun.js; when it runs and where, in js/simjob.js.
-  const sweepOf = app.sweepOf = BQ.simrun.sweepOf;
+  const SR = BQ.simrun, sweepOf = app.sweepOf = SR.sweepOf;
+  // (the curves of a sweep are kept and drawn, all of them: half as many where memory is short)
+  try { if (root.matchMedia && root.matchMedia('(pointer:coarse)').matches) SR.MAXRUNS = 256; } catch (ex) { /* */ }
   app.recompute = (go) => {
     const t0 = performance.now(), p = BQ.simrun.prepare(S.root), { pm, opt } = p;
     const run = { pm, gpm: pm, opt, errors: p.errors, loops: p.loops, flat: p.flat, units: p.units, gunits: p.gunits, sys: p.sys, res: null, runs: null, sw: null, dyn: null, wait: '', unitWarn: new Map(), blockErr: new Map(), shape: shapeOf(p.flat) };
     if (p.sims.length) {
       const got = BQ.simjob.plan(p, BQ.simrun.keyOf(p), go);
+      if (p.sws) { run.sws = p.sws; run.dims = p.dims; run.count = p.count; run.over = !!p.over; }
       if (p.sw) {
-        const vs = p.sw.vs;
-        run.sw = p.sw;
-        if (S.hi == null || S.hi >= vs.length) { let bi = 0; vs.forEach((v, k) => { if (Math.abs(v - p.sw.at) < Math.abs(vs[bi] - p.sw.at)) bi = k; }); S.hi = bi; }
-      } else S.hi = null;
+        // the combination brought out: for each parameter the value nearest to the one it has in the diagram; and the
+        // parameter whose values are the coloured curves (S.fan: the one whose slider was moved last)
+        const sig = p.sws.map((w) => w.box + '\n' + w.name + '\n' + w.vs.length).join('|');
+        if (S.hi == null || !S.his || S.hsig !== sig) { S.his = p.sws.map((w) => { let bi = 0; w.vs.forEach((v, k) => { if (Math.abs(v - w.at) < Math.abs(w.vs[bi] - w.at)) bi = k; }); return bi; }); if (!(S.fan < p.sws.length) || S.hsig == null || S.hsig.split('|').length !== p.sws.length) S.fan = 0; S.hsig = sig; }
+        S.fan = Math.max(0, Math.min(p.sws.length - 1, S.fan || 0));
+        run.sw = p.sws[S.fan]; S.hi = S.his[S.fan];
+      } else { S.hi = null; S.his = null; S.hsig = null; S.fan = 0; }
+      if (got.ask) run.ask = p.sims.filter((q) => !q.base).length;
       if (got.out) {
         withRuns(run, p, got.out);
-        if (got.part) { run.part = got.part; if (run.runs) S.hi = run.hi; }
+        if (got.part) { run.part = got.part; if (run.grid) { S.his = run.his.slice(); S.hi = run.hi; } }
         run.ms = got.ms;
         if (run.res && !run.res.error) run.dyn = dynOf(run);
         app.lastGood = run;
@@ -213,10 +220,20 @@
     const all = p.sims.map((q, i) => Object.assign({}, q, { res: out[i].res, out: out[i] }));
     let h = all[0];
     if (p.sw) {
-      run.runs = all.filter((q) => !q.base); run.hi = S.hi || 0; h = run.runs[run.hi];
-      if (!h.res) { const b = all.find((q) => q.base); if (b && b.res) h = b; else { const k = lastDone(run.runs); if (k >= 0) { run.hi = k; h = run.runs[k]; } } }
+      run.grid = all.filter((q) => !q.base); run.sws = p.sws; run.dims = p.dims;
+      let his = S.his && S.his.length === p.dims.length ? S.his : p.dims.map(() => 0);
+      h = run.grid[SR.flatIx(his, p.dims)];
+      if (!h.res) { const b = all.find((q) => q.base); if (b && b.res) h = b; else { const k = lastDone(run.grid); if (k >= 0) { his = SR.ixOf(k, p.dims); h = run.grid[k]; } } }
+      fanOf(run, his);
     }
     run.sys = h.sys || p.sys; run.res = h.res; run.out = h.out;
+  }
+  /** Of all the runs of a sweep (run.grid), those drawn in colour: the values of one parameter (run.sw, the one whose
+   *  slider was moved last), the others being as the sliders say (run.his). run.runs, run.hi: as with one parameter. */
+  function fanOf(run, his) {
+    const f = Math.max(0, Math.min(run.sws.length - 1, S.fan || 0)), dims = run.dims;
+    run.his = his.slice(); run.fan = f; run.sw = run.sws[f]; run.hi = his[f];
+    run.runs = run.sw.vs.map((v, i) => Object.assign({}, run.grid[SR.flatIx(his.map((x, d) => (d === f ? i : x)), dims)], { v }));
   }
   const lastDone = (L) => { let k = L.length - 1; while (k >= 0 && !L[k].res) k--; return k; };
   /** The curves of the simulation under way, as far as they go: app.live, drawn in the place of the old ones */
@@ -248,19 +265,20 @@
    *  one is not announced. */
   app.simSays = () => {
     const w = app.run && app.run.wait, j = BQ.simjob.job();
+    if (w === 'stale' && app.run.sws && !app.run.over) return { kind: 'stale', text: t('sj_many', BQ.panel.swCount(app.run) + BQ.panel.swTime(app.run.count)) };        // (a sweep of many simulations waits to be asked for)
     if (w === 'stale') return { kind: 'stale', text: t(app.shown() ? 'sj_stale' : 'sj_none') };
     if (app.run && app.run.part) return { kind: 'part', text: app.partText() };
     return w === 'busy' && j && j.seen ? { kind: 'busy', text: j.free ? t('sj_busy', Math.floor(100 * j.done)) : t('sj_here'), done: j.free ? j.done : null } : null;
   };
   /** Of a simulation that was stopped with the button: as far as it went */
-  app.partText = () => { const q = app.run.part, te = app.run.opt.tEnd; return app.run.runs ? t('sj_partsw', q.done, app.run.runs.length) : t('sj_part', app.secs(q.t), app.secs(te)); };
+  app.partText = () => { const q = app.run.part, te = app.run.opt.tEnd; return app.run.grid ? t('sj_partsw', q.done, app.run.grid.length) : t('sj_part', app.secs(q.t), app.secs(te)); };
   /** The signals plotted against time whose samples hide something (res.miss, js/engine.js): { key, html, dt: the Δt to take,
    *  0 when it would make too many points }, or null. Put away with its cross, it stays away until something else is hidden. */
   const DTMAX = 1e5; let dtShut = '';
   app.dtSays = () => {
     const r = app.run;
     if (!r || r.wait || !r.res || r.res.error || (S.plotTab || 'time') !== 'time') return null;
-    const all = r.runs ? r.runs.map((q) => q.res).filter(Boolean) : [r.res], L = BQ.plots.sigList().map((s) => [s, Math.min(...all.map((q) => (q.miss && q.miss[s.idx]) || Infinity))]).filter((x) => x[1] < Infinity);
+    const all = r.grid ? r.grid.map((q) => q.res).filter(Boolean) : [r.res], L = BQ.plots.sigList().map((s) => [s, Math.min(...all.map((q) => (q.miss && q.miss[s.idx]) || Infinity))]).filter((x) => x[1] < Infinity);
     if (!L.length) return null;
     // (a round number just under it: 1, 2 or 5)
     const need = Math.min(...L.map((x) => x[1])) * 1.05, p = Math.pow(10, Math.floor(Math.log10(need))), m = need / p, dt = +((m >= 5 ? 5 : m >= 2 ? 2 : 1) * p).toPrecision(1), many = r.opt.tEnd / dt > DTMAX;
@@ -298,7 +316,8 @@
     if (all) BQ.plots.render();
   };
   /** Does an expression written on the page use the parameter that the sweep changes? */
-  app.swept = (src) => { const w = app.run && app.run.sw, I = BQ.expr.IDC; return !!w && w.box === S.path.join('/') && new RegExp('(^|[^' + I + '0-9])' + w.name + '($|[^' + I + '0-9])').test(src); };
+  app.sweptBy = (src) => { const I = BQ.expr.IDC, here = S.path.join('/'); return ((app.run && app.run.sw && app.run.sws) || []).filter((w) => w.box === here && new RegExp('(^|[^' + I + '0-9])' + w.name + '($|[^' + I + '0-9])').test(src)); };
+  app.swept = (src) => app.sweptBy(src).length > 0;
   /** The states about the equilibrium; those of a block in a box are named with it. Computed once for a result (by the
    *  worker, when it is the one that ran). */
   const dynOf = (run) => { const o = run.out; if (o.dyn === undefined) o.dyn = BQ.engine.dynamics(run.sys, o.res); return o.dyn && Object.assign({}, o.dyn, { states: run.sys.states.map((z) => (run.flat.boxes ? BQ.sub.full(run.flat, z.block, z.name) : z.name)) }); };
@@ -308,9 +327,9 @@
     const F = run.flat, p = BQ.sub.pfx(S.path), u = run.gunits, L = app.loc;
     if (!F.boxes) return;
     const sc = F.scopes.get(p);
-    if (sc) { run.pm = sc.pm; if (run.runs) for (const q of run.runs) { const z = q.flat.scopes.get(p); if (z) q.vals = z.vals; } }
+    if (sc) { run.pm = sc.pm; if (run.grid) for (const q of run.grid.concat(run.runs)) { const z = q.flat.scopes.get(p); if (z) q.vals = z.vals; } }
     run.errors = run.errors.map((e) => Object.assign({}, e, { flat: e.block, block: L(e.block) }, e.via ? { via: null, args: [viaName(F, e.via)] } : {}, e.blocks ? loopHere(e) : {}));
-    for (const r of [run.res, ...(run.runs || []).map((q) => q.res)]) for (const e of r ? [r.error, r.stopped].concat(r.warnings) : []) if (e) { if (e.flat === undefined) e.flat = e.block || ''; e.block = L(e.flat); }
+    for (const r of [run.res, ...(run.grid || []).map((q) => q.res)]) for (const e of r ? [r.error, r.stopped].concat(r.warnings) : []) if (e) { if (e.flat === undefined) e.flat = e.block || ''; e.block = L(e.flat); }
     if (!u) return;
     run.units = {
       si: u.si, sig: u.sig, scale: (id, k, ast) => u.scale(p + id, k, ast), unitOf: (id, k) => u.unitOf(p + id, k), inUnit: (id, i) => u.inUnit(p + id, i), bare: (id, k) => u.bare(p + id, k),
@@ -323,13 +342,23 @@
   const loopHere = (q) => ({ blocks: [...new Set(q.blocks.map(app.loc).filter(Boolean))], wires: (q.wires || []).filter((w) => w.to[0] === app.gid(app.loc(w.to[0]) || '?')).map((w) => ({ from: w.from, to: [app.loc(w.to[0]), w.to[1]] })) });
   const viaName = (F, id) => { const b = F.byId.get(id); return b ? BQ.sub.full(F, id, BQ.panel.blockLabel(b)) : id; };
   /** During a sweep: which of its runs is the one shown in the diagram, the panel and the thick curve. */
-  app.setHighlight = (i) => {
+  app.setHighlight = (i, d) => {
+    const run = app.run, src = app.live && app.live.grid ? app.live : run;
+    if (!src || !src.grid || !S.his) return;
+    d = d == null || !(d >= 0 && d < src.dims.length) ? S.fan : +d;
+    const his = S.his.slice(); his[d] = Math.max(0, Math.min(src.dims[d] - 1, Math.round(i)));
+    app.setCombo(his, d);
+  };
+  /** The same, all the parameters at once (a curve that was clicked). fan: the parameter whose values take the colours. */
+  app.setCombo = (his, fan) => {
     const run = app.run;
-    if (app.live && app.live.runs) { S.hi = i; if (makeLive()) BQ.plots.live(); return; }
-    if (!run || !run.runs) return;
-    S.hi = Math.max(0, Math.min(run.runs.length - 1, Math.round(i)));
-    if (run.part && !run.runs[S.hi].res) S.hi = lastDone(run.runs);           // (stopped before that one)
-    const h = run.runs[S.hi]; run.hi = S.hi;
+    if (fan != null) S.fan = fan;
+    if (app.live && app.live.grid) { S.his = his.slice(); S.hi = his[S.fan]; if (makeLive()) BQ.plots.live(); BQ.plots.sliders(); return; }
+    if (!run || !run.grid) return;
+    let k = SR.flatIx(his, run.dims);
+    if (run.part && !run.grid[k].res) { k = lastDone(run.grid); his = SR.ixOf(k, run.dims); }           // (stopped before that one)
+    S.his = his.slice(); S.hi = his[S.fan];
+    const h = run.grid[k]; fanOf(run, his);
     if (h.sys && h.res) { run.sys = h.sys; run.res = h.res; run.out = h.out; run.dyn = h.res.error ? null : dynOf(run); }
     BQ.editor.render(); BQ.panel.render({ soft: true }); BQ.plots.render();
   };
@@ -694,7 +723,7 @@
   app.load = (m) => {
     app.setRoot(app.normalize(m), []);
     { const tb = app.tabs[app.tabIdx]; if (tb) tb.fold = tb.uid = tb.tree = null; }          // (which Text blocks are folded: as the file says)
-    S.sel = []; S.connect = null; S.place = null; S.t = Infinity; S.hi = null; S.playing = false; S.plotTab = S.model.ui.plotTab || 'time'; S.msig = null;
+    S.sel = []; S.connect = null; S.place = null; S.t = Infinity; S.hi = null; S.fan = 0; S.playing = false; S.plotTab = S.model.ui.plotTab || 'time'; S.msig = null;
     BQ.plots.resetViews();
     app.lastGood = null; BQ.simjob.reset();
     app.renderPalette();
@@ -886,16 +915,18 @@
     // a sweep: every curve of every run, one object per value of the parameter (js/csv.js)
     const keys = pick === 'plot' ? BQ.plots.onPlots() : null;
     const o = { signals: app.signals().filter((s) => !keys || keys.includes(s.key)).map((s) => (s.box ? Object.assign(s, { name: s.name.replace(/ · /g, '.') }) : s)), res: app.view(r.res) };                // (in the units shown; « Tank 1.h »: an object of unditas for each box)
-    if (r.runs) { o.runs = r.runs.filter((q) => pick !== 'one' || q.res === r.res).map((q) => (q.res ? Object.assign({}, q, { res: app.view(q.res) }) : q)); o.key = r.sw.key.replace(/ · /g, ' '); o.unit = r.sw.L.unitSrc; }
+    // (every combination of a sweep of several parameters: « Kp = 1, Ki = 2 » is the object of one)
+    if (r.grid) { o.runs = r.grid.filter((q) => pick !== 'one' || q.res === r.res).map((q) => (q.res ? Object.assign({}, q, { res: app.view(q.res) }) : q)); o.keys = r.sws.map((w) => w.key.replace(/ · /g, ' ')); o.units = r.sws.map((w) => w.L.unitSrc); o.key = o.keys[0]; o.unit = o.units[0]; }
     return o;
   };
+  const swKeys = (r) => r.sws.map((w) => w.key).join(', ');
   /** The curves as a CSV file { name, text, note }; light, for unditas: a long one is { name, blob, columns, note } (js/csv.js, file) */
   app.CSV_TEXT = 4e6;                                                      // (characters: up to there, the text is the simplest)
   app.csvFile = (pick, light) => {
     const o = app.csvData(pick), r = app.shown(); if (!o) return null;
     let note = '';
-    if (r.runs) { const n = r.runs.filter((q) => q.res).length; note = t('csv_sweep', n, r.sw.key) + (n < r.runs.length ? ' ' + t('csv_sweepmiss', r.runs.length - n) : ''); }
-    return { name: fileBase() + (r.runs ? '_' + r.sw.key.replace(/ · |\s/g, '_') : '') + '.csv', note, ...(light && BQ.csv.size(o) > app.CSV_TEXT ? BQ.csv.file(o) : { text: '\uFEFF' + BQ.csv.text(o) }) };
+    if (r.grid) { const n = r.grid.filter((q) => q.res).length; note = t(r.sws.length > 1 ? 'csv_sweepn' : 'csv_sweep', n, swKeys(r)) + (n < r.grid.length ? ' ' + t('csv_sweepmiss', r.grid.length - n) : ''); }
+    return { name: fileBase() + (r.grid ? '_' + r.sws.map((w) => w.key.replace(/ · |\s/g, '_')).join('_') : '') + '.csv', note, ...(light && BQ.csv.size(o) > app.CSV_TEXT ? BQ.csv.file(o) : { text: '\uFEFF' + BQ.csv.text(o) }) };
   };
   app.csv = () => { if (app.run.wait) { app.upToDate().then((ok) => { if (ok) app.csv(); }); return; } const f = app.csvFile(); if (!f) return; download(f.name, f.text, 'text/csv'); if (f.note) app.toast(f.note); };
   /** The same file, opened in unditas.com without a download (js/unditas.js). */
@@ -912,10 +943,10 @@
   app.lessWindow = () => {
     const r = app.shown(); if (!r || !r.res) return;
     const mb = (o) => { const v = BQ.csv.size(o) / 1048576; return (v < 9.95 ? v.toFixed(1) : String(Math.round(v))).replace('.', BQ.lang === 'en' ? '.' : ',') + ' ' + (BQ.lang === 'fr' ? 'Mo' : 'MB'); };
-    const all = app.csvData(), L = [], plot = app.csvData('plot'), at = r.runs ? r.runs.find((q) => q.res === r.res) : null, nr = r.runs ? r.runs.filter((q) => q.res).length : 0;
-    if (plot.signals.length && plot.signals.length < all.signals.length) L.push(['plot', t('big_plot', plot.signals.map((s) => s.name).join(', ')), r.runs ? t('big_runs', nr, r.sw.key) : '', plot]);
-    if (at) L.push(['one', t('big_one', r.sw.key, at.v, r.sw.L.unitSrc || ''), '', app.csvData('one')]);
-    L.push(['all', r.runs ? t('big_all', nr, r.sw.key) : t('big_all1'), t('big_risk'), all]);
+    const all = app.csvData(), L = [], plot = app.csvData('plot'), at = r.grid ? r.grid.find((q) => q.res === r.res) : null, nr = r.grid ? r.grid.filter((q) => q.res).length : 0, many = r.grid && r.sws.length > 1;
+    if (plot.signals.length && plot.signals.length < all.signals.length) L.push(['plot', t('big_plot', plot.signals.map((s) => s.name).join(', ')), r.grid ? t(many ? 'big_runsn' : 'big_runs', nr, swKeys(r)) : '', plot]);
+    if (at) L.push(['one', t('big_onen', r.sws.map((w, d) => w.key + ' = ' + at.vs[d] + (w.L.unitSrc ? ' ' + w.L.unitSrc : '')).join(', ')), '', app.csvData('one')]);
+    L.push(['all', r.grid ? t(many ? 'big_alln' : 'big_all', nr, swKeys(r)) : t('big_all1'), t('big_risk'), all]);
     app.modal(`<div class="mhead" data-und="big"><h2>${esc(t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">${BQ.X}</button></div><p>${esc(t('big_died', mb(all)))}</p>
       <div class="biglist">${L.map(([k, a, b, o], i) => `<button class="bigopt${i ? '' : ' first'}" data-act="undsend:${k}"><span><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</span><em>${esc(mb(o))}</em></button>`).join('')}</div>`);
   };

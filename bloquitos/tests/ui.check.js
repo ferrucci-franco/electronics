@@ -200,19 +200,19 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   // ---- sweep
   await ev(() => document.querySelector('.gut [data-sweep="K"]').click()); await wait(250);
   ok('⇄ in the margin starts a sweep of 8 runs', await ev(() => !!(BQ.app.run.sw && BQ.app.run.runs.length === 8)));
-  const hb = await pg.locator('[data-k="hl-card"]').boundingBox(), h0 = await ev(() => BQ.app.S.hi);
-  await ev(() => { document.querySelector('[data-k="hl-card"]')._mine = true; });
+  const hb = await pg.locator('[data-k="hl-card-0"]').boundingBox(), h0 = await ev(() => BQ.app.S.hi);
+  await ev(() => { document.querySelector('[data-k="hl-card-0"]')._mine = true; });
   await pg.mouse.move(hb.x + 13 + (hb.width - 26) * h0 / 7, hb.y + hb.height / 2); await pg.mouse.down();
   for (let k = 1; k <= 12; k++) { await pg.mouse.move(hb.x + 13 + (hb.width - 26) * (h0 + (7 - h0) * k / 12) / 7 + 4, hb.y + hb.height / 2); await wait(25); }
   await pg.mouse.up(); await wait(100);
-  ok('the highlight slider is dragged in one go to the last run', await ev(() => BQ.app.S.hi === 7 && document.querySelector('[data-k="hl-card"]')._mine === true), await ev(() => BQ.app.S.hi));
+  ok('the highlight slider is dragged in one go to the last run', await ev(() => BQ.app.S.hi === 7 && document.querySelector('[data-k="hl-card-0"]')._mine === true), await ev(() => BQ.app.S.hi));
   await pg.click('[data-pview=liste]'); await wait(100);
-  const lb = await pg.locator('[data-k="hl-list"]').boundingBox();
-  await ev(() => { document.querySelector('[data-k="hl-list"]')._mine = true; });
+  const lb = await pg.locator('[data-k="hl-list-0"]').boundingBox();
+  await ev(() => { document.querySelector('[data-k="hl-list-0"]')._mine = true; });
   await pg.mouse.move(lb.x + lb.width - 13, lb.y + lb.height / 2); await pg.mouse.down();
   for (let k = 1; k <= 12; k++) { await pg.mouse.move(lb.x + lb.width - 13 - (lb.width - 26) * k / 12 - 4, lb.y + lb.height / 2); await wait(25); }
   await pg.mouse.up(); await wait(100);
-  ok('and so is the one of the list', await ev(() => BQ.app.S.hi === 0 && document.querySelector('[data-k="hl-list"]')._mine === true), await ev(() => BQ.app.S.hi));
+  ok('and so is the one of the list', await ev(() => BQ.app.S.hi === 0 && document.querySelector('[data-k="hl-list-0"]')._mine === true), await ev(() => BQ.app.S.hi));
   await pg.click('[data-pview=texte]'); await wait(100);
   for (const k of ['phase', 'time']) { await pg.click('[data-ptab=' + k + ']'); await wait(250); ok('plots tab ' + k, await ev(() => BQ.app.S.plotTab) === k); }
   const gd = await pg.locator('#gT0').boundingBox();
@@ -781,6 +781,55 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       { const v = await m(); ok('the phone on its side: the list under the button, as on a desktop', v.open && !v.sheet && !v.back && v.bottom <= v.vh, v); }
       ok('phone menu: no error in the page', em.length === 0, em.slice(0, 3));
       await cm.close(); }
+  }
+  // ---------------------------------------------------------------- a sweep of up to four parameters
+  {
+    const cs = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }); await cs.addInitScript(() => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });
+    const ps = await cs.newPage(), es = []; ps.on('pageerror', (e) => es.push(e.message)); await ps.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort()); await ps.goto(URL); await ps.waitForTimeout(600);
+    const nap = (ms) => ps.waitForTimeout(ms || 300);
+    await ps.evaluate(() => { const A = BQ.app; A.setLang('en'); A.load(BQ.examples.list().find((e) => e.id === 'msd').build()); A.edit('x', (m) => { m.plots[0].sigs = m.plots[0].sigs.slice(0, 1); m.plots[0].manual = true; }); A.S.tab = 'params'; A.S.paramView = 'texte'; BQ.panel.render(); }); await nap(500);
+    const st = () => ps.evaluate(() => { const r = BQ.app.run, hl = document.querySelector('#plHl'); return { dims: (r.dims || []).join('x'), n: r.grid ? r.grid.length : 0, his: (r.his || []).join(), fan: r.fan, wait: r.wait, cls: hl ? hl.className : '', rows: hl ? [...new Set([...hl.children].map((c) => Math.round(c.getBoundingClientRect().top)))].length : 0, cols: hl ? [...new Set([...hl.children].map((c) => Math.round(c.getBoundingClientRect().left)))].length : 0, sl: hl ? hl.querySelectorAll('input[type=range]').length : 0, lab: hl ? [...hl.querySelectorAll('.hlv')].map((e) => e.textContent.trim()) : [], stat: document.querySelector('#stat').textContent, cards: document.querySelectorAll('#pbody .swbox').length, tot: (document.querySelector('#pbody .swtot') || {}).textContent || '' }; });
+    const sweep = async (k) => { await ps.click('#pbody .gut [data-sweep="' + k + '"]'); await nap(400); };
+    await sweep('k'); let v = await st();
+    ok('sweep: one parameter, 8 values and one slider, as before', v.dims === '8' && v.n === 8 && v.sl === 1 && v.cards === 1 && v.tot === '', v);
+    await sweep('c'); v = await st();
+    ok('a second parameter: 5 × 5 simulations, said before the curves, and two sliders on one line', v.dims === '5x5' && v.n === 25 && v.sl === 2 && v.rows === 1 && v.cols === 2 && /n2/.test(v.cls) && v.cards === 2 && /5 × 5 = 25 simulations/.test(v.tot) && /5 × 5 = 25/.test(v.stat), v);
+    // the second slider is moved: the other stays, and the coloured curves are now those of c
+    await ps.focus('#plHl .plc:nth-child(2) input'); await ps.keyboard.press('ArrowRight'); await nap(); const v2 = await st();
+    ok('each slider moves its own parameter; the one moved last is marked', v2.his === '2,3' && v2.fan === 1 && v2.lab[0] === v.lab[0] && v2.lab[1] !== v.lab[1] && await ps.evaluate(() => [...document.querySelectorAll('#plHl .plc')].map((c) => c.classList.contains('fan')).join()) === 'false,true', v2);
+    // a curve that is pointed at says the values of its parameters; clicked, it is brought out
+    const pt = await ps.evaluate(() => { const r = BQ.app.run, gd = document.querySelector('#cT0 .js-plotly-plot'), q = r.grid.find((g) => g.ix.join() === '0,4'), i = q.res.t.findIndex((t) => t >= 2.5), L = gd._fullLayout, b = gd.getBoundingClientRect(), idx = BQ.plots.sigList()[0].idx; return { x: b.left + L.xaxis._offset + L.xaxis.l2p(q.res.t[i]), y: b.top + L.yaxis._offset + L.yaxis.l2p(BQ.app.view(q.res, true).Y[idx][i]), n: gd.data.length }; });
+    await ps.mouse.move(pt.x - 25, pt.y - 25); await ps.mouse.move(pt.x, pt.y, { steps: 5 }); await nap(400);
+    const tip = await ps.evaluate(() => [...document.querySelectorAll('.hoverlayer .hovertext')].map((e) => e.textContent).join('|'));
+    ok('pointing at a curve says the values of its parameters', /k = 10 N\/m/.test(tip) && /c = 8 N·s\/m/.test(tip) && !/%\{/.test(tip), tip);
+    ok('the 25 curves are a few lines for the plot', pt.n <= 12, pt.n);
+    await ps.mouse.click(pt.x, pt.y); await nap(400); v = await st();
+    ok('clicking it brings it out: the sliders go to its values', v.his === '0,4' && /k = 10 N\/m/.test(v.lab[0]) && /c = 8/.test(v.lab[1]), v);
+    await sweep('m'); v = await st();
+    ok('a third: 3 × 3 × 3, three sliders on one line', v.dims === '3x3x3' && v.n === 27 && v.sl === 3 && v.rows === 1 && v.cols === 3, v);
+    await sweep('F'); v = await st();
+    ok('a fourth: 3 × 3 × 3 × 3, four sliders on two lines of two', v.dims === '3x3x3x3' && v.n === 81 && v.sl === 4 && v.rows === 2 && v.cols === 2 && v.cards === 4, v);
+    await sweep('x0'); v = await st();
+    ok('a fifth is refused, and it is said', v.dims === '3x3x3x3' && await ps.evaluate(() => /four|4/.test((document.querySelector('.toast') || document.querySelector('#toast') || {}).textContent || '')), v);
+    // a number of values written by the user stays, and past a hundred simulations nothing starts by itself
+    await ps.fill('#pbody [data-k="sw-n-0"]', '6'); await ps.keyboard.press('Enter'); await nap(500); v = await st();
+    const bar = await ps.evaluate(() => ({ bar: document.querySelector('#simBar').hidden ? '' : document.querySelector('#simBar').textContent, tot: document.querySelector('#pbody .swtot').className, ask: BQ.app.run.ask }));
+    ok('162 simulations: they wait for « Simulate », and their number is said', v.wait === 'stale' && bar.ask === 162 && /6 × 3 × 3 × 3 = 162 simulations/.test(bar.bar) && /warn/.test(bar.tot), { v, bar });
+    await ps.click('#pbody .swtot [data-pact=swgo]'); await ps.waitForFunction(() => !BQ.app.run.wait, null, { timeout: 60000 }); await nap(400); v = await st();
+    ok('asked for: they are made', v.dims === '6x3x3x3' && v.n === 162 && v.sl === 4, v);
+    await ps.fill('#pbody [data-k="sw-n-1"]', '20'); await ps.keyboard.press('Enter'); await nap(300); await ps.fill('#pbody [data-k="sw-n-2"]', '20'); await ps.keyboard.press('Enter'); await nap(500);
+    const over = await ps.evaluate(() => ({ over: BQ.app.run.over, n: BQ.app.run.count, grid: !!BQ.app.run.grid, tot: document.querySelector('#pbody .swtot').textContent, cls: document.querySelector('#pbody .swtot').className }));
+    ok('7200 simulations: refused, with the most there can be', over.over === true && over.n === 7200 && !over.grid && /too many \(512 at most\)/.test(over.tot) && /err/.test(over.cls), over);
+    // the file of the curves, and taking parameters out one by one
+    await ps.evaluate(() => { BQ.app.undo(); BQ.app.undo(); }); await ps.waitForFunction(() => !BQ.app.run.wait || BQ.app.run.wait === 'stale', null, { timeout: 60000 }); await ps.evaluate(() => { if (BQ.app.run.wait) BQ.app.simulate(); }); await ps.waitForFunction(() => !BQ.app.run.wait, null, { timeout: 60000 });
+    const csv = await ps.evaluate(() => { const f = BQ.app.csvFile(), h = f.text.split('\r\n')[0]; return { name: f.name, cols: h.split('","').length, h: h.slice(0, 130), note: f.note }; });
+    ok('CSV: every combination, named by its four values', /_k_c_m_F\.csv$/.test(csv.name) && csv.cols > 162 && /"k = 10 N\/m, c = 1 N·s\/m, m = 0\.5 kg, F = 2\.5 N\.F \[N\]"/.test(csv.h) && /162 combinations of k, c, m, F/.test(csv.note), csv);
+    await ps.click('#pbody .swbox [data-pact=swoff][data-swi="0"]'); await nap(500); v = await st();
+    ok('the first parameter taken out: the three others go on', v.dims === '3x3x3' && v.sl === 3 && v.cards === 3 && /^c = /.test(v.lab[0]), v);
+    await ps.click('#pbody .swtot [data-pact=swoffall]'); await nap(500); v = await st();
+    ok('« Stop the sweep » ends it whole', v.dims === '' && v.sl === 0 && v.cards === 0 && await ps.evaluate(() => BQ.app.S.root.sweep.on === false && !BQ.app.S.root.sweep.more), v);
+    ok('sweep of several parameters: no error in the page', es.length === 0, es.slice(0, 3));
+    await cs.close();
   }
   }
   if (part(3)) {   // ======== part 3 of 9

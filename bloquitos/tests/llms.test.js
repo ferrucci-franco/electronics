@@ -44,7 +44,8 @@ for (const p of parts) { let b = null; try { b = JSON.parse(p); } catch (e) { /*
 for (const [k, l] of Object.entries(BQ.library)) if (l.away) ok(`the library ${k}, put away, is not in the guide`, !txt.includes(k) && !txt.includes(l.name.en));
 { const base = JSON.parse(models[0]), run = (x) => check(BQ, JSON.stringify(Object.assign(JSON.parse(JSON.stringify(base)), x)));
   const sw = [...txt.matchAll(/`"sweep": (\{[^`]+\})`/g)].map((m) => JSON.parse(m[1])), at = (q) => BQ.simrun.prepare(Object.assign(BQ.reader.read(JSON.parse(JSON.stringify(Object.assign({}, base, { sweep: q })))).model)).sw;
-  ok('the two sweeps of the guide are accepted, and give their values', sw.length === 2 && sw.every((q) => run({ sweep: q }).ok) && at(sw[0]).vs.length === 5 && at(sw[1]).vs.join() === '1,2,5', sw.map((q) => run({ sweep: q }).errors));
+  ok('the sweeps of the guide are accepted, and give their values', sw.length === 3 && sw.every((q) => run({ sweep: q }).ok) && at(sw[0]).vs.length === 5 && at(sw[1]).vs.join() === '1,2,5', sw.map((q) => run({ sweep: q }).errors));
+  { const p = BQ.simrun.prepare(BQ.reader.read(JSON.parse(JSON.stringify(Object.assign({}, base, { sweep: sw[2] })))).model); ok('the one of two parameters: 4 × 3 simulations', p.dims.join() === '4,3' && p.sims.length === 12 && p.sws[1].name === 'C', p.dims); }
   ok('limits written as texts are numbers', at(Object.assign({}, sw[0], { from: '1', to: '10', n: '4' })).vs.join() === '1,4,7,10');
   ok('a sweep of a computed or unknown parameter is an error', !run({ sweep: Object.assign({}, sw[0], { key: 'τ' }) }).ok && !run({ sweep: Object.assign({}, sw[0], { key: 'zz' }) }).ok);
   const du = (d) => { const p = JSON.parse(JSON.stringify(base.plots)); p[0].du = d; return run({ plots: p }).warnings; };

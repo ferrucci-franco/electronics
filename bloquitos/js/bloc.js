@@ -41,7 +41,7 @@
       else if (via) slider = panel.sliderHTML('pl-' + key, L.numVal, L.unitSrc || '').replace('data-sl="1"', `data-sl="1" data-lit="${L.i}"`);
       if (!err && !num) {
         const r = P.evalExpr(src, vals());
-        if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d) || (uSI() && uSI().bare(b.id, key) ? o.unit || '' : ''); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && A.swept(src) ? `<span class="swtag">${panel.SW} ${esc(D.dispName(run.sw.key))}</span>` : ''); }
+        if (r.v && !r.v.m) { const u = BQ.units.dimStr(r.v.d) || (uSI() && uSI().bare(b.id, key) ? o.unit || '' : ''); hint = `<span>= ${esc(BQ.fmt(r.v.s))}${u ? ' ' + esc(u) : ''}</span>` + (via ? `<span class="muted">${esc(t('b_fromparams', L.name))}</span>` : run.sw && A.swept(src) ? `<span class="swtag">${panel.SW} ${esc(A.sweptBy(src).map((w) => D.dispName(w.key)).join(', '))}</span>` : ''); }
       }
     }
     if (err) hint = `<span class="e">✕ ${esc(A.errText(err))}</span>` + (err.code === 'undef' && err.args[0] && !run.pm.defs.has(err.args[0]) ? `<button class="fix" data-addparam="${esc(err.args[0])}">${esc(t('fix_add', err.args[0] + ' = 1'))}</button>` : '');

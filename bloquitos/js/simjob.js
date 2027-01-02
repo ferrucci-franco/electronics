@@ -17,11 +17,14 @@
   let job = null, wk = null, noWorker = false, seq = 0, ended = () => {};
 
   J.est = () => est;
+  /** How long one simulation of this diagram took, the last time (ms); null: not known */
+  let per = null;
+  J.per = () => per;
   /** Another diagram is shown: nothing is known of the time it takes. */
-  J.reset = () => { est = null; J.stop(); };
+  J.reset = () => { est = null; per = null; J.stop(); };
   J.onEnd = (f) => { ended = f; };
   J.job = () => job;
-  const keep = (key, e) => { kept.delete(key); kept.set(key, e); while (kept.size > KEEP) kept.delete(kept.keys().next().value); return e; };
+  const keep = (key, e) => { if (e.out && !e.part && e.ms > 0) per = e.ms / Math.max(1, e.out.filter((q) => q && q.res).length); kept.delete(key); kept.set(key, e); while (kept.size > KEEP) kept.delete(kept.keys().next().value); return e; };
   const now = () => performance.now();
 
   /** What is to be shown of p (simrun.prepare): { out, ms } when there is a result, { wait: 'busy' | 'stale' } otherwise.
@@ -33,7 +36,11 @@
       return keep(key, k); }
     if (job && job.key === key) return { wait: 'busy' };
     if (job) { const ms = now() - job.t0; J.stop(); if (ms > J.limits.manual) est = Math.max(est || 0, ms); }
+    // a sweep of many simulations never starts by itself: how many they are is said, and it is asked for
+    const many = p.sims.length > BQ.simrun.ASK;
+    if (!go && many) return { wait: 'stale', ask: true };
     if (!go && est > J.limits.manual) return { wait: 'stale' };
+    if (many) est = J.limits.sync + 1;                                     // (beside the page, with its progress and « Arrêter »)
     if (!(est > J.limits.sync)) {
       const t0 = now(), out = BQ.simrun.compute(p, J.limits.sync < Infinity ? () => now() - t0 > J.limits.sync : null);
       if (out) { est = now() - t0; return keep(key, { out, ms: est }); }

@@ -229,7 +229,7 @@
    *    alias   « box:port » → the signal behind it [block, k], or null
    *    scopes  « b2/ » → { pm, vals, defs }: the parameters inside that box
    *    names   « b2/ » → « Tank 1 · »
-   *  sweep: { box: path of ids joined by « / », name, v } — a value of a box replaced by a number (js/app.js). */
+   *  sweep: { box: path of ids joined by « / », name, v }, or several of them — a value of a box replaced by a number (js/simrun.js). */
   X.flat = (rt, vals, defs, sweep) => X.within(rt, () => {
     const F = { params: rt.params, ui: rt.ui, sim: rt.sim, notes: [], blocks: [], wires: [], errs: [], warns: [], lost: new Set(), alias: new Map(), scopes: new Map(), names: new Map([['', '']]), byId: new Map(), boxes: false };
     // A block that is switched off (b.off) is not computed, nor anything inside a box that is. Whoever reads its signal reads
@@ -255,7 +255,7 @@
         let ov = {}, dims = new Map();
         for (const L of ask || pm.defs.values()) {
           if (!L.isNum || L.errs.length) continue;
-          if (sweep && sweep.name === L.name && sweep.box + '/' === p2) { ov[L.name] = sweep.v; got[L.name] = { ov: sweep.v }; continue; }
+          { const w = sweep && [].concat(sweep).find((q) => q.name === L.name && q.box + '/' === p2); if (w) { ov[L.name] = w.v; got[L.name] = { ov: w.v }; continue; } }
           const r = X.value(L, X.valSrc(b, L), vs);
           if (r.err) { if (!no) F.errs.push({ block: pre + b.id, param: L.name, code: r.err.code, args: r.err.args || [] }); continue; }
           ov[L.name] = r.ov; got[L.name] = r;

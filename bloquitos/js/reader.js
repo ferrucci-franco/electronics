@@ -93,8 +93,13 @@
     // the sweep: its limits are numbers, its list a text « 1; 2; 5 »
     if (m.sweep !== undefined && !isObj(m.sweep)) delete m.sweep;
     if (m.sweep) {
-      for (const k of ['from', 'to', 'n']) if (typeof m.sweep[k] === 'string') { const v = m.sweep[k].trim() === '' ? NaN : Number(m.sweep[k]); if (isFinite(v)) m.sweep[k] = v; else delete m.sweep[k]; }
-      if (Array.isArray(m.sweep.txt)) m.sweep.txt = m.sweep.txt.join('; ');
+      // (m.sweep.more: the other parameters of a sweep of several, three at most — js/simrun.js)
+      if (m.sweep.more !== undefined) { m.sweep.more = (Array.isArray(m.sweep.more) ? m.sweep.more : []).filter((q) => isObj(q) && typeof q.key === 'string').slice(0, 3); if (!m.sweep.more.length) delete m.sweep.more; }
+      for (const w of [m.sweep].concat(m.sweep.more || [])) {
+        for (const k of ['from', 'to', 'n']) if (typeof w[k] === 'string') { const v = w[k].trim() === '' ? NaN : Number(w[k]); if (isFinite(v)) w[k] = v; else delete w[k]; }
+        if (Array.isArray(w.txt)) w.txt = w.txt.join('; ');
+        if (w !== m.sweep) { if (w.mode !== 'liste') w.mode = 'plage'; if (typeof w.txt !== 'string') w.txt = ''; for (const k of ['from', 'to']) if (!isFinite(w[k])) w[k] = k === 'from' ? 1 : 10; if (!isFinite(w.n)) w.n = 8; }
+      }
     }
     if (m.params != null && typeof m.params !== 'string') { add('rd_params'); m.params = ''; }
     return { model: m, finds: F };

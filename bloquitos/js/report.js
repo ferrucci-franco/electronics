@@ -120,7 +120,7 @@
   }
 
   const panelH = (key, ...h) => BQ.panel.tH(key, ...h);
-  const inRun = (q) => (q.runs ? q.runs.filter((r) => r.vals) : null);
+  const inRun = (q) => (q.grid ? q.grid.filter((r) => r.vals) : null);
   /** The parameters: name, value, unit, how it is computed, what it is. */
   function params(run) {
     const Ls = run.pm.Ls, defs = Ls.filter((L) => L.kind === 'assign' && L.name);
@@ -131,9 +131,12 @@
       if (!v || L.errs.length) return ['—', L.unitSrc || ''];
       if (v.m) return [exprH(L.exprSrc), L.unitSrc || ''];
       const q = BQ.params.dispVal(L, v);
-      if (run.sw && run.sw.name === L.name && run.sw.box === app().S.path.join('/')) return [`<b class="rp-sw">${num(run.sw.vs[0])} … ${num(run.sw.vs[run.sw.vs.length - 1])}</b><br><small>${esc(t('rp_nvals', run.sw.vs.length))}</small>`, L.unitSrc || q.u];
+      const sw = run.sw ? run.sws.find((w) => w.name === L.name && w.box === app().S.path.join('/')) : null;
+      if (sw) return [`<b class="rp-sw">${num(sw.vs[0])} … ${num(sw.vs[sw.vs.length - 1])}</b><br><small>${esc(t('rp_nvals', sw.vs.length))}</small>`, L.unitSrc || q.u];
       if (rs && !L.isNum) {
-        const a = rs[0].vals.get(L.name), b = rs[rs.length - 1].vals.get(L.name);
+        // (with several parameters swept: the smallest and the largest of all the combinations)
+        let a = rs[0].vals.get(L.name), b = rs[rs.length - 1].vals.get(L.name);
+        if (run.sws.length > 1 && a && b && !a.m) for (const r of rs) { const x = r.vals.get(L.name); if (x && !x.m) { if (x.s < a.s) a = x; if (x.s > b.s) b = x; } }
         if (a && b && !a.m && !b.m && Math.abs(a.s - b.s) > 1e-12 * Math.abs(a.s)) return [`${num(BQ.params.dispVal(L, a).x)} … ${num(BQ.params.dispVal(L, b).x)}`, q.u];
       }
       return [num(q.x, 5), q.u];
@@ -203,7 +206,9 @@
       const S = runs || [{ res, color }];
       return plot({ w, h, xr, yr: range(S.map((r) => r.res.Y[q.idx]), 0.08), xt, yt: nm(q), curves: S.map((r) => ({ x: X(r.res), y: r.res.Y[q.idx], color: r.color, hv: disc.get(q.idx), width: runs ? 1.4 : 1.8 })) });
     };
-    const cap = runs ? `<div class="rp-leg"><span>${nameH(run.sw.key)}${unitH(run.sw.L.unitSrc)} =</span>${runs.map((r) => `<span><i style="background:${r.color}"></i>${num(r.v)}</span>`).join('')}</div>` : '';
+    // (a sweep of several parameters: the curves of the one whose slider was moved last, the others as their sliders say)
+    const fixed = runs && run.sws.length > 1 ? run.sws.map((w, d) => (d === run.fan ? '' : `${nameH(w.key)} = ${num(w.vs[run.his[d]])}${unitH(w.L.unitSrc)}`)).filter(Boolean).join(', ') : '';
+    const cap = runs ? `<div class="rp-leg"><span>${nameH(run.sw.key)}${unitH(run.sw.L.unitSrc)} =</span>${runs.map((r) => `<span><i style="background:${r.color}"></i>${num(r.v)}</span>`).join('')}${fixed ? `<span class="rp-fix">${panelH('rp_with', fixed)}</span>` : ''}</div>` : '';
     const figT = (L) => panelH('rp_figev', L.map((q) => nameH(q.name)).join(', ') + (runs ? ' (' + esc(t('rp_figsw')) + ' ' + nameH(run.sw.key) + ')' : ''));
     // the curves that are on the plots of the app, wide: one plot per unit (with a sweep, one per signal)
     out.push(H2(t('rp_curves')));

@@ -27,17 +27,23 @@
     const u = String(unit || '').trim().replace(/\./g, '·');
     return unique(txt.map((v) => { const n = key + ' = ' + v + (u ? ' ' + u : ''); return /[\p{L}\p{N}_\])]$/u.test(n) ? n : key + ' = ' + v + ' (' + u + ')'; }));
   }
+  /** The same for a sweep of several parameters: « Kp = 1, Ki = 2 1/s », one object for each combination. */
+  function combos(keys, vss, units) {
+    const parts = keys.map((k, d) => { const vs = vss.map((v) => v[d]), uniq = [...new Set(vs)], names = objects(k, uniq, units[d]); return vs.map((v) => names[uniq.indexOf(v)]); });
+    return unique(vss.map((_, i) => parts.map((p) => p[i]).join(', ')));
+  }
   /** Name of a signal inside its object: it has to begin with a letter for the dot before it to separate. */
   const leaf = (n) => (/^[\p{L}_]/u.test(n) ? n : '_' + n);
 
   /** o: { signals: [{ name, unit, idx }], res } for one run,
-   *     { signals, runs: [{ v, res }], key, unit } for a sweep (a run without a result is left out).
+   *     { signals, runs: [{ v, res }], key, unit } for a sweep (a run without a result is left out);
+   *     { signals, runs: [{ vs, res }], keys, units } for a sweep of several parameters, one run for each combination.
    *  → { head, n: how many instants, row(i): the cells of one, as written }. */
   function table(o) {
     const names = unique(o.signals.map((s) => s.name)), unit = (s) => (s.unit ? ' [' + s.unit + ']' : '');
     const head = ['t [s]'], cols = [];                                  // cols: { res, y }
     if (o.runs) {
-      const ob = objects(o.key, o.runs.map((r) => r.v), o.unit);
+      const ob = o.keys && o.keys.length > 1 ? combos(o.keys, o.runs.map((r) => r.vs), o.units || []) : objects(o.key, o.runs.map((r) => r.v), o.unit);
       o.runs.forEach((r, i) => { if (r.res) o.signals.forEach((s, j) => { head.push(ob[i] + '.' + leaf(names[j]) + unit(s)); cols.push({ res: r.res, y: r.res.Y[s.idx] }); }); });
     } else o.signals.forEach((s, j) => { head.push(names[j] + unit(s)); cols.push({ res: o.res, y: o.res.Y[s.idx] }); });
     // The runs share their instants. Two exceptions: a run that stopped before the end (its cells are then empty),
@@ -78,6 +84,6 @@
     return Math.round(n + time);
   }
 
-  BQ.csv = { text, file, size, objects };
+  BQ.csv = { text, file, size, objects, combos };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

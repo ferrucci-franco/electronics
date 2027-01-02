@@ -31,6 +31,28 @@ for (const [what, f] of Object.entries({
   const s = R.prepare(m), dn = [], o = R.compute(s, (d) => { dn.push(d); return false; });
   ok('a sweep: one result for each value, and how far it is over all of them', o.length === 3 && s.sw.vs.join() === '1,3,5' && dn.every((d, i) => !i || d >= dn[i - 1] - 1e-12) && dn[dn.length - 1] > 0.9 && dn[0] < 0.1, [dn[0], dn[dn.length - 1]]);
 }
+// a sweep of several parameters: one simulation for each combination; a number of values that was not written gets smaller
+{
+  const mk = (key, o) => Object.assign({ key, mode: 'plage', from: 1, to: 5, n: 8, log: false, txt: '' }, o);
+  const sw = (...L) => { const m = tank(); m.params += '\na = 1\nb = 2'; m.sweep = Object.assign({ on: true }, L[0], L.length > 1 ? { more: L.slice(1) } : {}); return m; };
+  const dims = (...L) => { const p = R.prepare(sw(...L)); return (p.dims || []).join('x') + '=' + p.sims.length; };
+  ok('one parameter: 8 values', dims(mk('E')) === '8=8');
+  ok('two: 5 x 5', dims(mk('E'), mk('τ')) === '5x5=25');
+  ok('three: 3 x 3 x 3', dims(mk('E'), mk('τ'), mk('a')) === '3x3x3=27');
+  ok('four: 3 x 3 x 3 x 3', dims(mk('E'), mk('τ'), mk('a'), mk('b')) === '3x3x3x3=81');
+  ok('a fifth is not taken', dims(mk('E'), mk('τ'), mk('a'), mk('b'), mk('E')) === '3x3x3x3=81');
+  ok('a number that was written stays: 8 said by the user, 4 in a file, a list', dims(mk('E', { nu: true }), mk('τ', { n: 4 }), mk('a', { mode: 'liste', txt: '1; 2' })) === '8x4x2=64');
+  ok('the same parameter twice, or one that is not there: left out', dims(mk('E'), mk('E'), mk('zz')) === '8=8');
+  const p = R.prepare(sw(mk('E', { n: 2 }), mk('τ', { n: 3 })));
+  ok('each combination has its values, the first parameter changing slowest', p.sims.map((q) => q.vs.join('/')).join(' ') === '1/1 1/3 1/5 5/1 5/3 5/5' && p.sims.every((q) => q.vals.get('E').s === q.vs[0] && q.vals.get('τ').s === q.vs[1] && q.ix.join() === R.ixOf(R.flatIx(q.ix, p.dims), p.dims).join()), p.sims.map((q) => q.vs));
+  const o = R.compute(p), end = (q) => q.res.Y[p.sys.signals.find((z) => z.name === 'y').idx].slice(-1)[0];
+  ok('and its own result', o.length === 6 && Math.abs(end(o[0]) - 1) < 2e-3 && Math.abs(end(o[3]) - 5) < 1e-2 && end(o[5]) < end(o[3]), o.map(end));
+  ok('computed again when a second parameter is added, or one of its values changes', R.keyOf(R.prepare(sw(mk('E')))) !== R.keyOf(R.prepare(sw(mk('E'), mk('τ')))) && R.keyOf(R.prepare(sw(mk('E'), mk('τ')))) !== R.keyOf(R.prepare(sw(mk('E'), mk('τ', { to: 6 })))));
+  { const m = sw(mk('E', { nu: true, n: 20 }), mk('τ', { nu: true, n: 20 }), mk('a', { nu: true, n: 20 })), q = R.prepare(m); ok('too many simulations: none of the sweep, and it is said', q.over === true && q.count === 8000 && q.sims.length === 1 && !q.sw && q.sws.length === 3, [q.over, q.count, q.sims.length]); }
+  { const m = sw(mk('E'), mk('τ', { from: 2 }), mk('a')); R.sweepDrop(m, 0); ok('the first parameter taken out: the next one takes its place', m.sweep.on && m.sweep.key === 'τ' && m.sweep.from === 2 && m.sweep.more.length === 1 && m.sweep.more[0].key === 'a' && dims(m.sweep, ...m.sweep.more) === '5x5=25', m.sweep);
+    R.sweepDrop(m, 1); R.sweepDrop(m, 0); ok('the last one taken out: no sweep', m.sweep.on === false && !m.sweep.more && R.prepare(m).sims.length === 1, m.sweep); }
+  { const m = load(Object.assign(JSON.parse(JSON.stringify(tank())), { sweep: { on: true, key: 'E', from: '1', to: '5', n: '3', more: [{ key: 'τ', from: '1', to: '4', n: '2' }, 'x', { key: 'E' }, { key: 'a' }, { key: 'b' }] } })); ok('read from a file: numbers written as texts, what is not a parameter left out, three more at most', m.sweep.more.length === 3 && m.sweep.more[0].from === 1 && m.sweep.more[0].mode === 'plage' && R.prepare(m).dims.join() === '3,2', m.sweep); }
+}
 // each example: reading it twice gives the same key, and it goes to the worker and comes back as it is
 for (const e of BQ.examples.list()) { const m = load(e.build()), k = R.keyOf(R.prepare(m)); ok('example ' + e.id + ': the key does not depend on when it is read', k === R.keyOf(R.prepare(JSON.parse(JSON.stringify(m))))); }
 // the points handed over while it runs are those of the result

@@ -893,8 +893,24 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 .plb.sp{width:auto; padding:0 9px; font-size:12.5px; font-weight:700; color:var(--muted)}
 #plT{flex:1 1 40px; min-width:40px; -webkit-appearance:none; appearance:none; height:32px; background:none; margin:0; touch-action:pan-y}
 .plv{flex:none; font-variant-numeric:tabular-nums; font-size:12.5px; min-width:70px}
-.plhl{flex:1 1 320px; display:flex; align-items:center; gap:8px; min-width:0}
-.plhl .hlwrap{flex:1 1 120px}
+.plhl{flex:1 1 320px; display:grid; grid-template-columns:1fr; align-items:center; gap:2px 16px; min-width:0}
+/* a sweep of several parameters: one slider each — two or three on one line, four on two lines of two */
+.plhl.n2, .plhl.n3, .plhl.n4{flex-basis:100%}
+.plhl.n2, .plhl.n4{grid-template-columns:1fr 1fr} .plhl.n3{grid-template-columns:1fr 1fr 1fr}
+.plc{display:flex; align-items:center; gap:8px; min-width:0}
+.plc .hlwrap{flex:1 1 60px; min-width:44px}
+.plc .hlv{overflow:hidden; text-overflow:ellipsis; padding:1px 6px; border:1px solid transparent}
+.plc.fan .hlv{background:var(--sw); color:var(--accent-fg)}              /* the parameter whose values are the coloured curves */
+.plhl.tight .plc{flex-direction:column-reverse; align-items:stretch; gap:0}     /* (no room beside the slider: its value above it) */
+.plhl.tight .plc .hlv{align-self:flex-start; max-width:100%; font-size:12px}
+.plhl.tight .plc .hlwrap{flex:none}
+.swtot{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums}
+.swtot.box{margin:8px 0; border:1.5px solid var(--sw); padding:7px 10px; background:var(--card); color:var(--fg)} .swtot .swi{color:var(--sw)}
+.swbox .swtot.box{margin:0; border:0; padding:0; background:none}
+.swtot > span{flex:1 1 180px} .swtot.warn > span{color:var(--warn); font-weight:600} .swtot.err > span{color:var(--err); font-weight:600}
+.swauto{font-style:normal; opacity:.75}
+.gsw.full, .swbtn.full{opacity:.35}
+.rp-leg .rp-fix{display:block; flex:1 0 100%; text-align:center} .rp-leg .rp-fix span{display:inline}
 
 /* ---------- menus, windows ---------- */
 .menu{position:fixed; z-index:30; min-width:210px; max-width:calc(100vw - 16px); max-height:calc(100vh - 70px); overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); padding:5px; display:flex; flex-direction:column}

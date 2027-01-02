@@ -152,7 +152,7 @@
     host.addEventListener('input', (e) => {
       const el = e.target;
       if (el.id === 'plT') { stop(); setT(+el.value / 1000 * tEnd()); }
-      else if (el.dataset.hl) { app().setHighlight(+el.value); }
+      else if (el.dataset.hl) { app().setHighlight(+el.value, el.dataset.hd == null ? null : +el.dataset.hd); }
     });
     $('#menu').addEventListener('click', (e) => { const el = e.target.closest('[data-sig]'); if (el) { plots.addSignal(el.dataset.sig); } const u = e.target.closest('[data-pu]'); if (u) plots.setUnit($('#menu').dataset.pkey, u.dataset.pu); else if (e.target.closest('#puOk')) plots.setUnit($('#menu').dataset.pkey, $('#puIn').value.trim()); });
     $('#menu').addEventListener('keydown', (e) => { if (e.target.id === 'puIn' && e.key === 'Enter') { e.preventDefault(); plots.setUnit($('#menu').dataset.pkey, e.target.value.trim()); } });
@@ -299,9 +299,14 @@
     let hl = $('#plHl');
     if (run && run.sw) {
       if (!hl) { hl = document.createElement('div'); hl.id = 'plHl'; hl.className = 'plhl'; $('#player').appendChild(hl); }
-      const key = run.sw.vs.join(',') + '|' + run.sw.key + '|' + BQ.lang;
-      if (hl.dataset.key !== key) { hl.dataset.key = key; hl.innerHTML = BQ.panel.hlSlider(run, 'hl-player', false); }
-      else { const i = hl.querySelector('input'); if (document.activeElement !== i) i.value = hiOf(run); hl.querySelector('.hlv').innerHTML = D.nameHTML(run.sw.key) + ' = ' + esc(BQ.fmt(run.sw.vs[hiOf(run)]) + ' ' + (run.sw.L.unitSrc || '')); }
+      // one slider for each parameter of the sweep: up to three on one line, four on two lines of two
+      const P = BQ.panel, n = run.sws.length, his = run.his || [], key = run.sws.map((w) => w.vs.join(',') + '|' + w.key + '|' + (w.L.unitSrc || '')).join('||') + BQ.lang;
+      hl.className = 'plhl n' + n;
+      if (hl.dataset.key !== key) { hl.dataset.key = key; hl.innerHTML = run.sws.map((w, d) => `<div class="plc" data-hc="${d}">${P.hlInput(run, 'hl-player-' + d, d)}<b class="hlv" data-hv="${d}">${P.hlValue(run, d)}</b></div>`).join(''); }
+      else run.sws.forEach((w, d) => { const c = hl.children[d], i = c.querySelector('input'); if (document.activeElement !== i) i.value = his[d] || 0; c.querySelector('.hlv').innerHTML = P.hlValue(run, d); });
+      // (the one whose values are the coloured curves: the slider moved last)
+      for (const c of hl.children) c.classList.toggle('fan', n > 1 && +c.dataset.hc === (run.fan || 0));
+      hl.classList.toggle('tight', n > 1 && hl.clientWidth > 0 && hl.clientWidth / (n === 3 ? 3 : 2) < 250);
     } else if (hl) hl.remove();
   }
 
@@ -311,6 +316,32 @@
   const visible = () => host && host.offsetParent !== null && host.clientWidth > 40 && host.clientHeight > 40;
   /** The curve of a sweep that is brought out */
   const hiOf = (run) => run.hi || 0;
+  plots.sliders = () => { if (host) renderPlayer(); };
+  // A sweep of several parameters: every combination is a curve. Those of the parameter whose slider was moved last
+  // (the others being as their sliders say) keep the colours of a sweep of one; the rest stand behind, faint. Each one
+  // says its values when it is pointed at, and is brought out by a click.
+  const MANY = 40; let SLIM = 400;                                        // (past MANY curves, those behind are drawn with SLIM points at most: the more curves, the fewer)
+  const inFan = (run, r) => r.ix.every((i, d) => d === run.fan || i === run.his[d]);
+  const swLines = (run, r) => run.sws.map((w, d) => D.nameHTML(w.key) + ' = ' + esc(BQ.fmt(w.vs[r.ix[d]]) + (w.L.unitSrc ? ' ' + w.L.unitSrc : ''))).join('<br>');
+  const swName = (run) => run.sws.map((w, d) => D.nameHTML(w.key) + ' = ' + BQ.fmt(w.vs[run.his[d]])).join(', ');
+  const flatOf = (run, r) => BQ.simrun.flatIx(r.ix, run.dims);
+  const hiRun = (run) => (run.grid ? run.grid.find((r) => r.res && r.res === run.res) || null : null);
+  const slimMemo = new WeakMap();
+  /** x, y with SLIM points at most: of each stretch, its lowest and its highest, in their order (a peak stays a peak) */
+  function slim(X, Y) {
+    const n = Y.length;
+    if (n <= SLIM) return { x: X, y: Y };
+    let m = slimMemo.get(Y); if (m && m.X === X && m.n === SLIM) return m;
+    const nb = SLIM >> 1, x = [], y = [];
+    for (let b = 0; b < nb; b++) {
+      const a = Math.floor(b * n / nb), z = Math.floor((b + 1) * n / nb); let lo = a, hi = a;
+      for (let i = a + 1; i < z; i++) { if (Y[i] < Y[lo]) lo = i; if (Y[i] > Y[hi]) hi = i; }
+      const i0 = Math.min(lo, hi), i1 = Math.max(lo, hi);
+      x.push(X[i0]); y.push(Y[i0]); if (i1 !== i0) { x.push(X[i1]); y.push(Y[i1]); }
+    }
+    x.push(X[n - 1]); y.push(Y[n - 1]);
+    m = { X, x, y, n: SLIM }; slimMemo.set(Y, m); return m;
+  }
   let all = false, held = false;
   /** More of the curves of a simulation under way: they alone are drawn again, and not while the reader holds something */
   plots.cost = 0;
@@ -450,7 +481,9 @@
     const row = groups.length > 1 && host.clientWidth >= 330 * groups.length && $('#pvTime').parentNode.clientHeight / groups.length < 165;
     drawn.ng = groups.length + (row ? 'r' : '');
     $('#pvTime').classList.toggle('side', row);
-    const runs = run.runs ? run.runs.filter((r) => r.res) : null, hi = run.runs ? run.runs[hiOf(run)] : null, one = list.length === 1;
+    const runs = run.grid ? run.grid.filter((r) => r.res) : null, hi = hiRun(run), one = list.length === 1;
+    const few = runs ? runs.length * list.length <= MANY : true, nf = runs ? run.dims[run.fan] : 0;
+    if (runs) SLIM = Math.max(160, Math.min(400, 2 * Math.round(40000 / runs.length)));
     // sampled signals are drawn as stairs; with « n° d'échantillon k » the axis reads k = t / Ts
     const disc = new Map(run.sys.signals.map((z) => [z.idx, !!z.disc])), km = !!(s.model.sim.xk && run.sys.sampled), kx = km ? 1 / run.sys.Ts : 1;
     const xMemo = new Map(), X = (T) => { if (kx === 1) return T; if (!xMemo.has(T)) xMemo.set(T, Float64Array.from(T, (v) => Math.round(v * kx * 1e9) / 1e9)); return xMemo.get(T); };
@@ -469,15 +502,25 @@
         // (in a sweep the curves of one signal go together: its name in the legend hides them all; alone, only the one in front)
         const grp = runs && !one ? { legendgroup: q.key } : {}, vis = off ? 'legendonly' : true;
         if (runs) {
-          runs.forEach((r, k) => {
-            if (r === hi) return;
-            const Y = app().view(r.res, true).Y[q.idx]; ext(Y, out && !one);
-            data.push({ ...grp, visible: one ? true : vis, x: X(r.res.t), y: Y, type: 'scatter', mode: 'lines', line: { color: one ? swColor(run.runs.indexOf(r), run.runs.length, tone()) : q.color, width: 1.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, opacity: one ? 0.85 : 0.3, showlegend: false, hoverinfo: 'skip' });
-          });
+          // Those of the coloured parameter, one by one; behind them the others, all those of one colour in a single
+          // line with gaps (hundreds of lines would make each move of a slider slow), each point saying whose it is.
+          const st = disc.get(q.idx), tip = '<b>' + D.nameHTML(q.name) + '</b><br>%{text}<br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>';
+          const back = new Map(), frontT = [];
+          for (const r of runs) {
+            if (r === hi) continue;
+            const front = inFan(run, r), Y = app().view(r.res, true).Y[q.idx]; ext(Y, out && !one);
+            const xy = few || st ? { x: X(r.res.t), y: Y } : slim(X(r.res.t), Y), col = one ? swColor(r.ix[run.fan], nf, tone()) : q.color, txt = swLines(run, r), k = flatOf(run, r);
+            if (front) { frontT.push({ ...grp, visible: one ? true : vis, x: xy.x, y: xy.y, text: Array(xy.x.length).fill(txt), customdata: Array(xy.x.length).fill(k), type: 'scatter', mode: 'lines', line: { color: col, width: 1.2, shape: st ? 'hv' : 'linear' }, opacity: one ? 0.85 : 0.4, showlegend: false, hovertemplate: tip }); continue; }
+            let g = back.get(col); if (!g) back.set(col, g = { x: [], y: [], text: [], customdata: [] });
+            for (let i = 0; i < xy.x.length; i++) { g.x.push(xy.x[i]); g.y.push(xy.y[i]); g.text.push(txt); g.customdata.push(k); }
+            g.x.push(null); g.y.push(null); g.text.push(''); g.customdata.push(-1);
+          }
+          const behind = [...back].map(([col, g]) => ({ ...grp, visible: one ? true : vis, ...g, type: 'scatter', mode: 'lines', connectgaps: false, line: { color: col, width: 1, shape: st ? 'hv' : 'linear' }, opacity: one ? 0.25 : 0.16, showlegend: false, hovertemplate: tip }));
+          data.push(...behind, ...frontT);
         }
         const res = app().view(run.res, true), Y = res.Y[q.idx]; ext(Y, out);
-        const name = runs && one ? nm + ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[hiOf(run)]) : nm;
-        data.push({ ...grp, meta: q.key, visible: vis, x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(hiOf(run), run.runs.length, tone()) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
+        const name = runs && one ? nm + ' · ' + swName(run) : nm;
+        data.push({ ...grp, meta: q.key, visible: vis, x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(hiOf(run), run.runs.length, tone()) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (hi ? swLines(run, hi) + '<br>' : '') + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
         if (!off) corner.push(Object.assign(thin(X(res.t), Y, 12), { w: 1 }));
       }
       const last = row || gi === groups.length - 1, yAll = span(lo, hiV, 0.08), yr = isFinite(loIn) ? span(loIn, hiIn, 0.08) : yAll, xr = [0, te * kx];
@@ -500,7 +543,12 @@
   }
   /** What the cursors need: the result shown, its duration, the curves plotted and the plot each one is on. */
   plots.curCtx = () => drawn.cur || null;
-  function hookClick(gd) { gd.on('plotly_restyle', () => readHidden(gd)); gd.on('plotly_relayout', (ev) => afterMove(gd, ev)); gd.on('plotly_click', (ev) => { if (S().lay.player && ev && ev.points && ev.points[0] && isFinite(ev.points[0].x)) { stop(); setT(+ev.points[0].x / (drawn.kx || 1)); } }); }
+  function hookClick(gd) { gd.on('plotly_restyle', () => readHidden(gd)); gd.on('plotly_relayout', (ev) => afterMove(gd, ev)); gd.on('plotly_click', (ev) => {
+    const pt = ev && ev.points && ev.points[0], run = app().run, k = pt && run && run.grid && typeof pt.customdata === 'number' ? pt.customdata : -1, ix = k >= 0 && k < run.grid.length ? run.grid[k].ix : null;
+    // a curve of a sweep that is clicked is brought out: the sliders go to its values
+    if (ix && run && run.grid && !run.wait && ix.length === run.dims.length) { app().setCombo(ix.slice()); return; }
+    if (S().lay.player && pt && isFinite(pt.x) && gd !== gP) { stop(); setT(+pt.x / (drawn.kx || 1)); }
+  }); }
 
   /** (kx, ky: the axes are in the units shown, the states in SI — shown = SI × k) */
   function fieldData(run, ix, iy, xr, yr, th, kx, ky) {
@@ -528,7 +576,7 @@
     const possible = run.sys.nx === 2 && run.sys.d0.length === 0 && ix >= 0 && iy >= 0 && ix !== iy;
     if (possible !== drawn.fieldPossible) { drawn.fieldPossible = possible; drawn.barsStale = true; }
     drawn.fieldOK = possible;
-    const runs = run.runs ? run.runs.filter((r) => r.res) : null, hi = run.runs ? run.runs[hiOf(run)] : null, data = [];
+    const runs = run.grid ? run.grid.filter((r) => r.res) : null, hi = hiRun(run), data = [];
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     const ext = (X, Y) => { for (let i = 0; i < X.length; i++) { if (X[i] < x0) x0 = X[i]; if (X[i] > x1) x1 = X[i]; if (Y[i] < y0) y0 = Y[i]; if (Y[i] > y1) y1 = Y[i]; } };
     // (what is drawn is in the units shown: V(res); the states and the clicks kept for the other trajectories are in SI)
@@ -557,7 +605,21 @@
     else keepView(gP, lay, { x: xr, y: yr });
     if (possible && !s.noField && !follow) data.push(fieldData(run, ix, iy, lay.xaxis.range, lay.yaxis.range, th, kx, ky));
     const c = colors();
-    if (runs) runs.forEach((r) => { if (r !== hi) data.push({ x: V(r.res).Y[ph.x.idx], y: V(r.res).Y[ph.y.idx], type: 'scatter', mode: 'lines', line: { color: swColor(run.runs.indexOf(r), run.runs.length, tone()), width: 1.2 }, opacity: 0.85, showlegend: false, hoverinfo: 'skip' }); });
+    if (runs) {
+      // (as against time: those of the coloured parameter one by one, the others behind, one line with gaps for each colour)
+      const tip = '%{customdata}<br>' + esc(D.dispName(ph.x.name)) + ' = %{x:.4g}<br>' + esc(D.dispName(ph.y.name)) + ' = %{y:.4g}<extra></extra>', back = new Map(), front = [];
+      for (const r of runs) {
+        if (r === hi) continue;
+        const x = V(r.res).Y[ph.x.idx], y = V(r.res).Y[ph.y.idx], col = swColor(r.ix[run.fan], run.dims[run.fan], tone()), txt = swLines(run, r);
+        if (inFan(run, r)) { front.push({ x, y, customdata: Array(x.length).fill(txt), type: 'scatter', mode: 'lines', line: { color: col, width: 1.2 }, opacity: 0.85, showlegend: false, hovertemplate: tip }); continue; }
+        let g = back.get(col); if (!g) back.set(col, g = { x: [], y: [], customdata: [] });
+        const step = Math.max(1, Math.ceil(x.length / SLIM));
+        for (let i = 0; i < x.length; i += step) { g.x.push(x[i]); g.y.push(y[i]); g.customdata.push(txt); }
+        g.x.push(null); g.y.push(null); g.customdata.push('');
+      }
+      for (const [col, g] of back) data.push({ ...g, type: 'scatter', mode: 'lines', line: { color: col, width: 1 }, opacity: 0.25, showlegend: false, hovertemplate: tip });
+      data.push(...front);
+    }
     extraRes.forEach((r, k) => data.push({ x: V(r).Y[ph.x.idx], y: V(r).Y[ph.y.idx], type: 'scatter', mode: 'lines', name: t('ph_extra'), legendgroup: 'ex', showlegend: k === 0, line: { color: c[4], width: 1.6, dash: 'dash' }, hoverinfo: 'skip' }));
     extraRes.forEach((r) => data.push({ x: [V(r).Y[ph.x.idx][0]], y: [V(r).Y[ph.y.idx][0]], type: 'scatter', mode: 'markers', marker: { color: c[4], size: 7, symbol: 'circle-open', line: { width: 2 } }, showlegend: false, hoverinfo: 'skip' }));
     const col = runs ? swColor(hiOf(run), run.runs.length, tone()) : c[0];
@@ -566,7 +628,7 @@
     if (anim) data.push({ x: X, y: Y, type: 'scatter', mode: 'lines', line: { color: th.muted, width: 1.2 }, opacity: o.full ? 0.5 : 0, showlegend: false, hoverinfo: 'skip' });
     const part = anim ? travelled(V(run.res), ph.x.idx, ph.y.idx, o.trace ? s.t : -1) : { x: X, y: Y, tx: Array.from(run.res.t, (v) => BQ.fmt(v, 3)) };
     drawn.phTrace = data.length;
-    data.push({ x: part.x, y: part.y, type: 'scatter', mode: 'lines', name: esc(t('ph_traj')) + (runs ? ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[hiOf(run)]) : ''), line: { color: col, width: runs ? 3 : 2.4 }, text: part.tx, hovertemplate: 't = %{text} s<br>' + esc(D.dispName(ph.x.name)) + ' = %{x:.4g}<br>' + esc(D.dispName(ph.y.name)) + ' = %{y:.4g}<extra></extra>' });
+    data.push({ x: part.x, y: part.y, type: 'scatter', mode: 'lines', name: esc(t('ph_traj')) + (runs ? ' · ' + swName(run) : ''), line: { color: col, width: runs ? 3 : 2.4 }, text: part.tx, hovertemplate: (hi ? swLines(run, hi) + '<br>' : '') + 't = %{text} s<br>' + esc(D.dispName(ph.x.name)) + ' = %{x:.4g}<br>' + esc(D.dispName(ph.y.name)) + ' = %{y:.4g}<extra></extra>' });
     data.push({ x: [X[0]], y: [Y[0]], type: 'scatter', mode: 'markers', name: 't = 0', marker: { color: th.paper, size: 9, line: { color: col, width: 2.4 } }, hoverinfo: 'skip' });
     if (run.dyn && run.dyn.eq && ix >= 0 && iy >= 0) data.push({ x: [run.dyn.x[ix] * kx], y: [run.dyn.x[iy] * ky], type: 'scatter', mode: 'markers', name: t('ph_eq'), marker: { color: th.fg, size: 10, symbol: 'x-thin', line: { width: 2.4, color: th.fg } }, hovertemplate: esc(t('ph_eq')) + '<br>%{x:.4g} ; %{y:.4g}<extra></extra>' });
     const fr = anim ? phaseFrame(run, th, lay.xaxis.range, lay.yaxis.range, cell) : { shapes: [], annotations: [] };

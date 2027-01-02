@@ -12,7 +12,7 @@
  * the site into a temporary folder (BLOQUITOS_URL to take them elsewhere). */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
-const NEED = ['ranges', 'expr', 'units', 'params', 'weather', 'filesrc', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'reader', 'dims', '../library/std'];
+const NEED = ['ranges', 'expr', 'units', 'params', 'weather', 'filesrc', 'blocks', 'sub', 'eig', 'engine', 'i18n', 'reader', 'dims', 'simrun', '../library/std'];
 const SITE = (process.env.BLOQUITOS_URL || 'https://ferrucci-lab.com/bloquitos/').replace(/\/?$/, '/');
 
 async function appFolder() {
@@ -49,8 +49,14 @@ function check(BQ, text) {
   const F = BQ.sub.flat(m, pm.vals, pm.defs), U = BQ.dims.infer(F, pm);      // the boxes opened: what is simulated
   if (!(m.ui && m.ui.units === false)) for (const w of F.warns.concat(U.warns)) warnings.push(`units, ${label(w.block)}: ${BQ.dims.text(w, 'en')}`);
   // the sweep and the units of the plots: the app says nothing when it cannot follow them, it goes on without
-  const sw = m.sweep;
-  if (sw && sw.on) {
+  if (m.sweep && m.sweep.on && m.sweep.more !== undefined && !(Array.isArray(m.sweep.more) && m.sweep.more.length <= 3)) errors.push('sweep.more must be a list of one to three other parameters, each {"key", "mode", "from", "to", "n"}: a sweep changes four parameters at most');
+  const sws = m.sweep && m.sweep.on ? [m.sweep].concat(Array.isArray(m.sweep.more) ? m.sweep.more.slice(0, 3) : []) : [];
+  if (!BQ.simrun) require(path.join(__dirname, '..', 'js', 'simrun.js'));       // (a test that loads the app its own way)
+  { const n = sws.length ? BQ.simrun.sweepList(m).map((q) => BQ.simrun.sweepValues(q, sws.length).length).reduce((a, b) => a * b, 1) : 0;
+    if (n > BQ.simrun.MAXRUNS) errors.push(`sweep: ${n} simulations (one for each combination of the values), the app makes ${BQ.simrun.MAXRUNS} at most: give fewer values ("n")`);
+    else if (n > BQ.simrun.ASK) warnings.push(`sweep: ${n} simulations (one for each combination of the values): past ${BQ.simrun.ASK} the app waits for the user to press « Simuler »`); }
+  if (new Set(sws.map((q) => (q.box || '') + '/' + q.key)).size < sws.length) errors.push('sweep: the same parameter is given twice');
+  for (const sw of sws) {
     const nums = pm.Ls.filter((L) => L.isNum && !L.errs.length).map((L) => L.name);
     if (!sw.box && !nums.includes(sw.key)) errors.push(`sweep.key "${sw.key == null ? '' : sw.key}" is not a parameter given by a number: ${nums.join(', ') || '—'}`);
     if (sw.mode === 'liste') { if (new Set(String(sw.txt).split(';').map((x) => parseFloat(x.replace(',', '.'))).filter(isFinite)).size < 2) errors.push('sweep.txt must hold two values or more, separated by semicolons: "1; 2; 5"'); }

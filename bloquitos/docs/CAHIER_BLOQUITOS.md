@@ -2346,3 +2346,31 @@ y «verificar que eso no lentifique mucho».
 - **Medido** con el buck de 10 ms y 20 000 puntos, cinco veces cada versión, alternadas: 1,87 s antes y 1,90 s después (mediana).
 - Abierta como archivo (`file://`) no hay worker: ni curvas durante el cálculo ni «Detener», como antes.
 - Pruebas: `tests/simrun.test.js` y `tests/ui.check.js`, parte 8.
+
+## Barrido de hasta cuatro parámetros (2/1/2027)
+
+Franco: «falta algo obvio: que se pueda hacer un multi-sweep»; «4 parámetros máximos, y que aparezcan 4 sliders independientes»; «con dos
+o tres: los sliders en la misma línea; con 4: dos líneas con 2 sliders por línea»; el 8 por defecto «tiene que bajar»; «lo importante es que
+el usuario pase por las curvas y se dé, en el hover, los parámetros de sweep de esa traza»; «avisar si alguien pone 10 pasos y 4 parámetros».
+Uso que imagina: sintonizar un PID por fuerza bruta.
+
+- **Modelo**: `m.sweep` sigue siendo el primer parámetro (con `on`); los demás van en `m.sweep.more` (tres como máximo), cada uno con
+  `key`, `box`, `mode`, `from`, `to`, `n`, `log`, `txt`. Un archivo de antes se lee igual, y una versión vieja de la app ve solo el primero.
+  `simrun.sweepList`, `sweepDrop` (al quitar el primero, el siguiente toma su lugar).
+- **Cantidad de valores**: mientras el usuario no la escriba (`nu`; en un archivo de antes, `n: 8` quiere decir «no escrita»), es 8 con un
+  parámetro, 5 con dos, 3 con tres o cuatro (`simrun.autoN`): 8, 25, 27 y 81 simulaciones. El campo dice «(auto)».
+- **Cálculo**: una simulación por combinación (`p.sims`, con `ix` y `vs`; el primer parámetro cambia más lento; `p.sws`, `p.dims`).
+  Valores de cajas incluidos (Kp, Ki de un PID). `run.grid` son todas; `run.runs`, `run.sw`, `run.hi` siguen existiendo y son las del
+  parámetro «en color» (`run.fan`, `fanOf` en `js/app.js`), con los demás como dicen los deslizadores (`run.his`): lo usa el informe PDF.
+- **Deslizadores** (`#plHl`, `panel.hlInput`): uno por parámetro, hasta tres en una línea y cuatro en dos líneas de dos; sin lugar al lado,
+  el valor va arriba (`tight`). El que se movió último da el color (`S.fan`, etiqueta con fondo violeta).
+- **Curvas**: se dibujan todas. Las del parámetro en color, una por una con el degradado de siempre; las demás detrás, tenues, todas las de
+  un mismo color en una sola traza con huecos (512 trazas hacían cada movimiento de un deslizador de 0,4 s; así, 0,06 s por gráfica) y,
+  pasadas 40, con 160 a 400 puntos cada una (mínimo y máximo de cada tramo). Cada punto lleva el texto de sus parámetros: al pasar por
+  una curva se leen; un clic la destaca (`app.setCombo`).
+- **Muchas simulaciones**: pasadas 100 (`simrun.ASK`) no se lanzan solas: la franja y la tarjeta dicen «6 × 3 × 3 × 3 = 162 simulaciones»,
+  con el tiempo estimado cuando se conoce (`simjob.per`), y esperan «Simular». Más de 512 (256 con puntero táctil, `simrun.MAXRUNS`) se
+  rechazan: medido, 512 corridas de 7 señales ocupan unos 260 MB en la página.
+- **CSV y unditas**: todas las combinaciones, un objeto por cada una, «k = 10 N/m, c = 1 N·s/m» (`csv.combos`). **Informe PDF**: las curvas
+  del parámetro en color, y debajo de la leyenda «con k = 45 N/m, m = 2,25 kg».
+- Pruebas: `tests/simrun.test.js`, `tests/csv.test.js`, `tests/ui.check.js` (parte 2).

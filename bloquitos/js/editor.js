@@ -81,9 +81,11 @@
     if (b.type === 'gain' && !BQ.blocks.isNum(b.p.k)) {
       let v = num(b.p.k), rng = '';
       if (!v) return '';
-      if (run.sw && run.runs) {
-        const xs = run.runs.map((q) => { const r = BQ.params.evalExpr(b.p.k, q.vals); return r.err || r.v.m ? NaN : r.v.s; });
-        if (Math.abs(xs[0] - xs[xs.length - 1]) > 1e-12 * Math.abs(xs[0])) { v = { s: xs[S().hi], d: v.d }; rng = ` (${BQ.fmt(xs[0])} … ${BQ.fmt(xs[xs.length - 1])})`; }
+      if (run.sw && run.grid) {
+        const ev = (q) => { const r = BQ.params.evalExpr(b.p.k, q.vals); return r.err || r.v.m ? NaN : r.v.s; }, xs = run.grid.map(ev), at = run.runs[run.hi] ? ev(run.runs[run.hi]) : NaN;
+        let a = xs[0], z = xs[xs.length - 1];
+        if (run.sws.length > 1) { a = Math.min(...xs); z = Math.max(...xs); }
+        if (Math.abs(a - z) > 1e-12 * Math.abs(a)) { v = { s: at, d: v.d }; rng = ` (${BQ.fmt(a)} … ${BQ.fmt(z)})`; }
       }
       const u = BQ.units.dimStr(v.d);
       return '= ' + BQ.fmt(v.s) + (u ? ' ' + u : '') + rng;
@@ -178,7 +180,7 @@
     const shown = A.shown(), sigIdx = new Map();
     if (shown && shown.sys) for (const q of A.locSignals()) if (!q.hidden) sigIdx.set(q.block + ':' + q.k, q.idx);
     const swBlocks = new Set();
-    if (run && run.sw) for (const b of m.blocks) { if (b.type === 'sub' && (run.sw.box + '/').startsWith(A.gid(b.id) + '/')) swBlocks.add(b.id); for (const k in b.p) if (typeof b.p[k] === 'string' && A.swept(b.p[k])) swBlocks.add(b.id); }
+    if (run && run.sw) for (const b of m.blocks) { if (b.type === 'sub' && run.sws.some((w) => (w.box + '/').startsWith(A.gid(b.id) + '/'))) swBlocks.add(b.id); for (const k in b.p) if (typeof b.p[k] === 'string' && A.swept(b.p[k])) swBlocks.add(b.id); }
     // an algebraic loop is shown whole, in orange: its blocks and the wires that close it
     const loopB = new Set(), loopW = new Set();
     if (A.loopsShown()) { const Ls = A.loops(); for (const L of Ls.open.concat(Ls.solved)) { for (const id of L.blocks) loopB.add(id); for (const w of L.wires) loopW.add(w.to[0] + ':' + w.to[1]); } }
@@ -295,7 +297,8 @@
     else if (res && unstable(res)) { cls = 'warn'; txt = t('st_unstable'); }
     else if (res && res.stopped && res.stopped.why) { cls = 'warn'; txt = t('st_resets', BQ.fmt(res.stopped.t, 3), A.stopName(res.stopped)); }
     else if (says) { cls = says.kind === 'busy' ? 'busy' : 'warn'; txt = says.text; }
-    else if (run.sw) txt = t('st_sweep', run.sw.vs.length);
+    else if (run.over) { cls = 'warn'; txt = BQ.panel.swCount(run) + ' — ' + t('sw_over', BQ.fmtC(BQ.simrun.MAXRUNS)); }
+    else if (run.sw) txt = t('st_sweep', run.dims.length > 1 ? run.dims.join(' × ') + ' = ' + run.count : run.count);
     else if (res && res.stopped) txt = t('st_stopped', BQ.fmt(res.stopped.t, 4));
     // units that do not agree: said, in yellow — the simulation runs all the same
     const uw = run.units ? run.units.warns : [];

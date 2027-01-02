@@ -5,7 +5,7 @@ physiques» (L2 SPI, UPF). La misma app en teléfono, tableta y computadora, sin
 https://ferrucci-lab.com/bloquitos/
 
 Se arma un esquema con la paleta, se definen los parámetros con nombre y unidad, y la simulación se rehace
-sola con cada cambio (si tarda mucho, con el botón «Simular»): curvas en el tiempo, plano de fase animado, barrido de un parámetro.
+sola con cada cambio (si tarda mucho, con el botón «Simular»): curvas en el tiempo, plano de fase animado, barrido de hasta cuatro parámetros.
 
 - Especificación y estado de la v1: [`docs/CAHIER_BLOQUITOS.md`](docs/CAHIER_BLOQUITOS.md) (el §16 dice qué
   está hecho, qué falta y qué cambió). Los mockups aprobados están en `docs/`.
@@ -48,7 +48,7 @@ los tests.
 | `js/paper.js` | El informe como trabajo para entregar: ventana con tres casillas (título y nombres, respuestas y notas, varios esquemas) y editor de las respuestas, con títulos, recuadros de color y ecuaciones en el texto o centradas (botones con casillas, o LaTeX; `js/vendor/mathlive`, licencia MIT, cargado al abrir el editor). Se guarda en el esquema (`model.paper`), nunca en el enlace ni en el QR |
 | `js/share-export.js` | Copia del módulo común del sitio: en teléfono y tableta, el PDF va al menú de compartir |
 | `js/tabstore.js` | Esquemas guardados en el navegador con varias páginas de la app abiertas: cada una agrega los suyos sin borrar los de las otras |
-| `js/csv.js` | Curvas en CSV; con un barrido, todas las corridas, un objeto de unditas por valor (`k = 10 N/m.x [m]`) |
+| `js/csv.js` | Curvas en CSV; con un barrido, todas las corridas, un objeto de unditas por valor (`k = 10 N/m.x [m]`) o por combinación de valores |
 | `js/unditas.js` | «Ouvrir dans unditas»: ese mismo CSV pasa a una pestaña de unditas.com con `postMessage`, sin descarga ni servidor; si falla, ofrece el CSV |
 | `js/demo.js` | Guía animada: la app real en un marco (`?demo=1`), manejada por un guion, con subtítulos y voz grabada (`audio/demo/`); primera visita, menú, `?tour=1` |
 | `js/textnote.js`, `css/textnote.css` | Bloque Texto: la tarjeta, su Markdown con ecuaciones KaTeX, el formulario y sus textos. **El mismo archivo que en `circuit-simulator/`**: se cambia en una app y se copia a la otra (`tests/textnote.test.js` falla si difieren) |

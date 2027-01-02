@@ -19,6 +19,12 @@ const sweep = (id, key, vs, tEnd) => {
   const o = { signals: [{ name: 'x', unit: 'm', idx: 0 }, { name: 'Gain', unit: '', idx: 1 }, { name: 'Gain', unit: '', idx: 2 }], res: { t: [0, 0.1], Y: [[1, 2.5], [3, 4], [5, NaN]] } }, r = read(CSV.text(o));
   ok('one run: t, then one column per signal; two blocks without a name are told apart', JSON.stringify(r) === JSON.stringify({ head: ['t [s]', 'x [m]', 'Gain', 'Gain_2'], rows: [['0', '1', '3', '5'], ['0.1', '2.5', '4', 'NaN']] }), r);
 }
+// ---------------------------------------------------------------- a sweep of several parameters
+{
+  const R = (v) => ({ t: [0, 1], Y: [[v, 2 * v]] }), o = { signals: [{ name: 'x', unit: 'm', idx: 0 }], keys: ['k', 'Tank 1 c'], units: ['N/m', 'N.s/m'], key: 'k', unit: 'N/m', runs: [[10, 0.5], [10, 2.5], [20, 0.5], [20, 2.5]].map((vs, i) => ({ v: vs[0], vs, res: i === 2 ? null : R(i + 1) })) };
+  const r = read(CSV.text(o)), H = r.head.slice(1).map(cut);
+  ok('several parameters: one object for each combination, named by all its values, the signal under it', JSON.stringify(H) === JSON.stringify([['k = 10 N/m, Tank 1 c = 0.5 N·s/m', 'x'], ['k = 10 N/m, Tank 1 c = 2.5 N·s/m', 'x'], ['k = 20 N/m, Tank 1 c = 2.5 N·s/m', 'x']]) && r.rows[1].join() === '1,2,4,8', [H, r.rows]);
+}
 // ---------------------------------------------------------------- sweeps of the examples
 for (const [id, key, vs, tEnd] of [['msd', 'k', [2.5, 10, 20.25], 10], ['rc', 'R', [0.5, 1, 2], 5], ['moteur', 'J', [0.005, 0.01, 0.02], 10], ['tempsmort', 'τ', [0.2, 1, 2], 20], ['thermostat', 'Ta', [-5.5, 0, 5], 10], ['pendule', 'θ0', [10, 90, 170], 5]]) {
   const o = sweep(id, key, vs, tEnd), txt = CSV.text(o), r = read(txt), n = o.signals.length, H = r.head.slice(1).map(cut);
