@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const BQ = root.BQ = root.BQ || {};
-  const G = 20, R = 15;
+  const G = 20, R = 18;
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const SUBD = '₀₁₂₃₄₅₆₇₈₉';
   /** x0 -> x₀, ω0 -> ω₀ (outside the text editor, the final digits of a name are a subscript) */
