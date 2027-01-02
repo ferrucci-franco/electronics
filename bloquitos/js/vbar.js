@@ -8,7 +8,7 @@
 (function (root) {
   'use strict';
   const BQ = root.BQ = root.BQ || {}, $ = (q) => document.querySelector(q);
-  const SEL = '#menu:not(.msheet), #menu.msheet .msbody, #pbody, #mbox, #mbox .eql, #mbox .eqs, #mbox .dlist, #mbox .dc, #mbox .dlines, #mbox .rdlist, #mbox .pp-mid, #mbox .pp-sc, #mbox .sgsc, .pview, .curbox, .q-list, .palmore, .tn-sheet .tn-b';
+  const SEL = '#menu:not(.msheet), #menu.msheet .msbody, .siglist, #pbody, #mbox, #mbox .eql, #mbox .eqs, #mbox .dlist, #mbox .dc, #mbox .dlines, #mbox .rdlist, #mbox .pp-mid, #mbox .pp-sc, #mbox .sgsc, .pview, .curbox, .q-list, .palmore, .tn-sheet .tn-b';
   const bars = new Map();                                      // the place -> its bar
   const px = (v) => v + 'px';
   function drop(el, b) { b.remove(); el.classList.remove('vson'); bars.delete(el); }

@@ -2201,3 +2201,15 @@ gráficas, entre «Agrandar» y la cruz. Las propiedades se quedan con el esquem
   (Window Management API), que no se pide: se arrastra.
 - Corregido de paso: una gráfica agregada con las otras ampliadas mostraba todo el tiempo, y sus números parecían ser los de las otras.
 - Pruebas: `tests/ui.check.js`, parte 6, solo en Chromium.
+
+## La lista «+ señal» de las gráficas (1/1/2027)
+
+Franco: «falta un buscador de señales ahí mismo. y no entiendo el orden que le das a las señales» (era el de creación de los bloques).
+
+- **Orden** (`plots.sigGroups`): primero las trazadas, en el orden de sus curvas; después las demás por nombre (sin distinguir
+  mayúsculas ni acentos, x2 antes que x10), las de la página primero y luego las de cada subsistema juntas, bajo el nombre de su caja.
+  Los dos ejes del plano de fase también van por nombre.
+- **Buscador** arriba, fijo: cada palabra escrita debe estar en el nombre (con el de su caja); `vr1` encuentra `V_R1`. Flechas y Enter
+  marcan sin soltar el teclado. En un teléfono el teclado no se abre solo.
+- La lista queda abierta al marcar varias y ninguna línea cambia de lugar: el orden es el del momento en que se abrió.
+- Pruebas: `tests/ui.check.js`, parte 7.

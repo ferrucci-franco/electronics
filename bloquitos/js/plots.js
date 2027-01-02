@@ -149,7 +149,7 @@
       if (el.id === 'plT') { stop(); setT(+el.value / 1000 * tEnd()); }
       else if (el.dataset.hl) { app().setHighlight(+el.value); }
     });
-    $('#menu').addEventListener('click', (e) => { const el = e.target.closest('[data-sig]'); if (el) { plots.addSignal(el.dataset.sig); sigMenu(null); } const u = e.target.closest('[data-pu]'); if (u) plots.setUnit($('#menu').dataset.pkey, u.dataset.pu); else if (e.target.closest('#puOk')) plots.setUnit($('#menu').dataset.pkey, $('#puIn').value.trim()); });
+    $('#menu').addEventListener('click', (e) => { const el = e.target.closest('[data-sig]'); if (el) { plots.addSignal(el.dataset.sig); } const u = e.target.closest('[data-pu]'); if (u) plots.setUnit($('#menu').dataset.pkey, u.dataset.pu); else if (e.target.closest('#puOk')) plots.setUnit($('#menu').dataset.pkey, $('#puIn').value.trim()); });
     $('#menu').addEventListener('keydown', (e) => { if (e.target.id === 'puIn' && e.key === 'Enter') { e.preventDefault(); plots.setUnit($('#menu').dataset.pkey, e.target.value.trim()); } });
     // a click in the phase plane starts a trajectory from that point
     let down = null, clickT = 0;
@@ -190,17 +190,68 @@
     el.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - el.offsetHeight - 8)) + 'px';
     el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';
   }
+  /** By name, as a dictionary does: accents and capitals do not count, and x2 comes before x10. */
+  const byName = (a, b) => D.dispName(a.name).localeCompare(D.dispName(b.name), BQ.lang, { numeric: true, sensitivity: 'base' });
+  /** The signals in the order of the list (Franco, 1/1/2027: « no entiendo el orden que le das a las señales » — it was
+   *  the one in which the blocks had been created): those plotted, as their curves are; then the others by name, those of
+   *  the page first, then those of each box together. [{ head, mark, L: [signal] }] */
+  plots.sigGroups = () => {
+    const on = plots.sigList(), has = new Set(on.map((s) => s.key)), rest = sigs().filter((s) => s.name && !has.has(s.key)).sort(byName);
+    const boxes = [...new Set(rest.map((s) => s.box))].filter(Boolean).sort((a, b) => byName({ name: a }, { name: b })), out = [];
+    if (on.length) out.push({ head: esc(t('pl_signals')), L: on });
+    const page = rest.filter((s) => !s.box);
+    if (page.length) out.push({ head: esc(t('pl_others')), L: page });
+    for (const x of boxes) out.push({ head: esc(x.replace(/ · $/, '')), name: true, L: rest.filter((s) => s.box === x).map((s) => Object.assign({}, s, { short: s.name.slice(x.length) })) });
+    return out;
+  };
+  /** Does a signal answer what is typed? Every word, anywhere in its name (with that of its box); V_R1 answers « vr1 » too. */
+  const answers = (s, q) => { const N = BQ.search.norm, n = N(s.name) + ' ' + N(D.dispName(s.name)) + ' ' + N(s.name).replace(/[_{}]/g, ''); return N(q).split(' ').every((w) => n.includes(w)); };
+  const sigOpen = () => { const el = $('#menu'); return !el.hidden && !!el.querySelector('.siglist'); };
+  /** The list: a field to look for a signal, and the signals. It stays open while several are ticked, and no line changes
+   *  place meanwhile: the order is the one of the moment it was opened. */
   function sigMenu(anchor) {
-    const el = $('#menu'), cur = new Set(plots.sigList().map((s) => s.key)), A = app();
-    const sig = sigs().filter((s) => s.name);
-    el.innerHTML = `<div class="mh">${esc(t('pl_signals'))}</div>` + (sig.length ? sig.map((s) => `<button data-sig="${esc(s.key)}" class="${cur.has(s.key) ? 'on' : ''}">${cur.has(s.key) ? '☑' : '☐'} <span>${label(s)}</span>${s.hidden ? ' <i class="muted">(' + esc(t('pl_state')) + ')</i>' : ''}</button>`).join('') : `<div class="mh">${esc(t('pl_nosignal'))}</div>`);
-    if (anchor) {
-      el.classList.remove('msheet'); el.style.transform = '';             // (never the sheet of the main menu of a phone)
-      el.hidden = false; el.dataset.kind = 'sigs';
-      const r = anchor.getBoundingClientRect();
-      el.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - el.offsetHeight - 8)) + 'px';
+    const el = $('#menu');
+    if (sigOpen()) { el.hidden = true; return; }
+    const G = plots.sigGroups(), row = (s) => `<button data-sig="${esc(s.key)}" role="checkbox"><i class="ck" aria-hidden="true"></i> <span>${label(s.short ? Object.assign({}, s, { name: s.short }) : s)}</span>${s.hidden ? ' <i class="muted">(' + esc(t('pl_state')) + ')</i>' : ''}</button>`;
+    el.innerHTML = !G.length ? `<div class="mh">${esc(t('pl_nosignal'))}</div>`
+      : `<div class="q-top sigq"><svg class="lico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input type="search" id="sigQ" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(t('pl_find'))}" aria-label="${esc(t('pl_find'))}"></div>`
+      + `<div class="siglist">${G.map((g) => `<section><div class="mh${g.name ? ' sigbox' : ''}">${g.head}</div>${g.L.map(row).join('')}</section>`).join('')}<p class="signone" hidden></p></div>`;
+    el.classList.remove('msheet', 'tabm', 'toolm'); el.style.transform = '';             // (never the sheet of the main menu of a phone)
+    el.hidden = false; el.dataset.kind = 'sigs';
+    const list = el.querySelector('.siglist'), inp = $('#sigQ'), r = anchor.getBoundingClientRect(), vv = root.visualViewport;
+    // (the keyboard of a phone takes half of the screen: the list fits in what is left)
+    const place = () => {
+      const H = Math.min(window.innerHeight, vv ? vv.height : Infinity);
+      if (list) list.style.maxHeight = Math.max(90, Math.min(window.innerHeight - 70, H - 16) - el.querySelector('.sigq').offsetHeight - 14) + 'px';
+      el.style.top = Math.max(8, Math.min(r.bottom + 6, H - el.offsetHeight - 8)) + 'px';
       el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';
-    }
+    };
+    if (!list) { place(); return; }
+    sigMarks(); place(); if (BQ.vbar) BQ.vbar.sync();
+    list.style.minWidth = list.offsetWidth + 'px'; place();                 // (as wide whatever is typed)
+    const rows = [...list.querySelectorAll('[data-sig]')], by = new Map(G.flatMap((g) => g.L).map((s) => [s.key, s])), none = list.querySelector('.signone');
+    const shown = () => rows.filter((b) => !b.hidden), cur = (b) => { rows.forEach((x) => x.classList.toggle('cur', x === b)); if (b) b.scrollIntoView({ block: 'nearest' }); };
+    inp.addEventListener('input', () => {
+      const q = inp.value.trim();
+      for (const b of rows) b.hidden = !!q && !answers(by.get(b.dataset.sig), q);
+      for (const sec of list.querySelectorAll('section')) sec.hidden = !sec.querySelector('[data-sig]:not([hidden])');
+      none.hidden = shown().length > 0; none.textContent = t('pl_nofind', q);
+      list.scrollTop = 0; cur(q ? shown()[0] : null);
+    });
+    inp.addEventListener('keydown', (e) => {
+      const L = shown(), i = L.findIndex((b) => b.classList.contains('cur'));
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (L.length) cur(L[i < 0 ? (e.key === 'ArrowDown' ? 0 : L.length - 1) : (i + (e.key === 'ArrowDown' ? 1 : L.length - 1)) % L.length]); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (i >= 0) { plots.addSignal(L[i].dataset.sig); inp.select(); } }
+    });
+    list.addEventListener('mousedown', (e) => { if (e.target.closest('[data-sig]')) e.preventDefault(); });     // (the field keeps the keyboard)
+    if (vv) { const f = () => { if (!list.isConnected || el.hidden) vv.removeEventListener('resize', f); else place(); }; vv.addEventListener('resize', f); }
+    if (root.matchMedia('(pointer:fine)').matches) inp.focus({ preventScroll: true });       // (on a phone the keyboard would hide the list)
+  }
+  /** What is ticked in the list, when it is open: it follows the curves, whatever changed them (a click, an undo). */
+  function sigMarks() {
+    if (!sigOpen()) return;
+    const on = new Set(plots.sigList().map((s) => s.key));
+    for (const b of $('#menu').querySelectorAll('[data-sig]')) { const v = on.has(b.dataset.sig); b.classList.toggle('on', v); b.setAttribute('aria-checked', v); b.querySelector('.ck').textContent = v ? '☑' : '☐'; }
   }
   const tEnd = () => { const r = app().shown(); return r ? r.opt.tEnd : 10; };
   function renderBars(run) {
@@ -210,13 +261,14 @@
     if (run && run.sys) {
       if (tb === 'time') h = plots.sigList().map((q) => `<span class="chip"><i style="background:${q.color}"></i>${q.unit ? `<button class="cunit${q.pu ? ' on' : ''}" data-punit="${esc(q.key)}" title="${esc(t('pu_title'))}">${label(q)}</button>` : `<span>${label(q)}</span>`}<button data-rmsig="${esc(q.key)}" aria-label="${esc(t('pl_remove'))}">✕</button></span>`).join('') + `<button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button>`;
       else if (tb === 'phase') {
-        const ph = phaseSigs(run), opt = (sel) => ph.all.filter((q) => q.name).map((q) => `<option value="${esc(q.key)}"${sel && sel.key === q.key ? ' selected' : ''}>${esc(labelText(q))}</option>`).join('');
+        const ph = phaseSigs(run), opt = (sel) => ph.all.filter((q) => q.name).sort((a, b) => (a.box ? 1 : 0) - (b.box ? 1 : 0) || byName(a, b)).map((q) => `<option value="${esc(q.key)}"${sel && sel.key === q.key ? ' selected' : ''}>${esc(labelText(q))}</option>`).join('');
         h = `<label class="axl">x <select data-axis="x">${opt(ph.x)}</select></label><label class="axl">y <select data-axis="y">${opt(ph.y)}</select></label>`
           + (drawn.fieldPossible ? `<button class="chip${s.noField ? '' : ' on'}" data-pact="field">${esc(t('ph_field'))}</button>` : '')
           + (extra.length ? `<button class="chip" data-pact="clearextra">✕ ${esc(t('ph_clear'))}</button>` : '');
       }
     }
     $('#pChips').innerHTML = h;
+    sigMarks();
     $('#curBtn').hidden = !(run && run.res && run.sys && tb === 'time');
     renderPlayer();
   }

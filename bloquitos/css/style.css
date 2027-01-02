@@ -890,6 +890,15 @@ body.cur-dragging, body.cur-dragging *{cursor:ew-resize !important}
 .menu .mrow{display:flex; gap:4px; padding:4px}
 .menu .mrow button{flex:1 1 0; text-align:center; border:1px solid var(--line)}
 .menu .mrow button.on{background:var(--fill); color:var(--fill-fg)}
+/* the signals of a plot: a field to look for one, and the list, which alone scrolls */
+.menu .sigq{flex:none; margin:-5px -5px 0; padding:3px 12px}
+.menu .siglist{flex:0 1 auto; overflow-y:auto; margin:0 -5px -5px; padding:3px 5px 5px}
+.menu .siglist button{display:block; width:100%} .menu .siglist button[hidden]{display:none} .menu .siglist .ck{font-style:normal}
+.menu .siglist button.cur{background:var(--accent-soft)}
+.menu .siglist section:not([hidden]) ~ section:not([hidden]){margin-top:5px; padding-top:5px; border-top:1px solid var(--line)}
+.menu .mh.sigbox{text-transform:none; letter-spacing:0; font-size:13px}
+.menu .signone{margin:0; padding:10px 12px; color:var(--muted)}
+@media (pointer:coarse){ .menu .sigq input{font-size:16px} .menu .siglist button{min-height:44px} }
 /* The menu on a phone: a sheet from the bottom (js/app.js, menuSheet) */
 .menuback{display:none; position:fixed; inset:0; z-index:29; background:rgba(15,23,42,.36); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px)}
 html.dark .menuback{background:rgba(2,4,10,.55)}

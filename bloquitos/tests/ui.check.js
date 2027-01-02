@@ -291,6 +291,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   for (let i = 0; i < n0; i++) { await pg.click('#pChips [data-rmsig]'); await wait(150); }
   ok('every curve closed: none is left, and a note says so', n0 > 0 && await nsig() === 0 && await ev(() => !document.getElementById('pNote').hidden && document.getElementById('pvTime').hidden), n0);
   await pg.click('#pNote [data-addsig]'); await wait(120); await pg.click('#menu [data-sig]'); await wait(250);
+  ok('the list of signals stays open once one is ticked', await ev(() => !document.getElementById('menu').hidden && document.querySelectorAll('#menu [data-sig].on').length === 1)); await pg.keyboard.press('Escape');
   ok('a signal chosen from the note is plotted', await nsig() === 1 && await ev(() => !document.getElementById('pvTime').hidden));
   await pg.click('#layCtl [data-lay=panel]'); await wait(150);
   ok('panel put away with its button of the header', await ev(() => document.getElementById('panel').offsetWidth === 0));
@@ -2069,6 +2070,25 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   }
   }
   if (part(7)) {   // ======== part 7 of 9
+  // ---- the list of the signals of the plots: its order, its field (js/plots.js, sigMenu)
+  {
+    const cs = await browser.newContext({ viewport: { width: 1440, height: 800 }, serviceWorkers: 'block' }), ps = await cs.newPage(), es = [];
+    ps.on('pageerror', (e) => es.push(e.message)); await ps.route(/gc\.zgo\.at|goatcounter/, (r) => r.abort());
+    await ps.addInitScript(() => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });
+    await ps.goto(URL + '?ex=cascade&lang=es'); await ps.waitForTimeout(800);
+    const list = () => ps.evaluate(() => [...document.querySelectorAll('#menu section')].filter((e) => e.offsetParent).map((e) => e.querySelector('.mh').textContent + ': ' + [...e.querySelectorAll('[data-sig] span')].filter((b) => b.offsetParent).map((b) => b.textContent.replace(/ \[.*/, '')).join(', ')).join(' | '));
+    const on = () => ps.locator('#menu [data-sig].on').count(), nap = () => ps.waitForTimeout(200);
+    await ps.click('[data-addsig]'); await nap(); const l0 = await list();
+    ok('signals: those plotted first, then the others by name, those of a box together', l0 === 'Señales trazadas: Tanque 1 · h, Tanque 2 · h, Tanque 3 · h | Otras señales: qe | Tanque 1: Ganancia, qs, Sumador | Tanque 2: Ganancia, qs, Sumador | Tanque 3: Ganancia, q1, q2, qs, Sumador', l0);
+    await ps.click('#menu [data-sig]:not(.on)'); await nap(); ok('signals: one ticked, the list stays open and no line moves', await on() === 4 && await list() === l0, await list());
+    await ps.keyboard.press('Control+z'); await nap(); ok('signals: undone, its mark goes', await on() === 3);
+    await ps.keyboard.type('tanque 2 SUM'); await nap(); const l1 = await list(); await ps.keyboard.press('Enter'); await nap();
+    ok('signals: the field has the keyboard; every word counts; Enter ticks', l1 === 'Tanque 2: Sumador' && await on() === 4, l1);
+    await ps.fill('#sigQ', 'zzz'); await nap(); ok('signals: nothing found, it is said', /zzz/.test(await ps.innerText('.signone')));
+    await ps.fill('#sigQ', ''); await nap(); ok('signals: the field emptied, all are back; the bar is there', await list() === l0 && await ps.locator('#menu .vsb').count() === 1);
+    await ps.keyboard.press('Escape'); ok('signals: Escape closes the list', !(await ps.isVisible('#menu')) && !es.length, es);
+    await cs.close();
+  }
   // ---- subsystems (js/sub.js, js/subui.js): group, enter, link, copy into another tab, open out, a library, an update and the way back
   {
     const cb = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }), pb = await cb.newPage(), eb = [];
