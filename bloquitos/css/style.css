@@ -25,6 +25,17 @@ html.dark{
   --tk-num:#7cc0ff; --tk-name:#e0a3f5; --tk-unit:#5fd3bf; --tk-com:#7f8aa6; --tk-fn:#f0c070; --tk-sec:#cfd8ee;
   --scroll-track:#1a2440; --scroll-thumb:#7f95c2; --shadow:0 10px 30px rgba(0,0,0,.5);
 }
+/* The sepia theme (js/app.js, settingsWindow): a light one (html.light.sepia), on cream paper, brown ink. Each colour
+   that is read on it is a little darker than on white, so that it stands out as much. The same as in the circuit simulator. */
+html.sepia{
+  --ln-cur:rgba(42,95,176,.11); --ln-dep:rgba(190,90,10,.14);
+  --bg:#ede3d0; --panel:#f9f3e6; --card:#fcf7ec; --soft:#f1e8d6; --line:#d8cab0; --grid:#ebe2d0; --fg:#33291c; --muted:#685a45;
+  --wu:#0d7a3b; --mi-e:#0a727c; --accent:#2a5fb0; --accent-soft:#dfe3e6; --sel:#1659c7; --toast:#3b2f20;
+  --canvas:#faf4e7; --dot:#d2c3a5; --sym:#33291c; --wire:#4c3f2d; --blk:#fffbf2;
+  --neg:#b8245a; --ok:#1a7f4b; --warn:#8f5600; --warn-bg:#f8e6bd; --err:#bb2318; --err-bg:#f8dfd3; --sw:#7a26c9; --mark:#c75a00; --loop:#cf5200; --loop-bg:#f9e3c9; --pan:#6b32cf; --if2:#0a6d75; --pin:#136a34; --pin-bg:#dbe9cd; --pout:#a54408; --pout-bg:#f6dcbd; --off:#c2b69f;
+  --tk-num:#0b57ad; --tk-name:#742985; --tk-unit:#0d6a5d; --tk-com:#77694f; --tk-fn:#865000; --tk-sec:#4a3d2c;
+  --scroll-track:#e6dac2; --scroll-thumb:#8d7753; --shadow:0 6px 22px rgba(70,50,20,.18);
+}
 /* The grey dark theme (js/app.js, settingsWindow): the greys and the blue of unditas, src/styles/base.css there.
    The scroll bars are lighter than those of unditas: they must be seen at a glance. */
 html.dark.gray{
@@ -977,10 +988,11 @@ html.dark .modal.blur .mbox{background:var(--raise); border-color:var(--raise-li
 .mhead h2{margin:0; font-size:18px}
 /* the settings: each choice shown by a picture (js/app.js, settingsWindow) */
 .modal.lightback{background:rgba(8,12,24,.3)} .modal.lightback .mbox{width:min(520px, 100%); border:1px solid var(--line)}
-html.gray .modal{background:rgba(0,0,0,.55)} html.dark.gray .modal.blur{background:rgba(0,0,0,.55)} html.gray .modal.lightback{background:rgba(0,0,0,.3)} html.light .modal.lightback{background:rgba(8,12,24,.3)}
+html.gray .modal{background:rgba(0,0,0,.55)} html.dark.gray .modal.blur{background:rgba(0,0,0,.55)} html.gray .modal.lightback{background:rgba(0,0,0,.3)} html.light .modal.lightback{background:rgba(8,12,24,.3)} html.sepia .modal, html.sepia .menuback{background:rgba(50,36,14,.42)} html.sepia .modal.lightback{background:rgba(50,36,14,.28)}
 html.dark .modal.lightback .mbox{background:var(--raise); border-color:var(--raise-line)}
 .setg{margin:0 0 16px} .setg:last-child{margin-bottom:2px} .setg h3{margin:0 0 7px; font-size:14px} .setg p{margin:7px 0 0; font-size:12.5px; line-height:1.4; color:var(--muted)}
 .setopts{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px}
+.setopts.four{grid-template-columns:repeat(4, minmax(0, 1fr))} @media (max-width:520px){ .setopts.four{grid-template-columns:repeat(2, minmax(0, 1fr))} }
 .setopt{display:flex; flex-direction:column; align-items:center; gap:7px; min-width:0; padding:8px 6px; border:2px solid var(--line); border-radius:11px; background:var(--card); font-size:13px; line-height:1.25; text-align:center}
 .setopt:hover{border-color:var(--accent)} .setopt.on{border-color:var(--accent); background:var(--accent-soft); font-weight:700}
 .setpic{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:54px} .setpic > svg{display:block; flex:none; max-width:48%}

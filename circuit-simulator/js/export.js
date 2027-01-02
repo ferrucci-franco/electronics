@@ -97,10 +97,10 @@
       const BQ = root.BQ, tp = (k, p) => app.tp(k, p), $ = (s) => document.querySelector('#mbox ' + s);
       /** The plots shown, drawn in the light colours, on white. */
       function onWhite(f) {
-        const h = document.documentElement, dark = h.classList.contains('dark'), was = h.classList.contains('light');
-        h.classList.remove('dark'); h.classList.add('light');
+        const h = document.documentElement, dark = h.classList.contains('dark'), was = h.classList.contains('light'), sepia = h.classList.contains('sepia');
+        h.classList.remove('dark', 'sepia'); h.classList.add('light');
         DCS.render.readColors(); DCS.render.colors().bg = '#ffffff';
-        try { return f(ui.plotSpecs()); } finally { if (dark) h.classList.add('dark'); if (!was) h.classList.remove('light'); DCS.render.readColors(); ui.sweep.update(false); app.requestRender(); }
+        try { return f(ui.plotSpecs()); } finally { if (dark) h.classList.add('dark'); if (sepia) h.classList.add('sepia'); if (!was) h.classList.remove('light'); DCS.render.readColors(); ui.sweep.update(false); app.requestRender(); }
       }
       /** The picture of the plots shown: « svg » → its text, « png » → a promise of its blob; null without a plot. */
       ui.plotPicture = (kind) => onWhite((P) => (P.length ? (kind === 'svg' ? svg(P) : png(P)) : null));

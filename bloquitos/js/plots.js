@@ -8,12 +8,13 @@
   const app = () => BQ.app, S = () => BQ.app.S, $ = (s) => document.querySelector(s);
   const plots = BQ.plots = {};
   const CFG = { displaylogo: false, displayModeBar: false, responsive: true, scrollZoom: false, doubleClick: false, showTips: false };   // showTips: no « Double-click to zoom back out » notice
-  const COL = { light: ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f'], dark: ['#6ea8fe', '#ff8a80', '#4ade80', '#fbbf24', '#b79cff', '#38d6ee', '#f783ac', '#b5e853'] };
+  // (sepia: darker than on white, so that no curve fades into the cream; the amber is an ochre, far from the red)
+  const COL = { sepia: ['#1f56c9', '#c81e1e', '#04785a', '#a16207', '#6d28d9', '#0b7189', '#ad1457', '#436b0c'], light: ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f'], dark: ['#6ea8fe', '#ff8a80', '#4ade80', '#fbbf24', '#b79cff', '#38d6ee', '#f783ac', '#b5e853'] };
   const SPEEDS = [0.25, 0.5, 1, 2, 4];
   let host, gT = [], gP, piT, piP, raf = 0, drawn = { tab: null }, extra = [], extraRun = null, extraRes = [], lastTick = 0, playT0 = 0, lastSize = '';
 
   const theme = () => { const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim(); return { paper: v('--card') || '#fff', grid: v('--grid') || '#e6ebf3', fg: v('--fg') || '#111', muted: v('--muted') || '#667', dark: document.documentElement.classList.contains('dark') }; };
-  const colors = () => COL[document.documentElement.classList.contains('dark') ? 'dark' : 'light'];
+  const colors = () => { const c = document.documentElement.classList; return COL[c.contains('dark') ? 'dark' : c.contains('sepia') ? 'sepia' : 'light']; };
   const texts = () => ({ fitX: t('fit_x'), fitY: t('fit_y'), fitAll: t('fit_all'), legendShow: t('legend_show'), legendHide: t('legend_hide'), zoomHint: t('zoom_hint') });
   // (markup: <sub> for the index of a name, read by the page and by Plotly alike; the plain text is for an <option>)
   const label = (s) => D.nameHTML(s.name) + (s.unit ? ' [' + esc(s.unit) + ']' : ''), labelText = (s) => D.dispName(s.name) + (s.unit ? ' [' + s.unit + ']' : '');
@@ -403,7 +404,8 @@
   }
   const axTitle = (txt, th) => ({ text: txt, font: { size: 12, color: th.muted }, standoff: 6 });
   const cursor = (tt, th, on) => ({ type: 'line', x0: tt, x1: tt, xref: 'x', yref: 'paper', y0: 0, y1: 1, line: { color: th.fg, width: 1, dash: 'dot' }, opacity: on ? 0.55 : 0 });
-  const swColor = (k, n, dark) => `hsl(${Math.round(215 - 195 * (n > 1 ? k / (n - 1) : 0))}, 78%, ${dark ? 64 : 44}%)`;
+  const tone = () => { const c = document.documentElement.classList; return c.contains('dark') || (c.contains('sepia') && 'sepia'); };
+  const swColor = (k, n, dark) => `hsl(${Math.round(215 - 195 * (n > 1 ? k / (n - 1) : 0))}, 78%, ${dark === true ? 64 : dark === 'sepia' ? 36 : 44}%)`;
   /** Legend in the emptiest corner; the top right one holds the Fit buttons, so it is the last choice. */
   function legend(xr, yr, series, log, th, cell) {
     const top = log ? Math.pow(10, xr[1]) : xr[1];
@@ -470,12 +472,12 @@
           runs.forEach((r, k) => {
             if (r === hi) return;
             const Y = app().view(r.res, true).Y[q.idx]; ext(Y, out && !one);
-            data.push({ ...grp, visible: one ? true : vis, x: X(r.res.t), y: Y, type: 'scatter', mode: 'lines', line: { color: one ? swColor(run.runs.indexOf(r), run.runs.length, dark) : q.color, width: 1.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, opacity: one ? 0.85 : 0.3, showlegend: false, hoverinfo: 'skip' });
+            data.push({ ...grp, visible: one ? true : vis, x: X(r.res.t), y: Y, type: 'scatter', mode: 'lines', line: { color: one ? swColor(run.runs.indexOf(r), run.runs.length, tone()) : q.color, width: 1.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, opacity: one ? 0.85 : 0.3, showlegend: false, hoverinfo: 'skip' });
           });
         }
         const res = app().view(run.res, true), Y = res.Y[q.idx]; ext(Y, out);
         const name = runs && one ? nm + ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[hiOf(run)]) : nm;
-        data.push({ ...grp, meta: q.key, visible: vis, x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(hiOf(run), run.runs.length, dark) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
+        data.push({ ...grp, meta: q.key, visible: vis, x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(hiOf(run), run.runs.length, tone()) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
         if (!off) corner.push(Object.assign(thin(X(res.t), Y, 12), { w: 1 }));
       }
       const last = row || gi === groups.length - 1, yAll = span(lo, hiV, 0.08), yr = isFinite(loIn) ? span(loIn, hiIn, 0.08) : yAll, xr = [0, te * kx];
@@ -555,10 +557,10 @@
     else keepView(gP, lay, { x: xr, y: yr });
     if (possible && !s.noField && !follow) data.push(fieldData(run, ix, iy, lay.xaxis.range, lay.yaxis.range, th, kx, ky));
     const c = colors();
-    if (runs) runs.forEach((r) => { if (r !== hi) data.push({ x: V(r.res).Y[ph.x.idx], y: V(r.res).Y[ph.y.idx], type: 'scatter', mode: 'lines', line: { color: swColor(run.runs.indexOf(r), run.runs.length, dark), width: 1.2 }, opacity: 0.85, showlegend: false, hoverinfo: 'skip' }); });
+    if (runs) runs.forEach((r) => { if (r !== hi) data.push({ x: V(r.res).Y[ph.x.idx], y: V(r.res).Y[ph.y.idx], type: 'scatter', mode: 'lines', line: { color: swColor(run.runs.indexOf(r), run.runs.length, tone()), width: 1.2 }, opacity: 0.85, showlegend: false, hoverinfo: 'skip' }); });
     extraRes.forEach((r, k) => data.push({ x: V(r).Y[ph.x.idx], y: V(r).Y[ph.y.idx], type: 'scatter', mode: 'lines', name: t('ph_extra'), legendgroup: 'ex', showlegend: k === 0, line: { color: c[4], width: 1.6, dash: 'dash' }, hoverinfo: 'skip' }));
     extraRes.forEach((r) => data.push({ x: [V(r).Y[ph.x.idx][0]], y: [V(r).Y[ph.y.idx][0]], type: 'scatter', mode: 'markers', marker: { color: c[4], size: 7, symbol: 'circle-open', line: { width: 2 } }, showlegend: false, hoverinfo: 'skip' }));
-    const col = runs ? swColor(hiOf(run), run.runs.length, dark) : c[0];
+    const col = runs ? swColor(hiOf(run), run.runs.length, tone()) : c[0];
     // animated: the whole trajectory in grey (or not drawn at all: its opacity, so that the axes do not move),
     // and over it, in colour, the part already travelled
     if (anim) data.push({ x: X, y: Y, type: 'scatter', mode: 'lines', line: { color: th.muted, width: 1.2 }, opacity: o.full ? 0.5 : 0, showlegend: false, hoverinfo: 'skip' });

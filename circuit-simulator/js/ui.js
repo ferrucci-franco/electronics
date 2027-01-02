@@ -210,17 +210,18 @@
       if (ui.menu) ui.menu.refresh();
     }
     ui.setLang = setLang;
-    // Light, dark blue or dark grey (the greys of unditas): one choice, as in Bloquitos. The button 🌗 goes from light
-    // to the dark last chosen and back. Kept by the browser: dcs.theme (light, dark) and dcs.dark (blue, gray);
+    // Light, sepia, dark grey (the greys of unditas) or dark blue: one choice, as in Bloquitos. The button 🌗 goes through
+    // the four, and says the name of each. Kept by the browser: dcs.theme (light, dark), dcs.light (white, sepia) and dcs.dark (blue, gray);
     // index.html reads them (with no choice made, the hour decides between light and dark).
-    ui.themeOf = () => { const c = document.documentElement.classList; return !c.contains('dark') ? 'light' : c.contains('gray') ? 'gray' : 'blue'; };
+    const THEMES = ['light', 'sepia', 'gray', 'blue'];
+    ui.themeOf = () => { const c = document.documentElement.classList; return !c.contains('dark') ? (c.contains('sepia') ? 'sepia' : 'light') : c.contains('gray') ? 'gray' : 'blue'; };
     ui.setTheme = function (k) {
-      const c = document.documentElement.classList, dark = k !== 'light';
-      c.toggle('dark', dark); c.toggle('light', !dark); app.LS.set('dcs.theme', dark ? 'dark' : 'light');
-      if (dark) { c.toggle('gray', k === 'gray'); app.LS.set('dcs.dark', k); }
+      const c = document.documentElement.classList, dark = k === 'gray' || k === 'blue';
+      c.toggle('sepia', k === 'sepia'); c.toggle('dark', dark); c.toggle('light', !dark); app.LS.set('dcs.theme', dark ? 'dark' : 'light');
+      if (dark) { c.toggle('gray', k === 'gray'); app.LS.set('dcs.dark', k); } else app.LS.set('dcs.light', k === 'sepia' ? 'sepia' : 'white');
       R.readColors(); drawPalette(); app.requestRender(); ui.update();
     };
-    ui.toggleTheme = () => ui.setTheme(ui.themeOf() !== 'light' ? 'light' : app.LS.get('dcs.dark') === 'gray' ? 'gray' : 'blue');
+    ui.toggleTheme = () => { const k = THEMES[(THEMES.indexOf(ui.themeOf()) + 1) % THEMES.length]; ui.setTheme(k); app.toast(t('set_theme') + ': ' + t('theme_' + k)); };
     $('themeBtn').addEventListener('click', ui.toggleTheme);
     // full screen (button, F11) with an exit pill on the top edge instead of the browser's bar (fullscreen.js);
     // hidden where the page cannot go full screen (iPhone, the guide's demo frame)
@@ -454,14 +455,14 @@
     ui.quiz = DCS.quiz.create(app);
     ui.menu = DCS.menu(app, ui, act);
 
-    /** The theme: three small screens in the colours of each, whatever the one in use. Applied at once, the window stays. */
+    /** The theme: four small screens in the colours of each, whatever the one in use. Applied at once, the window stays. */
     function themeChoice() {
-      const TH = { light: ['#fbfcff', '#ffffff', '#d9e2f1', '#2b3450', '#2f6fde'], blue: ['#0e1321', '#151d30', '#3a4870', '#a9b6d6', '#6d9cff'], gray: ['#1e1e1e', '#2d2d2d', '#5a5a5a', '#b4b4b4', '#1976d2'] };
+      const TH = { light: ['#fbfcff', '#ffffff', '#d9e2f1', '#2b3450', '#2f6fde'], sepia: ['#faf4e7', '#f9f3e6', '#d8cab0', '#4c3f2d', '#2a5fb0'], blue: ['#0e1321', '#151d30', '#3a4870', '#a9b6d6', '#6d9cff'], gray: ['#1e1e1e', '#2d2d2d', '#5a5a5a', '#b4b4b4', '#1976d2'] };
       const scr = ([bg, bar, line, wire, ac]) => `<svg viewBox="0 0 120 54" aria-hidden="true"><rect x="1" y="1" width="118" height="52" rx="6" fill="${bg}" stroke="${line}" stroke-width="1.5"/><path d="M2 14V7a5 5 0 0 1 5-5h106a5 5 0 0 1 5 5v7z" fill="${bar}"/><path d="M2 14h116" stroke="${line}"/><rect x="7" y="5" width="22" height="6" rx="3" fill="${ac}"/><path d="M36 46V22h15l2-4 4 8 4-8 4 8 4-8 2 4h13v24M36 46h48" fill="none" stroke="${wire}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="36" cy="34" r="6" fill="${bg}" stroke="${wire}" stroke-width="1.6"/><path d="M84 46v3M79 49h10" stroke="${wire}" stroke-width="1.6"/></svg>`;
-      const box = el('div', { class: 'setg' }), g = el('div', { class: 'setopts', role: 'radiogroup', 'aria-label': t('set_theme') });
+      const box = el('div', { class: 'setg' }), g = el('div', { class: 'setopts four', role: 'radiogroup', 'aria-label': t('set_theme') });
       box.appendChild(el('h4', null, t('set_theme'))); box.appendChild(g);
       const mark = () => g.querySelectorAll('.setopt').forEach((b) => { const on = b.dataset.theme === ui.themeOf(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-      for (const k of ['light', 'blue', 'gray']) {
+      for (const k of THEMES) {
         const b = el('button', { type: 'button', role: 'radio', class: 'setopt', 'data-theme': k }, scr(TH[k]) + `<span>${t('theme_' + k)}</span>`);
         b.addEventListener('click', () => { ui.setTheme(k); mark(); });
         g.appendChild(b);

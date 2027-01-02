@@ -17,8 +17,9 @@
       try { Object.defineProperty(window, 'localStorage', { value: mem(), configurable: true }); Object.defineProperty(window, 'sessionStorage', { value: mem(), configurable: true }); } catch (e) {}
       th = (/[?&]theme=(dark|light)/.exec(location.search) || [])[1];
       if (/[?&]dark=gray\b/.test(location.search)) h.classList.add('gray');
+      if (th !== 'dark' && /[?&]light=sepia\b/.test(location.search)) h.classList.add('sepia');
     } else {
-      try { th = localStorage.getItem('bq.theme'); if (localStorage.getItem('bq.dark') === 'gray') h.classList.add('gray'); } catch (e) {}
+      try { th = localStorage.getItem('bq.theme'); if (localStorage.getItem('bq.dark') === 'gray') h.classList.add('gray'); if (th !== 'dark' && localStorage.getItem('bq.light') === 'sepia') h.classList.add('sepia'); } catch (e) {}
     }
     if (th !== 'dark' && th !== 'light') th = 'light';
     h.classList.add(th);

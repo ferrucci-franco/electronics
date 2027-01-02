@@ -18,6 +18,7 @@
       window.DCS_DEMO = { lang: q.get('lang') || 'en', sym: q.get('sym') || 'us' };
       h.classList.add(q.get('theme') === 'dark' ? 'dark' : 'light', 'demo');
       if (q.get('dark') === 'gray') h.classList.add('gray');
+      if (q.get('theme') !== 'dark' && q.get('light') === 'sepia') h.classList.add('sepia');
       return;
     }
     // service worker (sw.js): a new version reaches phones at once (each file is checked with the server at
@@ -28,7 +29,7 @@
     var hour = new Date().getHours();
     // the theme chosen (Settings, or 🌗); with no choice made, the hour decides
     var th = null;
-    try { th = localStorage.getItem('dcs.theme'); if (localStorage.getItem('dcs.dark') === 'gray') h.classList.add('gray'); } catch (e) {}
+    try { th = localStorage.getItem('dcs.theme'); if (localStorage.getItem('dcs.dark') === 'gray') h.classList.add('gray'); if (th === 'light' && localStorage.getItem('dcs.light') === 'sepia') h.classList.add('sepia'); } catch (e) {}
     h.classList.add(th === 'light' || th === 'dark' ? th : (hour >= 7 && hour < 18) ? 'light' : 'dark');
     try { localStorage.removeItem('dcs.layout'); localStorage.removeItem('dcs.hidePal'); localStorage.removeItem('dcs.hideSide'); } catch (e) {}
   })();

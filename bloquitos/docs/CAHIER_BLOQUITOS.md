@@ -2121,6 +2121,20 @@ Franco: «poner un Settings, y llevar ahí dentro Block Style»; «el dark mode 
 - **CSS**: lo que se rellena con el color de acento usa `--fill` y `--fill-fg`; `--accent` queda para textos, trazos y bordes. En el claro y el azul son iguales.
 - **Pruebas**: `tests/ui.check.js` (Ajustes); pantalla «window: the settings» de `tests/layout.check.js`.
 
+## Tema sepia y botón que recorre los temas (2/1/2027)
+
+Franco: «qué opinás de un theme sepia, para las dos aplicaciones. además, el boton de theme debería recorrer todos los
+themes». Igual en Bloquitos y en el simulador de circuitos.
+
+- **Sepia**: un tema claro, clases `light sepia` en `<html>`; variables en `html.sepia` (`css/style.css` de cada app).
+  Papel crema, tinta marrón; los colores que se leen sobre la crema son algo más oscuros que sobre blanco. Las curvas
+  tienen su propia serie: `COL.sepia` (`js/plots.js`) y `SLOTS.sepia` (`js/ivplot.js` del simulador).
+- **Botón 🌗**: claro → sepia → oscuro gris → oscuro azul → claro, y muestra un momento el nombre (`app.nextTheme`).
+  «Ajustes» muestra los cuatro en ese mismo orden.
+- **Guardado**: `bq.theme` (light, dark), `bq.light` (white, sepia), `bq.dark` (blue, gray); `dcs.*` en el simulador.
+- El PDF, las imágenes y la hoja de las notas siguen en blanco.
+- Un color nuevo se prueba en los cuatro temas.
+
 ## Menú «Herramientas» (1/1/2027)
 
 Franco, sobre la herramienta de ecuaciones: «es una herramienta muy buena, y está escondida»; propuso un menú

@@ -29,6 +29,23 @@ html.dark{
   --mi-e:#5cc8de; --mi-f:#ff8fab; --pan:#b79bff;
   --shadow:0 10px 30px rgba(0,0,0,.45);
 }
+/* The sepia theme (Settings, js/ui.js): a light one (html.light.sepia), on cream paper, brown ink, as in Bloquitos
+   (html.sepia there). Each colour that is read on it is a little darker than on white, so that it stands out as much. */
+html.sepia{
+  --bg:#ede3d0; --fg:#33291c; --muted:#685a45; --card:#f1e8d6; --border:#d8cab0; --link:#1659c7; --accent:#2a5fb0;
+  --paper:#f9f3e6; --panel:#f9f3e6; --btn:#fcf7ec; --btn-hover:#ebe0ca;
+  --mi-a:#6b32cf; --mi-c:#117a3d; --mi-d:#a15206; --mi-e:#0b6178; --mi-f:#b8245a; --pan:#6b32cf;
+  --scroll-track:#e6dac2; --scroll-thumb:#8d7753;
+  --canvas:#faf4e7; --grid-dot:#d2c3a5; --plot-grid:#e9dfcc; --sym:#33291c; --wire:#4c3f2d; --sel:#1659c7; --hover:#5b86cf;
+  --c-volt:#b52020; --c-cur:#14568f; --c-pabs:#a84505; --c-pgen:#237335; --c-port:#86299c; --c-dot:#d67400;
+  --c-vpos:#c92626; --c-vneg:#1766ad; --c-err:#c42424; --d-hi:#0aa845; --c-don:#1a7f4b; --c-dmid:#9c6700; --c-doff:#b83c09;
+  --tag-bg:#fffbf2; --c-L1:#8c4716; --c-L3:#65717d;
+  --wave-run:#237335; --wave-run-bg:#dfebcf; --wave-stop:#964c00; --wave-stop-bg:#f9e3c3;
+  --selbar-bg:#2a5fb0; --selbar-border:#1f4c92; --selbar-shadow:0 8px 24px rgba(70,50,20,.3);
+  --tour-bezel:#a8946f; --tour-ring:rgba(80,55,20,.2); --tour-halo:rgba(140,105,50,.14);
+  --shadow:0 6px 20px rgba(70,50,20,.17);
+}
+html.sepia .modal-backdrop, html.sepia .dlg-backdrop, html.sepia .menuback, html.sepia #bqModal{background:rgba(50,36,14,.36)}
 /* The grey dark theme (Settings, js/ui.js): the greys and the blue of unditas, as in Bloquitos (html.dark.gray there).
    The scroll bars are lighter than those of unditas: they must be seen at a glance. */
 html.dark.gray{
@@ -562,6 +579,7 @@ html.layout-mobile .field input[type=text], html.layout-mobile .field select{fon
    drop-downs needs (up to about half the window), so that they are not cut short when there is room */
 /* the theme, each choice shown by a picture (the same window as in Bloquitos) */
 .setg h4{margin:0 0 7px; font-size:14px; font-weight:600} .setopts{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px}
+.setopts.four{grid-template-columns:repeat(4, minmax(0, 1fr))} @media (max-width:560px){ .setopts.four{grid-template-columns:repeat(2, minmax(0, 1fr))} }
 .setopt{display:flex; flex-direction:column; align-items:center; gap:7px; min-width:0; padding:8px 6px; border:2px solid var(--border); border-radius:11px; background:var(--btn); color:var(--fg); font:inherit; font-size:13px; line-height:1.25; text-align:center; cursor:pointer}
 .setopt:hover{border-color:var(--accent)} .setopt.on{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 20%, var(--btn)); font-weight:700}
 .setopt svg{display:block; stroke:none; width:100%; max-width:120px; height:54px}
@@ -1641,6 +1659,7 @@ html.layout-mobile .pal-end{padding:0; gap:0}
 @media (min-width:1240px) and (min-height:521px){ html.layout-mobile .app-header > #eqBtn{padding:6px 10px} html.layout-mobile .app-header #eqBtn span{display:inline} }
 /* (the names of the colours and the controls that Bloquitos has) */
 #bqModal.eqt{--line:var(--border); --soft:var(--card); --accent-soft:var(--btn-hover); --ok:#1f9d55; --warn:#8a5300; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --tk-num:#0b63c5; --tk-name:#7c2d92; --tk-unit:#0f7b6c; --tk-com:#6c768b}
+html.sepia #bqModal.eqt{--ok:#1a7f4b; --warn:#8f5600; --warn-bg:#f8e6bd; --err:#bb2318; --err-bg:#f8dfd3; --tk-num:#0b57ad; --tk-name:#742985; --tk-unit:#0d6a5d; --tk-com:#77694f}
 html.dark #bqModal.eqt{--ok:#4ade80; --warn:#fbbf24; --warn-bg:#33270a; --err:#ff7b72; --err-bg:#3a1512; --tk-num:#7cc0ff; --tk-name:#e0a3f5; --tk-unit:#5fd3bf; --tk-com:#8f9ab5}
 .eqt .fld{width:100%; min-width:0; min-height:36px; padding:7px 9px; border:1px solid var(--border); border-radius:8px; background-color:var(--btn); color:var(--fg); font:inherit; -webkit-user-select:text; user-select:text; caret-color:auto}
 .eqt .fld:focus{outline:2px solid var(--accent); outline-offset:-1px; border-color:var(--accent)}

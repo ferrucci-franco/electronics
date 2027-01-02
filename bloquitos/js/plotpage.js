@@ -14,7 +14,7 @@
   // the app runs an older version than the one just published: these files may not fit it. It is told to reload
   if (html.dataset.build && H.dataset.build && html.dataset.build !== H.dataset.build) { home.update.show(html.dataset.build); op.focus(); bye(); return; }
 
-  const look = () => { for (const c of ['dark', 'light', 'gray']) html.classList.toggle(c, H.classList.contains(c)); html.lang = H.lang; };
+  const look = () => { for (const c of ['dark', 'light', 'gray', 'sepia']) html.classList.toggle(c, H.classList.contains(c)); html.lang = H.lang; };
   look(); new MutationObserver(look).observe(H, { attributes: true, attributeFilter: ['class', 'lang'] });
   BQ.plots.init();
   const fs = root.AppFullscreen.install({ button: $('#fsBtn'), texts: () => ({ fullscreen: t('fullscreen') + ' (F)', exitFullscreen: t('exit_fullscreen') + ' (F)', exitPill: t('exit_pill') }) });

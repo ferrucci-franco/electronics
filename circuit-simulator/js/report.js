@@ -346,10 +346,10 @@
   }
   /** The app in its light colours, on white, for the time of a drawing (nothing of it is seen). */
   function onWhite(f) {
-    const h = document.documentElement, dark = h.classList.contains('dark');
-    h.classList.remove('dark'); h.classList.add('light');
+    const h = document.documentElement, dark = h.classList.contains('dark'), sepia = h.classList.contains('sepia');
+    h.classList.remove('dark', 'sepia'); h.classList.add('light');
     DCS.render.readColors(); DCS.render.colors().bg = '#ffffff';
-    try { return f(); } finally { if (dark) { h.classList.remove('light'); h.classList.add('dark'); } DCS.render.readColors(); ui().update(); A().requestRender(); }
+    try { return f(); } finally { if (dark) { h.classList.remove('light'); h.classList.add('dark'); } if (sepia) h.classList.add('sepia'); DCS.render.readColors(); ui().update(); A().requestRender(); }
   }
   /** A circuit that lives in time: the page of the oscilloscope is computed to its end, so that the curves are whole.
    *  The instant shown does not move (one that has just been shown, at t = 0, goes to the end of the page). */

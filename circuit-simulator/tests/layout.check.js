@@ -278,10 +278,10 @@ const SCREENS = [
       if (!await open() || await pg.evaluate(() => document.documentElement.lang) === lang) throw new Error('the language changes with the sheet left open');
       if (!await pg.evaluate(() => /^(Exemples|Ejemplos)$/.test(document.querySelector('#mainMenu [data-act=examples] .ml').textContent.trim()))) throw new Error('the tiles are not rewritten in the language chosen');
       await tap('#mainMenu [data-lang=' + lang + ']');
-      const dark = await pg.evaluate(() => document.documentElement.classList.contains('dark'));
+      const theme = () => pg.evaluate(() => DCS.app.ui.themeOf()), was = await theme();
       await tap('#mainMenu [data-act=theme]');
-      if (!await open() || await pg.evaluate(() => document.documentElement.classList.contains('dark')) === dark) throw new Error('the theme changes with the sheet left open');
-      await tap('#mainMenu [data-act=theme]');
+      if (!await open() || await theme() === was) throw new Error('the theme changes with the sheet left open');
+      for (let i = 0; i < 3; i++) await tap('#mainMenu [data-act=theme]');
       await tap('#mainMenu [data-act=closemenu]');
       if (await open()) throw new Error('the cross does not close the sheet');
       await tap('#menuBtn');
@@ -545,15 +545,14 @@ const SCREENS = [
     if (!/^The circuit simulator read the circuit and reports this:\n- R1: the value of R \("abc"\) is not understood/.test(list) || !/has a type that does not exist \("capacitator"\)/.test(list) || list.split('\n- ').length !== 5) throw new Error('« Copy the list for the AI » copies: ' + list);
   }, '#modal', async (pg) => { await aiTabs(pg); }],
   ['settings', async (pg) => { await pg.evaluate(() => DCS.app.ui.menuAct.settings()); }, '#modal'],
-  ['settings: the theme (light, dark blue, dark grey)', async (pg) => {
-    const was = await pg.evaluate(() => [DCS.app.ui.themeOf(), DCS.app.LS.get('dcs.theme'), DCS.app.LS.get('dcs.dark')]);
+  ['settings: the theme (light, sepia, dark grey, dark blue)', async (pg) => {
+    const was = await pg.evaluate(() => [DCS.app.ui.themeOf(), DCS.app.LS.get('dcs.theme'), DCS.app.LS.get('dcs.dark'), DCS.app.LS.get('dcs.light')]);
     await pg.evaluate(() => DCS.app.ui.menuAct.settings());
     const st = () => pg.evaluate(() => [DCS.app.ui.themeOf(), getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim(), [...document.querySelectorAll('#modal .setopt.on')].map((b) => b.dataset.theme).join(), DCS.app.LS.get('dcs.theme'), DCS.app.LS.get('dcs.dark'), document.querySelector('#modal').classList.contains('open')].join(' '));
-    for (const [k, want] of [['blue', 'blue #0e1321 blue dark blue true'], ['gray', 'gray #1e1e1e gray dark gray true']]) { await click(pg, '#modal [data-theme=' + k + ']'); const v = await st(); if (v !== want) throw new Error('theme ' + k + ': ' + v); }
-    await pg.evaluate(() => DCS.app.ui.toggleTheme()); const a = await pg.evaluate(() => DCS.app.ui.themeOf());
-    await pg.evaluate(() => DCS.app.ui.toggleTheme()); const b = await pg.evaluate(() => DCS.app.ui.themeOf());
-    if (a !== 'light' || b !== 'gray') throw new Error('🌗 goes to light and back to the dark chosen: ' + a + ', ' + b);
-    await pg.evaluate(([th, t, d]) => { DCS.app.ui.setTheme(th === 'light' ? 'blue' : th); DCS.app.ui.setTheme(th); for (const [k, v] of [['dcs.theme', t], ['dcs.dark', d]]) if (v == null) { try { localStorage.removeItem(k); } catch (e) { /* */ } } else DCS.app.LS.set(k, v); }, was);
+    for (const [k, want] of [['blue', 'blue #0e1321 blue dark blue true'], ['gray', 'gray #1e1e1e gray dark gray true'], ['sepia', 'sepia #faf4e7 sepia light gray true']]) { await click(pg, '#modal [data-theme=' + k + ']'); const v = await st(); if (v !== want) throw new Error('theme ' + k + ': ' + v); }
+    const turn = await pg.evaluate(() => [1, 2, 3, 4].map(() => { DCS.app.ui.toggleTheme(); return DCS.app.ui.themeOf(); }).join());
+    if (turn !== 'gray,blue,light,sepia') throw new Error('🌗 goes through the four themes: ' + turn);
+    await pg.evaluate(([th, t, d, l]) => { DCS.app.ui.setTheme(th === 'light' ? 'blue' : th); DCS.app.ui.setTheme(th); for (const [k, v] of [['dcs.theme', t], ['dcs.dark', d], ['dcs.light', l]]) if (v == null) { try { localStorage.removeItem(k); } catch (e) { /* */ } } else DCS.app.LS.set(k, v); }, was);
   }, '#modal'],
   ['examples', async (pg) => { await pg.evaluate(() => DCS.app.ui.examples()); }, '#modal'],
   // (the examples by topic: every topic has its cards, every example is in a topic; one of them chosen)

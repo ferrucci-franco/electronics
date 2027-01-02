@@ -596,7 +596,7 @@ html.demo .tip{transition:none}`;
   T.loadFrame = function () {
     const m = this.m;
     const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-    const q = `demo&lang=${I.getLang()}&theme=${theme}${document.documentElement.classList.contains('gray') ? '&dark=gray' : ''}&sym=${this.app.settings.style === 'iec' ? 'iec' : 'us'}`;
+    const q = `demo&lang=${I.getLang()}&theme=${theme}${document.documentElement.classList.contains('gray') ? '&dark=gray' : ''}${document.documentElement.classList.contains('sepia') ? '&light=sepia' : ''}&sym=${this.app.settings.style === 'iec' ? 'iec' : 'us'}`;
     const f = this.frame;
     return new Promise((resolve) => {
       const done = () => {

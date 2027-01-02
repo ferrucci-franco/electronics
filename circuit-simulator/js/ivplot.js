@@ -29,9 +29,11 @@
     // (the first ones as far apart as colours get: blue, red, green, violet; then amber, cyan, magenta, brown.
     // Franco, 30/12/2026: « comenzar con colores más distintivos » — there were two greens and an orange beside a red)
     light: ['#2a78d6', '#dc3b3b', '#12996a', '#8a4fd6', '#d97a00', '#0891b2', '#d0409a', '#8a5a2b'],
+    // (on the cream of the sepia theme: darker than on white)
+    sepia: ['#1f63bd', '#c42a2a', '#0b7a53', '#7a3fc7', '#a85c00', '#0b7189', '#b02d86', '#74491f'],
     dark: ['#4a93ee', '#f06a66', '#22b37d', '#a98bfa', '#e09a1a', '#2cc3dd', '#e86bb8', '#c08a55']
   };
-  const slot = (k) => SLOTS[document.documentElement.classList.contains('dark') ? 'dark' : 'light'][k % 8];
+  const slot = (k) => { const c = document.documentElement.classList; return SLOTS[c.contains('dark') ? 'dark' : c.contains('sepia') ? 'sepia' : 'light'][k % 8]; };
 
   /* Curve tracer: the elements, seen between nodes a and b, are driven by a swept voltage source in series
    * with a resistance Rs matched to the plot window, so any monotone characteristic (vertical and horizontal

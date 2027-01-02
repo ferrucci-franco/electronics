@@ -745,7 +745,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       { const v = await m(); ok('phone menu: the cross closes it, and the page is no longer dimmed', !v.open && !v.back, v); }
       await open(); await pm.tap('#menu [data-act=settings]'); await pm.waitForTimeout(250);
       { const v = await pm.evaluate(() => { const b = document.getElementById('mbox').getBoundingClientRect(), o = [...document.querySelectorAll('#mbox .setopt')].map((e) => { const r = e.getBoundingClientRect(), l = e.lastElementChild; return r.width >= 40 && r.height >= 40 && r.left >= b.left && r.right <= b.right && l.scrollWidth <= l.clientWidth + 1; }); return { menu: document.getElementById('menu').hidden, n: o.length, ok: o.every(Boolean), in: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }; });
-        ok('phone: the settings open from the menu, six choices a finger can press, no word cut', v.menu && v.n === 6 && v.ok && v.in, v); }
+        ok('phone: the settings open from the menu, seven choices a finger can press, no word cut', v.menu && v.n === 7 && v.ok && v.in, v); }
       await pm.evaluate(() => BQ.app.closeModal());
       await open(); await pm.touchscreen.tap(195, 30); await pm.waitForTimeout(300);
       { const v = await m(); ok('phone menu: a tap beside it closes it — and does nothing else to the diagram', !v.open && !v.back && await pm.evaluate(() => JSON.stringify([BQ.app.S.model.blocks.length, BQ.app.S.sel])) === before && await pm.evaluate(() => document.getElementById('modal').hidden), v); }
@@ -2976,7 +2976,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('#menu [data-act="examples"]'); await wait(300);
   ok('an action (here the examples) closes it', await ev(() => document.querySelector('#menu').hidden));
   await ev(() => { BQ.app.closeModal(); BQ.app.setLang('fr'); BQ.app.setPlayer(false); BQ.app.edit('t', (m) => { m.ui.names = true; }); }); await wait(200);
-  // ---- the settings: the style of the blocks, and the theme (light, dark blue, dark grey as in unditas)
+  // ---- the settings: the style of the blocks, and the theme (light, sepia, dark grey as in unditas, dark blue)
   await pg.click('[data-menu=main]'); await wait(200); await pg.click('#menu [data-act="settings"]'); await wait(200);
   const st = () => ev(() => { const c = document.documentElement.classList, v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return { open: !document.querySelector('#modal').hidden, on: [...document.querySelectorAll('#mbox .setopt.on')].map((b) => b.dataset.act + '/' + b.getAttribute('aria-checked')).join(' '), ui: BQ.app.S.model.ui.style, th: BQ.app.themeOf(), cls: c.contains('dark') !== c.contains('light'), bg: getComputedStyle(document.body).backgroundColor, plot: v('--card'), kept: [localStorage.getItem('bq.theme'), localStorage.getItem('bq.dark')].join() }; });
   const s0 = await st(); await pg.click('#mbox [data-act="style:din"]'); await wait(200); const s1 = await st();
@@ -2984,11 +2984,13 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   await pg.click('#mbox [data-act="style:temporel"]'); await wait(150); await pg.click('#mbox [data-act="theme:blue"]'); await wait(200); const s2 = await st();
   await pg.click('#mbox [data-act="theme:gray"]'); await wait(200); const s3 = await st();
   ok('the settings: dark blue (as before) or dark grey (the greys of unditas), kept by the browser', s2.th === 'blue' && s2.bg === 'rgb(11, 14, 21)' && s2.kept === 'dark,blue' && s3.th === 'gray' && s3.cls && s3.bg === 'rgb(30, 30, 30)' && s3.plot === '#2d2d2d' && s3.kept === 'dark,gray' && /theme:gray\/true$/.test(s3.on), [s2, s3]);
-  await pg.goto(URL + '?ex=msd'); await wait(700); const s4 = await st(); await ev(() => BQ.app.action('theme')); const s5 = await st(); await ev(() => BQ.app.action('theme')); const s6 = await st();
-  ok('… found again when the app is opened; the button of the theme goes to light and back to the dark chosen', s4.th === 'gray' && s5.th === 'light' && s5.bg === s0.bg && s6.th === 'gray', [s4, s5, s6]);
+  await pg.goto(URL + '?ex=msd'); await wait(700); const s4 = await st(); const go = async () => { await ev(() => BQ.app.action('theme')); const s = await st(); s.say = await ev(() => document.querySelector('#toast.on').textContent); return s; }; const s5 = [await go(), await go(), await go(), await go()];
+  ok('… found again when the app is opened; the button of the theme goes through the four and says the name of each', s4.th === 'gray' && s5.map((s) => s.th).join() === 'blue,light,sepia,gray' && s5[1].bg === s0.bg && s5[2].cls && s5[2].bg === 'rgb(237, 227, 208)' && /Sépia/.test(s5[2].say) && new Set(s5.map((s) => s.say)).size === 4, [s4, s5]);
+  await ev(() => BQ.app.setTheme('sepia')); await pg.goto(URL + '?ex=msd'); await wait(700); const s6 = await st();
+  ok('… the sepia too is found again', s6.th === 'sepia' && s6.plot === '#fcf7ec' && s6.cls, s6);
   await ev(() => { localStorage.removeItem('bq.dark'); localStorage.setItem('bq.theme', 'dark'); }); await pg.goto(URL + '?ex=msd'); await wait(500);
   ok('… who had the dark theme before the grey one existed keeps the blue', (await st()).th === 'blue');
-  await ev(() => { BQ.app.setTheme('light'); localStorage.removeItem('bq.dark'); });
+  await ev(() => { BQ.app.setTheme('light'); localStorage.removeItem('bq.dark'); localStorage.removeItem('bq.light'); });
   // ---- phone: the plots are found at once (a button on the diagram), and their signals are not behind a scrollbar
   await pg.setViewportSize({ width: 393, height: 760 }); await pg.goto(URL + '?ex=msd'); await wait(900);
   ok('on a phone a button « Plots » stands on the diagram, clear of the status and of the zoom buttons', await ev(() => { const b = document.querySelector('#plotsBtn'), r = b.getBoundingClientRect(), s = document.querySelector('#stat').getBoundingClientRect(), z = document.querySelector('.zoomb').getBoundingClientRect(), c = document.querySelector('.cv').getBoundingClientRect(); const apart = (p, q) => p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top; return !b.hidden && r.width > 60 && r.height >= 32 && r.right <= c.right && r.top >= c.top && /\S/.test(b.textContent) && apart(r, s) && apart(r, z) && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('#plotsBtn') === b; }));

@@ -147,7 +147,7 @@
     dm_w_names: ['Hina et Teva', 'Hina and Teva', 'Hina y Teva'],
     dm_w_h: ['Position finale', 'Final position', 'Posición final'],
     dm_w_p: ['La masse s\'arrête là où le ressort équilibre la force :', 'The mass stops where the spring balances the force:', 'La masa se detiene donde el resorte equilibra la fuerza:'],
-    m_theme: ['Thème clair ou sombre', 'Light or dark theme', 'Tema claro u oscuro'],
+    m_theme: ['Changer de thème', 'Change the theme', 'Cambiar de tema'],
     // the keyboard of the diagram (js/keys.js)
     m_keys: ['Raccourcis clavier', 'Keyboard shortcuts', 'Atajos de teclado'],
     k_note: ['Ces touches agissent quand la souris est sur le schéma. Elles ne font rien pendant que vous écrivez dans un champ, ni sur les tracés ou le panneau.', 'These keys work while the mouse is over the diagram. They do nothing while you type in a field, nor over the plots or the panel.', 'Estas teclas actúan cuando el ratón está sobre el esquema. No hacen nada mientras escribe en un campo, ni sobre los trazados o el panel.'],
@@ -295,6 +295,7 @@
     set_style_note: ['Enregistré avec le schéma.', 'Saved with the diagram.', 'Se guarda con el esquema.'],
     set_theme: ['Thème', 'Theme', 'Tema'],
     theme_light: ['Clair', 'Light', 'Claro'],
+    theme_sepia: ['Sépia', 'Sepia', 'Sepia'],
     theme_blue: ['Sombre bleu', 'Dark blue', 'Oscuro azul'],
     theme_gray: ['Sombre gris', 'Dark grey', 'Oscuro gris'],
     m_style: ['Style des blocs', 'Block style', 'Estilo de los bloques'],

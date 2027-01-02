@@ -1056,27 +1056,30 @@
   // (cls: « blur », what is behind is blurred and not darkened; « sheet », on a phone the window comes up from the bottom)
   app.modal = (html, cls) => { $('#mbox').innerHTML = html; $('#modal').className = 'modal' + (cls ? ' ' + cls : ''); $('#modal').hidden = false; };
   app.closeModal = () => { $('#modal').hidden = true; $('#modal').className = 'modal'; $('#mbox').innerHTML = ''; };
-  /** Light, dark blue or dark grey (the greys of unditas): one choice. The button 🌗 goes from light to the dark last
-   *  chosen and back. Kept by the browser: bq.theme (light, dark) and bq.dark (blue, gray); index.html reads them. */
-  app.themeOf = () => { const c = document.documentElement.classList; return !c.contains('dark') ? 'light' : c.contains('gray') ? 'gray' : 'blue'; };
+  /** Light, sepia, dark grey (the greys of unditas) or dark blue: one choice. The button 🌗 goes through the four, and
+   *  says the name of each. Kept by the browser: bq.theme (light, dark), bq.light (white, sepia), bq.dark (blue, gray);
+   *  index.html reads them. */
+  const THEMES = ['light', 'sepia', 'gray', 'blue'];
+  app.themeOf = () => { const c = document.documentElement.classList; return !c.contains('dark') ? (c.contains('sepia') ? 'sepia' : 'light') : c.contains('gray') ? 'gray' : 'blue'; };
   app.setTheme = (k) => {
-    const c = document.documentElement.classList, dark = k !== 'light';
-    c.toggle('dark', dark); c.toggle('light', !dark); LS.set('bq.theme', dark ? 'dark' : 'light');
-    if (dark) { c.toggle('gray', k === 'gray'); LS.set('bq.dark', k); }
+    const c = document.documentElement.classList, dark = k === 'gray' || k === 'blue';
+    c.toggle('sepia', k === 'sepia'); c.toggle('dark', dark); c.toggle('light', !dark); LS.set('bq.theme', dark ? 'dark' : 'light');
+    if (dark) { c.toggle('gray', k === 'gray'); LS.set('bq.dark', k); } else LS.set('bq.light', k === 'sepia' ? 'sepia' : 'white');
     app.refresh();
   };
+  app.nextTheme = () => { const k = THEMES[(THEMES.indexOf(app.themeOf()) + 1) % THEMES.length]; app.setTheme(k); app.toast(t('set_theme') + ': ' + t('theme_' + k)); };
   /** The settings: the style of the blocks (of the diagram) and the theme (of the app). Each choice is applied at
    *  once, the window stays open. */
   function settingsWindow() {
     const pic = (type, st) => { const b = Object.assign(BQ.blocks.create(type), { x: 0, y: 0, id: 'pal' }), g = BQ.draw.geom(b), sc = Math.min(1, 46 / g.h, 62 / g.w); return `<svg viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * sc}" height="${(g.h + 6) * sc}" class="pblk t-${type}" aria-hidden="true">${BQ.draw.shapeSVG(b, g, st)}${BQ.draw.symbol(b, g, st)}</svg>`; };
     // (a small screen in the colours of each theme, whatever the one in use: its bar, its diagram, a button)
-    const TH = { light: ['#fbfcff', '#ffffff', '#d9e2f1', '#2b3450', '#2f6fde'], blue: ['#0e1321', '#161e33', '#3a4870', '#a9b6d6', '#6d9cff'], gray: ['#1e1e1e', '#2d2d2d', '#5a5a5a', '#b4b4b4', '#1976d2'] };
+    const TH = { light: ['#fbfcff', '#ffffff', '#d9e2f1', '#2b3450', '#2f6fde'], sepia: ['#faf4e7', '#fffbf2', '#d8cab0', '#4c3f2d', '#2a5fb0'], blue: ['#0e1321', '#161e33', '#3a4870', '#a9b6d6', '#6d9cff'], gray: ['#1e1e1e', '#2d2d2d', '#5a5a5a', '#b4b4b4', '#1976d2'] };
     const scr = ([bg, blk, line, wire, ac]) => `<svg viewBox="0 0 120 54" aria-hidden="true"><rect x="1" y="1" width="118" height="52" rx="6" fill="${bg}" stroke="${line}" stroke-width="1.5"/><path d="M2 14V7a5 5 0 0 1 5-5h106a5 5 0 0 1 5 5v7z" fill="${blk}"/><path d="M2 14h116" stroke="${line}"/><rect x="7" y="5" width="22" height="6" rx="3" fill="${ac}"/><path d="M14 34h92" stroke="${wire}" stroke-width="1.8"/><rect x="28" y="24" width="24" height="20" rx="3" fill="${blk}" stroke="${wire}" stroke-width="1.5"/><rect x="68" y="24" width="24" height="20" rx="3" fill="${blk}" stroke="${wire}" stroke-width="1.5"/></svg>`;
     const opt = (act, label, on, p, th) => `<button type="button" role="radio" aria-checked="${on}" class="setopt${on ? ' on' : ''}" data-act="${act}"><span class="setpic${th ? ' th' : ''}">${p}</span><span>${esc(label)}</span></button>`;
-    const group = (title, opts, note) => `<section class="setg"><h3>${esc(title)}</h3><div class="setopts" role="radiogroup" aria-label="${esc(title)}">${opts}</div>${note ? `<p>${esc(note)}</p>` : ''}</section>`;
+    const group = (title, opts, note, four) => `<section class="setg"><h3>${esc(title)}</h3><div class="setopts${four ? ' four' : ''}" role="radiogroup" aria-label="${esc(title)}">${opts}</div>${note ? `<p>${esc(note)}</p>` : ''}</section>`;
     app.modal(`<div class="mhead"><h2>${esc(t('m_settings'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('tab_close'))}">✕</button></div>`
       + group(t('m_style'), ['temporel', 'laplace', 'din'].map((k) => opt('style:' + k, t('style_' + k), S.model.ui.style === k, pic('integ', k) + pic('gain', k))).join(''), t('set_style_note'))
-      + group(t('set_theme'), ['light', 'blue', 'gray'].map((k) => opt('theme:' + k, t('theme_' + k), app.themeOf() === k, scr(TH[k]), true)).join('')), 'lightback');
+      + group(t('set_theme'), THEMES.map((k) => opt('theme:' + k, t('theme_' + k), app.themeOf() === k, scr(TH[k]), true)).join(''), '', true), 'lightback');
   }
   // (a choice made in the window: its marks are brought up to date, and the focus stays on it)
   const settingsAgain = (act) => { if (!$('#mbox .setopts')) return; settingsWindow(); const b = $(`#mbox [data-act="${act}"]`); if (b) b.focus({ preventScroll: true }); };
@@ -1242,7 +1245,7 @@
     else if (act.startsWith('undsend:')) { app.closeModal(); app.unditas(act.slice(8)); }
     else if (act === 'undcsv') { app.closeModal(); app.csv(); }
     else if (act === 'settings') settingsWindow();
-    else if (act === 'theme') app.setTheme(app.themeOf() !== 'light' ? 'light' : LS.get('bq.dark') === 'gray' ? 'gray' : 'blue');
+    else if (act === 'theme') app.nextTheme();
     else if (act.startsWith('theme:')) { app.setTheme(act.slice(6)); settingsAgain(act); }
     else if (act.startsWith('style:')) app.edit(t('m_style'), () => { m.ui.style = act.slice(6); }, null, { hard: true }), app.renderPalette(), settingsAgain(act);
     else if (act === 'player') app.setPlayer(!S.lay.player);
