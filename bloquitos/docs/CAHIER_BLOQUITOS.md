@@ -2138,6 +2138,9 @@ las tripas hechas con bloques» y «el usuario debe poder elegir Ki Kd o Ti Td»
   Kd = Kp·Td. Cambiar de forma convierte los valores sin cambiar el resultado.
 - Casillas P, I, D; límites umin y umax; anti-windup por retorno (lo que el límite recorta vuelve a la integral con
   ganancia 1/Tt). Sin límites el anti-windup no interviene.
+- Dibujo (versión 2 de las cajas, 1/1/2027; Franco: «está medio desordenado»): D en la línea de la salida, P arriba, I
+  abajo con el retorno del anti-windup, y ningún cable se cruza. Un esquema que ya tiene la caja recibe el aviso
+  «Actualizar»; los valores se conservan y el resultado es el mismo.
 - Valores por defecto (elección de Claude): Kp = 1, Ki = 1, Kd = 0,1, Tf = 0,01 s (0 en el digital), ±10, Tt = 1 s.
 - Unidades: Ki se toma en [Kp]/s y Kd en [Kp]·s solo como suposición (`guess` en `js/dims.js`): si no concuerda con lo
   escrito, no hay aviso.

@@ -35,7 +35,7 @@
    },
    "icon": "pid",
    "grp": "cont",
-   "v": "1",
+   "v": "2",
    "nid": 130,
    "notes": [],
    "params": {
@@ -44,48 +44,48 @@
     "es": "% PID continuo\nKp = 1          % ganancia proporcional\nKi = 1          % ganancia integral (Kp/Ti)\nKd = 0.1        % ganancia derivativa (Kp·Td)\nTf = 0.01 [s]   % filtro de la derivada\numin = -10      % límite inferior de la salida\numax = 10       % límite superior de la salida\nTt = 1 [s]      % tiempo de retorno del anti-windup"
    },
    "blocks": [
-    { "type": "inp", "id": "i1", "x": 20, "y": 200, "flip": false, "name": "e", "unit": "", "p": {} },
-    { "type": "gain", "id": "i2", "x": 260, "y": 80, "flip": false, "name": "P", "unit": "", "p": { "k": "Kp" }
+    { "type": "inp", "id": "i1", "x": 20, "y": 180, "flip": false, "name": "e", "unit": "", "p": {} },
+    { "type": "gain", "id": "i2", "x": 340, "y": 60, "flip": false, "name": "P", "unit": "", "p": { "k": "Kp" }
     },
-    { "type": "gain", "id": "i3", "x": 140, "y": 200, "flip": false, "name": "", "unit": "", "p": { "k": "Ki" }
+    { "type": "gain", "id": "i6", "x": 160, "y": 180, "flip": false, "name": "", "unit": "", "p": { "k": "Kd" }
     },
-    { "type": "sum", "id": "i4", "x": 280, "y": 200, "flip": false, "name": "", "unit": "", "p": { "signs": "++", "shape": "cercle" },
+    { "type": "sum", "id": "i7", "x": 260, "y": 180, "flip": false, "name": "", "unit": "", "p": { "signs": "+-", "shape": "cercle" },
      "pos": [
       180,
       270
      ]
     },
-    { "type": "integ", "id": "i5", "x": 400, "y": 200, "flip": false, "name": "I", "unit": "", "p": { "x0": "0", "lim": false, "lo": "0", "hi": "1", "reset": false, "rby": "f", "rv": "0", "rest": false, "reps": "1e-3" }
+    { "type": "gain", "id": "i8", "x": 340, "y": 180, "flip": false, "name": "D", "unit": "", "p": { "k": "1/Tf" }
     },
-    { "type": "gain", "id": "i6", "x": 140, "y": 400, "flip": false, "name": "", "unit": "", "p": { "k": "Kd" }
+    { "type": "integ", "id": "i9", "x": 340, "y": 270, "flip": true, "name": "", "unit": "", "p": { "x0": "0", "lim": false, "lo": "0", "hi": "1", "reset": false, "rby": "f", "rv": "0", "rest": false, "reps": "1e-3" }
     },
-    { "type": "sum", "id": "i7", "x": 280, "y": 400, "flip": false, "name": "", "unit": "", "p": { "signs": "+-", "shape": "cercle" },
+    { "type": "gain", "id": "i3", "x": 160, "y": 380, "flip": false, "name": "", "unit": "", "p": { "k": "Ki" }
+    },
+    { "type": "sum", "id": "i4", "x": 260, "y": 380, "flip": false, "name": "", "unit": "", "p": { "signs": "++", "shape": "cercle" },
      "pos": [
       180,
       270
      ]
     },
-    { "type": "gain", "id": "i8", "x": 400, "y": 400, "flip": false, "name": "D", "unit": "", "p": { "k": "1/Tf" }
+    { "type": "integ", "id": "i5", "x": 340, "y": 380, "flip": false, "name": "I", "unit": "", "p": { "x0": "0", "lim": false, "lo": "0", "hi": "1", "reset": false, "rby": "f", "rv": "0", "rest": false, "reps": "1e-3" }
     },
-    { "type": "integ", "id": "i9", "x": 400, "y": 490, "flip": true, "name": "", "unit": "", "p": { "x0": "0", "lim": false, "lo": "0", "hi": "1", "reset": false, "rby": "f", "rv": "0", "rest": false, "reps": "1e-3" }
+    { "type": "sum", "id": "i10", "x": 500, "y": 160, "flip": false, "name": "v", "unit": "", "p": { "signs": "+++", "shape": "rect" }
     },
-    { "type": "sum", "id": "i10", "x": 560, "y": 200, "flip": false, "name": "v", "unit": "", "p": { "signs": "+++", "shape": "rect" }
+    { "type": "sat", "id": "i11", "x": 620, "y": 180, "flip": false, "name": "u", "unit": "", "p": { "hi": "umax", "lo": "umin", "sym": false }
     },
-    { "type": "sat", "id": "i11", "x": 700, "y": 200, "flip": false, "name": "u", "unit": "", "p": { "hi": "umax", "lo": "umin", "sym": false }
-    },
-    { "type": "sum", "id": "i12", "x": 720, "y": 310, "flip": true, "name": "", "unit": "", "p": { "signs": "+-", "shape": "cercle" },
+    { "type": "sum", "id": "i12", "x": 560, "y": 460, "flip": true, "name": "", "unit": "", "p": { "signs": "+-", "shape": "cercle" },
      "pos": [
       180,
       90
      ]
     },
-    { "type": "gain", "id": "i13", "x": 580, "y": 310, "flip": true, "name": "", "unit": "", "p": { "k": "1/Tt" }
+    { "type": "gain", "id": "i13", "x": 340, "y": 460, "flip": true, "name": "", "unit": "", "p": { "k": "1/Tt" }
     },
-    { "type": "outp", "id": "i14", "x": 880, "y": 200, "flip": false, "name": "u", "unit": "", "p": {} }
+    { "type": "outp", "id": "i14", "x": 760, "y": 180, "flip": false, "name": "u", "unit": "", "p": {} }
    ],
    "wires": [
-    { "id": "i100", "from": [ "i1", 0 ], "to": [ "i2", 0 ] },
-    { "id": "i101", "from": [ "i1", 0 ], "to": [ "i3", 0 ] },
+    { "id": "i100", "from": [ "i1", 0 ], "to": [ "i2", 0 ], "via": [ 120 ] },
+    { "id": "i101", "from": [ "i1", 0 ], "to": [ "i3", 0 ], "via": [ 120 ] },
     { "id": "i102", "from": [ "i1", 0 ], "to": [ "i6", 0 ] },
     { "id": "i103", "from": [ "i3", 0 ], "to": [ "i4", 0 ] },
     { "id": "i104", "from": [ "i4", 0 ], "to": [ "i5", 0 ] },
@@ -93,9 +93,9 @@
     { "id": "i106", "from": [ "i7", 0 ], "to": [ "i8", 0 ] },
     { "id": "i107", "from": [ "i8", 0 ], "to": [ "i9", 0 ] },
     { "id": "i108", "from": [ "i9", 0 ], "to": [ "i7", 1 ] },
-    { "id": "i109", "from": [ "i2", 0 ], "to": [ "i10", 0 ] },
-    { "id": "i110", "from": [ "i5", 0 ], "to": [ "i10", 1 ] },
-    { "id": "i111", "from": [ "i8", 0 ], "to": [ "i10", 2 ] },
+    { "id": "i109", "from": [ "i2", 0 ], "to": [ "i10", 0 ], "via": [ 470 ] },
+    { "id": "i110", "from": [ "i8", 0 ], "to": [ "i10", 1 ] },
+    { "id": "i111", "from": [ "i5", 0 ], "to": [ "i10", 2 ], "via": [ 470 ] },
     { "id": "i112", "from": [ "i10", 0 ], "to": [ "i11", 0 ] },
     { "id": "i113", "from": [ "i11", 0 ], "to": [ "i14", 0 ] },
     { "id": "i114", "from": [ "i11", 0 ], "to": [ "i12", 0 ] },
@@ -118,7 +118,7 @@
    },
    "icon": "pidz",
    "grp": "disc",
-   "v": "1",
+   "v": "2",
    "nid": 130,
    "notes": [],
    "params": {
@@ -127,65 +127,65 @@
     "es": "% PID digital\nKp = 1          % ganancia proporcional\nKi = 1          % ganancia integral (Kp/Ti)\nKd = 0.1        % ganancia derivativa (Kp·Td)\nTf = 0 [s]      % filtro de la derivada\numin = -10      % límite inferior de la salida\numax = 10       % límite superior de la salida\nTt = 1 [s]      % tiempo de retorno del anti-windup\nTs = 0.1 [s]    % período de muestreo: el de la simulación"
    },
    "blocks": [
-    { "type": "inp", "id": "i1", "x": 20, "y": 200, "flip": false, "name": "e", "unit": "", "p": {} },
-    { "type": "zoh", "id": "i2", "x": 130, "y": 200, "flip": false, "name": "e_k", "unit": "", "p": {} },
-    { "type": "gain", "id": "i3", "x": 320, "y": 80, "flip": false, "name": "P", "unit": "", "p": { "k": "Kp" }
+    { "type": "inp", "id": "i1", "x": 20, "y": 180, "flip": false, "name": "e", "unit": "", "p": {} },
+    { "type": "zoh", "id": "i2", "x": 130, "y": 180, "flip": false, "name": "e_k", "unit": "", "p": {} },
+    { "type": "gain", "id": "i3", "x": 430, "y": 60, "flip": false, "name": "P", "unit": "", "p": { "k": "Kp" }
     },
-    { "type": "gain", "id": "i4", "x": 260, "y": 200, "flip": false, "name": "", "unit": "", "p": { "k": "Ki*Ts" }
+    { "type": "delay", "id": "i8", "x": 260, "y": 270, "flip": false, "name": "", "unit": "", "p": { "n": "1", "y0": "0" }
     },
-    { "type": "sum", "id": "i5", "x": 380, "y": 200, "flip": false, "name": "I", "unit": "", "p": { "signs": "++", "shape": "cercle" },
+    { "type": "sum", "id": "i9", "x": 340, "y": 180, "flip": false, "name": "", "unit": "", "p": { "signs": "+-", "shape": "cercle" },
      "pos": [
       180,
       270
      ]
     },
-    { "type": "delay", "id": "i6", "x": 440, "y": 310, "flip": true, "name": "", "unit": "", "p": { "n": "1", "y0": "0" }
+    { "type": "gain", "id": "i10", "x": 420, "y": 180, "flip": false, "name": "", "unit": "", "p": { "k": "Kd/(Tf+Ts)" }
     },
-    { "type": "sum", "id": "i7", "x": 540, "y": 310, "flip": true, "name": "", "unit": "", "p": { "signs": "++", "shape": "cercle" },
+    { "type": "sum", "id": "i11", "x": 560, "y": 180, "flip": false, "name": "D", "unit": "", "p": { "signs": "++", "shape": "cercle" },
+     "pos": [
+      180,
+      270
+     ]
+    },
+    { "type": "delay", "id": "i12", "x": 740, "y": 270, "flip": true, "name": "", "unit": "", "p": { "n": "1", "y0": "0" }
+    },
+    { "type": "gain", "id": "i13", "x": 610, "y": 270, "flip": true, "name": "", "unit": "", "p": { "k": "Tf/(Tf+Ts)" }
+    },
+    { "type": "gain", "id": "i4", "x": 430, "y": 380, "flip": false, "name": "", "unit": "", "p": { "k": "Ki*Ts" }
+    },
+    { "type": "sum", "id": "i5", "x": 560, "y": 380, "flip": false, "name": "I", "unit": "", "p": { "signs": "++", "shape": "cercle" },
+     "pos": [
+      180,
+      270
+     ]
+    },
+    { "type": "delay", "id": "i6", "x": 620, "y": 460, "flip": true, "name": "", "unit": "", "p": { "n": "1", "y0": "0" }
+    },
+    { "type": "sum", "id": "i7", "x": 720, "y": 460, "flip": true, "name": "", "unit": "", "p": { "signs": "++", "shape": "cercle" },
      "pos": [
       90,
       180
      ]
     },
-    { "type": "delay", "id": "i8", "x": 260, "y": 480, "flip": false, "name": "", "unit": "", "p": { "n": "1", "y0": "0" }
+    { "type": "sum", "id": "i14", "x": 890, "y": 160, "flip": false, "name": "v", "unit": "", "p": { "signs": "+++", "shape": "rect" }
     },
-    { "type": "sum", "id": "i9", "x": 380, "y": 400, "flip": false, "name": "", "unit": "", "p": { "signs": "+-", "shape": "cercle" },
-     "pos": [
-      180,
-      270
-     ]
+    { "type": "sat", "id": "i15", "x": 1010, "y": 180, "flip": false, "name": "u", "unit": "", "p": { "hi": "umax", "lo": "umin", "sym": false }
     },
-    { "type": "gain", "id": "i10", "x": 460, "y": 400, "flip": false, "name": "", "unit": "", "p": { "k": "Kd/(Tf+Ts)" }
-    },
-    { "type": "sum", "id": "i11", "x": 600, "y": 400, "flip": false, "name": "D", "unit": "", "p": { "signs": "++", "shape": "cercle" },
-     "pos": [
-      180,
-      270
-     ]
-    },
-    { "type": "delay", "id": "i12", "x": 800, "y": 490, "flip": true, "name": "", "unit": "", "p": { "n": "1", "y0": "0" }
-    },
-    { "type": "gain", "id": "i13", "x": 650, "y": 490, "flip": true, "name": "", "unit": "", "p": { "k": "Tf/(Tf+Ts)" }
-    },
-    { "type": "sum", "id": "i14", "x": 780, "y": 200, "flip": false, "name": "v", "unit": "", "p": { "signs": "+++", "shape": "rect" }
-    },
-    { "type": "sat", "id": "i15", "x": 920, "y": 200, "flip": false, "name": "u", "unit": "", "p": { "hi": "umax", "lo": "umin", "sym": false }
-    },
-    { "type": "sum", "id": "i16", "x": 940, "y": 310, "flip": true, "name": "", "unit": "", "p": { "signs": "+-", "shape": "cercle" },
+    { "type": "sum", "id": "i16", "x": 950, "y": 460, "flip": true, "name": "", "unit": "", "p": { "signs": "+-", "shape": "cercle" },
      "pos": [
       180,
       90
      ]
     },
-    { "type": "gain", "id": "i17", "x": 660, "y": 310, "flip": true, "name": "", "unit": "", "p": { "k": "Ts/Tt" }
+    { "type": "gain", "id": "i17", "x": 790, "y": 460, "flip": true, "name": "", "unit": "", "p": { "k": "Ts/Tt" }
     },
-    { "type": "outp", "id": "i18", "x": 1100, "y": 200, "flip": false, "name": "u", "unit": "", "p": {} }
+    { "type": "outp", "id": "i18", "x": 1150, "y": 180, "flip": false, "name": "u", "unit": "", "p": {} }
    ],
    "wires": [
     { "id": "i100", "from": [ "i1", 0 ], "to": [ "i2", 0 ] },
-    { "id": "i101", "from": [ "i2", 0 ], "to": [ "i3", 0 ] },
-    { "id": "i102", "from": [ "i2", 0 ], "to": [ "i4", 0 ] },
-    { "id": "i103", "from": [ "i2", 0 ], "to": [ "i8", 0 ] },
+    { "id": "i101", "from": [ "i2", 0 ], "to": [ "i3", 0 ], "via": [ 220 ] },
+    { "id": "i102", "from": [ "i2", 0 ], "to": [ "i4", 0 ], "via": [ 220 ] },
+    { "id": "i103", "from": [ "i2", 0 ], "to": [ "i8", 0 ], "via": [ 220 ] },
     { "id": "i104", "from": [ "i2", 0 ], "to": [ "i9", 0 ] },
     { "id": "i105", "from": [ "i4", 0 ], "to": [ "i5", 0 ] },
     { "id": "i106", "from": [ "i5", 0 ], "to": [ "i7", 0 ] },
@@ -198,9 +198,9 @@
     { "id": "i113", "from": [ "i11", 0 ], "to": [ "i12", 0 ] },
     { "id": "i114", "from": [ "i12", 0 ], "to": [ "i13", 0 ] },
     { "id": "i115", "from": [ "i13", 0 ], "to": [ "i11", 1 ] },
-    { "id": "i116", "from": [ "i3", 0 ], "to": [ "i14", 0 ] },
-    { "id": "i117", "from": [ "i5", 0 ], "to": [ "i14", 1 ] },
-    { "id": "i118", "from": [ "i11", 0 ], "to": [ "i14", 2 ] },
+    { "id": "i116", "from": [ "i3", 0 ], "to": [ "i14", 0 ], "via": [ 860 ] },
+    { "id": "i117", "from": [ "i11", 0 ], "to": [ "i14", 1 ] },
+    { "id": "i118", "from": [ "i5", 0 ], "to": [ "i14", 2 ], "via": [ 860 ] },
     { "id": "i119", "from": [ "i14", 0 ], "to": [ "i15", 0 ] },
     { "id": "i120", "from": [ "i15", 0 ], "to": [ "i18", 0 ] },
     { "id": "i121", "from": [ "i15", 0 ], "to": [ "i16", 0 ] },

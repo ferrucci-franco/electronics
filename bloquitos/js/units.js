@@ -85,6 +85,8 @@
     { const nm = DNAME[r.map((x) => -x || 0).join(',')]; if (nm && !/[\/⁻(·²³]/.test(nm)) return nm + '⁻¹'; }
     // a named unit per second, or times a second (V/s, N·s, Pa/s, W·s…) reads better than its base units
     for (const n of [1, -1, 2]) { const q = r.slice(); q[2] += n; const nm = DNAME[q.join(',')]; if (nm && !/[\/⁻(]/.test(nm)) return n === 1 ? nm + '/s' : n === 2 ? nm + '/s²' : nm + '·s'; }
+    // … and under a fraction: 1/(V·s), s/V, s²/V
+    for (const n of [-1, 1, 2]) { const q = r.map((x) => -x || 0); q[2] += n; const nm = DNAME[q.join(',')]; if (nm && !/[\/⁻(·²³]/.test(nm)) return n === -1 ? '1/(' + nm + '·s)' : (n === 2 ? 's²/' : 's/') + nm; }
     const B = ['m', 'kg', 's', 'A', 'K', 'mol', 'cd'];
     const pos = [], neg = [];
     r.forEach((x, i) => { if (x > 0) pos.push(B[i] + (x === 1 ? '' : String(x).replace(/./g, (c) => SUP[c] || c))); if (x < 0) neg.push(B[i] + (x === -1 ? '' : String(-x).replace(/./g, (c) => SUP[c] || c))); });

@@ -96,6 +96,7 @@ quiet('nothing connected, a parameter that does not exist: nothing is known, not
   ok('a unit of another quantity converts nothing', r.of('a').conv === 1 && r.codes.join() === 'a:decl'); }
 
 // --- units: what is proposed can be read back
+for (const [u, w] of [['1/(V·s)', '1/(V·s)'], ['s/V', 's/V'], ['1/(N·s)', '1/(N·s)'], ['s/m', 's/m'], ['1/V', 'V⁻¹']]) ok(`${u} is written back with its named unit, not with m, kg, s, A`, U.dimStr(U.parse(u).d) === w, U.dimStr(U.parse(u).d));
 for (const u of ['m/s²', 'V/s', 'K/s', 'N·s', 'Pa/s', 'J', 'W', 'kg·m²', 's⁻¹', 'm³/s', 'N/m', 'W/K', 'm/s³', 'kg/s']) { const p = U.parse(u); ok(`the unit ${u} is read, and written back the same`, !p.err && U.dimStr(p.d) === u, p.err ? p : U.dimStr(p.d)); }
 ok('exponents written small are read', !U.parse('m²·kg/(s⁴·A)').err && BQ.expr.dimEq(U.parse('m²·kg/(s⁴·A)').d, U.parse('V/s').d) && BQ.expr.dimEq(U.parse('s⁻²').d, [0, 0, -2, 0, 0, 0, 0]));
 
