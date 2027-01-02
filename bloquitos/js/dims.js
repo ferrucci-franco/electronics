@@ -75,7 +75,7 @@
   const pow = (v, n) => (!v ? null : v.w ? W() : { d: v.d.map((x) => x * n), k: Math.pow(v.k, n), w: false, s: v.s, p: v.p, n: v.n });
 
   /** The fields of a block whose number is in the unit its output is shown in, and those in the unit of an input */
-  const OUT = { src: ['before', 'after', 'C', 'v0', 'slope', 'A', 'off', 'low', 'high', 'H', 'lo', 'hi', 'mean', 'sigma', 'fx', 'data'], integ: ['x0', 'lo', 'hi', 'rv', 'reps'], tdelay: ['y0'], delay: ['y0'], delayn: ['y0'], sat: ['hi', 'lo'], dz: ['hi', 'lo'], rate: ['up', 'dn'], play: ['gap', 'y0'], quant: ['q'], relay: ['yh', 'yl'], fric: ['Fs', 'Fc'], table: ['y'], tf: ['ic'], fn: ['f'], ifelse: ['y1', 'y2', 'y3', 'els'] };
+  const OUT = { src: ['before', 'after', 'C', 'v0', 'slope', 'A', 'off', 'low', 'high', 'H', 'lo', 'hi', 'mean', 'sigma', 'fx', 'data', 'y'], integ: ['x0', 'lo', 'hi', 'rv', 'reps'], tdelay: ['y0'], delay: ['y0'], delayn: ['y0'], sat: ['hi', 'lo'], dz: ['hi', 'lo'], rate: ['up', 'dn'], play: ['gap', 'y0'], quant: ['q'], relay: ['yh', 'yl'], fric: ['Fs', 'Fc'], table: ['y'], tf: ['ic'], fn: ['f'], ifelse: ['y1', 'y2', 'y3', 'els'] };
   const IN = { seuil: { s: 0 }, stop: { s: 0 }, commut: { s: 1 }, relay: { uh: 0, ul: 0 }, table: { x: 0 } };
   const isSI = (model) => !!(model.ui && model.ui.si === true);
   const factor = (us) => { const u = us ? U.parse(us) : null; return u && !u.err && u.f > 0 ? u.f : 1; };
@@ -204,6 +204,14 @@
           case 'impulsion': cx.time('t0'); cx.time('d'); return P('H');
           case 'bruit': return p.law === 'unif' ? uni(P('lo'), P('hi'), 'hi') : uni(P('mean'), P('sigma'), 'sigma');
           case 'fichier': return W();
+          case 'tableau': {
+            let v = W();
+            for (const [a, y] of BL.tabCells(p)) {
+              const q = a && !BL.isNum(a) ? evs(a) : null; if (q && !q.w && !soft(q) && !(E.dimEq(q.d, SEC) && near(q.k, 1))) warn('time', [name(q)], 't');
+              if (y && !BL.isNum(y)) v = uni(v, evs(y), 'y');
+            }
+            return v;
+          }
           case 'formule': return evs(p.fx, { t: T });
         }
         return null;
@@ -405,7 +413,7 @@
   }
 
   /** Is this field read? A limit left there by an integrator without limits, the high level of a source that is now a constant are not */
-  const inUse = (b, key) => (b.type === 'integ' ? key === 'x0' || (key === 'rv' ? !!b.p.reset && b.p.rby !== 'in' : key === 'reps' ? !!b.p.reset && !!b.p.rest : !!b.p.lim) : b.type === 'src' ? (BQ.blocks.SRC_FIELDS[b.p.kind] || []).some(([k]) => k === key) || key === 'fx' && b.p.kind === 'formule' || key === 'data' && b.p.kind === 'fichier' || b.p.kind === 'bruit' && ['lo', 'hi', 'mean', 'sigma'].includes(key) : !(key === 'lo' && b.p.sym));
+  const inUse = (b, key) => (b.type === 'integ' ? key === 'x0' || (key === 'rv' ? !!b.p.reset && b.p.rby !== 'in' : key === 'reps' ? !!b.p.reset && !!b.p.rest : !!b.p.lim) : b.type === 'src' ? (BQ.blocks.SRC_FIELDS[b.p.kind] || []).some(([k]) => k === key) || key === 'fx' && b.p.kind === 'formule' || key === 'data' && b.p.kind === 'fichier' || key === 'y' && b.p.kind === 'tableau' || b.p.kind === 'bruit' && ['lo', 'hi', 'mean', 'sigma'].includes(key) : !(key === 'lo' && b.p.sym));
 
   /** A diagram from before the SI rule: would its results, or what is shown of them, be other ones under it? */
   function matters(model) {
@@ -429,6 +437,7 @@
       for (const key of keys) {
         if (b.type === 'table') { if (!near(factor(z.unitOf(b.id, key)), 1)) return true; continue; }
         if (b.p[key] == null || zero(b.p[key]) || !inUse(b, key)) continue;
+        if (key === 'y' && b.type === 'src') { if (!near(factor(z.unitOf(b.id, key)), 1) && BL.tabCells(b.p).some((c) => !zero(c[1]))) return true; continue; }
         if (b.type === 'tf' ? !near(factor(z.unitOf(b.id, key)), 1) && String(b.p.ic).trim() : z.scale(b.id, key) !== 1) return true;
       }
     }

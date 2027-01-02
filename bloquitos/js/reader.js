@@ -34,6 +34,8 @@
     if (b.type === 'src') {
       if (!BL.SRC_DEF[p.kind]) { badKind = p.kind == null ? '' : String(p.kind); p.kind = 'echelon'; }
       const d = BL.SRC_DEF[p.kind];
+      // (a table of points: its two lists may come as lists of numbers, or separated by commas)
+      if (p.kind === 'tableau') for (const k of ['t', 'y']) { if (Array.isArray(p[k])) p[k] = p[k].join('; '); else if (typeof p[k] === 'string' && !/[;\n(]/.test(p[k]) && p[k].includes(',')) p[k] = p[k].split(',').map((x) => x.trim()).join('; '); }
       for (const k of Object.keys(d)) if (p[k] == null) p[k] = d[k];
     }
     // a saturation or a dead zone is symmetric unless told otherwise (its lower limit is then −hi); one that is

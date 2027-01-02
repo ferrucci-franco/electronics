@@ -6,6 +6,7 @@
  *   cols(data)     the names of the columns kept: [{ name, unit }]
  *   points(p)      the points (t, v) of the two columns chosen, t in the unit of the file, in their order: { T, V } or { err, args }
  *   shape(p, kt, kv)   the signal as a function of time: { f, df, next, jump, iv, t0, t1, n } (kt, kv: to SI)
+ *   through(T, V, hold)   the same from points already read, in SI (the source « Tableau »: js/blocks.js)
  *
  * The table is kept in the block (p.data), as a plain CSV text: a line of names, commas, decimal points. It goes with the diagram
  * to any machine, and a person or an assistant can read it. MAX: what is kept at most, so that the browser can still save the
@@ -132,8 +133,11 @@
   }
   function shape(p, kt, kv) {
     const P = points(p);
-    if (P.err) return P;
-    const T = P.T.map((v) => v * kt), V = P.V.map((v) => v * kv), n = T.length, hold = p.how === 'hold';
+    return P.err ? P : through(P.T.map((v) => v * kt), P.V.map((v) => v * kv), p.how === 'hold');
+  }
+  /** The signal through the points (T, V), T in order: straight lines between them, or stairs (hold) */
+  function through(T, V, hold) {
+    const n = T.length;
     // the last point at or before t (-1: none); at an instant given twice, the second one
     const last = (t) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m + 1; else hi = m; } return lo - 1; };
     const sl = (i) => (i < 0 || i >= n - 1 || hold ? 0 : (V[i + 1] - V[i]) / (T[i + 1] - T[i]));          // the slope after the point i
@@ -164,6 +168,6 @@
     };
     return { f, df: (t) => sl(last(t)), next: (t) => BQ.ranges.after(stops, t), jump, iv, t0: T[0], t1: T[n - 1], n };
   }
-  BQ.filesrc = { read, pack, cols, chosen, points, shape, clock, MAX, MAXROWS, UNITS: { ms: 1e-3, s: 1, min: 60, h: 3600, d: DAY } };
+  BQ.filesrc = { read, pack, cols, chosen, points, shape, through, clock, MAX, MAXROWS, UNITS: { ms: 1e-3, s: 1, min: 60, h: 3600, d: DAY } };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -119,8 +119,8 @@
         sq.forEach((v, k) => { pts.push([k * Ts, v]); pts.push([Math.min(te, (k + 1) * Ts), v]); });
       }
     }
-    if (kind === 'fichier') {
-      const sh = BL.fileShape(b, fakeCx(b).sc);
+    if (kind === 'fichier' || kind === 'tableau') {
+      const sh = kind === 'tableau' ? BL.tabShape(b, vals(), fakeCx(b).sc) : BL.fileShape(b, fakeCx(b).sc);
       if (!sh.err) {
         for (let tt = sh.next(0); tt < te && breaks.length < 2000; tt = sh.next(tt)) breaks.push(tt);
         const ts = new Set(breaks.length < 2000 ? breaks.flatMap((q) => [Math.max(0, q - 1e-9 * te), q]) : []);
@@ -129,7 +129,7 @@
         if (breaks.length > 40) breaks = [];
       }
     }
-    if (kind !== 'formule' && kind !== 'bruit' && kind !== 'fichier') {
+    if (kind !== 'formule' && kind !== 'bruit' && kind !== 'fichier' && kind !== 'tableau') {
       const Pn = {};
       for (const [k] of BL.SRC_FIELDS[kind]) { if (k === 'one') continue; if (k === 'fT') Pn.per = b.p.mode === 'T' ? numP(b, 'T') : 1 / numP(b, 'f'); else Pn[k] = numP(b, k); }
       const sh = Object.values(Pn).every(isFinite) ? BL.srcShape(kind, Pn, !!b.p.one) : { err: 1 };
@@ -389,8 +389,9 @@
     } catch (ex) { return null; }
   }
   // the fields of the block: « c1 », « y2 », « els », and « pre:0 », the expression of the first calculation
-  const fldGet = (b, key) => { const m = /^pre:(\d+)$/.exec(key); return m ? (BL.ifOf(b).pre[+m[1]] || { src: '' }).src : String(b.p[key] == null ? '' : b.p[key]); };
+  const fldGet = (b, key) => { const q = /^pt:(\d+):([01])$/.exec(key); if (q) return (BL.tabCells(b.p)[+q[1]] || ['', ''])[+q[2]]; const m = /^pre:(\d+)$/.exec(key); return m ? (BL.ifOf(b).pre[+m[1]] || { src: '' }).src : String(b.p[key] == null ? '' : b.p[key]); };
   function fldSet(b, key, v) {
+    { const q = /^pt:(\d+):([01])$/.exec(key); if (q) { const R = BL.tabCells(b.p); while (R.length <= +q[1]) R.push(['', '']); R[+q[1]][+q[2]] = tabVal(v); BL.tabPut(b.p, R); return; } }
     const m = /^pre:(\d+)(:n)?$/.exec(key);
     if (!m) { b.p[key] = v; return; }
     const L = BL.ifOf(b).pre, q = L[+m[1]];
@@ -631,6 +632,56 @@
       + seg(b, 'how', [['lin', t('fs_lin')], ['hold', t('fs_hold')]], t('sf_how')) + check(b, 'zero', t('fs_zero'))
       + `<p class="muted small">${esc(t('fs_out'))}</p>` + (String(p.data).length > LINKMAX ? `<p class="muted small">${esc(t('fs_big'))}</p>` : '');
   }
+  /** What is typed in a cell of a table: the decimal comma is understood, « ; » separates the points of the block */
+  const tabVal = (v) => String(v).replace(/[;\n]/g, ' ').replace(/−/g, '-').trim().replace(/^([-+]?\d*),(\d*)$/, '$1.$2');
+  const TABMAX = 500;
+  /** The source « Tableau »: its points, a line each, t and y; between them, straight lines or stairs. */
+  function tabEditor(b) {
+    const A = app(), C = BL.tabCells(b.p), R = BL.tabRead(b, vals(), fakeCx(b).sc), U = pUnit(b), att = 'spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"';
+    const bad = new Set(R.errs.map((e) => e.row + e.key)), e = R.errs[0], n = Math.min(C.length, TABMAX), te = A.run.opt.tEnd;
+    const cell = (i, j) => { const k = 'pt:' + i + ':' + j, nm = j ? 'y' : 't'; return PP.wrap(`<input class="fld mono${bad.has(i + nm) ? ' bad' : ''}" data-k="bp-${k}" data-bp="${k}" value="${esc(C[i][j])}" aria-label="${esc(t('tab_row', i + 1) + ' ' + nm)}" enterkeyhint="next" ${att}>`, j ? U : 's'); };
+    const line = (i) => `<div class="tabr"><span class="tabn">${i + 1}</span>${cell(i, 0)}${cell(i, 1)}<button type="button" class="tbtn" data-tabdel="${i}" title="${esc(t('tab_del'))}" aria-label="${esc(t('tab_del'))}">✕</button></div>`;
+    const err = e || (C.length ? null : { code: 'tabnone', args: [] });
+    const say = err ? `<span class="e">✕ ${err.code === 'tabcell' || err.row == null ? '' : esc(t('tab_row', err.row + 1)) + ' '}${esc(A.errText({ code: err.code, args: err.args }))}</span>` + (err.code === 'undef' && err.args[0] && !A.run.pm.defs.has(err.args[0]) ? `<button class="fix" data-addparam="${esc(err.args[0])}">${esc(t('fix_add', err.args[0] + ' = 1'))}</button>` : '') : '';
+    const mixed = !err && R.T.some((v, i) => i && v < R.T[i - 1]), last = err ? 0 : Math.max(...R.T);
+    return seg(b, 'how', [['lin', t('tab_lin')], ['hold', t('tab_hold')]], t('sf_how'))
+      + `<div class="row"><label>${esc(t('fs_tu'))}</label><select class="fld" data-k="bs-tu" data-bpsel="tu">${Object.keys(FSRC.UNITS).map((u) => `<option value="${u}"${u === b.p.tu ? ' selected' : ''}>${esc(u + ' (' + t('fs_u_' + u) + ')')}</option>`).join('')}</select></div>`
+      + `<div class="tabg"><div class="tabr tabh"><span class="tabn"></span><b>t [${esc(b.p.tu)}]</b><b>${D.nameHTML(b.name || 'y')}${U ? ' [' + esc(U) + ']' : ''}</b><span></span></div>${Array.from({ length: n }, (_, i) => line(i)).join('')}</div>`
+      + `<div class="rhint" data-live="rh-tab">${say}${mixed ? `<span>${esc(t('tab_order'))}</span><button type="button" class="btn sm" data-tabsort="1">${esc(t('tab_sort'))}</button>` : ''}${C.length > n ? `<span>${esc(t('tab_more', C.length - n))}</span>` : ''}</div>`
+      + `<button type="button" class="ladd" data-tabadd="1">＋ ${esc(t('tab_add'))}</button>`
+      + `<div data-live="tabfit">${last > te * (1 + 1e-9) ? `<button type="button" class="btn sm" data-tabfit="${+last.toPrecision(10)}">${esc(t('tab_fit', fnum(last)))}</button>` : ''}</div>`
+      + `<p class="muted small">${esc(t('tab_note'))} ${esc(t('fs_out'))}</p>`;
+  }
+  const tabFocus = (i, j) => { const f = document.querySelector(`#pbody [data-bp="pt:${i}:${j}"]`); if (f) { f.focus(); f.select(); } };
+  /** A point more, after the last one: as far from it as it is from the one before, with the same value */
+  function tabAdd(b) {
+    const C = BL.tabCells(b.p), n = C.length, num = (i) => (C[i] && BL.isNum(C[i][0]) ? +C[i][0] : NaN), a = num(n - 1), z = num(n - 2);
+    if (n >= TABMAX) { app().toast(t('tab_many', TABMAX)); return; }
+    app().edit(t('tab_add'), () => { BL.tabPut(b.p, C.concat([[!n ? '0' : isFinite(a) ? String(+(a + (a - z > 0 ? a - z : 1)).toPrecision(12)) : '', n ? C[n - 1][1] : '0']])); }, null, { hard: true });
+    tabFocus(n, 0);
+  }
+  /** Cells copied from a spreadsheet: two columns are points, one goes down the column of the cell. On the first line, two
+   *  columns are the whole table. False when the text is a single value: it is pasted as in any field. */
+  function tabPaste(b, text, i, j) {
+    const L = String(text).replace(/\s+$/, '').split(/\r\n|\r|\n/);
+    if (L.length < 2 && !/\t/.test(text)) return false;
+    let Q = L.map((l) => l.split('\t')).filter((c) => c.some((x) => x.trim()));
+    if (!Q.some((c) => c.length > 1) && L.some((l) => /[;,\s]/.test(l.trim()))) { const r = FSRC.read(text); if (!r.err) Q = r.rows.map((c) => c.slice(0, 2).map((v) => (isFinite(v) ? String(v) : ''))); }
+    Q = Q.map((c) => c.slice(0, 2).map(tabVal));
+    const two = Q.some((c) => c.length > 1);
+    if (two && Q.length > 1 && !Q[0].some((v) => BL.isNum(v)) && Q[1].some((v) => BL.isNum(v)) && !Q[0].every((v) => app().run.pm.defs.has(v))) Q.shift();          // (the titles of the columns)
+    const C = two && !i ? [] : BL.tabCells(b.p);
+    if (i + Q.length > TABMAX) { app().toast(t('tab_many', TABMAX)); return true; }
+    Q.forEach((c, k) => { while (C.length <= i + k) C.push(['', '']); if (two) C[i + k] = [c[0] || '', c[1] || '']; else C[i + k][j] = c[0]; });
+    if (document.activeElement) document.activeElement.blur();
+    app().edit(t('act_edit'), () => { BL.tabPut(b.p, C); }, null, { hard: true });
+    return true;
+  }
+  const tabOn = (b) => !!b && b.type === 'src' && b.p.kind === 'tableau';
+  if (typeof document !== 'undefined') document.addEventListener('paste', (e) => {
+    const m = e.target.dataset && /^pt:(\d+):([01])$/.exec(e.target.dataset.bp || ''), b = m && app().selBlock();
+    if (tabOn(b) && e.clipboardData && tabPaste(b, e.clipboardData.getData('text/plain'), +m[1], +m[2])) e.preventDefault();
+  });
   /** The unit that a column writes in its name becomes that of the signal; that of the times, the unit of the times */
   function fileUnits(b) {
     const C = FSRC.cols(b.p.data), [a, v] = FSRC.chosen(b.p), tu = ((C[a] || {}).unit || '').trim(), vu = ((C[v] || {}).unit || '').trim();
@@ -674,6 +725,7 @@
         + (un ? row(b, 'lo', { label: esc(t('sf_lo')), unit: U }) + row(b, 'hi', { label: esc(t('sf_hi')), unit: U }) : row(b, 'mean', { label: esc(t('sf_mean')), unit: U }) + row(b, 'sigma', { label: esc(t('sf_sigma')), unit: U }))
         + row(b, 'seed', { label: esc(t('sf_seed')), expr: true }) + `<p class="muted small">${esc(t('noise_seed_note'))}</p>` + tsRow() + `<p class="muted small">${esc(t('noise_ts_note'))}</p>`;
     } else if (kind === 'fichier') rows = fileEditor(b);
+    else if (kind === 'tableau') rows = tabEditor(b);
     else {
       for (const [k, u] of BL.SRC_FIELDS[kind]) {
         const unit = u === 'U' ? U : u === 'U/s' ? (U ? U + '/s' : '') : u;
@@ -683,7 +735,7 @@
         else rows += row(b, k, { label: esc(t('sf_' + k)), unit, range: SRC_RANGE[k] });
       }
     }
-    const pv = srcPreview(b), fm = kind === 'formule' || kind === 'bruit' || kind === 'fichier' ? '' : BL.srcFormula(kind, b.p);
+    const pv = srcPreview(b), fm = kind === 'formule' || kind === 'bruit' || kind === 'fichier' || kind === 'tableau' ? '' : BL.srcFormula(kind, b.p);
     // the kind of signal and what it is; then what is set; then the curve that results
     const curve = `<div class="fsec"><h4>${esc(t('src_curve'))}</h4></div><div data-live="srcpv">${pv.svg}</div>`;
     // a formula is written, then its curve is read; values tuned with sliders keep the curve just above them, in view while a slider moves
@@ -694,7 +746,7 @@
   /** The eight kinds of source, each with its drawing, what it is and what is set. */
   function srcHelp() {
     app().modal(`<div class="mhead"><h2>${esc(t('srch_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
-      <div class="shelp"><p>${esc(t('srch_intro'))}</p>${BL.SRC_KINDS.map((k) => `<div class="shm srck"><div class="srci">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="44" height="29"><path d="${D.ICON[k]}"/></svg>`}</div><div><b>${esc(t('src_' + k))}</b><p>${esc(t('srcd_' + k))}</p>${k === 'formule' ? '' : `<p class="muted">${esc(t('srch_set'))} ${(k === 'bruit' ? ['mean', 'sigma', 'lo', 'hi', 'seed'].map((f) => [f]) : k === 'fichier' ? ['file', 'tcol', 'vcol', 'how'].map((f) => [f]) : BL.SRC_FIELDS[k]).filter(([f]) => f !== 'one').map(([f]) => esc(f === 'fT' ? t('sf_f') + ' / ' + t('sf_T') : t('sf_' + f))).join(' · ')}${k === 'bruit' ? ' · Ts' : ''}</p>`}</div></div>`).join('')}
+      <div class="shelp"><p>${esc(t('srch_intro'))}</p>${BL.SRC_KINDS.map((k) => `<div class="shm srck"><div class="srci">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="44" height="29"><path d="${D.ICON[k]}"/></svg>`}</div><div><b>${esc(t('src_' + k))}</b><p>${esc(t('srcd_' + k))}</p>${k === 'formule' ? '' : `<p class="muted">${esc(t('srch_set'))} ${(k === 'bruit' ? ['mean', 'sigma', 'lo', 'hi', 'seed'].map((f) => [f]) : k === 'fichier' ? ['file', 'tcol', 'vcol', 'how'].map((f) => [f]) : k === 'tableau' ? [['pts'], ['how']] : BL.SRC_FIELDS[k]).filter(([f]) => f !== 'one').map(([f]) => esc(f === 'fT' ? t('sf_f') + ' / ' + t('sf_T') : t('sf_' + f))).join(' · ')}${k === 'bruit' ? ' · Ts' : ''}</p>`}</div></div>`).join('')}
       <p>${esc(t('srch_more'))}</p></div>`);
   }
   function sumEditor(b) {
@@ -936,6 +988,10 @@
         const f = (k, value) => ({ label: esc(t(k)), text: t(k), value }), C = FSRC.cols(p.data), at = FSRC.chosen(p), q = fileOf(b);
         return q.err ? [f('sf_file', p.file || '—')] : [f('sf_file', p.file || '—'), f('fs_points', String(q.n)), f('fs_span', t('fs_fromto', fnum(q.t0), fnum(q.t1) + ' ' + p.tu)), f('sf_vcol', C[at[1]].name || t('fs_coln', at[1] + 1)), f('sf_how', t(p.how === 'hold' ? 'fs_hold' : 'fs_lin'))];
       }
+      if (tabOn(b)) {
+        const C = BL.tabCells(p), q = (x) => `(${x[0]} ; ${x[1]})`, f = (k, value) => ({ label: esc(t(k)), text: t(k), value });
+        return [f('fs_tu', p.tu), f('sf_pts', C.slice(0, 40).map(q).join(', ') + (C.length > 40 ? ' … ' + q(C[C.length - 1]) : '')), f('sf_how', t(p.how === 'hold' ? 'tab_hold' : 'tab_lin'))];
+      }
       if (b.type === 'src' && p.kind === 'formule') return [{ tex: nm(b.name || 'u') + '(t) = ' + x(p.fx) }];
       if (b.type === 'fn') return [{ tex: 'f(' + (+p.n > 1 ? Array.from({ length: +p.n }, (_, i) => 'u_{' + (i + 1) + '}').join(',\\,') : 'u') + ') = ' + x(p.f) }];
     } catch (ex) { return [code((p.mode === 'lin' ? p.lin : p.nl) || p.fx || p.f || '')]; }
@@ -1127,6 +1183,10 @@
     if ((el = q('[data-cvx]')) && written(b)) { const i = +el.dataset.cvx; cvEdit(b, null, (v) => { v.x = i; }); return true; }
     if ((el = q('[data-cvreset]')) && written(b)) { cvPushStop(); cvHold = null; const [what, i] = el.dataset.cvreset.split(':'); cvEdit(b, null, (v) => { delete v[what][i]; }); return true; }
     if (q('[data-filefit]')) { const f = fileOf(b); if (!f.err) A.edit(t('act_edit'), () => { s.root.sim.tEnd = String(+f.s1.toPrecision(10)); }, null, { hard: true }); return true; }
+    if (q('[data-tabadd]') && tabOn(b)) { tabAdd(b); return true; }
+    if ((el = q('[data-tabdel]')) && tabOn(b)) { const i = +el.dataset.tabdel; A.edit(t('tab_del'), () => { BL.tabPut(b.p, BL.tabCells(b.p).filter((_, k) => k !== i)); }, null, { hard: true }); return true; }
+    if (q('[data-tabsort]') && tabOn(b)) { const C = BL.tabCells(b.p), T = BL.tabRead(b, vals()).T; A.edit(t('tab_sort'), () => { BL.tabPut(b.p, C.map((c, i) => [c, T[i], i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map((x) => x[0])); }, null, { hard: true }); return true; }
+    if ((el = q('[data-tabfit]'))) { A.edit(t('act_edit'), () => { s.root.sim.tEnd = el.dataset.tabfit; }, null, { hard: true }); return true; }
     if ((el = q('[data-kind]'))) { if (el.dataset.kind !== b.p.kind) A.edit(t('act_kind'), () => BL.setSrcKind(b, el.dataset.kind), null, { hard: true }); return true; }
     if ((el = q('[data-ssask]'))) {
       const ask = s.ed.ssAsk; s.ed.ssAsk = null;
@@ -1204,6 +1264,15 @@
   // the finger going up is then told by « touchend »)
   for (const ev of ['pointerup', 'touchend', 'touchcancel']) root.addEventListener(ev, cvGestureEnd, true);
   root.addEventListener('blur', cvPushStop, true);
+  // Enter in a table: the next cell, and a point more after the last one
+  panel.on('keydown', (e) => {
+    const m = e.key === 'Enter' && !e.isComposing && e.target.dataset && /^pt:(\d+):([01])$/.exec(e.target.dataset.bp || ''), b = m && app().selBlock();
+    if (!tabOn(b)) return;
+    e.preventDefault();
+    const i = +m[1], j = +m[2];
+    if (!j) tabFocus(i, 1); else if (i + 1 < BL.tabCells(b.p).length) tabFocus(i + 1, 0); else tabAdd(b);
+    return true;
+  });
   panel.on('input', (e) => {
     const A = app(), s = S(), el = e.target, b = A.selBlock();
     if (!b || s.tab !== 'bloc') return;

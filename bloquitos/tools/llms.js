@@ -60,6 +60,7 @@ const SRC_NOTES = {
   trapeze: 'rise `tr`, plateau `pw`, fall `tf`, period `T`; `one: true`: one only',
   impulsion: 'pulse of height `H` from `t0`, lasting `d`',
   bruit: 'noise, one value per period `Ts`; `law`: `gauss` (`mean`, `sigma`) or `unif` (`lo`, `hi`)',
+  tableau: 'points typed one by one: `t` and `y` are two lists of the same length, separated by semicolons (`"t": "0; 10; 30"`, `"y": "0; Q; Q/2"`); each item is a number, a parameter or an expression. `how`: "lin" (straight lines between the points) or "hold" (stairs: each value is kept until the next point). `tu`: the unit of the numbers of `t` ("ms", "s", "min", "h", "d"; `sim.tEnd` stays in seconds). Two points at the same `t` make a jump. Before the first point and after the last one the value is held. Use it for a profile given by a few points; for a long measurement, the kind below',
   fichier: 'a table of data: `data` holds the text of a CSV (a line of names, then `time,value` rows, numbers with a point), `ct` and `cv` the columns of the time and of the value (from 1), `tu` the unit of the times ("ms", "s", "min", "h", "d"), `how`: "lin" or "hold" between two points, `zero`: true to start at t = 0',
   formule: 'any expression of `t`',
 };

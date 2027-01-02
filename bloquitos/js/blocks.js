@@ -17,7 +17,7 @@
   // ---------------------------------------------------------------------------------------------------
   // Sources
   // ---------------------------------------------------------------------------------------------------
-  const SRC_KINDS = ['echelon', 'constante', 'rampe', 'sinus', 'creneau', 'trapeze', 'impulsion', 'bruit', 'fichier', 'formule'];
+  const SRC_KINDS = ['echelon', 'constante', 'rampe', 'sinus', 'creneau', 'trapeze', 'impulsion', 'bruit', 'tableau', 'fichier', 'formule'];
   const SRC_DEF = {
     echelon: { t0: '1', before: '0', after: '1' },
     rampe: { t0: '1', v0: '0', slope: '1' },
@@ -27,6 +27,7 @@
     impulsion: { H: '1', t0: '1', d: '0.5' },
     constante: { C: '1' },
     bruit: { law: 'gauss', mean: '0', sigma: '1', lo: '-1', hi: '1', seed: '1' },
+    tableau: { t: '0; 1; 2; 3', y: '0; 1; 1; 0', tu: 's', how: 'lin' },
     fichier: { file: '', data: '', ct: '1', cv: '2', tu: 's', how: 'lin', zero: false },
     formule: { fx: 'step(t - 1)' },
   };
@@ -40,6 +41,7 @@
     impulsion: [['H', 'U'], ['t0', 's'], ['d', 's']],
     constante: [['C', 'U']],
     bruit: [],                 // (its fields depend on the law: see srcEditor)
+    tableau: [],               // (two lists, t and y: see tabRead)
     fichier: [],               // (a table: js/filesrc.js)
     formule: [],
   };
@@ -171,6 +173,41 @@
   function noiseSeq(law, P, seed, n) { const d = noiseDraw(law, P), out = []; let st = seedOf(seed); for (let i = 0; i < n; i++) { const [v, s1] = d(st); out.push(v); st = s1; } return out; }
   /** The signal of a source that reads a file, in SI. sc: what a number written in the block is multiplied by. */
   const fileShape = (b, sc) => BQ.filesrc.shape(b.p, BQ.filesrc.UNITS[b.p.tu] || 1, sc ? sc('data', { k: 'num', v: 1 }) : 1);
+  /* The source « Tableau »: points (t, y) typed one by one. Two lists, p.t and p.y, their values separated by « ; » (a
+     sign no expression holds): a value half written never spoils the others. Each is a number, a parameter or an expression. */
+  const tabCells = (p) => {
+    const L = (s) => String(s == null ? '' : s).split(/[;\n]/).map((c) => c.trim()), T = L(p.t), Y = L(p.y), n = Math.max(T.length, Y.length);
+    const R = Array.from({ length: n }, (_, i) => [T[i] || '', Y[i] || '']);
+    while (R.length && !R[R.length - 1][0] && !R[R.length - 1][1]) R.pop();
+    return R;
+  };
+  const tabPut = (p, R) => { p.t = R.map((r) => r[0]).join('; '); p.y = R.map((r) => r[1]).join('; '); };
+  /** Its points in SI, as they are written: { T, V, errs: [{ row, key, code, args }] }. A number for t is in the unit p.tu, a
+   *  parameter with a unit is in SI already; for y, see js/dims.js (sc). */
+  function tabRead(b, vals, sc) {
+    const T = [], V = [], errs = [], ku = BQ.filesrc.UNITS[b.p.tu] || 1, ky = sc ? sc('y', { k: 'num', v: 1 }) : 1;
+    tabCells(b.p).forEach((c, row) => ['t', 'y'].forEach((key, j) => {
+      const src = c[j], bad = (code, args) => { errs.push({ row, key, code, args: args || [] }); return NaN; };
+      let v;
+      if (isNum(src)) v = +src * (j ? ky : ku);
+      else if (!src) v = bad('tabcell', [row + 1, key]);
+      else {
+        const r = BQ.params.evalExpr(src, vals);
+        if (r.err) v = bad(r.err.code, r.err.args); else if (r.v.m) v = bad('needscalar');
+        else { v = r.v.s * (j ? (sc ? sc('y', r.ast) : 1) : E.isDimless(r.v.d) ? ku : 1); if (!isFinite(v)) bad('tabcell', [row + 1, key]); }
+      }
+      (j ? V : T).push(v);
+    }));
+    return { T, V, errs };
+  }
+  /** Its signal: the points in the order of time (two at the same instant: a jump, in the order they are written) */
+  function tabShape(b, vals, sc) {
+    const R = tabRead(b, vals, sc), e = R.errs[0];
+    if (e) return { err: e.code, args: e.args, key: e.key };
+    if (!R.T.length) return { err: 'tabnone', args: [], key: 't' };
+    const o = R.T.map((_, i) => i).sort((i, j) => R.T[i] - R.T[j] || i - j);
+    return BQ.filesrc.through(o.map((i) => R.T[i]), o.map((i) => R.V[i]), b.p.how === 'hold');
+  }
   function srcSim(b, cx) {
     const kind = b.p.kind, o = cx.outp(0), y = cx.y;
     if (kind === 'bruit') {
@@ -184,10 +221,10 @@
       cx.smp({ shift: next });
       return { pc: true, nodif: 'derdisc', rng: [cx.held(0)], out: (c) => { y[o] = c.d[dv]; }, init: (c) => { c.d[ds] = seedOf(seed); next(c); } };
     }
-    if (kind === 'fichier') {
+    if (kind === 'fichier' || kind === 'tableau') {
       // (a number in the file is in the unit of the block, as one typed in it)
-      const S = fileShape(b, cx.sc), R4 = new Float64Array(4);
-      if (S.err) { cx.err(S.err, S.args, 'data'); return { out: () => {} }; }
+      const S = kind === 'tableau' ? tabShape(b, cx.vals, cx.sc) : fileShape(b, cx.sc), R4 = new Float64Array(4);
+      if (S.err) { cx.err(S.err, S.args, S.key || 'data'); return { out: () => {} }; }
       cx.tev(S.next);
       return { nodif: 'derjump', rng: [Object.assign((c) => S.f(c.t), { iv: S.iv, dd: () => { if (S.jump) throw { code: 'derjump' }; return Object.assign((c) => S.df(c.t), { iv: (a, b) => { const q = S.iv(a, b); R4[0] = q[2]; R4[1] = q[3]; R4[2] = q[2] === q[3] ? 0 : -Infinity; R4[3] = q[2] === q[3] ? 0 : Infinity; return R4; } }); } })], out: (c) => { y[o] = S.f(c.t); }, dif: S.jump ? null : () => ({ f: (c) => S.df(c.t), deps: [] }) };
     }
@@ -1459,6 +1496,6 @@
 
   /** The key of the text that names a block: a source by its kind, a special source by its quantity. */
   const labelKey = (type, p) => (type === 'src' ? 'src_' + p.kind : type === 'env' ? 'env_' + envQ(p) : 'bt_' + type);
-  BQ.blocks = { fileShape, ownName, ownVars, ownRename, DEFS, FAMILIES, PALETTE, labelKey, ENV_Q, ENV_DEF, ENV_UNITS, ENV_NAME, ENV_SITE, ENV_FIELDS, ENV_OPT, envQ, envUnit, envCity, envSky, envOptions, envFn, envUnitTyped, envFieldUnit, envScale, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, ifOf, ifMake, ifPreText, IF_MAX, IF_PRE, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
+  BQ.blocks = { fileShape, tabCells, tabPut, tabRead, tabShape, ownName, ownVars, ownRename, DEFS, FAMILIES, PALETTE, labelKey, ENV_Q, ENV_DEF, ENV_UNITS, ENV_NAME, ENV_SITE, ENV_FIELDS, ENV_OPT, envQ, envUnit, envCity, envSky, envOptions, envFn, envUnitTyped, envFieldUnit, envScale, SRC_KINDS, SRC_DEF, SRC_FIELDS, srcFormula, srcShape, scanEvents, parseSS, ssOf, ssSplit, ssMigrate, ssLin, ssToLin, ssFromLin, ssSwitch, exprText, ssShape, coefList, tfInfo, tfText, tfTeX, exprTeX, nameTeX, polyTerms, polyText, noiseSeq, usesTs, fnViewFit, ifOf, ifMake, ifPreText, IF_MAX, IF_PRE, tablePoints, tableFn, create, setSrcKind, nin, nout, isNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

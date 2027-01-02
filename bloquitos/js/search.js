@@ -43,6 +43,7 @@
     rate: 'rate limiter slew pente slope pendiente vitesse speed velocidad limit limitador limiteur limite',
     play: 'backlash play jeu juego huelgo holgura engranaje engrenage gear hysteresis histeresis mecanico mecanique',
     quant: 'quantizer quantize cuantificador cuantizador quantificateur adc can convertisseur conversor escalon palier resolution resolucion arrondi round redondeo digital numerique capteur sensor',
+    'src:tableau': 'table tabla tableau points puntos list lista liste values valores valeurs stairs staircase escalones escalera escalier steps interpolation interpolacion profile perfil profil linear lineal lineaire repeating sequence signal builder',
     'src:fichier': 'file fichier archivo csv data datos donnees table tabla mesure medicion medida measurement excel import importar importer arduino releve registro',
     sum: 'sum suma somme add adder addition adicion + - soustraction resta subtract comparateur comparador comparator erreur error sigma',
     gain: 'gain k multiplier multiplicador multiplicateur amplificateur amplificador amplifier coefficient coeficiente proportionnel proporcional pid',

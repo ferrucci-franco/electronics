@@ -96,5 +96,18 @@ for (const t of ['rate', 'play']) { const s = B('src', { kind: 'formule', fx: 'e
   const big = 't,y\n' + Array.from({ length: 20000 }, (_, i) => i / 100 + ',' + Math.sin(i / 50).toFixed(5)).join('\n'); s = F(big); I = B('integ'); const t0 = Date.now(); r = run([s, I], [W(s, I)], 200);
   ok('20 000 points', near(r.Y(I)[r.res.t.length - 1], (1 - Math.cos(400)) / 2, 1e-4) && !r.warn.length && Date.now() - t0 < 4000, [r.Y(I)[r.res.t.length - 1], r.warn, Date.now() - t0]);
 }
+// --- a table of points typed one by one
+{
+  const end = (r, I) => r.Y(I)[r.res.t.length - 1], go = (p, o, T, params, method) => { const s = B('src', Object.assign({ kind: 'tableau' }, p), o), I = B('integ'), r = run([s, I], [W(s, I)], T, { params, method }); return Object.assign(r, { s, I, e: r.Y && end(r, I) }); };
+  let r = go({ t: '0; 1; 3; 4', y: '0; 2; 2; -1' }, {}, 6); ok('table, straight lines', !r.errors.length && near(r.e, 1 + 4 + 0.5 - 2), [r.errors, r.e]);
+  for (const method of ['auto', 'radau']) { r = go({ t: '0; 1; 3; 4', y: '0; 2; 2; -1', how: 'hold' }, {}, 6, '', method); ok('table, stairs, ' + method, near(r.e, 0 + 4 + 2 - 2), r.e); }
+  r = go({ t: '3; 0; 1; 4', y: '2; 0; 2; -1' }, {}, 6); ok('table, points in any order', near(r.e, 3.5), r.e);
+  r = go({ t: '0; 1; 1; 2', y: '0; 0; 5; 5' }, {}, 2); ok('table, a jump', near(r.e, 5), r.e);
+  r = go({ t: '0; 1; t1', y: '0; 3; P', tu: 'min' }, { unit: 'kW' }, 120, 't1 = 2 [min]\nP = 3 [kW]'); ok('table: numbers in the units shown, parameters in theirs', !r.errors.length && near(r.e, 3000 * 30 + 3000 * 60) && !r.units.warns.length, [r.errors, r.e, r.units && r.units.warns]);
+  ok('table: the unit comes from the parameters', r.units.of(r.s.id).value.u === 'kW');
+  r = go({ t: '0; P', y: '0; 1' }, {}, 1, 'P = 3 [kW]'); ok('table: a power is not a time', r.units.warns.some((w) => w.code === 'time') && BQ.dims.text(r.units.warns[0], 'es').length > 10, r.units.warns);
+  for (const [p, c] of [[{ t: '', y: '' }, 'tabnone'], [{ t: '0; 1', y: '0' }, 'tabcell'], [{ t: '0; 1', y: '0; zz' }, 'undef'], [{ t: '0; 1/0', y: '0; 1' }, 'div0']]) { const e = go(p, {}, 1).errors[0]; ok('table, error ' + c, e && e.code === c, e); }
+  const q = { type: 'src', id: 'a', p: { kind: 'tableau', t: [0, 1, 2], y: '0, 1, 4' } }; require('../js/reader.js').fix(q); ok('table: lists written another way are read', q.p.t === '0; 1; 2' && q.p.y === '0; 1; 4', q.p);
+}
 console.log(fails ? `${fails} of ${count} checks of the new blocks FAILED` : `${count} checks of the new blocks passed`);
 process.exit(fails ? 1 : 0);

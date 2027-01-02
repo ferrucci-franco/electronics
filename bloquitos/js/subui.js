@@ -28,7 +28,7 @@
   // Names written in the blocks
   // ---------------------------------------------------------------------------------------------------
   // (the fields of a block that hold a choice or a list of names, not an expression)
-  const NOTEXPR = new Set(['kind', 'mode', 'op', 'signs', 'shape', 'law', 'rby', 'n', 'm', 'q', 'unit', 'init', 'extrap', 'in', 'out']);
+  const NOTEXPR = new Set(['kind', 'mode', 'op', 'signs', 'shape', 'law', 'rby', 'n', 'm', 'q', 'unit', 'init', 'extrap', 'in', 'out', 'tu', 'how', 'file', 'data']);
   const RE = () => new RegExp('[' + E.IDC + '][' + E.IDC + '0-9]*', 'g');
   const exprs = (b) => Object.keys(b.p).filter((k) => typeof b.p[k] === 'string' && (b.type === 'sub' || !NOTEXPR.has(k)));
   /** The names that a block of equations defines itself: those of its lines « x' = », « F = », « x(0) = », of its inputs and outputs */

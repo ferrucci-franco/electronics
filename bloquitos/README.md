@@ -62,6 +62,7 @@ los tests.
 | `js/wirelab.js` | Unidades en los cables: dónde va la etiqueta de cada señal (`model.ui.wu`: sin nada, `block` o `si`). Qué unidad dice, lo da `js/dims.js` (`wire`); el dibujo está en `js/editor.js` |
 | `js/vbar.js` | Barras de desplazamiento verticales dibujadas por la app: anchas, oscuras, siempre presentes. Una zona nueva que se desplace se agrega a `SEL` |
 | `js/filesrc.js` | Fuente «Archivo»: lee el CSV (separador, coma decimal, columnas y unidades del encabezado) y da el valor en cada instante |
+| (fuente «Tabla») | Puntos t ; y escritos en el panel: `tabRead`, `tabShape` en `js/blocks.js`, `tabEditor` en `js/bloc.js` |
 | `js/sub.js` | Subsistemas (cajas), sin pantalla: `X.flat` abre las cajas y da el esquema de un solo nivel que se simula; originales y enlaces, valores, bibliotecas, «Actualizar» y volver atrás |
 | `js/subui.js`, `css/sub.css` | Subsistemas, la pantalla: agrupar, entrar y salir, desarrollar, enlace, copiar y pegar, «Más» de la paleta, «Mis bloques», bloques por enlace y archivo |
 | `js/tree.js`, `css/tree.css` | Pestaña «Árbol»: todos los bloques, con el interior de las cajas; misma selección que el esquema, ir a un bloque, renombrar en la fila |

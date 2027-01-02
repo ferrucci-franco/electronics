@@ -2294,3 +2294,17 @@ luego «quizás la resistencia sea un if else para que su valor se divida por do
   llamada `d` en vez de `u`: es un interior modificado respecto de la biblioteca.
 - La carga es un bloque *Si / Si no* que da i_o: `u/R` si `t < tR` (18 ms), si no `u/(R/2)`. v_o baja a 4,88 V y vuelve a 5 V.
 - El informe PDF de este ejemplo no lleva código QR (demasiado denso con el interior del PID), solo el enlace.
+
+## Fuente «Tabla» (2/1/2027)
+
+Franco: «falta una source importante: tabla: el usuario va colocando t e y, y puede elegir si es stairs, o lineal».
+- `{ kind: 'tableau', t: '0; 1; 2', y: '0; 5; 5', tu: 's', how: 'lin' | 'hold' }`. Dos listas separadas por «;» (signo que ninguna
+  expresión usa) y no pares: un valor a medio escribir, `max(1, `, no estropea los demás. Cada casilla es un número, un parámetro o una expresión.
+- Un número de t está en `tu`, uno de y en la unidad del bloque; un parámetro con unidad ya está en SI (`BL.tabRead`, `BL.tabShape`).
+- Los puntos se toman en orden de tiempo, escritos como sea; dos en el mismo instante son un salto. Antes del primero y después del
+  último, el valor no cambia. La señal es la misma que la de la fuente «Archivo» (`BQ.filesrc.through`), con sus eventos exactos.
+- Panel (`tabEditor` en `js/bloc.js`): una línea por punto, Enter avanza y al final agrega otro, se pegan dos columnas de una planilla,
+  500 puntos como máximo (más datos: «Archivo»).
+- `tu`, `how`, `file` y `data` ya no se leen como expresiones al agrupar en una caja (`NOTEXPR`, `js/subui.js`): un parámetro llamado
+  `h` o `min` habría cambiado la unidad del tiempo de la fuente «Archivo».
+- Pruebas: `tests/xcos.test.js` y `tests/ui.check.js`.
