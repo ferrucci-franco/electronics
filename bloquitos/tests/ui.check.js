@@ -2066,6 +2066,17 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('equations: the button opens the window, empty, with examples', await pg.locator('#modal.eqt:not([hidden])').count() === 1 && await pg.inputValue('#eqTx') === '' && await pg.locator('#eqUs [data-eqx]').count() === 8);
     await pg.fill('#eqTx', 'V = 500 [L]\nq = 12 [L/min]\nV = q*t'); let r = await res();
     ok('equations: what has no value is worked out, nothing to declare; linear, so no starting value is asked', r.join() === 't = 2500' && await pg.inputValue('#eqU0') === 's' && await pg.locator('#eqS0').isHidden(), r);
+    // a single line: a calculation is a result too; typed key by key, as the line goes through faults
+    for (const [x, w] of [['x = 20/200e-6', 'x = 100000'], ['3*x + 2 = 8', 'x = 2'], ['x = -(2+3) [m]', 'x = -5 m'], ['10 = 2*x', 'x = 5']]) { await pg.fill('#eqTx', ''); await res(); await pg.locator('#eqTx').pressSequentially(x); r = await res(); ok('equations: one line alone is worked out: ' + x, r.join() === w && await pg.locator('#eqUs button:not([disabled])').count() === 1, r); }
+    await pg.fill('#eqTx', 'x ='); await res(); await pg.fill('#eqTx', 'x = 5'); r = await res(); ok('equations: a number alone: nothing to work out, and it is said', !r.length && /No queda nada/.test(await pg.textContent('#eqUs')));
+    // Ctrl+Z and Ctrl+Y in the text: with the real keyboard, while the window redraws itself
+    { const tx = () => pg.inputValue('#eqTx'), K = (k) => pg.keyboard.press(k); await pg.click('#eqTx'); await K('Control+A'); await K('Delete'); await wait(1100);
+      await pg.keyboard.type('x = 20/2'); await K('Enter'); await pg.keyboard.type('y = 3*x'); await wait(300); const full = await tx(); await K('Control+Z'); const a = await tx(); await K('Control+Z'); const b = await tx(); await K('Control+Z'); const c = await tx(); await K('Control+Y'); await K('Control+Shift+Z'); const d = await tx(); await K('Control+y'); const e = await tx(); r = await res();
+      ok('equations: Ctrl+Z takes back what was typed, line by line, and Ctrl+Y gives it back, with the result', full === 'x = 20/2\ny = 3*x' && a === 'x = 20/2' && b === '' && c === 'x = 5' && d === 'x = 20/2' && e === full, [full, a, b, c, d, e]);
+      ok('equations: … and the results follow', r.join() === 'x = 10,y = 30', r);
+      await K('Control+Z'); await K('Enter'); await pg.keyboard.type('z = 1'); await K('Control+y'); ok('equations: nothing to give back after something new is typed', await tx() === 'x = 20/2\nz = 1', await tx());
+      await pg.selectOption('#eqEx', 'e0'); await pg.click('#eqTx'); await K('Control+Z'); ok('equations: Ctrl+Z stays in its sheet', /cos/.test(await tx())); await pg.selectOption('#eqEx', 's0'); await pg.click('#eqTx'); await K('Control+Z'); ok('equations: … and each sheet keeps its own', await tx() === 'x = 20/2', await tx()); }
+    await pg.fill('#eqTx', 'V = 500 [L]\nq = 12 [L/min]\nV = q*t'); await res();
     await pg.fill('#eqU0', 'min'); r = await res(); ok('equations: the unit of the result can be changed', r.join() === 't = 41.667', r);
     await pg.click('#eqOn'); r = await res(); ok('equations: units switched off, the numbers as written', r.join() === 't = 41.667' && await pg.locator('#eqU0').count() === 0, r); await pg.click('#eqOn');
     await pg.click('[data-ep="0"]'); await wait(100);

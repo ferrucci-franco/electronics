@@ -146,9 +146,11 @@
       return (code.match(TOK) || []).map((x) => (x[0] === '[' ? `<span class="${S.units ? 'u' : 'c'}">${esc(x)}</span>` : /^\d/.test(x) ? `<span class="n">${x}</span>` : ID1.test(x) ? `<span class="${unk.has(x.replace(/µ/g, 'μ')) ? 'i k' : 'i'}">${esc(x)}</span>` : esc(x))).join('') + (p < 0 ? '' : `<span class="c">${esc(raw.slice(p))}</span>`);
     }).join('\n') + '\n';
   }
+  /** A number as it is, 5 or -5: nothing was worked out (20/200e-6 or -(2 + 3) is). */
+  const plain = (n) => n.k === 'num' || (n.k === 'neg' && n.a.k === 'num');
   const gut = (l) => {
     if ((l.msgs || []).some((m) => !m.warn)) return `<b class="no">${esc(t('err'))}</b>`;
-    if (l.def) return E.idsOf(l.b).size || !/^(num|neg)$/.test(l.b.k) ? '= ' + F(l.def.s) + esc(us(S.units ? BQ.units.dimStr(l.def.d) : '')) : '';
+    if (l.def) return !plain(l.b) ? '= ' + F(l.def.s) + esc(us(S.units ? BQ.units.dimStr(l.def.d) : '')) : '';
     if (l.kind === 'cond') return l.holds == null ? '' : l.holds ? `<b class="ok">${esc(t('holds'))}</b>` : `<b class="no">${esc(t('fails'))}</b>`;
     return l.kind === 'eq' && l.holds ? '<b class="ok">✓</b>' : '';
   };
@@ -172,8 +174,8 @@
     solve(); paint(); keep(); lists();
     el('eqVa').innerHTML = R.Ls.map((l) => `<div>${gut(l)}</div>`).join('');
     el('eqMs').innerHTML = R.problems.map((q) => msg(esc(t('line', q.i + 1, q.msg)), q.warn ? 'w' : 'e')).join('');
-    D = R.Ls.filter((l) => l.def && (E.idsOf(l.b).size || /%\s*(choisi|chosen|elegido)\s*$/.test(l.raw))).map((l) => { const f = S.units && l.unit && E.dimEq(l.unit.d, l.def.d); return { n: l.a.n, shown: l.def.s / (f ? l.unit.f : 1), u: !S.units ? '' : f ? l.unitSrc : BQ.units.dimStr(l.def.d) }; });
-    const list = el('eqUs'), key = JSON.stringify([S.units, R.unknowns.map((v) => [v.n, v.ranges ? v.ranges.length : -1, v.echo]), D.map((d) => d.n)]), blank = !S.text.trim();
+    D = R.Ls.filter((l) => l.def && (!plain(l.b) || /%\s*(choisi|chosen|elegido)\s*$/.test(l.raw))).map((l) => { const f = S.units && l.unit && E.dimEq(l.unit.d, l.def.d); return { n: l.a.n, shown: l.def.s / (f ? l.unit.f : 1), u: !S.units ? '' : f ? l.unitSrc : BQ.units.dimStr(l.def.d) }; });
+    const list = el('eqUs'), key = JSON.stringify([S.units, R.unknowns.map((v) => [v.n, v.ranges ? v.ranges.length : -1, v.echo]), D.map((d) => d.n), R.problems.some((q) => !q.warn)]), blank = !S.text.trim();
     if (list.dataset.k !== key + blank) {
       list.dataset.k = key + blank;
       list.innerHTML = blank ? `<p class="muted">${esc(t('empty'))}</p><div class="eqx">${EX.map((x, i) => `<button class="btn" data-eqx="${i}">${esc(tr(x.n))}</button>`).join('')}</div>`
@@ -226,7 +228,21 @@
     box = el('mbox'); el('eqTx').value = S.text; show();
     if (matchMedia('(pointer:fine)').matches) el('eqTx').focus();
   }
-  function setText(s) { S.text = s; el('eqTx').value = s; all = false; }
+  // ---- Ctrl+Z, Ctrl+Y: the browser loses its own history at each redraw of the window, so each sheet has one here
+  const past = new WeakMap();
+  const hist = () => { let h = past.get(S); if (!h) past.set(S, h = { u: [], r: [], t: S.text, a: S.text.length, k: '', at: 0 }); return h; };
+  /** The text is now s (kind: of typing, or '' for a new step, then: what goes on with it). What is typed in one go is one step, line by line. */
+  function record(s, kind, then) {
+    const h = hist(), now = Date.now(), caret = el('eqTx').selectionStart; if (s === h.t) { h.a = caret; return; }
+    if (!kind || kind !== h.k || now - h.at > 1000) { h.u.push({ t: h.t, a: h.a }); if (h.u.length > 300) h.u.shift(); }
+    h.r = []; h.t = s; h.a = caret; h.k = kind || then || ''; h.at = now;
+  }
+  function step(back) {
+    const h = hist(), q = (back ? h.u : h.r).pop(); if (!q) return;
+    (back ? h.r : h.u).push({ t: h.t, a: h.a }); h.t = S.text = q.t; h.a = q.a; h.k = '';
+    const f = el('eqTx'); f.value = q.t; f.setSelectionRange(q.a, q.a); all = false; note = null; paint(); later();
+  }
+  function setText(s) { hist(); S.text = s; el('eqTx').value = s; record(s, ''); all = false; }
   // ---- the sheets of the tab, and the examples
   const svg = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const ICO = { ren: svg('<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>'), del: svg('<path d="M4.5 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.300 10.500v6M13.700 10.500v6"/>') };
@@ -290,7 +306,7 @@ renamed = (yes) => { done(yes); sel.focus(); };
     const add = load.P.filter((p) => !p.no && load.on.has(p.n)).map((p) => p.l.code + (p.l.com ? '  % ' + p.l.com : '')); if (!add.length) return;
     // after the data that open the sheet, before its first empty line or equation
     const ls = S.text.trim() ? S.text.split('\n') : []; let i = 0; while (i < ls.length && (/^\s*%/.test(ls[i]) || (R.Ls[i] && R.Ls[i].def && !E.idsOf(R.Ls[i].b).size))) i++;
-    ls.splice(i, 0, ...add); load = null; setText(ls.join('\n') + (ls.length === add.length ? '\n' : '')); show();
+    ls.splice(i, 0, ...add); load = null; setText(ls.join('\n') + (ls.length === add.length ? '\n' : '')); show(); if (matchMedia('(pointer:fine)').matches) el('eqTx').focus();
   }
 
   const TAG = /Outil équations|Equation tool|Herramienta de ecuaciones/;
@@ -334,7 +350,7 @@ renamed = (yes) => { done(yes); sel.focus(); };
     });
     document.addEventListener('input', (e) => {
       if (!here(e)) return; const d = e.target.dataset;
-      if (e.target.id === 'eqTx') { S.text = e.target.value; all = false; note = null; paint(); later(); }
+      if (e.target.id === 'eqTx') { hist(); S.text = e.target.value; record(S.text, /^(insertText|insertCompositionText|deleteContentBackward|deleteContentForward)$/.test(e.inputType) ? e.inputType : '', e.inputType === 'insertLineBreak' ? 'insertText' : ''); all = false; note = null; paint(); later(); }
       else if (d.es) { S.start[d.es] = e.target.value; all = false; later(); }
       else if (d.eu) { const v = e.target.value.trim(); if (v) S.unit[d.eu] = v; else delete S.unit[d.eu]; later(); }
       else if (d.ec) e.target.classList.remove('bad');
@@ -347,6 +363,8 @@ renamed = (yes) => { done(yes); sel.focus(); };
       else if (d.elp) { const n = load.P[+d.elp].n; if (e.target.checked) load.on.add(n); else load.on.delete(n); loader(); }
       else if (e.target.id === 'eqEx' && e.target.value !== '') { const v = e.target.value; flush(); if (v === 'new') add(); else if (v[0] === 's') go(+v.slice(1)); else example(+v.slice(1)); }
     });
+    document.addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (e.target.id !== 'eqTx' || !(e.ctrlKey || e.metaKey) || e.altKey || (k !== 'z' && k !== 'y')) return; e.preventDefault(); step(k === 'z' && !e.shiftKey); });
+    document.addEventListener('beforeinput', (e) => { if (e.target.id === 'eqTx' && /^history/.test(e.inputType)) { e.preventDefault(); step(e.inputType === 'historyUndo'); } });     // (from the menu of the browser)
     // (caught before the app, for which Escape closes the window)
     document.addEventListener('keydown', (e) => { if (e.target.id !== 'eqNm') return; e.stopImmediatePropagation(); if (e.key === 'Enter' && !e.isComposing) renamed(true); else if (e.key === 'Escape') { e.preventDefault(); renamed(false); } }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && here(e) && e.target.dataset.ec) { e.preventDefault(); choose(+e.target.dataset.ec); } });

@@ -1945,7 +1945,9 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   units }], at }`, también en el archivo y en el enlace, fuera de «deshacer»; si el QR del informe queda demasiado
   grande, va sin ellas. **«Cargar parámetros»** muestra los de la pestaña con casillas, ninguna marcada, y escribe los
   marcados como líneas de la hoja: un número como está escrito, una fórmula como su valor con la fórmula de comentario.
-  Un nombre que ya está en la hoja no se pisa; una matriz no se puede cargar. Lo guardado antes se convierte al abrir
+  Un nombre que ya está en la hoja no se pisa; una matriz no se puede cargar. Un cálculo sin
+  incógnita (`x = 20/200e-6`) también es un resultado; un número solo (`x = 5`) no. Ctrl+Z y Ctrl+Y tienen su propio
+  historial, uno por hoja: el del navegador se pierde cuando la ventana se redibuja. Lo guardado antes se convierte al abrir
   (`clean` en `js/eqtool.js`): cada texto pasa a ser una hoja, con los valores que tomaba de Paramètres escritos en ella.
 
 - **Lista de los parámetros donde se escribe un valor** (30/12/2026; Franco: «ahora hay que recordar el nombre del
