@@ -774,7 +774,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
         await tp('touchStart', s.x, s.y); await pm.waitForTimeout(150); await tp('touchEnd'); await pm.waitForTimeout(600); const short = await menu();
         await tp('touchStart', s.x, s.y); await pm.waitForTimeout(100); await tp('touchMove', s.x + 30, s.y); await pm.waitForTimeout(600); const slid = await menu(); await tp('touchEnd'); await pm.waitForTimeout(400);
         await tp('touchStart', s.x, s.y); await pm.waitForTimeout(700); const held = await menu(); await tp('touchEnd'); await pm.waitForTimeout(400); const after = await menu();
-        ok('touch: a finger held on a tab opens the menu of the right button, which stays when it is lifted; a tap or a slide does not', short === false && slid === false && held === 'rename,dup,close,others,all' && after === held, { short, slid, held, after });
+        ok('touch: a finger held on a tab opens the menu of the right button, which stays when it is lifted; a tap or a slide does not', short === false && slid === false && held === 'rename,dup,clear,close,others,all' && after === held, { short, slid, held, after });
         await pm.tap('#menu [data-tabact^=dup]'); await pm.waitForTimeout(250); ok('touch: … and its lines work', await pm.evaluate(() => BQ.app.tabs.length) === n + 1 && await menu() === false);
         await pm.evaluate((n) => { while (BQ.app.tabs.length >= n) { BQ.app.S.model.blocks = []; BQ.app.S.model.notes = []; BQ.app.closeTab(BQ.app.tabIdx); } }, n); await pm.waitForTimeout(200); }
       await pm.setViewportSize({ width: 700, height: 390 }); await pm.waitForTimeout(300); await open();
