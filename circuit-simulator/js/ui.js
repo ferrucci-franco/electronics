@@ -537,7 +537,7 @@
     }));
     ui.syncControls = function () {
       document.querySelectorAll('#viewbar [data-show]').forEach((b) => b.classList.toggle('on', !!app.settings[b.dataset.show]));
-      // (the flow: of the current, or on an electrotechnics sheet of the active power)
+      // (the flow: of the current; on an electrotechnics sheet it comes and goes, in slow motion)
       const fb = document.querySelector('#viewbar [data-show=animate]');
       if (fb) fb.title = t(app.power() ? 'animate_pw' : 'animate');
       drawPalette();

@@ -1750,43 +1750,91 @@ const SCREENS = [
     if (bad) throw new Error(bad);
   }, 'body'],
   // the phasor diagram: a three-phase load (its simple voltages at 0°, −120°, 120°, its currents φ behind them)
-  // (the flow of an electrotechnics sheet: the active power, P of each resistor along its line, none in the neutral)
-  ['power flow, unbalanced star', async (pg) => {
-    await example(pg, 'pwunbal');
-    await pg.evaluate(() => { DCS.app.settings.animate = true; DCS.app.ui.syncControls(); DCS.app.circuitChanged(); });
+  // (the flow of an electrotechnics sheet: the current, which comes and goes in slow motion. R, L and C in parallel:
+  // there are dots wherever there is current (the coil, the capacitor, the wire back to the source), the way of
+  // the dots follows the current, and the coil and the capacitor are seen in opposition)
+  ['current flow on an electrotechnics sheet', async (pg) => {
+    await power(pg, { c: [['acv', 'V1', 0, 1, 1, { Vrms: 230 }], ['resistor', 'R1', 8, 1, 1, { R: 200 }], ['inductor', 'L1', 14, 1, 1, { L: 0.3 }], ['capacitor', 'C1', 20, 1, 1, { C: 33e-6 }], ['ground', '', 0, 5, 0]],
+      w: [[[0, -1], [0, -4], [20, -4], [20, -1]], [[8, -4], [8, -1]], [[14, -4], [14, -1]], [[0, 3], [0, 5]], [[0, 4], [20, 4], [20, 3]], [[8, 3], [8, 4]], [[14, 3], [14, 4]]] });
+    await settle(pg);
+    await pg.evaluate(() => { DCS.app.settings.animate = true; DCS.app.settings.flowScale = 'lin'; DCS.app.ui.syncControls(); DCS.app.circuitChanged(); });
     await pg.waitForTimeout(400);
+    const state = () => pg.evaluate(() => DCS.app.flow.segs.map(s => s.phase));
     const bad = await pg.evaluate(() => {
       const a = DCS.app, f = a.flow, pw = a.pw;
-      if (!f || !f.power) return 'no power flow';
-      const P = ['R1', 'R2', 'R3'].map(n => pw.el[a.circuit.comps.find(c => c.name === n).id].P);
-      const top = [-3, -1, 1].map(y => f.segs.find(s => s.y1 === y && s.y2 === y && s.x1 === 3));
-      if (top.some(s => !s)) return 'no segment on a line';
-      for (let k = 0; k < 3; k++) if (Math.abs(top[k].i - P[k]) > 0.01 * P[k] || !(top[k].speed > 0)) return 'line ' + (k + 1) + ': ' + top[k].i + ' W against ' + P[k];
-      const n = f.segs.find(s => s.x1 === 3 && s.y1 === 3);
-      if (!n || Math.abs(n.i) > 1e-6 * P[0] || n.speed) return 'power in the neutral: ' + (n && n.i);
+      if (!f || !f.ac) return 'no current flow';
+      const I = (n) => pw.el[a.circuit.comps.find(c => c.name === n).id].I;
+      const seg = (x1, y1, x2, y2) => f.segs.find(s => s.x1 === x1 && s.y1 === y1 && s.x2 === x2 && s.y2 === y2);
+      const R = seg(8, -1, 8, 3), L = seg(14, -1, 14, 3), Cc = seg(20, -1, 20, 3), back = seg(0, 4, 8, 4), gnd = seg(0, 4, 0, 5);
+      if (!R || !L || !Cc || !back || !gnd) return 'a segment is missing';
+      for (const [n, s] of [['R1', R], ['L1', L], ['C1', Cc], ['the wire back', back]]) if (!s.speed || !s.q) return 'no dots in ' + n;
+      if (gnd.speed) return 'dots in the wire to the ground, which carries nothing';
+      const way = (s) => { let m = 0; for (const x of s.q) m = Math.max(m, Math.abs(x)); return m; };
+      const top = Math.max(I('R1'), I('L1'), I('C1'));
+      for (const [n, s] of [['R1', R], ['L1', L], ['C1', Cc]]) if (Math.abs(way(s) - 3 * I(n) / top) > 0.06) return 'way of ' + n + ': ' + way(s) + ' squares for ' + I(n) + ' A of ' + top;
+      let lc = 0, ll = 0, cc = 0, rl = 0, rr = 0;
+      for (let k = 0; k < L.q.length; k++) { lc += L.q[k] * Cc.q[k]; ll += L.q[k] * L.q[k]; cc += Cc.q[k] * Cc.q[k]; rl += R.q[k] * L.q[k]; rr += R.q[k] * R.q[k]; }
+      if (lc / Math.sqrt(ll * cc) > -0.99) return 'the coil and the capacitor are not in opposition: ' + lc / Math.sqrt(ll * cc);
+      if (Math.abs(rl / Math.sqrt(rr * ll)) > 0.05) return 'the resistor and the coil are not a quarter of a period apart: ' + rl / Math.sqrt(rr * ll);
       if (document.querySelector('#viewbar [data-show=animate]').title !== a.t('animate_pw')) return 'title of the chip';
       return '';
     });
     if (bad) throw new Error(bad);
+    // (the dots move, and come back: the largest way seen over a period and a half is not the drift of a flow)
+    const p0 = await state();
+    await pg.waitForTimeout(700);
+    const p1 = await state();
+    if (!p0.some((x, k) => Math.abs(x - p1[k]) > 0.2)) throw new Error('the dots stand still');
+    if (p1.some((x) => Math.abs(x) > 3.05)) throw new Error('a dot went farther than its way: ' + Math.max(...p1.map(Math.abs)));
   }, '#stage'],
-  // (the power flow into a load given as a block (non-linear load): it goes in at one terminal, what is not
-  // absorbed comes out at the other on to a resistor; the same circuit left open: nothing moves)
-  ['power flow, through a block and open', async (pg) => {
+  // (the neutral of an unbalanced star carries a current: it has dots; the same circuit read with « Rotate » of the
+  // phasors: the dots show the instant of the phasors, and stand still on pause)
+  ['current flow, neutral and Rotate', async (pg) => {
+    await example(pg, 'pwunbal');
+    await settle(pg);
+    await pg.evaluate(() => { DCS.app.settings.animate = true; DCS.app.ui.syncControls(); DCS.app.circuitChanged(); });
+    await pg.waitForTimeout(400);
+    const bad = await pg.evaluate(() => {
+      const a = DCS.app, f = a.flow;
+      if (!f || !f.ac) return 'no current flow';
+      const n = f.segs.find(s => s.x1 === 3 && s.y1 === 3);
+      if (!n || !n.speed) return 'no dots in the neutral';
+      return '';
+    });
+    if (bad) throw new Error(bad);
+    await power(pg, RLAC); await settle(pg); await views(pg, (await multiViews(pg)) ? 'tp' : 'p');
+    await pg.evaluate(() => { document.getElementById('side').classList.remove('open'); DCS.app.circuitChanged(); });
+    await pg.waitForTimeout(300);
+    await click(pg, '.swmon .sw-spin:not(.sw-stop)'); await pg.waitForTimeout(500);
+    await click(pg, '.swmon .sw-spin:not(.sw-stop)'); await pg.waitForTimeout(250);
+    const read = () => pg.evaluate(() => { const a = DCS.app, sp = a.ui.sweep.spinState(); return { sp, ck: a.flowClock(), ph: a.flow.segs.map(s => s.phase) }; });
+    const r0 = await read();
+    await pg.waitForTimeout(400);
+    const r1 = await read();
+    if (!r0.sp.on || r0.sp.run) throw new Error('Rotate is not on pause');
+    const x = ((r0.sp.angle / (2 * Math.PI)) % 1 + 1) % 1;
+    if (Math.abs(r0.ck.x - x) > 1e-6) throw new Error('the dots are at ' + r0.ck.x + ' of the period, the phasors at ' + x);
+    if (r0.ph.some((p, k) => Math.abs(p - r1.ph[k]) > 1e-9)) throw new Error('the dots move while Rotate is on pause');
+    if (!r0.ph.some((p) => Math.abs(p) > 0.05)) throw new Error('no dot away from its middle');
+    await click(pg, '.swmon .sw-stop');
+  }, '#stage'],
+  // (a load given as a block (non-linear load) in series with a resistor: dots through it; the same circuit left
+  // open: nothing moves)
+  ['current flow, through a block and open', async (pg) => {
     const base = [['acv', 'V1', 0, 1, 1, { Vrms: 230 }], ['nlload', 'Z1', 12, -4, 0, { preset: 'led', Pn: 10 }], ['ground', '', 0, 5, 0]];
     const flow = async (spec) => {
       await power(pg, spec); await settle(pg);
       await pg.evaluate(() => { DCS.app.settings.animate = true; DCS.app.ui.syncControls(); DCS.app.circuitChanged(); });
       await pg.waitForTimeout(400);
-      return pg.evaluate(() => { const a = DCS.app, f = a.flow, pw = a.pw, id = (n) => (a.circuit.comps.find(c => c.name === n) || {}).id;
-        if (!f || !f.power) return null;
-        const seg = (x1, y1) => f.segs.find(s => s.x1 === x1 && s.y1 === y1 && s.y2 === y1 && s.x2 === 12);
-        return { inZ: seg(10, -4), outZ: seg(14, -4), moving: f.segs.filter(s => s.speed).length, PZ: pw.el[id('Z1')] && pw.el[id('Z1')].P, PR: pw.el[id('R1')] && pw.el[id('R1')].P };
+      return pg.evaluate(() => { const a = DCS.app, f = a.flow;
+        if (!f || !f.ac) return null;
+        const seg = (x1, y1) => f.segs.find(s => s.x1 === x1 && s.y1 === y1 && s.y2 === y1);
+        return { inZ: seg(10, -4), outZ: seg(14, -4), moving: f.segs.filter(s => s.speed).length };
       });
     };
     let r = await flow({ c: base.concat([['resistor', 'R1', 20, 1, 1, { R: 1000 }], ['ground', '', 20, 5, 0]]), w: [[[0, -1], [0, -4], [10, -4]], [[14, -4], [20, -4], [20, -1]], [[0, 3], [0, 5]], [[20, 3], [20, 5]]] });
     if (!r || !r.inZ || !r.outZ) throw new Error('no flow through Z1');
-    if (Math.abs(r.inZ.i - (r.PZ + r.PR)) > 0.01 * (r.PZ + r.PR) || !(r.inZ.speed > 0)) throw new Error('into Z1: ' + r.inZ.i + ' W, P_Z + P_R = ' + (r.PZ + r.PR));
-    if (Math.abs(-r.outZ.i - r.PR) > 0.01 * r.PR || !(r.outZ.speed < 0)) throw new Error('out of Z1: ' + r.outZ.i + ' W, P_R = ' + r.PR);
+    if (!r.inZ.speed || !r.outZ.speed) throw new Error('no dots through Z1');
     r = await flow({ c: base.concat([['ground', '', 20, 5, 0]]), w: [[[0, -1], [0, -4], [10, -4]], [[14, -4], [20, -4]], [[0, 3], [0, 5]]] });
     if (!r || r.moving) throw new Error('open circuit: ' + (r ? r.moving + ' moving segments' : 'no flow'));
   }, '#stage'],

@@ -932,11 +932,11 @@
   app.clearThevenin = function () { app.thev = null; app.port = null; app.ui.update(); app.requestRender(); };
 
   /* ---------- current flow animation ---------- */
-  function buildFlow() {
-    const res = app.result;
-    if (!res || !res.ok || !app.settings.animate) { app.flow = null; return; }
+  // the pieces the dots run along, each with its current from (x1, y1) to (x2, y2), for one solution and the
+  // currents of its wires
+  function flowSegs(res, wireCur) {
     const segs = [];
-    for (const pieces of app.wireCur.values()) for (const p of pieces) segs.push({ x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, i: p.i });
+    for (const pieces of wireCur.values()) for (const p of pieces) segs.push({ x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, i: p.i });
     const inner = { opamp: [[-2, 1], [-2, -1], [2, 0]], bjt: [[-0.45, 0], [1, -1.15], [1, 1.15]], mosfet: [[-0.8, 0], [1, -0.78], [1, 0.78]], rgbled: [[-1.25, -1.1], [-1.25, 0], [-1.25, 1.1], [0.95, 0]] };
     for (const c of app.circuit.comps) {
       const r = res.el[c.id];
@@ -992,6 +992,89 @@
         else { segs.push({ x1: o[0], y1: o[1], x2: b[0], y2: b[1], i: ia }, { x1: b[0], y1: b[1], x2: e[0], y2: e[1], i: ia }); }
       }
     }
+    return segs;
+  }
+  /* An electrotechnics sheet without diodes shows no instant (RMS values, mean powers): there the dots follow the
+   * current of one period of the steady state, in slow motion. Each dot sits where the charge that went by puts
+   * it, ∫ i dt: it comes and goes, the farther the larger the current, and two branches out of phase are seen
+   * out of phase (a coil against a capacitor: one goes while the other comes back). A direct component (a
+   * rectifier) makes the dots drift on top of that. The way of the largest current is AC_WAY squares to each
+   * side; the instant is the one of « Rotate » of the phasors when it is on (the dots follow the phasors, stand
+   * still on pause), else a clock of its own, one period every AC_CYCLE seconds.
+   * Kept with the period it comes from (pw.cflow). */
+  const AC_WAY = 3, AC_CYCLE = 3, AC_SPIN = 6;
+  function acFlow() {
+    const pw = app.pw, net = app.net;
+    if (pw.cflow) return pw.cflow;
+    const maps = pw.tab.map((s, k) => {
+      const m = new Map(), wc = pw.wcs[k];
+      if (!wc) return m;
+      if (!(s.res.dressed >= 2)) { closedSwitches(s.res, wc); s.res.dressed = 2; }
+      for (const q of flowSegs(s.res, wc)) {
+        const key = q.x1 + ',' + q.y1 + ',' + q.x2 + ',' + q.y2 + ',' + (q.off || 0);
+        const o = m.get(key);
+        if (o) o.i += q.i; else m.set(key, q);
+      }
+      return m;
+    });
+    const all = new Map();
+    for (const m of maps) for (const [key, q] of m) if (!all.has(key)) all.set(key, q);
+    const P = DCS.power, T = pw.T;
+    const segs = [];
+    let imax = 0, vmax = 0;
+    for (const id in pw.el) vmax = Math.max(vmax, pw.el[id].V || 0);
+    for (const [key, q] of all) {
+      const w = pw.series((r, k) => { const x = maps[k].get(key); return x ? x.i : 0; });
+      const f = { x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, off: q.off, len: Math.hypot(q.x2 - q.x1, q.y2 - q.y1), wave: w, rms: P.rms(w), mean: P.mean(w), phase: 0 };
+      imax = Math.max(imax, f.rms);
+      segs.push(f);
+    }
+    // (below a hundred times what the leakages of the netlist carry, 1 GΩ from each node to the reference, nothing
+    // moves: an open circuit shows no dots)
+    const floor = Math.max(100 * vmax / P.RG, 1e-7);
+    const log = app.settings.flowScale === 'log';
+    for (const f of segs) {
+      const a = f.rms;
+      let n = 0;
+      // (nor below 1/1000 of the largest current: the small loss that keeps the steady state of an ideal coil or
+      // capacitor defined leaves that much in the wire to the ground)
+      if (imax > floor && a >= floor && a >= imax * 1e-3) n = log ? (1.2 + 4.8 * (Math.log10(a / imax) + 3) / 3) / 6 : Math.max(0.1, a / imax);
+      f.speed = n ? 1 : 0;
+      if (!n) continue;
+      // the way of a sine of that RMS value is √2·I·T / 2π to each side: AC_WAY squares for the largest one
+      const g = AC_WAY * 2 * Math.PI / (Math.SQRT2 * T) * n / a, N = f.wave.length, q = new Float64Array(N);
+      let acc = 0, sum = 0;
+      for (let k = 0; k < N; k++) { q[k] = acc; sum += acc; acc += (f.wave[k] - f.mean) * g * T / N; }
+      for (let k = 0; k < N; k++) q[k] -= sum / N;
+      f.q = q; f.drift = f.mean * g * T;   // (drift: squares in one period)
+    }
+    pw.cflow = { segs, imax, ac: true, scale: log ? 'log' : 'lin' };
+    return pw.cflow;
+  }
+  // the instant of that period the dots are shown at (a fraction of the period) and the periods gone by
+  const acClock = { x: 0, n: 0 };
+  function acStep(dt) {
+    const F = app.flow, sp = app.ui && app.ui.sweep && app.ui.sweep.spinState ? app.ui.sweep.spinState() : null;
+    if (sp && sp.on) {
+      const x = ((sp.angle / (2 * Math.PI)) % 1 + 1) % 1;
+      if (sp.run) acClock.n += dt / AC_SPIN;
+      acClock.x = x;
+    } else { acClock.x = (acClock.x + dt / AC_CYCLE) % 1; acClock.n += dt / AC_CYCLE; }
+    for (const s of F.segs) {
+      if (!s.q) continue;
+      const N = s.q.length, u = acClock.x * N, k = Math.floor(u) % N, e = u - Math.floor(u);
+      s.phase = s.q[k] + (s.q[(k + 1) % N] - s.q[k]) * e + s.drift * acClock.n;
+    }
+  }
+  app.flowClock = () => ({ x: acClock.x, n: acClock.n });
+  function buildFlow() {
+    const res = app.result;
+    if (!res || !res.ok || !app.settings.animate) { app.flow = null; return; }
+    if (app.power() && app.pw && app.pw.tab && !app.instants()) {
+      if (app.pw.cflow && app.pw.cflow.scale !== (app.settings.flowScale === 'log' ? 'log' : 'lin')) app.pw.cflow = null;
+      app.flow = acFlow(); acStep(0); return;
+    }
+    const segs = flowSegs(res, app.wireCur);
     // the reference for the speed is the largest current, but never below 10 µA: a circuit where everything is
     // off and only leakage flows (nanoamperes in a cut-off transistor, a reverse-biased junction) shows (almost)
     // still dots, not a full-speed flow
@@ -1001,24 +1084,7 @@
     // a varying source: the reference is the largest current seen since the circuit last changed, so that the
     // dots slow down and speed up with the currents instead of always running at full speed
     if (app.timed()) { imax = Math.max(imax, app.flowPeak || 0); app.flowPeak = imax; }
-    // an electrotechnics sheet: the dots follow the active power (the mean over a period, steady), not the current
-    // that comes and goes: they run from the sources to the loads, the faster the more power
-    const pf = app.power() && app.pw && DCS.pwcalc.powerFlow ? DCS.pwcalc.powerFlow(app) : null;
-    if (pf) {
-      const old = app.flow && app.flow.power ? app.flow.segs : [];
-      let pmax = 0;
-      for (const q of pf) pmax = Math.max(pmax, Math.abs(q.p));
-      const floor = Math.max(pf.floor || 0, 1e-12);
-      const fsegs = pf.map((q, k) => {
-        const a = Math.abs(q.p), f = { x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, i: q.p, len: Math.hypot(q.x2 - q.x1, q.y2 - q.y1) };
-        f.speed = !(pmax > floor) || a < Math.max(pmax * 1e-4, floor) ? 0 : app.settings.flowScale === 'log' ? Math.sign(q.p) * (1.2 + 4.8 * (Math.log10(a / pmax) + 4) / 4) : Math.sign(q.p) * Math.max(0.6, 6 * a / pmax);
-        f.phase = old[k] ? old[k].phase : 0;
-        return f;
-      });
-      app.flow = { segs: fsegs, imax, power: true, pmax };
-      return;
-    }
-    const old = app.flow && !app.flow.power ? app.flow.segs : [];
+    const old = app.flow && !app.flow.ac ? app.flow.segs : [];
     segs.forEach((s, k) => {
       s.len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
       const a = Math.abs(s.i);
@@ -1441,7 +1507,7 @@
     raf = 0;
     const dt = lastT ? Math.min(0.1, (ts - lastT) / 1000) : 0;
     lastT = ts;
-    if (app.flow && app.settings.animate) for (const s of app.flow.segs) s.phase += s.speed * dt;
+    if (app.flow && app.settings.animate) { if (app.flow.ac) acStep(dt); else for (const s of app.flow.segs) s.phase += s.speed * dt; }
     app.renderer.draw(stateForRender());
     if (DCS.notes) DCS.notes.frame();   // (the Text blocks, drawn over the circuit, follow its view)
     if (app.flow && app.settings.animate) app.requestRender();
