@@ -577,7 +577,9 @@ const SCREENS = [
     await pg.evaluate(() => { const a = DCS.app, c = DCS.examples.get('mesh'); delete c.notes; a.loadCircuit(c, { fit: true }); a.ui.syncControls(); });
     const phone = await pg.evaluate(() => matchMedia('(max-width: 899px), (max-height: 520px)').matches);
     const before = await pg.evaluate(() => JSON.stringify([DCS.app.issues().length, DCS.app.circuit.comps.length, DCS.app.circuit.wires.length, JSON.stringify(DCS.app.result && DCS.app.result.v)]));
-    await click(pg, '#palTools [data-tool=text]'); await pg.waitForTimeout(250);
+    await click(pg, '#palTools [data-tool=text]');
+    // (the card is drawn with the next picture of the circuit, which a busy machine may give late: it is waited for)
+    await pg.waitForFunction(() => document.querySelector('#stage .tn.sel'), null, { timeout: 5000 }).catch(() => {}); await pg.waitForTimeout(100);
     let bad = await pg.evaluate((phone) => {
       const a = DCS.app, ns = a.circuit.notes || [];
       if (ns.length !== 1 || a.noteSel !== ns[0].id || a.sel.size || a.tool !== 'select') return 'not added and selected: ' + JSON.stringify([ns.length, a.noteSel, a.tool]);
@@ -595,7 +597,7 @@ const SCREENS = [
     if (phone) await pg.evaluate(() => DCS.notes.edit(DCS.app.noteSel));
     await pg.fill('#pane-props [data-tn-f=title]', 'Mailles'); 
     await pg.fill('#pane-props textarea.tn-src', 'Deux **mailles** : <i>x</i>\n\n$$ \\sum_k v_k = 0 $$\n\n- [site](https://ferrucci-lab.com)\n- [non](javascript:alert(1))');
-    await pg.waitForTimeout(200);
+    await pg.waitForFunction(() => [...document.querySelectorAll('#stage .tn')].some((e) => e.querySelector('.katex-display')), null, { timeout: 5000 }).catch(() => {}); await pg.waitForTimeout(100);
     bad = await pg.evaluate(async ([before, phone]) => {
       const a = DCS.app, n = a.circuit.notes[0], box = phone ? document.querySelector('#stage > .tn-sheet') : document.querySelector('#stage > .tn-layer .tn'), h = box.innerHTML;
       if (n.title[DCS.i18n.getLang()] !== 'Mailles' || !/mailles/.test(n.text[DCS.i18n.getLang()])) return 'not stored in the language of the page: ' + JSON.stringify(n);
