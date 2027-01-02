@@ -86,7 +86,6 @@
     cancel: ['Annuler', 'Cancel', 'Cancelar'],
     copy: ['Copier', 'Copy', 'Copiar'],
     copied: ['Copié', 'Copied', 'Copiado'],
-    chars: ['caractères', 'characters', 'caracteres'],
     fullscreen: ['Plein écran', 'Full screen', 'Pantalla completa'],
     exit_fullscreen: ['Quitter le plein écran', 'Exit full screen', 'Salir de pantalla completa'],
     exit_pill: ['Quitter le plein écran (Échap)', 'Exit full screen (Esc)', 'Salir de pantalla completa (Esc)'],

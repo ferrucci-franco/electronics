@@ -1060,7 +1060,8 @@
     const b = $('#pasteBox'); if (b) { if (text) b.value = text; if (!app.phone()) b.focus(); }
   }
   const loadQR = () => (root.qrcode ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/vendor/qrcode.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }));
-  /** o: { url, title, note } for a link that is not the one of the diagram (blocks: js/subui.js) */
+  /** The link itself is not shown: the button copies it. Where the browser refuses, it appears, selected, to copy by hand.
+   *  o: { url, title, note } for a link that is not the one of the diagram (blocks: js/subui.js) */
   app.shareWindow = shareWindow;
   async function shareWindow(o) {
     const url = o ? o.url : await app.shareLink();
@@ -1071,13 +1072,13 @@
       return;
     }
     app.modal(`<div class="mhead"><h2>${esc(o ? o.title : t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
-      <p class="muted">${esc(o ? o.note : t('share_note'))}</p><textarea class="sharebox" readonly rows="3">${esc(url)}</textarea>
-      <div class="mrow2"><button class="btn pri" data-act="copylink">${esc(t('share_copy'))}</button><span class="muted">${url.length} ${esc(t('chars'))}</span></div><div class="qr" id="qr"></div>`);
+      <p class="muted">${esc(o ? o.note : t('share_note'))}</p><div class="mrow2"><button class="btn pri" data-act="copylink">${esc(t('share_copy'))}</button></div>
+      <textarea class="sharebox" id="shareUrl" readonly rows="3" hidden>${esc(url)}</textarea><div id="qr"></div>`);
     app._shareUrl = url;
     try {
       await loadQR();
       const q = root.qrcode(0, 'L'); q.addData(url, 'Byte'); q.make();
-      $('#qr').innerHTML = q.createSvgTag({ cellSize: 3, margin: 4, scalable: true });
+      $('#qr').innerHTML = `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 4, scalable: true })}</div>`;
     } catch (e) { $('#qr').innerHTML = `<span class="muted">${esc(t('share_noqr'))}</span>`; }
   }
   app.action = (act, el) => {
@@ -1106,7 +1107,7 @@
     else if (act === 'aifile') { app.closeModal(); app.action('openfile'); }
     else if (act === 'copyfinds') copyText(app._findsText);
     else if (act === 'pasteopen') { const v = $('#pasteBox').value; if (!v.trim()) return true; app.openText(v).then((ok) => { if (ok) { aiCopied = null; if ($('#pasteBox')) app.closeModal(); } }); }   // (not understood: the window stays, the text can be put right)
-    else if (act === 'copylink') { try { navigator.clipboard.writeText(app._shareUrl); app.toast(t('copied')); } catch (e) { /* no clipboard */ } }
+    else if (act === 'copylink') copyText(app._shareUrl, (ok) => { const b = $('#shareUrl'); if (b) { b.hidden = ok; if (!ok) { b.focus(); b.select(); } } });
     else if (act === 'csv') app.csv();
     else if (/^report(go|dl)?$/.test(act)) BQ.report.action(act);
     else if (act === 'unditas') app.unditas();

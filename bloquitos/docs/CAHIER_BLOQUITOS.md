@@ -2226,3 +2226,12 @@ Franco: «el doble click para auto-escalar no tiene en cuenta cuando hay señale
 - Después de ese ajuste, una simulación nueva se ajusta a las mismas señales (`gd._bqOut`), como sin señales ocultas.
 - En un barrido, el nombre en la leyenda oculta todas las curvas de la señal. Los cursores no marcan un punto sobre una oculta.
 - Pruebas: `tests/ui.check.js`, parte 9, «hidden signal».
+
+## Ventana «Compartir por enlace» sin el texto del enlace (1/1/2027)
+
+Franco: «queda feo poner el texto del link, no hace falta».
+
+- Quedan la nota, «Copiar el enlace» y el QR. Ni el enlace ni su número de caracteres están a la vista; vale también para compartir un bloque.
+- Si el navegador no deja copiar, se dice y el enlace aparece seleccionado, para copiarlo a mano (antes decía «Copiado» igual).
+- Enlace demasiado largo para un QR: una línea de texto, sin la franja blanca.
+- Pruebas: `tests/ui.check.js`, parte 6, «share».

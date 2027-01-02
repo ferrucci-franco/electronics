@@ -1840,6 +1840,17 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await pg.click('#mbox [data-act=ai]'); await wait(200);
     ok('… and « Back » returns to the window of the AI', await ev(() => !document.querySelector('#pasteBox') && document.querySelectorAll('#mbox .aistp').length === 2));
     await ev(() => BQ.app.closeModal());
+    // share by link: the button copies, the link is not shown; where the browser refuses, it appears, selected
+    const shareSt = () => ev(() => { const b = document.querySelector('#shareUrl'), w = document.querySelector('#mbox'); return { shown: b.offsetHeight > 0, link: b.value, sel: document.activeElement === b && b.selectionEnd - b.selectionStart === b.value.length, text: w.innerText, qr: !!w.querySelector('.qr svg'), white: w.querySelectorAll('.qr').length, toast: document.querySelector('#toast').textContent }; });
+    await ev(() => BQ.app.action('share')); await pg.waitForFunction(() => document.querySelector('#qr').childElementCount, null, { timeout: 5000 }).catch(() => {});
+    const sh0 = await shareSt(); await pg.click('#mbox [data-act=copylink]'); await wait(100); const sh1 = await shareSt();
+    ok('share: no text of the link, no count of characters; the QR code, and the button that copies', !sh0.shown && !/http|characters/.test(sh0.text) && sh0.qr && !sh1.shown && sh1.toast === 'Copied' && /#m=/.test(sh1.link) && await ev(() => window._clip) === sh1.link, [sh0, sh1]);
+    await ev(() => { window._wt = navigator.clipboard.writeText; window._ec = document.execCommand; navigator.clipboard.writeText = async () => { throw new Error('no'); }; document.execCommand = () => false; });
+    await pg.click('#mbox [data-act=copylink]'); await wait(100); const sh2 = await shareSt();
+    ok('share, the browser refuses to copy: said, and the link appears, selected', sh2.shown && sh2.sel && sh2.toast === 'The browser refused to copy.', sh2);
+    await ev(() => { navigator.clipboard.writeText = window._wt; document.execCommand = window._ec; BQ.app.shareWindow({ url: 'https://x.y/#m=' + 'a'.repeat(3300), title: 'T', note: 'N' }); }); await wait(200);
+    const sh3 = await shareSt(); ok('share, a link too long for a QR code: a line of text, no white band', !sh3.qr && !sh3.white && /Link too long for a QR code/.test(sh3.text), sh3);
+    await ev(() => BQ.app.closeModal());
     // a link that holds a diagram with a mistake: opened, and the list is shown as the page starts
     const code = 'j' + Buffer.from(JSON.stringify({ app: 'bloquitos', v: 1, name: 'By link', blocks: [{ id: 'a', type: 'src', x: 40, y: 80, p: { kind: 'constante' } }, { id: 'b', type: 'integrator', x: 160, y: 80 }, { id: 'c', type: 'integ', x: 160, y: 160 }], wires: [{ from: ['a', 0], to: ['c', 0] }] })).toString('base64url');
     await pg.goto('about:blank'); await pg.goto(URL + '?lang=en#m=' + code); await wait(1000);
