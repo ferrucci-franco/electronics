@@ -72,6 +72,8 @@
     }
     return { x, y, all };
   }
+  /** The keys of the signals on the plots: those against time, and the two of the phase plane when it is the one shown */
+  plots.onPlots = () => { const r = app().shown(), q = r && r.sys && tab() === 'phase' ? phaseSigs(r) : null; return [...new Set(plots.sigList().map((s) => s.key).concat(q ? [q.x, q.y].filter(Boolean).map((s) => s.key) : []))]; };
   // (for the report, js/report.js)
   Object.assign(plots, { COL, phaseSigs, stateOf, span: (...a) => span(...a), swColor: (...a) => swColor(...a) });
   function stateOf(sys, s) {

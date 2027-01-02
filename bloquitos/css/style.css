@@ -980,6 +980,11 @@ html.dark .modal.lightback .mbox{background:var(--raise); border-color:var(--rai
 .setpic{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:54px} .setpic > svg{display:block; flex:none; max-width:48%}
 @media (max-width:360px){ .setopts{gap:5px} .setopt{padding:8px 1px; font-size:12px} .setpic{gap:4px} }
 .setpic.th > svg{width:100%; max-width:120px; height:54px}
+/* what to send to unditas when the file is big (js/app.js, lessWindow) */
+.biglist{display:flex; flex-direction:column; gap:8px; margin-top:12px}
+.bigopt{display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; padding:11px 13px; border:1px solid var(--line); border-radius:11px; background:var(--card); color:var(--fg); text-align:left; font-size:14px; line-height:1.35}
+.bigopt.first{border:2px solid var(--accent)} .bigopt span{min-width:0; overflow-wrap:anywhere} .bigopt small{display:block; font-size:12.5px; color:var(--muted)} .bigopt em{flex:none; font-style:normal; font-weight:700; font-variant-numeric:tabular-nums}
+@media (hover:hover){ .bigopt:hover{border-color:var(--accent); background:var(--accent-soft)} }
 .exgrid{display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:8px}
 .excard{display:flex; flex-direction:column; gap:4px; text-align:left; border:1px solid var(--line); background:var(--card); border-radius:12px; padding:11px 12px; min-height:92px}
 .excard:hover{border-color:var(--accent); background:var(--accent-soft)}

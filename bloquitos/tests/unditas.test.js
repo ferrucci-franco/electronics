@@ -26,6 +26,11 @@ for (const type of ['unditas:ready', 'unditas:received', 'unditas:loaded', 'undi
   ok('loaded: done, nothing pending', same(r, { p: null, do: ['loaded'] }));
 }
 ok('loaded with no « received » before it (the answer was lost): both are said', same(step(wait, { type: 'unditas:loaded', id: 'a1' }), { p: null, do: ['sent', 'loaded'] }));
+{ // a big file: unditas had it and starts again, its tab ran out of memory. Sent again, it would close again
+  const big = { id: 'a1', phase: 'wait', big: true };
+  ok('a big file is sent like any other', same(step(big, { type: 'unditas:ready' }).do, ['post']));
+  ok('unditas closed while it opened a big file: not sent again, and said', same(step(step(big, { type: 'unditas:received', id: 'a1' }).p, { type: 'unditas:ready' }), { p: null, do: ['fail:heavy'] }));
+}
 // unditas does not answer: said, the file stays pending, and what comes late is still taken
 {
   let r = step(wait, { type: 'timeout' });

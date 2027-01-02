@@ -27,6 +27,7 @@
   'use strict';
   const BQ = root.BQ = root.BQ || {};
   const ORIGIN = 'https://www.unditas.com', TAB = 'unditas', V = 1;
+  const BIG = 20e6;
   const SILENT_MS = 20 * 1000;       // no « received » by then: said, and the CSV offered (the file stays pending)
 
   const ASK_MS = 400;                // (a browser still lets a click open a tab after this long; Safari: one second)
@@ -35,13 +36,14 @@
   /* ---- the decisions (no DOM: tests/unditas.test.js) ---- */
   const message = (id, name, text) => ({ type: 'unditas:open', v: V, id, name, text });
   /** What a message of unditas, or the time that passed, asks for.
-   *  p: the file being sent { id, phase: 'wait' | 'silent' | 'received' } or null; ev: { type, id } (type « timeout »
+   *  p: the file being sent { id, phase: 'wait' | 'silent' | 'received', big: a file of BIG characters or more } or null; ev: { type, id } (type « timeout »
    *  when nothing was received in time). → { p, do } with do among: 'post' (send the file), 'sent' (it arrived:
-   *  an « unditas does not answer » still on screen is no longer true), 'loaded', 'fail:silent', 'fail:error'. */
+   *  an « unditas does not answer » still on screen is no longer true), 'loaded', 'fail:silent', 'fail:error', 'fail:heavy'. */
   function next(p, ev) {
     const none = { p, do: [] };
     if (!p || !ev) return none;
-    if (ev.type === 'unditas:ready') return { p, do: ['post'] };
+    // (it had the file and starts again before it opened it: with a big one, its tab ran out of memory and would again)
+    if (ev.type === 'unditas:ready') return p.phase === 'received' && p.big ? { p: null, do: ['fail:heavy'] } : { p, do: ['post'] };
     if (ev.type === 'timeout') return p.phase === 'wait' ? { p: Object.assign({}, p, { phase: 'silent' }), do: ['fail:silent'] } : none;
     if (ev.id !== p.id) return none;                                   // about a file sent before
     if (ev.type === 'unditas:received') return p.phase === 'received' ? none : { p: Object.assign({}, p, { phase: 'received' }), do: ['sent'] };
@@ -53,7 +55,7 @@
    *  me: this one. 'open' = the tab of this page (or a new one), 'ask' = the page that has it is asked first. */
   const route = (mine, owner, me) => (!mine && owner && owner !== me ? 'ask' : 'open');
 
-  const U = BQ.unditas = { ORIGIN, SILENT_MS, ASK_MS, message, next, route };
+  const U = BQ.unditas = { ORIGIN, BIG, SILENT_MS, ASK_MS, message, next, route };
   if (typeof module !== 'undefined' && module.exports) { module.exports = U; return; }
   if (typeof document === 'undefined') return;
 
@@ -97,6 +99,7 @@
       else if (what === 'loaded' && file.via) elsewhere(ev.name || file.name);
       else if (what === 'loaded') BQ.app.toast(t('und_ok', ev.name || file.name));
       else if (what === 'fail:silent') { if (file.via && get('localStorage', OWNER) === file.via) set('localStorage', OWNER, null); fail('silent'); }   // (the next click opens a tab)
+      else if (what === 'fail:heavy') { clearTimeout(timer); if (BQ.app.lessWindow) BQ.app.lessWindow(true); else fail('heavy'); }   // (Bloquitos offers to send less)
       else if (what === 'fail:error') { clearTimeout(timer); fail('error'); }
     }
   }
@@ -124,7 +127,7 @@
   };
   function start(file, via) {
     const id = me + '-' + Date.now().toString(36) + '-' + (++seq);
-    pending = { id, via, name: file.name, phase: 'wait', msg: message(id, file.name, file.text) };
+    pending = { id, via, name: file.name, big: file.text.length >= U.BIG, phase: 'wait', msg: message(id, file.name, file.text) };
     clearTimeout(timer); timer = setTimeout(() => apply({ type: 'timeout' }), U.SILENT_MS);
     if (mine()) BQ.app.closeModal();
     BQ.app.toast(t('und_wait'));

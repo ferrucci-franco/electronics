@@ -11,7 +11,7 @@
   const BQ = root.BQ, t = (...a) => BQ.t(...a), $ = (s) => document.querySelector(s);
   const esc = BQ.draw.esc;
   const MEM = root.BQ_DEMO ? new Map() : null;               // (inside the animated guide nothing kept by the browser is read or written: index.html, js/demo.js)
-  const LS = MEM ? { get: (k) => (MEM.has(k) ? MEM.get(k) : null), set: (k, v) => { MEM.set(k, String(v)); return true; } } : { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; /* private mode, or no room left */ } } };
+  const LS = MEM ? { get: (k) => (MEM.has(k) ? MEM.get(k) : null), set: (k, v) => { MEM.set(k, String(v)); return true; } } : { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { LS.full = /quota/i.test(e && e.name); return false; /* private mode, or no room left */ } } };
 
   const app = BQ.app = {
     S: { model: null, root: null, path: [], sel: [], tab: 'bloc', connect: null, place: null, lay: { dock: 'bottom', last: 'bottom', panel: true, dockH: 0, dockW: 0, player: false, ph: { full: true, trace: true, vec: true, dvec: true, zoom: false } }, t: Infinity, playing: false, speed: 1, hi: null, sheet: 'half', family: 'src', paramView: null, ed: {}, plotTab: 0 },
@@ -688,7 +688,30 @@
   // ---------------------------------------------------------------------------------------------------
   // Tabs: several diagrams, each with its own history and view. The active one lives in S.model.
   // ---------------------------------------------------------------------------------------------------
-  app.store = () => LS.set('bq.tabs', JSON.stringify({ active: app.tabIdx, tabs: app.tabs.map((tb, k) => (k === app.tabIdx ? S.root : tb.model)) }));
+  // What is kept goes with what the other pages of the app have kept (js/tabstore.js). Which diagram is on the page is this
+  // page's own (sessionStorage): the browser may close it for want of memory and load it again.
+  const SS = { get: () => { try { return sessionStorage.getItem('bq.tab'); } catch (e) { return null; } }, set: (v) => { try { sessionStorage.setItem('bq.tab', v); } catch (e) { /* the last one saved is then shown */ } } };
+  const gone = new Map();                                                  // the tabs closed here
+  let owned = [], noRoom = false;
+  app.store = () => {
+    clearTimeout(saveT); saveT = 0;
+    if (!S.root || !app.tabs.length) return;
+    app.tabs.forEach((tb, k) => { tb.json = JSON.stringify(k === app.tabIdx ? S.root : tb.model); });
+    for (const tb of owned) if (!app.tabs.includes(tb)) gone.set(tb.sid, tb.seen);
+    const ok = LS.set('bq.tabs', BQ.tabstore.merge(LS.get('bq.tabs'), app.tabs, gone, app.tabIdx));
+    owned = app.tabs.slice();
+    for (const tb of app.tabs) tb.json = null;
+    if (!MEM) SS.set(app.tabs[app.tabIdx].sid);
+    if (ok) noRoom = false;
+    else if (LS.full && !noRoom) {                                         // said once: what is drawn from here on would be lost with the page
+      noRoom = true;
+      app.modal(`<div class="mhead"><h2>${esc(t('full_h'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div><p>${esc(t('full_p'))}</p><div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(t('und_close'))}</button><button class="btn pri" data-act="save">${esc(t('m_save'))}</button></div>`);
+    }
+  };
+  /** The page is put behind another, or left: what was waiting to be saved is saved now (a phone may close it there). */
+  const flush = () => { if (saveT) app.store(); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  root.addEventListener('pagehide', flush);
   function keepTab() { const tb = app.tabs[app.tabIdx]; if (tb) Object.assign(tb, { model: S.root, path: S.path, undo: H.undo, redo: H.redo, view: BQ.editor.view(), t: S.t, plotTab: S.plotTab }); }
   function showTab(k) {
     const tb = app.tabs[k];
@@ -806,20 +829,48 @@
       return m && m.q ? app.lengthen(m) : m;
     } catch (e) { return null; }
   };
-  /** The curves as a CSV file { name, text, note } — or nothing, and it is said, when there is no result. */
-  app.csvFile = () => {
+  /** What goes in a CSV file (js/csv.js) — or nothing, and it is said, when there is no result.
+   *  pick: « plot », the signals plotted; « one », of a sweep only the run on the page; nothing: all there is. */
+  app.csvData = (pick) => {
     const r = app.shown();
     if (!r || !r.res) { app.toast(t('csv_none')); return null; }
     // a sweep: every curve of every run, one object per value of the parameter (js/csv.js)
-    const o = { signals: app.signals().map((s) => (s.box ? Object.assign(s, { name: s.name.replace(/ · /g, '.') }) : s)), res: app.view(r.res) };                // (in the units shown; « Tank 1.h »: an object of unditas for each box)
-    if (r.runs) { o.runs = r.runs.map((q) => (q.res ? Object.assign({}, q, { res: app.view(q.res) }) : q)); o.key = r.sw.key.replace(/ · /g, ' '); o.unit = r.sw.L.unitSrc; }
+    const keys = pick === 'plot' ? BQ.plots.onPlots() : null;
+    const o = { signals: app.signals().filter((s) => !keys || keys.includes(s.key)).map((s) => (s.box ? Object.assign(s, { name: s.name.replace(/ · /g, '.') }) : s)), res: app.view(r.res) };                // (in the units shown; « Tank 1.h »: an object of unditas for each box)
+    if (r.runs) { o.runs = r.runs.filter((q) => pick !== 'one' || q.res === r.res).map((q) => (q.res ? Object.assign({}, q, { res: app.view(q.res) }) : q)); o.key = r.sw.key.replace(/ · /g, ' '); o.unit = r.sw.L.unitSrc; }
+    return o;
+  };
+  /** The curves as a CSV file { name, text, note } */
+  app.csvFile = (pick) => {
+    const o = app.csvData(pick), r = app.shown(); if (!o) return null;
     let note = '';
     if (r.runs) { const n = r.runs.filter((q) => q.res).length; note = t('csv_sweep', n, r.sw.key) + (n < r.runs.length ? ' ' + t('csv_sweepmiss', r.runs.length - n) : ''); }
     return { name: fileBase() + (r.runs ? '_' + r.sw.key.replace(/ · |\s/g, '_') : '') + '.csv', text: '\uFEFF' + BQ.csv.text(o), note };
   };
   app.csv = () => { if (app.run.wait) { app.upToDate().then((ok) => { if (ok) app.csv(); }); return; } const f = app.csvFile(); if (!f) return; download(f.name, f.text, 'text/csv'); if (f.note) app.toast(f.note); };
   /** The same file, opened in unditas.com without a download (js/unditas.js). */
-  app.unditas = () => { if (app.run.wait) { app.toast(t('sj_first')); return; } const f = app.csvFile(); if (!f) return; if (app.demo) { app.toast(t('und_wait')); return; } BQ.unditas.send(f); };   // (the animated guide opens no tab)
+  app.unditas = (pick) => {
+    if (app.run.wait) { app.toast(t('sj_first')); return; }
+    if (!pick && !app.demo && root.matchMedia('(pointer:coarse)').matches) { const o = app.csvData(); if (!o) return; if (BQ.csv.size(o) > app.PHONE_MAX) { app.lessWindow(); return; } }
+    app.store();                                                           // (a phone may close this page while unditas is in front)
+    const f = app.csvFile(pick === 'all' ? '' : pick); if (!f) return;
+    if (app.demo) { app.toast(t('und_wait')); return; }                     // (the animated guide opens no tab)
+    BQ.unditas.send(f);
+  };
+  /* A long sweep makes a file that a phone has no memory for: unditas needs many times its size to open it, and the
+     browser then closes its tab, and ours with it. There, above PHONE_MAX characters, what to send is chosen, with the size of each
+     choice. died: unditas was sent the file, and closed before it had opened it (js/unditas.js). */
+  app.PHONE_MAX = 20e6;
+  app.lessWindow = (died) => {
+    const r = app.shown(); if (!r || !r.res) return;
+    const mb = (o) => { const v = BQ.csv.size(o) / 1048576; return (v < 9.95 ? v.toFixed(1) : String(Math.round(v))).replace('.', BQ.lang === 'en' ? '.' : ',') + ' ' + (BQ.lang === 'fr' ? 'Mo' : 'MB'); };
+    const all = app.csvData(), L = [], plot = app.csvData('plot'), at = r.runs ? r.runs.find((q) => q.res === r.res) : null, nr = r.runs ? r.runs.filter((q) => q.res).length : 0;
+    if (plot.signals.length && plot.signals.length < all.signals.length) L.push(['plot', t('big_plot', plot.signals.map((s) => s.name).join(', ')), r.runs ? t('big_runs', nr, r.sw.key) : '', plot]);
+    if (at) L.push(['one', t('big_one', r.sw.key, at.v, r.sw.L.unitSrc || ''), '', app.csvData('one')]);
+    L.push(['all', r.runs ? t('big_all', nr, r.sw.key) : t('big_all1'), t('big_risk'), all]);
+    app.modal(`<div class="mhead" data-und="big"><h2>${esc(t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div><p>${esc(t(died ? 'big_died' : 'big_p', mb(all)))}</p>
+      <div class="biglist">${L.map(([k, a, b, o], i) => `<button class="bigopt${i ? '' : ' first'}" data-act="undsend:${k}"><span><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</span><em>${esc(mb(o))}</em></button>`).join('')}</div>`);
+  };
 
   // ---------------------------------------------------------------------------------------------------
   // Menus and windows
@@ -1138,6 +1189,7 @@
     else if (act === 'csv') app.csv();
     else if (/^report(go|dl)?$/.test(act)) BQ.report.action(act);
     else if (act === 'unditas') app.unditas();
+    else if (act.startsWith('undsend:')) { app.closeModal(); app.unditas(act.slice(8)); }
     else if (act === 'undcsv') { app.closeModal(); app.csv(); }
     else if (act === 'settings') settingsWindow();
     else if (act === 'theme') app.setTheme(app.themeOf() !== 'light' ? 'light' : LS.get('bq.dark') === 'gray' ? 'gray' : 'blue');
@@ -1193,7 +1245,10 @@
     if (!['bottom', 'side', 'max', 'off'].includes(S.lay.dock)) S.lay.dock = 'bottom';
     if (S.lay.dock === 'max') S.lay.dock = S.lay.last === 'side' ? 'side' : 'bottom';                               // a visit never starts with the diagram covered
     // the diagrams of the last visit (one tab each); a diagram that comes by link or by ?ex= opens in a tab of its own
-    try { const o = JSON.parse(LS.get('bq.tabs')); if (o && Array.isArray(o.tabs)) { app.tabs = o.tabs.filter((m) => m && m.app === 'bloquitos').map((m) => ({ model: app.normalize(m) })); app.tabIdx = Math.max(0, Math.min(app.tabs.length - 1, +o.active || 0)); } } catch (e) { app.tabs = []; }
+    { const o = BQ.tabstore.read(LS.get('bq.tabs')), cur = SS.get(); let at = null;
+      o.items.forEach((q, i) => { let model; try { model = app.normalize(JSON.parse(q.json)); } catch (e) { return; /* not read: the others are, and it stays in the list */ } const tb = { model, sid: q.id, seen: q.json, saved: JSON.stringify(model) }; app.tabs.push(tb); if (at === null && i === o.active) at = tb; });
+      app.tabIdx = Math.max(0, app.tabs.findIndex((tb) => tb.sid === cur)); if (!app.tabs.some((tb) => tb.sid === cur) && at) app.tabIdx = app.tabs.indexOf(at);
+      owned = app.tabs.slice(); }
     if (app.demo) app.tabs = [{ model: app.normalize(app.blank()) }];
     if (!app.tabs.length) { let old = null; try { old = JSON.parse(LS.get('bq.model')); } catch (e) { /* none */ } app.tabs = [{ model: app.normalize(old && old.app === 'bloquitos' ? old : BQ.examples.list()[0].build()) }]; app.tabIdx = 0; }
     const linked = await app.fromHash(), exq = BQ.examples.list().find((e) => e.id === q.get('ex'));

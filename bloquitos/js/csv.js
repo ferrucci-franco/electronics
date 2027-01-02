@@ -53,6 +53,14 @@
     return rows.join('\r\n');
   }
 
-  BQ.csv = { text, objects };
+  /** About how long that text is, without writing it: some hundred instants are measured, the others are taken to be alike. */
+  function size(o) {
+    const cols = (o.runs ? o.runs.filter((r) => r.res) : [{ res: o.res }]).flatMap((r) => o.signals.map((s) => r.res.Y[s.idx]).concat([null]).map((y) => ({ y, t: r.res.t })));
+    let n = 0, time = 0;
+    for (const { y, t } of cols) { const a = y || t, step = Math.max(1, Math.floor(a.length / 97)); let c = 0, k = 0; for (let i = 0; i < a.length; i += step) { c += num(a[i]).length + 1; k++; } const q = k ? c / k * a.length : 0; if (y) n += q; else time = Math.max(time, q); }
+    return Math.round(n + time);
+  }
+
+  BQ.csv = { text, size, objects };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

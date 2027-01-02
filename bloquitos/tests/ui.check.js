@@ -1642,6 +1642,41 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       ok('example ' + id + ': opens with its weather sources, simulated, nothing to complain about, no window', r.env >= 1 && r.errs === 0 && !r.err && r.warns === 0 && !r.modal, r);
     }
   }
+  // ---- several pages of the app at once, and a phone that closes one for want of memory (js/tabstore.js): nothing is lost
+  {
+    const c2 = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    await c2.addInitScript(() => { try { localStorage.setItem('bq.tour', '1'); } catch (e) { /* */ } });
+    const errs = [], opened = async (u) => { const p = await c2.newPage(); p.on('pageerror', (e) => errs.push(e.message)); await p.goto(u); await p.waitForFunction(() => window.BQ && BQ.app && BQ.app.S.root && localStorage.getItem('bq.tabs')); await p.waitForTimeout(400); return p; };
+    const tabs = (p) => p.evaluate(() => { const A = BQ.app; return A.tabs.map((q, k) => (k === A.tabIdx ? '*' + A.S.root.name : q.model.name)); });
+    const P1 = await opened(URL + '?lang=fr'), a0 = (await tabs(P1))[0].slice(1);
+    const P2 = await opened(URL + '?lang=fr&ex=pendule'); await P2.evaluate(() => { history.replaceState(null, '', location.pathname); BQ.app.edit('n', (m) => { m.name = 'Mine'; }); BQ.app.store(); });
+    await P1.evaluate(() => { BQ.app.changed(); BQ.app.store(); });
+    await P2.reload(); await P2.waitForFunction(() => window.BQ && BQ.app && BQ.app.S.root); await P2.waitForTimeout(400);
+    ok('a page left open behind saves: the diagram opened in another one is still there when it is loaded again, and on the page', (await tabs(P2)).join() === a0 + ',*Mine', await tabs(P2));
+    await P1.evaluate(() => { BQ.app.edit('n', (m) => { m.name = 'First'; }); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    ok('a page put behind another saves at once', await P1.evaluate(() => JSON.parse(localStorage.getItem('bq.tabs')).tabs.map((m) => m.name).sort().join()) === 'First,Mine');
+    await P1.evaluate(() => { const A = BQ.app, set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'bq.tabs') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; A.edit('n', (m) => { m.name = 'Second'; }); A.store(); });
+    ok('no room left in the browser: said, with the way to save the diagram', await P1.evaluate(() => /plus de place/.test(document.querySelector('#mbox').textContent) && !!document.querySelector('#mbox [data-act=save]')));
+    await P1.close();
+    // « Ouvrir dans unditas » of a long sweep, on a phone: what to send is chosen; unditas closes: less is offered
+    await c2.route('https://www.unditas.com/**', (r) => r.fulfill({ contentType: 'text/html', body: `<script>window.got = []; addEventListener('message', (e) => { if (e.data.type !== 'unditas:open') return; got.push(e.data); e.source.postMessage({ type: 'unditas:received', id: e.data.id }, e.origin); }); opener.postMessage({ type: 'unditas:ready', v: 1 }, '*');<\/script>` }));
+    await P2.evaluate(() => { const A = BQ.app; A.newTab(BQ.examples.list().find((e) => e.id === 'msd').build()); A.edit('x', (m) => { Object.assign(m.sweep, { on: true, key: 'k', mode: 'liste', txt: '10; 20; 40' }); m.plots[0].sigs = m.plots[0].sigs.slice(0, 1); m.plots[0].manual = true; }, null, { hard: true }); });
+    await P2.waitForFunction(() => !BQ.app.run.wait && BQ.app.shown().runs); const H = (p) => p.evaluate(() => got.map((g) => g.text.slice(1).split('\r\n')[0].split(',').length - 1));
+    const n = await P2.evaluate(() => BQ.app.signals().length);
+    let [un] = await Promise.all([c2.waitForEvent('page'), P2.evaluate(() => BQ.app.action('unditas'))]); await P2.waitForTimeout(400);
+    ok('a file a phone has the memory for: sent, with no question', (await H(un)).join() === String(3 * n), await H(un));
+    await un.close(); await P2.evaluate(() => { BQ.app.PHONE_MAX = BQ.unditas.BIG = 1000; BQ.app.action('unditas'); });
+    const ask = await P2.evaluate(() => [...document.querySelectorAll('#mbox .bigopt')].map((b) => b.dataset.act + ' ' + parseFloat(b.querySelector('em').textContent.replace(',', '.'))));
+    ok('a bigger one: nothing is sent; the plotted signals, one value or everything, each with its size', c2.pages().length === 1 && ask.map((a) => a.split(' ')[0]).join() === 'undsend:plot,undsend:one,undsend:all' && +ask[0].split(' ')[1] < +ask[2].split(' ')[1], ask);
+    [un] = await Promise.all([c2.waitForEvent('page'), P2.click('#mbox [data-act="undsend:plot"]')]); await P2.waitForTimeout(400);
+    ok('… the plotted one, for each value', (await H(un)).join() === '3', await H(un));
+    await un.evaluate(() => opener.postMessage({ type: 'unditas:ready', v: 1 }, '*')); await P2.waitForTimeout(300);
+    ok('unditas closed before it opened it: not sent again, said, and less is offered', (await H(un)).length === 1 && await P2.evaluate(() => /fermé avant/.test(document.querySelector('#mbox').textContent) && document.querySelectorAll('#mbox .bigopt').length === 3 && !BQ.unditas.pending()));
+    await P2.click('#mbox [data-act="undsend:one"]'); await P2.waitForTimeout(300); await un.evaluate(() => opener.postMessage({ type: 'unditas:ready', v: 1 }, '*')); await P2.waitForTimeout(200);
+    ok('… one value of the sweep, every signal', (await H(un)).pop() === n || (await H(un)).length === 1, await H(un));
+    ok('several pages, phone: no error, every text translated', !errs.length && await P2.evaluate(() => !BQ.missing.size), errs);
+    await c2.close();
+  }
   }
   if (part(6)) {   // ======== part 6 of 9
   // ---- the Text block: a note with formatting and equations, to explain a diagram (js/textnote.js, js/notes.js)

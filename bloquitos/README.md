@@ -47,6 +47,7 @@ los tests.
 | `js/spell.js` | La ortografía de las notas: corrector propio (Hunspell en WebAssembly y un diccionario por idioma, en `js/vendor/hunspell`), cargado solo al abrir las notas. |
 | `js/paper.js` | El informe como trabajo para entregar: ventana con tres casillas (título y nombres, respuestas y notas, varios esquemas) y editor de las respuestas, con títulos, recuadros de color y ecuaciones en el texto o centradas (botones con casillas, o LaTeX; `js/vendor/mathlive`, licencia MIT, cargado al abrir el editor). Se guarda en el esquema (`model.paper`), nunca en el enlace ni en el QR |
 | `js/share-export.js` | Copia del módulo común del sitio: en teléfono y tableta, el PDF va al menú de compartir |
+| `js/tabstore.js` | Esquemas guardados en el navegador con varias páginas de la app abiertas: cada una agrega los suyos sin borrar los de las otras |
 | `js/csv.js` | Curvas en CSV; con un barrido, todas las corridas, un objeto de unditas por valor (`k = 10 N/m.x [m]`) |
 | `js/unditas.js` | «Ouvrir dans unditas»: ese mismo CSV pasa a una pestaña de unditas.com con `postMessage`, sin descarga ni servidor; si falla, ofrece el CSV |
 | `js/demo.js` | Guía animada: la app real en un marco (`?demo=1`), manejada por un guion, con subtítulos y voz grabada (`audio/demo/`); primera visita, menú, `?tour=1` |
@@ -84,6 +85,7 @@ node tests/examples.test.js     # ejemplos en los tres idiomas, textos de la int
 node tests/textnote.test.js     # bloque Texto: Markdown, lo que una nota no puede hacer, notas de los ejemplos
 node tests/physdata.test.js     # datos físicos: cada línea que puede escribir se lee sin error en los tres idiomas; valores conocidos
 node tests/eqsolve.test.js      # herramienta de ecuaciones: soluciones conocidas, unidades, rangos, mensajes, tiempos
+node tests/tabstore.test.js     # esquemas guardados con varias páginas abiertas
 node tests/keys.test.js         # atajos de teclado: qué bloque pone cada letra y cuándo no hacen nada
 node tests/search.test.js       # buscador de bloques: qué encuentra cada texto y en qué orden
 node tests/si.test.js           # señales en SI: lo que se convierte al leer y al mostrar, los esquemas de antes sin cambios

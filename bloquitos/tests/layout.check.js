@@ -250,6 +250,7 @@ const SCREENS = [
   ['the tools', async (pg) => { await pg.evaluate(() => document.getElementById('toolBtn').click()); }, 'body'],
   ['menu', async (pg) => { await pg.evaluate(() => document.querySelector('[data-menu=main]').click()); }, '#menu'],
   ['window: the curves are in the tab of unditas already open', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.unditas.elsewhere('Masse_ressort_amortisseur_k.csv')); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
+  ['window: what to send to unditas, when it is a lot', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const A = BQ.app; A.edit('x', (m) => { Object.assign(m.sweep, { on: true, key: 'k', mode: 'liste', txt: '10; 20; 40' }); m.plots[0].sigs = m.plots[0].sigs.slice(0, 1); m.plots[0].manual = true; }, null, { hard: true }); A.lessWindow(); }); }, '#mbox', async (pg) => pg.evaluate(() => { BQ.app.closeModal(); BQ.app.action('undo'); })],
   ['window: unditas could not be opened', async (pg) => { await ex(pg, 0); await pg.evaluate(() => { const o = window.open; window.open = () => null; BQ.app.action('unditas'); window.open = o; }); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],
   ['the palette put away', async (pg) => { await ex(pg, 0); await pg.evaluate(() => BQ.app.setPalette(false)); }, 'body', async (pg) => pg.evaluate(() => BQ.app.setPalette(true))],
   ['window: the keyboard shortcuts', async (pg) => { await pg.evaluate(() => BQ.keys.help()); }, '#mbox', async (pg) => pg.evaluate(() => BQ.app.closeModal())],

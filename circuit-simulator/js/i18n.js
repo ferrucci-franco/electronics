@@ -1483,6 +1483,7 @@
     und_silent: ['unditas did not answer.', 'unditas n’a pas répondu.', 'unditas no respondió.'],
     und_blocked: ['The browser refused to open unditas.', 'Le navigateur a refusé d’ouvrir unditas.', 'El navegador se negó a abrir unditas.'],
     und_error: ['unditas could not open the curves.', 'unditas n’a pas pu ouvrir les courbes.', 'unditas no pudo abrir las curvas.'],
+    und_heavy: ['unditas closed before it opened the file: it is too big for the memory of this device.', 'unditas s’est fermé avant d’ouvrir le fichier : il est trop gros pour la mémoire de cet appareil.', 'unditas se cerró antes de abrir el archivo: es demasiado grande para la memoria de este aparato.'],
     und_csvnote: ['You can download the curves (CSV) and open that file at unditas.com.', 'Vous pouvez télécharger les courbes (CSV) et ouvrir ce fichier sur unditas.com.', 'Puede descargar las curvas (CSV) y abrir ese archivo en unditas.com.'],
     und_csv: ['Download the CSV', 'Télécharger le CSV', 'Descargar el CSV'],
     und_close: ['Close', 'Fermer', 'Cerrar'],

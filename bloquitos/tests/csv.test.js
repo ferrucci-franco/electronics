@@ -26,6 +26,7 @@ for (const [id, key, vs, tEnd] of [['msd', 'k', [2.5, 10, 20.25], 10], ['rc', 'R
   ok(id + ': each value of ' + key + ' is one object, named after it; the signals keep their names', H.every((p) => p.length === 2) && new Set(H.map((p) => p[0])).size === vs.length && vs.every((v, k) => H.slice(k * n, (k + 1) * n).every((p) => p[0].startsWith(key + ' = ' + v)) && JSON.stringify(H.slice(k * n, (k + 1) * n).map((p) => p[1])) === JSON.stringify(H.slice(0, n).map((p) => p[1]))), H.slice(0, 3));
   ok(id + ': all the names differ', new Set(r.head).size === r.head.length);
   let bad = 0; o.runs.forEach((q, k) => o.signals.forEach((s, j) => { for (let i = 0; i < r.rows.length; i += 37) if (+r.rows[i][1 + k * n + j] !== +q.res.Y[s.idx][i].toPrecision(10)) bad++; }));
+  { const q = CSV.size(o) / txt.length; ok(id + ': its size is told without writing it, within a tenth', q > 0.9 && q < 1.1, q); }
   ok(id + ': every value is in the column of its run', bad === 0, bad);
 }
 // ---------------------------------------------------------------- names of the objects

@@ -2264,3 +2264,16 @@ Franco, con una captura del iPhone: «¿por qué no se maximiza hasta arriba de 
 - «Animación» va en la línea de «Tiempo / Plano de fase» y «Cursores» (Franco: «ocupa una línea muy preciosa para el espacio de un
   iPhone»): los tres, más apretados por debajo de 430 px, entran desde 360 px en los tres idiomas; más angosto, quedan los signos.
 - Pruebas: `tests/ui.check.js` («the heights of the sheet») y `tests/layout.check.js` («sheet: whole screen»). Sin probar en Safari real.
+
+## Varias páginas abiertas, y el teléfono que cierra una (1/1/2027)
+
+Franco, en iPhone: unditas no abrió un barrido de 84,5 MB y «bloquitos se reinicia con un modelo distinto».
+
+- **Causa de la pérdida** (reproducida): todas las páginas de Bloquitos comparten una lista en el navegador, y cada una escribía la
+  suya entera: una página vieja, abierta detrás, borraba los esquemas abiertos después en otra. Al recargarse, aparecía el de la otra.
+- Ahora cada página agrega lo suyo a lo que hay (`js/tabstore.js`): lo que no tiene, lo deja; lo cambiado en las dos, queda dos veces. Cada
+  esquema tiene un identificador en la lista (`ids`), nunca dentro del esquema. Cuál está a la vista es de cada página (`sessionStorage`).
+- Al pasar a otra pestaña se guarda en el acto, y si el navegador no tiene más lugar, se dice (antes fallaba en silencio).
+- **Archivo grande hacia unditas** en un aparato táctil: por encima de `app.PHONE_MAX` se elige qué enviar, con el tamaño de cada opción
+  (`app.lessWindow`). Si unditas se cierra antes de abrirlo, no se reenvía (se cerraría otra vez): se dice y se ofrece menos.
+- Pruebas: `tests/tabstore.test.js` y `tests/ui.check.js`, parte 5. En Safari no se pudo probar.
