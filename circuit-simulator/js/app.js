@@ -186,7 +186,7 @@
     DG.live.cv = d.cv; DG.live.radix = app.circuit.radix || 'hex';
     app.result = { ok: true, digital: true, v: [], el: {}, issues: [], states: {} };
     app.badIds = new Set(d.model.issues.map(i => i.id));
-    app.wireCur = new Map(); app.flow = null; app.thev = null; app.port = null;
+    app.wireCur = new Map(); app.pw = null; app.flow = null; app.thev = null; app.port = null;
     if (app.ui && app.ui.digi) app.ui.digi.record(d.t);
     if (app.ui) {
       if (tick) app.ui.digi.live(); else if (live) app.ui.updateLive(); else app.ui.update();
@@ -1785,6 +1785,15 @@
     }
     return s;
   }
+  /* What was pointed at, lit up or being drawn belongs to the drawing left (the ids and the nodes of the next one
+   * are others with the same names): nothing of it goes to the next. A component being placed goes along only to
+   * a sheet that takes it. */
+  function leaveDrawing(kind) {
+    app.hover = null; app.hiNode = null;
+    for (const k of ['hl', 'live', 'snap', 'wirePath', 'band']) app.overlay[k] = null;
+    if (app.editor && app.editor.chain) { app.editor.chain = null; app.editor.wireOrient = null; app.hint(null); }
+    if (app.place && !C.sheetOK(app.place.type, kind)) app.setTool('select');
+  }
   app.loadCircuit = function (circuit, opts) {
     opts = opts || {};
     if (!circuit || !Array.isArray(circuit.comps) || !Array.isArray(circuit.wires)) throw new Error('bad');
@@ -1871,6 +1880,7 @@
     app.sim.clear(); C.wave.t = 0;
     app.digReset(); app.dig.paused = true;
     app.thev = null; app.port = null;
+    leaveDrawing(kindOf);
     syncIds();
     if (circuit.thevLoad) app.thev = { loadId: circuit.thevLoad };
     if (circuit.show) {

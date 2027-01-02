@@ -1839,6 +1839,39 @@ const SCREENS = [
     if (!p0.some((x, k) => Math.abs(x - p1[k]) > 0.2)) throw new Error('the dots stand still');
     if (p1.some((x) => Math.abs(x) > 3.05)) throw new Error('a dot went farther than its way: ' + Math.max(...p1.map(Math.abs)));
   }, '#stage'],
+  // (nothing of a sheet stays on the next one: an empty sheet of any kind, opened from a full one of any kind with a
+  // wire selected, a wire under the pointer, a node lit up and a wire half drawn, is drawn as an empty sheet)
+  ['nothing stays from the sheet left', async (pg) => {
+    const bad = await pg.evaluate(async () => {
+      const a = DCS.app, rest = () => new Promise((r) => setTimeout(r, 60)), cv = a.renderer.ctx.canvas;
+      const empty = (k) => Object.assign({ comps: [], wires: [] }, k === 'analog' ? null : { kind: k }, k === 'power' ? { ac: { f: 50, V: 230, U: 400 } } : null);
+      const shot = () => { a.view = { scale: 20, ox: 300, oy: 300 }; a.renderer.draw(a.stateForRender()); return cv.toDataURL(); };
+      const full = { power: () => DCS.examples.get('pwunbal'),
+        analog: () => DCS.examples.make({ c: [['vsource', 'V1', 0, 0, 1, { V: 5 }], ['resistor', 'R1', 12, 0, 1, { R: 100 }], ['resistor', 'R2', 18, 0, 1, { R: 100 }], ['ground', '', 0, 5, 0]], w: [[[0, -2], [0, -4], [12, -4], [18, -4], [18, -2]], [[12, -4], [12, -2]], [[0, 2], [0, 5], [12, 5], [18, 5], [18, 2]], [[12, 2], [12, 5]]] }),
+        digital: () => Object.assign(DCS.examples.make({ c: [['din', 'A', 0, 0, 0], ['din', 'B', 0, 4, 0], ['dand', '', 12, 2, 0]], w: [[[2, 0], [8, 0], [8, 1], [10, 1]], [[2, 4], [8, 4], [8, 3], [10, 3]]] }), { kind: 'digital' }) };
+      const kinds = Object.keys(full), ref = {}, out = [], n0 = a.tabs.length, was = a.settings.animate;
+      try {
+        for (const k of kinds) { a.newTab(empty(k), 'ref'); await rest(); ref[k] = shot(); }
+        a.settings.animate = true;
+        for (const from of kinds) for (const to of kinds) {
+          a.newTab(full[from](), 'full'); await rest();
+          a.setTool('wire');
+          a.sel = new Set(a.circuit.wires.map((w) => w.id)); a.hover = { id: a.circuit.wires[0].id }; a.hiNode = 0;
+          a.editor.chain = { pt: [0, 0], first: true }; a.overlay.wirePath = [[0, 0], [6, 0]]; a.overlay.hl = new Set(a.circuit.comps.map((c) => c.id));
+          a.newTab(empty(to), 'empty'); await rest();
+          if (shot() !== ref[to]) out.push(from + ' to ' + to + ': something is drawn on the empty sheet');
+          if (a.hover || a.hiNode != null || a.overlay.hl || a.editor.chain || (to !== 'power' && a.pw)) out.push(from + ' to ' + to + ': something of the sheet left is kept');
+        }
+        a.newTab(empty('analog'), 'place'); a.setTool('place', { type: 'resistor' }); a.newTab(empty('digital'), 'place');
+        if (a.place) out.push('a resistor is being placed on a digital sheet');
+      } finally {
+        a.settings.animate = was; a.setTool('select');
+        a.switchTab(0); a.tabs.length = n0; a.ui.updateTabs();
+      }
+      return out.join('; ');
+    });
+    if (bad) throw new Error(bad);
+  }, '#stage'],
   // (the neutral of an unbalanced star carries a current: it has dots; the same circuit read with « Rotate » of the
   // phasors: the dots show the instant of the phasors, and stand still on pause)
   ['current flow, neutral and Rotate', async (pg) => {
