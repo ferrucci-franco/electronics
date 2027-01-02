@@ -311,15 +311,37 @@
     raf = requestAnimationFrame(() => { raf = 0; drawNow(); });
   };
   plots.resize = () => { if (!host) return; plots.render(true); };
-  function resetView(gd) { if (gd) gd._bqFit = gd._bqKeep = null; }
+  function resetView(gd) { if (gd) gd._bqFit = gd._bqKeep = gd._bqOut = null; }
+  /** The signals hidden with a click in the legend (their keys): they stay hidden when the plots are drawn again. They are
+   *  not in the diagram. gd._bqOut: those that were hidden at the last « fit all », which its y axis leaves out. Hiding a
+   *  signal does not move the axes: the double click (or the button) does. */
+  const hid = new Set();
+  function readHidden(gd) {
+    for (const d of gd.data) if (d.meta) { if (d.visible === 'legendonly') hid.add(d.meta); else hid.delete(d.meta); }
+    BQ.cursors.sync();
+  }
+  /** What « fit all » goes back to: the whole duration, and in y the curves that are not hidden. */
+  function fitView(gd) {
+    const v = gd._piFitView || {};
+    let lo = Infinity, hi = -Infinity;
+    for (const d of gd.data) if (d.visible !== 'legendonly') for (let i = 0; i < d.y.length; i++) { const q = d.y[i]; if (q < lo) lo = q; if (q > hi) hi = q; }
+    return { x: v.x, y: isFinite(lo) && isFinite(hi) ? span(lo, hi, 0.08) : v.y };
+  }
+  /** After a « fit all » the view is no zoom of the reader's: a new result is fitted again, to the same signals. */
+  function afterMove(gd, ev) {
+    if (!ev || !('yaxis.range' in ev)) return;
+    const fl = gd._fullLayout, y = fitView(gd).y;
+    if (gd._bqFit && y && same(fl.yaxis.range, y)) { gd._bqFit.y = y.slice(); gd._bqOut = new Set(gd.data.filter((d) => d.visible === 'legendonly').map((d) => d.meta)); }
+  }
   /** What the reader set on the plots and that is not in the diagram: the zoom of each one, the trajectories added. It goes
    *  with them to another window and back (js/plotwin.js). */
   plots.handover = () => ({
-    views: [...gT, gP].map((gd) => { const f = gd._bqFit, fl = gd._fullLayout; return gd._bqKeep || (f && fl && fl.xaxis && fl.yaxis ? { fit: f, x: fl.xaxis.range, y: fl.yaxis.range } : null); }),
-    extra, kx: drawn.kx, km: drawn.km,
+    views: [...gT, gP].map((gd) => { const f = gd._bqFit, fl = gd._fullLayout; return gd._bqKeep || (f && fl && fl.xaxis && fl.yaxis ? { fit: f, x: fl.xaxis.range, y: fl.yaxis.range, out: [...(gd._bqOut || [])] } : null); }),
+    hid: [...hid], extra, kx: drawn.kx, km: drawn.km,
   });
   plots.take = (q) => {
-    [...gT, gP].forEach((gd, i) => { resetView(gd); gd._bqKeep = (q && q.views[i]) || null; });
+    [...gT, gP].forEach((gd, i) => { resetView(gd); gd._bqKeep = (q && q.views[i]) || null; if (gd._bqKeep && gd._bqKeep.out) gd._bqOut = new Set(gd._bqKeep.out); });
+    hid.clear(); for (const k of (q && q.hid) || []) hid.add(k);
     extra = (q && q.extra) || []; extraRes = []; extraRun = null; drawn.kx = q ? q.kx : undefined; drawn.km = q ? q.km : undefined;
   };
   /** Two fingers spread on a trackpad arrive as Ctrl + wheel, which the browser takes for a zoom of the whole
@@ -338,7 +360,7 @@
       root.Plotly.relayout(gd, { 'xaxis.range[0]': xr[0], 'xaxis.range[1]': xr[1], 'yaxis.range[0]': yr[0], 'yaxis.range[1]': yr[1] });
     }, { passive: false });
   }
-  plots.resetViews = () => { [...gT, gP].forEach(resetView); extra = []; extraRes = []; };
+  plots.resetViews = () => { [...gT, gP].forEach(resetView); hid.clear(); extra = []; extraRes = []; };
   const same = (a, b) => a && b && Math.abs(a[0] - b[0]) <= 1e-9 * (1 + Math.abs(b[0]) + Math.abs(b[1])) && Math.abs(a[1] - b[1]) <= 1e-9 * (1 + Math.abs(b[0]) + Math.abs(b[1]));
   /** Keep the view the reader zoomed to: the new layout takes the current ranges when they are not the last fit. */
   function keepView(gd, lay, fit) {
@@ -408,6 +430,7 @@
     const groups = [];
     for (const q of list) { let g = groups.find((x) => x.unit === q.unit); if (!g) { if (groups.length === 3) g = groups[2]; else { g = { unit: q.unit, sigs: [] }; groups.push(g); } } g.sigs.push(q); }
     if (!groups.length) { drawn.ng = 0; $('#pvTime').hidden = true; $('#pNote').hidden = false; $('#pNote').innerHTML = `<div>${esc(t('pl_none'))}<br><button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button></div>`; return; }
+    for (const k of hid) if (!list.some((q) => q.key === k)) hid.delete(k);          // (taken off the plots: shown if it is added again)
     // one under the other, the time axes aligned, when there is height for it; side by side on a flat strip
     const row = groups.length > 1 && host.clientWidth >= 330 * groups.length && $('#pvTime').parentNode.clientHeight / groups.length < 165;
     drawn.ng = groups.length + (row ? 'r' : '');
@@ -423,44 +446,46 @@
     groups.forEach((g, gi) => {
       const gd = gT[gi], cell = $('#cT' + gi);
       const narrow = cell.clientWidth < 520, lay = baseLayout(th, narrow), data = [];
-      let lo = Infinity, hiV = -Infinity;
-      const ext = (Y) => { for (let i = 0; i < Y.length; i++) { const v = Y[i]; if (v < lo) lo = v; if (v > hiV) hiV = v; } };
+      let lo = Infinity, hiV = -Infinity, loIn = Infinity, hiIn = -Infinity;          // (…In: without the signals the last fit left out)
+      const ext = (Y, out) => { for (let i = 0; i < Y.length; i++) { const v = Y[i]; if (v < lo) lo = v; if (v > hiV) hiV = v; if (!out) { if (v < loIn) loIn = v; if (v > hiIn) hiIn = v; } } };
       const corner = [];
       for (const q of g.sigs) {
-        const unit = q.unit ? ' ' + q.unit : '', nm = label(q);
+        const unit = q.unit ? ' ' + q.unit : '', nm = label(q), off = hid.has(q.key), out = off && !!gd._bqOut && gd._bqOut.has(q.key);
+        // (in a sweep the curves of one signal go together: its name in the legend hides them all; alone, only the one in front)
+        const grp = runs && !one ? { legendgroup: q.key } : {}, vis = off ? 'legendonly' : true;
         if (runs) {
           runs.forEach((r, k) => {
             if (r === hi) return;
-            const Y = app().view(r.res, true).Y[q.idx]; ext(Y);
-            data.push({ x: X(r.res.t), y: Y, type: 'scatter', mode: 'lines', line: { color: one ? swColor(run.runs.indexOf(r), run.runs.length, dark) : q.color, width: 1.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, opacity: one ? 0.85 : 0.3, showlegend: false, hoverinfo: 'skip' });
+            const Y = app().view(r.res, true).Y[q.idx]; ext(Y, out && !one);
+            data.push({ ...grp, visible: one ? true : vis, x: X(r.res.t), y: Y, type: 'scatter', mode: 'lines', line: { color: one ? swColor(run.runs.indexOf(r), run.runs.length, dark) : q.color, width: 1.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, opacity: one ? 0.85 : 0.3, showlegend: false, hoverinfo: 'skip' });
           });
         }
-        const res = app().view(run.res, true), Y = res.Y[q.idx]; ext(Y);
+        const res = app().view(run.res, true), Y = res.Y[q.idx]; ext(Y, out);
         const name = runs && one ? nm + ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : nm;
-        data.push({ x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(s.hi || 0, run.runs.length, dark) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
-        corner.push(Object.assign(thin(X(res.t), Y, 12), { w: 1 }));
+        data.push({ ...grp, meta: q.key, visible: vis, x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(s.hi || 0, run.runs.length, dark) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
+        if (!off) corner.push(Object.assign(thin(X(res.t), Y, 12), { w: 1 }));
       }
-      const last = row || gi === groups.length - 1, yr = span(lo, hiV, 0.08), xr = [0, te * kx];
+      const last = row || gi === groups.length - 1, yAll = span(lo, hiV, 0.08), yr = isFinite(loIn) ? span(loIn, hiIn, 0.08) : yAll, xr = [0, te * kx];
       lay.xaxis.range = xr.slice(); lay.yaxis.range = yr.slice();
       lay.xaxis.showticklabels = last; lay.margin.b = last ? lay.margin.b : 10;
       if (last) lay.xaxis.title = axTitle(km ? 'k' : 't [s]', th);
       lay.yaxis.title = axTitle(g.sigs.length === 1 ? label(g.sigs[0]) : g.unit ? '[' + g.unit + ']' : '', th);
       lay.shapes = [cursor(s.t * kx, th, s.t < te - 1e-9 || s.playing)];
-      lay.legend = legend(xr, yr, corner, false, th, cell);
+      lay.legend = Object.assign(legend(xr, yr, corner, false, th, cell), { tracegroupgap: 0 });
       if (kxChanged) resetView(gd);                       // (another axis: a zoom kept from the old one would mean nothing)
       lay.showlegend = g.sigs.length > 1 || !!runs;
       keepView(gd, lay, { x: xr, y: yr });
       if (gi) lay.xaxis.range = gT[0]._fullLayout.xaxis.range.slice();               // (one time axis for all: a plot added while the others are zoomed is zoomed as they are)
       root.Plotly.react(gd, data, lay, CFG);
-      if (!piT) { piT = root.PlotInteractions.install([gd], { linkX: true, texts, claim: (g2, e) => BQ.cursors.claim(g2, e) }); gd._bqIn = true; hookClick(gd); }
+      if (!piT) { piT = root.PlotInteractions.install([gd], { linkX: true, texts, getFitView: fitView, claim: (g2, e) => BQ.cursors.claim(g2, e) }); gd._bqIn = true; hookClick(gd); }
       else if (!gd._bqIn) { piT.add(gd); gd._bqIn = true; hookClick(gd); }
-      piT.setFitView(gd, { x: xr, y: yr });
+      piT.setFitView(gd, { x: xr, y: yAll });
     });
-    drawn.cur = { res: app().view(run.res, true), te, kx, km, list, groups: groups.map((g, gi) => ({ gd: gT[gi], cell: $('#cT' + gi), sigs: g.sigs })) };
+    drawn.cur = { hid, res: app().view(run.res, true), te, kx, km, list, groups: groups.map((g, gi) => ({ gd: gT[gi], cell: $('#cT' + gi), sigs: g.sigs })) };
   }
   /** What the cursors need: the result shown, its duration, the curves plotted and the plot each one is on. */
   plots.curCtx = () => drawn.cur || null;
-  function hookClick(gd) { gd.on('plotly_click', (ev) => { if (S().lay.player && ev && ev.points && ev.points[0] && isFinite(ev.points[0].x)) { stop(); setT(+ev.points[0].x / (drawn.kx || 1)); } }); }
+  function hookClick(gd) { gd.on('plotly_restyle', () => readHidden(gd)); gd.on('plotly_relayout', (ev) => afterMove(gd, ev)); gd.on('plotly_click', (ev) => { if (S().lay.player && ev && ev.points && ev.points[0] && isFinite(ev.points[0].x)) { stop(); setT(+ev.points[0].x / (drawn.kx || 1)); } }); }
 
   /** (kx, ky: the axes are in the units shown, the states in SI — shown = SI × k) */
   function fieldData(run, ix, iy, xr, yr, th, kx, ky) {

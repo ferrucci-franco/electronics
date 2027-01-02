@@ -2213,3 +2213,16 @@ Franco: «falta un buscador de señales ahí mismo. y no entiendo el orden que l
   marcan sin soltar el teclado. En un teléfono el teclado no se abre solo.
 - La lista queda abierta al marcar varias y ninguna línea cambia de lugar: el orden es el del momento en que se abrió.
 - Pruebas: `tests/ui.check.js`, parte 7.
+
+## Señales ocultas y ajuste de las gráficas (1/1/2027)
+
+Franco: «el doble click para auto-escalar no tiene en cuenta cuando hay señales ocultadas».
+
+- Doble clic, doble toque y «Ajustar todo» ajustan el eje y a las señales visibles (`fitView` en `plots.js`, por la opción
+  `getFitView` de `plot-interactions.js`, que no se modificó); x vuelve a la duración completa. Con todas ocultas, a todas.
+- Ocultar una señal (clic en su nombre en la leyenda) no mueve los ejes: los mueve el doble clic.
+- Una señal oculta sigue oculta cuando las gráficas se vuelven a dibujar (antes reaparecía con cualquier cambio). No se guarda
+  en el esquema: abrir otro, cambiar de pestaña o quitarla y agregarla la muestra. Va y viene con la otra ventana.
+- Después de ese ajuste, una simulación nueva se ajusta a las mismas señales (`gd._bqOut`), como sin señales ocultas.
+- En un barrido, el nombre en la leyenda oculta todas las curvas de la señal. Los cursores no marcan un punto sobre una oculta.
+- Pruebas: `tests/ui.check.js`, parte 9, «hidden signal».

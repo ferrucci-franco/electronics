@@ -3122,6 +3122,27 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     const inY = await pg.locator('#paramPop .ppop').count(); await ev(() => BQ.parampick.close());
     ok('Si / Sinon: the operators are in the list of a condition, written with their spaces, the caret where one goes on', c1 === 'u > 1 AND u < 3' && c2 === 'u > 1 AND u < 3 OR NOT (t < 9)' && e.c === c2 && e.n === 0 && inY === 0, [c1, c2, e, inY]);
   }
+  // ---- a signal hidden with its name in the legend: « fit all » looks only at the ones in view (js/plots.js, fitView)
+  await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=reservoir&tab=plots&lang=en'); await wait(700);
+  { await ev(() => { const A = BQ.app; A.edit('test', () => { const r = A.S.model; for (const b of r.blocks) b.unit = ''; r.plots[0].manual = true; r.plots[0].sigs = ['b1:0', 'b3:0']; }); BQ.app.S.sheet = 'full'; BQ.app.refresh(); }); await wait(500);
+    const keys = await ev(() => BQ.plots.sigList().map((q) => q.key));
+    const st = () => ev(() => { const gd = document.getElementById('gT0'), d = gd.data.filter((q) => q.meta), m = (l) => { let lo = Infinity, hi = -Infinity; for (const q of l) for (const v of q.y) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const e = 0.08 * (hi - lo); return [lo - e, hi + e]; };
+      return { y: gd._fullLayout.yaxis.range.slice(), x: gd._fullLayout.xaxis.range.slice(), vis: d.map((q) => q.visible !== 'legendonly').join(), all: m(gd.data), seen: m(gd.data.filter((q) => q.visible !== 'legendonly')) }; });
+    const near = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < 1e-6 * (b[1] - b[0]);
+    const press = async (i) => { if (await ev(() => document.getElementById('gT0').classList.contains('pi-legend-collapsed'))) await pg.click('#cT0 .pi-legend-btn'); const r = await ev((i) => { const q = document.querySelectorAll('#gT0 .legendtoggle')[i].getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }, i); await pg.mouse.click(r[0], r[1]); await wait(600); };
+    const dbl = async () => { const r = await ev(() => { const gd = document.getElementById('gT0'), b = gd.getBoundingClientRect(), z = gd._fullLayout._size; return [b.left + z.l + z.w * 0.5, b.top + z.t + z.h * 0.5]; }); await pg.mouse.dblclick(r[0], r[1]); await wait(500); };
+    const a = await st(); await press(1); const b = await st();
+    ok('hidden signal: hiding it does not move the axes', keys.length === 2 && a.vis === 'true,true' && b.vis === 'true,false' && near(a.y, a.all) && near(b.y, a.y), [keys, a, b]);
+    await dbl(); const c = await st(); ok('hidden signal: the double click fits the one in view, over the whole duration', near(c.y, c.seen) && !near(c.y, c.all) && near(c.x, a.x), c);
+    await ev(() => BQ.app.edit('test', () => { BQ.app.block('b1').p.after = '0.004'; })); await wait(400); const d = await st();
+    ok('hidden signal: after a new simulation it is still hidden, and the axis follows the one in view', d.vis === 'true,false' && near(d.y, d.seen) && !near(d.y, c.y), d);
+    await ev(() => { const gd = document.getElementById('gT0'); return Plotly.relayout(gd, { 'yaxis.range[0]': 0, 'yaxis.range[1]': 0.001 }); }); await pg.click('#cT0 [data-fit=all]'); await wait(300); ok('hidden signal: the button « Fit all » does the same', near((await st()).y, d.seen));
+    await press(1); await dbl(); const e = await st(); ok('hidden signal: shown again, the double click counts it', e.vis === 'true,true' && near(e.y, e.all), e);
+    // a sweep: the faint curves of a signal go with it
+    await ev(() => { const A = BQ.app; A.edit('test', () => { Object.assign(A.S.model.sweep, { on: true, key: 'S', from: 0.3, to: 1, n: 3 }); }); }); await wait(600);
+    const f = await ev(() => document.getElementById('gT0').data.length); await press(1); await dbl(); const g = await st();
+    ok('hidden signal, in a sweep: its faint curves go with it', f === 6 && await ev(() => document.getElementById('gT0').data.filter((q) => q.visible === 'legendonly').length) === 3 && near(g.y, g.seen) && !near(g.y, g.all), [f, g]);
+  }
   // ---- the units on the wires (js/wirelab.js): a control with three positions, one label for each signal
   await pg.setViewportSize(vp0); await pg.goto(URL + '?ex=reservoir&lang=en'); await wait(700);
   { const labs = () => ev(() => BQ.editor.wireLabels().map((l) => l.text).join(' ')), pos = async (k) => { await pg.click('#menu [data-act="wu:' + k + '"]'); await wait(250); };

@@ -107,7 +107,7 @@
       const px = pxOf(f, it.x); pix[it.k] = px;
       if (px < f.left - 0.5 || px > f.right + 0.5) continue;
       parts.push(`<div class="curln curln-${it.k}${it.k === 'b' && same ? ' dash' : ''}" style="left:${px.toFixed(1)}px;top:${f.top.toFixed(1)}px;height:${Math.max(0, f.bottom - f.top).toFixed(1)}px;border-left-color:${it.s.color}"></div>`);
-      if (g.sigs.some((q) => q.key === it.s.key)) {
+      if (g.sigs.some((q) => q.key === it.s.key) && !(cx.hid && cx.hid.has(it.s.key))) {
         const y = f.top + f.ya.d2p(cur.valueAt(cx.res.t, cx.res.Y[it.s.idx], it.x / kxOf(cx)));
         if (isFinite(y) && y >= f.top - 0.5 && y <= f.bottom + 0.5) { dotY[it.k] = y; dots.push(`<div class="curdot curdot-${it.k}" style="left:${px.toFixed(1)}px;top:${y.toFixed(1)}px;background:${it.s.color}"></div>`); }
       }
