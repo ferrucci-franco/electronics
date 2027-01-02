@@ -240,7 +240,7 @@
   /** The sign of a sweep: a family of curves. */
   panel.SW = '<svg class="swi" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M1.5 14V2M1.5 14H14.5" style="stroke-width:1.2;opacity:.5"/><path d="M1.5 14Q3 3.5 14.5 3M1.5 14Q4.5 7.5 14.5 7M1.5 14Q6.5 11 14.5 10.8"/></svg>';
   /** The card of the sweep: what varies, between which values, and (withSlider) which run is highlighted. */
-  panel.swCard = (run, withSlider) => `<div class="swbox"><div class="swhead">${panel.SW}<b>${panel.tH('sw_title', D.nameHTML(run.sw.key))}</b><span class="grow"></span><button class="tbtn" data-pact="swoff">✕ ${esc(t('sw_stop'))}</button></div>
+  panel.swCard = (run, withSlider) => `<div class="swbox"><div class="swhead">${panel.SW}<b>${panel.tH('sw_title', D.nameHTML(run.sw.key))}</b><span class="grow"></span><button class="tbtn" data-pact="swoff">${BQ.Xw} ${esc(t('sw_stop'))}</button></div>
     <div class="swctl">${panel.swControls(run)}</div>${withSlider ? `<div class="hlrow">${panel.hlSlider(run, 'hl-card', true)}</div>` : `<div class="hlhint">${esc(t('sw_listhint'))}</div>`}</div>`;
   panel.swControls = (run) => {
     const sw = S().model.sweep, u = run.sw.L.unitSrc || '';
@@ -261,7 +261,7 @@
   function listHTML(run, phone) {
     const pm = run.pm, rows = [], ed = S().ed.lf || '';
     const at = 'spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"';
-    const del = (L) => `<button class="ldel" data-pdel="${L.i}" title="${esc(t('p_del', L.name ? D.dispName(L.name) : t('ed_line', L.i + 1)))}" aria-label="${esc(t('p_del', L.name || ''))}">✕</button>`;
+    const del = (L) => `<button class="ldel" data-pdel="${L.i}" title="${esc(t('p_del', L.name ? D.dispName(L.name) : t('ed_line', L.i + 1)))}" aria-label="${esc(t('p_del', L.name || ''))}">${BQ.X}</button>`;
     const unit = (L) => `<input class="lunit ghost" data-k="lu-${L.i}" data-lf="unit:${L.i}" value="${esc(L.unitSrc || '')}" placeholder="${esc(t('p_unit'))}" title="${esc(t('p_unit_tip'))}" ${at}>`;
     // the search of units, under the line whose unit is being written (always there, so that showing it rebuilds nothing around the field)
     const upop = (L) => { const open = S().ed.lunit === L.i; return `<div class="upop lupop${open ? ' on' : ''}" data-live="lupop">${open ? panel.unitList() : ''}</div>`; };
@@ -293,7 +293,7 @@
     }
     // on one line the slider only has room in a wide panel (600 px: some 160 px of slider); below that it goes
     // under its line, at full width — a slider of 50 px cannot be aimed at
-    return `<div class="plist${body.clientWidth < 600 ? ' ph' : ''}">${rows.join('')}</div><button class="ladd" data-pact="add">＋ ${esc(t('p_add'))}</button>`;
+    return `<div class="plist${body.clientWidth < 600 ? ' ph' : ''}">${rows.join('')}</div><button class="ladd" data-pact="add">${BQ.PLw} ${esc(t('p_add'))}</button>`;
   }
   /** Line i of Paramètres with one of its parts written again; the description stays in its column when it can. */
   function lineWith(L, part, val) {
@@ -588,7 +588,7 @@
   function simHelp() {
     const sec = (k, body) => `<h3>${esc(t('sh_' + k))}</h3>${body}`, p = (k) => `<p>${esc(t(k))}</p>`;
     const meth = (k) => `<div class="shm"><b>${esc(t('meth_' + k))}</b><p>${esc(t('sh_' + k))}</p><p class="pro"><i>+</i> ${esc(t('sh_' + k + '_pro'))}</p><p class="con"><i>−</i> ${esc(t('sh_' + k + '_con'))}</p></div>`;
-    app().modal(`<div class="mhead"><h2>${esc(t('sh_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
+    app().modal(`<div class="mhead"><h2>${esc(t('sh_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">${BQ.X}</button></div>
       <div class="shelp">${sec('steps', p('sh_steps_1') + p('sh_steps_2'))}${sec('events', p('sh_events_1') + p('sh_events_2'))}${sec('loops', p('sh_loops_1') + p('sh_loops_2'))}
       ${sec('methods', meth('auto') + meth('radau') + meth('rk4') + meth('euler') + p('sh_methods_tip'))}${sec('dt', p('sh_dt_1'))}</div>`);
   }

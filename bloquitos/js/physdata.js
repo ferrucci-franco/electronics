@@ -261,13 +261,13 @@
     el.innerHTML = h; plot();
   }
   function tray() {
-    box.querySelector('.dlines').innerHTML = st.sel.length ? st.sel.map((s) => { const L = lineOf(s.key), n = nameOf(s), q = note(s); return `<div class="dln"><div class="dl1"><input class="mono" id="dn-${s.key.replace(':', '-')}" data-dn="${s.key}" value="${esc(n)}" size="${Math.max(4, n.length)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(t('name'))}"><code><span class="t-op">=</span> <span class="t-num">${L.val}</span>${L.unit ? ` <span class="t-unit">[${esc(L.unit)}]</span>` : ''} <span class="t-com">% ${esc(L.com)}</span></code><button class="dx" data-dx="${s.key}" aria-label="${esc(t('del'))}">✕</button></div><div class="dnote${q && q.bad ? ' bad' : ''}">${q ? q.h : ''}</div></div>`; }).join('') : `<p class="muted small">${esc(t('empty'))}</p>`;
+    box.querySelector('.dlines').innerHTML = st.sel.length ? st.sel.map((s) => { const L = lineOf(s.key), n = nameOf(s), q = note(s); return `<div class="dln"><div class="dl1"><input class="mono" id="dn-${s.key.replace(':', '-')}" data-dn="${s.key}" value="${esc(n)}" size="${Math.max(4, n.length)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(t('name'))}"><code><span class="t-op">=</span> <span class="t-num">${L.val}</span>${L.unit ? ` <span class="t-unit">[${esc(L.unit)}]</span>` : ''} <span class="t-com">% ${esc(L.com)}</span></code><button class="dx" data-dx="${s.key}" aria-label="${esc(t('del'))}">${BQ.X}</button></div><div class="dnote${q && q.bad ? ' bad' : ''}">${q ? q.h : ''}</div></div>`; }).join('') : `<p class="muted small">${esc(t('empty'))}</p>`;
     go();
   }
   function go() { const b = box.querySelector('[data-dgo]'), n = st.sel.length; b.disabled = !n || st.sel.some((s) => { const q = note(s); return q && q.bad; }); b.textContent = t('go') + (n ? ' (' + n + ')' : ''); box.querySelector('[data-dclear]').hidden = !n; }
   const vals = () => { const it = by(st.cur); if (it.g === 1) box.querySelectorAll('[data-dv]').forEach((e) => { e.textContent = show(num(fval(it, e.dataset.dv), e.dataset.dv)); }); plot(); tray(); };
   function open() {
-    BQ.app.modal(`<div class="mhead"><h2>${esc(t('title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('close'))}">✕</button></div>
+    BQ.app.modal(`<div class="mhead"><h2>${esc(t('title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('close'))}">${BQ.X}</button></div>
       <div class="dw" data-view="${st.view}"><div class="dside"><input type="search" class="fld" id="dq" placeholder="${esc(t('find'))}" value="${esc(st.q)}" autocomplete="off" spellcheck="false"><div class="dlist"></div></div><div class="dc"></div></div>
       <div class="dt"><div class="dth"><b>${esc(t('ins'))}</b><button class="btn sm" data-dclear="1">${esc(t('clear'))}</button><button class="btn pri" data-dgo="1"></button></div><div class="dlines"></div></div>`, 'datos');
     box = document.getElementById('mbox'); list(); card(); tray();

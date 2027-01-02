@@ -264,12 +264,12 @@
     $('#pTabs').innerHTML = [['time', t('pt_time')], ['phase', t('pt_phase')]].map(([k, l]) => `<button data-ptab="${k}" class="${tb === k ? 'on' : ''}">${esc(l)}</button>`).join('');
     let h = '';
     if (run && run.sys) {
-      if (tb === 'time') h = plots.sigList().map((q) => `<span class="chip"><i style="background:${q.color}"></i>${q.unit ? `<button class="cunit${q.pu ? ' on' : ''}" data-punit="${esc(q.key)}" title="${esc(t('pu_title'))}">${label(q)}</button>` : `<span>${label(q)}</span>`}<button data-rmsig="${esc(q.key)}" aria-label="${esc(t('pl_remove'))}">✕</button></span>`).join('') + `<button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button>`;
+      if (tb === 'time') h = plots.sigList().map((q) => `<span class="chip"><i style="background:${q.color}"></i>${q.unit ? `<button class="cunit${q.pu ? ' on' : ''}" data-punit="${esc(q.key)}" title="${esc(t('pu_title'))}">${label(q)}</button>` : `<span>${label(q)}</span>`}<button data-rmsig="${esc(q.key)}" aria-label="${esc(t('pl_remove'))}">${BQ.X}</button></span>`).join('') + `<button class="chip add" data-addsig="1">${BQ.PLw} ${esc(t('pl_signal'))}</button>`;
       else if (tb === 'phase') {
         const ph = phaseSigs(run), opt = (sel) => ph.all.filter((q) => q.name).sort((a, b) => (a.box ? 1 : 0) - (b.box ? 1 : 0) || byName(a, b)).map((q) => `<option value="${esc(q.key)}"${sel && sel.key === q.key ? ' selected' : ''}>${esc(labelText(q))}</option>`).join('');
         h = `<label class="axl">x <select data-axis="x">${opt(ph.x)}</select></label><label class="axl">y <select data-axis="y">${opt(ph.y)}</select></label>`
           + (drawn.fieldPossible ? `<button class="chip${s.noField ? '' : ' on'}" data-pact="field">${esc(t('ph_field'))}</button>` : '')
-          + (extra.length ? `<button class="chip" data-pact="clearextra">✕ ${esc(t('ph_clear'))}</button>` : '');
+          + (extra.length ? `<button class="chip" data-pact="clearextra">${BQ.Xw} ${esc(t('ph_clear'))}</button>` : '');
       }
     }
     $('#pChips').innerHTML = h;
@@ -444,7 +444,7 @@
     const s = S(), list = plots.sigList(), te = run.opt.tEnd, dark = th.dark;
     const groups = [];
     for (const q of list) { let g = groups.find((x) => x.unit === q.unit); if (!g) { if (groups.length === 3) g = groups[2]; else { g = { unit: q.unit, sigs: [] }; groups.push(g); } } g.sigs.push(q); }
-    if (!groups.length) { drawn.ng = 0; $('#pvTime').hidden = true; $('#pNote').hidden = false; $('#pNote').innerHTML = `<div>${esc(t('pl_none'))}<br><button class="chip add" data-addsig="1">＋ ${esc(t('pl_signal'))}</button></div>`; return; }
+    if (!groups.length) { drawn.ng = 0; $('#pvTime').hidden = true; $('#pNote').hidden = false; $('#pNote').innerHTML = `<div>${esc(t('pl_none'))}<br><button class="chip add" data-addsig="1">${BQ.PLw} ${esc(t('pl_signal'))}</button></div>`; return; }
     for (const k of hid) if (!list.some((q) => q.key === k)) hid.delete(k);          // (taken off the plots: shown if it is added again)
     // one under the other, the time axes aligned, when there is height for it; side by side on a flat strip
     const row = groups.length > 1 && host.clientWidth >= 330 * groups.length && $('#pvTime').parentNode.clientHeight / groups.length < 165;

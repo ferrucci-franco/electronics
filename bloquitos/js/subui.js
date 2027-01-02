@@ -19,7 +19,7 @@
   const btn = (act, ic, key, pri, more) => `<button type="button" class="btn sm${pri ? ' pri' : ''}" data-sub="${act}"${more || ''}>${ic ? ico(ic) + ' ' : ''}${esc(t(key))}</button>`;
   const list = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' ' + t('sb_and') + ' ' + l[l.length - 1] : l[0] || '');
   const nameOf = (b) => b.name || t('bt_sub');
-  const head = (title) => `<div class="mhead"><h2>${title}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">✕</button></div>`;
+  const head = (title) => `<div class="mhead"><h2>${title}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">${BQ.X}</button></div>`;
   const foot = (act, key) => `<div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn pri" data-sub="${act}">${esc(t(key))}</button></div>`;
   /** The picture of a block: of an original, or of a block of a library */
   const pic = (d) => { const b = { type: 'sub', id: 'pal', x: 0, y: 0, p: {}, name: '' }; return X.within({ defs: { x: d }, blocks: [] }, () => { b.def = 'x'; const g = D.geom(b), k = Math.min(1, 64 / g.w, 44 / g.h); return `<svg class="pblk" viewBox="-3 -3 ${g.w + 6} ${g.h + 6}" width="${(g.w + 6) * k}" height="${(g.h + 6) * k}">${D.shapeSVG(b, g, S().model.ui.style)}${D.symbol(b, g, S().model.ui.style)}</svg>`; }); };
@@ -464,7 +464,7 @@
         : `<span>${esc(t('sb_copyof', q.from || t('untitled')))}</span>`;
       // (its values followed names that do not exist here: the numbers they had, in one line)
       if (q.conv.length) h = h.replace('</span>', ' ' + esc(t('sb_conv')) + ' ' + q.conv.map(([n, , v]) => `<b class="nb">${D.nameHTML(n)} = ${esc(v)}</b>`).join(', ') + '.</span>');
-      h += `<button type="button" class="px" data-sub="pclose" aria-label="${esc(t('und_close'))}">✕</button>`;
+      h += `<button type="button" class="px" data-sub="pclose" aria-label="${esc(t('und_close'))}">${BQ.X}</button>`;
     }
     show($('pasteChip'), h);
   }

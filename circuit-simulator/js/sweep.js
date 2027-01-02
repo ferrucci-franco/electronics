@@ -457,7 +457,7 @@
     const tzIn = btn('<svg viewBox="0 0 24 24"><path d="M3 12h6M21 12h-6M6 8l4 4-4 4M18 8l-4 4 4 4"/></svg>', () => app.simZoom(-1), 'sw-tz');
     // « ＋ Signal » (an electrotechnics sheet): a quantity more without going to the circuit, the voltage and the
     // current of an element, in a menu; in the header, at the same place whatever the views shown
-    const addB = btn('＋ <span></span>', () => addMenu(addB), 'sw-add');
+    const addB = btn(DCS.PLw + ' <span></span>', () => addMenu(addB), 'sw-add');
     addB.hidden = true;
     for (const b of [maxB, ghostB, closeB]) b.classList.add('sw-w');
     ghostB.title = tp('mon_ghost');
@@ -950,7 +950,7 @@
       }
       menu.appendChild(el('div', 'swmenu-t', esc(tp('pv_add_more'))));
       // (and the way back, here too: on a phone the title « Signals » and its button are not shown, for the room)
-      if (sw() && sw().ys.length) { const cb = btn('<span>' + DCS.X + ' ' + esc(t('pv_clear')) + '</span>', () => { closeMenu(); clearAll(); }, 'sw-clr'); cb.title = tp('pv_clear_t'); menu.appendChild(cb); }
+      if (sw() && sw().ys.length) { const cb = btn('<span>' + DCS.Xw + ' ' + esc(t('pv_clear')) + '</span>', () => { closeMenu(); clearAll(); }, 'sw-clr'); cb.title = tp('pv_clear_t'); menu.appendChild(cb); }
       placeMenu(anchor);
     }
     function fromSelection(anchor, time) {
@@ -1251,7 +1251,7 @@
         trow.appendChild(pk);
         if (cur === 'ab') { const fb = K(btn('⇄ ' + esc(t('tri_flip')), () => ui.pw.flipAB(), 'sw-chip sw-ab'), 'trflip'); fb.title = tp('tri_ab_hint'); trow.appendChild(fb); }
         // (A and B are taken away as they were put: Franco, 30/12/2026, « después no lo podemos limpiar »)
-        if (ab) { const xb = K(btn(DCS.X + ' ' + esc(t('pv_ab_clear')), () => { const q = sw(); if (q && q.tr === 'ab') delete q.tr; app.clearThevenin(); if (app.saveTabs) app.saveTabs(); update(false); rearrange(); }, 'sw-chip sw-ab sw-abx'), 'trabx'); xb.title = tp('pv_ab_clear_tip'); trow.appendChild(xb); }
+        if (ab) { const xb = K(btn(DCS.Xw + ' ' + esc(t('pv_ab_clear')), () => { const q = sw(); if (q && q.tr === 'ab') delete q.tr; app.clearThevenin(); if (app.saveTabs) app.saveTabs(); update(false); rearrange(); }, 'sw-chip sw-ab sw-abx'), 'trabx'); xb.title = tp('pv_ab_clear_tip'); trow.appendChild(xb); }
         // which triangles: of the powers, of the impedances, or both (asked by Franco, 30/12/2026); one at least
         trow.appendChild(el('i', 'sw-brk'));
         const tk = s.tk === 'p' || s.tk === 'z' ? s.tk : '';
@@ -1370,7 +1370,7 @@
       const top = legend;
       if (von) {
         const head = el('span', 'sw-vt sw-sig', '<span>' + esc(t('pv_signals')) + '</span>');
-        if (s.ys.length) { const cb = btn(DCS.X + ' ' + esc(t('pv_clear')), clearAll, 'sw-clr'); cb.title = tp('pv_clear_t'); head.appendChild(cb); }
+        if (s.ys.length) { const cb = btn(DCS.Xw + ' ' + esc(t('pv_clear')), clearAll, 'sw-clr'); cb.title = tp('pv_clear_t'); head.appendChild(cb); }
         top.appendChild(head); legend = el('div', 'sw-sgrid'); top.appendChild(legend);
       }
       if (units.length > 1 && !stack && pv.includes('t')) {

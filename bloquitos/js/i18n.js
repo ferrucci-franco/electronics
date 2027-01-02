@@ -1603,4 +1603,12 @@
   };
   BQ.i18n = { K, LANGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
+  /* The cross, the + and the − of the buttons: drawn, never typed. The letters « ✕ », « × », « ＋ » sit where the font of
+   * each system puts them, off the middle of the button (Franco, 2/1/2027). Xw, PLw: with words after them.
+   * (The same in circuit-simulator/js/i18n.js.) */
+  {
+    const pic = (d, name, cls) => `<svg class="xg${cls || ''}" viewBox="0 0 12 12" role="img" aria-label="${name}"><path d="${d}"/></svg>`;
+    const X = 'M1.5 1.5l9 9M10.5 1.5l-9 9', P = 'M6 .8v10.4M.8 6h10.4', M = 'M.8 6h10.4';
+    Object.assign(BQ, { X: pic(X, '✕'), PL: pic(P, '+'), MI: pic(M, '−'), Xw: pic(X, '✕', ' w'), PLw: pic(P, '+', ' w') });
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

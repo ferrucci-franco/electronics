@@ -555,7 +555,7 @@
     u.title = H.undo.length ? t('undo_what', H.undo[H.undo.length - 1].label) : t('undo_none');
     r.title = H.redo.length ? t('redo_what', H.redo[H.redo.length - 1].label) : t('redo_none');
     document.title = (S.root.name ? S.root.name + ' — ' : '') + 'Bloquitos';
-    const bar = $('#tabbar'), html = app.tabs.map((tb, k) => { const nm = k === app.tabIdx ? S.root.name : tb.model.name; return `<div class="ctab${k === app.tabIdx ? ' on' : ''}" data-ctab="${k}" role="tab" title="${esc((nm || t('untitled')) + '\n' + t('tab_tip'))}"><span class="ctab-name">${esc(nm || t('untitled'))}</span><button class="ctab-x" data-ctabx="${k}" title="${esc(t('tab_close'))}" aria-label="${esc(t('tab_close'))}">×</button></div>`; }).join('');
+    const bar = $('#tabbar'), html = app.tabs.map((tb, k) => { const nm = k === app.tabIdx ? S.root.name : tb.model.name; return `<div class="ctab${k === app.tabIdx ? ' on' : ''}" data-ctab="${k}" role="tab" title="${esc((nm || t('untitled')) + '\n' + t('tab_tip'))}"><span class="ctab-name">${esc(nm || t('untitled'))}</span><button class="ctab-x" data-ctabx="${k}" title="${esc(t('tab_close'))}" aria-label="${esc(t('tab_close'))}">${BQ.X}</button></div>`; }).join('');
     if (bar.dataset.html !== html && !bar.querySelector('input')) { bar.dataset.html = html; bar.innerHTML = html; const on = bar.querySelector('.ctab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     $('#tabAdd').title = t('m_new');
     document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === BQ.lang));
@@ -737,7 +737,7 @@
     if (ok) noRoom = false;
     else if (LS.full && !noRoom) {                                         // said once: what is drawn from here on would be lost with the page
       noRoom = true;
-      app.modal(`<div class="mhead"><h2>${esc(t('full_h'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div><p>${esc(t('full_p'))}</p><div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(t('und_close'))}</button><button class="btn pri" data-act="save">${esc(t('m_save'))}</button></div>`);
+      app.modal(`<div class="mhead"><h2>${esc(t('full_h'))}</h2><button class="hbtn ico" data-act="closemodal">${BQ.X}</button></div><p>${esc(t('full_p'))}</p><div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(t('und_close'))}</button><button class="btn pri" data-act="save">${esc(t('m_save'))}</button></div>`);
     }
   };
   /** The page is put behind another, or left: what was waiting to be saved is saved now (a phone may close it there). */
@@ -916,7 +916,7 @@
     if (plot.signals.length && plot.signals.length < all.signals.length) L.push(['plot', t('big_plot', plot.signals.map((s) => s.name).join(', ')), r.runs ? t('big_runs', nr, r.sw.key) : '', plot]);
     if (at) L.push(['one', t('big_one', r.sw.key, at.v, r.sw.L.unitSrc || ''), '', app.csvData('one')]);
     L.push(['all', r.runs ? t('big_all', nr, r.sw.key) : t('big_all1'), t('big_risk'), all]);
-    app.modal(`<div class="mhead" data-und="big"><h2>${esc(t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div><p>${esc(t('big_died', mb(all)))}</p>
+    app.modal(`<div class="mhead" data-und="big"><h2>${esc(t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">${BQ.X}</button></div><p>${esc(t('big_died', mb(all)))}</p>
       <div class="biglist">${L.map(([k, a, b, o], i) => `<button class="bigopt${i ? '' : ' first'}" data-act="undsend:${k}"><span><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</span><em>${esc(mb(o))}</em></button>`).join('')}</div>`);
   };
 
@@ -986,7 +986,7 @@
   function menuSheet(item, box, wires) {
     const m = S.model, tile = (h) => h.replace('class="mit', 'class="mit mtile');
     return `<span class="msgrab" aria-hidden="true"></span>
-      <div class="mshead"><div class="mslangs">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div><button class="msth" data-act="theme" aria-label="${esc(t('m_theme'))}">🌗</button><button class="msx" data-act="closemenu" aria-label="${esc(t('tab_close'))}">✕</button></div>
+      <div class="mshead"><div class="mslangs">${['en', 'fr', 'es'].map((l) => `<button data-lang="${l}" class="${BQ.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div><button class="msth" data-act="theme" aria-label="${esc(t('m_theme'))}">🌗</button><button class="msx" data-act="closemenu" aria-label="${esc(t('tab_close'))}">${BQ.X}</button></div>
       <div class="msbody">
         <div class="mtiles">${[['examples', t('examples')], ['tour', t('m_tour')], ['openfile', t('m_open')], ['save', t('m_save')], ['rename', t('m_rename')], ['report', repLabel()], ['share', t('m_share')], ['csv', t('m_csv')], ['unditas', t('m_unditas') + '\u00a0↗']].map(([a, l]) => tile(item(a, l))).join('')}</div>
         <div class="mgroup">${box('toggle:names', t('m_names'), m.ui.names) + box('toggle:values', t('m_values'), m.ui.values) + box('toggle:units', t('m_units'), m.ui.units !== false) + wires + (app.unitFills().length ? item('unitfill', t('m_unitfill', app.unitFills().length)) : '') + (m.ui.si === false ? item('tosi', t('si_menu')) : '') + box('player', t('m_player'), S.lay.player) + item('settings', t('m_settings'))}</div>
@@ -1077,7 +1077,7 @@
     const scr = ([bg, blk, line, wire, ac]) => `<svg viewBox="0 0 120 54" aria-hidden="true"><rect x="1" y="1" width="118" height="52" rx="6" fill="${bg}" stroke="${line}" stroke-width="1.5"/><path d="M2 14V7a5 5 0 0 1 5-5h106a5 5 0 0 1 5 5v7z" fill="${blk}"/><path d="M2 14h116" stroke="${line}"/><rect x="7" y="5" width="22" height="6" rx="3" fill="${ac}"/><path d="M14 34h92" stroke="${wire}" stroke-width="1.8"/><rect x="28" y="24" width="24" height="20" rx="3" fill="${blk}" stroke="${wire}" stroke-width="1.5"/><rect x="68" y="24" width="24" height="20" rx="3" fill="${blk}" stroke="${wire}" stroke-width="1.5"/></svg>`;
     const opt = (act, label, on, p, th) => `<button type="button" role="radio" aria-checked="${on}" class="setopt${on ? ' on' : ''}" data-act="${act}"><span class="setpic${th ? ' th' : ''}">${p}</span><span>${esc(label)}</span></button>`;
     const group = (title, opts, note, four) => `<section class="setg"><h3>${esc(title)}</h3><div class="setopts${four ? ' four' : ''}" role="radiogroup" aria-label="${esc(title)}">${opts}</div>${note ? `<p>${esc(note)}</p>` : ''}</section>`;
-    app.modal(`<div class="mhead"><h2>${esc(t('m_settings'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('tab_close'))}">✕</button></div>`
+    app.modal(`<div class="mhead"><h2>${esc(t('m_settings'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('tab_close'))}">${BQ.X}</button></div>`
       + group(t('m_style'), ['temporel', 'laplace', 'din'].map((k) => opt('style:' + k, t('style_' + k), S.model.ui.style === k, pic('integ', k) + pic('gain', k))).join(''), t('set_style_note'))
       + group(t('set_theme'), THEMES.map((k) => opt('theme:' + k, t('theme_' + k), app.themeOf() === k, scr(TH[k]), true)).join(''), '', true), 'lightback');
   }
@@ -1089,7 +1089,7 @@
     const E = BQ.examples.list(), T = BQ.examples.topics, last = id || LS.get('bq.exTopic'), cur = T.find((q) => q.id === last) || T[0];
     const keep = document.querySelector('#mbox .extnav'), left = keep ? keep.scrollLeft : 0;
     LS.set('bq.exTopic', cur.id);
-    app.modal(`<div class="mhead"><h2>${esc(t('examples'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+    app.modal(`<div class="mhead"><h2>${esc(t('examples'))}</h2><button class="hbtn ico" data-act="closemodal">${BQ.X}</button></div>
       <div class="extwrap"><nav class="extnav" role="tablist">${T.map((q) => `<button type="button" role="tab" data-ext="${q.id}" aria-selected="${q === cur}" class="${q === cur ? 'on' : ''}"><span class="exti">${q.icon}</span><span class="extl">${esc(t('ext_' + q.id))}</span><span class="extn">${q.keys.length}</span></button>`).join('')}</nav>
       <div class="exgrid" role="tabpanel">${cur.keys.map((k) => { const i = E.findIndex((e) => e.id === k), e = E[i]; return `<button class="excard" data-example="${i}"><b>${esc(e.title())}</b><span>${esc(e.desc())}</span></button>`; }).join('')}</div></div>`);
     const nav = $('#mbox .extnav'), on = nav.querySelector('.on');
@@ -1108,7 +1108,7 @@
   function readWindow(finds) {
     const lines = finds.map((f) => BQ.reader.text(f));
     app._findsText = t('rd_copy_head') + '\n' + lines.map((l) => '- ' + l).join('\n');
-    app.modal(`<div class="mhead"><h2>${esc(t(finds.length > 1 ? 'rd_title_n' : 'rd_title_1', finds.length))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+    app.modal(`<div class="mhead"><h2>${esc(t(finds.length > 1 ? 'rd_title_n' : 'rd_title_1', finds.length))}</h2><button class="hbtn ico" data-act="closemodal">${BQ.X}</button></div>
       <p class="muted">${esc(t('rd_note'))}</p><ul class="rdlist">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
       <div class="mrow2 end"><button class="btn" data-act="copyfinds">${esc(t('rd_copy'))}</button><button class="btn pri" data-act="closemodal">${esc(t('rd_ok'))}</button></div>`);
   }
@@ -1166,7 +1166,7 @@
     const c = aiCopied, ready = aiGuide !== null;
     const step = (cls, n, h, body) => `<div class="aistp ${cls}"><span class="ain">${n}</span><div class="aibd"><h3>${esc(h)}</h3>${body}</div></div>`;
     const cp = (k) => `<button class="btn${c === k ? ' did' : !c && k === 'new' ? ' pri' : ''}" data-act="aicopy:${k}"${ready ? '' : ' disabled'}>${c === k ? '✓ ' : ''}${esc(t('ai_for_' + k))}</button>`;
-    app.modal(`<div class="mhead aihead">${aiIcon(26)}<h2>${esc(t('ai_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">✕</button></div>
+    app.modal(`<div class="mhead aihead">${aiIcon(26)}<h2>${esc(t('ai_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">${BQ.X}</button></div>
       <p class="aisub">${esc(t('ai_sub'))}</p>
       ${step(c ? 'done' : 'now', c ? '✓' : 1, t('ai_s1'), (c ? `<p class="aiok" id="aiOk">${esc(t('ai_copied'))}</p>` : `<p>${esc(t('ai_s1_note'))}</p>`) + `<div class="airow">${cp('new')}${cp('mine')}</div>`
         + (c ? `<p class="aishort">${esc(t('ai_closed'))} ${AI_SITES.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</p>` : ''))}
@@ -1185,7 +1185,7 @@
     try { if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(got, () => hand('', 'paste_noclip')); else hand('', 'paste_noclip'); } catch (e) { hand('', 'paste_noclip'); }
   }
   function pasteWindow(text) {
-    app.modal(`<div class="mhead"><h2>${esc(t('m_paste'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">✕</button></div>
+    app.modal(`<div class="mhead"><h2>${esc(t('m_paste'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">${BQ.X}</button></div>
       <p class="muted">${esc(t('paste_note'))}</p><textarea class="sharebox pastebox" id="pasteBox" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="${esc(t('paste_ph'))}"></textarea>
       <div class="mrow2 end"><button class="btn" data-act="ai">${esc(t('back'))}</button><button class="btn pri" data-act="pasteopen">${esc(t('paste_open'))}</button></div>`, 'blur');
     const b = $('#pasteBox'); if (b) { if (text) b.value = text; if (!app.phone()) b.focus(); }
@@ -1199,10 +1199,10 @@
     // (the table of a source that reads a file is in the diagram: it does not go in a link, and the file is what to share)
     const data = !o && [S.root, ...Object.values(S.root.defs)].some((c) => c.blocks.some((b) => b.type === 'src' && b.p.kind === 'fichier'));
     if (!o && url.length > (data ? 8000 : 32000)) {
-      app.modal(`<div class="mhead"><h2>${esc(t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div><p>${esc(t(data ? 'share_bigdata' : 'share_big'))}</p><div class="mrow2"><button class="btn pri" data-act="save">${esc(t('m_save'))}</button></div>`);
+      app.modal(`<div class="mhead"><h2>${esc(t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">${BQ.X}</button></div><p>${esc(t(data ? 'share_bigdata' : 'share_big'))}</p><div class="mrow2"><button class="btn pri" data-act="save">${esc(t('m_save'))}</button></div>`);
       return;
     }
-    app.modal(`<div class="mhead"><h2>${esc(o ? o.title : t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+    app.modal(`<div class="mhead"><h2>${esc(o ? o.title : t('m_share'))}</h2><button class="hbtn ico" data-act="closemodal">${BQ.X}</button></div>
       <p class="muted">${esc(o ? o.note : t('share_note'))}</p><div class="mrow2"><button class="btn pri" data-act="copylink">${esc(t('share_copy'))}</button></div>
       <textarea class="sharebox" id="shareUrl" readonly rows="3" hidden>${esc(url)}</textarea><div id="qr"></div>`);
     app._shareUrl = url;

@@ -283,7 +283,7 @@
     st.speed = o.speed || 1; st.voice = true; st.clips = new Set();
     const el = st.el = document.createElement('div');
     el.id = 'demo'; el.className = 'dm'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', t('dm_title'));
-    el.innerHTML = `<div class="dm-win"><div class="dm-hd"><b>${esc(t('dm_title'))}</b><span class="dm-turn">${esc(t('dm_turn'))}</span><button class="hbtn ico" data-dm="close" title="${esc(t('pp_close'))}" aria-label="${esc(t('pp_close'))}">✕</button></div>
+    el.innerHTML = `<div class="dm-win"><div class="dm-hd"><b>${esc(t('dm_title'))}</b><span class="dm-turn">${esc(t('dm_turn'))}</span><button class="hbtn ico" data-dm="close" title="${esc(t('pp_close'))}" aria-label="${esc(t('pp_close'))}">${BQ.X}</button></div>
 <div class="dm-stage"><div class="dm-fit"><iframe class="dm-frame" title="${esc(t('dm_title'))}" tabindex="-1" style="width:${FW}px; height:${FH}px"></iframe><div class="dm-shield" data-dm="toggle"></div>
 <div class="dm-end" hidden><b>${esc(t('dm_end'))}</b><div><button class="btn" data-dm="again">${esc(t('dm_again'))}</button><button class="btn" data-dm="examples">${esc(t('tour_examples'))}</button><button class="btn pri" data-dm="close">${esc(t('dm_start'))}</button></div></div><i class="dm-wait"></i></div></div>
 <div class="dm-capl"><p class="dm-cap" aria-live="polite"></p></div>

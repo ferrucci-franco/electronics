@@ -226,7 +226,7 @@
   function open() {
     M = H() ? H().model() : app().S.root; const q = clean(M.eq, M.params); sheets = q ? q.sheets : [fresh()]; cur = q ? q.at : 0; S = sheets[cur]; ex = -1; gone = []; hush(); load = null; all = false; note = null; R = null;
     const c = (x) => `<code>${esc(x)}</code>`, how = H() ? H().how : ['q = 12 [L/min]', 'V = q*t', 'T > 0', '0.5 < v < 2 [m/s]'];
-    app().modal(`<div class="mhead"><h2>${esc(t('title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('close'))}">✕</button></div>
+    app().modal(`<div class="mhead"><h2>${esc(t('title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('close'))}">${BQ.X}</button></div>
       <p class="muted eqsub">${esc(t('sub'))}</p>
       <div class="eqw"><div class="eql"><div class="eqh"><h3>${esc(t('sheet'))}</h3><label class="chk" title="${esc(t('units_tip'))}"><input type="checkbox" id="eqOn"${S.units ? ' checked' : ''}><span>${esc(t('units'))}</span></label></div>
         <div class="eqh"><div class="eqk"><select class="fld" id="eqEx" aria-label="${esc(t('which'))}"></select><button class="hbtn ico" data-ern="1" title="${esc(t('ren'))}" aria-label="${esc(t('ren'))}">${ICO.ren}</button><button class="hbtn ico" data-edl="1" title="${esc(t('del'))}" aria-label="${esc(t('del'))}">${ICO.del}</button></div><button class="btn" id="eqLb" data-elo="1" aria-controls="eqLo">${esc(t('load'))}</button></div><div id="eqLo"></div><div id="eqNo" aria-live="polite"></div>

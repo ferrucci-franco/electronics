@@ -7,6 +7,7 @@
  *   clipped    a text cut by its box (no ellipsis, no scrolling)
  *   hscroll    the page itself scrolls sideways
  *   missing    a text of the interface that has no translation
+ *   cross      the cross (or the +, the −) of a button off its middle, or typed as a letter, whose place depends on the font
  *   error      an exception in the page
  *
  * (The audit function is the one of circuit-simulator/tests/layout.check.js.)
@@ -103,6 +104,14 @@ function audit(rootSel) {
     if (!c.sy && (r.bottom < 0 || r.top > window.innerHeight)) continue;
     if (!c.sx && (r.right > Math.min(VW, c.r) + 3 || r.left < Math.max(0, c.l) - 3)) add('offscreen', e, e.textContent || e.title || e.type || e.tagName);
     ctrls.push({ e, r });
+    // the cross of a button: drawn (BQ.X), its middle on the middle of the button
+    if (/^[✕✖×+＋−]$/.test((e.textContent || '').trim()) && !e.closest('.acc, .sk')) add('cross', e, 'typed as a letter: ' + e.textContent.trim());
+    const xg = e.querySelector('svg.xg');
+    if (xg && shown(xg) && !(e.textContent || '').trim()) {
+      const q = xg.getBoundingClientRect(), b = (k) => parseFloat(css(e)['border' + k + 'Width']) || 0;   // (the middle of what is inside its borders)
+      const dx = (q.left + q.right - r.left - b('Left') - r.right + b('Right')) / 2, dy = (q.top + q.bottom - r.top - b('Top') - r.bottom + b('Bottom')) / 2;
+      if (Math.abs(dx) > 0.3 || Math.abs(dy) > 0.3 || q.width < 6) add('cross', e, 'off the middle by ' + dx.toFixed(2) + ', ' + dy.toFixed(2) + ' px, ' + q.width.toFixed(1) + ' px wide');
+    }
   }
   // a control over a text or over another control (in the same part of the screen: a window that floats over
   // the rest is not a fault)

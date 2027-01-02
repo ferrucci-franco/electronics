@@ -55,7 +55,7 @@
   U.hide = () => { const el = document.getElementById('upd'); if (el) el.remove(); shown = ''; };
   U.render = () => {
     const el = document.getElementById('upd'); if (!el) return;
-    el.innerHTML = `<div class="updc"><b>${esc(t('upd_title'))}</b><p>${esc(t('upd_body'))}</p><div class="upda"><button type="button" class="btn pri" data-upd="reload">${esc(t('upd_reload'))}</button><button type="button" class="btn" data-upd="later">${esc(t('upd_later'))}</button></div></div><button type="button" class="updx" data-upd="later" aria-label="${esc(t('upd_later'))}" title="${esc(t('upd_later'))}">✕</button>`;
+    el.innerHTML = `<div class="updc"><b>${esc(t('upd_title'))}</b><p>${esc(t('upd_body'))}</p><div class="upda"><button type="button" class="btn pri" data-upd="reload">${esc(t('upd_reload'))}</button><button type="button" class="btn" data-upd="later">${esc(t('upd_later'))}</button></div></div><button type="button" class="updx" data-upd="later" aria-label="${esc(t('upd_later'))}" title="${esc(t('upd_later'))}">${BQ.X}</button>`;
   };
   U.show = (build) => {
     if (shown === build && document.getElementById('upd')) return;

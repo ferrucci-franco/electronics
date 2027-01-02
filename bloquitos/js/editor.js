@@ -330,7 +330,7 @@
     const turn = ib('rot', '⟳', 'ctx_rot', ' (R)') + ib('flip', '⇋', 'ctx_flip', ' (' + t('key_shift') + ' + F)'), cp = ib('copy', BQ.subui.ico('copy'), 'ctx_copy', ' (Ctrl + C)'), dup = ib('dup', BQ.subui.ico('dup'), 'ctx_dup', ' (Ctrl + D)'), del = ib('del', '🗑', 'ctx_del');
     const sb = s.sel.map((x) => x.b && A.block(x.b)).filter(Boolean), onoff = ib('off', BQ.subui.ico('power'), sb.length && sb.every((b) => b.off) ? 'ctx_on' : 'ctx_off', ' (Ctrl + ' + t('key_shift') + ' + X)');
     const set = A.settingsShown() ? '' : btn('set', '⚙<i class="ls"> ' + esc(t('ctx_set')) + '</i>', t('ctx_set'));
-    if (s.place) h = `<span>${esc(t('ctx_place', BQ.search.label(s.place, BQ.lang)))}</span>` + turn + btn('cancel', '✕', t('cancel'));
+    if (s.place) h = `<span>${esc(t('ctx_place', BQ.search.label(s.place, BQ.lang)))}</span>` + turn + btn('cancel', BQ.X, t('cancel'));
     else if (s.connect) h = `<span>${esc(t(s.connect.from ? 'ctx_conn_from' : 'ctx_conn_to'))}</span>` + btn('cancel', esc(t('cancel')));
     else if (s.sel.length > 1) h = `<span>${esc(t('ctx_multi', s.sel.length))}</span>` + (s.sel.filter((x) => x.b).length > 1 ? BQ.subui.ctx('group') : '') + (s.sel.some((x) => x.b) ? turn + cp : '') + dup + (sb.length ? onoff : '') + del;
     else if (A.selBlock()) h = (A.selBlock().type === 'sub' ? BQ.subui.ctx('enter') + BQ.subui.ctx('expand') : '') + set + turn + cp + dup + onoff + del;
@@ -341,7 +341,7 @@
       h = `<span class="tag ${man ? 'man' : ''}">${esc(t(man ? 'ctx_manual' : 'ctx_autoroute'))}</span>` + (simp ? btn('simp', '∟ ' + esc(t('ctx_simplify')), t('ctx_simplify_tip')) : '') + (man ? btn('auto', '↺<i class="lb"> ' + esc(t('ctx_reroute')) + '</i>', t('ctx_reroute_tip')) : '') + btn('plot', '📈 ' + esc(t('ctx_plot')), t('ctx_plot')) + del;
     }
     // nothing is selected and something was copied: where to paste it, which has no other way with a finger
-    else if (offer && !A.demo) h = `<span class="cpd">${esc(t('ctx_copied', offer))}</span><button data-ctx="paste" title="${esc(t('ctx_paste_tip'))}">${BQ.subui.ico('paste')} ${esc(t('ctx_paste'))}</button>` + btn('nopaste', '✕', t('und_close'));
+    else if (offer && !A.demo) h = `<span class="cpd">${esc(t('ctx_copied', offer))}</span><button data-ctx="paste" title="${esc(t('ctx_paste_tip'))}">${BQ.subui.ico('paste')} ${esc(t('ctx_paste'))}</button>` + btn('nopaste', BQ.X, t('und_close'));
     if (el.innerHTML !== h) el.innerHTML = h;
     el.classList.toggle('on', !!h);
   }

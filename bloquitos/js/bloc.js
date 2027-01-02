@@ -414,13 +414,13 @@
       const els = k === I.m, name = ifName(k, I.m), ck = 'c' + (k + 1), yk = els ? 'els' : 'y' + (k + 1), es = (els ? [yk] : [ck, yk]).map(errOf).filter(Boolean);
       const st = es.length ? es.map((e) => `<div>${errHTML(e)}</div>`).join('') : k === act ? `<b class="ifon">${esc(t('if_on'))}</b>` : ever && !ever.has(k) ? `<span class="muted">${esc(t('if_never'))}</span>` : '';
       return `<div class="ifcase ${D.ifCls(k, I.m)}${k === act ? ' on' : ''}" data-k="ifcase-${k}">`
-        + `<div class="ifl"><b class="ifkw">${esc(name)}</b>${els ? '' : inp(ck, t('if_ph_c'), name).replace('data-ppb="1"', `data-ppb="1" data-ppo="${n > 1 ? 'u1' : 'u'}"`)}${!els && k > 0 ? `<button class="ssx" data-ifdel="${k}" title="${esc(t('if_del'))}" aria-label="${esc(t('if_del'))}">✕</button>` : ''}</div>`
+        + `<div class="ifl"><b class="ifkw">${esc(name)}</b>${els ? '' : inp(ck, t('if_ph_c'), name).replace('data-ppb="1"', `data-ppb="1" data-ppo="${n > 1 ? 'u1' : 'u'}"`)}${!els && k > 0 ? `<button class="ssx" data-ifdel="${k}" title="${esc(t('if_del'))}" aria-label="${esc(t('if_del'))}">${BQ.X}</button>` : ''}</div>`
         + `<div class="ifl">${out}${inp(yk, t('if_ph_y'), name + ' : ' + (b.name || 'y'), un)}${yu(yk) ? `<span class="un">${esc(yu(yk))}</span>` : ''}</div><div class="rhint" data-live="ifs-${k}">${st}</div></div>`;
     };
     const line = (q, i) => {
       const key = 'pre:' + i, es = [errOf(key + ':n'), errOf(key)].filter(Boolean);
       const st = es.length ? es.map((e) => `<div>${errHTML(e)}</div>`).join('') : !F || !c ? '' : used[i] != null ? `<span class="muted">${esc(t('if_val', BQ.fmt(used[i], 4)))}</span>` : `<span class="muted">${esc(t('if_unused'))}</span>`;
-      return `<div class="ifpre"><div class="ifl"><input class="fld mono ifn${errOf(key + ':n') ? ' bad' : ''}" data-k="bp-${key}:n" data-bp="${key}:n" value="${esc(q.name)}" placeholder="${esc(t('if_ph_n'))}" aria-label="${esc(t('if_ph_n'))}" maxlength="16" ${att}><span class="ifeq">=</span>${inp(key, t('if_ph_x'), t('if_pre'))}<button class="ssx" data-ifpdel="${i}" title="${esc(t('if_pdel'))}" aria-label="${esc(t('if_pdel'))}">✕</button></div><div class="rhint" data-live="ifp-${i}">${st}</div></div>`;
+      return `<div class="ifpre"><div class="ifl"><input class="fld mono ifn${errOf(key + ':n') ? ' bad' : ''}" data-k="bp-${key}:n" data-bp="${key}:n" value="${esc(q.name)}" placeholder="${esc(t('if_ph_n'))}" aria-label="${esc(t('if_ph_n'))}" maxlength="16" ${att}><span class="ifeq">=</span>${inp(key, t('if_ph_x'), t('if_pre'))}<button class="ssx" data-ifpdel="${i}" title="${esc(t('if_pdel'))}" aria-label="${esc(t('if_pdel'))}">${BQ.X}</button></div><div class="rhint" data-live="ifp-${i}">${st}</div></div>`;
     };
     const ins = (n > 1 ? Array.from({ length: n }, (_, i) => 'u' + (i + 1)) : ['u']).concat('t').map((v) => [v, v, t(v === 't' ? 'fx_t' : 'fx_u')])
       .concat([['>', ' > ', ''], ['<', ' < ', ''], ['AND', ' AND ', t('fx_and')], ['OR', ' OR ', t('fx_or')], ['XOR', ' XOR ', t('fx_xor')], ['NOT', 'NOT ()', t('fx_not')]], I.pre.filter((q, i) => q.name && !errOf('pre:' + i + ':n')).map((q) => [q.name, q.name, t('if_pre')]),
@@ -428,8 +428,8 @@
     const tex = F ? ifTeX(b) : null;
     return seg(b, 'n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], t('lab_fn_n')) + fxNote(b)
       + `<div class="ifb" data-k="ifb-${I.pre.length}-${I.m}">` + (I.pre.length ? `<div class="ifpres"><b class="ifh">${esc(t('if_pre'))}</b>${I.pre.map(line).join('')}</div>` : '')
-      + (I.pre.length < BL.IF_PRE ? `<button class="ladd" data-bact="ifpadd">＋ ${esc(t('if_padd'))}</button>` : '')
-      + I.cases.map((_, k) => card(k)).join('') + (I.m < BL.IF_MAX ? `<button class="ladd" data-bact="ifadd">＋ ${esc(t('if_add'))}</button>` : '') + card(I.m) + '</div>'
+      + (I.pre.length < BL.IF_PRE ? `<button class="ladd" data-bact="ifpadd">${BQ.PLw} ${esc(t('if_padd'))}</button>` : '')
+      + I.cases.map((_, k) => card(k)).join('') + (I.m < BL.IF_MAX ? `<button class="ladd" data-bact="ifadd">${BQ.PLw} ${esc(t('if_add'))}</button>` : '') + card(I.m) + '</div>'
       + `<div class="ifins" data-live="ifins"><span class="muted small">${esc(t('if_ins'))}</span>${ins.map(([l, v, tip]) => `<button class="fnv" data-ifins="${esc(v)}"${tip ? ` title="${esc(tip)}"` : ''}>${/^[A-Za-zµ\u0370-\u03ff]/.test(l) && v === l ? D.nameHTML(l) : esc(l)}</button>`).join('')}</div>`
       + `<button class="btn sm fxbtn" data-fxhelp="*">ƒ ${esc(t('fx_open'))}</button>`
       + `<div data-live="iftex">${tex ? tex.map((x) => panel.math(x, '')).join('') : ''}</div>`;
@@ -640,7 +640,7 @@
     const A = app(), C = BL.tabCells(b.p), R = BL.tabRead(b, vals(), fakeCx(b).sc), U = pUnit(b), att = 'spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"';
     const bad = new Set(R.errs.map((e) => e.row + e.key)), e = R.errs[0], n = Math.min(C.length, TABMAX), te = A.run.opt.tEnd;
     const cell = (i, j) => { const k = 'pt:' + i + ':' + j, nm = j ? 'y' : 't'; return PP.wrap(`<input class="fld mono${bad.has(i + nm) ? ' bad' : ''}" data-k="bp-${k}" data-bp="${k}" value="${esc(C[i][j])}" aria-label="${esc(t('tab_row', i + 1) + ' ' + nm)}" enterkeyhint="next" ${att}>`, j ? U : 's'); };
-    const line = (i) => `<div class="tabr"><span class="tabn">${i + 1}</span>${cell(i, 0)}${cell(i, 1)}<button type="button" class="tbtn" data-tabdel="${i}" title="${esc(t('tab_del'))}" aria-label="${esc(t('tab_del'))}">✕</button></div>`;
+    const line = (i) => `<div class="tabr"><span class="tabn">${i + 1}</span>${cell(i, 0)}${cell(i, 1)}<button type="button" class="tbtn" data-tabdel="${i}" title="${esc(t('tab_del'))}" aria-label="${esc(t('tab_del'))}">${BQ.X}</button></div>`;
     const err = e || (C.length ? null : { code: 'tabnone', args: [] });
     const say = err ? `<span class="e">✕ ${err.code === 'tabcell' || err.row == null ? '' : esc(t('tab_row', err.row + 1)) + ' '}${esc(A.errText({ code: err.code, args: err.args }))}</span>` + (err.code === 'undef' && err.args[0] && !A.run.pm.defs.has(err.args[0]) ? `<button class="fix" data-addparam="${esc(err.args[0])}">${esc(t('fix_add', err.args[0] + ' = 1'))}</button>` : '') : '';
     const mixed = !err && R.T.some((v, i) => i && v < R.T[i - 1]), last = err ? 0 : Math.max(...R.T);
@@ -648,7 +648,7 @@
       + `<div class="row"><label>${esc(t('fs_tu'))}</label><select class="fld" data-k="bs-tu" data-bpsel="tu">${Object.keys(FSRC.UNITS).map((u) => `<option value="${u}"${u === b.p.tu ? ' selected' : ''}>${esc(u + ' (' + t('fs_u_' + u) + ')')}</option>`).join('')}</select></div>`
       + `<div class="tabg"><div class="tabr tabh"><span class="tabn"></span><b>t [${esc(b.p.tu)}]</b><b>${D.nameHTML(b.name || 'y')}${U ? ' [' + esc(U) + ']' : ''}</b><span></span></div>${Array.from({ length: n }, (_, i) => line(i)).join('')}</div>`
       + `<div class="rhint" data-live="rh-tab">${say}${mixed ? `<span>${esc(t('tab_order'))}</span><button type="button" class="btn sm" data-tabsort="1">${esc(t('tab_sort'))}</button>` : ''}${C.length > n ? `<span>${esc(t('tab_more', C.length - n))}</span>` : ''}</div>`
-      + `<button type="button" class="ladd" data-tabadd="1">＋ ${esc(t('tab_add'))}</button>`
+      + `<button type="button" class="ladd" data-tabadd="1">${BQ.PLw} ${esc(t('tab_add'))}</button>`
       + `<div data-live="tabfit">${last > te * (1 + 1e-9) ? `<button type="button" class="btn sm" data-tabfit="${+last.toPrecision(10)}">${esc(t('tab_fit', fnum(last)))}</button>` : ''}</div>`
       + `<p class="muted small">${esc(t('tab_note'))} ${esc(t('fs_out'))}</p>`;
   }
@@ -745,7 +745,7 @@
   }
   /** The eight kinds of source, each with its drawing, what it is and what is set. */
   function srcHelp() {
-    app().modal(`<div class="mhead"><h2>${esc(t('srch_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
+    app().modal(`<div class="mhead"><h2>${esc(t('srch_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">${BQ.X}</button></div>
       <div class="shelp"><p>${esc(t('srch_intro'))}</p>${BL.SRC_KINDS.map((k) => `<div class="shm srck"><div class="srci">${k === 'formule' ? '<span class="fx">f(t)</span>' : `<svg viewBox="0 0 26 17" width="44" height="29"><path d="${D.ICON[k]}"/></svg>`}</div><div><b>${esc(t('src_' + k))}</b><p>${esc(t('srcd_' + k))}</p>${k === 'formule' ? '' : `<p class="muted">${esc(t('srch_set'))} ${(k === 'bruit' ? ['mean', 'sigma', 'lo', 'hi', 'seed'].map((f) => [f]) : k === 'fichier' ? ['file', 'tcol', 'vcol', 'how'].map((f) => [f]) : k === 'tableau' ? [['pts'], ['how']] : BL.SRC_FIELDS[k]).filter(([f]) => f !== 'one').map(([f]) => esc(f === 'fT' ? t('sf_f') + ' / ' + t('sf_T') : t('sf_' + f))).join(' · ')}${k === 'bruit' ? ' · Ts' : ''}</p>`}</div></div>`).join('')}
       <p>${esc(t('srch_more'))}</p></div>`);
   }
@@ -754,11 +754,11 @@
     const ins = Array.from({ length: n }, (_, i) => {
       const w = m.wires.find((x) => x.to[0] === b.id && x.to[1] === i), sb = w && A.block(w.from[0]);
       const auto = b.autoNeg && b.autoNeg[i] && b.p.signs[i] === '-';
-      return `<div class="sumrow"><button class="sgnb ${b.p.signs[i] === '-' ? 'm' : 'p'}" data-sgn="${i}" title="${esc(t('sum_toggle'))}">${b.p.signs[i] === '-' ? '−' : '+'}</button><span class="grow">${sb ? esc(panel.blockLabel(sb)) : `<i class="muted">${esc(t('sum_free'))}</i>`}${auto ? ` <small class="tagauto">${esc(t('sum_auto'))}</small>` : ''}</span>${n > 1 ? `<button class="tbtn" data-rmin="${i}" title="${esc(t('sum_rm'))}">✕</button>` : ''}</div>`;
+      return `<div class="sumrow"><button class="sgnb ${b.p.signs[i] === '-' ? 'm' : 'p'}" data-sgn="${i}" title="${esc(t('sum_toggle'))}">${b.p.signs[i] === '-' ? BQ.MI : BQ.PL}</button><span class="grow">${sb ? esc(panel.blockLabel(sb)) : `<i class="muted">${esc(t('sum_free'))}</i>`}${auto ? ` <small class="tagauto">${esc(t('sum_auto'))}</small>` : ''}</span>${n > 1 ? `<button class="tbtn" data-rmin="${i}" title="${esc(t('sum_rm'))}">${BQ.X}</button>` : ''}</div>`;
     }).join('');
     return `${seg(b, 'shape', [['cercle', t('sum_circle')], ['rect', t('sum_rect')]], t('sum_shape'))}
       <div class="row"><label>${esc(t('sum_signs'))}</label><div class="rf"><input class="fld mono" data-k="bp-signs" data-bp="signs" value="${esc(b.p.signs)}" spellcheck="false" autocomplete="off"><span class="un"></span></div><div class="rhint"></div></div>
-      <div data-live="sumins">${ins}</div><button class="ladd" data-bact="addin">＋ ${esc(t('sum_add'))}</button>
+      <div data-live="sumins">${ins}</div><button class="ladd" data-bact="addin">${BQ.PLw} ${esc(t('sum_add'))}</button>
       <p class="muted small">${esc(t(b.p.shape === 'rect' ? 'sum_hint_rect' : 'sum_hint'))}</p>`;
   }
   const ssDrop = (b) => { const s = S(); s.model.wires = s.model.wires.filter((w) => !(w.to[0] === b.id && w.to[1] >= BL.nin(b)) && !(w.from[0] === b.id && w.from[1] >= BL.nout(b))); };
@@ -852,7 +852,7 @@
     const err = (...ks) => (at && ks.includes(at[0]) ? msg : '');
     const f = (k, v, ph, cls) => ssFld(k, v, ph, (cls || '') + bad(k)), fp = (k, v, ph, cls) => PP.wrap(f(k, v, ph), '', cls);
     const nm = (k, v, lab) => `<input class="fld mono ssn" data-k="ssn-${k}" data-ssn="${k}" value="${esc(v)}" aria-label="${esc(lab)}" title="${esc(lab)}" spellcheck="false" autocomplete="off" autocapitalize="off">`;
-    const x = (k, lab) => `<button class="ssx" data-ssact="${k}" aria-label="${esc(lab)}" title="${esc(lab)}">✕</button>`;
+    const x = (k, lab) => `<button class="ssx" data-ssact="${k}" aria-label="${esc(lab)}" title="${esc(lab)}">${BQ.X}</button>`;
     const st = R.states.map((q, i) => `<div class="ssst">
         <div class="ssh"><span>${esc(t('ss_f_state'))}</span>${nm('s:' + i, q.name, t('ss_f_name'))}${x('dels:' + i, t('ss_f_dels', dn(q.name)))}</div>
         <div class="ssg"><label>d${D.nameHTML(q.name)}/dt =</label>${fp('sd:' + i, q.src.trim(), '', 'ssd')}<label>${D.nameHTML(q.name)}(0) =</label>${fp('s0:' + i, q.x0, '0')}${f('su:' + i, R.unit[q.name], t('ss_f_unit'), 'ssu')}</div>${err('sd:' + i, 's0:' + i)}
@@ -861,8 +861,8 @@
     const sec = ssSec, text = (k) => b.p[k];
     return `${ssViews(true)}<div data-live="ssinfo">${start}${at && !at[0] ? msg : ''}</div><div class="ssf">
       <section>${sec('ss_inputs', 'ss_f_in')}${f('in', text('in'), 'u')}${err('in')}</section>
-      <section>${sec('ss_states', 'ss_f_st')}<div data-live="ssst">${st}</div><button class="ladd" data-ssact="adds">＋ ${esc(t('ss_f_adds'))}</button></section>
-      <section>${sec('ss_f_aux', 'ss_f_auxh', true)}<div data-live="ssax">${ax}</div><button class="ladd" data-ssact="adda">＋ ${esc(t('ss_f_adda'))}</button></section>
+      <section>${sec('ss_states', 'ss_f_st')}<div data-live="ssst">${st}</div><button class="ladd" data-ssact="adds">${BQ.PLw} ${esc(t('ss_f_adds'))}</button></section>
+      <section>${sec('ss_f_aux', 'ss_f_auxh', true)}<div data-live="ssax">${ax}</div><button class="ladd" data-ssact="adda">${BQ.PLw} ${esc(t('ss_f_adda'))}</button></section>
       <section>${sec('ss_outputs', 'ss_f_out')}${f('out', text('out'), R.states.map((q) => q.name).join(', '))}${err('out')}</section>
       <p class="hint">${esc(t('ss_g_params'))}</p></div>`;
   }
@@ -1136,7 +1136,7 @@
     const all = FX.map(([g, items]) => (g === 'fx_g_var' ? [g, FX_VAR[ctx] || []] : g === 'fx_g_ex' && FX_EX[ctx] ? [g, FX_EX[ctx].map(([c, k]) => [c, c, k])] : [g, items])).filter(([, items]) => items.length);
     // the examples come right after the variables: they answer « what do I write? » before the list of every function
     const ord = ['fx_g_var', 'fx_g_ex'], groups = all.filter(([g]) => ord.includes(g)).sort((x, y) => ord.indexOf(x[0]) - ord.indexOf(y[0])).concat(all.filter(([g]) => !ord.includes(g)));
-    A.modal(`<div class="mhead"><h2>${esc(t('fx_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div>
+    A.modal(`<div class="mhead"><h2>${esc(t('fx_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">${BQ.X}</button></div>
       <p class="muted">${esc(t(key ? 'fx_intro' : 'fx_intro_ro'))}</p><div class="fxw">${groups.map(([g, items]) => `<h3>${esc(t(g))}</h3><div class="fxg">${items.map((it) => line(it, g === 'fx_g_ex')).join('')}</div>`).join('')}</div>`);
   }
   /** Writes in the field noted in S().ed.fx (key, caret): an example replaces what it holds (rep), the rest goes at

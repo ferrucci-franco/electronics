@@ -155,7 +155,7 @@
     const unit = `<div class="ewf wide"><label>${esc(t('ew_unit'))}</label><div class="seg sm">${units.map((u) => `<button data-eunit="${esc(u[0])}" class="${u[0] === cur ? 'on' : ''}">${esc(u[0])}</button>`).join('')}</div></div>`;
     const seed = `<div class="ewf"><label for="ew-seed">${esc(t('ew_f_seed'))}</label><div class="rf"><input class="fld mono" id="ew-seed" data-ef="seed" value="${esc(String(p.seed))}" inputmode="numeric" autocomplete="off"><button class="btn sm" data-eseed="1" title="${esc(t('ew_seed_new'))}">${esc(t('ew_seed_btn'))}</button></div><div class="rhint" data-el="h-seed"><span class="muted">${esc(t('ew_seed_note'))}</span></div></div>`;
     return `<div class="envw" data-envw="${esc(b.id)}" data-sig="${esc([q, onCity, more, cur, p.sens, sky].join('|'))}">
-      <div class="mhead"><h2>${esc(t('ew_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">✕</button></div>
+      <div class="mhead"><h2>${esc(t('ew_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('und_close'))}">${BQ.X}</button></div>
       ${quant}
       <p class="ewdesc" data-el="desc">${esc(t('ew_d_' + q))}</p>
       <div class="ewpv">${previewBlock(b, typeof window !== 'undefined' && window.innerWidth < 600 ? { w: 340, h: 180 } : { w: 640, h: 190 })}</div>

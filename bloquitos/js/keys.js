@@ -55,7 +55,7 @@
     const ctrl = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl', del = t('key_del');
     const blk = BLOCKS.map(([k, ty, p]) => `<li>${kb(k.toUpperCase())}<span class="kic">${BQ.search.icon(ty ? { type: ty, preset: p } : { note: true }, 40, 24)}</span><span>${esc(ty ? t(BQ.blocks.labelKey(ty, p)) : BQ.search.label(BQ.search.entries().find((q) => q.note), BQ.lang))}</span></li>`).join('');
     const rows = [[t('key_space'), 'k_fit'], [t('key_space'), 'k_hand'], ['/', 'k_find'], ['R', 'k_rot'], [t('key_shift') + ' + F', 'k_flip'], [del, 'k_del'], ['← ↑ ↓ →', 'k_move'], [ctrl + ' + D', 'k_dup'], [ctrl + ' + C , ' + ctrl + ' + V', 'k_copy'], [ctrl + ' + ' + t('key_shift') + ' + X', 'k_off'], [ctrl + ' + A', 'k_all'], [ctrl + ' + G', 'k_group'], [ctrl + ' + ' + t('key_shift') + ' + G', 'k_expand'], [ctrl + ' + Z , ' + ctrl + ' + Y', 'k_undo'], [t('key_esc'), 'k_esc'], ['F', 'k_full'], ['?', 'k_help']];
-    BQ.app.modal(`<div class="mhead"><h2>${esc(t('m_keys'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('tab_close'))}">✕</button></div>
+    BQ.app.modal(`<div class="mhead"><h2>${esc(t('m_keys'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('tab_close'))}">${BQ.X}</button></div>
       <p class="muted">${esc(t('k_note'))}</p>
       <h3>${esc(t('k_blocks'))}</h3><ul class="keys kblk">${blk}</ul>
       <h3>${esc(t('k_diag'))}</h3><ul class="keys">${rows.map(([k, d]) => `<li><span class="kk">${kb(k)}</span><span>${esc(t(d))}</span></li>`).join('')}</ul>`, 'keysm');
