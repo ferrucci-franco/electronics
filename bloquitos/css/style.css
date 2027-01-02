@@ -1,7 +1,7 @@
 /* Bloquitos — one layout for three sizes:
    wide (≥ 1100 px): diagram, plots under it, panel on the right;
    medium: diagram and panel side by side, the plots are a tab of the panel;
-   phone (portrait): the panel is a sheet at the bottom (four heights, the last one over the header). */
+   phone (portrait): the panel is a sheet at the bottom (three heights, the last one over the header). */
 :root{
   --bg:#f3f6fb; --panel:#ffffff; --card:#ffffff; --soft:#f1f5fc; --line:#d9e2f1; --grid:#e6ebf3; --fg:#111827; --muted:#5d667a;
   --wu:#109a4b; --mi-e:#0b8d98; --accent:#2f6fde; --accent-fg:#ffffff; --accent-soft:#e4edff; --sel:#0b6cff;
@@ -1057,14 +1057,14 @@ sub{font-size:72%; line-height:0; vertical-align:-0.28em; font-style:inherit}
 @media (max-width:899px) and (orientation:portrait), (max-width:560px){
   .main{display:block}
   .work{position:absolute; left:0; right:0; top:0; bottom:var(--sheet-h)}
-  .app[data-sheet=min]{--sheet-h:80px} .app[data-sheet=half]{--sheet-h:46%} .app[data-sheet=half][data-paneltab=plots]{--sheet-h:58%} .app[data-sheet=full], .app[data-sheet=max]{--sheet-h:80px}
+  .app[data-sheet=min]{--sheet-h:80px} .app[data-sheet=half]{--sheet-h:46%} .app[data-sheet=half][data-paneltab=plots]{--sheet-h:58%} .app[data-sheet=full]{--sheet-h:80px}
   .panel{position:absolute; left:0; right:0; bottom:0; height:var(--sheet-h); width:auto; max-width:none; border-left:0; border-top:1px solid var(--line); border-radius:16px 16px 0 0; box-shadow:0 -6px 22px rgba(10,20,50,.16); z-index:8; padding-bottom:env(safe-area-inset-bottom)}
-  .app[data-sheet=full] .panel, .app[data-sheet=max] .panel{height:100%; border-radius:0}
+  .app[data-sheet=full] .panel{height:100%; border-radius:0}
   /* the whole screen: the header is put away (still measured, for the bar that is dragged), and the button that
      goes back down is marked */
-  .app[data-sheet=max] .hdr{position:absolute; left:0; right:0; top:0; visibility:hidden}
-  .app[data-sheet=max] .panel{border-top:0; padding-top:env(safe-area-inset-top)}
-  .app[data-sheet=max] .sheetbtn[data-act=sheetdown]{background:var(--accent-soft); color:var(--accent)}
+  .app[data-sheet=full] .hdr{position:absolute; left:0; right:0; top:0; visibility:hidden}
+  .app[data-sheet=full] .panel{border-top:0; padding-top:env(safe-area-inset-top)}
+  .app[data-sheet=full] .sheetbtn[data-act=sheetdown]{background:var(--accent-soft); color:var(--accent)}
   .app[data-sheet=min] .pbody{display:none}
   .split, .layctl{display:none}
   .app.nopanel .panel{display:flex}

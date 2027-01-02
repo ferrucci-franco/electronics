@@ -1237,13 +1237,14 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       const press = async (w) => { await p.tap('#sheetCtl [data-act=sheet' + w + ']'); await p.waitForTimeout(300); return g(); };
       const cdp = await cz.newCDPSession(p), T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
       const drag = async (y1) => { const r = await p.evaluate(() => { const q = document.getElementById('grab').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }); await T('touchStart', r[0], r[1]); for (let k = 1; k <= 10; k++) { await T('touchMove', r[0], r[1] + (y1 - r[1]) * k / 10); await p.waitForTimeout(20); } await T('touchEnd'); await p.waitForTimeout(300); return g(); };
-      const f = await press('up'), x = await press('up');
-      ok('phone: the arrow goes up to the header, then to the top of the screen, the header put away', f.s === 'full' && f.top > 40 && !f.up && f.hdr === 'visible' && x.s === 'max' && x.top === 0 && x.bottom === x.vh && x.hdr === 'hidden' && x.up && !x.dn && x.seen, [f, x]);
-      const d = await press('down'); ok('phone: and back down, the header is there again', d.s === 'full' && d.top === f.top && d.hdr === 'visible', d);
-      await press('down'); const u = await drag(4), w = await drag(690), v = await drag(f.top + 20);
-      ok('phone: one long drag of the bar goes to the top, one to the bottom; let go under the header, it stops there', u.s === 'max' && w.s === 'min' && v.s === 'full', [u, w, v]);
-      const k = await drag(f.top - 15); await p.tap('#grab'); await p.waitForTimeout(300); const z = await g();
-      ok('phone: a short drag goes one height up, and a tap on the bar brings the header back', k.s === 'max' && z.s === 'full' && errs.length === 0, [k, z, errs]);
+      await p.evaluate(() => { BQ.app.S.sheet = 'half'; BQ.app.refresh(); }); await p.waitForTimeout(200);
+      const h0 = await g(), x = await press('up');
+      ok('phone: from half, the arrow goes to the top of the screen, the header put away', h0.hdr === 'visible' && !h0.up && x.s === 'full' && x.top === 0 && x.bottom === x.vh && x.hdr === 'hidden' && x.up && !x.dn && x.seen, [h0, x]);
+      const d = await press('down'); ok('phone: and back down to half, the header is there again', d.s === 'half' && d.top === h0.top && d.hdr === 'visible', d);
+      const w = await drag(690), u = await drag(4);
+      ok('phone: one long drag of the bar goes to the bottom, one to the top', w.s === 'min' && u.s === 'full', [w, u]);
+      await p.tap('#grab'); await p.waitForTimeout(300); const z = await g(), k = await drag(z.top - 20);
+      ok('phone: a tap on the bar brings the header back, and a short drag goes one height up', z.s === 'half' && z.hdr === 'visible' && k.s === 'full' && errs.length === 0, [z, k, errs]);
     }
     await cz.close();
   }
@@ -2967,11 +2968,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('« larger » brings it back', (await sheet()).st === 'half' && (await sheet()).body);
   await pg.click('#sheetCtl [data-act=sheetup]'); await wait(300);
   SH = await sheet();
-  ok('« larger » again: up to the header', SH.st === 'full' && SH.up && SH.dn && SH.ph > 600 && SH.ph < 720, SH);
-  await pg.click('#sheetCtl [data-act=sheetup]'); await wait(300);
-  SH = await sheet();
-  ok('« larger » once more: the whole screen; it cannot go higher', SH.st === 'max' && !SH.up && SH.dn && SH.ph === 760, SH);
-  await pg.click('#sheetCtl [data-act=sheetdown]');
+  ok('« larger » again: the whole screen; it cannot go higher', SH.st === 'full' && !SH.up && SH.dn && SH.ph === 760, SH);
   await pg.click('#sheetCtl [data-act=sheetdown]'); await pg.click('#sheetCtl [data-act=sheetdown]'); await wait(300);
   await pg.click('#tabs [data-tab=params]'); await wait(300);
   ok('put away, a tab opens it again on that tab', await ev(() => BQ.app.S.sheet === 'half' && BQ.app.S.tab === 'params'));

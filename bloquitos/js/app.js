@@ -446,16 +446,16 @@
    *  double tap, opens it (asked by Franco, 25/12/2026: it used to come up at every tap). */
   const PHONE = window.matchMedia('(max-width:899px) and (orientation:portrait), (max-width:560px)');
   app.phone = () => PHONE.matches;
-  /** The heights of the sheet: its bar alone, half, up to the header, and the whole screen (the header is put away:
-   *  asked by Franco from an iPhone, 01/01/2027). */
-  const SHEETS = ['min', 'half', 'full', 'max'];
+  /** The heights of the sheet: its bar alone, half, and the whole screen (the header is put away: asked by Franco
+   *  from an iPhone, 01/01/2027, and no height between the two last ones). */
+  const SHEETS = ['min', 'half', 'full'];
   /** Are the settings of the selected block in view? */
   app.settingsShown = () => S.tab === 'bloc' && (app.phone() ? S.sheet !== 'min' : S.lay.panel);
   /** The sheet that comes up takes the lower part of the diagram: the block whose settings it shows is brought back
    *  into what is left, above the blue bar, if it is not there. */
   app.reveal = reveal;
   function reveal(b) {
-    if (!b || S.sheet === 'full' || S.sheet === 'max') return;
+    if (!b || S.sheet === 'full') return;
     const r = $('#diag').getBoundingClientRect(), v = BQ.editor.view(), g = BQ.draw.geom(b), c = $('#ctx').getBoundingClientRect(), row = document.querySelector('.statrow').getBoundingClientRect();
     const top = Math.max(0, row.bottom - r.top) + 26, bot = (c.height ? c.top - r.top : r.height) - 24, x0 = v.x + g.x * v.k, x1 = v.x + (g.x + g.w) * v.k, y0 = v.y + g.y * v.k, y1 = v.y + (g.y + g.h) * v.k;
     const dx = x0 < 14 ? 14 - x0 : x1 > r.width - 14 ? r.width - 14 - x1 : 0;
@@ -531,7 +531,7 @@
     $('#tabs').innerHTML = ['bloc', 'params', 'plots', 'sim', 'tree'].filter((k) => !(k === 'plots' && (app.wide() || BQ.plotwin.on()))).map((k) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('tab_' + k)}</button>`).join('');
     $('#app').dataset.sheet = S.sheet;
     { const pb = $('#plotsBtn'), show = !app.wide() && !BQ.plotwin.on() && !(S.tab === 'plots' && S.sheet !== 'min'); pb.hidden = !show; pb.title = t('plots_show'); $('#app').classList.toggle('haspb', show); }
-    { const [dn, up] = document.querySelectorAll('#sheetCtl button'); dn.disabled = S.sheet === 'min'; up.disabled = S.sheet === 'max'; dn.title = t('sheet_down'); up.title = t('sheet_up'); dn.setAttribute('aria-label', t('sheet_down')); up.setAttribute('aria-label', t('sheet_up')); }
+    { const [dn, up] = document.querySelectorAll('#sheetCtl button'); dn.disabled = S.sheet === 'min'; up.disabled = S.sheet === 'full'; dn.title = t('sheet_down'); up.title = t('sheet_up'); dn.setAttribute('aria-label', t('sheet_down')); up.setAttribute('aria-label', t('sheet_up')); }
     $('#app').dataset.paneltab = S.tab;
     const wide = app.wide();
     $('#app').classList.toggle('nopanel', !S.lay.panel);
@@ -1211,7 +1211,7 @@
     else if (act === 'zoomout') BQ.editor.zoom(0.8);
     else if (act === 'zoomfit') BQ.editor.fit();
     // the sheet of the phone has three sizes: one button makes it smaller (down to its tabs alone), the other larger
-    else if (act === 'sheetdown' || act === 'sheetup') { const o = SHEETS, i = Math.max(0, o.indexOf(S.sheet)); S.sheet = o[Math.max(0, Math.min(3, i + (act === 'sheetup' ? 1 : -1)))]; app.refresh(); BQ.plots.resize(); }
+    else if (act === 'sheetdown' || act === 'sheetup') { const o = SHEETS, i = Math.max(0, o.indexOf(S.sheet)); S.sheet = o[Math.max(0, Math.min(2, i + (act === 'sheetup' ? 1 : -1)))]; app.refresh(); BQ.plots.resize(); }
     else return false;
     return true;
   };
@@ -1458,7 +1458,7 @@
     const grab = $('#grab');
     grab.addEventListener('pointerdown', (e) => {
       const y0 = e.clientY, i0 = Math.max(0, SHEETS.indexOf(S.sheet)); let moved = false;
-      const H = $('#app').clientHeight, h = document.querySelector('.hdr').offsetHeight, tops = [H - 80, (H + h) / 2, h, 0];   // (the top of the sheet at each height)
+      const H = $('#app').clientHeight, h = document.querySelector('.hdr').offsetHeight, tops = [H - 80, (H + h) / 2, 0];   // (the top of the sheet at each height)
       const near = (y) => tops.reduce((b, v, i) => (Math.abs(v - y) < Math.abs(tops[b] - y) ? i : b), 0);
       const to = (i) => { if (S.sheet === SHEETS[i]) return; S.sheet = SHEETS[i]; app.refresh(); BQ.plots.resize(); };
       grab.setPointerCapture(e.pointerId);
@@ -1467,10 +1467,10 @@
         if (Math.abs(dy) <= 24) { if (moved) to(i0); return; }
         moved = true;
         const n = near(ev.clientY - 17);                                     // (17: the middle of the bar)
-        to(dy < 0 ? Math.min(3, Math.max(i0 + 1, n)) : Math.max(0, Math.min(i0 - 1, n)));
+        to(dy < 0 ? Math.min(2, Math.max(i0 + 1, n)) : Math.max(0, Math.min(i0 - 1, n)));
       };
       const end = () => { grab.removeEventListener('pointermove', mv); grab.removeEventListener('pointerup', up); grab.removeEventListener('pointercancel', end); };
-      const up = () => { end(); if (!moved) to({ min: 1, half: 0, full: 1, max: 2 }[S.sheet]); };   // a tap: put away / bring back
+      const up = () => { end(); if (!moved) to(S.sheet === 'half' ? 0 : 1); };   // a tap: put away / bring back
       grab.addEventListener('pointermove', mv); grab.addEventListener('pointerup', up); grab.addEventListener('pointercancel', end);
     });
   };
