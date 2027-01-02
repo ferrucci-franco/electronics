@@ -2784,6 +2784,21 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('a CSV asked while the curves are old: the simulation is made first', await pl.evaluate(async () => { const A = BQ.app, w = A.run.wait; const up = await A.upToDate(); return w === 'stale' && up && !A.run.wait && !!A.csvFile(); }));
     await edit("m.sim.tEnd = '0.001'"); await pl.click('#simBtn'); await nap(() => !BQ.app.run.wait); await pl.evaluate(() => { BQ.simjob.limits.sync = 1e9; }); await edit("m.params = m.params.replace('70', '80')");
     ok('once it is short again, everything is automatic again', (await st()).w === '' && !(await st()).btn);
+    // a Δt that hides a signal: said over the curves, with the Δt to take; which method « Automatic » has taken
+    const dt = () => pl.evaluate(() => { const b = document.querySelector('#simBar'), u = b.querySelector('[data-act=usedt]'); return [b.hidden ? '' : b.querySelector('.sbt').textContent, u && !b.hidden ? u.textContent : '', BQ.app.S.root.sim.dt || '']; });
+    await pl.evaluate(() => { const A = BQ.app; A.load(A.blank()); const u = A.addBlock('src', { kind: 'creneau', low: '0', high: '1', T: '1e-3', r: '50', t0: '0' }, 40, 40), v = A.addBlock('src', { kind: 'constante' }, 40, 140); u.name = 'V_sq'; v.name = 'c'; A.edit('t', (m) => { m.sim.tEnd = '0.1'; m.sim.dt = '1e-3'; m.plots[0].sigs = [v.id + ':0']; }); window.__u = u.id; });
+    ok('Δt: nothing said for a signal that is not plotted', (await dt())[0] === '', await dt());
+    await edit("m.plots[0].sigs.push(window.__u + ':0')"); let q1 = await dt(); ok('… plotted: it is said, with its name and a round Δt', q1[0] === 'Δt too large to see Vsq' && q1[1] === 'Use Δt = 50 µs' && await pl.evaluate(() => !!document.querySelector('#simBar sub')), q1);
+    await pl.evaluate(() => document.querySelector('[data-ptab=phase]').click()); ok('… not over the phase plane', (await dt())[0] === ''); await pl.evaluate(() => document.querySelector('[data-ptab=time]').click()); ok('… and back', (await dt())[0] !== '');
+    await pl.click('#simBar [data-act=dtshut]'); ok('… put away with its cross', (await dt())[0] === ''); await edit("m.sim.dt = '2e-3'"); ok('… said again once Δt is another', (await dt())[0] !== '');
+    await pl.click('#simBar [data-act=usedt]'); q1 = await dt(); ok('« Use »: Δt is changed, the signal is there', q1[0] === '' && q1[2] === '0.00005' && await pl.evaluate(() => Math.abs(BQ.app.run.res.dt - 5e-5) < 1e-12 && Math.max(...BQ.app.run.res.Y[BQ.app.run.sys.signals.find((z) => z.name === 'V_sq').idx]) === 1), q1);
+    await pl.evaluate(() => BQ.app.undo()); ok('… and it can be undone', (await dt())[2] === '2e-3');
+    await edit("m.sim.tEnd = '20'; m.sim.dt = '1e-2'"); q1 = await dt(); ok('too many points: no button, the duration is to be shortened', /shorten the duration/.test(q1[0]) && !q1[1], q1);
+    const meth = () => pl.evaluate(() => { document.querySelector('[data-tab=sim]').click(); return document.querySelector('[data-live=simh]').textContent; });
+    ok('the method used: none without states', /Method usednone/.test(await meth()), await meth());
+    await pl.evaluate(() => BQ.app.load(BQ.examples.list().find((q) => q.id === 'msd').build())); ok('… Dormand–Prince', /Method usedDormand–Prince 5\(4\)/.test(await meth()), await meth());
+    await pl.evaluate(() => BQ.app.load(BQ.examples.list().find((q) => q.id === 'moteur').build())); ok('… both, with their steps', /Method usedDormand–Prince \(explicit\): \d+ steps · Radau IIA \(implicit\): \d+ steps/.test(await meth()), await meth());
+    await edit("m.sim.method = 'radau'"); ok('… not said when it was chosen', !/Method used/.test(await meth()));
     await pl.evaluate(() => { BQ.simjob.limits.sync = 20; BQ.app.action('new'); }); ok('another diagram: nothing is left of it', (await st()).btn === '');
     // no worker to be had (the page opened as a file): in the page, and said
     await pl.evaluate((m) => { window.Worker = undefined; m.params = 'k = 55 [1/s]'; BQ.app.open(JSON.stringify(m)); }, M); await nap(() => BQ.app.run.res && !BQ.app.run.wait); ok('without a worker: computed in the page', (await st()).pill === 'Simulation up to date');

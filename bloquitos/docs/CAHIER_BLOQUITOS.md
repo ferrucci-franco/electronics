@@ -2235,3 +2235,20 @@ Franco: «queda feo poner el texto del link, no hace falta».
 - Si el navegador no deja copiar, se dice y el enlace aparece seleccionado, para copiarlo a mano (antes decía «Copiado» igual).
 - Enlace demasiado largo para un QR: una línea de texto, sin la franja blanca.
 - Pruebas: `tests/ui.check.js`, parte 6, «share».
+
+## Aviso de Δt y método usado por «Automático» (1/1/2027)
+
+Franco tenía un triángulo de 10 µs con Δt = 10 µs: un punto por período, y la curva siempre en 0. Y: «cuando se elige Solver
+automático, no se avisa cuál se utilizó».
+
+- **Detección** (`missed` en `engine.js`, antes de reducir los puntos del solver a la grilla de Δt): si entre dos puntos dibujados
+  la señal se aleja de los dos en más del 5 % de su amplitud total, los puntos la esconden. `res.miss[señal]` es el Δt que hace falta:
+  20 puntos por ciclo (el ciclo corto, percentil 10) si hay 20 ciclos o más; si no, 10 puntos en el pulso más corto. Una señal que se
+  repite y ya tiene sus 20 puntos no avisa, aunque algunos pulsos sean más finos. Solo ve lo que vio el solver.
+- **Aviso** (`app.dtSays`, en la barra `#simBar`, también en la otra ventana): solo para señales trazadas contra el tiempo, con todas las
+  simulaciones de un barrido. El botón pone Δt (redondeado a 1, 2 o 5) y se deshace; Δt nunca cambia solo, porque también fija los
+  puntos del CSV. Más de 100 000 puntos: sin botón, pide acortar la duración. La cruz lo oculta hasta que cambie algo de lo que dice.
+- El ejemplo del parque eólico escondía ráfagas de 2 minutos: ahora tiene Δt = 60 s. Ningún ejemplo avisa.
+- **Método usado**: línea en la pestaña Simulación, bajo la elección del método (`panel.methodUsed`), y en el informe PDF: Dormand–Prince,
+  Radau IIA, los dos con sus pasos, o ninguno si no hay estados. En un barrido, el de la simulación elegida.
+- Pruebas: `tests/simrun.test.js` y `tests/ui.check.js`, parte 8.

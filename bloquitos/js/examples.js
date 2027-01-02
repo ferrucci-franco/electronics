@@ -968,7 +968,7 @@
     const it = B('integ', { x0: '0' }, 460, 80, { name: 'E_c', unit: 'MW·h' });
     W(pd, f, 0); W(pw, gn); W(gn, f, 1); W(f, it);
     m.plots[0].sigs = [pd.id + ':0', gn.id + ':0', f.id + ':0', it.id + ':0'];
-    m.sim.tEnd = '604800';
+    m.sim.tEnd = '604800'; m.sim.dt = '60';   // (the gusts last two minutes)
     T(320, 152, 560, ['Ce que le vent ne couvre pas', 'What the wind does not cover', 'Lo que el viento no cubre'], [
       'Deux **sources météo / énergie** : la demande d\'une ville (pointe de 5 MW) et la production d\'une éolienne de 2 MW, multipliée par `N`.\n\nLa centrale d\'appoint fournit ce qui manque, jamais moins que zéro :\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\net son énergie s\'accumule : $E_c = \\int P_c\\,dt$, calculée en joules et affichée en MW·h.',
       'Two **weather / energy sources**: the demand of a town (peak of 5 MW) and the production of a 2 MW wind turbine, multiplied by `N`.\n\nThe backup plant supplies what is missing, never less than zero:\n$$ P_c = \\max(P_{dem} - P_{parc},\\ 0), \\qquad P_{parc} = N\\,P_{eol} $$\nand its energy adds up: $E_c = \\int P_c\\,dt$, computed in joules and shown in MW·h.',

@@ -340,7 +340,7 @@
     params(run).forEach(add);
     if (m.blocks.length) {
       blocks(run, m).forEach(add);
-      const S = [[t('sim_tend'), num(run.opt.tEnd) + ' s'], [t('sim_method'), t('meth_' + m.sim.method) + (/^(rk4|euler)$/.test(m.sim.method) ? ', ' + t('sim_h') + ' ' + num(run.opt.h) + ' s' : '')]];
+      const S = [[t('sim_tend'), num(run.opt.tEnd) + ' s'], [t('sim_method'), t('meth_' + m.sim.method) + (m.sim.method === 'auto' && ok ? ' (' + BQ.panel.methodUsed(run) + ')' : '') + (/^(rk4|euler)$/.test(m.sim.method) ? ', ' + t('sim_h') + ' ' + num(run.opt.h) + ' s' : '')]];
       if (res && res.dt) S.push([t('sim_dt'), num(res.dt) + ' s']);
       if (run.sys && run.sys.sampled) S.push([t('ts_lab'), num(run.sys.Ts) + ' s']);
       add(H2(t('rp_sim')));

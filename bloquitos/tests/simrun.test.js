@@ -33,6 +33,17 @@ for (const [what, f] of Object.entries({
 }
 // each example: reading it twice gives the same key, and it goes to the worker and comes back as it is
 for (const e of BQ.examples.list()) { const m = load(e.build()), k = R.keyOf(R.prepare(m)); ok('example ' + e.id + ': the key does not depend on when it is read', k === R.keyOf(R.prepare(JSON.parse(JSON.stringify(m))))); }
+// what the points drawn do not show (res.miss), and the Δt it takes
+{
+  const one = (p, sim) => { const m = load({ app: 'bloquitos', v: 1, name: 's', nid: 9, params: '', ui: { si: true }, blocks: [{ id: 's', type: 'src', x: 40, y: 80, name: 's', p }], wires: [], plots: [{ id: 'p1', type: 'time', sigs: ['s:0'] }], sim }); const r = R.compute(R.prepare(m))[0].res; return [r.miss[0] || 0, r]; };
+  const sq = { kind: 'creneau', low: '0', high: '1', T: '1e-3', r: '50', t0: '0' };
+  let [v, r] = one(sq, { tEnd: '0.1', dt: '1e-3' }); ok('a square wave seen once a period: its points hide it, 20 a period would not', v > 4e-5 && v < 6e-5, v);
+  [v] = one(sq, { tEnd: '0.1', dt: '5e-5' }); ok('… with them, nothing to say', v === 0, v);
+  [v] = one(Object.assign({}, sq, { r: '0.5' }), { tEnd: '0.1', dt: '5e-5' }); ok('… nor when its pulses are narrower than Δt: a period has its 20 points', v === 0, v);
+  [v] = one({ kind: 'echelon', t0: '0.0333', before: '0', after: '1' }, { tEnd: '0.1', dt: '1e-2' }); ok('a step between two points is no surprise', v === 0, v);
+  [v, r] = one({ kind: 'creneau', low: '0', high: '1', T: '10', r: '0.02', t0: '3.33' }, { tEnd: '10', dt: '0.1' }); ok('one short pulse between two points', v > 1e-4 && v < 3e-4 && Math.max(...r.Y[0]) < 0.5, [v, Math.max(...r.Y[0])]);
+}
+for (const e of BQ.examples.list()) { const o = R.compute(R.prepare(load(e.build()))); ok('example ' + e.id + ': its curves hide nothing', o.every((q) => !q.res || !Object.keys(q.res.miss).length), o.map((q) => q.res && q.res.miss)); }
 { const r = R.compute(R.prepare(tank()))[0].res; let c = null; try { c = structuredClone(r); } catch (ex) { /* */ } ok('a result can be sent from a worker', c && c.Y.length === r.Y.length && c.Y[0][5] === r.Y[0][5]); }
 console.log(fails ? fails + ' FAILED of ' + count : 'simrun: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);

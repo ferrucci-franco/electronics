@@ -226,6 +226,24 @@
     if (w === 'stale') return { kind: 'stale', text: t(app.shown() ? 'sj_stale' : 'sj_none') };
     return w === 'busy' && j && j.seen ? { kind: 'busy', text: j.free ? t('sj_busy', Math.floor(100 * j.done)) : t('sj_here'), done: j.free ? j.done : null } : null;
   };
+  /** The signals plotted against time whose samples hide something (res.miss, js/engine.js): { key, html, dt: the Δt to take,
+   *  0 when it would make too many points }, or null. Put away with its cross, it stays away until something else is hidden. */
+  const DTMAX = 1e5; let dtShut = '';
+  app.dtSays = () => {
+    const r = app.run;
+    if (!r || r.wait || !r.res || r.res.error || (S.plotTab || 'time') !== 'time') return null;
+    const all = r.runs ? r.runs.map((q) => q.res).filter(Boolean) : [r.res], L = BQ.plots.sigList().map((s) => [s, Math.min(...all.map((q) => (q.miss && q.miss[s.idx]) || Infinity))]).filter((x) => x[1] < Infinity);
+    if (!L.length) return null;
+    // (a round number just under it: 1, 2 or 5)
+    const need = Math.min(...L.map((x) => x[1])) * 1.05, p = Math.pow(10, Math.floor(Math.log10(need))), m = need / p, dt = +((m >= 5 ? 5 : m >= 2 ? 2 : 1) * p).toPrecision(1), many = r.opt.tEnd / dt > DTMAX;
+    const key = [app.tabIdx, S.root.sim.dt, r.opt.tEnd, L.map((x) => x[0].key)].join();
+    if (dtShut === key) return null;
+    const names = L.slice(0, 2).map((x) => BQ.draw.nameHTML((x[0].box || '') + BQ.draw.dispName(x[0].name))).join(', ') + (L.length > 2 ? ' +' + (L.length - 2) : '');
+    return { key, dt: many ? 0 : dt, html: esc(t(many ? 'dt_many' : 'dt_big', '\u0001', app.secs(dt))).replace('\u0001', () => names) };
+  };
+  /** A time as one says it: 0,5 µs */
+  app.secs = (v) => { const u = [[1, 's'], [1e-3, 'ms'], [1e-6, 'µs'], [1e-9, 'ns']], q = u.find((x) => v >= 0.1 * x[0]) || u[3]; return BQ.fmt(+(v / q[0]).toPrecision(4), 4) + ' ' + q[1]; };
+  app.useDt = () => { const q = app.dtSays(); if (!q || !q.dt) return; app.edit(t('act_simcfg'), () => { S.root.sim.dt = String(q.dt); }); if (app.run.wait === 'stale') app.simulate(); };
   const PLAY = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M7 4.500v15l12.500-7.500z"/></svg>', HALT = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect fill="currentColor" x="5.500" y="5.500" width="13" height="13" rx="1.500"/></svg>';
   /** The state of the simulation beside the diagram and above the plots, and its button. all: also what depends on it there. */
   app.simUI = (all) => {
@@ -233,7 +251,13 @@
     const face = `${kind === 'busy' ? HALT : PLAY}<span>${esc(t(kind === 'busy' ? 'sj_stop' : 'sj_run'))}</span>`, act = kind === 'busy' ? 'simstop' : 'simrun';
     const moved = btn && btn.hidden === can;
     if (btn) { btn.hidden = !can; if (btn.dataset.act !== act || !btn.firstChild || btn.dataset.l !== BQ.lang) { btn.innerHTML = face; btn.dataset.act = act; btn.dataset.l = BQ.lang; } btn.className = 'simbtn ' + kind; }
+    const d = q ? null : app.dtSays();
     for (const bar of [$('#simBar'), BQ.plotwin.el('#simBar')]) if (bar) {
+      if (d) {
+        const k = 'dt' + d.key + d.dt + BQ.lang; bar.hidden = false; bar.className = 'simbar dt';
+        if (bar.dataset.k !== k) { bar.dataset.k = k; bar.innerHTML = `<div class="sbox"><span class="sbt">${d.html}</span>${d.dt ? `<button class="simbtn" data-act="usedt">${esc(t('dt_use', app.secs(d.dt)))}</button>` : ''}<button class="sbx" data-act="dtshut" aria-label="${esc(t('dt_shut'))}" title="${esc(t('dt_shut'))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`; }
+        continue;
+      }
       bar.hidden = !q; bar.className = 'simbar ' + kind;
       const key = act + can + BQ.lang;
       if (bar.dataset.k !== key) { bar.dataset.k = key; bar.innerHTML = `<div class="sbox"><span class="sbt"></span><button class="simbtn ${kind}" data-act="${act}"${can ? '' : ' hidden'}>${face}</button><i class="sbp"></i></div>`; }
@@ -1120,6 +1144,8 @@
     // where the plots are a tab of the panel (phone, tablet): one button on the diagram brings them up
     else if (act === 'toggleloops') app.toggleLoops();
     else if (act === 'simrun') app.simulate();
+    else if (act === 'usedt') app.useDt();
+    else if (act === 'dtshut') { const q = app.dtSays(); if (q) dtShut = q.key; app.simUI(); }
     else if (act === 'simstop') app.stopSim();
     else if (act === 'showplots') { S.tab = 'plots'; if (S.sheet === 'min') S.sheet = 'half'; app.refresh(); BQ.plots.resize(); }
     else if (act.startsWith('toggle:')) app.edit(t('m_display'), () => { const k = act.slice(7); m.ui[k] = k === 'units' ? m.ui.units === false : !m.ui[k]; });

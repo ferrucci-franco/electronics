@@ -1543,11 +1543,46 @@
         if (T[i] <= tk + tol) { while (i + 1 < m && T[i + 1] <= tk + tol) i++; pick.push([i, 0, tk]); }
         else if (i > 0) pick.push([i - 1, (tk - T[i - 1]) / (T[i] - T[i - 1]), tk]);      // (not expected: between two recorded points)
       }
+      // what the samples do not show: res.miss[signal] = the Δt it would take
+      res.miss = {};
+      for (let q = 0; q < ny; q++) { const need = missed(T, res.Y[q], pick); if (need) res.miss[q] = need; }
       const take = (a) => { const out = new Float64Array(pick.length); for (let q = 0; q < pick.length; q++) { const [j, w] = pick[q]; out[q] = w ? a[j] + w * (a[j + 1] - a[j]) : a[j]; } return out; };
       res.Y = res.Y.map(take);
       res.modes = res.modes.map((a) => pick.map(([j]) => a[j]));
       res.t = Float64Array.from(pick, (q) => q[2]);
       res.dt = dtOut;
+    }
+    /** Is there something of the signal a between the samples (pick) that they do not show? Between two of them the run went
+     *  through other instants: if the signal left the two sampled values there by more than 5 % of its whole amplitude, yes.
+     *  → 0, or the Δt that would show it: twenty points in a cycle (the short ones of the signal, were there one in ten of
+     *  them); ten in the pulse when it does not repeat. A signal that repeats and has its twenty points is left in peace:
+     *  a square wave always has some pulse narrower than the others. */
+    function missed(T, a, pick) {
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < a.length; i++) { const v = a[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      const amp = hi - lo, tol = 0.05 * amp;
+      if (!(amp > 1e-6 * Math.max(Math.abs(lo), Math.abs(hi)))) return 0;
+      let hid = false;
+      for (let k = 1; k < pick.length && !hid; k++) {
+        const i0 = pick[k - 1][0], i1 = pick[k][0]; if (i1 - i0 < 2) continue;
+        const u = Math.max(a[i0], a[i1]) + tol, d = Math.min(a[i0], a[i1]) - tol;
+        for (let i = i0 + 1; i < i1; i++) if ((a[i] > u || a[i] < d) && T[i + 1] - T[i - 1] > 1e-9 * dtOut) { hid = true; break; }   // (a value of a single instant is not something to see)
+      }
+      if (!hid) return 0;
+      // its turns: the instants where it has gone back by more than that
+      const turns = [], cycles = []; let dir = 0, top = a[0], bot = a[0], short = Infinity;
+      for (let i = 1; i < a.length; i++) {
+        const v = a[i];
+        if (v > top) top = v; if (v < bot) bot = v;
+        if (dir <= 0 && v > bot + tol) { dir = 1; top = v; turns.push(T[i]); } else if (dir >= 0 && v < top - tol) { dir = -1; bot = v; turns.push(T[i]); }
+      }
+      for (let i = 1; i < turns.length; i++) { const w = turns[i] - turns[i - 1]; if (w > 0 && w < short) short = w; if (i > 1) cycles.push(turns[i] - turns[i - 2]); }
+      if (cycles.length >= 20) {
+        cycles.sort((p, q) => p - q);
+        const need = cycles[Math.floor(cycles.length / 10)] / 20;
+        if (need > 0) return dtOut <= 1.05 * need ? 0 : need;
+      }
+      return Math.min(short / 10, dtOut / 2);
     }
     function finish() {
       for (let q = 0; q < nd; q++) { const d = dv[q]; if (!vari && !res.error && d.out > 0.25 * (Math.max(0, rhi[q] - rlo[q]) + d.out)) warn('coarse', d.at, d.block); d.out = 0; }

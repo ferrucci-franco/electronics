@@ -122,7 +122,7 @@
     host.addEventListener('click', (e) => {
       const A = app(), s = S();
       let el;
-      if ((el = e.target.closest('[data-ptab]'))) { s.plotTab = el.dataset.ptab; plots.render(true); return; }
+      if ((el = e.target.closest('[data-ptab]'))) { s.plotTab = el.dataset.ptab; plots.render(true); app().simUI(); return; }
       if ((el = e.target.closest('[data-rmsig]'))) { plots.addSignal(el.dataset.rmsig); return; }
       if ((el = e.target.closest('[data-punit]'))) { e.stopPropagation(); unitMenu(el, el.dataset.punit); return; }
       if ((el = e.target.closest('[data-addsig]'))) { e.stopPropagation(); sigMenu(el); return; }
