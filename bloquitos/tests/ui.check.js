@@ -2249,7 +2249,10 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       const r = await pb.locator('#diag').boundingBox(); await pb.mouse.move(r.x + 300, r.y + 60); await pb.keyboard.down(' '); await pb.mouse.move(r.x + 320, r.y + 70, { steps: 4 }); await pb.mouse.move(r.x + 340, r.y + 100, { steps: 4 }); await pb.keyboard.up(' '); const v2 = await V(); ok('space bar held: the view follows the pointer', v2.k === v1.k && v2.x - v1.x > 25 && v2.y - v1.y > 25, [v1, v2]);
       await key(' '); const v3 = await V(); ok('… pressed alone: the whole diagram', await be(() => BQ.editor.fitted()), v3); }
     // « Más », a library, Mis bloques, a link
+    // (the library of the course is put away for now, « away » in library/ds46.js: nowhere to be seen; then taken out, for the checks that follow)
     await be(() => BQ.app.newTab()); await pb.click('#palMoreBtn'); await nap();
+    ok('a library put away: not in « Más », not in the search', await pb.locator('#palMore [data-grp]').count() === 2 && await pb.locator('#palMore [data-grp^="lib:"]').count() === 0 && await be(() => !BQ.search.entries().some((e) => e.preset && /^ds46/.test(e.preset.lib || ''))), await pb.innerText('#palMore'));
+    await pb.click('#palMoreBtn'); await be(() => { delete BQ.library.ds46.away; BQ.search.reset(); BQ.app.renderPalette(); }); await pb.click('#palMoreBtn'); await nap();
     ok('palette: « Más » lists the other groups; no button was added', await pb.locator('#palFam button').count() === 7 && await pb.locator('#palMore [data-grp]').count() >= 6);
     await pb.click('#palMore [data-grp="lib:ds46:hidr"]'); await nap();
     await pb.click('#palStrip [data-pal="1"]'); await pb.mouse.click(500, 300); await nap(300);
@@ -2270,7 +2273,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     { const co = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }), po = await co.newPage(); po.on('pageerror', (e) => eb.push(e.message)); await po.goto(link + ''); await po.waitForTimeout(900);
       ok('a block by link: what arrived is shown, nothing is done', /Mi tubo/.test(await po.innerText('#mbox').catch(() => '')) && await po.evaluate(() => !BQ.app.S.model.blocks.some((b) => b.type === 'sub')));
       await po.click('[data-sub="putcome"]'); await po.waitForTimeout(300); ok('… put in the diagram', await po.evaluate(() => BQ.app.S.model.blocks.filter((b) => b.type === 'sub').map((b) => b.name).join()) === 'Mi tubo');
-      await po.goto(URL + '?bib=ds46'); await po.waitForTimeout(700); ok('the link of the library opens its blocks', await po.evaluate(() => /^lib:ds46:/.test(BQ.app.S.family)));
+      await po.goto(URL + '?bib=ds46'); await po.waitForTimeout(700); ok('the link of a library put away opens the app as usual', await po.evaluate(() => !/^lib:/.test(BQ.app.S.family) && !/bib=/.test(location.href)));
+      await po.evaluate(() => { delete BQ.library.ds46.away; BQ.subui.library('ds46'); }); ok('the link of the library opens its blocks', await po.evaluate(() => /^lib:ds46:/.test(BQ.app.S.family)));
       await co.close(); }
     ok('the QR code of the report holds the boxes', await be(() => { const A = BQ.app, w = A.whole(), m = A.normalize(A.lengthen(JSON.parse(JSON.stringify(A.shorten(BQ.sub.copy(w)))))), k = (q) => JSON.stringify([q.blocks.map((b) => [b.id, b.type, b.def, b.p]), Object.entries(q.defs).map(([n, d]) => [n, d.name, d.params, d.lib, d.blocks.map((b) => [b.id, b.type, b.name, b.p]), d.wires.map((z) => [z.from, z.to])])]); return Object.keys(m.defs).length === 1 && k(m) === k(A.normalize(w)); }));
     ok('the report opens the boxes and leaves the page where it was', await be(async () => { const A = BQ.app; A.closeModal(); A.enter(A.S.model.blocks[0].id); await BQ.report.fonts(); BQ.report.build({}); const h = document.getElementById('report'), s = [...h.querySelectorAll('h2')].map((e) => e.textContent).join('|'); BQ.report.clear(); return A.S.path.length === 1 && s.includes(BQ.t('rp_box', 'Mi tubo')); }));

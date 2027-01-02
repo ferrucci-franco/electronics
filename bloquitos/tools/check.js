@@ -48,6 +48,22 @@ function check(BQ, text) {
   // the units (js/dims.js): what the app shows in yellow — unless the diagram turns the checking off
   const F = BQ.sub.flat(m, pm.vals, pm.defs), U = BQ.dims.infer(F, pm);      // the boxes opened: what is simulated
   if (!(m.ui && m.ui.units === false)) for (const w of F.warns.concat(U.warns)) warnings.push(`units, ${label(w.block)}: ${BQ.dims.text(w, 'en')}`);
+  // the sweep and the units of the plots: the app says nothing when it cannot follow them, it goes on without
+  const sw = m.sweep;
+  if (sw && sw.on) {
+    const nums = pm.Ls.filter((L) => L.isNum && !L.errs.length).map((L) => L.name);
+    if (!sw.box && !nums.includes(sw.key)) errors.push(`sweep.key "${sw.key == null ? '' : sw.key}" is not a parameter given by a number: ${nums.join(', ') || '—'}`);
+    if (sw.mode === 'liste') { if (new Set(String(sw.txt).split(';').map((x) => parseFloat(x.replace(',', '.'))).filter(isFinite)).size < 2) errors.push('sweep.txt must hold two values or more, separated by semicolons: "1; 2; 5"'); }
+    else if (sw.mode !== undefined && sw.mode !== 'plage') errors.push(`sweep.mode "${sw.mode}" does not exist: plage or liste`);
+    else if (!isFinite(sw.from) || !isFinite(sw.to) || sw.from === sw.to) errors.push('sweep.from and sweep.to must be two different numbers');
+  }
+  for (const [key, u] of Object.entries((m.plots && m.plots[0] && m.plots[0].du) || {})) {
+    const [id, k] = (F.alias && F.alias.get(key)) || [key.slice(0, key.lastIndexOf(':')), +key.slice(key.lastIndexOf(':') + 1)], q = F.blocks.some((b) => b.id === id) ? U.of(id, k) : null;
+    const to = BQ.units.parse(String(u)), base = q && (q.unit || q.auto), from = base ? BQ.units.parse(base) : null;
+    if (!q) warnings.push(`plots[0].du: no signal "${key}"`);
+    else if (to.err) warnings.push(`plots[0].du: the unit "${u}" is not known`);
+    else if (from && !from.err && from.d.some((x, i) => Math.abs(x - to.d[i]) > 1e-9)) warnings.push(`plots[0].du: ${key} is in ${base}, it cannot be shown in ${u}`);
+  }
   const sim = Object.assign({ tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, m.sim), tEnd = Number(sim.tEnd);
   if (!(tEnd > 0) || !isFinite(tEnd)) errors.push('sim.tEnd must be a positive number of seconds, as text: "tEnd": "20"');
   if (!['auto', 'radau', 'rk4', 'euler'].includes(sim.method)) errors.push(`sim.method "${sim.method}" does not exist: auto, radau, rk4 or euler`);

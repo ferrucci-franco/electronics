@@ -1,6 +1,6 @@
 # Circuit simulator: guide for AI assistants
 
-The circuit simulator (https://ferrucci-lab.com/circuit-simulator/) draws and simulates electric circuits in the browser: analog circuits (DC, and in time when there are capacitors or inductors), digital sheets (logic blocks) and electrotechnics sheets (AC power, single-phase and three-phase). It has no AI of its own: a person copies this guide to you, tells you what they want, and brings your answer back to the app. This guide is written from the code of the app (2026-12-27).
+The circuit simulator (https://ferrucci-lab.com/circuit-simulator/) draws and simulates electric circuits in the browser: analog circuits (DC, and in time when there are capacitors or inductors), digital sheets (logic blocks) and electrotechnics sheets (AC power, single-phase and three-phase). It has no AI of its own: a person copies this guide to you, tells you what they want, and brings your answer back to the app. This guide is written from the code of the app (2027-01-02).
 
 ## How to deliver a circuit
 
@@ -192,6 +192,7 @@ AC circuits in steady state, read in RMS values and powers (P, Q, S, power facto
 
 - Also on these sheets, as on an analog sheet: `resistor`, `capacitor`, `inductor`, `ammeter`, `voltmeter`, `switch`, `button`, `diode`. Nothing else of the analog sheet (no op-amp, no transistor, no `vsource`).
 - The ground is optional here: without it, the reference is the `-` of the first source (the neutral of a three-phase one).
+- **Phases are read against a cosine**: a source of RMS value `Vrms` and phase `ph` is v(t) = √2·Vrms·cos(ωt + `ph`), and its phasor has the angle `ph`. Write and explain the phases this way. (The person can choose the sine in the settings of the app: the phases between signals do not change, only the instant t = 0 of the curves.) The `vsource` of an analog sheet stays a sine.
 - **What cannot be written by nodes: the clamps of the power analyser.** A clamp sits on a wire of the drawing, and only a drawing says which. Write the circuit without them and tell the person to add the analyser's clamps by hand (the app shows P, Q, S of every load without any instrument).
 
 A single-phase load with its compensation capacitor:
@@ -218,7 +219,7 @@ A single-phase load with its compensation capacitor:
 ## What the app does, and what it does not
 
 - It places and wires what you write by nodes. The person can press Prettify, move the parts and redraw.
-- It shows voltages, currents and powers of every part, the node voltages, the oscilloscope in time, the Thévenin equivalent, plots against a value or against time, a phasor diagram. None of these is part of what you write: the person opens them in the app.
+- It shows voltages, currents and powers of every part, the node voltages, the oscilloscope in time, the Thévenin equivalent, plots against a value or against time and, on an electrotechnics sheet, the phasors and the triangles (powers, impedances) as views of the window of the plots. None of these is part of what you write: the person opens them in the app.
 - No transformer, no coupled inductors, no relay, no thyristor or triac, no integrated circuit other than the op-amp, no transmission line, no analog/digital mix.
 - A circuit of a few dozen parts is comfortable; beyond that the drawing the app makes becomes hard to read.
 

@@ -88,6 +88,12 @@
       for (const ax of ['px', 'py']) if (P[ax] != null && P[ax] !== '' && !sigOk(P[ax])) { add('rd_sig', P[ax]); delete P[ax]; }
     }
     if (isObj(m.sim)) for (const k of ['tEnd', 'h', 'Ts']) if (typeof m.sim[k] === 'number') m.sim[k] = String(m.sim[k]);
+    // the sweep: its limits are numbers, its list a text « 1; 2; 5 »
+    if (m.sweep !== undefined && !isObj(m.sweep)) delete m.sweep;
+    if (m.sweep) {
+      for (const k of ['from', 'to', 'n']) if (typeof m.sweep[k] === 'string') { const v = m.sweep[k].trim() === '' ? NaN : Number(m.sweep[k]); if (isFinite(v)) m.sweep[k] = v; else delete m.sweep[k]; }
+      if (Array.isArray(m.sweep.txt)) m.sweep.txt = m.sweep.txt.join('; ');
+    }
     if (m.params != null && typeof m.params !== 'string') { add('rd_params'); m.params = ''; }
     return { model: m, finds: F };
   };

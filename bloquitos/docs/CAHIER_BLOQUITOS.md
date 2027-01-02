@@ -2040,6 +2040,7 @@ Franco: «no podemos compartir un bloque, porque no podemos hacer subsistemas...
 **Bibliotecas.** Franco: que viva en el navegador «no me sirve, pues los estudiantes cambian de máquina».
 - Nivel 1: el esquema lleva sus cajas en el archivo, el enlace y el QR; un bloque solo se comparte por enlace o archivo (`share.items`). Al abrirlo, una ventana lo muestra antes de ponerlo.
 - Nivel 2: la biblioteca del curso está en el repo (`library/ds46.js`), con su enlace `?bib=ds46`. El original recuerda de dónde viene (`lib`, `libv`, `base`).
+  **Oculta desde el 2/1/2027** (Franco: «ni debería existir aún»): `"away": true` en `library/ds46.js`. No aparece en «Más», ni en la lupa, ni en la ventana de «Mis bloques», y `?bib=ds46` abre la app normal; la guía para IA no la nombra. Los esquemas que ya usan sus bloques se abren, se simulan y se actualizan igual. Para mostrarla de nuevo: quitar esa línea. Las cajas del PID (`library/std.js`) no cambian.
 - «Mis bloques» queda en el navegador, y la app lo dice.
 - Nivel 3, biblioteca de grupo con servidor: más adelante.
 

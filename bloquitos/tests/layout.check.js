@@ -322,7 +322,7 @@ const SCREENS = [
   // subsystems (js/subui.js): the other groups of the palette, a diagram with linked boxes, the inside of one, the windows, a newer version
   ['palette: the other groups', async (pg) => { await pg.evaluate(() => document.getElementById('palMoreBtn').click()); }, 'body', async (pg) => pg.evaluate(() => document.getElementById('palMoreBtn').click())],
   ['palette: my blocks', async (pg) => { await pg.evaluate(() => { BQ.app.S.family = 'sub'; BQ.app.renderPalette(); }); }, 'body'],
-  ['palette: a group of the library', async (pg) => { await pg.evaluate(() => { BQ.app.S.family = 'lib:ds46:hidr'; BQ.app.renderPalette(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.family = 'src'; BQ.app.renderPalette(); })],
+  ['palette: a group of the library', async (pg) => { await pg.evaluate(() => { delete BQ.library.ds46.away; BQ.app.S.family = 'lib:ds46:hidr'; BQ.app.renderPalette(); }); }, 'body', async (pg) => pg.evaluate(() => { BQ.app.S.family = 'src'; BQ.app.renderPalette(); })],
   ['boxes: the diagram, one selected', async (pg) => { await boxes(pg); await pg.evaluate(() => BQ.app.select({ b: 'b2' }, { open: true })); }, 'body'],
   ['boxes: the panel, a value swept', async (pg) => { await boxes(pg); await pg.evaluate(() => { BQ.app.select({ b: 'b2' }, { open: true }); document.querySelector('#pbody [data-swbox]').click(); }); await pg.waitForTimeout(200); }, panelRoot],
   ['boxes: inside a linked one, its parameters', async (pg) => { await boxes(pg); await pg.evaluate(() => { BQ.app.enter('b2'); BQ.app.S.tab = 'params'; BQ.app.refresh(); }); await pg.waitForTimeout(150); }, 'body'],

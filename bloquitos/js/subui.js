@@ -339,7 +339,7 @@
   U.library = (id) => {
     if (id == null) return;
     const u = new URL(root.location.href); u.searchParams.delete('bib'); root.history.replaceState(null, '', u);
-    if (!Object.prototype.hasOwnProperty.call(BQ.library, id)) return;
+    if (!X.shown().some(([k]) => k === id)) return;
     const g = BQ.library[id].groups.find(([q]) => X.of('lib:' + id + ':' + q).length);
     app().setPalette(true); S().family = 'lib:' + id + ':' + g[0]; app().renderPalette();
     app().toast(t('sb_libopen', X.pick(BQ.library[id].name)));
@@ -352,7 +352,7 @@
       ${ids.map((k) => { const it = X.mine[k], a = ` data-id="${esc(k)}"`; return `<div class="bkrow"><span class="bkpic">${pic(it)}</span><div class="bktx"><b>${esc(X.pick(it.name))}</b>${it.desc ? `<p>${esc(X.pick(it.desc))}</p>` : ''}${it.author ? `<small>${esc(t('sb_by', it.author))}</small>` : ''}</div><div class="btnrow">${btn('putmine', '', 'sb_put', false, a)}${btn('linkmine', '', 'sb_link', false, a)}${btn('filemine', '', 'sb_file', false, a)}${btn('delmine', '', ask === k ? 'sb_delsure' : 'sb_del', false, a)}</div></div>`; }).join('') || `<p class="muted">${esc(t('sb_mine0'))}</p>`}
       <div class="btnrow">${ids.length ? btn('fileall', '', 'sb_fileall') : ''}${btn('openblocks', '', 'sb_openfile')}</div>
       <p class="muted small">${esc(t('sb_mine_note'))}</p>
-      ${Object.entries(BQ.library).filter(([, L]) => !L.hidden).map(([k, L]) => `<h4>${esc(X.pick(L.name))}</h4><div class="bkrow"><div class="bktx"><p>${esc(X.all().filter((l) => l.startsWith(k + '/')).map((l) => X.pick(X.item(l).name)).join(', '))}</p><small>${esc(t('sb_lib_note'))}</small></div><div class="btnrow">${btn('linklib', '', 'sb_liblink', false, ` data-id="${esc(k)}"`)}</div></div>`).join('')}</div>`, 'sgm');
+      ${X.shown().map(([k, L]) => `<h4>${esc(X.pick(L.name))}</h4><div class="bkrow"><div class="bktx"><p>${esc(X.all().filter((l) => l.startsWith(k + '/')).map((l) => X.pick(X.item(l).name)).join(', '))}</p><small>${esc(t('sb_lib_note'))}</small></div><div class="btnrow">${btn('linklib', '', 'sb_liblink', false, ` data-id="${esc(k)}"`)}</div></div>`).join('')}</div>`, 'sgm');
   }
 
   // ---------------------------------------------------------------------------------------------------

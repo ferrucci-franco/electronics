@@ -12,6 +12,9 @@ const keys = (q, lang) => SE.find(q, lang).filter(own).map((e) => e.key);
 const first = (q, lang) => keys(q, lang)[0];
 
 // --- the index
+// (a library put away, « away » in its file, is not found; then taken out, for the checks of those that are shown)
+ok('a library put away is not found', BQ.library.ds46.away !== true || (!SE.entries().some((e) => e.preset && /^ds46/.test(e.preset.lib || '')) && !SE.find('hidraulica', 'es').length));
+delete BQ.library.ds46.away; SE.reset();
 const whole = SE.entries(), libs = whole.filter((e) => e.key === 'sub' && e.preset.lib !== 'new'), all = whole.filter((e) => !libs.includes(e)), n = BQ.blocks.FAMILIES.reduce((s, f) => s + BQ.blocks.PALETTE[f].length, 0);
 ok('every cell of the palette can be found, the Text block and the empty box', all.length === n + 2 && all[n].note === true && all[n + 1].type === 'sub', [all.length, n]);
 ok('and every block of the libraries, by its name in the three languages and by the name of its group', libs.length >= 5 && libs.every((e) => ['fr', 'en', 'es'].every((l) => SE.find(SE.label(e, l), 'fr').some((x) => x.preset === undefined ? false : JSON.stringify(x.preset) === JSON.stringify(e.preset)))) && SE.find('hidraulica', 'es').length === 2, libs.map((e) => SE.label(e, 'es')));

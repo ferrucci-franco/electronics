@@ -17,6 +17,9 @@ ok('it opens with the line the app knows it by', guide.startsWith(R.HEAD + '\n')
 ok('nothing left to fill in', !/\{\{[A-Z]|undefined|\| \? \|/.test(guide));
 ok('its date', /\(\d{4}-\d{2}-\d{2}\)/.test(guide));
 
+// the convention of the phases it gives is the one of the sheet (js/components.js, cos by default: js/app.js)
+ok('the phases of an electrotechnics sheet are those of a cosine, and the guide says so', /app\.power\(\) && !app\.circuit\.sinref/.test(fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8')) && guide.includes('cos(ωt + `ph`)'));
+
 // every type has its line, in the table of its kind of sheet; no line for a type that is gone
 const types = Object.keys(C.TYPES);
 for (const t of types) {

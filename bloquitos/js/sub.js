@@ -329,8 +329,9 @@
   /** A text of a library: one for all languages, or { fr, en, es } */
   X.pick = (s, lang) => (isObj(s) ? s[lang || BQ.lang] || s.fr || s.en || s.es || '' : s == null ? '' : String(s));
   /** The groups that have no button of their own in the palette: [[heading, [[family, name]]]] */
-  /** (hidden: what the palette shows among the blocks of the app, the PID) */
-  const shown = () => Object.entries(BQ.library).filter(([, L]) => !L.hidden);
+  /** The libraries that are offered. Not those marked « hidden » (what the palette shows among the blocks of the app, the
+   *  PID) nor « away » (not ready: nowhere to be seen, but the diagrams that hold its blocks go on as before) */
+  const shown = X.shown = () => Object.entries(BQ.library).filter(([, L]) => !L.hidden && !L.away);
   X.groups = (lang) => [['', [['txt', tr('fam_txt')], ['sub', tr('fam_sub')]]]].concat(shown().map(([k, L]) => [X.pick(L.name, lang), L.groups.filter(([g]) => X.of('lib:' + k + ':' + g).length).map(([g, n]) => ['lib:' + k + ':' + g, X.pick(n, lang)])]));
   X.groupName = (f, lang) => { for (const [, l] of X.groups(lang)) for (const g of l) if (g[0] === f) return g[1]; return ''; };
   /** The blocks of a group: addresses */

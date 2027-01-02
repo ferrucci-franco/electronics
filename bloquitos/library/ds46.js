@@ -5,6 +5,7 @@
   "en": "DS 4.6 library",
   "es": "Biblioteca DS 4.6"
  },
+ "away": true,
  "groups": [
   [
    "hidr",

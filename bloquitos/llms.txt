@@ -2,7 +2,7 @@
 
 > Bloquitos (https://ferrucci-lab.com/bloquitos/) draws and simulates block diagrams of dynamic systems in the browser. A diagram is one JSON object. You write the JSON; the person opens it in the app. No API key, no server.
 
-This guide is generated from the code of the app (2027-01-01): the tables below are what the app accepts today.
+This guide is generated from the code of the app (2027-01-02): the tables below are what the app accepts today.
 
 ## How to deliver a diagram
 
@@ -66,6 +66,8 @@ The person gets this guide from the app (the AI button > Copy the instructions).
 - A `fn` or `ifelse` block may carry `view`, how its curve is looked at in its editor (never simulated; leave it out unless asked): `{"x": 1, "r": {"1": [0, 5]}, "v": {"0": 2.5}}` puts input u2 along x from 0 to 5 and holds u1 at 2.5 (inputs count from 0). What is not given comes from the simulation: the range the input covered, the value of a held input at the instant shown.
 - `wires`: `[block id, port number]`, ports count from 0. Routes are drawn by the app.
 - `plots[0].sigs`: signals to draw, `"block:output"`. One vertical axis per unit, three at most. Phase plane: add `"px": "id:0", "py": "id:0"`. Use only `plots[0]`.
+- `plots[0].du` (optional): the unit a signal is shown in on the plots, when it is not the one of its block: `"du": {"qe:0": "L/min"}`. It must measure the same quantity. Only the plots change.
+- `sweep` (optional, beside `plots`): one simulation for each value of a parameter, the curves drawn together. `"sweep": {"on": true, "key": "R", "mode": "plage", "from": 1, "to": 10, "n": 5, "log": false}` takes `n` values (2 to 20) from `from` to `to`, evenly spaced (`"log": true`: on a logarithmic scale); `"sweep": {"on": true, "key": "R", "mode": "liste", "txt": "1; 2; 5"}` takes those of the list (20 at most, separated by semicolons). `key` is a parameter of the diagram given by a number, not by an expression; the values are in the unit of its line (with `R = 10 [kΩ]`, 5 means 5 kΩ). One parameter only. Use it when the person wants to compare values.
 - `sim.tEnd`: a plain number of seconds, as text. `method`: `auto` (use this), `radau` (stiff systems), `rk4`, `euler` (these two use the step `h`). `Ts`: period of the sampled blocks.
 - `nid`: any number larger than those used in your ids.
 - `ui.style`: `temporel` (∫), `laplace` (1/s) or `din`. `"si": true`: rule 1, always. `"units": false` in `ui` turns the checking of units off (not the conversions). `"wu"` writes the unit of each signal on its wire: `"block"` (as the block shows it) or `"si"` (as it travels); leave it out for none.
