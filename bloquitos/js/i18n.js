@@ -46,6 +46,9 @@
     tab_rename: ['Renommer', 'Rename', 'Renombrar'],
     tab_dup: ['Dupliquer', 'Duplicate', 'Duplicar'],
     tab_copy: ['(copie)', '(copy)', '(copia)'],
+    tab_clear: ['Vider', 'Clear', 'Limpiar'],
+    tab_clear_q: ['Vider « {0} » ?', 'Clear “{0}”?', '¿Limpiar «{0}»?'],
+    tab_clear_note: ['Ses blocs, ses paramètres et ses notes sont retirés ; les autres onglets restent. Annuler (Ctrl+Z) les ramène, tant que la page reste ouverte.', 'Its blocks, its parameters and its notes are removed; the other tabs stay. Undo (Ctrl+Z) brings them back, as long as the page stays open.', 'Se quitan sus bloques, sus parámetros y sus notas; las otras pestañas quedan. Deshacer (Ctrl+Z) los recupera mientras la página siga abierta.'],
     tab_close_others: ['Fermer les autres', 'Close the others', 'Cerrar las demás'],
     tab_close_all: ['Tout fermer', 'Close all', 'Cerrar todas'],
     tab_close_n: ['Fermer {0} schéma(s) non vide(s) ?', 'Close {0} non-empty diagram(s)?', '¿Cerrar {0} esquema(s) no vacío(s)?'],
@@ -383,6 +386,7 @@
     redone: ['Rétabli : {0}', 'Redone: {0}', 'Rehecho: {0}'],
     // ----- actions (names of the undo steps)
     act_add: ['ajout d\'un bloc', 'add a block', 'añadir un bloque'],
+    act_clear: ['vider le schéma', 'clear the diagram', 'limpiar el esquema'],
     act_open: ['ouverture d\'un fichier', 'open a file', 'abrir un archivo'],
     act_dname: ['nom du schéma', 'diagram name', 'nombre del esquema'],
     act_connect: ['connexion', 'connection', 'conexión'],

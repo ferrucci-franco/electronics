@@ -93,6 +93,7 @@
     if (!app.undoStack.length) return;
     const j = app.undoStack.pop();
     if (!silent) app.redoStack.push(mark(j) + snap());
+    clearedStep(j, 'c', app.redoStack);
     restore(j);
     afterLoad();
   };
@@ -100,9 +101,18 @@
     if (!app.redoStack.length) return;
     const j = app.redoStack.pop();
     app.undoStack.push(mark(j) + snap());
+    clearedStep(j, 'r', app.undoStack);
     restore(j);
     afterLoad();
   };
+  /* The step of « Clear » (app.emptyTab), undone ('c') or done again ('r'): what was written for the report of the
+   * circuit comes back, or goes, with it. */
+  function clearedStep(j, way, other) {
+    const t = app.tabs && app.tabs[app.tabIdx], q = t && t.cleared;
+    if (!q || q[way] !== j) return;
+    if (way === 'c') { q.r = other[other.length - 1]; if (!t.paper) t.paper = q.paper; }
+    else { q.c = other[other.length - 1]; if (t.paper) q.paper = t.paper; delete t.paper; }
+  }
   // (the way the circuit is looked at, transient or steady state and the time scale, is not undone: it is that
   // of the circuit, and comes back only with a whole circuit)
   function restore(json) {
@@ -1679,15 +1689,30 @@
     app.tabs = kept ? [kept] : [{ name: app.tp('tab_name', { n: 1 }), circuit: EMPTY }];
     showTab(0);
   };
-  /** « Clear »: every tab closed, one empty sheet left. (The app opens as it was left: this starts anew.) */
-  app.clearAll = async function () {
-    keepCurrent();
-    const n = app.tabs.length;
-    if (n === 1 && !app.circuit.comps.length && !(app.circuit.notes || []).length && !app.tabs[0].paper) { app.toast(app.tp('clear_none')); return; }
-    if (!(await app.ui.confirm(app.tp(n > 1 ? 'clear_n' : 'clear_1', { n }), { ok: app.tp('clear'), danger: true }))) return;
-    app.tabs = [{ name: app.tp('tab_name', { n: 1 }), circuit: EMPTY }];
-    showTab(0);
-    storeTabs();
+  /** Nothing in the sheet of this tab: no circuit, no note, nothing written for its report */
+  app.tabEmpty = function (k) {
+    const t = app.tabs[k];
+    let c = null;
+    try { c = k === app.tabIdx ? app.circuit : JSON.parse(t.circuit || EMPTY); } catch (e) { return false; }
+    return !(c.comps || []).length && !(c.wires || []).length && !(c.notes || []).length && !(t.paper && (t.paper.title || t.paper.names || t.paper.html));
+  };
+  /** « Clear », in the menu of a tab: its sheet left empty, of the same kind and under the same name; the other tabs
+   *  stay. Asked first; the tab is then the one shown, and Undo brings everything back. */
+  app.emptyTab = async function (k) {
+    const t = app.tabs[k];
+    if (!t) return;
+    if (app.tabEmpty(k)) { app.toast(app.tp('clear_none')); return; }
+    const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    if (!(await app.ui.confirm(esc(app.tp('clear_q', { name: t.name })), { ok: app.tp('clear'), danger: true }))) return;
+    if (!app.tabs.includes(t)) return;
+    app.switchTab(app.tabs.indexOf(t));
+    const was = app.circuit, c = { comps: [], wires: [] };
+    for (const key of ['kind', 'ac', 'sinref']) if (was[key]) c[key] = was[key];
+    app.loadCircuit(c, { fit: true, checkpoint: true });
+    // (the text of the report is no part of the circuit: it goes, and comes back, with this very step of the history)
+    if (t.paper) { t.cleared = { c: app.undoStack[app.undoStack.length - 1], paper: t.paper }; delete t.paper; }
+    save();
+    app.ui.update(); app.requestRender();
   };
   /** The circuit of a tab, again in a tab of its own */
   app.dupTab = function (k) {

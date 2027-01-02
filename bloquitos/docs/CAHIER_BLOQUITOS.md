@@ -1482,7 +1482,9 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   la mueve.
 - **Botón derecho** (pedido): el menú del navegador ya no aparece en ningún lugar de la app, salvo en los
   campos de texto (copiar, pegar). Sobre la pestaña de un esquema abre un menú propio: Renommer, Dupliquer,
-  Fermer, Fermer les autres, Tout fermer (los dos últimos preguntan antes si se perdería un esquema).
+  Vider, Fermer, Fermer les autres, Tout fermer (los dos últimos preguntan antes si se perdería un esquema).
+  *Vider* (2/1/2027, pedido) vacía ese esquema solo, previa confirmación, y Deshacer recupera todo, también el
+  informe y las ecuaciones (`app.emptyTab`).
 - **Bloque Fonction** (pedido): en lugar de una línea de ejemplos, un botón abre una ventana con todo lo que
   una expresión puede contener (variables, operadores, constantes, las 24 funciones con una frase cada una,
   ejemplos); un clic en una línea la escribe en el campo, en el lugar del cursor (una función envuelve lo

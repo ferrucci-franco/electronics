@@ -401,9 +401,21 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   // (a long name is cut on its tab: the whole of it is in what pops up, before « double click: rename »)
   { const r = await ev(async () => { const A = BQ.app, was = A.S.model.name, long = 'Masa – resorte – amortiguador con rozamiento seco y "dos" topes <v2>', tip = () => document.querySelector('#tabbar .ctab.on').title.split('\n'); A.S.model.name = long; A.refresh(); const a = tip(), n = document.querySelector('#tabbar .ctab.on .ctab-name'), cut = n.scrollWidth > n.clientWidth; A.S.model.name = ''; A.refresh(); const b = tip(); A.S.model.name = was; A.refresh(); return { a, b, cut, long, tab: BQ.t('tab_tip'), un: BQ.t('untitled'), back: tip()[0] === (was || BQ.t('untitled')) }; });
     ok('the tooltip of a tab: the whole name of the diagram, then how to rename it', r.cut && r.a.length === 2 && r.a[0] === r.long && r.a[1] === r.tab && r.b[0] === r.un && r.back, r); }
-  ok('right click on a tab: rename, duplicate, close, close the others, close all', await ev(() => !document.getElementById('menu').hidden && document.querySelectorAll('#menu [data-tabact]').length === 5));
+  ok('right click on a tab: rename, duplicate, clear, close, close the others, close all', await ev(() => !document.getElementById('menu').hidden && document.querySelectorAll('#menu [data-tabact]').length === 6));
   await pg.click('#menu [data-tabact^="dup"]'); await wait(250);
   ok('« duplicate » opens a copy in a new tab', await ev((n) => BQ.app.tabs.length === n + 1 && /\(copie\)|\(copy\)|\(copia\)/.test(BQ.app.S.model.name) && BQ.app.S.model.blocks.length > 0, nt0));
+  // (« clear », from another tab: that diagram alone, asked first; Undo brings back its blocks, its report, its equations)
+  { const look = () => ev(() => { const A = BQ.app, r = A.S.root; return [A.tabs.length, A.tabIdx, r.blocks.length, r.name, r.paper && r.paper.title ? 1 : 0, r.eq ? 1 : 0].join('|'); });
+    const was = await ev(() => { const A = BQ.app, m = A.tabs[1].model; m.paper = BQ.paper.clean({ title: 'T' }); m.eq = { text: 'a = 1' }; return [A.tabs.length, 1, m.blocks.length, m.name, m.paper ? 1 : 0, 1].join('|'); });
+    await pg.click('#tabbar [data-ctab="1"]', { button: 'right' }); await wait(150); await pg.click('#menu [data-tabact^="clear"]'); await wait(200);
+    const asked = await ev(() => !document.getElementById('modal').hidden && BQ.app.tabs[1].model.blocks.length > 0);
+    await pg.click('#tabClearOk'); await wait(250);
+    const empty = await look(); await ev(() => BQ.app.undo()); const back = await look(); await ev(() => BQ.app.redo()); const again = await look(); await ev(() => BQ.app.undo()); const last = await look();
+    const p = was.split('|'), none = [p[0], 1, 0, p[3], 0, 0].join('|');
+    ok('« clear » empties that diagram alone, asked first, and Undo brings all of it back', asked && empty === none && back === was && again === none && last === was, { asked, was, empty, back, again, last });
+    await ev(() => BQ.app.newTab()); await wait(150); await pg.click('#tabbar .ctab.on', { button: 'right' }); await wait(150);
+    ok('« clear » is off on an empty diagram', await ev(() => document.querySelector('#menu [data-tabact^="clear"]').disabled));
+    await pg.keyboard.press('Escape'); await ev(() => BQ.app.closeTab(BQ.app.tabIdx)); await wait(200); }
   await pg.click('#tabbar [data-ctab="1"]', { button: 'right' }); await wait(150); await pg.click('#menu [data-tabact^="others"]'); await wait(200);
   ok('« close the others » asks first when diagrams would be lost', await ev(() => !document.getElementById('modal').hidden && !!document.getElementById('tabCloseOk')));
   const keepName = await ev(() => BQ.app.tabs[1].model.name);

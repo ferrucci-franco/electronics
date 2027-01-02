@@ -157,18 +157,21 @@
   app.endGesture = () => { H.last = null; };
   /** Change the model: app.edit(label, fn, key). `key` groups successive changes into one undo step. */
   app.edit = (label, fn, key, o) => { app.checkpoint(label, key); fn(S.model); app.changed(o); };
-  function restore(snap, label, word) {
+  // (`all`: a step that took the whole diagram away, its report and its equations too — they come back with it)
+  function restore(snap, label, word, all) {
     const paper = S.root.paper, eq = S.root.eq;              // (what is written for the report, or in the equation tool, is not part of the history of the diagram)
     app.setRoot(app.normalize(JSON.parse(snap)), S.path);
-    if (paper) S.root.paper = paper;
-    if (eq) S.root.eq = eq; else delete S.root.eq;
+    if (!all) {
+      if (paper) S.root.paper = paper;
+      if (eq) S.root.eq = eq; else delete S.root.eq;
+    }
     S.sel = S.sel.filter((s) => (s.n ? S.model.notes.some((n) => n.id === s.n) : s.w ? S.model.wires.some((w) => w.id === s.w) : !!app.block(s.b)));
     S.connect = null; H.last = null;
     app.changed({ hard: true });
     app.toast(t(word, label));
   }
-  app.undo = () => { if (!H.undo.length) return; const s = H.undo.pop(); H.redo.push({ m: JSON.stringify(S.root), label: s.label }); restore(s.m, s.label, 'undone'); };
-  app.redo = () => { if (!H.redo.length) return; const s = H.redo.pop(); H.undo.push({ m: JSON.stringify(S.root), label: s.label }); restore(s.m, s.label, 'redone'); };
+  app.undo = () => { if (!H.undo.length) return; const s = H.undo.pop(); H.redo.push({ m: JSON.stringify(S.root), label: s.label, all: s.all }); restore(s.m, s.label, 'undone', s.all); };
+  app.redo = () => { if (!H.redo.length) return; const s = H.redo.pop(); H.undo.push({ m: JSON.stringify(S.root), label: s.label, all: s.all }); restore(s.m, s.label, 'redone', s.all); };
 
   // ---------------------------------------------------------------------------------------------------
   // Simulation
@@ -773,6 +776,23 @@
     app.modal(`<div class="mhead"><h2>${esc(t('tab_close_q', m.name || t('untitled')))}</h2></div><p class="muted">${esc(t('tab_close_note'))}</p><div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn danger" id="tabCloseOk">${esc(t('tab_close'))}</button></div>`);
     $('#tabCloseOk').onclick = go;
   };
+  /** Nothing in the diagram of this tab: no block, no note, no parameter, no equation, nothing written for its report */
+  app.tabEmpty = (k) => { const m = k === app.tabIdx ? S.root : app.tabs[k].model; return !m.blocks.length && !(m.notes || []).length && !(m.params || '').trim() && !m.eq && !(m.paper && (m.paper.title || m.paper.names || m.paper.html)); };
+  /** « Clear », in the menu of a tab: its diagram left empty, under the same name; the other tabs stay. Asked first; the
+   *  tab is then the one shown, and Undo brings everything back. */
+  app.emptyTab = (k) => {
+    const tb = app.tabs[k];
+    if (!tb || app.tabEmpty(k)) return;
+    const name = (k === app.tabIdx ? S.root : tb.model).name;
+    app.modal(`<div class="mhead"><h2>${esc(t('tab_clear_q', name || t('untitled')))}</h2></div><p class="muted">${esc(t('tab_clear_note'))}</p><div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn danger" id="tabClearOk">${esc(t('tab_clear'))}</button></div>`);
+    $('#tabClearOk').onclick = () => {
+      app.closeModal();
+      if (!app.tabs.includes(tb)) return;
+      app.switchTab(app.tabs.indexOf(tb));
+      app.checkpoint(t('act_clear')); H.undo[H.undo.length - 1].all = 1;
+      app.load(Object.assign(app.blank(), { name }));
+    };
+  };
   app.renameTab = (k) => {
     const el = document.querySelector(`#tabbar [data-ctab="${k}"] .ctab-name`), tb = app.tabs[k];
     if (!el || !tb) return;
@@ -930,6 +950,7 @@
     player: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.3v7.4l6-3.7z"/>',
     tab_rename: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
     tab_dup: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
+    tab_clear: '<path d="M14.500 9.500 20 4"/><path d="M10 8.500 15.500 14c-.6 3.200-2.700 5.400-6.500 6.500L3.500 15C4.600 11.200 6.800 9.100 10 8.500z"/><path d="M6.500 18l2-2.500M8.300 11.500l4.200 4.200"/>',   // (the one of the circuit simulator)
     tab_close: '<path d="M6 6l12 12M18 6L6 18"/>',
     tab_others: '<rect x="3.5" y="6" width="7" height="12" rx="1.5"/><path d="M14 9l6 6M20 9l-6 6"/>',
     tab_all: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',
@@ -937,7 +958,7 @@
   // A little colour, one per family of commands: to find one's way (a: discover, b: the file, c: send out, d: the look,
   // e: what is shown, f: close). « Open in unditas » carries the logo of unditas itself, the one of its app.
   const MIHUE = { physdata: 'c', eqtool: 'b', examples: 'a', tour: 'a', keys: 'a', new: 'b', openfile: 'b', save: 'b', rename: 'b', share: 'c', report: 'c', csv: 'c', settings: 'd',
-    names: 'e', values: 'e', units: 'e', wu: 'e', unitfill: 'e', tosi: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
+    names: 'e', values: 'e', units: 'e', wu: 'e', unitfill: 'e', tosi: 'e', player: 'e', tab_rename: 'b', tab_dup: 'b', tab_clear: 'f', tab_close: 'f', tab_others: 'f', tab_all: 'f' };
   const mico = (k) => k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">'
     : `<svg class="mi mi-${MIHUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${MICON[k] || ''}</svg>`;
   const repLabel = () => t(BQ.report.shares() ? 'm_reportsh' : 'm_report');
@@ -1003,7 +1024,7 @@
     const el = $('#menu'), n = app.tabs.length;
     el.classList.remove('msheet', 'toolm'); el.classList.add('tabm'); el.style.transform = '';
     const item = (act, label, off) => `<button class="mit" data-tabact="${act}:${k}"${off ? ' disabled' : ''}>${mico('tab_' + act)}<span class="ml">${esc(label)}</span></button>`;
-    el.innerHTML = item('rename', t('tab_rename')) + item('dup', t('tab_dup')) + '<hr>' + item('close', t('tab_close')) + item('others', t('tab_close_others'), n < 2) + item('all', t('tab_close_all'));
+    el.innerHTML = item('rename', t('tab_rename')) + item('dup', t('tab_dup')) + '<hr>' + item('clear', t('tab_clear'), app.tabEmpty(k)) + item('close', t('tab_close')) + item('others', t('tab_close_others'), n < 2) + item('all', t('tab_close_all'));
     el.hidden = false;
     el.style.top = Math.min(y + 2, window.innerHeight - el.offsetHeight - 8) + 'px';
     el.style.left = Math.max(8, Math.min(x, window.innerWidth - el.offsetWidth - 8)) + 'px';
@@ -1323,6 +1344,7 @@
         const [act, ks] = ta.dataset.tabact.split(':'), k = +ks; closeMenu();
         if (act === 'rename') { if (k !== app.tabIdx) app.switchTab(k); app.renameTab(k); }
         else if (act === 'dup') app.dupTab(k);
+        else if (act === 'clear') app.emptyTab(k);
         else if (act === 'close') app.closeTab(k);
         else if (act === 'others') app.closeTabs(k);
         else if (act === 'all') app.closeTabs(null);

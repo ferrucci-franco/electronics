@@ -178,7 +178,6 @@
       const r = DCS.tidy.prettify(app);
       app.toast(t(!r.ok ? 'tidy_fail' : r.changed ? 'tidy_done' : 'tidy_none', { a: r.before, b: r.after }));
     });
-    $('clearBtn').addEventListener('click', () => app.clearAll());
     ui.updateHistory = function () {
       $('undoBtn2').disabled = !app.undoStack.length;
       $('redoBtn2').disabled = !app.redoStack.length;
@@ -238,7 +237,7 @@
     };
     const act = {
       examples: () => ui.examples(), quiz: () => ui.quiz.chooser(), tour: () => ui.help(), keys: () => DCS.keys.help(),
-      new: () => app.newTab(), clear: () => app.clearAll(), open: () => $('fileInput').click(), save: () => app.saveFile(), rename: () => ui.renameTab(app.tabIdx),
+      new: () => app.newTab(), clear: () => app.emptyTab(app.tabIdx), open: () => $('fileInput').click(), save: () => app.saveFile(), rename: () => ui.renameTab(app.tabIdx),
       qr: () => DCS.share.showQR(app, ui), scan: () => DCS.share.scan(app, ui), link: copyLink, png: () => app.exportPNG(),
       settings: () => openModal(t('set_title'), settingsForm())
     };
@@ -408,7 +407,6 @@
     /* Examples: by topic. A menu of the topics on the left (on a narrow screen, a row of pills that scrolls
      * sideways, above), the cards of the topic chosen beside it. It opens on the topic of the sheet in use
      * (digital, electrotechnics), or on the last analog topic chosen. */
-    $('examplesBtn').addEventListener('click', () => ui.examples());
     ui.examples = () => {
       const all = DCS.examples.list(I.getLang()), topics = DCS.examples.topics.filter(q => all.some(e => e.topic === q.id));
       const kind = app.kind(), last = app.LS.get('dcs.exTopic');

@@ -425,11 +425,11 @@ html.layout-mobile .app-header > button{min-height:36px}
 html.layout-mobile .app-header .ctab-add, html.layout-mobile .app-header .ctab-list{min-height:34px; padding-top:0; padding-bottom:0}
 html.layout-mobile .app-header .ctab-x{min-height:0; padding:0}   /* (the × inside a tab must not make it taller) */
 html.layout-mobile .seg button{padding:6px 8px; min-height:36px}
-/* one header row: the tabs, Prettify, where the plots and the panel stand, the AI button, ☰; the examples, the
+/* one header row: the tabs, Prettify, where the plots and the panel stand, the AI button, ☰; the
    languages, the theme and the full screen are in the header too on a wide screen, in the menu elsewhere */
 html.layout-mobile .app-header{flex-wrap:nowrap; position:relative; z-index:45}
 html.layout-mobile .app-header > button{flex:none}
-html.layout-mobile .app-header > .hset, html.layout-mobile .app-header > #examplesBtn, html.layout-mobile .app-header > #clearBtn, html.layout-mobile .app-header > .layctl{display:none}
+html.layout-mobile .app-header > .hset, html.layout-mobile .app-header > .layctl{display:none}
 .app-header #menuBtn svg{width:21px; height:21px; stroke-width:2}
 .app-header #menuBtn.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 /* the tabs with a finger: no mouse, no tooltip, so the name is never cut there. It takes the width it needs, and a
@@ -1170,16 +1170,16 @@ html.layout-mobile .side .pane{padding:4px 10px 12px}
 .plot-dock .mon-head{cursor:default}
 .plot-dock.dragging .dock-handle span{opacity:.85; background:var(--fill)}
 #sheetClose .i-x{display:none}
-/* wide screen: the examples, the languages, the theme and the full screen in the header itself; the names of the
+/* wide screen: the languages, the theme and the full screen in the header itself; the names of the
    buttons and of the tools */
 @media (min-width:1100px) and (min-height:521px){
-  html.layout-mobile .app-header > .hset, html.layout-mobile .app-header > #examplesBtn, html.layout-mobile .app-header > #clearBtn{display:flex}
-  html.layout-mobile .app-header #examplesBtn, html.layout-mobile .app-header #clearBtn, html.layout-mobile .app-header #tidyBtn, html.layout-mobile .app-header #menuBtn{padding:6px 10px}
+  html.layout-mobile .app-header > .hset{display:flex}
+  html.layout-mobile .app-header #tidyBtn, html.layout-mobile .app-header #menuBtn{padding:6px 10px}
   html.layout-mobile .app-header #menuBtn span{display:inline}
   html.layout-mobile .palette button.tool{min-width:62px; padding:4px 6px}
   html.layout-mobile .palette button.tool span{display:inline}
 }
-@media (min-width:1240px) and (min-height:521px){ html.layout-mobile .app-header #examplesBtn span, html.layout-mobile .app-header #clearBtn span, html.layout-mobile .app-header #tidyBtn span{display:inline} }
+@media (min-width:1240px) and (min-height:521px){ html.layout-mobile .app-header #tidyBtn span{display:inline} }
 @media (min-width:1560px) and (min-height:521px){
   html.layout-mobile .app-header h1{display:flex; font-size:17px; margin-right:4px}
 }

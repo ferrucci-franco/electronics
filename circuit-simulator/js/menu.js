@@ -16,13 +16,14 @@
   // The icon of every line: what the command is about, drawn (24 × 24, strokes)
   const DOC = '<path d="M13.5 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z"/>';
   const PEN = '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>';
+  const BROOM = '<path d="M14.500 9.500 20 4"/><path d="M10 8.500 15.500 14c-.6 3.200-2.700 5.400-6.500 6.500L3.500 15C4.600 11.200 6.800 9.100 10 8.500z"/><path d="M6.500 18l2-2.500M8.300 11.500l4.200 4.200"/>';
   const ICON = {
     examples: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
     quiz: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/><path d="M22 9v6"/>',
     tour: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
     keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8"/>',
     new: DOC + '<path d="M13.5 3.5v5h5M12 12v5M9.5 14.5h5"/>',
-    clear: '<path d="M14.500 9.500 20 4"/><path d="M10 8.500 15.500 14c-.6 3.200-2.700 5.400-6.500 6.500L3.500 15C4.600 11.200 6.800 9.100 10 8.500z"/><path d="M6.500 18l2-2.500M8.300 11.500l4.200 4.200"/>',
+    clear: BROOM,
     open: '<path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h7A1.5 1.5 0 0 1 19.5 9v1.5"/><path d="M3.5 18l2.3-6.5a1.5 1.5 0 0 1 1.4-1h12.3a1 1 0 0 1 .95 1.3L18.5 18a1.5 1.5 0 0 1-1.4 1H4.5a1 1 0 0 1-1-1z"/>',
     save: '<path d="M12 4v10.5M7.5 10.5l4.5 4.5 4.5-4.5M4.5 17v1.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V17"/>',
     rename: PEN,
@@ -40,13 +41,14 @@
     settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     tab_rename: PEN,
     tab_dup: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
+    tab_clear: BROOM,
     tab_close: '<path d="M6 6l12 12M18 6L6 18"/>',
     tab_others: '<rect x="3.5" y="6" width="7" height="12" rx="1.5"/><path d="M14 9l6 6M20 9l-6 6"/>',
     tab_all: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>'
   };
   // the colour of a family (a: learning, b: the file, c: what is sent out, d: the look and the settings, e: what is shown, f: closing)
   const HUE = { examples: 'a', quiz: 'a', tour: 'a', keys: 'a', report: 'c', qr: 'c', scan: 'c', link: 'c', png: 'c', csv: 'c', 'sym:us': 'd', 'sym:iec': 'd', settings: 'd',
-    'tg:showNames': 'e', 'tg:showValues': 'e', 'tg:grid': 'e', tab_close: 'f', tab_others: 'f', tab_all: 'f', clear: 'f' };
+    'tg:showNames': 'e', 'tg:showValues': 'e', 'tg:grid': 'e', tab_clear: 'f', tab_close: 'f', tab_others: 'f', tab_all: 'f', clear: 'f' };
   // (« Open in unditas » carries the logo of unditas)
   const ico = (k) => (k === 'unditas' ? '<img class="mi milogo" src="unditas.svg" alt="" aria-hidden="true">' : `<svg class="mi mi-${HUE[k] || 'b'}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</svg>`);
 
@@ -117,13 +119,13 @@
       menu.close();
       const it = (a, label, off) => `<button type="button" class="mit" data-tabact="${a}:${k}"${off ? ' disabled' : ''}>${ico('tab_' + a)}<span class="ml">${esc(label)}</span></button>`;
       el.classList.add('tabm');
-      el.innerHTML = it('rename', t('tab_m_rename')) + it('dup', t('tab_m_dup')) + '<hr>' + it('close', t('tab_m_close')) + it('others', t('tab_m_others'), n < 2) + it('all', t('tab_m_all'));
+      el.innerHTML = it('rename', t('tab_m_rename')) + it('dup', t('tab_m_dup')) + '<hr>' + it('clear', t('clear'), app.tabEmpty(k)) + it('close', t('tab_m_close')) + it('others', t('tab_m_others'), n < 2) + it('all', t('tab_m_all'));
       el.setAttribute('role', 'menu'); el.setAttribute('aria-label', app.tabs[k].name);
       el.hidden = false; el.scrollTop = 0;
       el.style.top = Math.max(8, Math.min(y + 2, root.innerHeight - el.offsetHeight - 8)) + 'px';
       el.style.left = Math.max(8, Math.min(x, root.innerWidth - el.offsetWidth - 8)) + 'px';
     };
-    const tabAct = { rename: (k) => ui.renameTab(k), dup: (k) => app.dupTab(k), close: (k) => app.closeTab(k), others: (k) => app.closeTabs(k), all: () => app.closeTabs(null) };
+    const tabAct = { rename: (k) => ui.renameTab(k), dup: (k) => app.dupTab(k), clear: (k) => app.emptyTab(k), close: (k) => app.closeTab(k), others: (k) => app.closeTabs(k), all: () => app.closeTabs(null) };
 
     el.addEventListener('click', (e) => {
       const lb = e.target.closest('[data-lang]');

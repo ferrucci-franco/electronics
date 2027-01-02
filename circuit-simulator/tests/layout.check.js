@@ -351,7 +351,7 @@ const SCREENS = [
     await pg.waitForTimeout(620);
     await pg.evaluate((sel) => { const e = document.querySelector(sel); e.dispatchEvent(new PointerEvent('pointerup', window._o)); e.dispatchEvent(new MouseEvent('click', window._o)); }, box);
     const lines = await pg.evaluate(() => { const m = document.getElementById('mainMenu'); return m.hidden ? '' : [...m.querySelectorAll('[data-tabact]')].map((b) => b.dataset.tabact).join(' '); });
-    if (lines !== 'rename:2 dup:2 close:2 others:2 all:2') throw new Error('the menu of a tab held with the finger: « ' + lines + ' »');
+    if (lines !== 'rename:2 dup:2 clear:2 close:2 others:2 all:2') throw new Error('the menu of a tab held with the finger: « ' + lines + ' »');
     await click(pg, '#mainMenu [data-tabact="rename:2"]'); await pg.waitForTimeout(150);
     if (!await pg.evaluate(() => !!document.querySelector('.dlg-backdrop input'))) throw new Error('« Rename » does not ask for the name');
     await pg.evaluate(() => { const i = document.querySelector('.dlg-backdrop input'); i.value = 'A circuit with a really long name'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
@@ -402,12 +402,23 @@ const SCREENS = [
     await click(pg, '#layCtl [data-lay=float]'); await pg.waitForTimeout(300); out.push(await look());
     if (out.join(' ') !== 'plotDock,true,true stage,false,true plotDock,true,true stage,false,true') throw new Error('detached and attached: ' + out.join(' '));
   }, 'body', async (pg) => { await pg.evaluate(() => { DCS.app.LS.set('dcs.plotPos', ''); DCS.app.ui.placePlots(); }); }],
-  ['clear', async (pg) => {
-    await load(pg, scope([['C1', 'v']])); await pg.evaluate(() => { DCS.app.newTab(); DCS.app.clearAll(); }); await pg.waitForTimeout(200);
+  // « Clear », in the menu of a tab (no more in the header): that sheet alone is emptied, asked first; Undo brings it back
+  ['clear a sheet', async (pg) => {
+    if (await pg.evaluate(() => !!document.querySelector('#clearBtn, #examplesBtn'))) throw new Error('« Clear » or « Examples » in the header');
+    await load(pg, scope([['C1', 'v']]));
+    await pg.evaluate(() => { const a = DCS.app; a.tabs[a.tabIdx].paper = { title: 'T' }; window._k = a.tabIdx; window._n = [a.tabs.length, a.circuit.comps.length]; a.newTab(); a.ui.menu.tab(window._k + 1, 60, 60); });
+    if (!await pg.evaluate(() => document.querySelector('#mainMenu [data-tabact^="clear"]').disabled)) throw new Error('an empty sheet can be cleared');
+    await pg.evaluate(() => DCS.app.ui.menu.tab(window._k, 60, 60));
+    await click(pg, '#mainMenu [data-tabact^="clear"]'); await pg.waitForTimeout(200);
   }, '.dlg-backdrop', async (pg) => {
     await pg.evaluate(() => [...document.querySelectorAll('.dlg-backdrop button')].pop().click()); await pg.waitForTimeout(200);
-    const n = await pg.evaluate(() => [DCS.app.tabs.length, DCS.app.circuit.comps.length, JSON.parse(localStorage.getItem('dcs.tabs')).tabs.length].join());
-    if (n !== '1,0,1') console.log('CLEAR leaves ' + n);
+    const r = await pg.evaluate(() => {
+      const a = DCS.app, look = () => [a.tabs.length - window._n[0], a.tabIdx - window._k, a.circuit.comps.length, a.tabs[a.tabIdx].paper ? 1 : 0].join(), out = [look()];
+      a.undo(); out.push(look()); a.redo(); out.push(look()); a.undo(); out.push(look());
+      a.closeTab(window._k + 1);   // (the empty one)
+      return [out.join(' '), `1,0,0,0 1,0,${window._n[1]},1 1,0,0,0 1,0,${window._n[1]},1`];
+    });
+    if (r[0] !== r[1]) throw new Error('cleared, undone, done again, undone: ' + r[0] + ' instead of ' + r[1]);
   }],
   /* The AI button (js/ai.js): always in view in the header, never in the sheet of the menu; its window in two steps
    * (copy the instructions; bring back the answer), which must not look like an AI built into the app. */
