@@ -321,7 +321,6 @@
     und_blocked: ['Le navigateur a refusé d\'ouvrir unditas.', 'The browser refused to open unditas.', 'El navegador se negó a abrir unditas.'],
     und_error: ['unditas n\'a pas pu ouvrir les courbes.', 'unditas could not open the curves.', 'unditas no pudo abrir las curvas.'],
     und_heavy: ['unditas s\'est fermé avant d\'ouvrir le fichier : il est trop gros pour la mémoire de cet appareil.', 'unditas closed before it opened the file: it is too big for the memory of this device.', 'unditas se cerró antes de abrir el archivo: es demasiado grande para la memoria de este aparato.'],
-    big_p: ['Toutes les courbes font {0} : c\'est trop pour la mémoire de la plupart des téléphones. Que voulez-vous envoyer ?', 'All the curves make {0}: too much for the memory of most phones. What do you want to send?', 'Todas las curvas ocupan {0}: es demasiado para la memoria de la mayoría de los teléfonos. ¿Qué quiere enviar?'],
     big_died: ['unditas s\'est fermé avant d\'ouvrir les courbes : {0}, c\'est trop pour la mémoire de cet appareil. Que voulez-vous envoyer ?', 'unditas closed before it opened the curves: {0} is too much for the memory of this device. What do you want to send?', 'unditas se cerró antes de abrir las curvas: {0} es demasiado para la memoria de este aparato. ¿Qué quiere enviar?'],
     big_plot: ['Seulement les signaux tracés : {0}', 'Only the plotted signals: {0}', 'Solo las señales trazadas: {0}'],
     big_runs: ['avec les {0} valeurs de {1}', 'with the {0} values of {1}', 'con los {0} valores de {1}'],

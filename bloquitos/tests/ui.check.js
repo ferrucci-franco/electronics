@@ -1658,22 +1658,29 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await P1.evaluate(() => { const A = BQ.app, set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'bq.tabs') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; A.edit('n', (m) => { m.name = 'Second'; }); A.store(); });
     ok('no room left in the browser: said, with the way to save the diagram', await P1.evaluate(() => /plus de place/.test(document.querySelector('#mbox').textContent) && !!document.querySelector('#mbox [data-act=save]')));
     await P1.close();
-    // « Ouvrir dans unditas » of a long sweep, on a phone: what to send is chosen; unditas closes: less is offered
-    await c2.route('https://www.unditas.com/**', (r) => r.fulfill({ contentType: 'text/html', body: `<script>window.got = []; addEventListener('message', (e) => { if (e.data.type !== 'unditas:open') return; got.push(e.data); e.source.postMessage({ type: 'unditas:received', id: e.data.id }, e.origin); }); opener.postMessage({ type: 'unditas:ready', v: 1 }, '*');<\/script>` }));
+    // « Ouvrir dans unditas » of a long sweep, on a phone: everything is sent, with its numbers; unditas closes: less is offered
+    await c2.route('https://www.unditas.com/**', (r) => r.fulfill({ contentType: 'text/html', body: `<script>window.got = []; window.ready = (accepts) => opener.postMessage({ type: 'unditas:ready', v: 1, accepts }, '*'); addEventListener('message', async (e) => { const d = e.data; if (d.type !== 'unditas:open') return; got.push({ id: d.id, how: d.blob ? 'columns' : 'text', text: d.blob ? '\\uFEFF' + await d.blob.text() : d.text, columns: d.columns }); e.source.postMessage({ type: 'unditas:received', id: d.id }, e.origin); }); ready(['blob', 'columns']);<\/script>` }));
     await P2.evaluate(() => { const A = BQ.app; A.newTab(BQ.examples.list().find((e) => e.id === 'msd').build()); A.edit('x', (m) => { Object.assign(m.sweep, { on: true, key: 'k', mode: 'liste', txt: '10; 20; 40' }); m.plots[0].sigs = m.plots[0].sigs.slice(0, 1); m.plots[0].manual = true; }, null, { hard: true }); });
-    await P2.waitForFunction(() => !BQ.app.run.wait && BQ.app.shown().runs); const H = (p) => p.evaluate(() => got.map((g) => g.text.slice(1).split('\r\n')[0].split(',').length - 1));
-    const n = await P2.evaluate(() => BQ.app.signals().length);
+    await P2.waitForFunction(() => !BQ.app.run.wait && BQ.app.shown().runs); const H = (p) => p.evaluate(() => got.map((g) => g.how + ' ' + (g.text.slice(1).split('\r\n')[0].split(',').length - 1)).join());
+    const n = await P2.evaluate(() => BQ.app.signals().length), N = 3 * n, again = async (p, a) => { await p.evaluate((a) => ready(a), a); await P2.waitForTimeout(400); }, NEW = ['blob', 'columns'];
     let [un] = await Promise.all([c2.waitForEvent('page'), P2.evaluate(() => BQ.app.action('unditas'))]); await P2.waitForTimeout(400);
-    ok('a file a phone has the memory for: sent, with no question', (await H(un)).join() === String(3 * n), await H(un));
-    await un.close(); await P2.evaluate(() => { BQ.app.PHONE_MAX = BQ.unditas.BIG = 1000; BQ.app.action('unditas'); });
+    ok('a short file: its text, as before', await H(un) === 'text ' + N, await H(un));
+    await un.close(); await P2.evaluate(() => { BQ.app.CSV_TEXT = BQ.unditas.BIG = 1000; });
+    [un] = await Promise.all([c2.waitForEvent('page'), P2.evaluate(() => BQ.app.action('unditas'))]); await P2.waitForTimeout(400);
+    ok('a long one: every signal of every value is sent, with no question', await H(un) === 'columns ' + N && await P2.evaluate(() => document.querySelector('#modal').hidden), await H(un));
+    const whole = await P2.evaluate(() => BQ.app.csvFile().text), bits = await un.evaluate((whole) => { const g = got[0], L = whole.split('\r\n').slice(1).map((l) => l.split(',')); let bad = g.text === whole ? 0 : 1e9; g.columns.forEach((c, j) => { if (!(c instanceof Float64Array) || c.length !== L.length) bad++; else L.forEach((l, i) => { if (!Object.is(c[i], +l[j])) bad++; }); }); return [bad, g.columns.length]; }, whole);
+    ok('… the very file « Exporter les courbes » writes, and its numbers to the last bit', bits.join() === '0,' + (N + 1), bits);
+    await again(un, NEW);
     const ask = await P2.evaluate(() => [...document.querySelectorAll('#mbox .bigopt')].map((b) => b.dataset.act + ' ' + parseFloat(b.querySelector('em').textContent.replace(',', '.'))));
-    ok('a bigger one: nothing is sent; the plotted signals, one value or everything, each with its size', c2.pages().length === 1 && ask.map((a) => a.split(' ')[0]).join() === 'undsend:plot,undsend:one,undsend:all' && +ask[0].split(' ')[1] < +ask[2].split(' ')[1], ask);
-    [un] = await Promise.all([c2.waitForEvent('page'), P2.click('#mbox [data-act="undsend:plot"]')]); await P2.waitForTimeout(400);
-    ok('… the plotted one, for each value', (await H(un)).join() === '3', await H(un));
-    await un.evaluate(() => opener.postMessage({ type: 'unditas:ready', v: 1 }, '*')); await P2.waitForTimeout(300);
-    ok('unditas closed before it opened it: not sent again, said, and less is offered', (await H(un)).length === 1 && await P2.evaluate(() => /fermé avant/.test(document.querySelector('#mbox').textContent) && document.querySelectorAll('#mbox .bigopt').length === 3 && !BQ.unditas.pending()));
-    await P2.click('#mbox [data-act="undsend:one"]'); await P2.waitForTimeout(300); await un.evaluate(() => opener.postMessage({ type: 'unditas:ready', v: 1 }, '*')); await P2.waitForTimeout(200);
-    ok('… one value of the sweep, every signal', (await H(un)).pop() === n || (await H(un)).length === 1, await H(un));
+    ok('unditas closed before it opened it: not sent again, said, and less is offered, each choice with its size', await H(un) === 'columns ' + N && await P2.evaluate(() => /fermé avant/.test(document.querySelector('#mbox').textContent) && !BQ.unditas.pending()) && ask.map((a) => a.split(' ')[0]).join() === 'undsend:plot,undsend:one,undsend:all' && +ask[0].split(' ')[1] < +ask[2].split(' ')[1], ask);
+    await P2.evaluate(() => document.querySelector('#mbox [data-act="undsend:plot"]').click()); await P2.waitForTimeout(300); await again(un, NEW);
+    ok('… the plotted one, for each value', (await H(un)).endsWith(',columns 3'), await H(un));
+    await un.evaluate(() => opener.postMessage({ type: 'unditas:loaded', id: got.at(-1).id, name: 'a.csv' }, '*')); await P2.waitForTimeout(200);
+    // a page of unditas from before, still open: the text; its tab closes, and the one that comes back takes the numbers
+    await un.evaluate(() => { got = []; }); await P2.evaluate(() => BQ.app.action('unditas')); await P2.waitForTimeout(200); await again(un);
+    ok('a page of unditas that does not take the numbers: the same file as text', await H(un) === 'text ' + N && await un.evaluate((w) => got[0].text === w, whole), await H(un));
+    await again(un, NEW);
+    ok('… it closed, and the new one takes them: sent again, with no question', await H(un) === 'text ' + N + ',columns ' + N && await P2.evaluate(() => document.querySelector('#modal').hidden), await H(un));
     ok('several pages, phone: no error, every text translated', !errs.length && await P2.evaluate(() => !BQ.missing.size), errs);
     await c2.close();
   }

@@ -31,6 +31,13 @@ ok('loaded with no « received » before it (the answer was lost): both are said
   ok('a big file is sent like any other', same(step(big, { type: 'unditas:ready' }).do, ['post']));
   ok('unditas closed while it opened a big file: not sent again, and said', same(step(step(big, { type: 'unditas:received', id: 'a1' }).p, { type: 'unditas:ready' }), { p: null, do: ['fail:heavy'] }));
 }
+{ // a file with its numbers, and an unditas that takes them or not
+  const A = { type: 'unditas:ready', v: 1, accepts: ['blob', 'columns'] }, old = { type: 'unditas:ready', v: 1 }, was = (light) => ({ id: 'a1', phase: 'received', big: true, columns: true, light });
+  ok('« ready » says whether it takes them', U.takes(A) && !U.takes(old) && !U.takes({ accepts: ['blob'] }) && !U.takes({ accepts: 'blob columns' }));
+  ok('an old page closed on the text, the new one takes the numbers: sent again', same(step(was(false), A).do, ['post']));
+  ok('… still the old one: said', same(step(was(false), old).do, ['fail:heavy']));
+  ok('closed on the numbers: not sent again, said', same(step(was(true), A), { p: null, do: ['fail:heavy'] }));
+}
 // unditas does not answer: said, the file stays pending, and what comes late is still taken
 {
   let r = step(wait, { type: 'timeout' });

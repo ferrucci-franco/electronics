@@ -840,35 +840,34 @@
     if (r.runs) { o.runs = r.runs.filter((q) => pick !== 'one' || q.res === r.res).map((q) => (q.res ? Object.assign({}, q, { res: app.view(q.res) }) : q)); o.key = r.sw.key.replace(/ · /g, ' '); o.unit = r.sw.L.unitSrc; }
     return o;
   };
-  /** The curves as a CSV file { name, text, note } */
-  app.csvFile = (pick) => {
+  /** The curves as a CSV file { name, text, note }; light, for unditas: a long one is { name, blob, columns, note } (js/csv.js, file) */
+  app.CSV_TEXT = 4e6;                                                      // (characters: up to there, the text is the simplest)
+  app.csvFile = (pick, light) => {
     const o = app.csvData(pick), r = app.shown(); if (!o) return null;
     let note = '';
     if (r.runs) { const n = r.runs.filter((q) => q.res).length; note = t('csv_sweep', n, r.sw.key) + (n < r.runs.length ? ' ' + t('csv_sweepmiss', r.runs.length - n) : ''); }
-    return { name: fileBase() + (r.runs ? '_' + r.sw.key.replace(/ · |\s/g, '_') : '') + '.csv', text: '\uFEFF' + BQ.csv.text(o), note };
+    return { name: fileBase() + (r.runs ? '_' + r.sw.key.replace(/ · |\s/g, '_') : '') + '.csv', note, ...(light && BQ.csv.size(o) > app.CSV_TEXT ? BQ.csv.file(o) : { text: '\uFEFF' + BQ.csv.text(o) }) };
   };
   app.csv = () => { if (app.run.wait) { app.upToDate().then((ok) => { if (ok) app.csv(); }); return; } const f = app.csvFile(); if (!f) return; download(f.name, f.text, 'text/csv'); if (f.note) app.toast(f.note); };
   /** The same file, opened in unditas.com without a download (js/unditas.js). */
   app.unditas = (pick) => {
     if (app.run.wait) { app.toast(t('sj_first')); return; }
-    if (!pick && !app.demo && root.matchMedia('(pointer:coarse)').matches) { const o = app.csvData(); if (!o) return; if (BQ.csv.size(o) > app.PHONE_MAX) { app.lessWindow(); return; } }
     app.store();                                                           // (a phone may close this page while unditas is in front)
-    const f = app.csvFile(pick === 'all' ? '' : pick); if (!f) return;
+    const f = app.csvFile(pick === 'all' ? '' : pick, true); if (!f) return;
     if (app.demo) { app.toast(t('und_wait')); return; }                     // (the animated guide opens no tab)
     BQ.unditas.send(f);
   };
-  /* A long sweep makes a file that a phone has no memory for: unditas needs many times its size to open it, and the
-     browser then closes its tab, and ours with it. There, above PHONE_MAX characters, what to send is chosen, with the size of each
-     choice. died: unditas was sent the file, and closed before it had opened it (js/unditas.js). */
-  app.PHONE_MAX = 20e6;
-  app.lessWindow = (died) => {
+  /* All the curves are sent, on a phone too. If unditas had a long file and its tab closed before it opened it
+     (js/unditas.js, « heavy »), it was too much for the memory of this device: what to send is chosen, with the size
+     of each choice. */
+  app.lessWindow = () => {
     const r = app.shown(); if (!r || !r.res) return;
     const mb = (o) => { const v = BQ.csv.size(o) / 1048576; return (v < 9.95 ? v.toFixed(1) : String(Math.round(v))).replace('.', BQ.lang === 'en' ? '.' : ',') + ' ' + (BQ.lang === 'fr' ? 'Mo' : 'MB'); };
     const all = app.csvData(), L = [], plot = app.csvData('plot'), at = r.runs ? r.runs.find((q) => q.res === r.res) : null, nr = r.runs ? r.runs.filter((q) => q.res).length : 0;
     if (plot.signals.length && plot.signals.length < all.signals.length) L.push(['plot', t('big_plot', plot.signals.map((s) => s.name).join(', ')), r.runs ? t('big_runs', nr, r.sw.key) : '', plot]);
     if (at) L.push(['one', t('big_one', r.sw.key, at.v, r.sw.L.unitSrc || ''), '', app.csvData('one')]);
     L.push(['all', r.runs ? t('big_all', nr, r.sw.key) : t('big_all1'), t('big_risk'), all]);
-    app.modal(`<div class="mhead" data-und="big"><h2>${esc(t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div><p>${esc(t(died ? 'big_died' : 'big_p', mb(all)))}</p>
+    app.modal(`<div class="mhead" data-und="big"><h2>${esc(t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div><p>${esc(t('big_died', mb(all)))}</p>
       <div class="biglist">${L.map(([k, a, b, o], i) => `<button class="bigopt${i ? '' : ' first'}" data-act="undsend:${k}"><span><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</span><em>${esc(mb(o))}</em></button>`).join('')}</div>`);
   };
 

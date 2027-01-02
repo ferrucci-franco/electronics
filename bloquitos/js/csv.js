@@ -31,8 +31,9 @@
   const leaf = (n) => (/^[\p{L}_]/u.test(n) ? n : '_' + n);
 
   /** o: { signals: [{ name, unit, idx }], res } for one run,
-   *     { signals, runs: [{ v, res }], key, unit } for a sweep (a run without a result is left out). */
-  function text(o) {
+   *     { signals, runs: [{ v, res }], key, unit } for a sweep (a run without a result is left out).
+   *  → { head, n: how many instants, row(i): the cells of one, as written }. */
+  function table(o) {
     const names = unique(o.signals.map((s) => s.name)), unit = (s) => (s.unit ? ' [' + s.unit + ']' : '');
     const head = ['t [s]'], cols = [];                                  // cols: { res, y }
     if (o.runs) {
@@ -43,14 +44,30 @@
     // and a sweep that changes the sampling period (all the instants are written, a run fills only its own).
     const all = [...new Set(cols.map((c) => c.res))], T = all.reduce((a, r) => (r.t.length > a.length ? r.t : a), []);
     const same = (r) => { for (let i = 0; i < r.t.length; i++) if (num(r.t[i]) !== num(T[i])) return false; return true; };
-    const rows = [head.map(cell).join(',')];
-    if (all.every(same)) for (let i = 0; i < T.length; i++) rows.push(num(T[i]) + ',' + cols.map((c) => num(c.y[i])).join(','));
-    else {
-      const at = new Map(all.map((r) => [r, new Map(r.t.map((t, i) => [num(t), i]))]));
-      const ts = [...new Set(all.flatMap((r) => r.t.map(num)))].sort((a, b) => a - b);
-      for (const t of ts) rows.push(t + ',' + cols.map((c) => { const i = at.get(c.res).get(t); return i === undefined ? '' : num(c.y[i]); }).join(','));
-    }
+    if (all.every(same)) return { head, n: T.length, row: (i) => { const q = [num(T[i])]; for (const c of cols) q.push(num(c.y[i])); return q; } };
+    const at = new Map(all.map((r) => [r, new Map(r.t.map((t, i) => [num(t), i]))]));
+    const ts = [...new Set(all.flatMap((r) => r.t.map(num)))].sort((a, b) => a - b);
+    return { head, n: ts.length, row: (k) => { const q = [ts[k]]; for (const c of cols) { const i = at.get(c.res).get(ts[k]); q.push(i === undefined ? '' : num(c.y[i])); } return q; } };
+  }
+  /** The file, as one text. */
+  function text(o) {
+    const T = table(o), rows = [T.head.map(cell).join(',')];
+    for (let i = 0; i < T.n; i++) rows.push(T.row(i).join(','));
     return rows.join('\r\n');
+  }
+  /** The same file (BOM first) as a Blob, written piece by piece so that a phone never holds all its text at once, with
+   *  its columns: the numbers that are in it, one Float64Array for each (NaN: an empty cell). js/unditas.js sends both. */
+  function file(o) {
+    const T = table(o), columns = T.head.map(() => new Float64Array(T.n)), blobs = [], STEP = Math.max(1, Math.ceil(50000 / T.head.length));
+    let part = ['\uFEFF' + T.head.map(cell).join(',')];
+    for (let i = 0; i < T.n; i++) {
+      const q = T.row(i);
+      for (let c = 0; c < q.length; c++) columns[c][i] = q[c] === '' ? NaN : +q[c];
+      part.push(q.join(','));
+      if (part.length >= STEP && i < T.n - 1) { blobs.push(new Blob([part.join('\r\n') + '\r\n'])); part = []; }
+    }
+    blobs.push(new Blob([part.join('\r\n')]));
+    return { blob: new Blob(blobs, { type: 'text/csv' }), columns };
   }
 
   /** About how long that text is, without writing it: some hundred instants are measured, the others are taken to be alike. */
@@ -61,6 +78,6 @@
     return Math.round(n + time);
   }
 
-  BQ.csv = { text, size, objects };
+  BQ.csv = { text, file, size, objects };
   if (typeof module !== 'undefined' && module.exports) module.exports = BQ;
 })(typeof window !== 'undefined' ? window : globalThis);

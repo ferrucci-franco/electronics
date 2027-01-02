@@ -2275,6 +2275,9 @@ Franco, en iPhone: unditas no abrió un barrido de 84,5 MB y «bloquitos se rein
 - Ahora cada página agrega lo suyo a lo que hay (`js/tabstore.js`): lo que no tiene, lo deja; lo cambiado en las dos, queda dos veces. Cada
   esquema tiene un identificador en la lista (`ids`), nunca dentro del esquema. Cuál está a la vista es de cada página (`sessionStorage`).
 - Al pasar a otra pestaña se guarda en el acto, y si el navegador no tiene más lugar, se dice (antes fallaba en silencio).
-- **Archivo grande hacia unditas** en un aparato táctil: por encima de `app.PHONE_MAX` se elige qué enviar, con el tamaño de cada opción
-  (`app.lessWindow`). Si unditas se cierra antes de abrirlo, no se reenvía (se cerraría otra vez): se dice y se ofrece menos.
+- **Archivo grande hacia unditas** (2/1/2027; Franco: «quiero se le entregue todo los valores, sin cambiar nada la arborescencia que ve
+  unditas»): se manda siempre todo. Un archivo de más de `app.CSV_TEXT` va como `blob` más `columns`, sus números ya leídos
+  (`BQ.csv.file`), y unditas no relee el texto (2,3 GB de memoria antes, 0,8 GB ahora, en Chromium). Los números son exactamente los del
+  CSV. Un unditas de antes, todavía abierto, recibe el texto. Su lado: `docs/open-from-another-app.md` de `timeseries-explorer`.
+  Si unditas se cierra antes de abrirlo, no se reenvía: se dice y se ofrece mandar menos (`app.lessWindow`).
 - Pruebas: `tests/tabstore.test.js` y `tests/ui.check.js`, parte 5. En Safari no se pudo probar.

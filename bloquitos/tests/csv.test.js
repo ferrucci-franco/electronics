@@ -46,5 +46,19 @@ for (const [id, key, vs, tEnd] of [['msd', 'k', [2.5, 10, 20.25], 10], ['rc', 'R
   r = read(CSV.text({ signals: S, runs: [{ v: 1, res: R([0, 1, 2]) }, { v: 2, res: R([0, 0.5, 1, 1.5, 2]) }, { v: 3, res: R([0, 0.75, 1.5]) }], key: 'Ts', unit: 's' }));
   ok('runs sampled at different periods: every instant once, in order, each run on its own', JSON.stringify(r.rows) === JSON.stringify([['0', '0', '0', '0'], ['0.5', '', '5', ''], ['0.75', '', '', '7.5'], ['1', '10', '10', ''], ['1.5', '', '15', '15'], ['2', '20', '20', '']]), r.rows);
 }
+// ---------------------------------------------------------------- the same file with its numbers, for unditas
+(async () => {
+  const S = [{ name: 'x', unit: 'm', idx: 0 }, { name: 'q', unit: '', idx: 1 }], R = (t, k) => ({ t, Y: [t.map((v) => k * v / 3), t.map((v, i) => (i % 5 ? i % 2 : NaN))] }), at = (n, d) => Array.from({ length: n }, (_, i) => i * d);
+  const cases = { 'one run': { signals: S, res: R(at(3, 0.1), 1) }, 'a long sweep, in several pieces': { signals: S, runs: [1, 2, 3, 4].map((v) => ({ v, res: R(at(30000, 1e-6), v * 1e-7) })), key: 'k', unit: 'N/m' },
+    'a run that stopped early': { signals: S, runs: [{ v: 1, res: R(at(50, 1), 1) }, { v: 2, res: R(at(20, 1), 2) }, { v: 3, res: null }], key: 'k', unit: '' },
+    'different periods': { signals: S, runs: [{ v: 1, res: R(at(50, 1), 1) }, { v: 2, res: R(at(70, 0.7), 2) }], key: 'Ts', unit: 's' }, 'an example': sweep('msd', 'k', [2.5, 10], 10) };
+  for (const [name, o] of Object.entries(cases)) {
+    const txt = CSV.text(o), f = CSV.file(o), L = txt.split('\r\n').slice(1).map((l) => l.split(','));
+    ok('with its numbers, ' + name + ': the very same file, byte for byte', Buffer.from(await f.blob.arrayBuffer()).equals(Buffer.from('\uFEFF' + txt)));
+    let bad = f.columns.length === L[0].length ? 0 : 1e9;
+    f.columns.forEach((c, j) => { if (c.length !== L.length) bad++; L.forEach((l, i) => { if (!Object.is(c[i], l[j] === '' ? NaN : Number(l[j]))) bad++; }); });
+    ok('… and its columns are exactly what it says', bad === 0, bad);
+  }
 console.log(fails ? fails + ' FAILED of ' + count : 'curves as CSV: ' + count + ' checks passed');
 process.exit(fails ? 1 : 0);
+})();
