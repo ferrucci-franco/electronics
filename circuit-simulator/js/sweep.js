@@ -436,7 +436,7 @@
     const compactOn = () => { const v = app.LS.get('dcs.swCompact'); return v === '1' || v === '0' ? v === '1' : stage.clientWidth < 640 || stage.clientHeight < 440; };
     const setB = btn('<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>', () => { app.LS.set('dcs.swCompact', compactOn() ? '0' : '1'); update(false); rearrange(); }, 'sw-set');
     // (closed, the plot is only put away, with all its settings: ui.plotBack shows it again; asked by Franco, 30/12/2026)
-    const closeB = btn('✕', () => { const s = sw(); if (!s) return; app.checkpoint(); if (s.x || s.t) s.off = 1; else delete app.circuit.sweep; stopPick(); setMax(false); app.commit(); });
+    const closeB = btn(DCS.X, () => { const s = sw(); if (!s) return; app.checkpoint(); if (s.x || s.t) s.off = 1; else delete app.circuit.sweep; stopPick(); setMax(false); app.commit(); });
     // maximize: the window over the whole circuit area (everything keeps working: cursor, limits, family)
     const maxB = btn('⤢', () => setMax(!win.classList.contains('max')));
     function setMax(on) {
@@ -950,7 +950,7 @@
       }
       menu.appendChild(el('div', 'swmenu-t', esc(tp('pv_add_more'))));
       // (and the way back, here too: on a phone the title « Signals » and its button are not shown, for the room)
-      if (sw() && sw().ys.length) { const cb = btn('<span>✕ ' + esc(t('pv_clear')) + '</span>', () => { closeMenu(); clearAll(); }, 'sw-clr'); cb.title = tp('pv_clear_t'); menu.appendChild(cb); }
+      if (sw() && sw().ys.length) { const cb = btn('<span>' + DCS.X + ' ' + esc(t('pv_clear')) + '</span>', () => { closeMenu(); clearAll(); }, 'sw-clr'); cb.title = tp('pv_clear_t'); menu.appendChild(cb); }
       placeMenu(anchor);
     }
     function fromSelection(anchor, time) {
@@ -994,7 +994,7 @@
       const names = cvs.filter(Boolean).map(q => sub(q.name)).join(', ');
       if (names) banner.appendChild(el('div', 'swpick-what', esc(tp('sw_title')) + ' · ' + names));
       banner.appendChild(el('div', 'swpick-q', esc(t(picking === 'f' ? 'sw_pick_f' : 'sw_pick'))));
-      const x = btn('✕', cancelPick, 'swpick-x');
+      const x = btn(DCS.X, cancelPick, 'swpick-x');
       x.title = tp('cancel_esc');
       banner.appendChild(x);
       // a source varies: the quantities can also be plotted against time
@@ -1107,7 +1107,7 @@
           return;
         }
         xrow.appendChild(el('span', 'sw-ask', esc(t('sw_pick'))));
-        if (c) xrow.appendChild(btn('✕', () => { stopPick(); render(); }, 'sw-cancel'));
+        if (c) xrow.appendChild(btn(DCS.X, () => { stopPick(); render(); }, 'sw-cancel'));
         return;
       }
       const cb = K(btn(esc(c.name), () => startPick('x'), 'sw-comp'), 'xc');
@@ -1141,7 +1141,7 @@
       }
       if (s.t) {
         // with the plot against time: the transfer plot can go
-        const xx = K(btn('✕', () => { app.checkpoint(); s.x = null; delete s.f; app.commit(); }, 'sw-cancel'), 'xdel');
+        const xx = K(btn(DCS.X, () => { app.checkpoint(); s.x = null; delete s.f; app.commit(); }, 'sw-cancel'), 'xdel');
         xx.title = tp('sw_x_del');
         xrow.appendChild(xx);
       }
@@ -1149,7 +1149,7 @@
       const fc = fcomp(), fp = fparam();
       if (picking === 'f') {
         orow.appendChild(el('span', 'sw-ask', esc(t('sw_pick_f'))));
-        orow.appendChild(btn('✕', () => { stopPick(); render(); }, 'sw-cancel'));
+        orow.appendChild(btn(DCS.X, () => { stopPick(); render(); }, 'sw-cancel'));
       } else if (fc && fp) {
         orow.appendChild(el('span', 'sw-lab', esc(t('sw_family'))));
         const fb = K(btn(esc(fc.name), () => startPick('f'), 'sw-comp'), 'fc');
@@ -1172,7 +1172,7 @@
         vals.appendChild(inp);
         if (fp.unit) vals.appendChild(el('span', 'sw-unit', esc(fp.unit)));
         orow.appendChild(vals);
-        const fx = K(btn('✕', () => { app.checkpoint(); delete s.f; app.commit(); }, 'sw-cancel'), 'fdel');
+        const fx = K(btn(DCS.X, () => { app.checkpoint(); delete s.f; app.commit(); }, 'sw-cancel'), 'fdel');
         fx.title = tp('sw_family_del');
         orow.appendChild(fx);
       } else {
@@ -1251,7 +1251,7 @@
         trow.appendChild(pk);
         if (cur === 'ab') { const fb = K(btn('⇄ ' + esc(t('tri_flip')), () => ui.pw.flipAB(), 'sw-chip sw-ab'), 'trflip'); fb.title = tp('tri_ab_hint'); trow.appendChild(fb); }
         // (A and B are taken away as they were put: Franco, 30/12/2026, « después no lo podemos limpiar »)
-        if (ab) { const xb = K(btn('✕ ' + esc(t('pv_ab_clear')), () => { const q = sw(); if (q && q.tr === 'ab') delete q.tr; app.clearThevenin(); if (app.saveTabs) app.saveTabs(); update(false); rearrange(); }, 'sw-chip sw-ab sw-abx'), 'trabx'); xb.title = tp('pv_ab_clear_tip'); trow.appendChild(xb); }
+        if (ab) { const xb = K(btn(DCS.X + ' ' + esc(t('pv_ab_clear')), () => { const q = sw(); if (q && q.tr === 'ab') delete q.tr; app.clearThevenin(); if (app.saveTabs) app.saveTabs(); update(false); rearrange(); }, 'sw-chip sw-ab sw-abx'), 'trabx'); xb.title = tp('pv_ab_clear_tip'); trow.appendChild(xb); }
         // which triangles: of the powers, of the impedances, or both (asked by Franco, 30/12/2026); one at least
         trow.appendChild(el('i', 'sw-brk'));
         const tk = s.tk === 'p' || s.tk === 'z' ? s.tk : '';
@@ -1370,7 +1370,7 @@
       const top = legend;
       if (von) {
         const head = el('span', 'sw-vt sw-sig', '<span>' + esc(t('pv_signals')) + '</span>');
-        if (s.ys.length) { const cb = btn('✕ ' + esc(t('pv_clear')), clearAll, 'sw-clr'); cb.title = tp('pv_clear_t'); head.appendChild(cb); }
+        if (s.ys.length) { const cb = btn(DCS.X + ' ' + esc(t('pv_clear')), clearAll, 'sw-clr'); cb.title = tp('pv_clear_t'); head.appendChild(cb); }
         top.appendChild(head); legend = el('div', 'sw-sgrid'); top.appendChild(legend);
       }
       if (units.length > 1 && !stack && pv.includes('t')) {
@@ -1397,7 +1397,7 @@
         it.appendChild(nm);
         // (in the grid of the signals the value is a cell of its own: against the ✕, so that the values line up)
         if (von && pzH) it.insertAdjacentHTML('beforeend', pzH);
-        const x = btn('✕', () => { const s2 = sw(); if (!s2 || !s2.ys[j]) return; app.checkpoint(); if (s2.ys.length > 1 || (app.power() && s2.pv)) s2.ys.splice(j, 1); else if (s2.x || s2.t) s2.off = 1; else delete app.circuit.sweep; app.commit(); }, 'sw-del');
+        const x = btn(DCS.X, () => { const s2 = sw(); if (!s2 || !s2.ys[j]) return; app.checkpoint(); if (s2.ys.length > 1 || (app.power() && s2.pv)) s2.ys.splice(j, 1); else if (s2.x || s2.t) s2.off = 1; else delete app.circuit.sweep; app.commit(); }, 'sw-del');
         x.title = tp('sw_remove');
         it.appendChild(x);
         legend.appendChild(it);

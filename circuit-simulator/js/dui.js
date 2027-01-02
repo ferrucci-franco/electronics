@@ -320,7 +320,7 @@
     const win = el('div', 'monitor chrono');
     win.hidden = true;
     const head = el('div', 'mon-head'), title = el('span', 'mon-title');
-    const close = el('button', 'btn', '✕');
+    const close = el('button', 'btn', DCS.X);
     close.type = 'button';
     close.addEventListener('click', () => { app.digSet('chrono', null); requestAnimationFrame(() => ui.clampFloats()); });
     head.appendChild(title); head.appendChild(close);

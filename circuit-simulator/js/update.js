@@ -46,7 +46,7 @@
     if (!box) {
       box = document.createElement('div');
       box.className = 'upd'; box.setAttribute('role', 'status');
-      box.innerHTML = '<span class="upd-t"></span><button type="button" class="upd-go"></button><button type="button" class="upd-x">✕</button>';
+      box.innerHTML = '<span class="upd-t"></span><button type="button" class="upd-go"></button><button type="button" class="upd-x">' + DCS.X + '</button>';
       box.querySelector('.upd-go').addEventListener('click', () => location.reload());
       box.querySelector('.upd-x').addEventListener('click', () => { box.hidden = true; });
       document.body.appendChild(box);

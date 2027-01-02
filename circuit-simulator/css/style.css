@@ -358,6 +358,11 @@ kbd{display:inline-block; min-width:24px; padding:2px 7px; border:1px solid var(
 .modal{width:min(760px, 100%); max-height:100%; overflow:auto; overscroll-behavior:contain; border:1px solid var(--border); border-radius:18px; background:var(--card); box-shadow:0 24px 80px rgba(0,0,0,.24); padding:16px; display:flex; flex-direction:column; gap:12px; -webkit-user-select:text; user-select:text}
 .modal-header{display:flex; align-items:center; justify-content:space-between; gap:12px}
 .modal-header h3{margin:0; font-size:19px}
+/* the cross of a button that closes or removes (DCS.X, js/i18n.js): a drawing, in the middle of the button whatever the
+   font; the size follows the letters of the button. With words after it, it stands on their line */
+.xg{display:block; flex:none; width:min(.8em, 13px); height:min(.8em, 13px); margin:auto; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; pointer-events:none}
+button:has(> .xg:only-child){justify-content:center}
+.sw-clr .xg{display:inline-block; width:.72em; height:.72em; margin:0; vertical-align:baseline}
 .icon-btn{min-width:40px; min-height:40px; font-size:22px; line-height:1; border:1px solid var(--border); background:var(--paper); border-radius:10px; cursor:pointer}
 .modal-body{display:flex; flex-direction:column; gap:10px; font-size:14px; line-height:1.5}
 .modal-body .netdlg{display:flex; flex-direction:column; gap:12px}

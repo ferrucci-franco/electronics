@@ -399,7 +399,7 @@
       const file = new File([blob], name, { type: 'application/pdf' });
       await SE.deliver(file, { title: name, askTap: (go) => {
         pending = { file, go };
-        W2.modal(`<div class="mhead"><h2>${esc(t('rp_ready'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">✕</button></div><p class="muted">${esc(name)}</p><div class="btnrow"><button class="btn" data-act="reportdl">${esc(t('rp_dl'))}</button><button class="btn pri" data-act="reportgo">${esc(t('rp_go'))}</button></div>`, 'narrow');
+        W2.modal(`<div class="mhead"><h2>${esc(t('rp_ready'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="✕">${DCS.X}</button></div><p class="muted">${esc(name)}</p><div class="btnrow"><button class="btn" data-act="reportdl">${esc(t('rp_dl'))}</button><button class="btn pri" data-act="reportgo">${esc(t('rp_go'))}</button></div>`, 'narrow');
       } });
     } catch (err) { console.error('report', err); clear(); W2.closeModal(); W2.toast(t('rp_fail')); }
     finally { busy = false; }

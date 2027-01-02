@@ -79,7 +79,7 @@
     const sheet = () => {
       const tile = (h) => h.replace(/class="mit/g, 'class="mit mtile');
       return `<span class="msgrab" aria-hidden="true"></span>
-      <div class="mshead"><div class="mslangs">${langs()}</div><button type="button" class="msth" data-act="theme" aria-label="${esc(t('theme'))}">🌗</button>${document.fullscreenEnabled ? `<button type="button" class="msth" data-act="full" aria-label="${esc(t('fullscreen'))}">⛶</button>` : ''}<button type="button" class="msx" data-act="closemenu" aria-label="${esc(t('close'))}">✕</button></div>
+      <div class="mshead"><div class="mslangs">${langs()}</div><button type="button" class="msth" data-act="theme" aria-label="${esc(t('theme'))}">🌗</button>${document.fullscreenEnabled ? `<button type="button" class="msth" data-act="full" aria-label="${esc(t('fullscreen'))}">⛶</button>` : ''}<button type="button" class="msx" data-act="closemenu" aria-label="${esc(t('close'))}">${DCS.X}</button></div>
       <div class="msbody">
         <div class="mtiles">${['examples', 'quiz', 'tour', 'open', 'save', 'rename', 'report', 'qr', 'scan', 'link', 'png', 'csv', 'unditas', 'clear', 'settings'].filter(has).map((k) => tile(item(k, t(LABEL[k]) + (k === 'unditas' ? NBSP + '↗' : '')))).join('')}</div>
         <div class="mh">${esc(t('m_sym'))}</div>

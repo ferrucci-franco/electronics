@@ -58,7 +58,8 @@
     run: { pm: { defs: new Map(), Ls: [] } },
     toast: (s) => DCS.app.toast(s),
     store: () => DCS.app.saveTabs(),
-    modal(html, cls) { const w = win(); w.firstChild.innerHTML = html; w.className = cls || ''; w.style.bottom = ''; w.hidden = false; },
+    modal(html, cls) { const w = win(); w.firstChild.innerHTML = html.replace(/>✕<\/button>/g, '>' + DCS.X + '</button>');   // (the cross drawn, as everywhere here: DCS.X)
+      w.className = cls || ''; w.style.bottom = ''; w.hidden = false; },
     closeModal() { if (!box) return; box.hidden = true; box.className = ''; box.firstChild.innerHTML = ''; },
     modalOpen: () => !!box && !box.hidden,
     /** What a button with data-act="…" does. */

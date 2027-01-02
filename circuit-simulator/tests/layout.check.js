@@ -7,6 +7,7 @@
  *   tight      a button or a field stuck to the text above or below it (less than 5 px)
  *   clipped    a text cut by its box (no ellipsis, no scrolling)
  *   hscroll    the page itself scrolls sideways
+ *   cross      the cross (or the +) of a button off its middle, or typed as a letter, whose place depends on the font
  *   error      an exception in the page
  *
  * To run (Playwright with Chromium must be installed: npm i playwright && npx playwright install chromium):
@@ -106,6 +107,14 @@ function audit(rootSel) {
     if (!c.sy && (r.bottom < 0 || r.top > window.innerHeight)) continue;
     if (!c.sx && (r.right > Math.min(VW, c.r) + 3 || r.left < Math.max(0, c.l) - 3)) add('offscreen', e, e.textContent || e.title || e.type || e.tagName);
     ctrls.push({ e, r });
+    // the cross of a button: drawn (DCS.X), its middle on the middle of the button
+    if (/^[✕✖×+＋−]$/.test((e.textContent || '').trim()) && !e.closest('.kp-keys')) add('cross', e, 'typed as a letter: ' + e.textContent.trim());
+    const xg = e.querySelector('svg.xg, svg.i-x');
+    if (xg && shown(xg) && !(e.textContent || '').trim()) {
+      const q = xg.getBoundingClientRect(), b = (k) => parseFloat(css(e)['border' + k + 'Width']) || 0;   // (the middle of what is inside its borders)
+      const dx = (q.left + q.right - r.left - b('Left') - r.right + b('Right')) / 2, dy = (q.top + q.bottom - r.top - b('Top') - r.bottom + b('Bottom')) / 2;
+      if (Math.abs(dx) > 0.3 || Math.abs(dy) > 0.3 || q.width < 6) add('cross', e, 'off the middle by ' + dx.toFixed(2) + ', ' + dy.toFixed(2) + ' px, ' + q.width.toFixed(1) + ' px wide');
+    }
   }
   // a control over a text or over another control (in the same part of the screen: a window that floats over
   // the rest is not a fault)
@@ -1509,9 +1518,9 @@ const SCREENS = [
     const s1 = await st();
     if (s1.pv !== 'n' || s1.n !== 3 || s1.items !== 3 || !s1.noview || s1.plots) out.push('a signal added with the views off: ' + JSON.stringify(s1));
     // remove all: by the title of the list where it is shown, in the menu anywhere
-    const head = await pg.evaluate(() => { const e = Array.from(document.querySelectorAll('.swmon .sw-legend .sw-clr')).find((x) => x.checkVisibility()); return e ? e.title + '|' + e.textContent : ''; });
+    const head = await pg.evaluate(() => { const e = Array.from(document.querySelectorAll('.swmon .sw-legend .sw-clr')).find((x) => x.checkVisibility()); return e ? e.title + '|' + (e.querySelector('svg.xg') ? 'svg ' : '') + e.textContent.trim() : ''; });
     const phone = await pg.evaluate(() => innerWidth < 700 || innerHeight < 560);
-    if (!phone && !/\S+\|✕ \S+/.test(head)) out.push('no « Remove all » by the title of the signals: ' + head);
+    if (!phone && !/\S+\|svg \S+/.test(head)) out.push('no « Remove all » by the title of the signals: ' + head);
     if (head) await press('.swmon .sw-legend .sw-clr'); else { await press('.swmon .sw-add'); if (!(await press('.swmenu .sw-clr'))) out.push('no « Remove all » in the menu'); }
     const s3 = await st();
     if (s3.n !== 0 || s3.items) out.push('« Remove all » leaves signals: ' + JSON.stringify(s3));

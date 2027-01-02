@@ -1633,4 +1633,7 @@
     return s;
   }
   (root.DCS = root.DCS || {}).i18n = { t, setLang, getLang, T };
+  /* The cross of every button that closes or removes: drawn, never typed. The letters « ✕ » and « × » sit where the
+   * font of each system puts them (off the middle of the button, by more or less: asked by Franco, 2/1/2027). */
+  root.DCS.X = '<svg class="xg" viewBox="0 0 12 12" role="img" aria-label="✕"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg>';
 })(typeof window !== 'undefined' ? window : globalThis);

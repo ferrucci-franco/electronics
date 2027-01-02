@@ -32,7 +32,7 @@
     box = el('div', 'kpad');
     box.setAttribute('role', 'dialog');
     box.hidden = true;
-    box.innerHTML = '<div class="kp-bar"><span class="kp-grip"></span><span class="kp-title"></span><button type="button" class="kp-x" aria-label="×">✕</button></div>' +
+    box.innerHTML = '<div class="kp-bar"><span class="kp-grip"></span><span class="kp-title"></span><button type="button" class="kp-x" aria-label="×">' + DCS.X + '</button></div>' +
       '<div class="kp-disp"><span class="kp-val"></span><span class="kp-unit"></span></div><div class="kp-info"></div><div class="kp-keys"></div><div class="kp-units"></div>';
     document.body.appendChild(box);
     box.querySelector('.kp-x').addEventListener('click', close);

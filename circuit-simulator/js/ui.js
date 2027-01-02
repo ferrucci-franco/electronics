@@ -255,7 +255,7 @@
       if (f.time) return void send();
       const B = root.BQ, esc = B.draw.esc;
       undGo = send;
-      B.app.modal(`<div class="mhead"><h2>${esc(B.t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">✕</button></div>
+      B.app.modal(`<div class="mhead"><h2>${esc(B.t('m_unditas'))}</h2><button class="hbtn ico" data-act="closemodal">${DCS.X}</button></div>
         <p>${esc(app.tp('und_sweep', { x: f.x }))}</p>
         <div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(B.t('und_close'))}</button><button class="btn pri" data-act="undgo">${esc(B.t('m_unditas'))}</button></div>`);
     };
@@ -337,7 +337,7 @@
         const b = el('div', { class: 'ctab' + (k === app.tabIdx ? ' on' : ''), role: 'tab', 'data-ctab': k, title: tb.name + '\n' + app.tp('tab_tip') });
         const nm = el('span', { class: 'ctab-name' });
         nm.textContent = tb.name;
-        const x = el('button', { type: 'button', class: 'ctab-x', title: app.tp('tab_close'), 'aria-label': app.tp('tab_close') }, '×');
+        const x = el('button', { type: 'button', class: 'ctab-x', title: app.tp('tab_close'), 'aria-label': app.tp('tab_close') }, DCS.X);
         b.appendChild(nm); b.appendChild(x);
         b.addEventListener('click', (e) => { if (!x.contains(e.target)) app.switchTab(k); });
         b.addEventListener('dblclick', (e) => { if (!x.contains(e.target)) ui.renameTab(k); });
@@ -2309,7 +2309,7 @@
       for (const [k, sym, when] of defs) {
         const L = line(k, sym);
         L.when = when;
-        L.x = button('✕', () => removeRow(r));
+        L.x = button(DCS.X, () => removeRow(r));
         L.head.appendChild(L.x);
         L.wrap = el('div', { class: 'qs-sub' });
         L.wrap.appendChild(L.head); L.wrap.appendChild(L.slider);
@@ -2368,7 +2368,7 @@
       const cur = () => app.monitors[slot];
       const mswap = button('⇄', () => { const m = cur(); if (m) { m.idx = m.idx ? 0 : 1; ui.updateMonitor(); } });
       const mreset = button('⟲', () => { const m = cur(); if (m) { m.win = []; m.wave = null; m.levels = null; ui.updateMonitor(); } });
-      const mclose = button('✕', () => { app.monitors[slot] = null; ui.updateMonitor(); });
+      const mclose = button(DCS.X, () => { app.monitors[slot] = null; ui.updateMonitor(); });
       // see-through: the circuit behind the window shows (the window comes back while the pointer is over it)
       const mghost = button('◐', () => { const on = mon.classList.toggle('ghost'); mghost.classList.toggle('on', on); });
       mghost.title = plainText(t('mon_ghost'));
@@ -2659,7 +2659,7 @@
     tmon.hidden = true;
     const thead = el('div', { class: 'mon-head' });
     const ttitle = el('span', { class: 'mon-title' });
-    const tclose = button('✕', () => { app.thevPinned = false; ui.updateThevMon(); });
+    const tclose = button(DCS.X, () => { app.thevPinned = false; ui.updateThevMon(); });
     // A–B cuts the circuit in two: look into the other side, from the window itself
     const tflip = button('⇄', () => { const th = app.thev; if (th && th.cut) app.setThevSide(1 - (th.side || 0)); });
     thead.appendChild(ttitle); thead.appendChild(tflip); thead.appendChild(tclose);

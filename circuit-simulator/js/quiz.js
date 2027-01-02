@@ -215,7 +215,7 @@
       const card = el('div', { class: 'card quiz' });
       const head = el('div', { class: 'quiz-head' });
       head.appendChild(el('b', null, esc(L(st.deck.title))));
-      head.appendChild(btn('✕', () => Q.quit(), 'quiz-x'));
+      head.appendChild(btn(DCS.X, () => Q.quit(), 'quiz-x'));
       card.appendChild(head);
       if (!st.cur) {
         // the end of the session

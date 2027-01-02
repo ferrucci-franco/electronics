@@ -291,7 +291,7 @@
     if (A.quizHidden && A.quizHidden()) return;                   // (a question of a quiz: the circuit is not to be changed)
     const el = document.createElement('div');
     el.className = 'quick'; el.id = 'quick';
-    el.innerHTML = `<div class="q-top">${LENS}<input type="search" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(A.tp('find_ph'))}" aria-label="${esc(A.tp('find_ph'))}"><button type="button" class="q-x" aria-label="${esc(A.tp('find_close'))}">✕</button></div><div class="q-list"></div>`;
+    el.innerHTML = `<div class="q-top">${LENS}<input type="search" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(A.tp('find_ph'))}" aria-label="${esc(A.tp('find_ph'))}"><button type="button" class="q-x" aria-label="${esc(A.tp('find_close'))}">${DCS.X}</button></div><div class="q-list"></div>`;
     document.body.appendChild(el);
     Q = { el, list: [], sel: 0, at: o && o.x != null ? { x: o.x, y: o.y } : null, o, out: (ev) => { if (!el.contains(ev.target) && !(ev.target.closest && ev.target.closest('#palFind'))) search.close(); }, fit: () => { if (Q) place(Q.o); } };
     const inp = el.querySelector('input');

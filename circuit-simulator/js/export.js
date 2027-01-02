@@ -112,7 +112,7 @@
         if (!can.csv && !plots) return void app.toast(tp(app.digital() ? 'exp_no_d' : 'exp_no'), 4200);
         if (!can[kind]) kind = can.csv ? 'csv' : 'png';
         const name = app.fileName('csv', app.circuit.sweep && !app.circuit.sweep.off && app.circuit.sweep.x ? 'sweep' : '').replace(/\.csv$/, '');
-        BQ.app.modal(`<div class="mhead"><h2>${esc(tp('exp_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(tp('dlg_close'))}">✕</button></div>
+        BQ.app.modal(`<div class="mhead"><h2>${esc(tp('exp_title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(tp('dlg_close'))}">${DCS.X}</button></div>
           <div class="expk" role="radiogroup" aria-label="${esc(tp('exp_title'))}">${KIND.map(([k]) => `<label class="expo${can[k] ? '' : ' na'}"><input type="radio" name="expkind" value="${k}"${k === kind ? ' checked' : ''}${can[k] ? '' : ' disabled'}><span><b>${esc(tp('exp_' + k))}</b><small>${esc(tp(can[k] ? 'exp_' + k + '_d' : k === 'csv' ? 'exp_csv_no' : 'exp_pic_no'))}</small></span></label>`).join('')}</div>
           <label class="expn"><span>${esc(tp('exp_name'))}</span><span class="expf"><input type="text" id="expName" value="${esc(name)}" spellcheck="false" autocomplete="off"><i id="expExt">.${kind}</i></span></label>
           <div class="mrow2 end"><button class="btn" data-act="closemodal">${esc(tp('dlg_cancel'))}</button><button class="btn pri" data-act="expgo">${esc(tp('exp_go'))}</button></div>`);
