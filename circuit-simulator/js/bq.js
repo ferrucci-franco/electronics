@@ -33,7 +33,7 @@
     });
     // (what is typed in it is not a shortcut of the circuit)
     for (const ev of ['keydown', 'keyup']) back.addEventListener(ev, (e) => e.stopPropagation());
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !back.hidden && !e.defaultPrevented) { e.stopPropagation(); A.closeModal(); } }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !back.hidden && !e.defaultPrevented && !(e.target.dataset && e.target.dataset.ownesc)) { e.stopPropagation(); A.closeModal(); } }, true);
     return (box = back);
   }
   /** The circuit of a tab as the shared files see it: how many elements, its name, and what is written for its report. */
@@ -45,7 +45,8 @@
       tab,
       get name() { return tab.name; },
       get blocks() { return (tab === DCS.app.tabs[DCS.app.tabIdx] ? DCS.app.circuit : JSON.parse(tab.circuit || '{}')).comps || []; },
-      get paper() { return tab.paper; }, set paper(p) { tab.paper = p; }
+      get paper() { return tab.paper; }, set paper(p) { tab.paper = p; },
+      get eq() { return tab.eq; }, set eq(q) { tab.eq = q; }        // (the sheets of the equation tool)
     };
     seen.set(tab, m);
     return m;

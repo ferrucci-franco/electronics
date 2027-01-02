@@ -430,6 +430,7 @@ html.layout-mobile .seg button{padding:6px 8px; min-height:36px}
 html.layout-mobile .app-header{flex-wrap:nowrap; position:relative; z-index:45}
 html.layout-mobile .app-header > button{flex:none}
 html.layout-mobile .app-header > .hset, html.layout-mobile .app-header > #examplesBtn, html.layout-mobile .app-header > #clearBtn, html.layout-mobile .app-header > .layctl{display:none}
+html.layout-mobile .app-header > #eqBtn{display:none}
 .app-header #menuBtn svg{width:21px; height:21px; stroke-width:2}
 .app-header #menuBtn.on{background:var(--fill); border-color:var(--accent); color:var(--fill-fg)}
 /* the tabs with a finger: no mouse, no tooltip, so the name is never cut there. It takes the width it needs, and a
@@ -1632,3 +1633,18 @@ html.layout-mobile .pal-end{padding:0; gap:0}
 #mbox .expn{display:block; margin-top:14px; font-weight:600; font-size:14px} #mbox .expf{display:flex; align-items:center; gap:8px; margin-top:5px}
 #mbox .expf input{flex:1 1 auto; min-width:0; min-height:40px; padding:6px 11px; font:inherit; font-weight:400; font-size:16px; color:var(--fg); background:var(--bg); border:1px solid var(--border); border-radius:9px}
 #mbox .expf i{flex:none; min-width:36px; font-style:normal; font-weight:400; color:var(--muted)}
+
+/* ---------- the equation tool (../bloquitos/css/eqtool.css, js/eqhost.js) ---------- */
+/* Its button: the icon from a tablet up, with its name on a wide screen; on a phone it is in the menu */
+@media (min-width:700px) and (min-height:521px){ html.layout-mobile:not(.demo) .app-header > #eqBtn{display:inline-flex} }
+@media (min-width:1240px) and (min-height:521px){ html.layout-mobile .app-header > #eqBtn{padding:6px 10px} html.layout-mobile .app-header #eqBtn span{display:inline} }
+/* (the names of the colours and the controls that Bloquitos has) */
+#bqModal.eqt{--line:var(--border); --soft:var(--card); --accent-soft:var(--btn-hover); --ok:#1f9d55; --warn:#8a5300; --warn-bg:#fff4dd; --err:#d92d20; --err-bg:#feeceb; --tk-num:#0b63c5; --tk-name:#7c2d92; --tk-unit:#0f7b6c; --tk-com:#6c768b}
+html.dark #bqModal.eqt{--ok:#4ade80; --warn:#fbbf24; --warn-bg:#33270a; --err:#ff7b72; --err-bg:#3a1512; --tk-num:#7cc0ff; --tk-name:#e0a3f5; --tk-unit:#5fd3bf; --tk-com:#8f9ab5}
+.eqt .fld{width:100%; min-width:0; min-height:36px; padding:7px 9px; border:1px solid var(--border); border-radius:8px; background-color:var(--btn); color:var(--fg); font:inherit; -webkit-user-select:text; user-select:text; caret-color:auto}
+.eqt .fld:focus{outline:2px solid var(--accent); outline-offset:-1px; border-color:var(--accent)}
+.eqt textarea{-webkit-user-select:text; user-select:text} .eqt .btn{background:var(--btn); font-weight:600} .eqt .btn:disabled, .eqt .fld:disabled{opacity:.45; cursor:default} #mbox .btn.pri:disabled{opacity:.45}
+.eqt .chk{display:flex; gap:9px; cursor:pointer} .eqt .chk input{flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent)} .eqt .chk span{min-width:0; font-weight:600; font-size:13.5px}
+.eqt .hbtn.ico{display:inline-flex; align-items:center; justify-content:center; padding:0; width:36px; min-height:36px}
+.eqt select.fld{padding-right:28px} .eqt .eqe{background:var(--btn)} .eqt .eqv{background:var(--card)}
+.eqt .eqto{width:auto; max-width:190px}

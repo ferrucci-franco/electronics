@@ -1,9 +1,10 @@
-/* Window « Outil équations » (js/eqtool.js); colours and controls of style.css */
-.modal.eqt .mbox{width:min(1040px,100%); height:min(780px,100%); display:flex; flex-direction:column; overflow:hidden}
-.modal.eqt .mhead{flex:none; margin-bottom:2px} .eqsub{flex:none; margin:0 0 10px; font-size:13.5px}
+/* Window « Outil équations » (js/eqtool.js); colours and controls of style.css. The circuit simulator reads this
+   file too, with names of its own for the colours (its css/style.css) */
+.eqt #mbox{width:min(1040px,100%); height:min(780px,100%); display:flex; flex-direction:column; overflow:hidden}
+.eqt .mhead{flex:none; margin-bottom:2px} .eqsub{flex:none; margin:0 0 10px; font-size:13.5px}
 .eqw{flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:20px}
 .eql,.eqs{min-width:0; min-height:0; overflow-y:auto; padding:2px 4px 6px 2px} .eqs{padding-left:20px; border-left:1px solid var(--line)}
-.modal.eqt h3{margin:0; font-size:15.5px; font-weight:700} .eqs h3{min-height:36px; display:flex; align-items:center}
+.eqt #mbox h3{margin:0; font-size:15.5px; font-weight:700} .eqs h3{min-height:36px; display:flex; align-items:center}
 .eqh{display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-bottom:8px; min-height:36px} .eqh h3{flex:1 1 auto} .eqh .chk{align-items:center} .eqh .fld{width:auto; max-width:100%; text-overflow:ellipsis}
 .eqk{display:flex; align-items:center; gap:6px; flex:1 1 220px; min-width:0} .eqk .fld{flex:0 1 auto; min-width:0} #eqNm{flex:1 1 auto} .eqk .hbtn{flex:none} .eqk [hidden]{display:none} #eqLb.on{border-color:var(--accent); background:var(--accent-soft)}
 .eqlo{margin-bottom:8px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--soft); font-size:13.5px} .eqlo p{margin:0} .eqlh{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 12px}
@@ -19,14 +20,14 @@
 .eqt .ok{color:var(--ok)} .eqt .no{color:var(--err)}
 .eqm{margin-top:8px; padding:7px 11px; border-radius:9px; background:var(--soft); font-size:13.5px} .eqm.e{background:var(--err-bg); color:var(--err)} .eqm.w{background:var(--warn-bg); color:var(--warn)} .eqm.g{border:1px solid var(--line)} .eqm .btn{margin-left:6px; color:var(--fg)}
 .eqr{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; align-items:center; padding:10px 0; border-top:1px solid var(--line)} .eqr:first-child{border-top:0; padding-top:2px}
-.eqo{display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; min-width:0} .eqo output{font:700 17px/1.4 var(--mono); overflow-wrap:anywhere} .eqo output span{display:block}
+.eqo{display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; min-width:0} .eqo output{font:700 17px/1.4 var(--mono); overflow-wrap:anywhere} .eqo output span{display:block} .eqo small{margin-left:12px; font-weight:400; font-size:14px; color:var(--muted); white-space:nowrap}
 .eqo .fld{width:96px; font-family:var(--mono); font-size:14px; color:var(--tk-unit)} .eqt .fld.bad{border-color:var(--err); background:var(--err-bg)}
 .eqf{grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:13.5px; color:var(--muted)} .eqf .fld{width:110px; font-family:var(--mono)}
 .eqx{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px} .eqx .btn{text-align:left} #eqBs > .btn{margin-top:10px} #eqBs{margin-bottom:12px}
 .eqd{margin-top:12px; font-size:13.5px; color:var(--muted)} .eqd summary{cursor:pointer; min-height:28px; font-weight:600} .eqd ul{margin:4px 0; padding-left:20px} .eqd li{margin:4px 0} .eqd code{font-family:var(--mono); color:var(--fg)}
 @media (max-width:760px){
-  .modal.eqt{padding:0; align-items:stretch} .modal.eqt .mbox{height:100%; border-radius:0; padding:10px 14px max(14px,env(safe-area-inset-bottom)); overflow-y:auto; display:block}
-  .modal.eqt .mhead{position:sticky; top:-10px; z-index:2; margin:-10px -14px 2px; padding:10px 14px 4px; background:var(--panel)}   /* (always there to close; the top of the box is its padding) */
+  .modal.eqt, #bqModal.eqt{padding:0; align-items:stretch} .eqt #mbox{height:100%; border-radius:0; padding:10px 14px max(14px,env(safe-area-inset-bottom)); overflow-y:auto; display:block}
+  .eqt .mhead{position:sticky; top:-10px; z-index:2; margin:-10px -14px 2px; padding:10px 14px 4px; background:var(--panel)}   /* (always there to close; the top of the box is its padding) */
   .eqf .fld{width:140px}
   .eqw{grid-template-columns:minmax(0,1fr); gap:14px} .eql,.eqs{overflow:visible; padding:0} .eqs{border-left:0; border-top:1px solid var(--line); padding-top:8px}
   .eqi pre,.eqi textarea,.eqt .fld{font-size:16px} .eqi pre{min-height:140px} .eqv{max-width:112px; padding-inline:7px; font-size:12px}

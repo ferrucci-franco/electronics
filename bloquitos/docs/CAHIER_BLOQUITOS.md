@@ -1949,6 +1949,9 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   incógnita (`x = 20/200e-6`) también es un resultado; un número solo (`x = 5`) no. Ctrl+Z y Ctrl+Y tienen su propio
   historial, uno por hoja: el del navegador se pierde cuando la ventana se redibuja. Lo guardado antes se convierte al abrir
   (`clean` en `js/eqtool.js`): cada texto pasa a ser una hoja, con los valores que tomaba de Paramètres escritos en ella.
+  **También en el simulador de circuitos** (02/01/2027): abre estos mismos archivos (`js/ranges.js`, `expr.js`, `units.js`,
+  `eqsolve.js`, `eqtool.js`, `css/eqtool.css`); lo que cambia allá (ejemplos, valores de los componentes) entra por
+  `BQ.eqhost` (`circuit-simulator/js/eqhost.js`). Después de tocarlos, correr `circuit-simulator/tests/eqtool.test.js`.
 
 - **Lista de los parámetros donde se escribe un valor** (30/12/2026; Franco: «ahora hay que recordar el nombre del
   parámetro»; eligió sobre un mockup el botón en el campo, entre tres opciones). Cada campo que acepta un parámetro

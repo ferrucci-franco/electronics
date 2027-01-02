@@ -1532,12 +1532,13 @@
   app.tabIdx = 0;
   const EMPTY = '{"comps":[],"wires":[]}';
   // (paper: what is written for the report of that circuit, js/paper.js; it is no part of the circuit, so that it
-  // is in no link and no QR code)
+  // is in no link and no QR code; eq: the sheets of the equation tool, in the same way)
   function storeTabs() {
-    return LS.set('dcs.tabs', JSON.stringify({ active: app.tabIdx, tabs: app.tabs.map(t => Object.assign({ name: t.name, circuit: t.circuit }, t.paper ? { paper: t.paper } : null)) }));
+    return LS.set('dcs.tabs', JSON.stringify({ active: app.tabIdx, tabs: app.tabs.map(t => Object.assign({ name: t.name, circuit: t.circuit }, t.paper ? { paper: t.paper } : null, t.eq ? { eq: t.eq } : null)) }));
   }
   app.saveTabs = () => { const t = app.tabs[app.tabIdx]; if (t) t.circuit = snap(); return storeTabs(); };
   const paperOf = (p) => { const P = root.BQ && root.BQ.paper; return p && P ? P.clean(p) : undefined; };
+  const eqOf = (q) => { const T = root.BQ && root.BQ.eqtool; return q && T ? T.clean(q) : undefined; };
   function keepCurrent() {
     const t = app.tabs[app.tabIdx];
     if (t) {
@@ -1655,7 +1656,7 @@
     const t = app.tabs[k];
     let c = null;
     try { c = k === app.tabIdx ? app.circuit : JSON.parse(t.circuit || EMPTY); } catch (e) { /* ignore */ }
-    if (c && c.comps && (c.comps.length || (c.notes || []).length)) {
+    if (c && c.comps && (c.comps.length || (c.notes || []).length || t.eq)) {
       const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
       const ok = await app.ui.confirm(esc(app.tp('tab_close_confirm', { name: t.name })), { ok: app.tp('dlg_close'), danger: true });
       if (!ok || app.tabs[k] !== t) return;
@@ -1670,7 +1671,7 @@
   /** Several tabs closed at once (all but `keep`, or all of them: null); asked first when circuits would be lost. */
   app.closeTabs = async function (keep) {
     keepCurrent();
-    const full = (t) => { try { const c = JSON.parse(t.circuit || EMPTY); return !!(c.comps && (c.comps.length || (c.notes || []).length)); } catch (e) { return false; } };
+    const full = (t) => { try { const c = JSON.parse(t.circuit || EMPTY); return !!(c.comps && (c.comps.length || (c.notes || []).length || t.eq)); } catch (e) { return false; } };
     const kept = keep == null ? null : app.tabs[keep], n = app.tabs.filter((t) => t !== kept && full(t)).length;
     if (app.tabs.length === (kept ? 1 : 0)) return;
     if (n && !(await app.ui.confirm(app.tp('tab_close_n', { n }), { ok: app.tp('dlg_close'), danger: true }))) return;
@@ -1683,7 +1684,7 @@
   app.clearAll = async function () {
     keepCurrent();
     const n = app.tabs.length;
-    if (n === 1 && !app.circuit.comps.length && !(app.circuit.notes || []).length && !app.tabs[0].paper) { app.toast(app.tp('clear_none')); return; }
+    if (n === 1 && !app.circuit.comps.length && !(app.circuit.notes || []).length && !app.tabs[0].paper && !app.tabs[0].eq) { app.toast(app.tp('clear_none')); return; }
     if (!(await app.ui.confirm(app.tp(n > 1 ? 'clear_n' : 'clear_1', { n }), { ok: app.tp('clear'), danger: true }))) return;
     app.tabs = [{ name: app.tp('tab_name', { n: 1 }), circuit: EMPTY }];
     showTab(0);
@@ -1693,7 +1694,9 @@
   app.dupTab = function (k) {
     keepCurrent();
     const t = app.tabs[k];
-    if (t) app.newTab(JSON.parse(t.circuit || EMPTY), app.tp('tab_copy', { name: t.name }).slice(0, 40));
+    if (!t) return;
+    app.newTab(JSON.parse(t.circuit || EMPTY), app.tp('tab_copy', { name: t.name }).slice(0, 40));
+    if (t.eq) { app.tabs[app.tabIdx].eq = eqOf(t.eq); storeTabs(); }
   };
   app.renameTab = function (k, name) {
     if (!app.tabs[k] || !name) return;
@@ -1983,16 +1986,16 @@
   };
   app.saveFile = function () {
     const tab = app.tabs[app.tabIdx], paper = tab && tab.paper && (tab.paper.html || tab.paper.title || tab.paper.names) ? { paper: tab.paper } : null;
-    const data = JSON.stringify(Object.assign({ app: 'circuit-simulator', version: 1, circuit: app.circuit }, paper), null, 1);
+    const data = JSON.stringify(Object.assign({ app: 'circuit-simulator', version: 1, circuit: app.circuit }, paper, tab && tab.eq ? { eq: tab.eq } : null), null, 1);
     app.deliver(new File([data], app.fileName('json'), { type: 'application/json' }));
   };
   app.openFile = function (file) {
     const rd = new FileReader();
     rd.onload = () => {
-      // (what was written for the report, in a file of this app)
-      let paper;
-      try { paper = paperOf(JSON.parse(rd.result).paper); } catch (e) { /* a text for the reader */ }
-      const withPaper = () => { const t = app.tabs[app.tabIdx]; if (paper && t && !t.paper) { t.paper = paper; storeTabs(); } };
+      // (what was written for the report and in the equation tool, in a file of this app)
+      let paper, eq;
+      try { const o = JSON.parse(rd.result); paper = paperOf(o.paper); eq = eqOf(o.eq); } catch (e) { /* a text for the reader */ }
+      const withPaper = () => { const t = app.tabs[app.tabIdx]; if (!t) return; if (paper && !t.paper) t.paper = paper; if (eq && !t.eq) t.eq = eq; if (paper || eq) storeTabs(); };
       const name = String(file.name || '').replace(/\.(json|txt|md)$/i, '').slice(0, 40);
       // (a file the app did not write — an assistant's, one written by hand — is read by reader.js: js/ai.js)
       if (app.openText) return void app.openText(String(rd.result), name).then((ok) => { if (!ok) app.toast(app.t('load_err')); else withPaper(); }, () => app.toast(app.t('load_err')));
@@ -2038,7 +2041,7 @@
     try {
       const o = JSON.parse(LS.get('dcs.tabs') || 'null');
       if (o && Array.isArray(o.tabs)) {
-        app.tabs = o.tabs.filter(t => t && typeof t.circuit === 'string').map(t => ({ name: String(t.name || '').slice(0, 40) || '?', circuit: t.circuit, paper: paperOf(t.paper) }));
+        app.tabs = o.tabs.filter(t => t && typeof t.circuit === 'string').map(t => ({ name: String(t.name || '').slice(0, 40) || '?', circuit: t.circuit, paper: paperOf(t.paper), eq: eqOf(t.eq) }));
         active = Math.max(0, Math.min(app.tabs.length - 1, +o.active || 0));
       }
     } catch (e) { app.tabs = []; }
