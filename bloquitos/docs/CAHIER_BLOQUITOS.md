@@ -2189,7 +2189,7 @@ gráficas, entre «Agrandar» y la cruz. Las propiedades se quedan con el esquem
   un solo historial. Mientras está abierta, `BQ.plots` y `BQ.cursors` de la app **son** los de la otra ventana: quien llama a
   `BQ.plots.render()` no se entera. No guardar `BQ.plots` en una constante.
 - El zoom, los cursores y las trayectorias agregadas van y vuelven (`plots.handover`, `plots.take`).
-- Vuelven al cerrar la ventana, con «Traer de vuelta» (allá o en la tira bajo el esquema) y con los botones de disposición.
+- Vuelven al cerrar la ventana, con «Traer de vuelta» (allá o en la etiqueta que flota abajo a la izquierda del esquema; la tira de todo el ancho, de la primera versión, «ocupa mucho», Franco) y con los botones de disposición.
 - Recargar cualquiera de las dos las vuelve a unir; cerrar la app cierra la ventana. Si se publicó otra versión entre tanto, la
   ventana no se abre y la app muestra su aviso de versión nueva.
 - La animación usa la imagen de la ventana que esté a la vista (`frame` en `plots.js`): una ventana tapada no tiene imágenes.
