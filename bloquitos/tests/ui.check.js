@@ -1222,6 +1222,29 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     ok('phone: with the plots open, a tap on a block keeps the plots', a.tab === 'plots' && a.sheet === 'half' && a.sel === 'x' && a.set === true, a);
     await p.tap('#sheetCtl [data-act=sheetdown]'); await p.waitForTimeout(300); { const q = await pos('v'); await p.touchscreen.tap(...q); await p.waitForTimeout(80); await p.touchscreen.tap(...q); await p.waitForTimeout(400); } a = await st();
     ok('phone: a double tap opens the settings too', a.sheet === 'half' && a.tab === 'bloc' && a.sel === 'v' && errs.length === 0, [a, errs]);
+    // the bar of the plots: one line for the view, the cursors and the animation, in the three languages
+    {
+      const bad = [], was = await p.evaluate(() => [BQ.app.S.tab, BQ.lang]);
+      for (const w of [430, 393, 390, 375, 360, 320]) { await p.setViewportSize({ width: w, height: 700 }); for (const l of ['fr', 'en', 'es']) { await p.evaluate((l) => { document.querySelector('[data-lang=' + l + ']').click(); BQ.app.S.tab = 'plots'; BQ.app.refresh(); BQ.plots.resize(); }, l); await p.waitForTimeout(150);
+        const r = await p.evaluate(() => { const R = ['#pTabs', '#curBtn', '.animck'].map((q) => document.querySelector(q).getBoundingClientRect()), mid = (e) => e.top + e.height / 2; return { line: R.every((e) => e.width > 0 && Math.abs(mid(e) - mid(R[0])) < 4), apart: R[0].right <= R[1].left && R[1].right <= R[2].left, room: Math.round(innerWidth - R[2].right) }; });
+        if (!r.line || !r.apart || r.room < 5) bad.push([w, l, r]); } }
+      ok('phone: « Animation » is on the line of « Temps / Plan de phase » and « Curseurs », from 320 to 430 px', !bad.length, bad);
+      await p.setViewportSize({ width: 390, height: 700 }); await p.evaluate(([tab, l]) => { document.querySelector('[data-lang=' + l + ']').click(); BQ.app.S.tab = tab; BQ.app.refresh(); }, was); await p.waitForTimeout(200);
+    }
+    // the heights of the sheet: the last one takes the whole screen, over the header
+    {
+      const g = () => p.evaluate(() => { const r = document.getElementById('panel').getBoundingClientRect(), h = document.querySelector('.hdr'), [dn, up] = document.querySelectorAll('#sheetCtl button'), q = dn.getBoundingClientRect(); return { s: BQ.app.S.sheet, top: r.top, bottom: r.bottom, vh: innerHeight, hdr: getComputedStyle(h).visibility, dn: dn.disabled, up: up.disabled, seen: dn.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)) }; });
+      const press = async (w) => { await p.tap('#sheetCtl [data-act=sheet' + w + ']'); await p.waitForTimeout(300); return g(); };
+      const cdp = await cz.newCDPSession(p), T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      const drag = async (y1) => { const r = await p.evaluate(() => { const q = document.getElementById('grab').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }); await T('touchStart', r[0], r[1]); for (let k = 1; k <= 10; k++) { await T('touchMove', r[0], r[1] + (y1 - r[1]) * k / 10); await p.waitForTimeout(20); } await T('touchEnd'); await p.waitForTimeout(300); return g(); };
+      const f = await press('up'), x = await press('up');
+      ok('phone: the arrow goes up to the header, then to the top of the screen, the header put away', f.s === 'full' && f.top > 40 && !f.up && f.hdr === 'visible' && x.s === 'max' && x.top === 0 && x.bottom === x.vh && x.hdr === 'hidden' && x.up && !x.dn && x.seen, [f, x]);
+      const d = await press('down'); ok('phone: and back down, the header is there again', d.s === 'full' && d.top === f.top && d.hdr === 'visible', d);
+      await press('down'); const u = await drag(4), w = await drag(690), v = await drag(f.top + 20);
+      ok('phone: one long drag of the bar goes to the top, one to the bottom; let go under the header, it stops there', u.s === 'max' && w.s === 'min' && v.s === 'full', [u, w, v]);
+      const k = await drag(f.top - 15); await p.tap('#grab'); await p.waitForTimeout(300); const z = await g();
+      ok('phone: a short drag goes one height up, and a tap on the bar brings the header back', k.s === 'max' && z.s === 'full' && errs.length === 0, [k, z, errs]);
+    }
     await cz.close();
   }
   // ---- the examples by topic
@@ -1842,7 +1865,7 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
     await ev(() => BQ.app.closeModal());
     // share by link: the button copies, the link is not shown; where the browser refuses, it appears, selected
     const shareSt = () => ev(() => { const b = document.querySelector('#shareUrl'), w = document.querySelector('#mbox'); return { shown: b.offsetHeight > 0, link: b.value, sel: document.activeElement === b && b.selectionEnd - b.selectionStart === b.value.length, text: w.innerText, qr: !!w.querySelector('.qr svg'), white: w.querySelectorAll('.qr').length, toast: document.querySelector('#toast').textContent }; });
-    await ev(() => BQ.app.action('share')); await pg.waitForFunction(() => document.querySelector('#qr').childElementCount, null, { timeout: 5000 }).catch(() => {});
+    await ev(() => BQ.app.action('share')); await pg.waitForFunction(() => (document.querySelector('#qr') || {}).childElementCount, null, { timeout: 5000 }).catch(() => {});
     const sh0 = await shareSt(); await pg.click('#mbox [data-act=copylink]'); await wait(100); const sh1 = await shareSt();
     ok('share: no text of the link, no count of characters; the QR code, and the button that copies', !sh0.shown && !/http|characters/.test(sh0.text) && sh0.qr && !sh1.shown && sh1.toast === 'Copied' && /#m=/.test(sh1.link) && await ev(() => window._clip) === sh1.link, [sh0, sh1]);
     await ev(() => { window._wt = navigator.clipboard.writeText; window._ec = document.execCommand; navigator.clipboard.writeText = async () => { throw new Error('no'); }; document.execCommand = () => false; });
@@ -2902,7 +2925,11 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
   ok('« larger » brings it back', (await sheet()).st === 'half' && (await sheet()).body);
   await pg.click('#sheetCtl [data-act=sheetup]'); await wait(300);
   SH = await sheet();
-  ok('« larger » again: the whole screen; it cannot go higher', SH.st === 'full' && !SH.up && SH.dn && SH.ph > 600, SH);
+  ok('« larger » again: up to the header', SH.st === 'full' && SH.up && SH.dn && SH.ph > 600 && SH.ph < 720, SH);
+  await pg.click('#sheetCtl [data-act=sheetup]'); await wait(300);
+  SH = await sheet();
+  ok('« larger » once more: the whole screen; it cannot go higher', SH.st === 'max' && !SH.up && SH.dn && SH.ph === 760, SH);
+  await pg.click('#sheetCtl [data-act=sheetdown]');
   await pg.click('#sheetCtl [data-act=sheetdown]'); await pg.click('#sheetCtl [data-act=sheetdown]'); await wait(300);
   await pg.click('#tabs [data-tab=params]'); await wait(300);
   ok('put away, a tab opens it again on that tab', await ev(() => BQ.app.S.sheet === 'half' && BQ.app.S.tab === 'params'));

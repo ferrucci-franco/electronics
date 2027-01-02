@@ -2252,3 +2252,15 @@ automático, no se avisa cuál se utilizó».
 - **Método usado**: línea en la pestaña Simulación, bajo la elección del método (`panel.methodUsed`), y en el informe PDF: Dormand–Prince,
   Radau IIA, los dos con sus pasos, o ninguno si no hay estados. En un barrido, el de la simulación elegida.
 - Pruebas: `tests/simrun.test.js` y `tests/ui.check.js`, parte 8.
+
+## El panel del teléfono, hasta arriba de todo (1/1/2027)
+
+Franco, con una captura del iPhone: «¿por qué no se maximiza hasta arriba de todo? En iPhone sería muy útil para tener más espacio».
+
+- La hoja tiene cuatro alturas: barra sola, media, hasta el encabezado y **pantalla completa** (`S.sheet = 'max'`), que oculta el
+  encabezado y las pestañas de los esquemas. Con `env(safe-area-inset-top)`, para la isla cuando la app está en la pantalla de inicio.
+- Se llega con ⌃ o arrastrando la barra; un arrastre largo va de una punta a la otra (la altura más cercana al dedo). Para volver:
+  ⌄, resaltado en azul, arrastrar hacia abajo, o un toque en la barra.
+- «Animación» va en la línea de «Tiempo / Plano de fase» y «Cursores» (Franco: «ocupa una línea muy preciosa para el espacio de un
+  iPhone»): los tres, más apretados por debajo de 430 px, entran desde 360 px en los tres idiomas; más angosto, quedan los signos.
+- Pruebas: `tests/ui.check.js` («the heights of the sheet») y `tests/layout.check.js` («sheet: whole screen»). Sin probar en Safari real.

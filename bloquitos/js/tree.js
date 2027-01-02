@@ -113,7 +113,7 @@
   function goTo(p) {
     const A = app(), s = S(), ids = split(p), [id, k] = (ids.pop() || '').split(':');
     BQ.editor.cancel();
-    if (s.sheet === 'full') s.sheet = 'half';                     // (a phone: the diagram is there to be seen)
+    if (s.sheet === 'full' || s.sheet === 'max') s.sheet = 'half';                     // (a phone: the diagram is there to be seen)
     A.go(ids);
     if (!id) { A.select(null); return; }
     const b = A.block(id);
