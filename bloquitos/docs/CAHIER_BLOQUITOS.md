@@ -1943,7 +1943,8 @@ Franco pidió 16 cambios y, una vez publicados, otras tandas la misma noche **[F
   pestaña… una pestaña puede tener varias… los parámetros no se mezclan entre pestañas… los ejemplos viven en un
   mundo aparte, el usuario puede modificarlos, pero nada se guarda». Un solo desplegable: las hojas de la pestaña,
   «+ Nueva hoja» y los ejemplos. La primera hoja lleva el nombre de la pestaña, las otras «(2)», «(3)»…; un lápiz
-  renombra y una papelera borra (con «Deshacer»). Se guardan en `model.eq = { sheets: [{ no, name, text, start, unit,
+  renombra y una papelera borra (con «Deshacer»; el cartel se va solo a los 8 s o al escribir, y Ctrl+Z
+  recupera la hoja mientras la ventana esté abierta). Se guardan en `model.eq = { sheets: [{ no, name, text, start, unit,
   units }], at }`, también en el archivo y en el enlace, fuera de «deshacer»; si el QR del informe queda demasiado
   grande, va sin ellas. **«Cargar parámetros»** muestra los de la pestaña con casillas, ninguna marcada, y escribe los
   marcados como líneas de la hoja: un número como está escrito, una fórmula como su valor con la fórmula de comentario.

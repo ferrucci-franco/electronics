@@ -136,7 +136,7 @@
 
   // ---- the window
   // S: the sheet on show, one of `sheets` (ex < 0), or the copy of an example, which nothing saves
-  let sheets = [], cur = 0, ex = -1, gone = null, load = null, box = null, S = null, M = null, R = null, D = [], all = false, note = null, timer = 0;
+  let sheets = [], cur = 0, ex = -1, gone = [], said = 0, load = null, box = null, S = null, M = null, R = null, D = [], all = false, note = null, timer = 0;
   const el = (id) => document.getElementById(id), us = (u) => (u ? ' ' + u : ''), app = () => BQ.app;
   const solve = () => { R = Q.run(Object.assign({}, S, { params: '', all, start: names(S.start, (s) => s.replace(',', '.')) })); };
   function keep() {
@@ -224,7 +224,7 @@
     el('eqBs').innerHTML = h;
   }
   function open() {
-    M = H() ? H().model() : app().S.root; const q = clean(M.eq, M.params); sheets = q ? q.sheets : [fresh()]; cur = q ? q.at : 0; S = sheets[cur]; ex = -1; gone = null; load = null; all = false; note = null; R = null;
+    M = H() ? H().model() : app().S.root; const q = clean(M.eq, M.params); sheets = q ? q.sheets : [fresh()]; cur = q ? q.at : 0; S = sheets[cur]; ex = -1; gone = []; hush(); load = null; all = false; note = null; R = null;
     const c = (x) => `<code>${esc(x)}</code>`, how = H() ? H().how : ['q = 12 [L/min]', 'V = q*t', 'T > 0', '0.5 < v < 2 [m/s]'];
     app().modal(`<div class="mhead"><h2>${esc(t('title'))}</h2><button class="hbtn ico" data-act="closemodal" aria-label="${esc(t('close'))}">✕</button></div>
       <p class="muted eqsub">${esc(t('sub'))}</p>
@@ -243,12 +243,14 @@
   /** The text is now s (kind: of typing, or '' for a new step, then: what goes on with it). What is typed in one go is one step, line by line. */
   function record(s, kind, then) {
     const h = hist(), now = Date.now(), caret = el('eqTx').selectionStart; if (s === h.t) { h.a = caret; return; }
-    if (!kind || kind !== h.k || now - h.at > 1000) { h.u.push({ t: h.t, a: h.a }); if (h.u.length > 300) h.u.shift(); }
+    if (!kind || kind !== h.k || now - h.at > 1000) { h.u.push({ t: h.t, a: h.a, at: now }); if (h.u.length > 300) h.u.shift(); }
     h.r = []; h.t = s; h.a = caret; h.k = kind || then || ''; h.at = now;
   }
   function step(back) {
-    const h = hist(), q = (back ? h.u : h.r).pop(); if (!q) return;
-    (back ? h.r : h.u).push({ t: h.t, a: h.a }); h.t = S.text = q.t; h.a = q.a; h.k = '';
+    const h = hist(), top = h.u[h.u.length - 1], g = gone[gone.length - 1];
+    if (back && g && (!top || top.at <= g.at)) { restore(); return; }     // (the last thing done was to delete a sheet)
+    const q = (back ? h.u : h.r).pop(); if (!q) return;
+    (back ? h.r : h.u).push({ t: h.t, a: h.a, at: q.at }); h.t = S.text = q.t; h.a = q.a; h.k = '';
     const f = el('eqTx'); f.value = q.t; f.setSelectionRange(q.a, q.a); all = false; note = null; paint(); later();
   }
   function setText(s) { hist(); S.text = s; el('eqTx').value = s; record(s, ''); all = false; }
@@ -258,7 +260,7 @@
   const tab = () => M.name || BQ.t('untitled');
   /** The first sheet has the name of its tab, until it is given one of its own. */
   const nameOf = (s) => s.name || tab() + (s.no > 1 ? ` (${s.no})` : '');
-  function on(s, i) { S = s; ex = i; load = null; gone = null; note = null; setText(S.text); el('eqOn').checked = S.units; show(); }
+  function on(s, i) { S = s; ex = i; load = null; hush(); note = null; setText(S.text); el('eqOn').checked = S.units; show(); }
   const go = (i) => { if (sheets[i]) { cur = i; on(sheets[i], -1); } };
   function add() {
     let i = sheets.findIndex((s) => !s.text.trim() && !s.name);      // (an empty one is there already)
@@ -266,12 +268,20 @@
     go(i); el('eqTx').focus();
   }
   function example(i) { const x = EXS()[i]; on(Object.assign(fresh(), { text: exText(x), start: Object.assign({}, x.start), unit: Object.assign({}, x.unit) }), i); }
+  // (« Sheet deleted » goes by itself, or as soon as one writes; Ctrl+Z brings the sheet back all the same while the window is open)
+  function hush() { clearTimeout(said); said = 0; }
+  function quiet() {
+    if (!el('eqTx')) { hush(); return; }
+    if (el('eqNo').contains(document.activeElement) || (matchMedia('(hover:hover)').matches && el('eqNo').matches(':hover'))) { said = setTimeout(quiet, 2000); return; }
+    hush(); lists();
+  }
   function remove() {
     const i = cur, s = sheets[i]; sheets.splice(i, 1); if (!sheets.some((k) => k.text.trim() || k.name)) sheets = [fresh()];
-    go(Math.min(i, sheets.length - 1)); gone = { s, i }; show();
+    go(Math.min(i, sheets.length - 1)); gone.push({ s, i, at: Date.now() }); said = setTimeout(quiet, 8000); show();
+    if (matchMedia('(pointer:fine)').matches) el('eqTx').focus();
   }
   function restore() {
-    const g = gone; if (!g) return;
+    const g = gone.pop(); if (!g) return;
     if (sheets.length === 1 && !sheets[0].text.trim() && !sheets[0].name) sheets = [];
     if (sheets.some((s) => s.no === g.s.no)) { let no = 1; while (sheets.some((s) => s.no === no)) no++; g.s.no = no; }
     const i = Math.min(g.i, sheets.length); sheets.splice(i, 0, g.s); go(i);
@@ -283,7 +293,7 @@
     sel.hidden = true; sel.after(f); f.focus(); f.select();
     let over = false;     // (taken out, it loses the focus: that is not a second answer)
     const done = (yes) => { if (over) return; over = true; const v = f.value.trim(); f.remove(); sel.hidden = false; if (yes && v !== nameOf(s)) { if (v) s.name = v; else delete s.name; } if (el('eqTx')) show(); };
-renamed = (yes) => { done(yes); sel.focus(); };
+    renamed = (yes) => { done(yes); sel.focus(); };
     f.addEventListener('blur', () => done(true));
   }
   function lists() {
@@ -292,7 +302,7 @@ renamed = (yes) => { done(yes); sel.focus(); };
     if (s.dataset.h !== h) { s.dataset.h = h; s.innerHTML = h; }
     s.value = own ? 's' + cur : 'e' + ex;
     box.querySelector('[data-ern]').hidden = !own; box.querySelector('[data-edl]').hidden = !own || (sheets.length === 1 && !S.text.trim() && !S.name);
-    const n = gone ? msg(`<span>${esc(t('gone', nameOf(gone.s)))}</span> <button class="btn sm" data-eb="1">${esc(t('undo'))}</button>`, 'g') : ''; if (el('eqNo').innerHTML !== n) el('eqNo').innerHTML = n;
+    const g = said ? gone[gone.length - 1] : null, n = g ? msg(`<span>${esc(t('gone', nameOf(g.s)))}</span> <button class="btn sm" data-eb="1">${esc(t('undo'))}</button>`, 'g') : ''; if (el('eqNo').innerHTML !== n) el('eqNo').innerHTML = n;
     loader();
   }
 
@@ -360,7 +370,7 @@ renamed = (yes) => { done(yes); sel.focus(); };
     });
     document.addEventListener('input', (e) => {
       if (!here(e)) return; const d = e.target.dataset;
-      if (e.target.id === 'eqTx') { hist(); S.text = e.target.value; record(S.text, /^(insertText|insertCompositionText|deleteContentBackward|deleteContentForward)$/.test(e.inputType) ? e.inputType : '', e.inputType === 'insertLineBreak' ? 'insertText' : ''); all = false; note = null; paint(); later(); }
+      if (e.target.id === 'eqTx') { hist(); S.text = e.target.value; if (said) { hush(); lists(); } record(S.text, /^(insertText|insertCompositionText|deleteContentBackward|deleteContentForward)$/.test(e.inputType) ? e.inputType : '', e.inputType === 'insertLineBreak' ? 'insertText' : ''); all = false; note = null; paint(); later(); }
       else if (d.es) { S.start[d.es] = e.target.value; all = false; later(); }
       else if (d.eu) { const v = e.target.value.trim(); if (v) S.unit[d.eu] = v; else delete S.unit[d.eu]; later(); }
       else if (d.ec) e.target.classList.remove('bad');
@@ -374,7 +384,7 @@ renamed = (yes) => { done(yes); sel.focus(); };
       else if (d.elp) { const n = load.P[+d.elp].n; if (e.target.checked) load.on.add(n); else load.on.delete(n); loader(); }
       else if (e.target.id === 'eqEx' && e.target.value !== '') { const v = e.target.value; flush(); if (v === 'new') add(); else if (v[0] === 's') go(+v.slice(1)); else example(+v.slice(1)); }
     });
-    document.addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (e.target.id !== 'eqTx' || !(e.ctrlKey || e.metaKey) || e.altKey || (k !== 'z' && k !== 'y')) return; e.preventDefault(); step(k === 'z' && !e.shiftKey); }, true);   // (caught on the way in: the window of the simulator keeps its keys to itself)
+    document.addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (!(e.ctrlKey || e.metaKey) || e.altKey || (k !== 'z' && k !== 'y') || !el('eqTx') || !here(e) && e.target !== document.body || (e.target.id !== 'eqTx' && e.target.closest('input, textarea'))) return; e.preventDefault(); step(k === 'z' && !e.shiftKey); }, true);   // (caught on the way in: the window of the simulator keeps its keys to itself)
     document.addEventListener('beforeinput', (e) => { if (e.target.id === 'eqTx' && /^history/.test(e.inputType)) { e.preventDefault(); step(e.inputType === 'historyUndo'); } });     // (from the menu of the browser)
     // (caught before the app, for which Escape closes the window)
     document.addEventListener('keydown', (e) => { if (e.target.id !== 'eqNm') return; e.stopImmediatePropagation(); if (e.key === 'Enter' && !e.isComposing) renamed(true); else if (e.key === 'Escape') { e.preventDefault(); renamed(false); } }, true);
