@@ -286,7 +286,7 @@
     let cls = '', txt = t('st_ok');
     if (!run) return;
     const res = run.res, says = A.simSays();
-    svg.classList.toggle('old', !!says);                                // (the values written on the diagram are those of the curves)
+    svg.classList.toggle('old', !!says && says.kind !== 'part');                                // (the values written on the diagram are those of the curves)
     if (run.wait && !says) return;                                      // (a simulation that has just begun: nothing is said yet)
     if (run.errors.length) { const e = run.errors[0]; cls = 'err'; txt = (run.errors.length > 1 ? t('st_errors', run.errors.length) + ' · ' : '') + A.errText(e); }
     else if (res && res.error) { cls = 'err'; txt = t('err_run_' + res.error.code, BQ.fmt(res.error.t, 3)); }

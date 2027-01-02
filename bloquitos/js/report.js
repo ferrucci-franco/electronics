@@ -336,6 +336,7 @@
     const errs = run.errors.map((e) => (e.block && A.block(e.block) ? BQ.panel.blockLabel(A.block(e.block)) + ' : ' : '') + A.errText(e)).concat(res && res.error ? [t('err_run_' + res.error.code, BQ.fmt(res.error.t, 4))] : res && res.stopped && res.stopped.why ? [t('st_resets_by', BQ.fmt(res.stopped.t, 4), A.stopName(res.stopped))] : []);
     const doubts = res && !run.errors.length ? res.warnings.map((w) => A.warnText(w)) : [];
     if (errs.length || !ok) add({ html: `<div class="rp-err"><b>${esc(t(ok ? 'rp_stopped' : 'rp_nores'))}</b>${errs.slice(0, 5).map((e) => `<br>${esc(e)}`).join('')}</div>` });
+    if (run.part) add({ html: `<div class="rp-err"><b>${esc(t('rp_part'))}</b><br>${esc(A.partText())}</div>` });
     if (doubts.length) add({ html: `<div class="rp-err">${doubts.slice(0, 5).map(esc).join('<br>')}</div>` });
     params(run).forEach(add);
     if (m.blocks.length) {

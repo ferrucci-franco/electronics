@@ -1077,9 +1077,20 @@
       for (let i = 0; i < n; i++) out[i] = x[i] + b * k1[i] + cc * (xn[i] - x[i]) + d * k7[i];      // (written so that what does not move keeps its last digit)
     };
 
+    // what has been computed since the last time it was asked, as the result will show it (the points of the curves, every dtOut)
+    let kPart = 0, iPart = 0, evPart = 0;
+    const part = () => {
+      const T = res.t, tol = 4e-12 * tEnd, at = [], top = T[T.length - 1] - 2 * tol;      // (not the last instant: something may still happen in it)
+      for (; kPart <= nOut && kPart * dtOut < top; kPart++) {
+        const tk = kPart * dtOut; while (T[iPart] < tk - tol) iPart++;
+        if (T[iPart] <= tk + tol) { while (T[iPart + 1] <= tk + tol) iPart++; at.push([iPart, 0, tk]); } else at.push([iPart - 1, (tk - T[iPart - 1]) / (T[iPart] - T[iPart - 1]), tk]);
+      }
+      const ev = res.events.slice(evPart); evPart = res.events.length;
+      return { t: Float64Array.from(at, (q) => q[2]), Y: res.Y.map((a) => Float64Array.from(at, ([j, w]) => (w ? a[j] + w * (a[j + 1] - a[j]) : a[j]))), events: ev, warnings: res.warnings.slice(), stats: Object.assign({}, res.stats), dt: dtOut, xEnd: Float64Array.from(x), dEnd: c.d.slice(), tEndReached: t };
+    };
     let nTick = 0;
     while (t < tEnd * (1 - 1e-14)) {
-      if (o.tick && (++nTick & 7) === 0 && o.tick(t)) { res.cut = true; return res; }      // (whoever asked for the run gives it up: js/simrun.js)
+      if (o.tick && (++nTick & 7) === 0 && o.tick(t, part)) { res.cut = true; return res; }      // (whoever asked for the run gives it up: js/simrun.js)
       if (c.halt != null) { res.stopped = { t, block: c.halt }; break; }       // a « Stop » block has seen its condition: the run ends here
       if (res.stats.steps > 4e6 || res.stats.rejected > 4e6) { fail('toomany', t); break; }
       // (half a million attempts for less than a thousandth of what is left: a signal held on a threshold by what it switches, in steps of 10⁻⁸ s.

@@ -90,6 +90,8 @@
     : '<button data-dockpos="max"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19.500 4.500l-6 6M4.500 19.500l6-6"/></svg></button><button data-plotwin="open" data-tt="pw_open_tip"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 5H4.500v14.500H19V14M13.500 4.500h6V10.500M19.500 4.500l-8 8"/></svg><span class="pwl" data-t="pw_open"></span></button><button data-dockpos="off"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>';
   plots.init = () => {
     host = $('#plots');
+    host.addEventListener('pointerdown', () => { held = true; });
+    for (const ev of ['pointerup', 'pointercancel', 'blur']) root.addEventListener(ev, () => { held = false; }, true);
     host.innerHTML = `<div class="pbar"><div class="seg sm" id="pTabs"></div><div class="pchips" id="pChips"></div><button class="chip curbtn" id="curBtn" data-tt="cur_tip" hidden><b class="ab" aria-hidden="true">A|B</b><span class="lg" data-t="cur_btn"></span></button><label class="animck" data-tt="pl_anim_tip"><input type="checkbox" id="plOn"><span class="lg" data-t="pl_anim"></span><span class="sm" aria-hidden="true">▶</span></label><div class="dockctl" id="dockCtl">${DOCK}</div></div>
       <div class="simbar" id="simBar" role="status" hidden></div>
       <div class="pviews">
@@ -298,7 +300,7 @@
       if (!hl) { hl = document.createElement('div'); hl.id = 'plHl'; hl.className = 'plhl'; $('#player').appendChild(hl); }
       const key = run.sw.vs.join(',') + '|' + run.sw.key + '|' + BQ.lang;
       if (hl.dataset.key !== key) { hl.dataset.key = key; hl.innerHTML = BQ.panel.hlSlider(run, 'hl-player', false); }
-      else { const i = hl.querySelector('input'); if (document.activeElement !== i) i.value = s.hi || 0; hl.querySelector('.hlv').innerHTML = D.nameHTML(run.sw.key) + ' = ' + esc(BQ.fmt(run.sw.vs[s.hi || 0]) + ' ' + (run.sw.L.unitSrc || '')); }
+      else { const i = hl.querySelector('input'); if (document.activeElement !== i) i.value = hiOf(run); hl.querySelector('.hlv').innerHTML = D.nameHTML(run.sw.key) + ' = ' + esc(BQ.fmt(run.sw.vs[hiOf(run)]) + ' ' + (run.sw.L.unitSrc || '')); }
     } else if (hl) hl.remove();
   }
 
@@ -306,7 +308,14 @@
   // Drawing
   // ---------------------------------------------------------------------------------------------------
   const visible = () => host && host.offsetParent !== null && host.clientWidth > 40 && host.clientHeight > 40;
+  /** The curve of a sweep that is brought out */
+  const hiOf = (run) => run.hi || 0;
+  let all = false, held = false;
+  /** More of the curves of a simulation under way: they alone are drawn again, and not while the reader holds something */
+  plots.cost = 0;
+  plots.live = () => { if (!host || raf || held) return; raf = requestAnimationFrame(() => { raf = 0; drawNow(); }); };
   plots.render = (force) => {
+    all = true;
     if (!host) return;
     if (force) drawn.force = true;
     if (raf) return;
@@ -405,9 +414,11 @@
   }
   const thin = (X, Y, step) => { const x = [], y = []; for (let i = 0; i < X.length; i += step) { x.push(X[i]); y.push(Y[i]); } return { x, y }; };
 
-  function drawNow() {
+  function drawNow() { const t0 = performance.now(); drawAll(); plots.cost = performance.now() - t0; }
+  function drawAll() {
     const A = app(), s = S(), run = A.shown(), tb = tab();
-    renderBars(run);
+    if (all || drawn.live !== !!(run && run.live)) renderBars(run); else renderPlayer();
+    all = false; drawn.live = !!(run && run.live);
     drawn.cur = null;
     if (!visible()) { drawn.force = true; return; }
     const ok = !!(run && run.res && run.sys);
@@ -417,7 +428,7 @@
     const note = $('#pNote');
     note.hidden = ok;
     if (!ok) { note.innerHTML = `<div>${esc(t(A.run && A.run.wait ? 'sj_empty' : 'pl_nothing'))}</div>`; BQ.cursors.sync(); return; }
-    host.classList.toggle('stale', A.run !== run && !(A.run.wait && !A.simSays()));      // (not for the blink of a simulation that ends at once)
+    host.classList.toggle('stale', A.run !== run && !run.live && !(A.run.wait && !A.simSays()));      // (not for the blink of a simulation that ends at once)
     const th = theme();
     if (tb === 'time') drawTime(run, th);
     else drawPhase(run, th);
@@ -437,7 +448,7 @@
     const row = groups.length > 1 && host.clientWidth >= 330 * groups.length && $('#pvTime').parentNode.clientHeight / groups.length < 165;
     drawn.ng = groups.length + (row ? 'r' : '');
     $('#pvTime').classList.toggle('side', row);
-    const runs = run.runs ? run.runs.filter((r) => r.res) : null, hi = run.runs ? run.runs[s.hi || 0] : null, one = list.length === 1;
+    const runs = run.runs ? run.runs.filter((r) => r.res) : null, hi = run.runs ? run.runs[hiOf(run)] : null, one = list.length === 1;
     // sampled signals are drawn as stairs; with « n° d'échantillon k » the axis reads k = t / Ts
     const disc = new Map(run.sys.signals.map((z) => [z.idx, !!z.disc])), km = !!(s.model.sim.xk && run.sys.sampled), kx = km ? 1 / run.sys.Ts : 1;
     const xMemo = new Map(), X = (T) => { if (kx === 1) return T; if (!xMemo.has(T)) xMemo.set(T, Float64Array.from(T, (v) => Math.round(v * kx * 1e9) / 1e9)); return xMemo.get(T); };
@@ -463,8 +474,8 @@
           });
         }
         const res = app().view(run.res, true), Y = res.Y[q.idx]; ext(Y, out);
-        const name = runs && one ? nm + ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : nm;
-        data.push({ ...grp, meta: q.key, visible: vis, x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(s.hi || 0, run.runs.length, dark) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
+        const name = runs && one ? nm + ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[hiOf(run)]) : nm;
+        data.push({ ...grp, meta: q.key, visible: vis, x: X(res.t), y: Y, type: 'scatter', mode: 'lines', name, line: { color: runs && one ? swColor(hiOf(run), run.runs.length, dark) : q.color, width: runs ? 3 : 2.2, shape: disc.get(q.idx) ? 'hv' : 'linear' }, hovertemplate: '<b>' + D.nameHTML(q.name) + '</b><br>' + (km ? 'k = %{x:.6g}' : 't = %{x:.4g} s') + '<br>%{y:.4g}' + esc(unit) + '<extra></extra>' });
         if (!off) corner.push(Object.assign(thin(X(res.t), Y, 12), { w: 1 }));
       }
       const last = row || gi === groups.length - 1, yAll = span(lo, hiV, 0.08), yr = isFinite(loIn) ? span(loIn, hiIn, 0.08) : yAll, xr = [0, te * kx];
@@ -515,7 +526,7 @@
     const possible = run.sys.nx === 2 && run.sys.d0.length === 0 && ix >= 0 && iy >= 0 && ix !== iy;
     if (possible !== drawn.fieldPossible) { drawn.fieldPossible = possible; drawn.barsStale = true; }
     drawn.fieldOK = possible;
-    const runs = run.runs ? run.runs.filter((r) => r.res) : null, hi = run.runs ? run.runs[s.hi || 0] : null, data = [];
+    const runs = run.runs ? run.runs.filter((r) => r.res) : null, hi = run.runs ? run.runs[hiOf(run)] : null, data = [];
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     const ext = (X, Y) => { for (let i = 0; i < X.length; i++) { if (X[i] < x0) x0 = X[i]; if (X[i] > x1) x1 = X[i]; if (Y[i] < y0) y0 = Y[i]; if (Y[i] > y1) y1 = Y[i]; } };
     // (what is drawn is in the units shown: V(res); the states and the clicks kept for the other trajectories are in SI)
@@ -523,6 +534,7 @@
     if (runs) for (const r of runs) ext(V(r.res).Y[ph.x.idx], V(r.res).Y[ph.y.idx]); else ext(V(run.res).Y[ph.x.idx], V(run.res).Y[ph.y.idx]);
     // extra trajectories (started by a click)
     if (!possible) { extra = []; extraRes = []; }
+    else if (run.live) extraRes = [];
     else if (extraRun !== run) {
       extraRun = run; extraRes = [];
       const sys = run.sys, keep = Float64Array.from(sys.x0);
@@ -546,13 +558,13 @@
     if (runs) runs.forEach((r) => { if (r !== hi) data.push({ x: V(r.res).Y[ph.x.idx], y: V(r.res).Y[ph.y.idx], type: 'scatter', mode: 'lines', line: { color: swColor(run.runs.indexOf(r), run.runs.length, dark), width: 1.2 }, opacity: 0.85, showlegend: false, hoverinfo: 'skip' }); });
     extraRes.forEach((r, k) => data.push({ x: V(r).Y[ph.x.idx], y: V(r).Y[ph.y.idx], type: 'scatter', mode: 'lines', name: t('ph_extra'), legendgroup: 'ex', showlegend: k === 0, line: { color: c[4], width: 1.6, dash: 'dash' }, hoverinfo: 'skip' }));
     extraRes.forEach((r) => data.push({ x: [V(r).Y[ph.x.idx][0]], y: [V(r).Y[ph.y.idx][0]], type: 'scatter', mode: 'markers', marker: { color: c[4], size: 7, symbol: 'circle-open', line: { width: 2 } }, showlegend: false, hoverinfo: 'skip' }));
-    const col = runs ? swColor(s.hi || 0, run.runs.length, dark) : c[0];
+    const col = runs ? swColor(hiOf(run), run.runs.length, dark) : c[0];
     // animated: the whole trajectory in grey (or not drawn at all: its opacity, so that the axes do not move),
     // and over it, in colour, the part already travelled
     if (anim) data.push({ x: X, y: Y, type: 'scatter', mode: 'lines', line: { color: th.muted, width: 1.2 }, opacity: o.full ? 0.5 : 0, showlegend: false, hoverinfo: 'skip' });
     const part = anim ? travelled(V(run.res), ph.x.idx, ph.y.idx, o.trace ? s.t : -1) : { x: X, y: Y, tx: Array.from(run.res.t, (v) => BQ.fmt(v, 3)) };
     drawn.phTrace = data.length;
-    data.push({ x: part.x, y: part.y, type: 'scatter', mode: 'lines', name: esc(t('ph_traj')) + (runs ? ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[s.hi || 0]) : ''), line: { color: col, width: runs ? 3 : 2.4 }, text: part.tx, hovertemplate: 't = %{text} s<br>' + esc(D.dispName(ph.x.name)) + ' = %{x:.4g}<br>' + esc(D.dispName(ph.y.name)) + ' = %{y:.4g}<extra></extra>' });
+    data.push({ x: part.x, y: part.y, type: 'scatter', mode: 'lines', name: esc(t('ph_traj')) + (runs ? ' · ' + D.nameHTML(run.sw.key) + ' = ' + BQ.fmt(run.sw.vs[hiOf(run)]) : ''), line: { color: col, width: runs ? 3 : 2.4 }, text: part.tx, hovertemplate: 't = %{text} s<br>' + esc(D.dispName(ph.x.name)) + ' = %{x:.4g}<br>' + esc(D.dispName(ph.y.name)) + ' = %{y:.4g}<extra></extra>' });
     data.push({ x: [X[0]], y: [Y[0]], type: 'scatter', mode: 'markers', name: 't = 0', marker: { color: th.paper, size: 9, line: { color: col, width: 2.4 } }, hoverinfo: 'skip' });
     if (run.dyn && run.dyn.eq && ix >= 0 && iy >= 0) data.push({ x: [run.dyn.x[ix] * kx], y: [run.dyn.x[iy] * ky], type: 'scatter', mode: 'markers', name: t('ph_eq'), marker: { color: th.fg, size: 10, symbol: 'x-thin', line: { width: 2.4, color: th.fg } }, hovertemplate: esc(t('ph_eq')) + '<br>%{x:.4g} ; %{y:.4g}<extra></extra>' });
     const fr = anim ? phaseFrame(run, th, lay.xaxis.range, lay.yaxis.range, cell) : { shapes: [], annotations: [] };

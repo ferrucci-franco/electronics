@@ -33,6 +33,14 @@ for (const [what, f] of Object.entries({
 }
 // each example: reading it twice gives the same key, and it goes to the worker and comes back as it is
 for (const e of BQ.examples.list()) { const m = load(e.build()), k = R.keyOf(R.prepare(m)); ok('example ' + e.id + ': the key does not depend on when it is read', k === R.keyOf(R.prepare(JSON.parse(JSON.stringify(m))))); }
+// the points handed over while it runs are those of the result
+{
+  for (const id of ['thermostat', 'echantillonne', 'moteur', 'choc']) {
+    const m = load(BQ.examples.list().find((e) => e.id === id).build()); m.sweep = { on: false };
+    let n = 0, got = null; const r = R.compute(R.prepare(m), (d, i, part) => { if (++n % 3 === 0) { const q = part(); if (!got) got = { t: [], Y: q.Y.map(() => []), ev: 0 }; got.t.push(...q.t); q.Y.forEach((a, k) => got.Y[k].push(...a)); got.ev += q.events.length; } return false; })[0].res;
+    ok('handed over while it runs, ' + id, got.t.length > 0.3 * r.t.length && got.t.every((v, i) => v === r.t[i]) && got.Y.every((a, k) => a.every((v, i) => Object.is(v, r.Y[k][i]))) && got.ev <= r.events.length, [got.t.length, r.t.length]);
+  }
+}
 // what the points drawn do not show (res.miss), and the Δt it takes
 {
   const one = (p, sim) => { const m = load({ app: 'bloquitos', v: 1, name: 's', nid: 9, params: '', ui: { si: true }, blocks: [{ id: 's', type: 'src', x: 40, y: 80, name: 's', p }], wires: [], plots: [{ id: 'p1', type: 'time', sigs: ['s:0'] }], sim }); const r = R.compute(R.prepare(m))[0].res; return [r.miss[0] || 0, r]; };

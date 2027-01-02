@@ -2308,3 +2308,19 @@ Franco: «falta una source importante: tabla: el usuario va colocando t e y, y p
 - `tu`, `how`, `file` y `data` ya no se leen como expresiones al agrupar en una caja (`NOTEXPR`, `js/subui.js`): un parámetro llamado
   `h` o `min` habría cambiado la unidad del tiempo de la fuente «Archivo».
 - Pruebas: `tests/xcos.test.js` y `tests/ui.check.js`.
+
+## Curvas durante el cálculo, y al detenerlo (2/1/2027)
+
+Franco: «cuando una simulación se para con el botón de stop, ¿no podría mostrarse el resultado de las curvas hasta ese momento?»,
+y «verificar que eso no lentifique mucho».
+
+- El worker envía cada 100 ms los puntos nuevos de la grilla de Δt (`part` en `engine.js`; son los mismos números que da al final), y cada
+  simulación de un barrido cuando termina. La página los junta (`simjob.soFar`).
+- **Mientras calcula** (`app.live`): se dibujan en lugar de las curvas de antes, como mucho cada 250 ms y sin pasar de un décimo del tiempo
+  de la página; no se redibuja mientras se arrastra algo en las gráficas. El esquema sigue atenuado hasta el final.
+- **«Detener»** (`run.part`): las curvas quedan hasta ese instante, con el eje de tiempo entero; en un barrido, las terminadas y la que estaba en
+  curso. Se dice junto al esquema, sobre las gráficas (esa franja se puede cerrar) y en el informe PDF. «Simular» empieza de cero.
+  El CSV lleva los puntos calculados. Si no llegó ningún punto, quedan las curvas de antes.
+- **Medido** con el buck de 10 ms y 20 000 puntos, cinco veces cada versión, alternadas: 1,87 s antes y 1,90 s después (mediana).
+- Abierta como archivo (`file://`) no hay worker: ni curvas durante el cálculo ni «Detener», como antes.
+- Pruebas: `tests/simrun.test.js` y `tests/ui.check.js`, parte 8.

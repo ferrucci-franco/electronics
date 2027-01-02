@@ -778,7 +778,7 @@ button.fxi{cursor:pointer} @media (hover:hover){ button.fxi:hover{border-color:v
 .simbar[hidden]{display:none}
 .simbar .sbox{position:absolute; top:46px; display:flex; align-items:center; gap:10px; max-width:calc(100% - 24px); box-sizing:border-box; overflow:hidden; padding:6px 7px 6px 15px; border:1px solid var(--warn); border-radius:999px; background:var(--warn-bg); box-shadow:0 2px 10px rgba(0,0,0,.14); font-size:13px; line-height:1.25; pointer-events:auto}
 .simbar.busy .sbox{border-color:var(--line); background:var(--panel)} .simbar.busy .sbt{min-width:118px; font-variant-numeric:tabular-nums}
-.simbar .sbt{min-width:0} .simbar.dt .sbox{padding-right:5px; width:max-content; max-width:min(100% - 24px, 100vw - 32px); border-radius:22px} .simbar.dt .simbtn{padding-left:14px}
+.simbar .sbt{min-width:0} .simbar.part .sbox{padding-right:5px} .simbar.dt .sbox{padding-right:5px; width:max-content; max-width:min(100% - 24px, 100vw - 32px); border-radius:22px} .simbar.dt .simbtn{padding-left:14px}
 .simbar .sbx{flex:none; display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border:0; border-radius:50%; background:none; color:inherit}
 .simbar .sbp{position:absolute; left:0; bottom:0; height:3px; background:var(--accent); transition:width .12s linear}
 .plots.stale .pviews{opacity:.45}

@@ -64,14 +64,15 @@
     return JSON.stringify([F.blocks.map(block), F.wires.map((w) => [w.from, w.to]), lines(p.pm.vals, p.pm.defs), [...F.scopes].map(([k, q]) => [k, lines(q.vals, q.defs)]), p.opt, sim, [p.gunits ? 1 : 0, m.ui.si ? 1 : 0], sw ? [sw.name, sw.box, sw.vs] : 0], num);
   };
 
-  R.compute = (p, tick) => {
+  R.compute = (p, tick, each) => {
     const n = p.sims.length, out = [];
     for (let i = 0; i < n; i++) {
       const sys = p.sims[i].sys;
       if (!sys) { out.push({ res: null, sys: null }); continue; }
-      const res = BQ.engine.simulate(sys, tick ? Object.assign({ tick: (t) => tick((i + t / p.opt.tEnd) / n) }, p.opt) : p.opt);
+      const res = BQ.engine.simulate(sys, tick ? Object.assign({ tick: (t, part) => tick((i + t / p.opt.tEnd) / n, i, part) }, p.opt) : p.opt);
       if (res.cut) return null;
       out.push({ res, sys });
+      if (each) each(i, out[i]);
     }
     return out;
   };
