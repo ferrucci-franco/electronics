@@ -117,6 +117,16 @@ for (const lang of ['fr', 'en', 'es']) {
   const b = go((m) => { m.defs.d1.blocks.find((q) => q.name === 'qs' && q.type === 'fn').p.f = '0.6*a*sqrt(2*g*max(u, 0))'; });
   ok('cascade: one change inside, both linked tanks follow, the third does not (what its first note says)', near(b.h[0], level(3e-4)) && near(b.h[1], level(3.6e-4)) && near(b.h[2], a.h[2]), b.h);
 }
+// the buck converter: every signal has a name, 5 V whatever the input, and the load that halves at 18 ms
+{
+  BQ.lang = 'fr';
+  const m = BQ.examples.list().find((e) => e.id === 'buck').build(), pm = BQ.params.build(m.params), c = BQ.engine.compile(BQ.sub.flat(m, pm.vals, pm.defs), { pm, tEnd: 0.02 }), r = BQ.engine.simulate(c.sys, { tEnd: 0.02, method: 'auto', dt: 5e-7 });
+  const Y = (n) => r.Y[c.sys.signals.find((s) => s.name === n).idx], over = (n, a, b) => { const y = Y(n).filter((v, i) => r.t[i] >= a && r.t[i] < b); return { min: Math.min(...y), max: Math.max(...y), mean: y.reduce((p, q) => p + q, 0) / y.length }; };
+  ok('buck: every block of the diagram has a name, and the box gives d', m.blocks.every((b) => b.name) && Object.values(m.defs)[0].blocks.find((b) => b.type === 'outp').name === 'd');
+  for (const t of [4, 8, 12, 16, 18, 20]) { const q = over('v_o', (t - 0.3) * 1e-3, t * 1e-3); ok('buck: 5 V in steady state just before ' + t + ' ms', Math.abs(q.mean - 5) < 5e-3 && q.max - q.min < 0.02, q); }
+  const a = over('i_o', 17.5e-3, 17.99e-3), b = over('i_o', 19.5e-3, 20e-3), dip = over('v_o', 18e-3, 18.5e-3);
+  ok('buck: the load goes from 2 to 4 A, and the output drops by about 0.12 V', Math.abs(a.mean - 2) < 2e-3 && Math.abs(b.mean - 4) < 2e-3 && Math.abs(dip.min - 4.875) < 0.01, [a, b, dip]);
+}
 // the topics of the window of examples: every example in one topic, and only one
 {
   const keys = BQ.examples.topics.flatMap((q) => q.keys), ids = BQ.examples.list().map((e) => e.id);

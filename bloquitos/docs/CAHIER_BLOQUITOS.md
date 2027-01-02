@@ -2282,3 +2282,14 @@ Franco, en iPhone: unditas no abrió un barrido de 84,5 MB y «bloquitos se rein
   CSV. Un unditas de antes, todavía abierto, recibe el texto. Su lado: `docs/open-from-another-app.md` de `timeseries-explorer`.
   Si unditas se cierra antes de abrirlo, no se reenvía: se dice y se ofrece mandar menos (`app.lessWindow`).
 - Pruebas: `tests/tabstore.test.js` y `tests/ui.check.js`, parte 5. En Safari no se pudo probar.
+
+### Ejemplo «Convertidor buck con PID» (01/01/2027)
+
+Pedido de Franco: «Agregar este ejemplo en la app. Mejorar el camino de la señal vo y nombrar todas las señales», y
+luego «quizás la resistencia sea un if else para que su valor se divida por dos al final de la simulación».
+- `buck` en `js/examples.js`, tema Eléctrico. Buck síncrono a 100 kHz, entrada de 12, 24, 6, 30 y 9 V, 20 ms, Δt = 0,5 µs.
+- v_o vuelve por una sola línea debajo de todo el esquema, sin cruzar ningún cable: de ahí salen v_L y e; 1/R la toma a la derecha.
+- Todos los bloques tienen nombre; las derivadas llevan prima (`i_L'`, `v_o'`). La caja es el PID de `std` con su salida
+  llamada `d` en vez de `u`: es un interior modificado respecto de la biblioteca.
+- La carga es un bloque *Si / Si no* que da i_o: `u/R` si `t < tR` (18 ms), si no `u/(R/2)`. v_o baja a 4,88 V y vuelve a 5 V.
+- El informe PDF de este ejemplo no lleva código QR (demasiado denso con el interior del PID), solo el enlace.

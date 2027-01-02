@@ -912,7 +912,8 @@ const ok = (name, v, info) => { count++; if (!v) { fails++; console.log('FAIL ' 
       // the link behind one word, and the QR code: short enough to be read on paper, it gives the same diagram back
       const plain = (m) => { const c = JSON.parse(JSON.stringify(A.normalize(m))); c.notes = []; delete c.nid; for (const q of [c].concat(Object.values(c.defs || {}))) q.wires.forEach((w) => delete w.id); if (!c.sweep.on) delete c.sweep; const so = (x) => (Array.isArray(x) ? x.map(so) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, so(x[k])])) : x); return JSON.stringify(so(c)); };
       out.qrBad = [];
-      for (const e of BQ.examples.list()) { A.load(e.build()); const q = await A.paperQR(), back = q && await A.decode(q.code); if (!q || q.n > 105 || plain(back) !== plain(A.S.model)) out.qrBad.push(e.id + ' ' + (q && q.n)); }
+      // (the buck holds the interior of a PID: too dense a code to be read on paper, so the report has none, only its link)
+      for (const e of BQ.examples.list()) { A.load(e.build()); const q = await A.paperQR(), back = q && await A.decode(q.code); if (e.id === 'buck' ? q : !q || q.n > 105 || plain(back) !== plain(A.S.model)) out.qrBad.push(e.id + ' ' + (q && q.n)); }
       ex('chocmur'); const L = await R.links(); R.build(L); { const a = H.querySelector('.rp-link'), u = new URL(a.href), m = await A.decode(u.hash.slice(3)); out.link = [a.textContent, u.search, plain(m) === plain(A.S.model), m.notes.length, !!H.querySelector('.rp-qr path'), H.textContent.includes('#m=')]; }
       // the dark theme and the selection stay out of it; the diagram of the page is left as it was
       A.select({ b: A.S.model.blocks[0].id }); document.documentElement.classList.add('dark');

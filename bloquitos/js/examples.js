@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const BQ = root.BQ = root.BQ || {};
+  if (typeof require !== 'undefined' && !(BQ.library && BQ.library.std)) { if (!BQ.sub) require('./sub.js'); require('../library/std.js'); }   // (in Node; the page loads them before)
   const L = (fr, en, es) => [fr, en, es][BQ.langIndex ? BQ.langIndex() : 0];
   function mk(name) {
     const m = { app: 'bloquitos', v: 1, name, nid: 1, blocks: [], wires: [], notes: [], params: '', plots: [{ id: 'p1', type: 'time', sigs: [] }], sim: { tEnd: '10', method: 'auto', h: '0.01', Ts: '0.1' }, ui: { style: 'temporel', names: true, values: true, si: true } };
@@ -641,6 +642,67 @@
   }
   /** Three tanks, one under the other. The first two are boxes that show the same interior (linked); the third had its
    *  link broken, then a second hole added: an interior of its own (js/sub.js). */
+  /* A synchronous buck converter, its PID and its PWM at 100 kHz (Franco, 1/1/2027). The box is the PID of the library, whose output
+     is called d here. The output voltage v_o goes back along one line under the whole diagram, which its three readers leave. */
+  function buck() {
+    const { m, B, W, T, done } = mk(L('Convertisseur buck avec PID', 'Buck converter with PID', 'Convertidor buck con PID'));
+    m.params = al([
+      ['% ' + L('Buck synchrone, interrupteurs idéaux', 'Synchronous buck, ideal switches', 'Buck síncrono, interruptores ideales')],
+      ['fs = 100 [kHz]', L('fréquence de découpage', 'switching frequency', 'frecuencia de conmutación')],
+      ['T = 1/fs [s]', L('période de découpage', 'switching period', 'período de conmutación')],
+      ['L = 47 [µH]', L('inductance', 'inductance', 'inductancia')],
+      ['C = 470 [µF]', L('capacité', 'capacitance', 'capacidad')],
+      ['R = 2.5 [Ω]', L('charge (2 A sous 5 V), divisée par deux à tR', 'load (2 A at 5 V), halved at tR', 'carga (2 A con 5 V), se divide por dos en tR')],
+      ['Vref = 5 [V]', L('tension de sortie demandée', 'output voltage asked for', 'tensión de salida pedida')],
+      ['ta = 1 [ms]', L('démarrage progressif', 'soft start', 'arranque suave')],
+      [''],
+      ['% ' + L('Échelons de la tension d\'entrée', 'Steps of the input voltage', 'Escalones de la tensión de entrada')],
+      ['V1 = 12 [V]'], ['V2 = 24 [V]'], ['V3 = 6 [V]'], ['V4 = 30 [V]'], ['V5 = 9 [V]'],
+      ['t2 = 4 [ms]'], ['t3 = 8 [ms]'], ['t4 = 12 [ms]'], ['t5 = 16 [ms]'],
+      [''],
+      ['tR = 18 [ms]', L('instant où R est divisée par deux', 'time when R is halved', 'instante en que R se divide por dos')],
+      [''],
+      ['% ' + L('PID (sa sortie : le rapport cyclique d, de 0 à 1)', 'PID (its output: the duty cycle d, from 0 to 1)', 'PID (su salida: el ciclo de trabajo d, de 0 a 1)')],
+      ['Kp = 0.62 [1/V]', L('gain proportionnel', 'proportional gain', 'ganancia proporcional')],
+      ['Ki = 2100 [1/(V·s)]', L('gain intégral', 'integral gain', 'ganancia integral')],
+      ['Kd = 46e-6 [s/V]', L('gain dérivé', 'derivative gain', 'ganancia derivativa')],
+      ['Tf = 3 [µs]', L('filtre de la dérivée', 'filter of the derivative', 'filtro de la derivada')],
+    ]);
+    m.defs = {};
+    const def = BQ.sub.unpack(m, BQ.sub.item('std/pid'), 'std/pid');
+    for (const b of m.defs[def].blocks) if (b.name === 'u') b.name = 'd';
+    const LOW = { pos: [180, 270] }, sum = (x, name, unit) => B('sum', { signs: '+-' }, x, 160, Object.assign({ name, unit }, LOW));
+    const ref = B('src', { kind: 'formule', fx: 'Vref*min(t/ta, 1)' }, 40, 160, { name: 'v_ref', unit: 'V' });
+    const e = sum(160, 'e', 'V');
+    const pid = Object.assign(B('sub', {}, 250, 150, { name: 'PID', def, pid: { lim: true } }), { p: { Kp: 'Kp', Ki: 'Ki', Kd: 'Kd', Tf: 'Tf', umin: '0', umax: '1', Tt: '0.1e-3' } });
+    const tri = B('src', { kind: 'trapeze', low: '0', high: '1', t0: '0', tr: 'T/2', pw: '0', tf: 'T/2', T: 'T' }, 250, 260, { name: 'tri' });
+    const cmp = sum(410, 'Δd', '');
+    const q = B('seuil', { s: '0', op: '>' }, 500, 160, { name: 'q' });
+    const vin = B('src', { kind: 'formule', fx: 'V1 + (V2-V1)*step(t-t2) + (V3-V2)*step(t-t3) + (V4-V3)*step(t-t4) + (V5-V4)*step(t-t5)' }, 500, 50, { name: 'v_in', unit: 'V' });
+    const vx = B('prod', {}, 630, 150, { name: 'v_x', unit: 'V' });
+    const vL = sum(760, 'v_L', 'V');
+    const gL = B('gain', { k: '1/L' }, 850, 160, { name: 'i_L\'', unit: 'A/s' });
+    const iL = B('integ', { x0: '0' }, 970, 160, { name: 'i_L', unit: 'A' });
+    const iC = sum(1100, 'i_C', 'A');
+    const gC = B('gain', { k: '1/C' }, 1190, 160, { name: 'v_o\'', unit: 'V/s' });
+    const vo = B('integ', { x0: '0' }, 1310, 160, { name: 'v_o', unit: 'V' });
+    const io = B('ifelse', { c1: 't < tR', y1: 'u/R', els: 'u/(R/2)' }, 1180, 260, { flip: true, name: 'i_o', unit: 'A' });
+    W(ref, e); W(e, pid); W(pid, cmp); W(tri, cmp, 1); W(cmp, q); W(vin, vx); W(q, vx, 1); W(vx, vL); W(vL, gL); W(gL, iL); W(iL, iC); W(iC, gC); W(gC, vo); W(io, iC, 1);
+    W(vo, io, 0, 0, { via: [1390] }); W(vo, vL, 1, 0, { via: [1390, 340] }); W(vo, e, 1, 0, { via: [1390, 340] });
+    m.plots[0].sigs = [vin, vo, iL].map((b) => b.id + ':0');
+    Object.assign(m.sim, { tEnd: '0.02', h: '1e-7', Ts: '1e-5', dt: '0.5e-6' });
+    T(40, 380, 430, ['Le modèle', 'The model', 'El modelo'], [
+      'Interrupteurs idéaux : $v_x = q\\,v_{in}$, avec $q = 1$ quand $d$ dépasse le triangle de 100 kHz, c\'est-à-dire quand $\\Delta d = d - tri$ est positif.\n\n$$L\\,\\frac{di_L}{dt} = v_x - v_o \\qquad C\\,\\frac{dv_o}{dt} = i_L - i_o$$\n\nLe PID donne le rapport cyclique $d$, limité entre 0 et 1. Le bloc *Si / Sinon* est la charge : $i_o = v_o/R$, puis, à partir de 18 ms, $i_o = v_o/(R/2)$.',
+      'Ideal switches: $v_x = q\\,v_{in}$, with $q = 1$ when $d$ is above the 100 kHz triangle, that is when $\\Delta d = d - tri$ is positive.\n\n$$L\\,\\frac{di_L}{dt} = v_x - v_o \\qquad C\\,\\frac{dv_o}{dt} = i_L - i_o$$\n\nThe PID gives the duty cycle $d$, limited between 0 and 1. The *If / Else* block is the load: $i_o = v_o/R$, then, from 18 ms on, $i_o = v_o/(R/2)$.',
+      'Interruptores ideales: $v_x = q\\,v_{in}$, con $q = 1$ cuando $d$ supera al triángulo de 100 kHz, es decir, cuando $\\Delta d = d - tri$ es positivo.\n\n$$L\\,\\frac{di_L}{dt} = v_x - v_o \\qquad C\\,\\frac{dv_o}{dt} = i_L - i_o$$\n\nEl PID da el ciclo de trabajo $d$, limitado entre 0 y 1. El bloque *Si / Si no* es la carga: $i_o = v_o/R$ y, a partir de los 18 ms, $i_o = v_o/(R/2)$.',
+    ]);
+    T(500, 380, 430, TRY, [
+      '- L\'entrée passe par 12, 24, 6, 30 et 9 V : en régime établi, $d \\approx 5/v_{in}$.\n- Ajoutez `v_x` au graphique et zoomez sur environ 50 µs : on voit le signal carré.\n- Changez `C` ou `Kd` et regardez le pic de `v_o` au saut de 6 à 30 V.\n- À 18 ms, la charge passe de 2 à 4 A : `v_o` baisse un instant, puis le PID la ramène à 5 V.',
+      '- The input goes through 12, 24, 6, 30 and 9 V: in steady state, $d \\approx 5/v_{in}$.\n- Add `v_x` to the plot and zoom in on about 50 µs: the square wave appears.\n- Change `C` or `Kd` and look at the peak of `v_o` at the jump from 6 to 30 V.\n- At 18 ms the load goes from 2 to 4 A: `v_o` drops for a moment, then the PID brings it back to 5 V.',
+      '- La entrada pasa por 12, 24, 6, 30 y 9 V: en régimen, $d \\approx 5/v_{in}$.\n- Agregue `v_x` a la gráfica y acérquese a unos 50 µs: se ve la señal cuadrada.\n- Cambie `C` o `Kd` y mire el pico de `v_o` en el salto de 6 a 30 V.\n- A los 18 ms la carga pasa de 2 a 4 A: `v_o` baja un momento y el PID la devuelve a 5 V.',
+    ], { open: false });
+    return done();
+  }
   function cascade() {
     const { m, B, W, T, done } = mk(L('Cascade de réservoirs', 'Cascade of tanks', 'Cascada de tanques'));
     m.params = al([
@@ -1161,13 +1223,14 @@
     { id: 'butees', build: butees, title: () => L('Masse entre deux butées : Si / Sinon si / Sinon', 'Mass between two stops: If / Else if / Else', 'Masa entre dos topes: Si / Si no, si / Si no'), desc: () => L('Trois cas : butée de droite, butée de gauche, ou le ressort seul. La masse rebondit, puis oscille sans plus toucher.', 'Three cases: the right stop, the left stop, or the spring alone. The mass bounces, then swings without touching any more.', 'Tres casos: tope derecho, tope izquierdo o el resorte solo. La masa rebota y luego oscila sin volver a tocar.') },
     { id: 'choc', build: choc, title: () => L('Choc de deux masses', 'Collision of two masses', 'Choque de dos masas'), desc: () => L('Un contact instantané : les deux vitesses sautent en même temps, chacune calculée avec les deux d\'avant.', 'An instantaneous contact: the two speeds jump together, each computed from the two before.', 'Un contacto instantáneo: las dos velocidades saltan a la vez, cada una calculada con las dos de antes.') },
     { id: 'chocmur', build: chocMur, title: () => L('Deux masses et un mur : combien de chocs ?', 'Two masses and a wall: how many collisions?', 'Dos masas y una pared: ¿cuántos choques?'), desc: () => L('Une grosse masse pousse une petite contre un mur : elle rebondit entre les deux, de plus en plus vite. Un compteur compte les chocs.', 'A big mass pushes a small one against a wall: it bounces between the two, faster and faster. A counter counts the collisions.', 'Una masa grande empuja a una pequeña contra una pared: rebota entre las dos, cada vez más rápido. Un contador cuenta los choques.') },
+    { id: 'buck', build: buck, title: () => L('Convertisseur buck avec PID', 'Buck converter with PID', 'Convertidor buck con PID'), desc: () => L('Un hacheur abaisseur découpe à 100 kHz une tension d\'entrée qui saute de 6 à 30 V ; un PID garde la sortie à 5 V, même quand la charge double. Le calcul prend quelques secondes.', 'A step-down converter switches at 100 kHz an input voltage that jumps between 6 and 30 V; a PID keeps the output at 5 V, even when the load doubles. The computation takes a few seconds.', 'Un convertidor reductor conmuta a 100 kHz una tensión de entrada que salta entre 6 y 30 V; un PID mantiene la salida en 5 V, aun cuando la carga se duplica. El cálculo tarda unos segundos.') },
     { id: 'cascade', build: cascade, title: () => L('Cascade de réservoirs : sous-systèmes', 'Cascade of tanks: subsystems', 'Cascada de tanques: subsistemas'), desc: () => L('Trois réservoirs dans des boîtes : deux sont liées et partagent leur intérieur, la troisième est indépendante et a été modifiée.', 'Three tanks in boxes: two are linked and share their interior, the third is independent and was modified.', 'Tres tanques en cajas: dos están enlazadas y comparten su interior, la tercera es independiente y fue modificada.') },
   ];
   /* The examples by topic, in the order of the window (its texts: ext_<id> in js/i18n.js). An example belongs to one
      topic; tests/examples.test.js checks that none is left out. */
   const TOPICS = [
     { id: 'meca', icon: '⚙️', keys: ['msd', 'ressort', 'pendule', 'frottement', 'deuxblocs', 'deuxmasses', 'choc', 'chocmur'] },
-    { id: 'elec', icon: '⚡', keys: ['rc', 'diode', 'contrereaction', 'moteur'] },
+    { id: 'elec', icon: '⚡', keys: ['rc', 'diode', 'contrereaction', 'moteur', 'buck'] },
     { id: 'therm', icon: '🌡️', keys: ['cafe', 'maison', 'thermostat'] },
     { id: 'ener', icon: '☀️', keys: ['batterie', 'chauffage', 'eolien'] },
     { id: 'fluid', icon: '💧', keys: ['communicants', 'reservoir', 'niveau', 'cascade'] },
